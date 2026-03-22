@@ -11,6 +11,8 @@ use crate::systems::simulation::distance;
 pub fn export_observations(
     clock: Res<SimClock>,
     sockets: Res<ZmqSockets>,
+    params: Res<GameParamsRes>,
+    mut rng: ResMut<SimRng>,
     agents: Query<(
         &AgentId,
         &Position,
@@ -24,8 +26,17 @@ pub fn export_observations(
         &BandwidthBudget,
         &BiosphereExposure,
         &CorruptionState,
+        &Inventory,
     ), With<AgentId>>,
     zones: Query<(&ZoneId, &Terrain, &ThawState, &BiosphereActivity, &HarvestNoise), With<ZoneBounds>>,
+    resource_nodes: Query<(
+        &ResourceNodeId,
+        &Position,
+        &ResourceNodeType,
+        &ResourceQuantity,
+        &ResourceQuality,
+        &Accessible,
+    ), (With<ResourceNodeId>, Without<AgentId>)>,
     outpost: Query<(
         &Outpost,
         &ThermalRegulator,
@@ -36,7 +47,10 @@ pub fn export_observations(
         &ContaminationLevel,
         Option<&ExtractionDepot>,
     )>,
+    gathering_agents: Query<(&AgentId, &ActionBuffer, Option<&OngoingAction>), With<AgentId>>,
 ) {
+    use rand::Rng;
+
     let visible_zones: Vec<VisibleZone> = zones
         .iter()
         .map(|(id, terrain, thaw, bio, noise)| VisibleZone {
@@ -54,7 +68,7 @@ pub fn export_observations(
     // Collect all agent positions for visible_agents computation
     let all_agents: Vec<(u32, Position2D, String, bool)> = agents
         .iter()
-        .map(|(id, pos, _, _, _, exhausted, _, action, _, _, _, _)| {
+        .map(|(id, pos, _, _, _, exhausted, _, action, _, _, _, _, _)| {
             let action_str = match &action.0 {
                 Action::Noop => "idle",
                 Action::Move { .. } => "moving",
@@ -70,6 +84,30 @@ pub fn export_observations(
         })
         .collect();
 
+    // Collect all resource node data for visibility checks
+    let all_nodes: Vec<(u64, Position2D, &str, f32, f32, bool)> = resource_nodes
+        .iter()
+        .map(|(id, pos, rtype, qty, quality, accessible)| {
+            let type_str = match rtype.0 {
+                ResourceType::GeothermalOre => "GeothermalOre",
+                ResourceType::CryoCrystal => "CryoCrystal",
+                ResourceType::XenofloraSample => "XenofloraSample",
+            };
+            (id.0 as u64, pos.0, type_str, qty.current, quality.0, accessible.0)
+        })
+        .collect();
+
+    // Build map of which agent is gathering which node
+    let mut node_gatherer: std::collections::HashMap<u64, u32> = std::collections::HashMap::new();
+    for (aid, action_buf, ongoing) in gathering_agents.iter() {
+        if let Action::Gather { resource_node } = &action_buf.0 {
+            if ongoing.is_some() {
+                node_gatherer.insert(*resource_node, aid.0);
+            }
+        }
+    }
+
+    let gather_range = params.0.gather_range;
     for (
         agent_id,
         pos,
@@ -83,8 +121,30 @@ pub fn export_observations(
         bandwidth,
         exposure,
         corruption,
+        inventory,
     ) in agents.iter()
     {
+        // Build inventory wire
+        let inventory_wire: Vec<InventorySlotWire> = inventory
+            .slots
+            .iter()
+            .enumerate()
+            .map(|(i, slot)| match slot {
+                Some(s) => InventorySlotWire {
+                    slot_index: i as u32,
+                    item_type: Some(format!("{:?}", s.item_type)),
+                    quantity: s.quantity,
+                    quality: s.quality,
+                },
+                None => InventorySlotWire {
+                    slot_index: i as u32,
+                    item_type: None,
+                    quantity: 0,
+                    quality: 0.0,
+                },
+            })
+            .collect();
+
         // Self state
         let self_state = SelfState {
             position: pos.0,
@@ -96,6 +156,7 @@ pub fn export_observations(
             bandwidth_remaining: bandwidth.remaining,
             biosphere_exposure: exposure.level,
             corruption_phase: corruption.phase_name().to_string(),
+            inventory: inventory_wire,
         };
 
         // Visible agents: other agents within perception range
@@ -112,6 +173,69 @@ pub fn export_observations(
                 is_exhausted: *is_exhausted,
             })
             .collect();
+
+        // Visible resources: within perception range, with quantity noise
+        let visible_resources: Vec<VisibleResource> = all_nodes
+            .iter()
+            .filter(|(_, node_pos, _, _, _, _)| {
+                distance(&pos.0, node_pos) <= perception.0
+            })
+            .map(|(node_id, node_pos, rtype, quantity, quality, accessible)| {
+                let dist = distance(&pos.0, node_pos);
+                // Noise factor: 0 at distance 0, 0.3 at max perception range
+                let noise_factor = if perception.0 > 0.0 {
+                    (dist / perception.0) * 0.3
+                } else {
+                    0.0
+                };
+                // Apply noise to quantity and quality estimates
+                let noise_offset: f32 = rng.0.random_range(-noise_factor..noise_factor);
+                let est_quantity = (*quantity * (1.0 + noise_offset)).max(0.0);
+                let est_quality = (*quality * (1.0 + noise_offset * 0.5)).clamp(0.0, 1.0);
+
+                VisibleResource {
+                    node_id: *node_id,
+                    position: *node_pos,
+                    resource_type: rtype.to_string(),
+                    estimated_quantity: est_quantity,
+                    estimated_quality: est_quality,
+                    accessible: *accessible,
+                    being_gathered_by: node_gatherer.get(node_id).copied(),
+                }
+            })
+            .collect();
+
+        // can_gather: accessible nodes within gather_range with quantity, agent has empty slot
+        let has_empty_slot = inventory.has_empty_slot();
+        let can_gather: Vec<GatherTarget> = if has_empty_slot && !exhausted.0 {
+            all_nodes
+                .iter()
+                .filter(|(_, node_pos, _, quantity, _, accessible)| {
+                    *accessible
+                        && *quantity > 0.0
+                        && distance(&pos.0, node_pos) <= gather_range
+                })
+                .map(|(node_id, node_pos, rtype, quantity, quality, _)| {
+                    let dist = distance(&pos.0, node_pos);
+                    let noise_factor = if perception.0 > 0.0 {
+                        (dist / perception.0) * 0.3
+                    } else {
+                        0.0
+                    };
+                    let noise_offset: f32 = rng.0.random_range(-noise_factor..noise_factor);
+
+                    GatherTarget {
+                        node_id: *node_id,
+                        resource_type: rtype.to_string(),
+                        position: *node_pos,
+                        estimated_quantity: (*quantity * (1.0 + noise_offset)).max(0.0),
+                        estimated_quality: (*quality * (1.0 + noise_offset * 0.5)).clamp(0.0, 1.0),
+                    }
+                })
+                .collect()
+        } else {
+            vec![]
+        };
 
         let obs = Observation {
             tick: clock.tick,
@@ -131,9 +255,11 @@ pub fn export_observations(
             }),
             available_actions: AvailableActions {
                 can_move: !exhausted.0 || energy.current > 0.0,
+                can_gather,
             },
             visible_agents,
             visible_zones: visible_zones.clone(),
+            visible_resources,
             base_status: base_status.clone(),
             messages: vec![],
             events: vec![],

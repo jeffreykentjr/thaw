@@ -241,6 +241,22 @@ impl Default for Action {
     }
 }
 
+impl Action {
+    pub fn action_type_str(&self) -> &'static str {
+        match self {
+            Action::Noop => "noop",
+            Action::Move { .. } => "move",
+            Action::Gather { .. } => "gather",
+            Action::Process { .. } => "process",
+            Action::Deposit { .. } => "deposit",
+            Action::Build { .. } => "build",
+            Action::Repair { .. } => "repair",
+            Action::Repel { .. } => "repel",
+            Action::SendMessage { .. } => "send_message",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StructureType {
     FieldStation,

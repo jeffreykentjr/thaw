@@ -159,6 +159,7 @@ pub struct Observation {
     pub available_actions: AvailableActions,
     pub visible_agents: Vec<VisibleAgent>,
     pub visible_zones: Vec<VisibleZone>,
+    pub visible_resources: Vec<VisibleResource>,
     pub base_status: BaseStatus,
     pub messages: Vec<serde_json::Value>,
     pub events: Vec<serde_json::Value>,
@@ -173,6 +174,17 @@ pub struct VisibleAgent {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VisibleResource {
+    pub node_id: u64,
+    pub position: Position2D,
+    pub resource_type: String,
+    pub estimated_quantity: f32,
+    pub estimated_quality: f32,
+    pub accessible: bool,
+    pub being_gathered_by: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SelfState {
     pub position: Position2D,
     pub velocity: Position2D,
@@ -183,6 +195,15 @@ pub struct SelfState {
     pub bandwidth_remaining: u32,
     pub biosphere_exposure: f32,
     pub corruption_phase: String,
+    pub inventory: Vec<InventorySlotWire>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InventorySlotWire {
+    pub slot_index: u32,
+    pub item_type: Option<String>,
+    pub quantity: u32,
+    pub quality: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -202,7 +223,17 @@ pub struct ActionSummaryWire {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AvailableActions {
     pub can_move: bool,
-    // Extended incrementally in later phases
+    #[serde(default)]
+    pub can_gather: Vec<GatherTarget>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GatherTarget {
+    pub node_id: u64,
+    pub resource_type: String,
+    pub position: Position2D,
+    pub estimated_quantity: f32,
+    pub estimated_quality: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

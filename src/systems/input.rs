@@ -109,6 +109,12 @@ fn validate_action_at_input(action: &Action) -> (ActionResult, ActionSummary, Op
             ActionSummary { action_type: "move".to_string(), target: None },
             None,
         ),
+        Action::Gather { resource_node } => (
+            // Gather is accepted into the buffer; gather system validates and processes
+            ActionResult::Pending,
+            ActionSummary { action_type: "gather".to_string(), target: Some(*resource_node) },
+            None,
+        ),
         // Future phases will add more accepted actions here
         _ => (
             ActionResult::Invalid,

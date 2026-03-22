@@ -133,6 +133,7 @@ fn main() {
             simulation::advance_thaw,
             simulation::update_routes,
             simulation::decay_harvest_noise,
+            simulation::tick_resources,
         )
             .after(input::consume_actions),
     );
@@ -144,8 +145,15 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
+        simulation::apply_gather
+            .after(input::consume_actions)
+            .after(simulation::advance_thaw),
+    );
+    app.add_systems(
+        FixedUpdate,
         simulation::tick_energy
-            .after(simulation::apply_movement),
+            .after(simulation::apply_movement)
+            .after(simulation::apply_gather),
     );
 
     // Stage: output

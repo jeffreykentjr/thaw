@@ -115,17 +115,63 @@ pub fn spawn_world(mut commands: Commands, config: Res<EpisodeConfigRes>, mut ne
         });
     }
 
-    // Reserve entity IDs
+    // Reserve entity IDs past zones, routes, agents
     let max_zone_id = cfg.map.zones.iter().map(|z| z.zone_id).max().unwrap_or(0);
     let max_route_id = cfg.map.routes.iter().map(|r| r.route_id).max().unwrap_or(0);
     let max_agent_id = cfg.agents.count;
     next_id.0 = max_zone_id.max(max_route_id).max(max_agent_id) + 1;
 
+    // Spawn resource nodes
+    let zone_map: std::collections::HashMap<u32, (Position2D, f32)> = cfg
+        .map
+        .zones
+        .iter()
+        .map(|z| (z.zone_id, (z.position, z.initial_thaw_level)))
+        .collect();
+
+    for res_cfg in &cfg.resources {
+        let (zone_pos, zone_thaw) = zone_map
+            .get(&res_cfg.zone_id)
+            .copied()
+            .unwrap_or((Position2D::default(), 0.0));
+
+        let resource_type = match res_cfg.resource_type.as_str() {
+            "geothermal_ore" => ResourceType::GeothermalOre,
+            "cryo_crystal" => ResourceType::CryoCrystal,
+            "xenoflora_sample" => ResourceType::XenofloraSample,
+            other => {
+                eprintln!("thaw: unknown resource_type '{}', skipping", other);
+                continue;
+            }
+        };
+
+        let node_id = next_id.next();
+        let accessible = zone_thaw >= res_cfg.requires_thaw_level;
+
+        commands.spawn(ResourceNodeBundle {
+            node_id: ResourceNodeId(node_id),
+            position: Position(zone_pos),
+            current_zone: CurrentZone(ZoneId(res_cfg.zone_id)),
+            resource_type: ResourceNodeType(resource_type),
+            quantity: ResourceQuantity {
+                current: res_cfg.quantity_max,
+                max: res_cfg.quantity_max,
+                regen_rate: res_cfg.regen_rate,
+            },
+            quality: ResourceQuality(res_cfg.quality),
+            accessible: Accessible(accessible),
+            requires_thaw: RequiresThawLevel(res_cfg.requires_thaw_level),
+            degrade_at: DegradeAtThawLevel(res_cfg.degrade_at_thaw_level),
+            harvest_noise: NodeHarvestNoise(res_cfg.harvest_noise),
+        });
+    }
+
     println!(
-        "thaw: spawned {} zones, {} routes, {} agents, outpost in zone {}",
+        "thaw: spawned {} zones, {} routes, {} agents, {} resource nodes, outpost in zone {}",
         cfg.map.zones.len(),
         cfg.map.routes.len(),
         cfg.agents.count,
+        cfg.resources.len(),
         outpost_cfg.zone_id
     );
 }
@@ -418,6 +464,420 @@ pub fn tick_energy(
         } else if energy.current > energy.max * 0.2 && exhausted.0 {
             // Recover from exhaustion at 20% energy
             exhausted.0 = false;
+        }
+    }
+}
+
+// -- Gather system --
+
+/// Max units taken from a node per gather completion.
+const GATHER_AMOUNT: f32 = 5.0;
+/// Max items per inventory slot.
+const MAX_STACK_SIZE: u32 = 20;
+
+pub fn apply_gather(
+    mut commands: Commands,
+    params: Res<GameParamsRes>,
+    mut agents: Query<(
+        Entity,
+        &AgentId,
+        &Position,
+        &mut Energy,
+        &Exhausted,
+        &ActionBuffer,
+        &mut ActionOutcome,
+        &mut Inventory,
+        Option<&mut OngoingAction>,
+    ), (With<AgentId>, Without<ResourceNodeId>)>,
+    mut nodes: Query<(
+        &ResourceNodeId,
+        &Position,
+        &ResourceNodeType,
+        &mut ResourceQuantity,
+        &ResourceQuality,
+        &Accessible,
+        &NodeHarvestNoise,
+        &CurrentZone,
+    ), (With<ResourceNodeId>, Without<AgentId>)>,
+    mut zone_noise: Query<(&ZoneId, &mut HarvestNoise), (With<ZoneBounds>, Without<AgentId>, Without<ResourceNodeId>)>,
+) {
+    let gather_range = params.0.gather_range;
+    let gather_duration = params.0.gather_duration;
+    let base_gather_cost = params.0.base_gather_cost;
+
+    for (
+        agent_entity,
+        _agent_id,
+        agent_pos,
+        mut energy,
+        exhausted,
+        action_buffer,
+        mut outcome,
+        mut inventory,
+        ongoing_opt,
+    ) in agents.iter_mut()
+    {
+        let target_node_id = match &action_buffer.0 {
+            Action::Gather { resource_node } => *resource_node,
+            _ => {
+                // If agent has an ongoing gather but switched actions, cancel it
+                if let Some(ongoing) = ongoing_opt {
+                    if matches!(ongoing.action, Action::Gather { .. }) {
+                        commands.entity(agent_entity).remove::<OngoingAction>();
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: action_buffer.0.action_type_str().to_string(),
+                                target: None,
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "gather".to_string(),
+                                target: None,
+                            },
+                            result: ActionResult::Interrupted,
+                            detail: Some("action changed".to_string()),
+                        };
+                    }
+                }
+                continue;
+            }
+        };
+
+        // Check if we already have an ongoing gather
+        if let Some(mut ongoing) = ongoing_opt {
+            if let Action::Gather { resource_node: ongoing_node } = &ongoing.action {
+                if *ongoing_node != target_node_id {
+                    // Target changed, cancel ongoing
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(*ongoing_node),
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("target changed".to_string()),
+                    };
+                    continue;
+                }
+
+                // Ongoing gather for same target. Tick it down.
+                if ongoing.ticks_remaining > 1 {
+                    ongoing.ticks_remaining -= 1;
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        result: ActionResult::Pending,
+                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    };
+                    continue;
+                }
+
+                // Completion: ticks_remaining == 1 -> done this tick
+                commands.entity(agent_entity).remove::<OngoingAction>();
+
+                // Find the node and transfer resource
+                let mut completed = false;
+                for (
+                    node_id,
+                    _node_pos,
+                    node_type,
+                    mut quantity,
+                    quality,
+                    accessible,
+                    node_noise,
+                    node_zone,
+                ) in nodes.iter_mut()
+                {
+                    if (node_id.0 as u64) != target_node_id {
+                        continue;
+                    }
+
+                    // Re-validate at completion
+                    if !accessible.0 || quantity.current <= 0.0 {
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: "gather".to_string(),
+                                target: Some(target_node_id),
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "gather".to_string(),
+                                target: Some(target_node_id),
+                            },
+                            result: ActionResult::FailedPrecondition,
+                            detail: Some("node no longer accessible or depleted".to_string()),
+                        };
+                        completed = true;
+                        break;
+                    }
+
+                    let slot_idx = match inventory.first_empty_slot() {
+                        Some(idx) => idx,
+                        None => {
+                            *outcome = ActionOutcome {
+                                action_submitted: ActionSummary {
+                                    action_type: "gather".to_string(),
+                                    target: Some(target_node_id),
+                                },
+                                action_executed: ActionSummary {
+                                    action_type: "gather".to_string(),
+                                    target: Some(target_node_id),
+                                },
+                                result: ActionResult::FailedPrecondition,
+                                detail: Some("no empty inventory slot".to_string()),
+                            };
+                            completed = true;
+                            break;
+                        }
+                    };
+
+                    let take_amount = GATHER_AMOUNT.min(quantity.current);
+                    let take_units = (take_amount.ceil() as u32).min(MAX_STACK_SIZE);
+                    quantity.current = (quantity.current - take_amount).max(0.0);
+
+                    let item_type = ItemType::from_resource_type(node_type.0);
+                    inventory.slots[slot_idx] = Some(InventorySlot {
+                        item_type,
+                        quantity: take_units,
+                        quality: quality.0,
+                    });
+
+                    // Energy cost
+                    let energy_cost = base_gather_cost * node_noise.0;
+                    energy.current = (energy.current - energy_cost).max(0.0);
+
+                    // Add harvest noise to zone
+                    for (zone_id, mut h_noise) in zone_noise.iter_mut() {
+                        if *zone_id == node_zone.0 {
+                            h_noise.level += node_noise.0;
+                            break;
+                        }
+                    }
+
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        result: ActionResult::Success,
+                        detail: Some(format!("gathered {} units", take_units)),
+                    };
+                    completed = true;
+                    break;
+                }
+
+                if !completed {
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some("resource node not found".to_string()),
+                    };
+                }
+                continue;
+            }
+        }
+
+        // No ongoing gather; start a new one. Validate preconditions.
+        if exhausted.0 {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "gather".to_string(),
+                    target: Some(target_node_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::Exhausted,
+                detail: Some("agent is exhausted".to_string()),
+            };
+            continue;
+        }
+
+        let mut found_node = false;
+        for (
+            node_id,
+            node_pos,
+            _node_type,
+            quantity,
+            _quality,
+            accessible,
+            _node_noise,
+            _node_zone,
+        ) in nodes.iter()
+        {
+            if (node_id.0 as u64) != target_node_id {
+                continue;
+            }
+            found_node = true;
+
+            let dist = distance(&agent_pos.0, &node_pos.0);
+            if dist > gather_range {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some(format!("out of range: {:.1} > {:.1}", dist, gather_range)),
+                };
+                break;
+            }
+
+            if !accessible.0 {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("node not accessible".to_string()),
+                };
+                break;
+            }
+
+            if quantity.current <= 0.0 {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("node depleted".to_string()),
+                };
+                break;
+            }
+
+            if !inventory.has_empty_slot() {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("inventory full".to_string()),
+                };
+                break;
+            }
+
+            // All preconditions met. Start ongoing gather.
+            commands.entity(agent_entity).insert(OngoingAction {
+                action: Action::Gather { resource_node: target_node_id },
+                ticks_remaining: gather_duration,
+                target_entity: None,
+            });
+
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "gather".to_string(),
+                    target: Some(target_node_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "gather".to_string(),
+                    target: Some(target_node_id),
+                },
+                result: ActionResult::Pending,
+                detail: Some(format!("started, ticks_remaining={}", gather_duration)),
+            };
+            break;
+        }
+
+        if !found_node {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "gather".to_string(),
+                    target: Some(target_node_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("resource node not found".to_string()),
+            };
+        }
+    }
+}
+
+// -- Resource tick system --
+
+pub fn tick_resources(
+    clock: Res<SimClock>,
+    zones: Query<(&ZoneId, &ThawState), With<ZoneBounds>>,
+    mut nodes: Query<(
+        &CurrentZone,
+        &mut ResourceQuantity,
+        &mut Accessible,
+        &RequiresThawLevel,
+        &DegradeAtThawLevel,
+    ), With<ResourceNodeId>>,
+) {
+    let dt = clock.dt as f32;
+
+    // Build zone thaw lookup
+    let zone_thaw: std::collections::HashMap<u32, f32> = zones
+        .iter()
+        .map(|(id, thaw)| (id.0, thaw.level))
+        .collect();
+
+    for (zone, mut quantity, mut accessible, requires_thaw, degrade_at) in nodes.iter_mut() {
+        let thaw_level = zone_thaw.get(&zone.0 .0).copied().unwrap_or(0.0);
+
+        // Accessibility based on thaw level
+        let mut is_accessible = thaw_level >= requires_thaw.0;
+
+        // CryoCrystal degradation: becomes inaccessible when thaw exceeds threshold
+        if let Some(degrade_level) = degrade_at.0 {
+            if thaw_level >= degrade_level {
+                is_accessible = false;
+            }
+        }
+
+        accessible.0 = is_accessible;
+
+        // Regeneration: only if node has some quantity and is below max
+        if quantity.current > 0.0 && quantity.current < quantity.max {
+            quantity.current = (quantity.current + quantity.regen_rate * dt).min(quantity.max);
+        }
+
+        // Depleted nodes stay at 0
+        if quantity.current < 0.0 {
+            quantity.current = 0.0;
         }
     }
 }
