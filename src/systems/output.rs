@@ -745,6 +745,123 @@ fn build_base_status(
     }
 }
 
+// -- Metrics recording system --
+
+/// Each tick, write a TickMetrics struct to the binary metrics log.
+pub fn record_metrics(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    tracker: Res<ThroughputTracker>,
+    metrics_log: Option<ResMut<crate::scoring::MetricsLog>>,
+    agents: Query<(
+        &AgentId,
+        &Position,
+        &Energy,
+        &BiosphereExposure,
+        &CorruptionState,
+        &ActionBuffer,
+        &ActionTimestamp,
+        &BandwidthBudget,
+    ), With<AgentId>>,
+    outpost: Query<&Integrity, With<Outpost>>,
+    zones: Query<&ThawState, With<ZoneId>>,
+    fauna_query: Query<&FaunaId>,
+    resource_nodes: Query<&Accessible, With<ResourceNodeId>>,
+    routes: Query<&crate::ecs::components::Traversable, With<crate::ecs::components::RouteId>>,
+) {
+    use std::io::Write;
+    use crate::scoring::{AgentMetrics, TickMetrics};
+
+    let mut log = match metrics_log {
+        Some(l) => l,
+        None => return,
+    };
+
+    let base_health = outpost.iter().next().map(|i| i.0).unwrap_or(0.0);
+
+    let zone_count = zones.iter().count() as f32;
+    let thaw_progress = if zone_count > 0.0 {
+        zones.iter().map(|t| t.level).sum::<f32>() / zone_count
+    } else {
+        0.0
+    };
+
+    // Compute throughput rate from tracker
+    let window = 60u64;
+    let recent_sum: f32 = tracker.recent_deliveries.iter()
+        .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
+        .map(|(_, amt)| *amt)
+        .sum();
+    let throughput_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+
+    let per_agent: Vec<AgentMetrics> = agents.iter().map(|(aid, pos, energy, exposure, corruption, action, ts, bw)| {
+        AgentMetrics {
+            agent_id: aid.0,
+            action_type: action.0.action_type_str().to_string(),
+            action_staleness: clock.tick.saturating_sub(ts.0),
+            position_x: pos.0.x,
+            position_y: pos.0.y,
+            energy: energy.current,
+            exposure: exposure.level,
+            corruption_state: corruption.phase_name().to_string(),
+            messages_sent: 0, // TODO: track per-tick
+            bandwidth_used: bw.max - bw.remaining,
+        }
+    }).collect();
+
+    let wall_elapsed = log.start_wall.elapsed();
+    let wall_time_ms = wall_elapsed.as_millis() as u64;
+
+    let tick_metrics = TickMetrics {
+        tick: clock.tick,
+        sim_time: clock.sim_time,
+        wall_time_ms,
+        base_health,
+        throughput_rate,
+        per_agent,
+        thaw_progress,
+        fauna_count: fauna_query.iter().count() as u32,
+        accessible_resource_nodes: resource_nodes.iter().filter(|a| a.0).count() as u32,
+        traversable_routes: routes.iter().filter(|t| t.0).count() as u32,
+    };
+
+    let bytes = rmp_serde::to_vec(&tick_metrics).unwrap_or_default();
+    // Write length-prefixed: [len:4][msgpack data]
+    let len = bytes.len() as u32;
+    let _ = log.writer.write_all(&len.to_le_bytes());
+    let _ = log.writer.write_all(&bytes);
+}
+
+/// Publish the final EpisodeScore on the state PUB socket when the episode ends.
+pub fn publish_final_score(
+    sockets: Res<ZmqSockets>,
+    clock: Res<SimClock>,
+    mut outcome: Option<ResMut<crate::scoring::EpisodeOutcome>>,
+    running: Res<EpisodeRunning>,
+) {
+    if running.0 {
+        return;
+    }
+    let outcome = match outcome.as_mut() {
+        Some(o) => o,
+        None => return,
+    };
+    if outcome.published {
+        return;
+    }
+    outcome.published = true;
+
+    let payload = net::serialize(&outcome.score, sockets.use_json);
+    let msg = net::build_state_message(clock.tick, &payload);
+
+    if let Err(e) = sockets.state_pub.send(&msg, zmq::DONTWAIT) {
+        if e != zmq::Error::EAGAIN {
+            eprintln!("thaw: final score pub send error: {}", e);
+        }
+    }
+    println!("thaw: final score published: outcome={}", outcome.score.outcome);
+}
+
 // -- Handshake system (runs in Update, not FixedUpdate, for responsiveness) --
 
 pub fn handle_control_messages(

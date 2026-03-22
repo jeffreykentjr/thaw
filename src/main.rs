@@ -28,6 +28,10 @@ struct Cli {
     /// Use JSON serialization instead of MessagePack (for debugging)
     #[arg(long)]
     json_mode: bool,
+
+    /// Path for the binary metrics log file
+    #[arg(long, default_value = "thaw-metrics.bin")]
+    metrics_path: PathBuf,
 }
 
 fn advance_sim_clock(mut clock: ResMut<SimClock>) {
@@ -39,11 +43,43 @@ fn advance_sim_clock(mut clock: ResMut<SimClock>) {
 fn check_max_ticks(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
+    tracker: Res<ThroughputTracker>,
     mut running: ResMut<EpisodeRunning>,
+    mut commands: Commands,
+    existing_outcome: Option<Res<thaw::scoring::EpisodeOutcome>>,
 ) {
+    if existing_outcome.is_some() {
+        // Outcome already determined by check_episode_end (scenario/extraction)
+        if !running.0 {
+            return;
+        }
+    }
     if let Some(max_ticks) = config.0.max_ticks {
-        if clock.tick >= max_ticks {
+        if clock.tick >= max_ticks && running.0 {
             running.0 = false;
+            // Only insert outcome if not already set
+            if existing_outcome.is_none() {
+                let total_deliveries: f32 = tracker.recent_deliveries.iter().map(|(_, a)| *a).sum();
+                let window_secs = 120.0 / config.0.tick_rate as f32;
+                let current_rate = if window_secs > 0.0 { total_deliveries / window_secs } else { 0.0 };
+                let mean_throughput = if clock.tick > 0 {
+                    total_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
+                } else {
+                    0.0
+                };
+                println!("thaw: episode ended -- max_ticks reached (timeout)");
+                commands.insert_resource(thaw::scoring::EpisodeOutcome {
+                    score: thaw::scoring::EpisodeScore {
+                        outcome: "timeout".to_string(),
+                        survival_ticks: clock.tick,
+                        extraction_completion: None,
+                        peak_throughput: current_rate,
+                        mean_throughput,
+                        scenario_results: None,
+                    },
+                    published: false,
+                });
+            }
         }
     }
 }
@@ -116,6 +152,16 @@ fn main() {
     app.insert_resource(DisasterTracker::default());
     app.insert_resource(DisasterEvents::default());
     app.insert_resource(ThroughputTracker::default());
+
+    // Metrics log
+    match thaw::scoring::MetricsLog::new(&cli.metrics_path) {
+        Ok(log) => {
+            app.insert_resource(log);
+        }
+        Err(e) => {
+            eprintln!("thaw: warning: {}", e);
+        }
+    }
 
     // Startup: spawn world entities
     app.add_systems(Startup, simulation::spawn_world);
@@ -276,11 +322,18 @@ fn main() {
         (
             output::export_observations,
             output::export_global_state,
+            output::record_metrics,
             check_max_ticks,
         )
             .after(communication::inject_corrupt_messages)
             .after(simulation::tick_energy)
             .after(simulation::tick_base)
+            .after(simulation::check_episode_end),
+    );
+    app.add_systems(
+        FixedUpdate,
+        output::publish_final_score
+            .after(check_max_ticks)
             .after(simulation::check_episode_end),
     );
 

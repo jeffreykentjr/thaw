@@ -1,0 +1,197 @@
+# Late game crisis: endurance, starts at high thaw (0.6+), immediate biosphere pressure.
+# Tests agent ability to manage an already-deteriorating environment.
+
+seed = 500
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 18000
+
+[map]
+
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+radius = 100.0
+initial_terrain = "thawed"
+initial_thaw_level = 0.6
+
+[[map.zones]]
+zone_id = 1
+position = { x = 250.0, y = 0.0 }
+radius = 80.0
+initial_terrain = "thawed"
+initial_thaw_level = 0.7
+
+[[map.zones]]
+zone_id = 2
+position = { x = -200.0, y = 150.0 }
+radius = 90.0
+initial_terrain = "thawing"
+initial_thaw_level = 0.5
+
+[[map.zones]]
+zone_id = 3
+position = { x = 100.0, y = -250.0 }
+radius = 70.0
+initial_terrain = "thawed"
+initial_thaw_level = 0.65
+
+[[map.zones]]
+zone_id = 4
+position = { x = -150.0, y = -200.0 }
+radius = 85.0
+initial_terrain = "thawing"
+initial_thaw_level = 0.55
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.2
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 4
+zone_a = 1
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.5
+
+[[map.routes]]
+route_id = 5
+zone_a = 2
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.3
+
+[thaw]
+thaw_rate = 0.002
+acceleration = 0.0002
+[[thaw.thaw_centers]]
+position = { x = 250.0, y = 0.0 }
+intensity = 1.5
+[[thaw.thaw_centers]]
+position = { x = -150.0, y = -200.0 }
+intensity = 1.0
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 80.0
+processing_slots = 2
+[outpost.thermal]
+initial_buffer = 40.0
+buffer_max = 100.0
+drain_rate = 0.08
+[outpost.power]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.06
+[outpost.biofilter]
+initial_buffer = 30.0
+buffer_max = 100.0
+drain_rate = 0.07
+
+[agents]
+count = 4
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.5
+perception_range = 120.0
+inventory_slots = 4
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.1
+requires_thaw_level = 0.2
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 2
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 0.7
+regen_rate = 0.05
+requires_thaw_level = 0.2
+degrade_at_thaw_level = 0.5
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 3
+resource_type = "xenoflora_sample"
+quantity_max = 40.0
+quality = 0.6
+regen_rate = 0.08
+requires_thaw_level = 0.7
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 4
+resource_type = "geothermal_ore"
+quantity_max = 35.0
+quality = 0.9
+regen_rate = 0.06
+requires_thaw_level = 0.2
+harvest_noise = 4.0
+
+# Immediate biosphere surge on high-thaw zones
+[[disasters]]
+id = 0
+[disasters.trigger]
+type = "at_tick"
+tick = 1
+[disasters.effect]
+type = "biosphere_surge"
+zones = [1, 3]
+activity_boost = 0.5
+permanent = true
+
+[fauna]
+grazer_noise_threshold = 4.0
+grazer_pack_size_min = 3
+grazer_pack_size_max = 8
+stalker_stationary_threshold = 40
+stalker_biosphere_threshold = 0.4
+leviathan_biosphere_threshold = 0.7
+leviathan_spawn_chance_per_tick = 0.001
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+[corruption]
+exposure_threshold = 0.25
+base_rate = 0.015
+onset_threshold = 5.0
+assimilation_rate = 0.008
+decay_rate = 0.01
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8

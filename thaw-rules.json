@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "actions": {
+    "noop": {
+      "description": "Do nothing for one tick.",
+      "energy_cost": 0,
+      "duration_ticks": 1,
+      "preconditions": []
+    },
+    "move": {
+      "description": "Move toward a target position.",
+      "energy_cost_per_tick": 1.0,
+      "duration_ticks": "variable (distance / movement_speed)",
+      "preconditions": ["not exhausted", "route traversable between zones"]
+    },
+    "gather": {
+      "description": "Harvest raw resources from a resource node.",
+      "energy_cost": 1.0,
+      "duration_ticks": 15,
+      "preconditions": [
+        "within gather_range of accessible resource node",
+        "resource node has quantity > 0",
+        "agent has empty inventory slot",
+        "not exhausted"
+      ],
+      "yields": "up to 5 units of raw resource per completion",
+      "side_effects": ["increases zone harvest noise"]
+    },
+    "process": {
+      "description": "Convert raw resources into processed goods at a station.",
+      "energy_cost": 2.0,
+      "duration_ticks": 30,
+      "preconditions": [
+        "within interact_range of processing station (outpost or field station)",
+        "station has open processing slot",
+        "agent has raw resource in specified inventory slot",
+        "agent has empty inventory slot for output",
+        "not exhausted"
+      ],
+      "recipes": {
+        "GeothermalOre": {"output": "HeatCell", "yield_factor": 0.8},
+        "CryoCrystal": {"output": "FuelRod", "yield_factor": 0.6},
+        "XenofloraSample": {"output": "FilterCompound", "yield_factor": 0.7}
+      },
+      "building_material_mode": "Any raw resource can produce BuildingMaterial (yield 1:1) when building_material=true"
+    },
+    "deposit": {
+      "description": "Deposit processed goods into outpost subsystems or extraction depot.",
+      "energy_cost": 0,
+      "duration_ticks": 1,
+      "preconditions": [
+        "within interact_range of target",
+        "agent has depositable item in specified slot"
+      ],
+      "targets": {
+        "outpost (id=0)": {
+          "accepts": ["HeatCell", "FuelRod", "FilterCompound"],
+          "effect": "Refills corresponding subsystem buffer (thermal/power/biofilter)"
+        },
+        "extraction_depot (id=1)": {
+          "accepts": ["HeatCell", "FuelRod", "FilterCompound"],
+          "effect": "Stockpiles toward extraction requirements (extraction mode only)"
+        }
+      }
+    },
+    "build": {
+      "description": "Construct a new structure at a position.",
+      "energy_cost": 3.0,
+      "preconditions": [
+        "agent has BuildingMaterial in inventory",
+        "not exhausted"
+      ],
+      "structure_types": {
+        "FieldStation": {
+          "material_cost": 3,
+          "duration_ticks": 60,
+          "provides": "1 remote processing slot, health=50"
+        },
+        "CommRelay": {
+          "material_cost": 1,
+          "duration_ticks": 30,
+          "provides": "extends communication range in zone, health=30"
+        }
+      }
+    },
+    "repair": {
+      "description": "Repair a damaged structure.",
+      "energy_cost": 1.5,
+      "duration_ticks": 20,
+      "preconditions": [
+        "within interact_range of damaged structure",
+        "agent has BuildingMaterial",
+        "structure health < max",
+        "not exhausted"
+      ],
+      "effect": "Restores structure health, consumes 1 BuildingMaterial"
+    },
+    "repel": {
+      "description": "Contribute to repelling a leviathan from a zone.",
+      "energy_cost": 5.0,
+      "duration_ticks": 30,
+      "preconditions": [
+        "agent is in a zone with a leviathan",
+        "not exhausted"
+      ],
+      "mechanic": "Multiple agents must repel within repel_window ticks. When repel_threshold distinct agents contribute, leviathan departs."
+    },
+    "send_message": {
+      "description": "Send a message to another agent or broadcast.",
+      "energy_cost": 0,
+      "duration_ticks": 1,
+      "preconditions": ["sufficient bandwidth budget"],
+      "message_types": {
+        "ResourceSighting": {"bandwidth_cost": 2},
+        "ThreatAlert": {"bandwidth_cost": 2},
+        "PositionReport": {"bandwidth_cost": 1},
+        "RoleDeclaration": {"bandwidth_cost": 1},
+        "CoordinationRequest": {"bandwidth_cost": 3},
+        "CoordinationAck": {"bandwidth_cost": 1},
+        "InventoryReport": {"bandwidth_cost": 2},
+        "Warning": {"bandwidth_cost": 2}
+      }
+    }
+  },
+  "fauna": {
+    "grazer": {
+      "spawn_trigger": "zone harvest_noise exceeds grazer_noise_threshold",
+      "behavior": "Spawns in packs. Alert when agents nearby. Attacks in packs. Retreats when health low.",
+      "damage": 2.0,
+      "speed_multiplier": 0.8
+    },
+    "stalker": {
+      "spawn_trigger": "zone biosphere_activity exceeds stalker_biosphere_threshold AND agent stationary for stalker_stationary_threshold ticks",
+      "behavior": "Lurks near stationary agents. Ambush attacks. Hard to detect (30% perception range).",
+      "damage": 5.0,
+      "speed_multiplier": 1.2
+    },
+    "leviathan": {
+      "spawn_trigger": "zone biosphere_activity exceeds leviathan_biosphere_threshold, random chance per tick",
+      "behavior": "Occupies entire zone. Blocks resource access. Must be repelled by coordinated agents.",
+      "damage": 0,
+      "departure": "Leaves after departure_ticks OR when repel_threshold agents contribute repel actions within repel_window"
+    }
+  },
+  "corruption": {
+    "phases": {
+      "clean": "No corruption. Default state.",
+      "blending": "Partial corruption. Actions may be deflected by biosphere intent. Ratio increases over time with exposure.",
+      "assimilated": "Fully corrupted. All actions overridden by biosphere intent."
+    },
+    "exposure": "Accumulates when agent is in zone with biosphere_activity above exposure_threshold. Decays otherwise.",
+    "onset": "When cumulative exposure exceeds onset_threshold, agent transitions to blending phase.",
+    "progression": "Blending ratio increases at assimilation_rate per tick while exposed, decays at decay_rate otherwise.",
+    "biosphere_intent": {
+      "mimic_phase": "ratio < mimic_ceiling: subtle action modifications, inaccurate messages",
+      "sabotage_phase": "ratio >= mimic_ceiling and < sabotage_ceiling: false messages, harmful actions",
+      "overt_phase": "ratio >= sabotage_ceiling: direct sabotage, goes silent on comms"
+    }
+  },
+  "subsystems": {
+    "thermal": {
+      "refill_item": "HeatCell",
+      "failure_effect": "Integrity decays faster; thaw damage increases"
+    },
+    "power": {
+      "refill_item": "FuelRod",
+      "failure_effect": "Processing station offline; comm range halved; perception reduced"
+    },
+    "biofilter": {
+      "refill_item": "FilterCompound",
+      "failure_effect": "Contamination rises; biosphere exposure rate increases"
+    }
+  },
+  "game_modes": {
+    "endurance": "Survive as long as possible. Episode ends when integrity reaches 0 or max_ticks.",
+    "extraction": "Stockpile required resources in depot before extraction_tick. Win if all requirements met.",
+    "scenario": "Meet specific success_criteria before max_ticks."
+  }
+}
