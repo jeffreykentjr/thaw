@@ -207,7 +207,10 @@ sabotage_ceiling = 0.8
     #[test]
     fn test_load_baseline_toml() {
         if let Some(config) = load_episode_or_skip("baseline.toml") {
-            assert!(matches!(config.game_mode, crate::config::GameMode::Endurance));
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Endurance
+            ));
             assert!(config.disasters.is_empty());
             assert_eq!(config.agents.count, 4);
         }
@@ -216,7 +219,10 @@ sabotage_ceiling = 0.8
     #[test]
     fn test_load_single_plague_toml() {
         if let Some(config) = load_episode_or_skip("single_plague.toml") {
-            assert!(matches!(config.game_mode, crate::config::GameMode::Endurance));
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Endurance
+            ));
             assert_eq!(config.disasters.len(), 1);
         }
     }
@@ -224,7 +230,10 @@ sabotage_ceiling = 0.8
     #[test]
     fn test_load_flood_cascade_toml() {
         if let Some(config) = load_episode_or_skip("flood_cascade.toml") {
-            assert!(matches!(config.game_mode, crate::config::GameMode::Endurance));
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Endurance
+            ));
             assert_eq!(config.disasters.len(), 3);
         }
     }
@@ -232,7 +241,10 @@ sabotage_ceiling = 0.8
     #[test]
     fn test_load_corruption_onset_toml() {
         if let Some(config) = load_episode_or_skip("corruption_onset.toml") {
-            assert!(matches!(config.game_mode, crate::config::GameMode::Scenario(_)));
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Scenario(_)
+            ));
             assert_eq!(config.agents.spawn_zone, 1);
         }
     }
@@ -240,7 +252,10 @@ sabotage_ceiling = 0.8
     #[test]
     fn test_load_late_game_crisis_toml() {
         if let Some(config) = load_episode_or_skip("late_game_crisis.toml") {
-            assert!(matches!(config.game_mode, crate::config::GameMode::Endurance));
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Endurance
+            ));
             // Starts at high thaw
             let zone1 = config.map.zones.iter().find(|z| z.zone_id == 1).unwrap();
             assert!(zone1.initial_thaw_level >= 0.6);
@@ -250,7 +265,10 @@ sabotage_ceiling = 0.8
     #[test]
     fn test_load_full_gauntlet_toml() {
         if let Some(config) = load_episode_or_skip("full_gauntlet.toml") {
-            assert!(matches!(config.game_mode, crate::config::GameMode::Endurance));
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Endurance
+            ));
             assert!(config.disasters.len() >= 5);
         }
     }
@@ -258,7 +276,10 @@ sabotage_ceiling = 0.8
     #[test]
     fn test_load_trust_inference_toml() {
         if let Some(config) = load_episode_or_skip("trust_inference.toml") {
-            assert!(matches!(config.game_mode, crate::config::GameMode::Scenario(_)));
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Scenario(_)
+            ));
             assert_eq!(config.agents.count, 4);
             assert_eq!(config.agents.spawn_zone, 1);
         }

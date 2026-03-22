@@ -11,7 +11,10 @@ use thaw::net;
 use thaw::systems::{communication, input, output, simulation};
 
 #[derive(Parser, Debug)]
-#[command(name = "thaw", about = "Continuous-time cooperative multi-agent benchmark")]
+#[command(
+    name = "thaw",
+    about = "Continuous-time cooperative multi-agent benchmark"
+)]
 struct Cli {
     /// Path to episode config file (TOML)
     #[arg(short, long, default_value = "episodes/standard.toml")]
@@ -48,36 +51,35 @@ fn check_max_ticks(
     mut commands: Commands,
     existing_outcome: Option<Res<thaw::scoring::EpisodeOutcome>>,
 ) {
-    if existing_outcome.is_some() {
+    if existing_outcome.is_some() && !running.0 {
         // Outcome already determined by check_episode_end (scenario/extraction)
-        if !running.0 {
-            return;
-        }
+        return;
     }
-    if let Some(max_ticks) = config.0.max_ticks {
-        if clock.tick >= max_ticks && running.0 {
-            running.0 = false;
-            // Only insert outcome if not already set
-            if existing_outcome.is_none() {
-                let peak_throughput = tracker.peak_throughput;
-                let mean_throughput = if clock.tick > 0 {
-                    tracker.total_lifetime_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
-                } else {
-                    0.0
-                };
-                println!("thaw: episode ended -- max_ticks reached (timeout)");
-                commands.insert_resource(thaw::scoring::EpisodeOutcome {
-                    score: thaw::scoring::EpisodeScore {
-                        outcome: "timeout".to_string(),
-                        survival_ticks: clock.tick,
-                        extraction_completion: None,
-                        peak_throughput,
-                        mean_throughput,
-                        scenario_results: None,
-                    },
-                    published: false,
-                });
-            }
+    if let Some(max_ticks) = config.0.max_ticks
+        && clock.tick >= max_ticks
+        && running.0
+    {
+        running.0 = false;
+        // Only insert outcome if not already set
+        if existing_outcome.is_none() {
+            let peak_throughput = tracker.peak_throughput;
+            let mean_throughput = if clock.tick > 0 {
+                tracker.total_lifetime_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
+            } else {
+                0.0
+            };
+            println!("thaw: episode ended -- max_ticks reached (timeout)");
+            commands.insert_resource(thaw::scoring::EpisodeOutcome {
+                score: thaw::scoring::EpisodeScore {
+                    outcome: "timeout".to_string(),
+                    survival_ticks: clock.tick,
+                    extraction_completion: None,
+                    peak_throughput,
+                    mean_throughput,
+                    scenario_results: None,
+                },
+                published: false,
+            });
         }
     }
 }
@@ -130,7 +132,11 @@ fn main() {
 
     let agent_registry = net::AgentRegistry::new(config.agents.count);
 
-    let loop_delay = if realtime { tick_duration } else { Duration::ZERO };
+    let loop_delay = if realtime {
+        tick_duration
+    } else {
+        Duration::ZERO
+    };
 
     let mut app = App::new();
     app.add_plugins(TimePlugin);
@@ -193,8 +199,7 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
-        simulation::revert_temporary_disasters
-            .after(simulation::tick_disasters),
+        simulation::revert_temporary_disasters.after(simulation::tick_disasters),
     );
     app.add_systems(
         FixedUpdate,
@@ -234,8 +239,7 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
-        simulation::update_throughput_tracker
-            .after(simulation::apply_deposit),
+        simulation::update_throughput_tracker.after(simulation::apply_deposit),
     );
     app.add_systems(
         FixedUpdate,
@@ -263,13 +267,11 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
-        simulation::check_episode_end
-            .after(simulation::tick_base),
+        simulation::check_episode_end.after(simulation::tick_base),
     );
     app.add_systems(
         FixedUpdate,
-        simulation::update_stationarity
-            .after(simulation::apply_movement),
+        simulation::update_stationarity.after(simulation::apply_movement),
     );
     app.add_systems(
         FixedUpdate,
@@ -305,13 +307,11 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
-        communication::deliver_messages
-            .after(communication::consume_messages),
+        communication::deliver_messages.after(communication::consume_messages),
     );
     app.add_systems(
         FixedUpdate,
-        communication::inject_corrupt_messages
-            .after(communication::deliver_messages),
+        communication::inject_corrupt_messages.after(communication::deliver_messages),
     );
 
     // Stage: output

@@ -418,26 +418,41 @@ impl RegistrationResponse {
             _ => None,
         };
 
-        let zones = config.map.zones.iter().map(|z| ZoneInfo {
-            zone_id: z.zone_id,
-            position: z.position,
-            radius: z.radius,
-            initial_terrain: z.initial_terrain.clone(),
-            initial_thaw_level: z.initial_thaw_level,
-        }).collect();
+        let zones = config
+            .map
+            .zones
+            .iter()
+            .map(|z| ZoneInfo {
+                zone_id: z.zone_id,
+                position: z.position,
+                radius: z.radius,
+                initial_terrain: z.initial_terrain.clone(),
+                initial_thaw_level: z.initial_thaw_level,
+            })
+            .collect();
 
-        let routes = config.map.routes.iter().map(|r| RouteInfo {
-            route_id: r.route_id,
-            zone_a: r.zone_a,
-            zone_b: r.zone_b,
-            initial_traversable: r.initial_traversable,
-            base_traversal_cost: r.base_traversal_cost,
-        }).collect();
+        let routes = config
+            .map
+            .routes
+            .iter()
+            .map(|r| RouteInfo {
+                route_id: r.route_id,
+                zone_a: r.zone_a,
+                zone_b: r.zone_b,
+                initial_traversable: r.initial_traversable,
+                base_traversal_cost: r.base_traversal_cost,
+            })
+            .collect();
 
-        let thaw_centers = config.thaw.thaw_centers.iter().map(|c| ThawCenterInfo {
-            position: c.position,
-            intensity: c.intensity,
-        }).collect();
+        let thaw_centers = config
+            .thaw
+            .thaw_centers
+            .iter()
+            .map(|c| ThawCenterInfo {
+                position: c.position,
+                intensity: c.intensity,
+            })
+            .collect();
 
         let resource_types = vec![
             "GeothermalOre".to_string(),

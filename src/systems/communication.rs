@@ -4,8 +4,7 @@ use crate::config::Position2D;
 use crate::ecs::components::{
     Action, ActionBuffer, ActionOutcome, ActionResult, ActionSummary, AgentId, BandwidthBudget,
     BiosphereActivity, CommInterference, CorruptionState, CurrentZone, Message, MessageInbox,
-    MessageOutbox, MessageTarget, Position, ResourceNodeId, ResourceNodeType,
-    ZoneBounds, ZoneId,
+    MessageOutbox, MessageTarget, Position, ResourceNodeId, ResourceNodeType, ZoneBounds, ZoneId,
 };
 use crate::ecs::resources::*;
 use crate::systems::simulation::distance;
@@ -43,18 +42,21 @@ pub fn deliver_messages(
     zones: Query<(&ZoneId, &CommInterference), With<ZoneBounds>>,
     mut outboxes: Query<(&AgentId, &Position, &CurrentZone, &mut MessageOutbox), With<AgentId>>,
     mut inboxes: Query<(&AgentId, &Position, &mut MessageInbox), With<AgentId>>,
-    structures: Query<(&CurrentZone, &crate::ecs::components::Structure), With<crate::ecs::components::StructureId>>,
+    structures: Query<
+        (&CurrentZone, &crate::ecs::components::Structure),
+        With<crate::ecs::components::StructureId>,
+    >,
 ) {
     // Build zone interference lookup
-    let zone_interference: std::collections::HashMap<u32, f32> = zones
-        .iter()
-        .map(|(zid, ci)| (zid.0, ci.factor))
-        .collect();
+    let zone_interference: std::collections::HashMap<u32, f32> =
+        zones.iter().map(|(zid, ci)| (zid.0, ci.factor)).collect();
 
     // Build set of zones containing an operational CommRelay
     let comm_relay_zones: std::collections::HashSet<u32> = structures
         .iter()
-        .filter(|(_, s)| s.structure_type == crate::ecs::components::StructureType::CommRelay && s.operational)
+        .filter(|(_, s)| {
+            s.structure_type == crate::ecs::components::StructureType::CommRelay && s.operational
+        })
         .map(|(cz, _)| cz.0.0)
         .collect();
 
@@ -67,15 +69,14 @@ pub fn deliver_messages(
         }
 
         let interference = zone_interference
-            .get(&sender_zone.0 .0)
+            .get(&sender_zone.0.0)
             .copied()
             .unwrap_or(0.0);
-        let mut effective_range = params.0.comm_base_range
-            * (1.0 - interference)
-            * power_status.comm_range_factor;
+        let mut effective_range =
+            params.0.comm_base_range * (1.0 - interference) * power_status.comm_range_factor;
 
         // CommRelay in sender's zone provides a 50% range bonus
-        if comm_relay_zones.contains(&sender_zone.0 .0) {
+        if comm_relay_zones.contains(&sender_zone.0.0) {
             effective_range *= 1.5;
         }
 
@@ -115,22 +116,17 @@ pub fn deliver_messages(
 
 /// Inject false messages from corrupted agents into their outboxes.
 /// Runs after deliver_messages to add fake comms for the next tick.
+#[allow(clippy::type_complexity)]
 pub fn inject_corrupt_messages(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     mut rng: ResMut<SimRng>,
-    mut agents: Query<(
-        &AgentId,
-        &Position,
-        &CorruptionState,
-        &mut MessageOutbox,
-    ), With<AgentId>>,
+    mut agents: Query<(&AgentId, &Position, &CorruptionState, &mut MessageOutbox), With<AgentId>>,
     zones: Query<(&ZoneId, &Position, &BiosphereActivity), With<ZoneBounds>>,
-    resource_nodes: Query<(
-        &ResourceNodeId,
-        &Position,
-        &ResourceNodeType,
-    ), (With<ResourceNodeId>, Without<AgentId>, Without<ZoneBounds>)>,
+    resource_nodes: Query<
+        (&ResourceNodeId, &Position, &ResourceNodeType),
+        (With<ResourceNodeId>, Without<AgentId>, Without<ZoneBounds>),
+    >,
 ) {
     use crate::ecs::components::{Message, MessagePayload, MessageTarget, ResourceType};
     use rand::Rng;
@@ -144,10 +140,7 @@ pub fn inject_corrupt_messages(
         .collect();
 
     // Collect zone centers for offset calculations
-    let zone_centers: Vec<Position2D> = zones
-        .iter()
-        .map(|(_, pos, _)| pos.0)
-        .collect();
+    let zone_centers: Vec<Position2D> = zones.iter().map(|(_, pos, _)| pos.0).collect();
 
     for (agent_id, agent_pos, corruption, mut outbox) in agents.iter_mut() {
         let ratio = match corruption {
@@ -165,7 +158,11 @@ pub fn inject_corrupt_messages(
             // Mimic phase: occasionally send slightly inaccurate ResourceSighting
             // ~5% chance per tick
             if rng.0.random_range(0.0f32..1.0) < 0.05 {
-                let node_idx = if nodes.is_empty() { 0 } else { rng.0.random_range(0..nodes.len() as u32) as usize };
+                let node_idx = if nodes.is_empty() {
+                    0
+                } else {
+                    rng.0.random_range(0..nodes.len() as u32) as usize
+                };
                 if let Some((_nid, npos, rtype)) = nodes.get(node_idx) {
                     let offset_x = rng.0.random_range(-50.0f32..50.0);
                     let offset_y = rng.0.random_range(-50.0f32..50.0);
@@ -253,15 +250,22 @@ pub fn inject_corrupt_messages(
 /// set outcome to Success immediately.
 pub fn handle_send_message(
     clock: Res<SimClock>,
-    mut agents: Query<(
-        &AgentId,
-        &mut ActionBuffer,
-        &mut ActionOutcome,
-        &mut MessageOutbox,
-    ), With<AgentId>>,
+    mut agents: Query<
+        (
+            &AgentId,
+            &mut ActionBuffer,
+            &mut ActionOutcome,
+            &mut MessageOutbox,
+        ),
+        With<AgentId>,
+    >,
 ) {
     for (agent_id, mut buffer, mut outcome, mut outbox) in agents.iter_mut() {
-        if let Action::SendMessage { ref message, ref target } = buffer.0 {
+        if let Action::SendMessage {
+            ref message,
+            ref target,
+        } = buffer.0
+        {
             // Stamp the message with sender and tick
             let mut msg = message.clone();
             msg.sender = agent_id.0;

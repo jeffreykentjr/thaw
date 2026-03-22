@@ -14,11 +14,11 @@ use protocol::*;
 // - Bevy's NonSend would work but complicates system scheduling
 
 pub struct ZmqSockets {
-    pub obs_pub: zmq::Socket,    // PUB: per-agent observations
-    pub act_pull: zmq::Socket,   // PULL: agent actions
-    pub state_pub: zmq::Socket,  // PUB: global state
-    pub ctrl_rep: zmq::Socket,   // REP: control/handshake
-    pub use_json: bool,          // JSON mode for debugging
+    pub obs_pub: zmq::Socket,   // PUB: per-agent observations
+    pub act_pull: zmq::Socket,  // PULL: agent actions
+    pub state_pub: zmq::Socket, // PUB: global state
+    pub ctrl_rep: zmq::Socket,  // REP: control/handshake
+    pub use_json: bool,         // JSON mode for debugging
 }
 
 // SAFETY: ZMQ sockets are only accessed from the main thread via Bevy systems.
@@ -54,34 +54,58 @@ impl AgentRegistry {
 pub fn create_zmq_sockets(use_tcp: bool, use_json: bool) -> Result<ZmqSockets, String> {
     let ctx = zmq::Context::new();
 
-    let obs_pub = ctx.socket(zmq::PUB)
+    let obs_pub = ctx
+        .socket(zmq::PUB)
         .map_err(|e| format!("failed to create obs PUB socket: {}", e))?;
-    let act_pull = ctx.socket(zmq::PULL)
+    let act_pull = ctx
+        .socket(zmq::PULL)
         .map_err(|e| format!("failed to create act PULL socket: {}", e))?;
-    let state_pub = ctx.socket(zmq::PUB)
+    let state_pub = ctx
+        .socket(zmq::PUB)
         .map_err(|e| format!("failed to create state PUB socket: {}", e))?;
-    let ctrl_rep = ctx.socket(zmq::REP)
+    let ctrl_rep = ctx
+        .socket(zmq::REP)
         .map_err(|e| format!("failed to create ctrl REP socket: {}", e))?;
 
     if use_tcp {
-        obs_pub.bind("tcp://0.0.0.0:9100").map_err(|e| format!("bind obs: {}", e))?;
-        act_pull.bind("tcp://0.0.0.0:9101").map_err(|e| format!("bind act: {}", e))?;
-        state_pub.bind("tcp://0.0.0.0:9102").map_err(|e| format!("bind state: {}", e))?;
-        ctrl_rep.bind("tcp://0.0.0.0:9103").map_err(|e| format!("bind ctrl: {}", e))?;
+        obs_pub
+            .bind("tcp://0.0.0.0:9100")
+            .map_err(|e| format!("bind obs: {}", e))?;
+        act_pull
+            .bind("tcp://0.0.0.0:9101")
+            .map_err(|e| format!("bind act: {}", e))?;
+        state_pub
+            .bind("tcp://0.0.0.0:9102")
+            .map_err(|e| format!("bind state: {}", e))?;
+        ctrl_rep
+            .bind("tcp://0.0.0.0:9103")
+            .map_err(|e| format!("bind ctrl: {}", e))?;
         println!("thaw: ZMQ listening on TCP ports 9100-9103");
     } else {
-        obs_pub.bind("ipc:///tmp/thaw-obs").map_err(|e| format!("bind obs: {}", e))?;
-        act_pull.bind("ipc:///tmp/thaw-act").map_err(|e| format!("bind act: {}", e))?;
-        state_pub.bind("ipc:///tmp/thaw-state").map_err(|e| format!("bind state: {}", e))?;
-        ctrl_rep.bind("ipc:///tmp/thaw-ctrl").map_err(|e| format!("bind ctrl: {}", e))?;
+        obs_pub
+            .bind("ipc:///tmp/thaw-obs")
+            .map_err(|e| format!("bind obs: {}", e))?;
+        act_pull
+            .bind("ipc:///tmp/thaw-act")
+            .map_err(|e| format!("bind act: {}", e))?;
+        state_pub
+            .bind("ipc:///tmp/thaw-state")
+            .map_err(|e| format!("bind state: {}", e))?;
+        ctrl_rep
+            .bind("ipc:///tmp/thaw-ctrl")
+            .map_err(|e| format!("bind ctrl: {}", e))?;
         println!("thaw: ZMQ listening on IPC (ipc:///tmp/thaw-*)");
     }
 
     // Set non-blocking receive on action socket
-    act_pull.set_rcvtimeo(0).map_err(|e| format!("set rcvtimeo: {}", e))?;
+    act_pull
+        .set_rcvtimeo(0)
+        .map_err(|e| format!("set rcvtimeo: {}", e))?;
 
     // Set non-blocking receive on control socket for polling
-    ctrl_rep.set_rcvtimeo(0).map_err(|e| format!("set rcvtimeo: {}", e))?;
+    ctrl_rep
+        .set_rcvtimeo(0)
+        .map_err(|e| format!("set rcvtimeo: {}", e))?;
 
     Ok(ZmqSockets {
         obs_pub,
@@ -110,7 +134,10 @@ pub fn serialize<T: serde::Serialize>(value: &T, use_json: bool) -> Vec<u8> {
     }
 }
 
-pub fn deserialize_action(data: &[u8], use_json: bool) -> Result<crate::ecs::components::Action, String> {
+pub fn deserialize_action(
+    data: &[u8],
+    use_json: bool,
+) -> Result<crate::ecs::components::Action, String> {
     if use_json {
         serde_json::from_slice(data).map_err(|e| format!("json deserialize: {}", e))
     } else {
@@ -145,36 +172,60 @@ pub fn process_control_messages(
         let response_bytes = match request {
             Ok(ControlRequest::Register { agent_id }) => {
                 if agent_id >= config.agents.count {
-                    serialize(&ErrorResponse {
-                        status: "error".to_string(),
-                        error: format!("agent_id {} out of range (max {})", agent_id, config.agents.count - 1),
-                    }, sockets.use_json)
+                    serialize(
+                        &ErrorResponse {
+                            status: "error".to_string(),
+                            error: format!(
+                                "agent_id {} out of range (max {})",
+                                agent_id,
+                                config.agents.count - 1
+                            ),
+                        },
+                        sockets.use_json,
+                    )
                 } else if registry.registered.contains(&agent_id) {
-                    serialize(&ErrorResponse {
-                        status: "error".to_string(),
-                        error: format!("agent_id {} already registered", agent_id),
-                    }, sockets.use_json)
+                    serialize(
+                        &ErrorResponse {
+                            status: "error".to_string(),
+                            error: format!("agent_id {} already registered", agent_id),
+                        },
+                        sockets.use_json,
+                    )
                 } else {
                     registry.registered.insert(agent_id);
-                    println!("thaw: agent {} registered ({}/{})",
-                        agent_id, registry.registered.len(), registry.expected_count);
+                    println!(
+                        "thaw: agent {} registered ({}/{})",
+                        agent_id,
+                        registry.registered.len(),
+                        registry.expected_count
+                    );
                     let resp = RegistrationResponse::from_config(config);
                     serialize(&resp, sockets.use_json)
                 }
             }
             Ok(ControlRequest::Ready { agent_id }) => {
                 if !registry.registered.contains(&agent_id) {
-                    serialize(&ErrorResponse {
-                        status: "error".to_string(),
-                        error: format!("agent_id {} not registered", agent_id),
-                    }, sockets.use_json)
+                    serialize(
+                        &ErrorResponse {
+                            status: "error".to_string(),
+                            error: format!("agent_id {} not registered", agent_id),
+                        },
+                        sockets.use_json,
+                    )
                 } else {
                     registry.ready.insert(agent_id);
-                    println!("thaw: agent {} ready ({}/{})",
-                        agent_id, registry.ready.len(), registry.expected_count);
-                    serialize(&StatusResponse {
-                        status: "ok".to_string(),
-                    }, sockets.use_json)
+                    println!(
+                        "thaw: agent {} ready ({}/{})",
+                        agent_id,
+                        registry.ready.len(),
+                        registry.expected_count
+                    );
+                    serialize(
+                        &StatusResponse {
+                            status: "ok".to_string(),
+                        },
+                        sockets.use_json,
+                    )
                 }
             }
             Ok(ControlRequest::Info) => {
@@ -183,40 +234,54 @@ pub fn process_control_messages(
             }
             Ok(ControlRequest::Spectate) => {
                 let (obs_ep, state_ep) = if use_tcp {
-                    ("tcp://0.0.0.0:9100".to_string(), "tcp://0.0.0.0:9102".to_string())
+                    (
+                        "tcp://0.0.0.0:9100".to_string(),
+                        "tcp://0.0.0.0:9102".to_string(),
+                    )
                 } else {
-                    ("ipc:///tmp/thaw-obs".to_string(), "ipc:///tmp/thaw-state".to_string())
+                    (
+                        "ipc:///tmp/thaw-obs".to_string(),
+                        "ipc:///tmp/thaw-state".to_string(),
+                    )
                 };
-                serialize(&SpectateResponse {
-                    obs_endpoint: obs_ep,
-                    state_endpoint: state_ep,
-                }, sockets.use_json)
+                serialize(
+                    &SpectateResponse {
+                        obs_endpoint: obs_ep,
+                        state_endpoint: state_ep,
+                    },
+                    sockets.use_json,
+                )
             }
             Ok(ControlRequest::Rules) => {
                 // Return machine-readable rulebook from thaw-rules.json
                 match std::fs::read_to_string("thaw-rules.json") {
-                    Ok(json_str) => {
-                        match serde_json::from_str::<serde_json::Value>(&json_str) {
-                            Ok(rules) => serialize(&rules, sockets.use_json),
-                            Err(_) => serialize(&StatusResponse {
+                    Ok(json_str) => match serde_json::from_str::<serde_json::Value>(&json_str) {
+                        Ok(rules) => serialize(&rules, sockets.use_json),
+                        Err(_) => serialize(
+                            &StatusResponse {
                                 status: "ok".to_string(),
-                            }, sockets.use_json),
-                        }
-                    }
+                            },
+                            sockets.use_json,
+                        ),
+                    },
                     Err(_) => {
                         // Fallback: return status ok if file not found
-                        serialize(&StatusResponse {
-                            status: "ok".to_string(),
-                        }, sockets.use_json)
+                        serialize(
+                            &StatusResponse {
+                                status: "ok".to_string(),
+                            },
+                            sockets.use_json,
+                        )
                     }
                 }
             }
-            Err(e) => {
-                serialize(&ErrorResponse {
+            Err(e) => serialize(
+                &ErrorResponse {
                     status: "error".to_string(),
                     error: format!("invalid request: {}", e),
-                }, sockets.use_json)
-            }
+                },
+                sockets.use_json,
+            ),
         };
 
         if let Err(e) = sockets.ctrl_rep.send(&response_bytes, 0) {
