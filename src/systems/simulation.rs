@@ -513,16 +513,19 @@ pub fn check_episode_end(
     };
 
     // Compute throughput stats from tracker
-    let total_deliveries: f32 = tracker.recent_deliveries.iter().map(|(_, a)| *a).sum();
-    let window_secs = 120.0 / config.0.tick_rate as f32;
-    let current_rate = if window_secs > 0.0 { total_deliveries / window_secs } else { 0.0 };
-    // peak and mean: we only have the current window, so approximate
-    let peak_throughput = current_rate;
+    let peak_throughput = tracker.peak_throughput;
     let mean_throughput = if clock.tick > 0 {
-        total_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
+        tracker.total_lifetime_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
     } else {
         0.0
     };
+    // Current rate for scenario criterion checks
+    let window = 60u64;
+    let recent_sum: f32 = tracker.recent_deliveries.iter()
+        .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
+        .map(|(_, amt)| *amt)
+        .sum();
+    let current_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
 
     let make_score = |outcome: &str, extraction_completion: Option<f32>, scenario_results: Option<Vec<CriterionResult>>| {
         EpisodeScore {
@@ -2802,6 +2805,8 @@ pub fn tick_disasters(
         &mut Accessible,
     ), With<ResourceNodeId>>,
     mut routes: Query<(&RouteId, &RouteEndpoints, &mut Traversable), With<RouteId>>,
+    structure_entities: Query<(Entity, &CurrentZone), (With<StructureId>, Without<AgentId>, Without<ZoneBounds>, Without<FaunaId>, Without<ResourceNodeId>)>,
+    fauna_entities: Query<(Entity, &CurrentZone), (With<FaunaId>, Without<AgentId>, Without<ZoneBounds>, Without<StructureId>, Without<ResourceNodeId>)>,
 ) {
     use rand::Rng;
 
@@ -2932,6 +2937,20 @@ pub fn tick_disasters(
                 for (rid, _endpoints, mut trav) in routes.iter_mut() {
                     if affected_routes.contains(&rid.0) {
                         trav.0 = false;
+                    }
+                }
+
+                // Destroy structures (field stations, comm relays) in flooded zones
+                for (entity, zone) in structure_entities.iter() {
+                    if affected_zones.contains(&zone.0.0) {
+                        commands.entity(entity).despawn();
+                    }
+                }
+
+                // Despawn fauna in flooded zones
+                for (entity, zone) in fauna_entities.iter() {
+                    if affected_zones.contains(&zone.0.0) {
+                        commands.entity(entity).despawn();
                     }
                 }
 
@@ -3080,6 +3099,7 @@ pub fn update_throughput_tracker(
         if let Action::Deposit { target: 0, .. } = &action_buf.0 {
             if matches!(outcome.result, ActionResult::Success) {
                 tracker.recent_deliveries.push_back((clock.tick, 1.0));
+                tracker.total_lifetime_deliveries += 1.0;
             }
         }
     }
@@ -3101,6 +3121,11 @@ pub fn update_throughput_tracker(
         .map(|(_, amt)| *amt)
         .sum();
     let rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+
+    // Track peak throughput across the episode
+    if rate > tracker.peak_throughput {
+        tracker.peak_throughput = rate;
+    }
 
     for schedule in &config.0.disasters {
         if let config::DisasterTrigger::WhenThroughput { above, .. } = &schedule.trigger {
@@ -3411,7 +3436,7 @@ pub fn apply_build(
             continue;
         }
 
-        // Terrain check: cannot build on flooded or frozen terrain
+        // Terrain check: cannot build on flooded terrain
         let build_terrain = zone_list.iter()
             .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
             .min_by(|(_, ca, _, _), (_, cb, _, _)| {
@@ -3422,7 +3447,7 @@ pub fn apply_build(
             .map(|(_, _, _, terrain)| *terrain);
 
         match build_terrain {
-            Some(Terrain::Flooded) | Some(Terrain::Frozen) | None => {
+            Some(Terrain::Flooded) | None => {
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "build".to_string(),
@@ -3433,7 +3458,7 @@ pub fn apply_build(
                         target: None,
                     },
                     result: ActionResult::FailedPrecondition,
-                    detail: Some("cannot build on frozen/flooded terrain".to_string()),
+                    detail: Some("cannot build on flooded terrain".to_string()),
                 };
                 continue;
             }
@@ -3658,8 +3683,10 @@ pub fn apply_repair(
                     }
                 }
 
-                // Energy cost
-                energy.current = (energy.current - base_repair_cost).max(0.0);
+                // Energy cost only if repair succeeded
+                if repaired {
+                    energy.current = (energy.current - base_repair_cost).max(0.0);
+                }
 
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
