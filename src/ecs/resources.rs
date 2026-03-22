@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::*;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::time::Instant;
 
 use crate::config::{EpisodeConfig, GameParams};
@@ -91,7 +91,7 @@ pub struct TemporaryDisaster {
 #[derive(Resource, Default)]
 pub struct DisasterTracker {
     /// Maps disaster_id -> tick when it fired.
-    pub fired: HashMap<u32, u64>,
+    pub fired: BTreeMap<u32, u64>,
     /// Active temporary effects that need reverting.
     pub active_temporary: Vec<TemporaryDisaster>,
 }
@@ -111,7 +111,7 @@ pub struct ThroughputTracker {
     pub recent_deliveries: VecDeque<(u64, f32)>,
     /// Number of consecutive ticks where throughput exceeded a given threshold.
     /// Keyed by disaster_id so each WhenThroughput trigger tracks independently.
-    pub consecutive_above: HashMap<u32, u64>,
+    pub consecutive_above: BTreeMap<u32, u64>,
     /// Highest throughput rate observed across the entire episode.
     pub peak_throughput: f32,
     /// Cumulative deliveries across the entire episode (for mean calculation).
@@ -129,6 +129,48 @@ pub struct ThroughputTracker {
 pub struct LifetimeCounters {
     pub total_messages_sent: u64,
     pub total_energy_spent: f32,
+    /// Per-tick action staleness values for percentile computation at episode end.
+    pub staleness_samples: Vec<f32>,
+}
+
+/// Tracks corruption onset events for scoring.
+#[derive(Debug, Clone)]
+pub struct CorruptionOnset {
+    pub agent_id: u32,
+    pub onset_tick: u64,
+}
+
+#[derive(Resource, Default)]
+pub struct CorruptionTracker {
+    pub onsets: Vec<CorruptionOnset>,
+}
+
+/// Tracks throughput snapshots around disaster events for adaptation scoring.
+#[derive(Debug, Clone)]
+pub struct AdaptationTracker {
+    pub disaster_id: u32,
+    pub fire_tick: u64,
+    pub throughput_before: f32,
+    pub throughput_nadir: f32,
+    pub recovered: bool,
+    pub recovery_tick: Option<u64>,
+}
+
+#[derive(Resource, Default)]
+pub struct AdaptationTrackers {
+    pub active: Vec<AdaptationTracker>,
+    pub completed: Vec<AdaptationTracker>,
+    /// Pre-disaster throughput snapshots captured by tick_disasters before
+    /// applying effects. Keyed by disaster_id. Consumed by track_adaptation.
+    pub pre_disaster_throughput: BTreeMap<u32, f32>,
+}
+
+/// Set to true when a leviathan is repelled via the repel action.
+#[derive(Resource, Default)]
+pub struct LeviathanRepelTracker {
+    pub repelled: bool,
+    pub repel_tick: Option<u64>,
+    pub spawn_tick: Option<u64>,
 }
 
 /// Generic event log for non-disaster events (fauna spawns, subsystem failures,

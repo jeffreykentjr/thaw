@@ -284,4 +284,50 @@ sabotage_ceiling = 0.8
             assert_eq!(config.agents.spawn_zone, 1);
         }
     }
+
+    #[test]
+    fn test_load_validation_toml() {
+        if let Some(config) = load_episode_or_skip("validation.toml") {
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Endurance
+            ));
+            assert_eq!(config.seed, 12345);
+            assert_eq!(config.max_ticks, Some(3000));
+            assert_eq!(config.map.zones.len(), 3);
+            assert_eq!(config.map.routes.len(), 3);
+            assert_eq!(config.agents.count, 2);
+            assert_eq!(config.resources.len(), 2);
+            assert!(config.disasters.is_empty());
+        }
+    }
+
+    #[test]
+    fn test_load_validation_extraction_toml() {
+        if let Some(config) = load_episode_or_skip("validation_extraction.toml") {
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Extraction(_)
+            ));
+            assert_eq!(config.max_ticks, Some(600));
+            assert_eq!(config.map.zones.len(), 3);
+        }
+    }
+
+    #[test]
+    fn test_load_validation_drain_toml() {
+        if let Some(config) = load_episode_or_skip("validation_drain.toml") {
+            assert!(matches!(
+                config.game_mode,
+                crate::config::GameMode::Endurance
+            ));
+            assert_eq!(config.max_ticks, Some(10000));
+            // High drain rates
+            assert_eq!(config.outpost.thermal.drain_rate, 5.0);
+            assert_eq!(config.outpost.power.drain_rate, 5.0);
+            assert_eq!(config.outpost.biofilter.drain_rate, 5.0);
+            // Low initial buffers
+            assert_eq!(config.outpost.thermal.initial_buffer, 2.0);
+        }
+    }
 }

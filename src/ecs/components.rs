@@ -635,3 +635,11 @@ pub struct StationaryTicks(pub u64);
 
 #[derive(Debug, Clone, Copy, Component, Default)]
 pub struct PreviousPosition(pub Position2D);
+
+/// Per-agent message send counter, reset each tick.
+#[derive(Debug, Clone, Copy, Component, Default)]
+pub struct MessagesSentThisTick(pub u32);
+
+/// Per-agent message receive counter, reset each tick.
+#[derive(Debug, Clone, Copy, Component, Default)]
+pub struct MessagesReceivedThisTick(pub u32);

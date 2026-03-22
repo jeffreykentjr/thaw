@@ -33,7 +33,7 @@ pub struct EpisodeInfo {
 
     pub mode: String,
     pub extraction: Option<ExtractionInfo>,
-    pub scenario_criteria: Option<Vec<serde_json::Value>>,
+    pub scenario_criteria: Option<Vec<crate::config::ScenarioCriterion>>,
 
     pub zones: Vec<ZoneInfo>,
     pub routes: Vec<RouteInfo>,
@@ -474,14 +474,7 @@ impl RegistrationResponse {
                 mode: mode_str.to_string(),
                 extraction,
                 scenario_criteria: match &config.game_mode {
-                    crate::config::GameMode::Scenario(sc) => {
-                        let values: Vec<serde_json::Value> = sc
-                            .success_criteria
-                            .iter()
-                            .filter_map(|c| serde_json::to_value(c).ok())
-                            .collect();
-                        Some(values)
-                    }
+                    crate::config::GameMode::Scenario(sc) => Some(sc.success_criteria.clone()),
                     _ => None,
                 },
                 zones,

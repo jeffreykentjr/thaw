@@ -1,0 +1,147 @@
+# Validation: accelerated endurance config for integration testing
+# Fast corruption onset, high outpost buffers, low drain
+
+seed = 12345
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 3000
+
+# -- Map: 3 zones --
+
+[map]
+
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+radius = 100.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.8
+
+[[map.zones]]
+zone_id = 1
+position = { x = 150.0, y = 0.0 }
+radius = 80.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.8
+
+[[map.zones]]
+zone_id = 2
+position = { x = -150.0, y = 100.0 }
+radius = 70.0
+initial_terrain = "frozen"
+initial_thaw_level = 1.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.2
+
+# -- Thaw --
+
+[thaw]
+thaw_rate = 0.01
+acceleration = 0.001
+
+[[thaw.thaw_centers]]
+position = { x = 150.0, y = 0.0 }
+intensity = 1.0
+
+# -- Outpost in zone 0, high buffers, low drain --
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 2
+
+[outpost.thermal]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.01
+
+[outpost.power]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.01
+
+[outpost.biofilter]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.01
+
+# -- Agents --
+
+[agents]
+count = 2
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.5
+perception_range = 200.0
+inventory_slots = 4
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+# -- Resources --
+
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 0
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 0.7
+regen_rate = 0.05
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+# -- Fauna --
+
+[fauna]
+grazer_noise_threshold = 5.0
+grazer_pack_size_min = 2
+grazer_pack_size_max = 6
+stalker_stationary_threshold = 60
+stalker_biosphere_threshold = 0.6
+leviathan_biosphere_threshold = 0.9
+leviathan_spawn_chance_per_tick = 0.0001
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+# -- Corruption: fast onset for testing --
+
+[corruption]
+exposure_threshold = 0.3
+base_rate = 1.0
+onset_threshold = 0.5
+assimilation_rate = 0.1
+decay_rate = 0.02
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8

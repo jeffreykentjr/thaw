@@ -389,7 +389,11 @@ pub fn export_observations(
                         0.0
                     };
                     // Apply noise to quantity and quality estimates
-                    let noise_offset: f32 = rng.0.random_range(-noise_factor..noise_factor);
+                    let noise_offset: f32 = if noise_factor > 0.0 {
+                        rng.0.random_range(-noise_factor..noise_factor)
+                    } else {
+                        0.0
+                    };
                     let est_quantity = (*quantity * (1.0 + noise_offset)).max(0.0);
                     let est_quality = (*quality * (1.0 + noise_offset * 0.5)).clamp(0.0, 1.0);
 
@@ -421,7 +425,11 @@ pub fn export_observations(
                     } else {
                         0.0
                     };
-                    let noise_offset: f32 = rng.0.random_range(-noise_factor..noise_factor);
+                    let noise_offset: f32 = if noise_factor > 0.0 {
+                        rng.0.random_range(-noise_factor..noise_factor)
+                    } else {
+                        0.0
+                    };
 
                     GatherTarget {
                         node_id: *node_id,
@@ -982,6 +990,7 @@ pub fn record_metrics(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     tracker: Res<ThroughputTracker>,
+    disaster_tracker: Res<DisasterTracker>,
     metrics_log: Option<ResMut<crate::scoring::MetricsLog>>,
     agents: Query<
         (
@@ -993,6 +1002,8 @@ pub fn record_metrics(
             &ActionBuffer,
             &ActionTimestamp,
             &BandwidthBudget,
+            &MessagesSentThisTick,
+            &MessagesReceivedThisTick,
         ),
         With<AgentId>,
     >,
@@ -1029,22 +1040,55 @@ pub fn record_metrics(
         .sum();
     let throughput_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
 
+    // Count goods delivered this tick
+    let goods_delivered_this_tick = tracker
+        .recent_deliveries
+        .iter()
+        .filter(|(tick, _)| *tick == clock.tick)
+        .count() as u32;
+
+    let us_per_tick = 1_000_000u64 / config.0.tick_rate as u64;
+
+    // Compute mean decision latency proxy across agents
+    let mut total_latency_us = 0u64;
+    let mut agent_count = 0u64;
+
     let per_agent: Vec<AgentMetrics> = agents
         .iter()
-        .map(|(aid, pos, energy, exposure, corruption, action, ts, bw)| {
-            AgentMetrics {
-                agent_id: aid.0,
-                action_type: action.0.action_type_str().to_string(),
-                action_staleness: clock.tick.saturating_sub(ts.0),
-                position_x: pos.0.x,
-                position_y: pos.0.y,
-                energy: energy.current,
-                exposure: exposure.level,
-                corruption_state: corruption.phase_name().to_string(),
-                messages_sent: 0, // TODO: track per-tick
-                bandwidth_used: bw.max - bw.remaining,
-            }
-        })
+        .map(
+            |(aid, pos, energy, exposure, corruption, action, ts, bw, msgs_sent, msgs_recv)| {
+                let staleness = clock.tick.saturating_sub(ts.0);
+                let latency = staleness * us_per_tick;
+                total_latency_us += latency;
+                agent_count += 1;
+                AgentMetrics {
+                    agent_id: aid.0,
+                    action_type: action.0.action_type_str().to_string(),
+                    action_staleness: staleness,
+                    position_x: pos.0.x,
+                    position_y: pos.0.y,
+                    energy: energy.current,
+                    exposure: exposure.level,
+                    corruption_state: corruption.phase_name().to_string(),
+                    messages_sent: msgs_sent.0,
+                    messages_received: msgs_recv.0,
+                    bandwidth_used: bw.max - bw.remaining,
+                }
+            },
+        )
+        .collect();
+
+    // Approximate: uses staleness * us_per_tick as a proxy for decision latency.
+    let decision_latency_us = if agent_count > 0 {
+        total_latency_us / agent_count
+    } else {
+        0
+    };
+
+    let active_disasters: Vec<String> = disaster_tracker
+        .active_temporary
+        .iter()
+        .map(|d| format!("{} zones={:?}", d.effect_type, d.zones))
         .collect();
 
     let wall_elapsed = log.start_wall.elapsed();
@@ -1061,6 +1105,9 @@ pub fn record_metrics(
         fauna_count: fauna_query.iter().count() as u32,
         accessible_resource_nodes: resource_nodes.iter().filter(|a| a.0).count() as u32,
         traversable_routes: routes.iter().filter(|t| t.0).count() as u32,
+        goods_delivered_this_tick,
+        decision_latency_us,
+        active_disasters,
     };
 
     let bytes = rmp_serde::to_vec(&tick_metrics).unwrap_or_default();
