@@ -112,6 +112,7 @@ fn main() {
     app.insert_resource(sockets);
     app.insert_resource(agent_registry);
     app.insert_resource(UseTcp(cli.tcp));
+    app.insert_resource(PowerStatus::default());
 
     // Startup: spawn world entities
     app.add_systems(Startup, simulation::spawn_world);
@@ -173,7 +174,13 @@ fn main() {
             .after(simulation::apply_movement)
             .after(simulation::apply_gather)
             .after(simulation::apply_process)
-            .after(simulation::apply_deposit),
+            .after(simulation::apply_deposit)
+            .after(simulation::tick_base),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::check_episode_end
+            .after(simulation::tick_base),
     );
 
     // Stage: output
@@ -185,7 +192,8 @@ fn main() {
             check_max_ticks,
         )
             .after(simulation::tick_energy)
-            .after(simulation::tick_base),
+            .after(simulation::tick_base)
+            .after(simulation::check_episode_end),
     );
 
     // Update (runs every app loop iteration): control socket + exit check

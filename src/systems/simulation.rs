@@ -453,9 +453,14 @@ pub fn tick_energy(
         .unwrap_or((ZoneId(0), false));
 
     for (_agent_id, zone, mut energy, mut exhausted) in agents.iter_mut() {
-        // Regen energy at outpost if thermal is operational
-        if zone.0 == outpost_zone && thermal_ok {
-            energy.current = (energy.current + energy.regen_rate * dt).min(energy.max);
+        if zone.0 == outpost_zone {
+            if thermal_ok {
+                // Regen energy at outpost if thermal is operational
+                energy.current = (energy.current + energy.regen_rate * dt).min(energy.max);
+            } else {
+                // Thermal failed: agents at outpost lose energy (cold)
+                energy.current = (energy.current - 0.1 * dt).max(0.0);
+            }
         }
 
         // Update exhaustion state
@@ -1396,27 +1401,31 @@ pub fn apply_deposit(
 
 pub fn tick_base(
     clock: Res<SimClock>,
-    zones: Query<&ThawState, With<ZoneId>>,
+    zones: Query<(&ZoneId, &ThawState, &BiosphereActivity)>,
     mut outpost: Query<(
+        &CurrentZone,
         &mut ThermalRegulator,
         &mut PowerGenerator,
         &mut Biofilter,
+        &mut ProcessingStation,
         &mut Integrity,
+        &mut ContaminationLevel,
     ), With<Outpost>>,
+    mut power_status: ResMut<PowerStatus>,
 ) {
     let dt = clock.dt as f32;
 
     // Compute global thaw progress for drain scaling
     let zone_count = zones.iter().count() as f32;
     let thaw_progress = if zone_count > 0.0 {
-        zones.iter().map(|t| t.level).sum::<f32>() / zone_count
+        zones.iter().map(|(_, t, _)| t.level).sum::<f32>() / zone_count
     } else {
         0.0
     };
 
     let drain_multiplier = 1.0 + thaw_progress * 0.5;
 
-    for (mut thermal, mut power, mut biofilter, mut integrity) in outpost.iter_mut() {
+    for (outpost_zone, mut thermal, mut power, mut biofilter, mut station, mut integrity, mut contamination) in outpost.iter_mut() {
         // Drain subsystem buffers
         thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier * dt).max(0.0);
         power.buffer = (power.buffer - power.drain_rate * drain_multiplier * dt).max(0.0);
@@ -1433,21 +1442,79 @@ pub fn tick_base(
             biofilter.health = (biofilter.health - 1.0 * dt).max(0.0);
         }
 
-        // Base integrity drain
+        let thermal_failed = thermal.health <= 0.0 || thermal.buffer <= 0.0;
+        let power_failed = power.health <= 0.0 || power.buffer <= 0.0;
+        let biofilter_failed = biofilter.health <= 0.0 || biofilter.buffer <= 0.0;
+
+        // -- Power failure effects --
+        if power_failed {
+            station.operational = false;
+            power_status.operational = false;
+            power_status.comm_range_factor = 0.5;
+            power_status.perception_factor = 0.75;
+        } else {
+            station.operational = true;
+            power_status.operational = true;
+            power_status.comm_range_factor = 1.0;
+            power_status.perception_factor = 1.0;
+        }
+
+        // -- Biofilter failure effects --
+        if biofilter_failed {
+            // Contamination increases proportional to outpost zone biosphere activity
+            let bio_level = zones.iter()
+                .find(|(zid, _, _)| **zid == outpost_zone.0)
+                .map(|(_, _, bio)| bio.level)
+                .unwrap_or(0.0);
+            contamination.0 += bio_level * dt;
+        } else {
+            // Biofilter scrubs contamination when operational
+            contamination.0 = (contamination.0 - 0.1 * dt).max(0.0);
+        }
+
+        // -- Integrity drain --
         let mut integrity_drain = 0.01 * dt;
 
-        // Accelerated drain when subsystems offline
-        if thermal.health <= 0.0 || thermal.buffer <= 0.0 {
+        // Each offline subsystem adds extra drain
+        if thermal_failed {
             integrity_drain += 0.05 * dt;
         }
-        if power.health <= 0.0 || power.buffer <= 0.0 {
+        if power_failed {
             integrity_drain += 0.05 * dt;
         }
-        if biofilter.health <= 0.0 || biofilter.buffer <= 0.0 {
+        if biofilter_failed {
             integrity_drain += 0.05 * dt;
+        }
+
+        // Cold damage when thermal fails
+        if thermal_failed {
+            integrity_drain += 0.02 * dt;
+        }
+
+        // Contamination damage when biofilter fails
+        if biofilter_failed {
+            integrity_drain += contamination.0 * 0.01 * dt;
         }
 
         integrity.0 = (integrity.0 - integrity_drain).max(0.0);
+    }
+}
+
+// -- Episode end check --
+
+pub fn check_episode_end(
+    outpost: Query<&Integrity, With<Outpost>>,
+    mut running: ResMut<EpisodeRunning>,
+    clock: Res<SimClock>,
+) {
+    if !running.0 {
+        return;
+    }
+    for integrity in outpost.iter() {
+        if integrity.0 <= 0.0 {
+            println!("thaw: outpost integrity reached 0 at tick {} -- episode over", clock.tick);
+            running.0 = false;
+        }
     }
 }
 
