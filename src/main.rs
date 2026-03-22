@@ -8,7 +8,7 @@ use std::time::Duration;
 use thaw::config::loader::load_episode_config;
 use thaw::ecs::resources::*;
 use thaw::net;
-use thaw::systems::{input, output, simulation};
+use thaw::systems::{communication, input, output, simulation};
 
 #[derive(Parser, Debug)]
 #[command(name = "thaw", about = "Continuous-time cooperative multi-agent benchmark")]
@@ -112,6 +112,7 @@ fn main() {
     app.insert_resource(sockets);
     app.insert_resource(agent_registry);
     app.insert_resource(UseTcp(cli.tcp));
+    app.insert_resource(PowerStatus::default());
 
     // Startup: spawn world entities
     app.add_systems(Startup, simulation::spawn_world);
@@ -190,6 +191,31 @@ fn main() {
             .after(simulation::tick_fauna),
     );
 
+    // Stage: communication (after input, handle SendMessage action)
+    app.add_systems(
+        FixedUpdate,
+        communication::handle_send_message
+            .after(input::consume_actions)
+            .after(simulation::apply_movement),
+    );
+    app.add_systems(
+        FixedUpdate,
+        communication::refill_bandwidth
+            .after(simulation::tick_energy)
+            .after(simulation::tick_base),
+    );
+    app.add_systems(
+        FixedUpdate,
+        communication::consume_messages
+            .after(communication::refill_bandwidth)
+            .after(communication::handle_send_message),
+    );
+    app.add_systems(
+        FixedUpdate,
+        communication::deliver_messages
+            .after(communication::consume_messages),
+    );
+
     // Stage: output
     app.add_systems(
         FixedUpdate,
@@ -198,6 +224,7 @@ fn main() {
             output::export_global_state,
             check_max_ticks,
         )
+            .after(communication::deliver_messages)
             .after(simulation::tick_energy)
             .after(simulation::tick_base),
     );

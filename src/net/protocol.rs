@@ -167,7 +167,7 @@ pub struct Observation {
     #[serde(default)]
     pub visible_fauna: Vec<VisibleFauna>,
     pub base_status: BaseStatus,
-    pub messages: Vec<serde_json::Value>,
+    pub messages: Vec<MessageWire>,
     pub events: Vec<serde_json::Value>,
 }
 
@@ -246,6 +246,21 @@ pub struct AvailableActions {
     pub can_deposit: Vec<DepositTarget>,
     #[serde(default)]
     pub can_repel: Option<RepelInfo>,
+    #[serde(default)]
+    pub can_send_message: Option<SendMessageInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SendMessageInfo {
+    pub bandwidth_remaining: u32,
+    pub agents_in_comm_range: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MessageWire {
+    pub sender: u32,
+    pub tick: u64,
+    pub payload: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

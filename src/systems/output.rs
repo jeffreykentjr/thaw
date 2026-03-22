@@ -13,6 +13,7 @@ pub fn export_observations(
     sockets: Res<ZmqSockets>,
     params: Res<GameParamsRes>,
     config: Res<EpisodeConfigRes>,
+    power_status: Res<PowerStatus>,
     mut rng: ResMut<SimRng>,
     agents: Query<(
         &AgentId,
@@ -29,7 +30,7 @@ pub fn export_observations(
         &CorruptionState,
         &Inventory,
     ), With<AgentId>>,
-    zones: Query<(&ZoneId, &Terrain, &ThawState, &BiosphereActivity, &HarvestNoise), With<ZoneBounds>>,
+    zones: Query<(&ZoneId, &Terrain, &ThawState, &BiosphereActivity, &HarvestNoise, &CommInterference), With<ZoneBounds>>,
     resource_nodes: Query<(
         &ResourceNodeId,
         &Position,
@@ -59,6 +60,7 @@ pub fn export_observations(
         &FaunaTarget,
         Option<&RepelAccumulator>,
     ), (With<FaunaId>, Without<AgentId>)>,
+    mut inboxes: Query<(&AgentId, &mut MessageInbox), With<AgentId>>,
 ) {
     use rand::Rng;
 
@@ -82,9 +84,15 @@ pub fn export_observations(
         })
         .collect();
 
+    // Build zone interference lookup for comm range calculation
+    let zone_interference: std::collections::HashMap<u32, f32> = zones
+        .iter()
+        .map(|(id, _, _, _, _, ci)| (id.0, ci.factor))
+        .collect();
+
     let visible_zones: Vec<VisibleZone> = zones
         .iter()
-        .map(|(id, terrain, thaw, bio, noise)| VisibleZone {
+        .map(|(id, terrain, thaw, bio, noise, _ci)| VisibleZone {
             zone_id: id.0,
             terrain: terrain.as_str().to_string(),
             thaw_level: thaw.level,
@@ -143,6 +151,24 @@ pub fn export_observations(
             if ongoing.is_some() {
                 node_gatherer.insert(*resource_node, aid.0);
             }
+        }
+    }
+
+    // Drain inbox messages per agent for inclusion in observations
+    let mut inbox_messages: std::collections::HashMap<u32, Vec<MessageWire>> =
+        std::collections::HashMap::new();
+    for (aid, mut inbox) in inboxes.iter_mut() {
+        if !inbox.messages.is_empty() {
+            let wire_msgs: Vec<MessageWire> = inbox
+                .messages
+                .drain(..)
+                .map(|m| MessageWire {
+                    sender: m.sender,
+                    tick: m.tick,
+                    payload: serde_json::to_value(&m.payload).unwrap_or_default(),
+                })
+                .collect();
+            inbox_messages.insert(aid.0, wire_msgs);
         }
     }
 
@@ -425,6 +451,31 @@ pub fn export_observations(
             None
         };
 
+        // Compute can_send_message: bandwidth remaining and agents in comm range
+        let agent_zone_interference = zone_interference
+            .get(&zone.0 .0)
+            .copied()
+            .unwrap_or(0.0);
+        let effective_comm_range = params.0.comm_base_range
+            * (1.0 - agent_zone_interference)
+            * power_status.comm_range_factor;
+        let agents_in_comm_range: Vec<u32> = all_agents
+            .iter()
+            .filter(|(id, other_pos, _, _)| {
+                *id != agent_id.0 && distance(&pos.0, other_pos) <= effective_comm_range
+            })
+            .map(|(id, _, _, _)| *id)
+            .collect();
+        let can_send_message = Some(SendMessageInfo {
+            bandwidth_remaining: bandwidth.remaining,
+            agents_in_comm_range,
+        });
+
+        // Collect received messages for this agent
+        let agent_messages = inbox_messages
+            .remove(&agent_id.0)
+            .unwrap_or_default();
+
         let obs = Observation {
             tick: clock.tick,
             sim_time: clock.sim_time,
@@ -447,13 +498,14 @@ pub fn export_observations(
                 can_process,
                 can_deposit,
                 can_repel,
+                can_send_message,
             },
             visible_agents,
             visible_zones: visible_zones.clone(),
             visible_resources,
             visible_fauna,
             base_status: base_status.clone(),
-            messages: vec![],
+            messages: agent_messages,
             events: vec![],
         };
 

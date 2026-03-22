@@ -130,6 +130,12 @@ fn validate_action_at_input(action: &Action) -> (ActionResult, ActionSummary, Op
             ActionSummary { action_type: "repel".to_string(), target: Some(*zone as u64) },
             None,
         ),
+        Action::SendMessage { .. } => (
+            // SendMessage is accepted; handle_send_message system processes it
+            ActionResult::Pending,
+            ActionSummary { action_type: "send_message".to_string(), target: None },
+            None,
+        ),
         _ => (
             ActionResult::Invalid,
             ActionSummary { action_type: "noop".to_string(), target: None },
