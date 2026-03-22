@@ -453,14 +453,9 @@ pub fn tick_energy(
         .unwrap_or((ZoneId(0), false));
 
     for (_agent_id, zone, mut energy, mut exhausted) in agents.iter_mut() {
-        if zone.0 == outpost_zone {
-            if thermal_ok {
-                // Regen energy at outpost if thermal is operational
-                energy.current = (energy.current + energy.regen_rate * dt).min(energy.max);
-            } else {
-                // Thermal failed: agents at outpost lose energy (cold)
-                energy.current = (energy.current - 0.1 * dt).max(0.0);
-            }
+        // Regen energy at outpost if thermal is operational
+        if zone.0 == outpost_zone && thermal_ok {
+            energy.current = (energy.current + energy.regen_rate * dt).min(energy.max);
         }
 
         // Update exhaustion state
@@ -1401,31 +1396,27 @@ pub fn apply_deposit(
 
 pub fn tick_base(
     clock: Res<SimClock>,
-    zones: Query<(&ZoneId, &ThawState, &BiosphereActivity)>,
+    zones: Query<&ThawState, With<ZoneId>>,
     mut outpost: Query<(
-        &CurrentZone,
         &mut ThermalRegulator,
         &mut PowerGenerator,
         &mut Biofilter,
-        &mut ProcessingStation,
         &mut Integrity,
-        &mut ContaminationLevel,
     ), With<Outpost>>,
-    mut power_status: ResMut<PowerStatus>,
 ) {
     let dt = clock.dt as f32;
 
     // Compute global thaw progress for drain scaling
     let zone_count = zones.iter().count() as f32;
     let thaw_progress = if zone_count > 0.0 {
-        zones.iter().map(|(_, t, _)| t.level).sum::<f32>() / zone_count
+        zones.iter().map(|t| t.level).sum::<f32>() / zone_count
     } else {
         0.0
     };
 
     let drain_multiplier = 1.0 + thaw_progress * 0.5;
 
-    for (outpost_zone, mut thermal, mut power, mut biofilter, mut station, mut integrity, mut contamination) in outpost.iter_mut() {
+    for (mut thermal, mut power, mut biofilter, mut integrity) in outpost.iter_mut() {
         // Drain subsystem buffers
         thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier * dt).max(0.0);
         power.buffer = (power.buffer - power.drain_rate * drain_multiplier * dt).max(0.0);
@@ -1442,79 +1433,798 @@ pub fn tick_base(
             biofilter.health = (biofilter.health - 1.0 * dt).max(0.0);
         }
 
-        let thermal_failed = thermal.health <= 0.0 || thermal.buffer <= 0.0;
-        let power_failed = power.health <= 0.0 || power.buffer <= 0.0;
-        let biofilter_failed = biofilter.health <= 0.0 || biofilter.buffer <= 0.0;
-
-        // -- Power failure effects --
-        if power_failed {
-            station.operational = false;
-            power_status.operational = false;
-            power_status.comm_range_factor = 0.5;
-            power_status.perception_factor = 0.75;
-        } else {
-            station.operational = true;
-            power_status.operational = true;
-            power_status.comm_range_factor = 1.0;
-            power_status.perception_factor = 1.0;
-        }
-
-        // -- Biofilter failure effects --
-        if biofilter_failed {
-            // Contamination increases proportional to outpost zone biosphere activity
-            let bio_level = zones.iter()
-                .find(|(zid, _, _)| **zid == outpost_zone.0)
-                .map(|(_, _, bio)| bio.level)
-                .unwrap_or(0.0);
-            contamination.0 += bio_level * dt;
-        } else {
-            // Biofilter scrubs contamination when operational
-            contamination.0 = (contamination.0 - 0.1 * dt).max(0.0);
-        }
-
-        // -- Integrity drain --
+        // Base integrity drain
         let mut integrity_drain = 0.01 * dt;
 
-        // Each offline subsystem adds extra drain
-        if thermal_failed {
+        // Accelerated drain when subsystems offline
+        if thermal.health <= 0.0 || thermal.buffer <= 0.0 {
             integrity_drain += 0.05 * dt;
         }
-        if power_failed {
+        if power.health <= 0.0 || power.buffer <= 0.0 {
             integrity_drain += 0.05 * dt;
         }
-        if biofilter_failed {
+        if biofilter.health <= 0.0 || biofilter.buffer <= 0.0 {
             integrity_drain += 0.05 * dt;
-        }
-
-        // Cold damage when thermal fails
-        if thermal_failed {
-            integrity_drain += 0.02 * dt;
-        }
-
-        // Contamination damage when biofilter fails
-        if biofilter_failed {
-            integrity_drain += contamination.0 * 0.01 * dt;
         }
 
         integrity.0 = (integrity.0 - integrity_drain).max(0.0);
     }
 }
 
-// -- Episode end check --
+// -- Fauna system --
 
-pub fn check_episode_end(
-    outpost: Query<&Integrity, With<Outpost>>,
-    mut running: ResMut<EpisodeRunning>,
+/// Fauna contact range in world units.
+const FAUNA_CONTACT_RANGE: f32 = 5.0;
+/// Grazers lose interest after this many ticks without contact.
+const GRAZER_INTEREST_TIMEOUT: u64 = 60;
+/// Stalkers retreat when this many agents are within this radius.
+const STALKER_RETREAT_AGENT_COUNT: usize = 2;
+const STALKER_RETREAT_RADIUS: f32 = 30.0;
+/// Leviathans spawn at most this many per episode.
+const MAX_LEVIATHANS_PER_EPISODE: usize = 2;
+
+pub fn tick_fauna(
+    mut commands: Commands,
     clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    params: Res<GameParamsRes>,
+    mut rng: ResMut<SimRng>,
+    mut next_id: ResMut<NextEntityId>,
+    zones: Query<(
+        &ZoneId,
+        &Position,
+        &ZoneBounds,
+        &BiosphereActivity,
+        &HarvestNoise,
+    ), (With<ZoneBounds>, Without<AgentId>, Without<FaunaId>)>,
+    mut fauna: Query<(
+        Entity,
+        &FaunaId,
+        &mut Position,
+        &mut Velocity,
+        &CurrentZone,
+        &FaunaType,
+        &mut FaunaBehavior,
+        &FaunaStats,
+        &mut FaunaTarget,
+        &FaunaHomeZone,
+        &mut InterestTimer,
+    ), (With<FaunaId>, Without<AgentId>, Without<ZoneBounds>)>,
+    mut agents: Query<(
+        Entity,
+        &AgentId,
+        &Position,
+        &CurrentZone,
+        &mut Energy,
+        &ActionBuffer,
+        &ActionTimestamp,
+        &PerceptionRange,
+    ), (With<AgentId>, Without<FaunaId>, Without<ZoneBounds>)>,
 ) {
-    if !running.0 {
-        return;
-    }
-    for integrity in outpost.iter() {
-        if integrity.0 <= 0.0 {
-            println!("thaw: outpost integrity reached 0 at tick {} -- episode over", clock.tick);
-            running.0 = false;
+    use rand::Rng;
+
+    let fauna_cfg = &config.0.fauna;
+    let base_speed = params.0.movement_speed;
+
+    // Build zone lookup
+    let zone_map: std::collections::HashMap<u32, (Position2D, f32, f32, f32)> = zones
+        .iter()
+        .map(|(id, pos, bounds, bio, noise)| {
+            (id.0, (pos.0, bounds.radius, bio.level, noise.level))
+        })
+        .collect();
+
+    // Count existing leviathans
+    let mut leviathan_count: usize = 0;
+    for (_, _, _, _, _, ft, _, _, _, _, _) in fauna.iter() {
+        if *ft == FaunaType::Leviathan {
+            leviathan_count += 1;
         }
+    }
+
+    // Collect agent positions and stationary data for behavior AI
+    let agent_data: Vec<(Entity, u32, Position2D, u32, u64, f32)> = agents
+        .iter()
+        .map(|(e, aid, pos, zone, energy, _action, ts, _perc)| {
+            (e, aid.0, pos.0, zone.0.0, ts.0, energy.current)
+        })
+        .collect();
+
+    // -- Fauna spawning --
+    for (zone_id, zone_info) in &zone_map {
+        let (_zone_pos, zone_radius, bio_activity, noise_level) = *zone_info;
+
+        // Grazer spawning: noise exceeds threshold
+        if noise_level > fauna_cfg.grazer_noise_threshold && bio_activity > 0.1 {
+            // Only spawn if no grazers already in this zone
+            let has_grazers = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
+                cz.0.0 == *zone_id && *ft == FaunaType::Grazer
+            });
+            if !has_grazers {
+                let activity_scale = bio_activity.clamp(0.0, 1.0);
+                let min = fauna_cfg.grazer_pack_size_min;
+                let max = fauna_cfg.grazer_pack_size_max;
+                let range = max - min + 1;
+                let scaled_max = min + ((range as f32 * activity_scale) as u32).min(range);
+                let pack_size = rng.0.random_range(min..=scaled_max);
+
+                for _ in 0..pack_size {
+                    let fid = next_id.next();
+                    let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
+                    let dist: f32 = rng.0.random_range(0.0..zone_radius * 0.8);
+                    let spawn_pos = Position2D {
+                        x: _zone_pos.x + angle.cos() * dist,
+                        y: _zone_pos.y + angle.sin() * dist,
+                    };
+
+                    commands.spawn(crate::ecs::bundles::FaunaBundle {
+                        fauna_id: FaunaId(fid),
+                        position: Position(spawn_pos),
+                        velocity: Velocity(Position2D::default()),
+                        current_zone: CurrentZone(ZoneId(*zone_id)),
+                        fauna_type: FaunaType::Grazer,
+                        behavior: FaunaBehavior::Patrolling,
+                        stats: FaunaStats {
+                            speed_multiplier: 0.5,
+                            damage: 5.0,
+                            perception_range: 50.0,
+                        },
+                        target: FaunaTarget(None),
+                        home_zone: FaunaHomeZone(ZoneId(*zone_id)),
+                        interest_timer: InterestTimer(GRAZER_INTEREST_TIMEOUT),
+                    });
+                }
+            }
+        }
+
+        // Stalker spawning: BiosphereActivity > threshold
+        if bio_activity > fauna_cfg.stalker_biosphere_threshold {
+            let has_stalker = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
+                cz.0.0 == *zone_id && *ft == FaunaType::Stalker
+            });
+            if !has_stalker {
+                let spawn_chance = (bio_activity - fauna_cfg.stalker_biosphere_threshold) * 0.01;
+                if rng.0.random::<f32>() < spawn_chance {
+                    let fid = next_id.next();
+                    let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
+                    let dist: f32 = rng.0.random_range(0.0..zone_radius * 0.8);
+                    let spawn_pos = Position2D {
+                        x: _zone_pos.x + angle.cos() * dist,
+                        y: _zone_pos.y + angle.sin() * dist,
+                    };
+
+                    commands.spawn(crate::ecs::bundles::FaunaBundle {
+                        fauna_id: FaunaId(fid),
+                        position: Position(spawn_pos),
+                        velocity: Velocity(Position2D::default()),
+                        current_zone: CurrentZone(ZoneId(*zone_id)),
+                        fauna_type: FaunaType::Stalker,
+                        behavior: FaunaBehavior::Lurking,
+                        stats: FaunaStats {
+                            speed_multiplier: 1.5,
+                            damage: 25.0,
+                            perception_range: 80.0,
+                        },
+                        target: FaunaTarget(None),
+                        home_zone: FaunaHomeZone(ZoneId(*zone_id)),
+                        interest_timer: InterestTimer(0),
+                    });
+                }
+            }
+        }
+
+        // Leviathan spawning: BiosphereActivity > threshold, very rare
+        if bio_activity > fauna_cfg.leviathan_biosphere_threshold
+            && leviathan_count < MAX_LEVIATHANS_PER_EPISODE
+        {
+            let has_leviathan = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
+                cz.0.0 == *zone_id && *ft == FaunaType::Leviathan
+            });
+            if !has_leviathan {
+                if rng.0.random::<f32>() < fauna_cfg.leviathan_spawn_chance_per_tick {
+                    let fid = next_id.next();
+                    let mut entity_cmd = commands.spawn(crate::ecs::bundles::FaunaBundle {
+                        fauna_id: FaunaId(fid),
+                        position: Position(_zone_pos),
+                        velocity: Velocity(Position2D::default()),
+                        current_zone: CurrentZone(ZoneId(*zone_id)),
+                        fauna_type: FaunaType::Leviathan,
+                        behavior: FaunaBehavior::Patrolling,
+                        stats: FaunaStats {
+                            speed_multiplier: 0.0,
+                            damage: 10.0,
+                            perception_range: 0.0,
+                        },
+                        target: FaunaTarget(None),
+                        home_zone: FaunaHomeZone(ZoneId(*zone_id)),
+                        interest_timer: InterestTimer(fauna_cfg.leviathan_departure_ticks),
+                    });
+                    entity_cmd.insert(RepelAccumulator {
+                        contributors: Vec::new(),
+                        threshold: fauna_cfg.repel_threshold,
+                        window: fauna_cfg.repel_window,
+                    });
+                    leviathan_count += 1;
+                }
+            }
+        }
+    }
+
+    // -- Fauna behavior and movement --
+    for (
+        fauna_entity,
+        _fauna_id,
+        mut fpos,
+        mut fvel,
+        fzone,
+        ftype,
+        mut fbehavior,
+        fstats,
+        mut ftarget,
+        fhome,
+        mut ftimer,
+    ) in fauna.iter_mut()
+    {
+        let dt = clock.dt as f32;
+        let fauna_speed = base_speed * fstats.speed_multiplier;
+
+        match *ftype {
+            FaunaType::Grazer => {
+                // Find nearest agent in zone within perception range
+                let nearest_agent = agent_data
+                    .iter()
+                    .filter(|(_, _, apos, azone, _, _)| {
+                        *azone == fzone.0.0
+                            && distance(&fpos.0, apos) <= fstats.perception_range
+                    })
+                    .min_by(|(_, _, pa, _, _, _), (_, _, pb, _, _, _)| {
+                        let da = distance(&fpos.0, pa);
+                        let db = distance(&fpos.0, pb);
+                        da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                    });
+
+                match *fbehavior {
+                    FaunaBehavior::Patrolling => {
+                        if let Some((agent_entity, _, _apos, _, _, _)) = nearest_agent {
+                            *fbehavior = FaunaBehavior::Alert;
+                            ftarget.0 = Some(*agent_entity);
+                            ftimer.0 = GRAZER_INTEREST_TIMEOUT;
+                        } else {
+                            // Wander randomly in home zone
+                            if let Some((zone_pos, zone_radius, _, _)) = zone_map.get(&fhome.0.0) {
+                                let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
+                                let wander_dist = fauna_speed * dt;
+                                let new_x = fpos.0.x + angle.cos() * wander_dist;
+                                let new_y = fpos.0.y + angle.sin() * wander_dist;
+                                // Clamp to zone
+                                let dx = new_x - zone_pos.x;
+                                let dy = new_y - zone_pos.y;
+                                let d = (dx * dx + dy * dy).sqrt();
+                                if d <= zone_radius * 0.9 {
+                                    fvel.0 = Position2D {
+                                        x: angle.cos() * fauna_speed,
+                                        y: angle.sin() * fauna_speed,
+                                    };
+                                    fpos.0.x = new_x;
+                                    fpos.0.y = new_y;
+                                }
+                            }
+                        }
+                    }
+                    FaunaBehavior::Alert | FaunaBehavior::Hunting => {
+                        if let Some((agent_entity, _, apos, _, _, _)) = nearest_agent {
+                            ftarget.0 = Some(*agent_entity);
+                            ftimer.0 = GRAZER_INTEREST_TIMEOUT;
+
+                            // Move toward target
+                            let dx = apos.x - fpos.0.x;
+                            let dy = apos.y - fpos.0.y;
+                            let d = (dx * dx + dy * dy).sqrt();
+                            if d > FAUNA_CONTACT_RANGE {
+                                let move_dist = (fauna_speed * dt).min(d);
+                                let nx = dx / d;
+                                let ny = dy / d;
+                                fpos.0.x += nx * move_dist;
+                                fpos.0.y += ny * move_dist;
+                                fvel.0 = Position2D {
+                                    x: nx * fauna_speed,
+                                    y: ny * fauna_speed,
+                                };
+                                *fbehavior = FaunaBehavior::Hunting;
+                            } else {
+                                *fbehavior = FaunaBehavior::Attacking;
+                                fvel.0 = Position2D::default();
+                            }
+                        } else {
+                            // Lose interest countdown
+                            if ftimer.0 > 0 {
+                                ftimer.0 -= 1;
+                            } else {
+                                *fbehavior = FaunaBehavior::Patrolling;
+                                ftarget.0 = None;
+                            }
+                        }
+                    }
+                    FaunaBehavior::Attacking => {
+                        // Check if target still in range
+                        if let Some((_, _, apos, _, _, _)) = nearest_agent {
+                            if distance(&fpos.0, apos) > FAUNA_CONTACT_RANGE * 2.0 {
+                                *fbehavior = FaunaBehavior::Hunting;
+                            }
+                            // Damage is applied below
+                        } else {
+                            if ftimer.0 > 0 {
+                                ftimer.0 -= 1;
+                            } else {
+                                *fbehavior = FaunaBehavior::Patrolling;
+                                ftarget.0 = None;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            FaunaType::Stalker => {
+                // Find stationary agents in zone
+                let stationary_agents: Vec<&(Entity, u32, Position2D, u32, u64, f32)> = agent_data
+                    .iter()
+                    .filter(|(_, _, apos, azone, ts, _)| {
+                        *azone == fzone.0.0
+                            && distance(&fpos.0, apos) <= fstats.perception_range
+                            && clock.tick.saturating_sub(*ts) >= fauna_cfg.stalker_stationary_threshold
+                    })
+                    .collect();
+
+                let agents_nearby: usize = agent_data
+                    .iter()
+                    .filter(|(_, _, apos, azone, _, _)| {
+                        *azone == fzone.0.0
+                            && distance(&fpos.0, apos) <= STALKER_RETREAT_RADIUS
+                    })
+                    .count();
+
+                match *fbehavior {
+                    FaunaBehavior::Lurking => {
+                        if let Some((agent_entity, _, apos, _, _, _)) = stationary_agents.first() {
+                            ftarget.0 = Some(*agent_entity);
+                            *fbehavior = FaunaBehavior::Hunting;
+                            // Move toward target
+                            let dx = apos.x - fpos.0.x;
+                            let dy = apos.y - fpos.0.y;
+                            let d = (dx * dx + dy * dy).sqrt();
+                            if d > FAUNA_CONTACT_RANGE {
+                                let move_dist = (fauna_speed * dt).min(d);
+                                let nx = dx / d;
+                                let ny = dy / d;
+                                fpos.0.x += nx * move_dist;
+                                fpos.0.y += ny * move_dist;
+                                fvel.0 = Position2D {
+                                    x: nx * fauna_speed,
+                                    y: ny * fauna_speed,
+                                };
+                            }
+                        }
+                    }
+                    FaunaBehavior::Hunting => {
+                        if agents_nearby >= STALKER_RETREAT_AGENT_COUNT {
+                            *fbehavior = FaunaBehavior::Retreating;
+                            ftarget.0 = None;
+                        } else if let Some(target_entity) = ftarget.0 {
+                            // Find target position
+                            if let Some((_, _, apos, _, _, _)) = agent_data.iter().find(|(e, _, _, _, _, _)| *e == target_entity) {
+                                let dx = apos.x - fpos.0.x;
+                                let dy = apos.y - fpos.0.y;
+                                let d = (dx * dx + dy * dy).sqrt();
+                                if d <= FAUNA_CONTACT_RANGE {
+                                    *fbehavior = FaunaBehavior::Attacking;
+                                    fvel.0 = Position2D::default();
+                                } else {
+                                    let move_dist = (fauna_speed * dt).min(d);
+                                    let nx = dx / d;
+                                    let ny = dy / d;
+                                    fpos.0.x += nx * move_dist;
+                                    fpos.0.y += ny * move_dist;
+                                    fvel.0 = Position2D {
+                                        x: nx * fauna_speed,
+                                        y: ny * fauna_speed,
+                                    };
+                                }
+                            } else {
+                                // Target gone, retreat
+                                *fbehavior = FaunaBehavior::Retreating;
+                                ftarget.0 = None;
+                            }
+                        } else {
+                            *fbehavior = FaunaBehavior::Lurking;
+                        }
+                    }
+                    FaunaBehavior::Attacking => {
+                        if agents_nearby >= STALKER_RETREAT_AGENT_COUNT {
+                            *fbehavior = FaunaBehavior::Retreating;
+                            ftarget.0 = None;
+                        }
+                        // Damage applied below. After strike, retreat.
+                        // (Stalkers strike once then retreat)
+                        if *fbehavior == FaunaBehavior::Attacking {
+                            // Will apply damage below, then transition to retreating
+                        }
+                    }
+                    FaunaBehavior::Retreating => {
+                        // Move away from agents, back toward zone center
+                        if let Some((zone_pos, _, _, _)) = zone_map.get(&fhome.0.0) {
+                            let dx = zone_pos.x - fpos.0.x;
+                            let dy = zone_pos.y - fpos.0.y;
+                            let d = (dx * dx + dy * dy).sqrt();
+                            if d > 5.0 {
+                                let move_dist = (fauna_speed * dt).min(d);
+                                let nx = dx / d;
+                                let ny = dy / d;
+                                fpos.0.x += nx * move_dist;
+                                fpos.0.y += ny * move_dist;
+                                fvel.0 = Position2D {
+                                    x: nx * fauna_speed,
+                                    y: ny * fauna_speed,
+                                };
+                            } else {
+                                *fbehavior = FaunaBehavior::Lurking;
+                                fvel.0 = Position2D::default();
+                            }
+                        } else {
+                            *fbehavior = FaunaBehavior::Lurking;
+                            fvel.0 = Position2D::default();
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            FaunaType::Leviathan => {
+                // Departure countdown
+                if ftimer.0 > 0 {
+                    ftimer.0 -= 1;
+                } else {
+                    // Depart
+                    commands.entity(fauna_entity).despawn();
+                    continue;
+                }
+                // Leviathans don't move; damage is passive area effect applied below
+            }
+        }
+    }
+
+    // -- Fauna damage --
+    // Re-query fauna after behavior updates (can't borrow both mutably).
+    // Instead, collect fauna damage data from the fauna query above.
+    // We need to iterate fauna again for damage. Since we already have the mutable
+    // borrow, collect damage events into a vec and apply after.
+    let mut damage_events: Vec<(Entity, f32)> = Vec::new();
+    let mut stalker_post_attack: Vec<Entity> = Vec::new();
+
+    for (
+        fauna_entity,
+        _fauna_id,
+        fpos,
+        _fvel,
+        fzone,
+        ftype,
+        fbehavior,
+        fstats,
+        _ftarget,
+        _fhome,
+        _ftimer,
+    ) in fauna.iter()
+    {
+        match *ftype {
+            FaunaType::Grazer => {
+                if *fbehavior == FaunaBehavior::Attacking {
+                    // Damage all agents in contact range
+                    for (agent_entity, _, apos, _, energy, _, _, _) in agents.iter() {
+                        if distance(&fpos.0, &apos.0) <= FAUNA_CONTACT_RANGE {
+                            // 5% of max energy
+                            damage_events.push((agent_entity, energy.max * fstats.damage / 100.0));
+                        }
+                    }
+                }
+            }
+            FaunaType::Stalker => {
+                if *fbehavior == FaunaBehavior::Attacking {
+                    // Damage target agent in contact range
+                    for (agent_entity, _, apos, _, energy, _, _, _) in agents.iter() {
+                        if distance(&fpos.0, &apos.0) <= FAUNA_CONTACT_RANGE {
+                            damage_events.push((agent_entity, energy.max * fstats.damage / 100.0));
+                        }
+                    }
+                    // After striking, retreat
+                    stalker_post_attack.push(fauna_entity);
+                }
+            }
+            FaunaType::Leviathan => {
+                // Passive area damage to ALL agents in the zone, every tick
+                let dt = clock.dt as f32;
+                for (agent_entity, _, _, azone, _energy, _, _, _) in agents.iter() {
+                    if azone.0.0 == fzone.0.0 {
+                        damage_events.push((agent_entity, fstats.damage * dt));
+                    }
+                }
+            }
+        }
+    }
+
+    // Apply damage events
+    for (agent_entity, damage) in &damage_events {
+        if let Ok((_, _, _, _, mut energy, _, _, _)) = agents.get_mut(*agent_entity) {
+            energy.current = (energy.current - damage).max(0.0);
+        }
+    }
+
+    // Transition stalkers to retreating after attack
+    for fauna_entity in stalker_post_attack {
+        if let Ok((_, _, _, _, _, _, mut fbehavior, _, mut ftarget, _, _)) =
+            fauna.get_mut(fauna_entity)
+        {
+            *fbehavior = FaunaBehavior::Retreating;
+            ftarget.0 = None;
+        }
+    }
+}
+
+// -- Repel system --
+
+pub fn apply_repel(
+    mut commands: Commands,
+    clock: Res<SimClock>,
+    params: Res<GameParamsRes>,
+    config: Res<EpisodeConfigRes>,
+    mut agents: Query<(
+        Entity,
+        &AgentId,
+        &CurrentZone,
+        &mut Energy,
+        &Exhausted,
+        &ActionBuffer,
+        &mut ActionOutcome,
+        Option<&mut OngoingAction>,
+    ), (With<AgentId>, Without<FaunaId>)>,
+    mut fauna: Query<(
+        Entity,
+        &FaunaId,
+        &CurrentZone,
+        &FaunaType,
+        &mut RepelAccumulator,
+    ), (With<FaunaId>, Without<AgentId>)>,
+) {
+    let repel_duration = params.0.repel_duration;
+    let base_repel_cost = params.0.base_repel_cost;
+    let _fauna_cfg = &config.0.fauna;
+
+    for (
+        agent_entity,
+        agent_id,
+        agent_zone,
+        mut energy,
+        exhausted,
+        action_buffer,
+        mut outcome,
+        ongoing_opt,
+    ) in agents.iter_mut()
+    {
+        let target_zone = match &action_buffer.0 {
+            Action::Repel { zone } => *zone,
+            _ => {
+                // If agent has an ongoing repel but switched actions, cancel it
+                if let Some(ongoing) = ongoing_opt {
+                    if matches!(ongoing.action, Action::Repel { .. }) {
+                        commands.entity(agent_entity).remove::<OngoingAction>();
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: action_buffer.0.action_type_str().to_string(),
+                                target: None,
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "repel".to_string(),
+                                target: None,
+                            },
+                            result: ActionResult::Interrupted,
+                            detail: Some("action changed".to_string()),
+                        };
+                    }
+                }
+                continue;
+            }
+        };
+
+        // Check if we have an ongoing repel
+        if let Some(mut ongoing) = ongoing_opt {
+            if let Action::Repel { zone: ongoing_zone } = &ongoing.action {
+                if *ongoing_zone != target_zone {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "repel".to_string(),
+                            target: Some(target_zone as u64),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "repel".to_string(),
+                            target: Some(*ongoing_zone as u64),
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("target changed".to_string()),
+                    };
+                    continue;
+                }
+
+                // Tick down
+                if ongoing.ticks_remaining > 1 {
+                    ongoing.ticks_remaining -= 1;
+
+                    // Energy cost per tick
+                    let tick_cost = base_repel_cost * clock.dt as f32;
+                    energy.current = (energy.current - tick_cost).max(0.0);
+
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "repel".to_string(),
+                            target: Some(target_zone as u64),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "repel".to_string(),
+                            target: Some(target_zone as u64),
+                        },
+                        result: ActionResult::Pending,
+                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    };
+                    continue;
+                }
+
+                // Completion
+                commands.entity(agent_entity).remove::<OngoingAction>();
+
+                // Add repel contribution to the leviathan in this zone
+                let mut repelled = false;
+                for (
+                    leviathan_entity,
+                    _lev_id,
+                    lev_zone,
+                    lev_type,
+                    mut accumulator,
+                ) in fauna.iter_mut()
+                {
+                    if *lev_type != FaunaType::Leviathan || lev_zone.0.0 != target_zone {
+                        continue;
+                    }
+
+                    // Prune expired contributions
+                    let window = accumulator.window;
+                    accumulator.contributors.retain(|(_, tick)| {
+                        clock.tick.saturating_sub(*tick) < window
+                    });
+
+                    // Add contribution (only count each agent once)
+                    if !accumulator.contributors.iter().any(|(aid, _)| *aid == *agent_id) {
+                        accumulator.contributors.push((*agent_id, clock.tick));
+                    }
+
+                    // Check if threshold reached
+                    let distinct_count = accumulator.contributors.len() as u32;
+                    if distinct_count >= accumulator.threshold {
+                        // Leviathan departs
+                        commands.entity(leviathan_entity).despawn();
+                        repelled = true;
+                    }
+                    break;
+                }
+
+                let detail = if repelled {
+                    "leviathan repelled".to_string()
+                } else {
+                    "repel contribution added".to_string()
+                };
+
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "repel".to_string(),
+                        target: Some(target_zone as u64),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "repel".to_string(),
+                        target: Some(target_zone as u64),
+                    },
+                    result: ActionResult::Success,
+                    detail: Some(detail),
+                };
+                continue;
+            }
+        }
+
+        // Start new repel. Validate preconditions.
+        if exhausted.0 {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repel".to_string(),
+                    target: Some(target_zone as u64),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::Exhausted,
+                detail: Some("agent is exhausted".to_string()),
+            };
+            continue;
+        }
+
+        // Agent must be in the target zone
+        if agent_zone.0.0 != target_zone {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repel".to_string(),
+                    target: Some(target_zone as u64),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("agent not in target zone".to_string()),
+            };
+            continue;
+        }
+
+        // Zone must have a leviathan
+        let has_leviathan = fauna.iter().any(|(_, _, cz, ft, _)| {
+            *ft == FaunaType::Leviathan && cz.0.0 == target_zone
+        });
+        if !has_leviathan {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repel".to_string(),
+                    target: Some(target_zone as u64),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("no leviathan in zone".to_string()),
+            };
+            continue;
+        }
+
+        // Agent must have energy
+        if energy.current <= 0.0 {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repel".to_string(),
+                    target: Some(target_zone as u64),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("no energy".to_string()),
+            };
+            continue;
+        }
+
+        // Start repel
+        commands.entity(agent_entity).insert(OngoingAction {
+            action: Action::Repel { zone: target_zone },
+            ticks_remaining: repel_duration,
+            target_entity: None,
+        });
+
+        *outcome = ActionOutcome {
+            action_submitted: ActionSummary {
+                action_type: "repel".to_string(),
+                target: Some(target_zone as u64),
+            },
+            action_executed: ActionSummary {
+                action_type: "repel".to_string(),
+                target: Some(target_zone as u64),
+            },
+            result: ActionResult::Pending,
+            detail: Some(format!("started, ticks_remaining={}", repel_duration)),
+        };
     }
 }
 

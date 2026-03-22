@@ -164,9 +164,20 @@ pub struct Observation {
     pub visible_agents: Vec<VisibleAgent>,
     pub visible_zones: Vec<VisibleZone>,
     pub visible_resources: Vec<VisibleResource>,
+    #[serde(default)]
+    pub visible_fauna: Vec<VisibleFauna>,
     pub base_status: BaseStatus,
     pub messages: Vec<serde_json::Value>,
     pub events: Vec<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VisibleFauna {
+    pub fauna_id: u32,
+    pub position: Position2D,
+    pub fauna_type: String,
+    pub behavior_state: String,
+    pub apparent_target: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -233,6 +244,17 @@ pub struct AvailableActions {
     pub can_process: Vec<ProcessTarget>,
     #[serde(default)]
     pub can_deposit: Vec<DepositTarget>,
+    #[serde(default)]
+    pub can_repel: Option<RepelInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RepelInfo {
+    pub in_leviathan_zone: bool,
+    pub leviathan_zone: Option<u32>,
+    pub current_repel_points: u32,
+    pub repel_threshold: u32,
+    pub ticks_remaining_in_window: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

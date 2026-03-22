@@ -112,7 +112,6 @@ fn main() {
     app.insert_resource(sockets);
     app.insert_resource(agent_registry);
     app.insert_resource(UseTcp(cli.tcp));
-    app.insert_resource(PowerStatus::default());
 
     // Startup: spawn world entities
     app.add_systems(Startup, simulation::spawn_world);
@@ -136,6 +135,12 @@ fn main() {
             simulation::decay_harvest_noise,
             simulation::tick_resources,
         )
+            .after(input::consume_actions),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::tick_fauna
+            .after(simulation::advance_thaw)
             .after(input::consume_actions),
     );
     app.add_systems(
@@ -164,6 +169,12 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
+        simulation::apply_repel
+            .after(input::consume_actions)
+            .after(simulation::tick_fauna),
+    );
+    app.add_systems(
+        FixedUpdate,
         simulation::tick_base
             .after(simulation::advance_thaw)
             .after(simulation::apply_deposit),
@@ -175,12 +186,8 @@ fn main() {
             .after(simulation::apply_gather)
             .after(simulation::apply_process)
             .after(simulation::apply_deposit)
-            .after(simulation::tick_base),
-    );
-    app.add_systems(
-        FixedUpdate,
-        simulation::check_episode_end
-            .after(simulation::tick_base),
+            .after(simulation::apply_repel)
+            .after(simulation::tick_fauna),
     );
 
     // Stage: output
@@ -192,8 +199,7 @@ fn main() {
             check_max_ticks,
         )
             .after(simulation::tick_energy)
-            .after(simulation::tick_base)
-            .after(simulation::check_episode_end),
+            .after(simulation::tick_base),
     );
 
     // Update (runs every app loop iteration): control socket + exit check

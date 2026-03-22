@@ -12,6 +12,7 @@ pub fn export_observations(
     clock: Res<SimClock>,
     sockets: Res<ZmqSockets>,
     params: Res<GameParamsRes>,
+    config: Res<EpisodeConfigRes>,
     mut rng: ResMut<SimRng>,
     agents: Query<(
         &AgentId,
@@ -49,8 +50,37 @@ pub fn export_observations(
         Option<&ExtractionDepot>,
     )>,
     gathering_agents: Query<(&AgentId, &ActionBuffer, Option<&OngoingAction>), With<AgentId>>,
+    fauna_query: Query<(
+        &FaunaId,
+        &Position,
+        &CurrentZone,
+        &FaunaType,
+        &FaunaBehavior,
+        &FaunaTarget,
+        Option<&RepelAccumulator>,
+    ), (With<FaunaId>, Without<AgentId>)>,
 ) {
     use rand::Rng;
+
+    // Build set of zones containing a leviathan
+    let leviathan_zones: std::collections::HashSet<u32> = fauna_query
+        .iter()
+        .filter(|(_, _, _, ft, _, _, _)| **ft == FaunaType::Leviathan)
+        .map(|(_, _, cz, _, _, _, _)| cz.0.0)
+        .collect();
+
+    // Collect all fauna data for visibility checks
+    let all_fauna: Vec<(u32, Position2D, u32, &FaunaType, &FaunaBehavior, Option<u32>)> = fauna_query
+        .iter()
+        .map(|(fid, fpos, fzone, ftype, fbehavior, ftarget, _)| {
+            let apparent_target = ftarget.0.and_then(|_| {
+                // We can't easily get AgentId from Entity here, so we report None for now
+                // unless we can match it. For simplicity, report the target agent id if possible.
+                None::<u32>
+            });
+            (fid.0, fpos.0, fzone.0.0, ftype, fbehavior, apparent_target)
+        })
+        .collect();
 
     let visible_zones: Vec<VisibleZone> = zones
         .iter()
@@ -59,7 +89,7 @@ pub fn export_observations(
             terrain: terrain.as_str().to_string(),
             thaw_level: thaw.level,
             biosphere_activity: bio.level,
-            has_leviathan: false,
+            has_leviathan: leviathan_zones.contains(&id.0),
             noise_level: noise.level,
         })
         .collect();
@@ -316,6 +346,85 @@ pub fn export_observations(
             vec![]
         };
 
+        // Visible fauna: stalkers only visible if within 30% of perception range
+        // or in Attacking/Retreating state
+        let visible_fauna: Vec<VisibleFauna> = all_fauna
+            .iter()
+            .filter(|(_, fpos, _, ftype, fbehavior, _)| {
+                let dist = distance(&pos.0, fpos);
+                if dist > perception.0 {
+                    return false;
+                }
+                match ftype {
+                    FaunaType::Stalker => {
+                        let visibility_range = perception.0 * 0.3;
+                        dist <= visibility_range
+                            || **fbehavior == FaunaBehavior::Attacking
+                            || **fbehavior == FaunaBehavior::Retreating
+                    }
+                    _ => true,
+                }
+            })
+            .map(|(fid, fpos, _, ftype, fbehavior, target)| {
+                let type_str = match ftype {
+                    FaunaType::Grazer => "grazer",
+                    FaunaType::Stalker => "stalker",
+                    FaunaType::Leviathan => "leviathan",
+                };
+                let behavior_str = match fbehavior {
+                    FaunaBehavior::Dormant => "dormant",
+                    FaunaBehavior::Patrolling => "patrolling",
+                    FaunaBehavior::Alert => "alert",
+                    FaunaBehavior::Hunting => "hunting",
+                    FaunaBehavior::Attacking => "attacking",
+                    FaunaBehavior::Retreating => "retreating",
+                    FaunaBehavior::Lurking => "lurking",
+                };
+                VisibleFauna {
+                    fauna_id: *fid,
+                    position: *fpos,
+                    fauna_type: type_str.to_string(),
+                    behavior_state: behavior_str.to_string(),
+                    apparent_target: *target,
+                }
+            })
+            .collect();
+
+        // can_repel: check if agent is in a zone with a leviathan
+        let agent_zone_id = zone.0.0;
+        let can_repel = if leviathan_zones.contains(&agent_zone_id) {
+            let fauna_cfg = &config.0.fauna;
+            // Find the leviathan's repel accumulator for this zone
+            let mut current_points = 0u32;
+            let mut ticks_remaining = None;
+            for (_, _, cz, ft, _, _, accum_opt) in fauna_query.iter() {
+                if *ft == FaunaType::Leviathan && cz.0.0 == agent_zone_id {
+                    if let Some(accum) = accum_opt {
+                        // Count distinct contributors within the window
+                        let valid: Vec<_> = accum.contributors.iter()
+                            .filter(|(_, tick)| clock.tick.saturating_sub(*tick) < accum.window)
+                            .collect();
+                        current_points = valid.len() as u32;
+                        // Ticks remaining in oldest contribution's window
+                        if let Some((_, oldest_tick)) = valid.first() {
+                            let elapsed = clock.tick.saturating_sub(*oldest_tick);
+                            ticks_remaining = Some((accum.window.saturating_sub(elapsed)) as u32);
+                        }
+                    }
+                    break;
+                }
+            }
+            Some(RepelInfo {
+                in_leviathan_zone: true,
+                leviathan_zone: Some(agent_zone_id),
+                current_repel_points: current_points,
+                repel_threshold: fauna_cfg.repel_threshold,
+                ticks_remaining_in_window: ticks_remaining,
+            })
+        } else {
+            None
+        };
+
         let obs = Observation {
             tick: clock.tick,
             sim_time: clock.sim_time,
@@ -337,10 +446,12 @@ pub fn export_observations(
                 can_gather,
                 can_process,
                 can_deposit,
+                can_repel,
             },
             visible_agents,
             visible_zones: visible_zones.clone(),
             visible_resources,
+            visible_fauna,
             base_status: base_status.clone(),
             messages: vec![],
             events: vec![],
@@ -364,6 +475,7 @@ pub fn export_global_state(
     zones: Query<&ThawState, With<ZoneId>>,
     agents: Query<&AgentId>,
     outpost: Query<&Integrity, With<Outpost>>,
+    fauna_query: Query<&FaunaId>,
 ) {
     let zone_count = zones.iter().count() as f32;
     let thaw_progress = if zone_count > 0.0 {
@@ -381,7 +493,7 @@ pub fn export_global_state(
         thaw_progress,
         agent_count: agents.iter().count() as u32,
         active_disasters: vec![],
-        fauna_count: 0,
+        fauna_count: fauna_query.iter().count() as u32,
     };
 
     let payload = net::serialize(&state, sockets.use_json);

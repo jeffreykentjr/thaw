@@ -125,6 +125,11 @@ fn validate_action_at_input(action: &Action) -> (ActionResult, ActionSummary, Op
             ActionSummary { action_type: "deposit".to_string(), target: Some(*target) },
             None,
         ),
+        Action::Repel { zone } => (
+            ActionResult::Pending,
+            ActionSummary { action_type: "repel".to_string(), target: Some(*zone as u64) },
+            None,
+        ),
         _ => (
             ActionResult::Invalid,
             ActionSummary { action_type: "noop".to_string(), target: None },
