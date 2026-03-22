@@ -2422,7 +2422,7 @@ pub fn tick_corruption(
         if thaw_level > corruption_cfg.exposure_threshold {
             exposure.level += bio_activity * corruption_cfg.base_rate * dt;
         } else {
-            exposure.level = (exposure.level - corruption_cfg.decay_rate * dt).max(0.0);
+            exposure.level = (exposure.level - exposure.decay_rate * dt).max(0.0);
         }
 
         // State transitions

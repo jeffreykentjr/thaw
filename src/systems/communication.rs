@@ -152,7 +152,8 @@ pub fn inject_corrupt_messages(
             // Mimic phase: occasionally send slightly inaccurate ResourceSighting
             // ~5% chance per tick
             if rng.0.random_range(0.0f32..1.0) < 0.05 {
-                if let Some((_nid, npos, rtype)) = nodes.first() {
+                let node_idx = if nodes.is_empty() { 0 } else { rng.0.random_range(0..nodes.len() as u32) as usize };
+                if let Some((_nid, npos, rtype)) = nodes.get(node_idx) {
                     let offset_x = rng.0.random_range(-50.0f32..50.0);
                     let offset_y = rng.0.random_range(-50.0f32..50.0);
                     // Clamp offset to 20-50 unit range

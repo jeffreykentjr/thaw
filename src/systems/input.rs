@@ -201,23 +201,38 @@ fn apply_corruption_blending(
     match corruption {
         CorruptionState::Clean => (action.clone(), false),
         CorruptionState::Blending { ratio } => {
-            // With probability = ratio, override with biosphere action
-            let roll: f32 = rng.random_range(0.0f32..1.0);
-            if roll < *ratio {
-                let bio_action = compute_biosphere_intent(
-                    *ratio,
-                    action,
-                    &agent_pos.0,
-                    inventory,
-                    zone_bio_data,
-                    outpost_pos,
-                    corruption_cfg.mimic_ceiling,
-                    corruption_cfg.sabotage_ceiling,
-                    rng,
-                );
-                (bio_action, true)
-            } else {
-                (action.clone(), false)
+            let bio_action = compute_biosphere_intent(
+                *ratio,
+                action,
+                &agent_pos.0,
+                inventory,
+                zone_bio_data,
+                outpost_pos,
+                corruption_cfg.mimic_ceiling,
+                corruption_cfg.sabotage_ceiling,
+                rng,
+            );
+
+            // For Move actions: vector interpolation (gradual drift)
+            // For discrete actions: probabilistic override (coin flip)
+            match (action, &bio_action) {
+                (Action::Move { target: ext_target }, Action::Move { target: bio_target }) => {
+                    let lerped = Position2D {
+                        x: ext_target.x + (bio_target.x - ext_target.x) * ratio,
+                        y: ext_target.y + (bio_target.y - ext_target.y) * ratio,
+                    };
+                    // Always deflected for move blending (drift is continuous)
+                    (Action::Move { target: lerped }, *ratio > 0.01)
+                }
+                _ => {
+                    // Discrete actions: probabilistic override
+                    let roll: f32 = rng.random_range(0.0f32..1.0);
+                    if roll < *ratio {
+                        (bio_action, true)
+                    } else {
+                        (action.clone(), false)
+                    }
+                }
             }
         }
         CorruptionState::Assimilated => {
