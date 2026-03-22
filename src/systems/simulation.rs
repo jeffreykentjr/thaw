@@ -7,7 +7,11 @@ use crate::ecs::resources::*;
 
 // -- World spawning (Startup system) --
 
-pub fn spawn_world(mut commands: Commands, config: Res<EpisodeConfigRes>, mut next_id: ResMut<NextEntityId>) {
+pub fn spawn_world(
+    mut commands: Commands,
+    config: Res<EpisodeConfigRes>,
+    mut next_id: ResMut<NextEntityId>,
+) {
     let cfg = &config.0;
 
     // Spawn zones
@@ -15,9 +19,13 @@ pub fn spawn_world(mut commands: Commands, config: Res<EpisodeConfigRes>, mut ne
         commands.spawn(ZoneBundle {
             zone_id: ZoneId(zone_cfg.zone_id),
             position: Position(zone_cfg.position),
-            bounds: ZoneBounds { radius: zone_cfg.radius },
-            thaw_state: ThawState { level: zone_cfg.initial_thaw_level },
-            terrain: Terrain::from_str(&zone_cfg.initial_terrain),
+            bounds: ZoneBounds {
+                radius: zone_cfg.radius,
+            },
+            thaw_state: ThawState {
+                level: zone_cfg.initial_thaw_level,
+            },
+            terrain: Terrain::parse(&zone_cfg.initial_terrain),
             biosphere_activity: BiosphereActivity { level: 0.0 },
             comm_interference: CommInterference { factor: 0.0 },
             harvest_noise: HarvestNoise { level: 0.0 },
@@ -80,7 +88,10 @@ pub fn spawn_world(mut commands: Commands, config: Res<EpisodeConfigRes>, mut ne
 
     // Spawn agent entities (minimal for phase 3; full AgentBundle in phase 4)
     let spawn_zone = ZoneId(cfg.agents.spawn_zone);
-    let spawn_pos = cfg.map.zones.iter()
+    let spawn_pos = cfg
+        .map
+        .zones
+        .iter()
         .find(|z| z.zone_id == cfg.agents.spawn_zone)
         .map(|z| z.position)
         .unwrap_or_default();
@@ -147,7 +158,7 @@ pub fn spawn_world(mut commands: Commands, config: Res<EpisodeConfigRes>, mut ne
             }
         };
 
-        let node_id = next_id.next();
+        let node_id = next_id.allocate();
         let accessible = zone_thaw >= res_cfg.requires_thaw_level;
 
         commands.spawn(ResourceNodeBundle {
@@ -183,7 +194,14 @@ pub fn spawn_world(mut commands: Commands, config: Res<EpisodeConfigRes>, mut ne
 pub fn advance_thaw(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
-    mut zones: Query<(&ZoneId, &Position, &mut ThawState, &mut Terrain, &mut BiosphereActivity, &mut CommInterference)>,
+    mut zones: Query<(
+        &ZoneId,
+        &Position,
+        &mut ThawState,
+        &mut Terrain,
+        &mut BiosphereActivity,
+        &mut CommInterference,
+    )>,
 ) {
     let thaw_cfg = &config.0.thaw;
     let dt = clock.dt as f32;
@@ -192,7 +210,9 @@ pub fn advance_thaw(
     // Effective thaw rate increases over time
     let effective_rate = thaw_cfg.thaw_rate + thaw_cfg.acceleration * elapsed;
 
-    for (_zone_id, pos, mut thaw_state, mut terrain, mut bio_activity, mut comm_interference) in zones.iter_mut() {
+    for (_zone_id, pos, mut thaw_state, mut terrain, mut bio_activity, mut comm_interference) in
+        zones.iter_mut()
+    {
         // Compute thaw contribution from all centers
         let mut thaw_increment = 0.0f32;
         for center in &thaw_cfg.thaw_centers {
@@ -210,7 +230,7 @@ pub fn advance_thaw(
 
         // Terrain transitions at thresholds
         let new_terrain = match *terrain {
-            Terrain::Flooded => Terrain::Flooded,   // Floods persist until cleared
+            Terrain::Flooded => Terrain::Flooded, // Floods persist until cleared
             Terrain::Overgrown => Terrain::Overgrown, // Overgrowth persists until cleared
             _ => {
                 if thaw_state.level >= 0.7 {
@@ -248,7 +268,13 @@ pub fn advance_thaw(
 
 pub fn update_routes(
     zones: Query<(&ZoneId, &ThawState, &Terrain)>,
-    mut routes: Query<(&RouteEndpoints, &mut Traversable, &BaseTraversalCost, &mut TraversalCost, &mut RouteThawState)>,
+    mut routes: Query<(
+        &RouteEndpoints,
+        &mut Traversable,
+        &BaseTraversalCost,
+        &mut TraversalCost,
+        &mut RouteThawState,
+    )>,
 ) {
     // Build a map of zone states for lookup
     let zone_states: std::collections::HashMap<u32, (f32, Terrain)> = zones
@@ -257,8 +283,8 @@ pub fn update_routes(
         .collect();
 
     for (endpoints, mut traversable, base_cost, mut cost, mut route_thaw) in routes.iter_mut() {
-        let zone_a = zone_states.get(&endpoints.0 .0);
-        let zone_b = zone_states.get(&endpoints.1 .0);
+        let zone_a = zone_states.get(&endpoints.0.0);
+        let zone_b = zone_states.get(&endpoints.1.0);
 
         if let (Some(&(thaw_a, terrain_a)), Some(&(thaw_b, terrain_b))) = (zone_a, zone_b) {
             // Route thaw is the average of its endpoint zones
@@ -293,10 +319,7 @@ pub fn update_routes(
 
 // -- Harvest noise decay --
 
-pub fn decay_harvest_noise(
-    clock: Res<SimClock>,
-    mut zones: Query<&mut HarvestNoise>,
-) {
+pub fn decay_harvest_noise(clock: Res<SimClock>, mut zones: Query<&mut HarvestNoise>) {
     let dt = clock.dt as f32;
     for mut noise in zones.iter_mut() {
         // Noise decays over time
@@ -306,21 +329,25 @@ pub fn decay_harvest_noise(
 
 // -- Movement system --
 
+#[allow(clippy::type_complexity)]
 pub fn apply_movement(
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
     zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>)>,
-    mut agents: Query<(
-        &AgentId,
-        &mut Position,
-        &mut Velocity,
-        &mut CurrentZone,
-        &mut Energy,
-        &Exhausted,
-        &ActionBuffer,
-        &mut ActionOutcome,
-        Option<&OngoingAction>,
-    ), (With<AgentId>, Without<ZoneBounds>)>,
+    mut agents: Query<
+        (
+            &AgentId,
+            &mut Position,
+            &mut Velocity,
+            &mut CurrentZone,
+            &mut Energy,
+            &Exhausted,
+            &ActionBuffer,
+            &mut ActionOutcome,
+            Option<&OngoingAction>,
+        ),
+        (With<AgentId>, Without<ZoneBounds>),
+    >,
 ) {
     let dt = clock.dt as f32;
     let speed = params.0.movement_speed;
@@ -399,7 +426,7 @@ pub fn apply_movement(
                 }
 
                 // Compute movement cost based on current zone terrain
-                let terrain_cost = match zone_terrains.get(&current_zone.0 .0) {
+                let terrain_cost = match zone_terrains.get(&current_zone.0.0) {
                     Some(Terrain::Flooded) => 2.0,
                     Some(Terrain::Overgrown) => 1.5,
                     _ => 1.0,
@@ -457,8 +484,22 @@ pub fn apply_movement(
 
 pub fn tick_energy(
     clock: Res<SimClock>,
-    outpost_query: Query<(&Outpost, &CurrentZone, &ThermalRegulator, &ContaminationLevel)>,
-    mut agents: Query<(&AgentId, &CurrentZone, &mut Energy, &mut Exhausted, &mut BiosphereExposure), Without<Outpost>>,
+    outpost_query: Query<(
+        &Outpost,
+        &CurrentZone,
+        &ThermalRegulator,
+        &ContaminationLevel,
+    )>,
+    mut agents: Query<
+        (
+            &AgentId,
+            &CurrentZone,
+            &mut Energy,
+            &mut Exhausted,
+            &mut BiosphereExposure,
+        ),
+        Without<Outpost>,
+    >,
 ) {
     let dt = clock.dt as f32;
 
@@ -466,7 +507,9 @@ pub fn tick_energy(
     let (outpost_zone, thermal_ok, contamination) = outpost_query
         .iter()
         .next()
-        .map(|(_, zone, thermal, cont)| (zone.0, thermal.health > 0.0 && thermal.buffer > 0.0, cont.0))
+        .map(|(_, zone, thermal, cont)| {
+            (zone.0, thermal.health > 0.0 && thermal.buffer > 0.0, cont.0)
+        })
         .unwrap_or((ZoneId(0), false, 0.0));
 
     for (_agent_id, zone, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
@@ -521,13 +564,17 @@ pub fn check_episode_end(
     };
     // Current rate for scenario criterion checks
     let window = 60u64;
-    let recent_sum: f32 = tracker.recent_deliveries.iter()
+    let recent_sum: f32 = tracker
+        .recent_deliveries
+        .iter()
         .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
         .map(|(_, amt)| *amt)
         .sum();
     let current_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
 
-    let make_score = |outcome: &str, extraction_completion: Option<f32>, scenario_results: Option<Vec<CriterionResult>>| {
+    let make_score = |outcome: &str,
+                      extraction_completion: Option<f32>,
+                      scenario_results: Option<Vec<CriterionResult>>| {
         EpisodeScore {
             outcome: outcome.to_string(),
             survival_ticks: clock.tick,
@@ -575,7 +622,10 @@ pub fn check_episode_end(
                             published: false,
                         });
                     } else {
-                        println!("thaw: episode ended -- extraction tick reached, incomplete ({:.1}%)", min_ratio * 100.0);
+                        println!(
+                            "thaw: episode ended -- extraction tick reached, incomplete ({:.1}%)",
+                            min_ratio * 100.0
+                        );
                         running.0 = false;
                         commands.insert_resource(EpisodeOutcome {
                             score: make_score("partial", Some(min_ratio), None),
@@ -615,50 +665,78 @@ pub fn check_episode_end(
                 return;
             }
             // Evaluate criteria at max_ticks
-            if let Some(max_ticks) = config.0.max_ticks {
-                if clock.tick >= max_ticks {
-                    let mut results = Vec::new();
-                    let mut all_met = true;
-                    for criterion in &sc.success_criteria {
-                        let (met, detail) = match criterion {
-                            config::ScenarioCriterion::SurviveTicks { ticks } => {
-                                let survived = clock.tick >= *ticks;
-                                (survived, format!("survived {} of {} ticks", clock.tick, ticks))
-                            }
-                            config::ScenarioCriterion::MaintainThroughput { min_rate, for_ticks } => {
-                                // Check if throughput exceeded min_rate for at least for_ticks consecutive ticks
-                                // Use the disaster tracker's consecutive_above as approximation
-                                let met = current_rate >= *min_rate;
-                                (met, format!("current_rate={:.2}, required={:.2} for {} ticks", current_rate, min_rate, for_ticks))
-                            }
-                            config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
-                                // Not tracked yet; consider met if episode survived
-                                (true, format!("detection within {} ticks (not tracked)", max_latency_ticks))
-                            }
-                            config::ScenarioCriterion::RecoverFromPlague { resource_type, recovery_ticks } => {
-                                (true, format!("recovery of {} within {} ticks (not tracked)", resource_type, recovery_ticks))
-                            }
-                            config::ScenarioCriterion::RepelLeviathan { max_ticks: mt } => {
-                                (true, format!("repel within {} ticks (not tracked)", mt))
-                            }
-                        };
-                        if !met {
-                            all_met = false;
+            if let Some(max_ticks) = config.0.max_ticks
+                && clock.tick >= max_ticks
+            {
+                let mut results = Vec::new();
+                let mut all_met = true;
+                for criterion in &sc.success_criteria {
+                    let (met, detail) = match criterion {
+                        config::ScenarioCriterion::SurviveTicks { ticks } => {
+                            let survived = clock.tick >= *ticks;
+                            (
+                                survived,
+                                format!("survived {} of {} ticks", clock.tick, ticks),
+                            )
                         }
-                        results.push(CriterionResult {
-                            criterion: format!("{:?}", criterion),
-                            met,
-                            detail,
-                        });
+                        config::ScenarioCriterion::MaintainThroughput {
+                            min_rate,
+                            for_ticks,
+                        } => {
+                            // Check if throughput exceeded min_rate for at least for_ticks consecutive ticks
+                            // Use the disaster tracker's consecutive_above as approximation
+                            let met = current_rate >= *min_rate;
+                            (
+                                met,
+                                format!(
+                                    "current_rate={:.2}, required={:.2} for {} ticks",
+                                    current_rate, min_rate, for_ticks
+                                ),
+                            )
+                        }
+                        config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
+                            // Not tracked yet; consider met if episode survived
+                            (
+                                true,
+                                format!(
+                                    "detection within {} ticks (not tracked)",
+                                    max_latency_ticks
+                                ),
+                            )
+                        }
+                        config::ScenarioCriterion::RecoverFromPlague {
+                            resource_type,
+                            recovery_ticks,
+                        } => (
+                            true,
+                            format!(
+                                "recovery of {} within {} ticks (not tracked)",
+                                resource_type, recovery_ticks
+                            ),
+                        ),
+                        config::ScenarioCriterion::RepelLeviathan { max_ticks: mt } => {
+                            (true, format!("repel within {} ticks (not tracked)", mt))
+                        }
+                    };
+                    if !met {
+                        all_met = false;
                     }
-                    let outcome_str = if all_met { "win" } else { "partial" };
-                    println!("thaw: episode ended -- scenario max_ticks reached ({})", outcome_str);
-                    running.0 = false;
-                    commands.insert_resource(EpisodeOutcome {
-                        score: make_score(outcome_str, None, Some(results)),
-                        published: false,
+                    results.push(CriterionResult {
+                        criterion: format!("{:?}", criterion),
+                        met,
+                        detail,
                     });
                 }
+                let outcome_str = if all_met { "win" } else { "partial" };
+                println!(
+                    "thaw: episode ended -- scenario max_ticks reached ({})",
+                    outcome_str
+                );
+                running.0 = false;
+                commands.insert_resource(EpisodeOutcome {
+                    score: make_score(outcome_str, None, Some(results)),
+                    published: false,
+                });
             }
         }
     }
@@ -671,31 +749,41 @@ const GATHER_AMOUNT: f32 = 5.0;
 /// Max items per inventory slot.
 const MAX_STACK_SIZE: u32 = 20;
 
+#[allow(clippy::type_complexity)]
 pub fn apply_gather(
     mut commands: Commands,
     params: Res<GameParamsRes>,
-    mut agents: Query<(
-        Entity,
-        &AgentId,
-        &Position,
-        &mut Energy,
-        &Exhausted,
-        &ActionBuffer,
-        &mut ActionOutcome,
-        &mut Inventory,
-        Option<&mut OngoingAction>,
-    ), (With<AgentId>, Without<ResourceNodeId>)>,
-    mut nodes: Query<(
-        &ResourceNodeId,
-        &Position,
-        &ResourceNodeType,
-        &mut ResourceQuantity,
-        &ResourceQuality,
-        &Accessible,
-        &NodeHarvestNoise,
-        &CurrentZone,
-    ), (With<ResourceNodeId>, Without<AgentId>)>,
-    mut zone_noise: Query<(&ZoneId, &mut HarvestNoise), (With<ZoneBounds>, Without<AgentId>, Without<ResourceNodeId>)>,
+    mut agents: Query<
+        (
+            Entity,
+            &AgentId,
+            &Position,
+            &mut Energy,
+            &Exhausted,
+            &ActionBuffer,
+            &mut ActionOutcome,
+            &mut Inventory,
+            Option<&mut OngoingAction>,
+        ),
+        (With<AgentId>, Without<ResourceNodeId>),
+    >,
+    mut nodes: Query<
+        (
+            &ResourceNodeId,
+            &Position,
+            &ResourceNodeType,
+            &mut ResourceQuantity,
+            &ResourceQuality,
+            &Accessible,
+            &NodeHarvestNoise,
+            &CurrentZone,
+        ),
+        (With<ResourceNodeId>, Without<AgentId>),
+    >,
+    mut zone_noise: Query<
+        (&ZoneId, &mut HarvestNoise),
+        (With<ZoneBounds>, Without<AgentId>, Without<ResourceNodeId>),
+    >,
 ) {
     let gather_range = params.0.gather_range;
     let gather_duration = params.0.gather_duration;
@@ -717,192 +805,119 @@ pub fn apply_gather(
             Action::Gather { resource_node } => *resource_node,
             _ => {
                 // If agent has an ongoing gather but switched actions, cancel it
-                if let Some(ongoing) = ongoing_opt {
-                    if matches!(ongoing.action, Action::Gather { .. }) {
-                        commands.entity(agent_entity).remove::<OngoingAction>();
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: action_buffer.0.action_type_str().to_string(),
-                                target: None,
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "gather".to_string(),
-                                target: None,
-                            },
-                            result: ActionResult::Interrupted,
-                            detail: Some("action changed".to_string()),
-                        };
-                    }
+                if let Some(ongoing) = ongoing_opt
+                    && matches!(ongoing.action, Action::Gather { .. })
+                {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: action_buffer.0.action_type_str().to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("action changed".to_string()),
+                    };
                 }
                 continue;
             }
         };
 
         // Check if we already have an ongoing gather
-        if let Some(mut ongoing) = ongoing_opt {
-            if let Action::Gather { resource_node: ongoing_node } = &ongoing.action {
-                if *ongoing_node != target_node_id {
-                    // Target changed, cancel ongoing
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(target_node_id),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(*ongoing_node),
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("target changed".to_string()),
-                    };
-                    continue;
-                }
-
-                // Ongoing gather for same target. Re-validate range each tick.
-                let mut out_of_range = false;
-                for (node_id, node_pos, _, _, _, _, _, _) in nodes.iter() {
-                    if (node_id.0 as u64) == target_node_id {
-                        let dist = distance(&agent_pos.0, &node_pos.0);
-                        if dist > gather_range {
-                            out_of_range = true;
-                        }
-                        break;
-                    }
-                }
-                if out_of_range {
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(target_node_id),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(target_node_id),
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("moved out of gather range".to_string()),
-                    };
-                    continue;
-                }
-
-                // Tick it down.
-                if ongoing.ticks_remaining > 1 {
-                    ongoing.ticks_remaining -= 1;
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(target_node_id),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(target_node_id),
-                        },
-                        result: ActionResult::Pending,
-                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
-                    };
-                    continue;
-                }
-
-                // Completion: ticks_remaining == 1 -> done this tick
+        if let Some(mut ongoing) = ongoing_opt
+            && let Action::Gather {
+                resource_node: ongoing_node,
+            } = &ongoing.action
+        {
+            if *ongoing_node != target_node_id {
+                // Target changed, cancel ongoing
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(*ongoing_node),
+                    },
+                    result: ActionResult::Interrupted,
+                    detail: Some("target changed".to_string()),
+                };
+                continue;
+            }
 
-                // Find the node and transfer resource
-                let mut completed = false;
-                for (
-                    node_id,
-                    _node_pos,
-                    node_type,
-                    mut quantity,
-                    quality,
-                    accessible,
-                    node_noise,
-                    node_zone,
-                ) in nodes.iter_mut()
-                {
-                    if (node_id.0 as u64) != target_node_id {
-                        continue;
+            // Ongoing gather for same target. Re-validate range each tick.
+            let mut out_of_range = false;
+            for (node_id, node_pos, _, _, _, _, _, _) in nodes.iter() {
+                if (node_id.0 as u64) == target_node_id {
+                    let dist = distance(&agent_pos.0, &node_pos.0);
+                    if dist > gather_range {
+                        out_of_range = true;
                     }
-
-                    // Re-validate at completion
-                    if !accessible.0 || quantity.current <= 0.0 {
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: "gather".to_string(),
-                                target: Some(target_node_id),
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "gather".to_string(),
-                                target: Some(target_node_id),
-                            },
-                            result: ActionResult::FailedPrecondition,
-                            detail: Some("node no longer accessible or depleted".to_string()),
-                        };
-                        completed = true;
-                        break;
-                    }
-
-                    let slot_idx = match inventory.first_empty_slot() {
-                        Some(idx) => idx,
-                        None => {
-                            *outcome = ActionOutcome {
-                                action_submitted: ActionSummary {
-                                    action_type: "gather".to_string(),
-                                    target: Some(target_node_id),
-                                },
-                                action_executed: ActionSummary {
-                                    action_type: "gather".to_string(),
-                                    target: Some(target_node_id),
-                                },
-                                result: ActionResult::FailedPrecondition,
-                                detail: Some("no empty inventory slot".to_string()),
-                            };
-                            completed = true;
-                            break;
-                        }
-                    };
-
-                    let take_amount = GATHER_AMOUNT.min(quantity.current);
-                    let take_units = (take_amount.ceil() as u32).min(MAX_STACK_SIZE);
-                    quantity.current = (quantity.current - take_amount).max(0.0);
-
-                    let item_type = ItemType::from_resource_type(node_type.0);
-                    inventory.slots[slot_idx] = Some(InventorySlot {
-                        item_type,
-                        quantity: take_units,
-                        quality: quality.0,
-                    });
-
-                    // Energy cost
-                    let energy_cost = base_gather_cost * node_noise.0;
-                    energy.current = (energy.current - energy_cost).max(0.0);
-
-                    // Add harvest noise to zone
-                    for (zone_id, mut h_noise) in zone_noise.iter_mut() {
-                        if *zone_id == node_zone.0 {
-                            h_noise.level += node_noise.0;
-                            break;
-                        }
-                    }
-
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(target_node_id),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "gather".to_string(),
-                            target: Some(target_node_id),
-                        },
-                        result: ActionResult::Success,
-                        detail: Some(format!("gathered {} units", take_units)),
-                    };
-                    completed = true;
                     break;
                 }
+            }
+            if out_of_range {
+                commands.entity(agent_entity).remove::<OngoingAction>();
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    result: ActionResult::Interrupted,
+                    detail: Some("moved out of gather range".to_string()),
+                };
+                continue;
+            }
 
-                if !completed {
+            // Tick it down.
+            if ongoing.ticks_remaining > 1 {
+                ongoing.ticks_remaining -= 1;
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    result: ActionResult::Pending,
+                    detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                };
+                continue;
+            }
+
+            // Completion: ticks_remaining == 1 -> done this tick
+            commands.entity(agent_entity).remove::<OngoingAction>();
+
+            // Find the node and transfer resource
+            let mut completed = false;
+            for (
+                node_id,
+                _node_pos,
+                node_type,
+                mut quantity,
+                quality,
+                accessible,
+                node_noise,
+                node_zone,
+            ) in nodes.iter_mut()
+            {
+                if (node_id.0 as u64) != target_node_id {
+                    continue;
+                }
+
+                // Re-validate at completion
+                if !accessible.0 || quantity.current <= 0.0 {
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: "gather".to_string(),
@@ -913,11 +928,86 @@ pub fn apply_gather(
                             target: Some(target_node_id),
                         },
                         result: ActionResult::FailedPrecondition,
-                        detail: Some("resource node not found".to_string()),
+                        detail: Some("node no longer accessible or depleted".to_string()),
                     };
+                    completed = true;
+                    break;
                 }
-                continue;
+
+                let slot_idx = match inventory.first_empty_slot() {
+                    Some(idx) => idx,
+                    None => {
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: "gather".to_string(),
+                                target: Some(target_node_id),
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "gather".to_string(),
+                                target: Some(target_node_id),
+                            },
+                            result: ActionResult::FailedPrecondition,
+                            detail: Some("no empty inventory slot".to_string()),
+                        };
+                        completed = true;
+                        break;
+                    }
+                };
+
+                let take_amount = GATHER_AMOUNT.min(quantity.current);
+                let take_units = (take_amount.ceil() as u32).min(MAX_STACK_SIZE);
+                quantity.current = (quantity.current - take_amount).max(0.0);
+
+                let item_type = ItemType::from_resource_type(node_type.0);
+                inventory.slots[slot_idx] = Some(InventorySlot {
+                    item_type,
+                    quantity: take_units,
+                    quality: quality.0,
+                });
+
+                // Energy cost
+                let energy_cost = base_gather_cost * node_noise.0;
+                energy.current = (energy.current - energy_cost).max(0.0);
+
+                // Add harvest noise to zone
+                for (zone_id, mut h_noise) in zone_noise.iter_mut() {
+                    if *zone_id == node_zone.0 {
+                        h_noise.level += node_noise.0;
+                        break;
+                    }
+                }
+
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    result: ActionResult::Success,
+                    detail: Some(format!("gathered {} units", take_units)),
+                };
+                completed = true;
+                break;
             }
+
+            if !completed {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("resource node not found".to_string()),
+                };
+            }
+            continue;
         }
 
         // No ongoing gather; start a new one. Validate preconditions.
@@ -1021,7 +1111,9 @@ pub fn apply_gather(
 
             // All preconditions met. Start ongoing gather.
             commands.entity(agent_entity).insert(OngoingAction {
-                action: Action::Gather { resource_node: target_node_id },
+                action: Action::Gather {
+                    resource_node: target_node_id,
+                },
                 ticks_remaining: gather_duration,
                 target_entity: None,
             });
@@ -1063,33 +1155,34 @@ pub fn apply_gather(
 pub fn tick_resources(
     clock: Res<SimClock>,
     zones: Query<(&ZoneId, &ThawState), With<ZoneBounds>>,
-    mut nodes: Query<(
-        &CurrentZone,
-        &mut ResourceQuantity,
-        &mut Accessible,
-        &RequiresThawLevel,
-        &DegradeAtThawLevel,
-    ), With<ResourceNodeId>>,
+    mut nodes: Query<
+        (
+            &CurrentZone,
+            &mut ResourceQuantity,
+            &mut Accessible,
+            &RequiresThawLevel,
+            &DegradeAtThawLevel,
+        ),
+        With<ResourceNodeId>,
+    >,
 ) {
     let dt = clock.dt as f32;
 
     // Build zone thaw lookup
-    let zone_thaw: std::collections::HashMap<u32, f32> = zones
-        .iter()
-        .map(|(id, thaw)| (id.0, thaw.level))
-        .collect();
+    let zone_thaw: std::collections::HashMap<u32, f32> =
+        zones.iter().map(|(id, thaw)| (id.0, thaw.level)).collect();
 
     for (zone, mut quantity, mut accessible, requires_thaw, degrade_at) in nodes.iter_mut() {
-        let thaw_level = zone_thaw.get(&zone.0 .0).copied().unwrap_or(0.0);
+        let thaw_level = zone_thaw.get(&zone.0.0).copied().unwrap_or(0.0);
 
         // Accessibility based on thaw level
         let mut is_accessible = thaw_level >= requires_thaw.0;
 
         // CryoCrystal degradation: becomes inaccessible when thaw exceeds threshold
-        if let Some(degrade_level) = degrade_at.0 {
-            if thaw_level >= degrade_level {
-                is_accessible = false;
-            }
+        if let Some(degrade_level) = degrade_at.0
+            && thaw_level >= degrade_level
+        {
+            is_accessible = false;
         }
 
         accessible.0 = is_accessible;
@@ -1108,31 +1201,32 @@ pub fn tick_resources(
 
 // -- Process system --
 
+#[allow(clippy::type_complexity)]
 pub fn apply_process(
     mut commands: Commands,
     params: Res<GameParamsRes>,
-    mut agents: Query<(
-        Entity,
-        &AgentId,
-        &Position,
-        &mut Energy,
-        &Exhausted,
-        &ActionBuffer,
-        &mut ActionOutcome,
-        &mut Inventory,
-        Option<&mut OngoingAction>,
-    ), (With<AgentId>, Without<Outpost>, Without<StructureId>)>,
-    outpost: Query<(
-        Entity,
-        &Position,
-        &ProcessingStation,
-    ), (With<Outpost>, Without<AgentId>, Without<StructureId>)>,
-    field_stations: Query<(
-        &StructureId,
-        &Position,
-        &Structure,
-        &ProcessingStation,
-    ), (With<StructureId>, Without<Outpost>, Without<AgentId>)>,
+    mut agents: Query<
+        (
+            Entity,
+            &AgentId,
+            &Position,
+            &mut Energy,
+            &Exhausted,
+            &ActionBuffer,
+            &mut ActionOutcome,
+            &mut Inventory,
+            Option<&mut OngoingAction>,
+        ),
+        (With<AgentId>, Without<Outpost>, Without<StructureId>),
+    >,
+    outpost: Query<
+        (Entity, &Position, &ProcessingStation),
+        (With<Outpost>, Without<AgentId>, Without<StructureId>),
+    >,
+    field_stations: Query<
+        (&StructureId, &Position, &Structure, &ProcessingStation),
+        (With<StructureId>, Without<Outpost>, Without<AgentId>),
+    >,
 ) {
     let interact_range = params.0.interact_range;
     let process_duration = params.0.process_duration;
@@ -1145,9 +1239,18 @@ pub fn apply_process(
         .map(|(e, pos, ps)| (e, pos.0, ps.slots, ps.occupied, ps.operational));
 
     // Collect field station info: (station_id, position, total_slots, occupied, operational)
-    let field_station_info: Vec<(u64, Position2D, u32, u32, bool)> = field_stations.iter()
+    let field_station_info: Vec<(u64, Position2D, u32, u32, bool)> = field_stations
+        .iter()
         .filter(|(_, _, s, _)| s.structure_type == StructureType::FieldStation)
-        .map(|(sid, pos, s, ps)| (sid.0 as u64, pos.0, ps.slots, ps.occupied, ps.operational && s.operational))
+        .map(|(sid, pos, s, ps)| {
+            (
+                sid.0 as u64,
+                pos.0,
+                ps.slots,
+                ps.occupied,
+                ps.operational && s.operational,
+            )
+        })
         .collect();
 
     for (
@@ -1163,95 +1266,127 @@ pub fn apply_process(
     ) in agents.iter_mut()
     {
         let (target_slot, target_station, want_building_material) = match &action_buffer.0 {
-            Action::Process { input_slot, station, building_material } => (*input_slot, *station, *building_material),
+            Action::Process {
+                input_slot,
+                station,
+                building_material,
+            } => (*input_slot, *station, *building_material),
             _ => {
                 // If agent has an ongoing process but switched actions, cancel it
-                if let Some(ongoing) = ongoing_opt {
-                    if matches!(ongoing.action, Action::Process { .. }) {
-                        commands.entity(agent_entity).remove::<OngoingAction>();
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: action_buffer.0.action_type_str().to_string(),
-                                target: None,
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "process".to_string(),
-                                target: None,
-                            },
-                            result: ActionResult::Interrupted,
-                            detail: Some("action changed".to_string()),
-                        };
-                    }
+                if let Some(ongoing) = ongoing_opt
+                    && matches!(ongoing.action, Action::Process { .. })
+                {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: action_buffer.0.action_type_str().to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("action changed".to_string()),
+                    };
                 }
                 continue;
             }
         };
 
         // Check if we already have an ongoing process
-        if let Some(mut ongoing) = ongoing_opt {
-            if let Action::Process { input_slot: ongoing_slot, station: ongoing_station, building_material: ongoing_bm } = &ongoing.action {
-                if *ongoing_slot != target_slot || *ongoing_station != target_station {
-                    // Target changed, cancel
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "process".to_string(),
-                            target: Some(target_station),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "process".to_string(),
-                            target: Some(*ongoing_station),
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("target changed".to_string()),
-                    };
-                    continue;
-                }
-
-                // Tick down
-                if ongoing.ticks_remaining > 1 {
-                    ongoing.ticks_remaining -= 1;
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "process".to_string(),
-                            target: Some(target_station),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "process".to_string(),
-                            target: Some(target_station),
-                        },
-                        result: ActionResult::Pending,
-                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
-                    };
-                    continue;
-                }
-
-                // Completion
+        if let Some(mut ongoing) = ongoing_opt
+            && let Action::Process {
+                input_slot: ongoing_slot,
+                station: ongoing_station,
+                building_material: ongoing_bm,
+            } = &ongoing.action
+        {
+            if *ongoing_slot != target_slot || *ongoing_station != target_station {
+                // Target changed, cancel
                 commands.entity(agent_entity).remove::<OngoingAction>();
-
-                // Re-validate inventory slot at completion
-                let slot_contents = inventory.slots.get(target_slot).cloned().flatten();
-                let slot_item = match slot_contents {
-                    Some(item) if item.item_type.is_raw() => item,
-                    _ => {
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: "process".to_string(),
-                                target: Some(target_station),
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "process".to_string(),
-                                target: Some(target_station),
-                            },
-                            result: ActionResult::FailedPrecondition,
-                            detail: Some("input slot no longer contains raw resource".to_string()),
-                        };
-                        continue;
-                    }
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(target_station),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(*ongoing_station),
+                    },
+                    result: ActionResult::Interrupted,
+                    detail: Some("target changed".to_string()),
                 };
+                continue;
+            }
 
-                let output_slot = match inventory.first_empty_slot() {
-                    Some(idx) => idx,
+            // Tick down
+            if ongoing.ticks_remaining > 1 {
+                ongoing.ticks_remaining -= 1;
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(target_station),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(target_station),
+                    },
+                    result: ActionResult::Pending,
+                    detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                };
+                continue;
+            }
+
+            // Completion
+            commands.entity(agent_entity).remove::<OngoingAction>();
+
+            // Re-validate inventory slot at completion
+            let slot_contents = inventory.slots.get(target_slot).cloned().flatten();
+            let slot_item = match slot_contents {
+                Some(item) if item.item_type.is_raw() => item,
+                _ => {
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some("input slot no longer contains raw resource".to_string()),
+                    };
+                    continue;
+                }
+            };
+
+            let output_slot = match inventory.first_empty_slot() {
+                Some(idx) => idx,
+                None => {
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some("no empty output slot".to_string()),
+                    };
+                    continue;
+                }
+            };
+
+            // Convert raw to processed (or BuildingMaterial if requested)
+            let (processed_type, yield_factor) = if *ongoing_bm {
+                (ItemType::BuildingMaterial, 1.0)
+            } else {
+                match slot_item.item_type.processed_form() {
+                    Some(pt) => (pt, slot_item.item_type.processing_yield_factor()),
                     None => {
                         *outcome = ActionOutcome {
                             action_submitted: ActionSummary {
@@ -1263,64 +1398,44 @@ pub fn apply_process(
                                 target: Some(target_station),
                             },
                             result: ActionResult::FailedPrecondition,
-                            detail: Some("no empty output slot".to_string()),
+                            detail: Some("no processing recipe for this item".to_string()),
                         };
                         continue;
                     }
-                };
+                }
+            };
 
-                // Convert raw to processed (or BuildingMaterial if requested)
-                let (processed_type, yield_factor) = if *ongoing_bm {
-                    (ItemType::BuildingMaterial, 1.0)
-                } else {
-                    match slot_item.item_type.processed_form() {
-                        Some(pt) => (pt, slot_item.item_type.processing_yield_factor()),
-                        None => {
-                            *outcome = ActionOutcome {
-                                action_submitted: ActionSummary {
-                                    action_type: "process".to_string(),
-                                    target: Some(target_station),
-                                },
-                                action_executed: ActionSummary {
-                                    action_type: "process".to_string(),
-                                    target: Some(target_station),
-                                },
-                                result: ActionResult::FailedPrecondition,
-                                detail: Some("no processing recipe for this item".to_string()),
-                            };
-                            continue;
-                        }
-                    }
-                };
+            let yield_amount =
+                ((slot_item.quantity as f32) * slot_item.quality * yield_factor).round() as u32;
+            let yield_amount = yield_amount.max(1); // always produce at least 1
 
-                let yield_amount = ((slot_item.quantity as f32) * slot_item.quality * yield_factor).round() as u32;
-                let yield_amount = yield_amount.max(1); // always produce at least 1
+            // Remove input, place output
+            inventory.slots[target_slot] = None;
+            inventory.slots[output_slot] = Some(InventorySlot {
+                item_type: processed_type,
+                quantity: yield_amount,
+                quality: slot_item.quality,
+            });
 
-                // Remove input, place output
-                inventory.slots[target_slot] = None;
-                inventory.slots[output_slot] = Some(InventorySlot {
-                    item_type: processed_type,
-                    quantity: yield_amount,
-                    quality: slot_item.quality,
-                });
+            // Energy cost
+            energy.current = (energy.current - base_process_cost).max(0.0);
 
-                // Energy cost
-                energy.current = (energy.current - base_process_cost).max(0.0);
-
-                *outcome = ActionOutcome {
-                    action_submitted: ActionSummary {
-                        action_type: "process".to_string(),
-                        target: Some(target_station),
-                    },
-                    action_executed: ActionSummary {
-                        action_type: "process".to_string(),
-                        target: Some(target_station),
-                    },
-                    result: ActionResult::Success,
-                    detail: Some(format!("produced {} units of {:?}", yield_amount, processed_type)),
-                };
-                continue;
-            }
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "process".to_string(),
+                    target: Some(target_station),
+                },
+                action_executed: ActionSummary {
+                    action_type: "process".to_string(),
+                    target: Some(target_station),
+                },
+                result: ActionResult::Success,
+                detail: Some(format!(
+                    "produced {} units of {:?}",
+                    yield_amount, processed_type
+                )),
+            };
+            continue;
         }
 
         // No ongoing process; start a new one. Validate preconditions.
@@ -1344,7 +1459,8 @@ pub fn apply_process(
         let station_info: Option<(Position2D, u32, u32, bool)> = if target_station == 0 {
             outpost_info.map(|(_, pos, total, occ, op)| (pos, total, occ, op))
         } else {
-            field_station_info.iter()
+            field_station_info
+                .iter()
                 .find(|(sid, _, _, _, _)| *sid == target_station)
                 .map(|(_, pos, total, occ, op)| (*pos, *total, *occ, *op))
         };
@@ -1440,7 +1556,11 @@ pub fn apply_process(
         }
 
         // Need an empty slot for output (that is not the input slot)
-        let has_output_slot = inventory.slots.iter().enumerate().any(|(i, s)| i != target_slot && s.is_none());
+        let has_output_slot = inventory
+            .slots
+            .iter()
+            .enumerate()
+            .any(|(i, s)| i != target_slot && s.is_none());
         if !has_output_slot {
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
@@ -1459,7 +1579,11 @@ pub fn apply_process(
 
         // All preconditions met. Start ongoing process.
         commands.entity(agent_entity).insert(OngoingAction {
-            action: Action::Process { input_slot: target_slot, station: target_station, building_material: want_building_material },
+            action: Action::Process {
+                input_slot: target_slot,
+                station: target_station,
+                building_material: want_building_material,
+            },
             ticks_remaining: process_duration,
             target_entity: None,
         });
@@ -1481,24 +1605,31 @@ pub fn apply_process(
 
 // -- Deposit system --
 
+#[allow(clippy::type_complexity)]
 pub fn apply_deposit(
     params: Res<GameParamsRes>,
-    mut agents: Query<(
-        &AgentId,
-        &Position,
-        &Exhausted,
-        &ActionBuffer,
-        &mut ActionOutcome,
-        &mut Inventory,
-        Option<&OngoingAction>,
-    ), (With<AgentId>, Without<Outpost>)>,
-    mut outpost: Query<(
-        &Position,
-        &mut ThermalRegulator,
-        &mut PowerGenerator,
-        &mut Biofilter,
-        Option<&mut ExtractionDepot>,
-    ), (With<Outpost>, Without<AgentId>)>,
+    mut agents: Query<
+        (
+            &AgentId,
+            &Position,
+            &Exhausted,
+            &ActionBuffer,
+            &mut ActionOutcome,
+            &mut Inventory,
+            Option<&OngoingAction>,
+        ),
+        (With<AgentId>, Without<Outpost>),
+    >,
+    mut outpost: Query<
+        (
+            &Position,
+            &mut ThermalRegulator,
+            &mut PowerGenerator,
+            &mut Biofilter,
+            Option<&mut ExtractionDepot>,
+        ),
+        (With<Outpost>, Without<AgentId>),
+    >,
 ) {
     let interact_range = params.0.interact_range;
 
@@ -1510,15 +1641,8 @@ pub fn apply_deposit(
     let (outpost_pos, mut thermal, mut power, mut biofilter, mut depot) = outpost_data.unwrap();
     let outpost_pos = outpost_pos.0;
 
-    for (
-        _agent_id,
-        agent_pos,
-        _exhausted,
-        action_buffer,
-        mut outcome,
-        mut inventory,
-        ongoing,
-    ) in agents.iter_mut()
+    for (_agent_id, agent_pos, _exhausted, action_buffer, mut outcome, mut inventory, ongoing) in
+        agents.iter_mut()
     {
         let (target_id, slot_idx) = match &action_buffer.0 {
             Action::Deposit { target, slot } => (*target, *slot),
@@ -1594,9 +1718,18 @@ pub fn apply_deposit(
             // Deposit to extraction depot
             if let Some(ref mut depot) = depot {
                 match item.item_type {
-                    ItemType::HeatCell => { depot.heat_cells += item.quantity; true }
-                    ItemType::FuelRod => { depot.fuel_rods += item.quantity; true }
-                    ItemType::FilterCompound => { depot.filter_compound += item.quantity; true }
+                    ItemType::HeatCell => {
+                        depot.heat_cells += item.quantity;
+                        true
+                    }
+                    ItemType::FuelRod => {
+                        depot.fuel_rods += item.quantity;
+                        true
+                    }
+                    ItemType::FilterCompound => {
+                        depot.filter_compound += item.quantity;
+                        true
+                    }
                     _ => false,
                 }
             } else {
@@ -1639,19 +1772,23 @@ pub fn apply_deposit(
 
 // -- Base tick system --
 
+#[allow(clippy::type_complexity)]
 pub fn tick_base(
     clock: Res<SimClock>,
     zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
     mut power_status: ResMut<PowerStatus>,
-    mut outpost: Query<(
-        &CurrentZone,
-        &mut ThermalRegulator,
-        &mut PowerGenerator,
-        &mut Biofilter,
-        &mut ProcessingStation,
-        &mut Integrity,
-        &mut ContaminationLevel,
-    ), With<Outpost>>,
+    mut outpost: Query<
+        (
+            &CurrentZone,
+            &mut ThermalRegulator,
+            &mut PowerGenerator,
+            &mut Biofilter,
+            &mut ProcessingStation,
+            &mut Integrity,
+            &mut ContaminationLevel,
+        ),
+        With<Outpost>,
+    >,
 ) {
     let dt = clock.dt as f32;
 
@@ -1666,16 +1803,24 @@ pub fn tick_base(
     let drain_multiplier = 1.0 + thaw_progress * 0.5;
 
     // Build zone biosphere activity lookup
-    let zone_bio: std::collections::HashMap<u32, f32> = zones
-        .iter()
-        .map(|(id, _, bio)| (id.0, bio.level))
-        .collect();
+    let zone_bio: std::collections::HashMap<u32, f32> =
+        zones.iter().map(|(id, _, bio)| (id.0, bio.level)).collect();
 
-    for (outpost_zone, mut thermal, mut power, mut biofilter, mut station, mut integrity, mut contamination) in outpost.iter_mut() {
+    for (
+        outpost_zone,
+        mut thermal,
+        mut power,
+        mut biofilter,
+        mut station,
+        mut integrity,
+        mut contamination,
+    ) in outpost.iter_mut()
+    {
         // Drain subsystem buffers
         thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier * dt).max(0.0);
         power.buffer = (power.buffer - power.drain_rate * drain_multiplier * dt).max(0.0);
-        biofilter.buffer = (biofilter.buffer - biofilter.drain_rate * drain_multiplier * dt).max(0.0);
+        biofilter.buffer =
+            (biofilter.buffer - biofilter.drain_rate * drain_multiplier * dt).max(0.0);
 
         // If buffer hits 0, subsystem health decreases
         if thermal.buffer <= 0.0 {
@@ -1748,6 +1893,7 @@ const STALKER_RETREAT_RADIUS: f32 = 30.0;
 /// Leviathans spawn at most this many per episode.
 const MAX_LEVIATHANS_PER_EPISODE: usize = 2;
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn tick_fauna(
     mut commands: Commands,
     clock: Res<SimClock>,
@@ -1755,43 +1901,55 @@ pub fn tick_fauna(
     params: Res<GameParamsRes>,
     mut rng: ResMut<SimRng>,
     mut next_id: ResMut<NextEntityId>,
-    zones: Query<(
-        &ZoneId,
-        &Position,
-        &ZoneBounds,
-        &BiosphereActivity,
-        &HarvestNoise,
-    ), (With<ZoneBounds>, Without<AgentId>, Without<FaunaId>)>,
-    mut fauna: Query<(
-        Entity,
-        &FaunaId,
-        &mut Position,
-        &mut Velocity,
-        &CurrentZone,
-        &FaunaType,
-        &mut FaunaBehavior,
-        &FaunaStats,
-        &mut FaunaTarget,
-        &FaunaHomeZone,
-        &mut InterestTimer,
-    ), (With<FaunaId>, Without<AgentId>, Without<ZoneBounds>)>,
-    mut agents: Query<(
-        Entity,
-        &AgentId,
-        &Position,
-        &CurrentZone,
-        &mut Energy,
-        &ActionBuffer,
-        &StationaryTicks,
-        &PerceptionRange,
-        &mut BiosphereExposure,
-    ), (With<AgentId>, Without<FaunaId>, Without<ZoneBounds>)>,
-    mut structures: Query<(
-        &StructureId,
-        &Position,
-        &CurrentZone,
-        &mut Structure,
-    ), (With<StructureId>, Without<AgentId>, Without<FaunaId>, Without<ZoneBounds>)>,
+    zones: Query<
+        (
+            &ZoneId,
+            &Position,
+            &ZoneBounds,
+            &BiosphereActivity,
+            &HarvestNoise,
+        ),
+        (With<ZoneBounds>, Without<AgentId>, Without<FaunaId>),
+    >,
+    mut fauna: Query<
+        (
+            Entity,
+            &FaunaId,
+            &mut Position,
+            &mut Velocity,
+            &CurrentZone,
+            &FaunaType,
+            &mut FaunaBehavior,
+            &FaunaStats,
+            &mut FaunaTarget,
+            &FaunaHomeZone,
+            &mut InterestTimer,
+        ),
+        (With<FaunaId>, Without<AgentId>, Without<ZoneBounds>),
+    >,
+    mut agents: Query<
+        (
+            Entity,
+            &AgentId,
+            &Position,
+            &CurrentZone,
+            &mut Energy,
+            &ActionBuffer,
+            &StationaryTicks,
+            &PerceptionRange,
+            &mut BiosphereExposure,
+        ),
+        (With<AgentId>, Without<FaunaId>, Without<ZoneBounds>),
+    >,
+    mut structures: Query<
+        (&StructureId, &Position, &CurrentZone, &mut Structure),
+        (
+            With<StructureId>,
+            Without<AgentId>,
+            Without<FaunaId>,
+            Without<ZoneBounds>,
+        ),
+    >,
 ) {
     use rand::Rng;
 
@@ -1801,9 +1959,7 @@ pub fn tick_fauna(
     // Build zone lookup
     let zone_map: std::collections::HashMap<u32, (Position2D, f32, f32, f32)> = zones
         .iter()
-        .map(|(id, pos, bounds, bio, noise)| {
-            (id.0, (pos.0, bounds.radius, bio.level, noise.level))
-        })
+        .map(|(id, pos, bounds, bio, noise)| (id.0, (pos.0, bounds.radius, bio.level, noise.level)))
         .collect();
 
     // Count existing leviathans
@@ -1817,9 +1973,11 @@ pub fn tick_fauna(
     // Collect agent positions and stationary data for behavior AI
     let agent_data: Vec<(Entity, u32, Position2D, u32, u64, f32)> = agents
         .iter()
-        .map(|(e, aid, pos, zone, energy, _action, stationary, _perc, _exposure)| {
-            (e, aid.0, pos.0, zone.0.0, stationary.0, energy.current)
-        })
+        .map(
+            |(e, aid, pos, zone, energy, _action, stationary, _perc, _exposure)| {
+                (e, aid.0, pos.0, zone.0.0, stationary.0, energy.current)
+            },
+        )
         .collect();
 
     // -- Fauna spawning --
@@ -1841,7 +1999,7 @@ pub fn tick_fauna(
                 let pack_size = rng.0.random_range(min..=scaled_max);
 
                 for _ in 0..pack_size {
-                    let fid = next_id.next();
+                    let fid = next_id.allocate();
                     let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
                     let dist: f32 = rng.0.random_range(0.0..zone_radius * 0.8);
                     let spawn_pos = Position2D {
@@ -1877,7 +2035,7 @@ pub fn tick_fauna(
             if !has_stalker {
                 let spawn_chance = (bio_activity - fauna_cfg.stalker_biosphere_threshold) * 0.01;
                 if rng.0.random::<f32>() < spawn_chance {
-                    let fid = next_id.next();
+                    let fid = next_id.allocate();
                     let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
                     let dist: f32 = rng.0.random_range(0.0..zone_radius * 0.8);
                     let spawn_pos = Position2D {
@@ -1912,32 +2070,30 @@ pub fn tick_fauna(
             let has_leviathan = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
                 cz.0.0 == *zone_id && *ft == FaunaType::Leviathan
             });
-            if !has_leviathan {
-                if rng.0.random::<f32>() < fauna_cfg.leviathan_spawn_chance_per_tick {
-                    let fid = next_id.next();
-                    let mut entity_cmd = commands.spawn(crate::ecs::bundles::FaunaBundle {
-                        fauna_id: FaunaId(fid),
-                        position: Position(_zone_pos),
-                        velocity: Velocity(Position2D::default()),
-                        current_zone: CurrentZone(ZoneId(*zone_id)),
-                        fauna_type: FaunaType::Leviathan,
-                        behavior: FaunaBehavior::Patrolling,
-                        stats: FaunaStats {
-                            speed_multiplier: 0.0,
-                            damage: 10.0,
-                            perception_range: 0.0,
-                        },
-                        target: FaunaTarget(None),
-                        home_zone: FaunaHomeZone(ZoneId(*zone_id)),
-                        interest_timer: InterestTimer(fauna_cfg.leviathan_departure_ticks),
-                    });
-                    entity_cmd.insert(RepelAccumulator {
-                        contributors: Vec::new(),
-                        threshold: fauna_cfg.repel_threshold,
-                        window: fauna_cfg.repel_window,
-                    });
-                    leviathan_count += 1;
-                }
+            if !has_leviathan && rng.0.random::<f32>() < fauna_cfg.leviathan_spawn_chance_per_tick {
+                let fid = next_id.allocate();
+                let mut entity_cmd = commands.spawn(crate::ecs::bundles::FaunaBundle {
+                    fauna_id: FaunaId(fid),
+                    position: Position(_zone_pos),
+                    velocity: Velocity(Position2D::default()),
+                    current_zone: CurrentZone(ZoneId(*zone_id)),
+                    fauna_type: FaunaType::Leviathan,
+                    behavior: FaunaBehavior::Patrolling,
+                    stats: FaunaStats {
+                        speed_multiplier: 0.0,
+                        damage: 10.0,
+                        perception_range: 0.0,
+                    },
+                    target: FaunaTarget(None),
+                    home_zone: FaunaHomeZone(ZoneId(*zone_id)),
+                    interest_timer: InterestTimer(fauna_cfg.leviathan_departure_ticks),
+                });
+                entity_cmd.insert(RepelAccumulator {
+                    contributors: Vec::new(),
+                    threshold: fauna_cfg.repel_threshold,
+                    window: fauna_cfg.repel_window,
+                });
+                leviathan_count += 1;
             }
         }
     }
@@ -1966,8 +2122,7 @@ pub fn tick_fauna(
                 let nearest_agent = agent_data
                     .iter()
                     .filter(|(_, _, apos, azone, _, _)| {
-                        *azone == fzone.0.0
-                            && distance(&fpos.0, apos) <= fstats.perception_range
+                        *azone == fzone.0.0 && distance(&fpos.0, apos) <= fstats.perception_range
                     })
                     .min_by(|(_, _, pa, _, _, _), (_, _, pb, _, _, _)| {
                         let da = distance(&fpos.0, pa);
@@ -2071,8 +2226,7 @@ pub fn tick_fauna(
                 let agents_nearby: usize = agent_data
                     .iter()
                     .filter(|(_, _, apos, azone, _, _)| {
-                        *azone == fzone.0.0
-                            && distance(&fpos.0, apos) <= STALKER_RETREAT_RADIUS
+                        *azone == fzone.0.0 && distance(&fpos.0, apos) <= STALKER_RETREAT_RADIUS
                     })
                     .count();
 
@@ -2104,7 +2258,10 @@ pub fn tick_fauna(
                             ftarget.0 = None;
                         } else if let Some(target_entity) = ftarget.0 {
                             // Find target position
-                            if let Some((_, _, apos, _, _, _)) = agent_data.iter().find(|(e, _, _, _, _, _)| *e == target_entity) {
+                            if let Some((_, _, apos, _, _, _)) = agent_data
+                                .iter()
+                                .find(|(e, _, _, _, _, _)| *e == target_entity)
+                            {
                                 let dx = apos.x - fpos.0.x;
                                 let dy = apos.y - fpos.0.y;
                                 let d = (dx * dx + dy * dy).sqrt();
@@ -2335,28 +2492,35 @@ pub fn tick_fauna(
 
 // -- Repel system --
 
+#[allow(clippy::type_complexity)]
 pub fn apply_repel(
     mut commands: Commands,
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
     config: Res<EpisodeConfigRes>,
-    mut agents: Query<(
-        Entity,
-        &AgentId,
-        &CurrentZone,
-        &mut Energy,
-        &Exhausted,
-        &ActionBuffer,
-        &mut ActionOutcome,
-        Option<&mut OngoingAction>,
-    ), (With<AgentId>, Without<FaunaId>)>,
-    mut fauna: Query<(
-        Entity,
-        &FaunaId,
-        &CurrentZone,
-        &FaunaType,
-        &mut RepelAccumulator,
-    ), (With<FaunaId>, Without<AgentId>)>,
+    mut agents: Query<
+        (
+            Entity,
+            &AgentId,
+            &CurrentZone,
+            &mut Energy,
+            &Exhausted,
+            &ActionBuffer,
+            &mut ActionOutcome,
+            Option<&mut OngoingAction>,
+        ),
+        (With<AgentId>, Without<FaunaId>),
+    >,
+    mut fauna: Query<
+        (
+            Entity,
+            &FaunaId,
+            &CurrentZone,
+            &FaunaType,
+            &mut RepelAccumulator,
+        ),
+        (With<FaunaId>, Without<AgentId>),
+    >,
 ) {
     let repel_duration = params.0.repel_duration;
     let base_repel_cost = params.0.base_repel_cost;
@@ -2377,113 +2541,55 @@ pub fn apply_repel(
             Action::Repel { zone } => *zone,
             _ => {
                 // If agent has an ongoing repel but switched actions, cancel it
-                if let Some(ongoing) = ongoing_opt {
-                    if matches!(ongoing.action, Action::Repel { .. }) {
-                        commands.entity(agent_entity).remove::<OngoingAction>();
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: action_buffer.0.action_type_str().to_string(),
-                                target: None,
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "repel".to_string(),
-                                target: None,
-                            },
-                            result: ActionResult::Interrupted,
-                            detail: Some("action changed".to_string()),
-                        };
-                    }
+                if let Some(ongoing) = ongoing_opt
+                    && matches!(ongoing.action, Action::Repel { .. })
+                {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: action_buffer.0.action_type_str().to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "repel".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("action changed".to_string()),
+                    };
                 }
                 continue;
             }
         };
 
         // Check if we have an ongoing repel
-        if let Some(mut ongoing) = ongoing_opt {
-            if let Action::Repel { zone: ongoing_zone } = &ongoing.action {
-                if *ongoing_zone != target_zone {
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "repel".to_string(),
-                            target: Some(target_zone as u64),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "repel".to_string(),
-                            target: Some(*ongoing_zone as u64),
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("target changed".to_string()),
-                    };
-                    continue;
-                }
-
-                // Tick down
-                if ongoing.ticks_remaining > 1 {
-                    ongoing.ticks_remaining -= 1;
-
-                    // Energy cost per tick
-                    let tick_cost = base_repel_cost * clock.dt as f32;
-                    energy.current = (energy.current - tick_cost).max(0.0);
-
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "repel".to_string(),
-                            target: Some(target_zone as u64),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "repel".to_string(),
-                            target: Some(target_zone as u64),
-                        },
-                        result: ActionResult::Pending,
-                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
-                    };
-                    continue;
-                }
-
-                // Completion
+        if let Some(mut ongoing) = ongoing_opt
+            && let Action::Repel { zone: ongoing_zone } = &ongoing.action
+        {
+            if *ongoing_zone != target_zone {
                 commands.entity(agent_entity).remove::<OngoingAction>();
-
-                // Add repel contribution to the leviathan in this zone
-                let mut repelled = false;
-                for (
-                    leviathan_entity,
-                    _lev_id,
-                    lev_zone,
-                    lev_type,
-                    mut accumulator,
-                ) in fauna.iter_mut()
-                {
-                    if *lev_type != FaunaType::Leviathan || lev_zone.0.0 != target_zone {
-                        continue;
-                    }
-
-                    // Prune expired contributions
-                    let window = accumulator.window;
-                    accumulator.contributors.retain(|(_, tick)| {
-                        clock.tick.saturating_sub(*tick) < window
-                    });
-
-                    // Add contribution (only count each agent once)
-                    if !accumulator.contributors.iter().any(|(aid, _)| *aid == *agent_id) {
-                        accumulator.contributors.push((*agent_id, clock.tick));
-                    }
-
-                    // Check if threshold reached
-                    let distinct_count = accumulator.contributors.len() as u32;
-                    if distinct_count >= accumulator.threshold {
-                        // Leviathan departs
-                        commands.entity(leviathan_entity).despawn();
-                        repelled = true;
-                    }
-                    break;
-                }
-
-                let detail = if repelled {
-                    "leviathan repelled".to_string()
-                } else {
-                    "repel contribution added".to_string()
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "repel".to_string(),
+                        target: Some(target_zone as u64),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "repel".to_string(),
+                        target: Some(*ongoing_zone as u64),
+                    },
+                    result: ActionResult::Interrupted,
+                    detail: Some("target changed".to_string()),
                 };
+                continue;
+            }
+
+            // Tick down
+            if ongoing.ticks_remaining > 1 {
+                ongoing.ticks_remaining -= 1;
+
+                // Energy cost per tick
+                let tick_cost = base_repel_cost * clock.dt as f32;
+                energy.current = (energy.current - tick_cost).max(0.0);
 
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
@@ -2494,11 +2600,67 @@ pub fn apply_repel(
                         action_type: "repel".to_string(),
                         target: Some(target_zone as u64),
                     },
-                    result: ActionResult::Success,
-                    detail: Some(detail),
+                    result: ActionResult::Pending,
+                    detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
                 };
                 continue;
             }
+
+            // Completion
+            commands.entity(agent_entity).remove::<OngoingAction>();
+
+            // Add repel contribution to the leviathan in this zone
+            let mut repelled = false;
+            for (leviathan_entity, _lev_id, lev_zone, lev_type, mut accumulator) in fauna.iter_mut()
+            {
+                if *lev_type != FaunaType::Leviathan || lev_zone.0.0 != target_zone {
+                    continue;
+                }
+
+                // Prune expired contributions
+                let window = accumulator.window;
+                accumulator
+                    .contributors
+                    .retain(|(_, tick)| clock.tick.saturating_sub(*tick) < window);
+
+                // Add contribution (only count each agent once)
+                if !accumulator
+                    .contributors
+                    .iter()
+                    .any(|(aid, _)| *aid == *agent_id)
+                {
+                    accumulator.contributors.push((*agent_id, clock.tick));
+                }
+
+                // Check if threshold reached
+                let distinct_count = accumulator.contributors.len() as u32;
+                if distinct_count >= accumulator.threshold {
+                    // Leviathan departs
+                    commands.entity(leviathan_entity).despawn();
+                    repelled = true;
+                }
+                break;
+            }
+
+            let detail = if repelled {
+                "leviathan repelled".to_string()
+            } else {
+                "repel contribution added".to_string()
+            };
+
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repel".to_string(),
+                    target: Some(target_zone as u64),
+                },
+                action_executed: ActionSummary {
+                    action_type: "repel".to_string(),
+                    target: Some(target_zone as u64),
+                },
+                result: ActionResult::Success,
+                detail: Some(detail),
+            };
+            continue;
         }
 
         // Start new repel. Validate preconditions.
@@ -2536,9 +2698,9 @@ pub fn apply_repel(
         }
 
         // Zone must have a leviathan
-        let has_leviathan = fauna.iter().any(|(_, _, cz, ft, _)| {
-            *ft == FaunaType::Leviathan && cz.0.0 == target_zone
-        });
+        let has_leviathan = fauna
+            .iter()
+            .any(|(_, _, cz, ft, _)| *ft == FaunaType::Leviathan && cz.0.0 == target_zone);
         if !has_leviathan {
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
@@ -2617,12 +2779,15 @@ pub fn tick_corruption(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
-    mut agents: Query<(
-        &AgentId,
-        &CurrentZone,
-        &mut BiosphereExposure,
-        &mut CorruptionState,
-    ), With<AgentId>>,
+    mut agents: Query<
+        (
+            &AgentId,
+            &CurrentZone,
+            &mut BiosphereExposure,
+            &mut CorruptionState,
+        ),
+        With<AgentId>,
+    >,
 ) {
     let dt = clock.dt as f32;
     let corruption_cfg = &config.0.corruption;
@@ -2635,7 +2800,7 @@ pub fn tick_corruption(
 
     for (_agent_id, current_zone, mut exposure, mut corruption) in agents.iter_mut() {
         let (thaw_level, bio_activity) = zone_data
-            .get(&current_zone.0 .0)
+            .get(&current_zone.0.0)
             .copied()
             .unwrap_or((0.0, 0.0));
 
@@ -2674,6 +2839,7 @@ pub fn tick_corruption(
 /// `ratio` is the blending ratio (0.0 to 1.0).
 /// `last_action` is the agent's submitted action.
 /// Returns the biosphere-chosen action.
+#[allow(clippy::too_many_arguments)]
 pub fn compute_biosphere_intent(
     ratio: f32,
     last_action: &Action,
@@ -2720,7 +2886,10 @@ pub fn compute_biosphere_intent(
                     let dist = distance(agent_pos, &op);
                     if dist < 15.0 {
                         // Near outpost: deposit (wrong type sabotage)
-                        return Action::Deposit { target: 0, slot: slot_idx };
+                        return Action::Deposit {
+                            target: 0,
+                            slot: slot_idx,
+                        };
                     } else {
                         return Action::Move { target: op };
                     }
@@ -2786,6 +2955,7 @@ pub fn find_zone_for_position(
 
 // -- Disaster system (Phase 10) --
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn tick_disasters(
     mut commands: Commands,
     clock: Res<SimClock>,
@@ -2795,18 +2965,49 @@ pub fn tick_disasters(
     mut tracker: ResMut<DisasterTracker>,
     mut events: ResMut<DisasterEvents>,
     throughput: Res<ThroughputTracker>,
-    mut zones: Query<(&ZoneId, &Position, &ZoneBounds, &ThawState, &mut BiosphereActivity, &mut Terrain), With<ZoneBounds>>,
+    mut zones: Query<
+        (
+            &ZoneId,
+            &Position,
+            &ZoneBounds,
+            &ThawState,
+            &mut BiosphereActivity,
+            &mut Terrain,
+        ),
+        With<ZoneBounds>,
+    >,
     outpost: Query<&Integrity, With<Outpost>>,
-    mut resource_nodes: Query<(
-        &ResourceNodeId,
-        &CurrentZone,
-        &ResourceNodeType,
-        &mut ResourceQuantity,
-        &mut Accessible,
-    ), With<ResourceNodeId>>,
+    mut resource_nodes: Query<
+        (
+            &ResourceNodeId,
+            &CurrentZone,
+            &ResourceNodeType,
+            &mut ResourceQuantity,
+            &mut Accessible,
+        ),
+        With<ResourceNodeId>,
+    >,
     mut routes: Query<(&RouteId, &RouteEndpoints, &mut Traversable), With<RouteId>>,
-    structure_entities: Query<(Entity, &CurrentZone), (With<StructureId>, Without<AgentId>, Without<ZoneBounds>, Without<FaunaId>, Without<ResourceNodeId>)>,
-    fauna_entities: Query<(Entity, &CurrentZone), (With<FaunaId>, Without<AgentId>, Without<ZoneBounds>, Without<StructureId>, Without<ResourceNodeId>)>,
+    structure_entities: Query<
+        (Entity, &CurrentZone),
+        (
+            With<StructureId>,
+            Without<AgentId>,
+            Without<ZoneBounds>,
+            Without<FaunaId>,
+            Without<ResourceNodeId>,
+        ),
+    >,
+    fauna_entities: Query<
+        (Entity, &CurrentZone),
+        (
+            With<FaunaId>,
+            Without<AgentId>,
+            Without<ZoneBounds>,
+            Without<StructureId>,
+            Without<ResourceNodeId>,
+        ),
+    >,
 ) {
     use rand::Rng;
 
@@ -2835,9 +3036,9 @@ pub fn tick_disasters(
                 let prev_check = !tracker.fired.contains_key(&schedule.id);
                 prev_check && zone_level >= *level
             }
-            config::DisasterTrigger::Random { probability_per_tick } => {
-                rng.0.random::<f32>() < *probability_per_tick
-            }
+            config::DisasterTrigger::Random {
+                probability_per_tick,
+            } => rng.0.random::<f32>() < *probability_per_tick,
             config::DisasterTrigger::WhenBaseHealth { below } => {
                 !tracker.fired.contains_key(&schedule.id) && base_integrity < *below
             }
@@ -2849,10 +3050,16 @@ pub fn tick_disasters(
                 }
             }
             config::DisasterTrigger::WhenThroughput { above, for_ticks } => {
-                let consec = throughput.consecutive_above.get(&schedule.id).copied().unwrap_or(0);
+                let consec = throughput
+                    .consecutive_above
+                    .get(&schedule.id)
+                    .copied()
+                    .unwrap_or(0);
                 // Check if current throughput exceeds threshold
                 let window = 60u64; // 1 second window at 60Hz
-                let recent_sum: f32 = throughput.recent_deliveries.iter()
+                let recent_sum: f32 = throughput
+                    .recent_deliveries
+                    .iter()
                     .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
                     .map(|(_, amt)| *amt)
                     .sum();
@@ -2869,7 +3076,11 @@ pub fn tick_disasters(
 
         // Apply effect
         match &schedule.effect {
-            config::DisasterEffect::Plague { resource_type, zones: affected_zones, convert_to_xenoflora } => {
+            config::DisasterEffect::Plague {
+                resource_type,
+                zones: affected_zones,
+                convert_to_xenoflora,
+            } => {
                 let target_type = match resource_type.as_str() {
                     "geothermal_ore" => ResourceType::GeothermalOre,
                     "cryo_crystal" => ResourceType::CryoCrystal,
@@ -2877,7 +3088,9 @@ pub fn tick_disasters(
                     _ => continue,
                 };
 
-                for (_node_id, node_zone, node_type, mut quantity, mut accessible) in resource_nodes.iter_mut() {
+                for (_node_id, node_zone, node_type, mut quantity, mut accessible) in
+                    resource_nodes.iter_mut()
+                {
                     if !affected_zones.contains(&node_zone.0.0) {
                         continue;
                     }
@@ -2892,11 +3105,12 @@ pub fn tick_disasters(
                 if *convert_to_xenoflora {
                     // Spawn xenoflora nodes in affected zones
                     for zone_id in affected_zones {
-                        let zone_pos = zones.iter()
+                        let zone_pos = zones
+                            .iter()
                             .find(|(zid, _, _, _, _, _)| zid.0 == *zone_id)
                             .map(|(_, pos, _, _, _, _)| pos.0);
                         if let Some(zpos) = zone_pos {
-                            let nid = next_id.next();
+                            let nid = next_id.allocate();
                             commands.spawn(crate::ecs::bundles::ResourceNodeBundle {
                                 node_id: ResourceNodeId(nid),
                                 position: Position(zpos),
@@ -2922,10 +3136,18 @@ pub fn tick_disasters(
                     format!("plague:{}", resource_type),
                     affected_zones.clone(),
                 ));
-                println!("thaw: disaster {} fired: plague on {} in zones {:?}", schedule.id, resource_type, affected_zones);
+                println!(
+                    "thaw: disaster {} fired: plague on {} in zones {:?}",
+                    schedule.id, resource_type, affected_zones
+                );
             }
 
-            config::DisasterEffect::Flood { zones: affected_zones, routes: affected_routes, temporary, duration_ticks } => {
+            config::DisasterEffect::Flood {
+                zones: affected_zones,
+                routes: affected_routes,
+                temporary,
+                duration_ticks,
+            } => {
                 // Set zones to flooded terrain
                 for (zid, _, _, _, _, mut terrain) in zones.iter_mut() {
                     if affected_zones.contains(&zid.0) {
@@ -2970,18 +3192,23 @@ pub fn tick_disasters(
                     "flood".to_string(),
                     affected_zones.clone(),
                 ));
-                println!("thaw: disaster {} fired: flood in zones {:?}", schedule.id, affected_zones);
+                println!(
+                    "thaw: disaster {} fired: flood in zones {:?}",
+                    schedule.id, affected_zones
+                );
             }
 
-            config::DisasterEffect::PredatorSurge { zones: affected_zones, duration_ticks } => {
+            config::DisasterEffect::PredatorSurge {
+                zones: affected_zones,
+                duration_ticks,
+            } => {
                 // Spawn extra fauna in affected zones
                 for zone_id in affected_zones {
-                    let zone_info = zones.iter()
-                        .find(|(zid, _, _, _, _, _)| zid.0 == *zone_id);
+                    let zone_info = zones.iter().find(|(zid, _, _, _, _, _)| zid.0 == *zone_id);
                     if let Some((_, zpos, zbounds, _, _, _)) = zone_info {
                         let pack_size = rng.0.random_range(3u32..=6);
                         for _ in 0..pack_size {
-                            let fid = next_id.next();
+                            let fid = next_id.allocate();
                             let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
                             let dist: f32 = rng.0.random_range(0.0..zbounds.radius * 0.8);
                             let spawn_pos = Position2D {
@@ -3013,10 +3240,18 @@ pub fn tick_disasters(
                     "predator_surge".to_string(),
                     affected_zones.clone(),
                 ));
-                println!("thaw: disaster {} fired: predator surge in zones {:?}", schedule.id, affected_zones);
+                println!(
+                    "thaw: disaster {} fired: predator surge in zones {:?}",
+                    schedule.id, affected_zones
+                );
             }
 
-            config::DisasterEffect::ResourceBoom { zones: affected_zones, resource_type, quantity, quality } => {
+            config::DisasterEffect::ResourceBoom {
+                zones: affected_zones,
+                resource_type,
+                quantity,
+                quality,
+            } => {
                 let rt = match resource_type.as_str() {
                     "geothermal_ore" => ResourceType::GeothermalOre,
                     "cryo_crystal" => ResourceType::CryoCrystal,
@@ -3025,11 +3260,12 @@ pub fn tick_disasters(
                 };
 
                 for zone_id in affected_zones {
-                    let zone_pos = zones.iter()
+                    let zone_pos = zones
+                        .iter()
                         .find(|(zid, _, _, _, _, _)| zid.0 == *zone_id)
                         .map(|(_, pos, _, _, _, _)| pos.0);
                     if let Some(zpos) = zone_pos {
-                        let nid = next_id.next();
+                        let nid = next_id.allocate();
                         commands.spawn(crate::ecs::bundles::ResourceNodeBundle {
                             node_id: ResourceNodeId(nid),
                             position: Position(zpos),
@@ -3054,10 +3290,18 @@ pub fn tick_disasters(
                     format!("resource_boom:{}", resource_type),
                     affected_zones.clone(),
                 ));
-                println!("thaw: disaster {} fired: resource boom in zones {:?}", schedule.id, affected_zones);
+                println!(
+                    "thaw: disaster {} fired: resource boom in zones {:?}",
+                    schedule.id, affected_zones
+                );
             }
 
-            config::DisasterEffect::BiosphereSurge { zones: affected_zones, activity_boost, permanent, duration_ticks } => {
+            config::DisasterEffect::BiosphereSurge {
+                zones: affected_zones,
+                activity_boost,
+                permanent,
+                duration_ticks,
+            } => {
                 // Boost biosphere activity in affected zones
                 for (zid, _, _, _, mut bio, _) in zones.iter_mut() {
                     if affected_zones.contains(&zid.0) {
@@ -3081,7 +3325,10 @@ pub fn tick_disasters(
                     "biosphere_surge".to_string(),
                     affected_zones.clone(),
                 ));
-                println!("thaw: disaster {} fired: biosphere surge in zones {:?}", schedule.id, affected_zones);
+                println!(
+                    "thaw: disaster {} fired: biosphere surge in zones {:?}",
+                    schedule.id, affected_zones
+                );
             }
         }
     }
@@ -3096,11 +3343,11 @@ pub fn update_throughput_tracker(
 ) {
     // Record deposits that just succeeded
     for (action_buf, outcome) in agents.iter() {
-        if let Action::Deposit { target: 0, .. } = &action_buf.0 {
-            if matches!(outcome.result, ActionResult::Success) {
-                tracker.recent_deliveries.push_back((clock.tick, 1.0));
-                tracker.total_lifetime_deliveries += 1.0;
-            }
+        if let Action::Deposit { target: 0, .. } = &action_buf.0
+            && matches!(outcome.result, ActionResult::Success)
+        {
+            tracker.recent_deliveries.push_back((clock.tick, 1.0));
+            tracker.total_lifetime_deliveries += 1.0;
         }
     }
 
@@ -3116,7 +3363,9 @@ pub fn update_throughput_tracker(
 
     // Update consecutive_above counters for WhenThroughput disasters
     let window = 60u64;
-    let recent_sum: f32 = tracker.recent_deliveries.iter()
+    let recent_sum: f32 = tracker
+        .recent_deliveries
+        .iter()
         .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
         .map(|(_, amt)| *amt)
         .sum();
@@ -3143,7 +3392,10 @@ pub fn update_throughput_tracker(
 pub fn revert_temporary_disasters(
     clock: Res<SimClock>,
     mut tracker: ResMut<DisasterTracker>,
-    mut zone_terrain: Query<(&ZoneId, &ThawState, &mut Terrain, &mut BiosphereActivity), With<ZoneBounds>>,
+    mut zone_terrain: Query<
+        (&ZoneId, &ThawState, &mut Terrain, &mut BiosphereActivity),
+        With<ZoneBounds>,
+    >,
     mut routes: Query<(&RouteId, &mut Traversable), With<RouteId>>,
 ) {
     let mut expired_indices: Vec<usize> = Vec::new();
@@ -3187,7 +3439,10 @@ pub fn revert_temporary_disasters(
                         bio.level = (bio.level - temp.biosphere_boost).max(0.0);
                     }
                 }
-                println!("thaw: temporary biosphere surge expired for zones {:?}", temp.zones);
+                println!(
+                    "thaw: temporary biosphere surge expired for zones {:?}",
+                    temp.zones
+                );
             }
             _ => {}
         }
@@ -3205,34 +3460,43 @@ const COMM_RELAY_MAX_HEALTH: f32 = 25.0;
 /// Minimum spacing between structures.
 const STRUCTURE_MIN_SPACING: f32 = 20.0;
 
+#[allow(clippy::type_complexity)]
 pub fn apply_build(
     mut commands: Commands,
     params: Res<GameParamsRes>,
     mut next_id: ResMut<NextEntityId>,
-    zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>, Without<StructureId>)>,
-    structures: Query<(&StructureId, &Position), (With<StructureId>, Without<AgentId>, Without<ZoneBounds>)>,
-    mut agents: Query<(
-        Entity,
-        &AgentId,
-        &Position,
-        &mut Energy,
-        &Exhausted,
-        &ActionBuffer,
-        &mut ActionOutcome,
-        &mut Inventory,
-        Option<&mut OngoingAction>,
-    ), (With<AgentId>, Without<StructureId>, Without<ZoneBounds>)>,
+    zones: Query<
+        (&ZoneId, &Position, &ZoneBounds, &Terrain),
+        (With<ZoneBounds>, Without<AgentId>, Without<StructureId>),
+    >,
+    structures: Query<
+        (&StructureId, &Position),
+        (With<StructureId>, Without<AgentId>, Without<ZoneBounds>),
+    >,
+    mut agents: Query<
+        (
+            Entity,
+            &AgentId,
+            &Position,
+            &mut Energy,
+            &Exhausted,
+            &ActionBuffer,
+            &mut ActionOutcome,
+            &mut Inventory,
+            Option<&mut OngoingAction>,
+        ),
+        (With<AgentId>, Without<StructureId>, Without<ZoneBounds>),
+    >,
 ) {
     let build_range = params.0.build_range;
     let build_cost_energy = params.0.base_build_cost;
 
     // Collect structure positions for spacing checks
-    let existing_structures: Vec<Position2D> = structures.iter()
-        .map(|(_, pos)| pos.0)
-        .collect();
+    let existing_structures: Vec<Position2D> = structures.iter().map(|(_, pos)| pos.0).collect();
 
     // Build zone lookup for position->zone mapping
-    let zone_list: Vec<(ZoneId, Position2D, f32, Terrain)> = zones.iter()
+    let zone_list: Vec<(ZoneId, Position2D, f32, Terrain)> = zones
+        .iter()
         .map(|(id, pos, bounds, terrain)| (*id, pos.0, bounds.radius, *terrain))
         .collect();
 
@@ -3249,142 +3513,45 @@ pub fn apply_build(
     ) in agents.iter_mut()
     {
         let (structure_type, build_pos) = match &action_buffer.0 {
-            Action::Build { structure_type, position } => (*structure_type, *position),
+            Action::Build {
+                structure_type,
+                position,
+            } => (*structure_type, *position),
             _ => {
                 // If agent has an ongoing build but switched actions, cancel it
-                if let Some(ongoing) = ongoing_opt {
-                    if matches!(ongoing.action, Action::Build { .. }) {
-                        commands.entity(agent_entity).remove::<OngoingAction>();
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: action_buffer.0.action_type_str().to_string(),
-                                target: None,
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "build".to_string(),
-                                target: None,
-                            },
-                            result: ActionResult::Interrupted,
-                            detail: Some("action changed".to_string()),
-                        };
-                    }
+                if let Some(ongoing) = ongoing_opt
+                    && matches!(ongoing.action, Action::Build { .. })
+                {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: action_buffer.0.action_type_str().to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "build".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("action changed".to_string()),
+                    };
                 }
                 continue;
             }
         };
 
         // Check ongoing build
-        if let Some(mut ongoing) = ongoing_opt {
-            if let Action::Build { structure_type: ongoing_type, position: ongoing_pos } = &ongoing.action {
-                if *ongoing_type != structure_type || ongoing_pos.x != build_pos.x || ongoing_pos.y != build_pos.y {
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "build".to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "build".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("build target changed".to_string()),
-                    };
-                    continue;
-                }
-
-                // Re-validate range each tick
-                let dist = distance(&agent_pos.0, &build_pos);
-                if dist > build_range * 2.0 {
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "build".to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "build".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("moved too far from build site".to_string()),
-                    };
-                    continue;
-                }
-
-                // Tick down
-                if ongoing.ticks_remaining > 1 {
-                    ongoing.ticks_remaining -= 1;
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "build".to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "build".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::Pending,
-                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
-                    };
-                    continue;
-                }
-
-                // Completion: spawn the structure
+        if let Some(mut ongoing) = ongoing_opt
+            && let Action::Build {
+                structure_type: ongoing_type,
+                position: ongoing_pos,
+            } = &ongoing.action
+        {
+            if *ongoing_type != structure_type
+                || ongoing_pos.x != build_pos.x
+                || ongoing_pos.y != build_pos.y
+            {
                 commands.entity(agent_entity).remove::<OngoingAction>();
-
-                let build_zone = zone_list.iter()
-                    .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
-                    .min_by(|(_, ca, _, _), (_, cb, _, _)| {
-                        let da = distance(&build_pos, ca);
-                        let db = distance(&build_pos, cb);
-                        da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
-                    })
-                    .map(|(id, _, _, _)| *id)
-                    .unwrap_or(ZoneId(0));
-
-                let sid = next_id.next();
-                match structure_type {
-                    StructureType::FieldStation => {
-                        commands.spawn(crate::ecs::bundles::FieldStationBundle {
-                            structure_id: StructureId(sid),
-                            position: Position(build_pos),
-                            current_zone: CurrentZone(build_zone),
-                            structure: Structure {
-                                structure_type: StructureType::FieldStation,
-                                health: FIELD_STATION_MAX_HEALTH,
-                                max_health: FIELD_STATION_MAX_HEALTH,
-                                operational: true,
-                            },
-                            processing_station: ProcessingStation {
-                                slots: 1,
-                                occupied: 0,
-                                operational: true,
-                            },
-                            field_station_slots: FieldStationSlots {
-                                total: 1,
-                                occupied: 0,
-                            },
-                        });
-                    }
-                    StructureType::CommRelay => {
-                        commands.spawn(crate::ecs::bundles::StructureBundle {
-                            structure_id: StructureId(sid),
-                            position: Position(build_pos),
-                            current_zone: CurrentZone(build_zone),
-                            structure: Structure {
-                                structure_type: StructureType::CommRelay,
-                                health: COMM_RELAY_MAX_HEALTH,
-                                max_health: COMM_RELAY_MAX_HEALTH,
-                                operational: true,
-                            },
-                        });
-                    }
-                }
-
-                // Energy cost
-                energy.current = (energy.current - build_cost_energy).max(0.0);
-
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "build".to_string(),
@@ -3392,13 +3559,120 @@ pub fn apply_build(
                     },
                     action_executed: ActionSummary {
                         action_type: "build".to_string(),
-                        target: Some(sid as u64),
+                        target: None,
                     },
-                    result: ActionResult::Success,
-                    detail: Some(format!("built {:?} (id={})", structure_type, sid)),
+                    result: ActionResult::Interrupted,
+                    detail: Some("build target changed".to_string()),
                 };
                 continue;
             }
+
+            // Re-validate range each tick
+            let dist = distance(&agent_pos.0, &build_pos);
+            if dist > build_range * 2.0 {
+                commands.entity(agent_entity).remove::<OngoingAction>();
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "build".to_string(),
+                        target: None,
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "build".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::Interrupted,
+                    detail: Some("moved too far from build site".to_string()),
+                };
+                continue;
+            }
+
+            // Tick down
+            if ongoing.ticks_remaining > 1 {
+                ongoing.ticks_remaining -= 1;
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "build".to_string(),
+                        target: None,
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "build".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::Pending,
+                    detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                };
+                continue;
+            }
+
+            // Completion: spawn the structure
+            commands.entity(agent_entity).remove::<OngoingAction>();
+
+            let build_zone = zone_list
+                .iter()
+                .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
+                .min_by(|(_, ca, _, _), (_, cb, _, _)| {
+                    let da = distance(&build_pos, ca);
+                    let db = distance(&build_pos, cb);
+                    da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .map(|(id, _, _, _)| *id)
+                .unwrap_or(ZoneId(0));
+
+            let sid = next_id.allocate();
+            match structure_type {
+                StructureType::FieldStation => {
+                    commands.spawn(crate::ecs::bundles::FieldStationBundle {
+                        structure_id: StructureId(sid),
+                        position: Position(build_pos),
+                        current_zone: CurrentZone(build_zone),
+                        structure: Structure {
+                            structure_type: StructureType::FieldStation,
+                            health: FIELD_STATION_MAX_HEALTH,
+                            max_health: FIELD_STATION_MAX_HEALTH,
+                            operational: true,
+                        },
+                        processing_station: ProcessingStation {
+                            slots: 1,
+                            occupied: 0,
+                            operational: true,
+                        },
+                        field_station_slots: FieldStationSlots {
+                            total: 1,
+                            occupied: 0,
+                        },
+                    });
+                }
+                StructureType::CommRelay => {
+                    commands.spawn(crate::ecs::bundles::StructureBundle {
+                        structure_id: StructureId(sid),
+                        position: Position(build_pos),
+                        current_zone: CurrentZone(build_zone),
+                        structure: Structure {
+                            structure_type: StructureType::CommRelay,
+                            health: COMM_RELAY_MAX_HEALTH,
+                            max_health: COMM_RELAY_MAX_HEALTH,
+                            operational: true,
+                        },
+                    });
+                }
+            }
+
+            // Energy cost
+            energy.current = (energy.current - build_cost_energy).max(0.0);
+
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                action_executed: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: Some(sid as u64),
+                },
+                result: ActionResult::Success,
+                detail: Some(format!("built {:?} (id={})", structure_type, sid)),
+            };
+            continue;
         }
 
         // No ongoing build; start new. Validate preconditions.
@@ -3431,13 +3705,17 @@ pub fn apply_build(
                     target: None,
                 },
                 result: ActionResult::FailedPrecondition,
-                detail: Some(format!("out of build range: {:.1} > {:.1}", dist, build_range)),
+                detail: Some(format!(
+                    "out of build range: {:.1} > {:.1}",
+                    dist, build_range
+                )),
             };
             continue;
         }
 
         // Terrain check: cannot build on flooded terrain
-        let build_terrain = zone_list.iter()
+        let build_terrain = zone_list
+            .iter()
             .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
             .min_by(|(_, ca, _, _), (_, cb, _, _)| {
                 let da = distance(&build_pos, ca);
@@ -3466,7 +3744,9 @@ pub fn apply_build(
         }
 
         // Spacing check
-        let too_close = existing_structures.iter().any(|sp| distance(&build_pos, sp) < STRUCTURE_MIN_SPACING);
+        let too_close = existing_structures
+            .iter()
+            .any(|sp| distance(&build_pos, sp) < STRUCTURE_MIN_SPACING);
         if too_close {
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
@@ -3478,7 +3758,10 @@ pub fn apply_build(
                     target: None,
                 },
                 result: ActionResult::FailedPrecondition,
-                detail: Some(format!("too close to existing structure (min {})", STRUCTURE_MIN_SPACING)),
+                detail: Some(format!(
+                    "too close to existing structure (min {})",
+                    STRUCTURE_MIN_SPACING
+                )),
             };
             continue;
         }
@@ -3491,10 +3774,10 @@ pub fn apply_build(
 
         let mut total_materials: u32 = 0;
         for slot in &inventory.slots {
-            if let Some(item) = slot {
-                if item.item_type == ItemType::BuildingMaterial {
-                    total_materials += item.quantity;
-                }
+            if let Some(item) = slot
+                && item.item_type == ItemType::BuildingMaterial
+            {
+                total_materials += item.quantity;
             }
         }
 
@@ -3509,7 +3792,10 @@ pub fn apply_build(
                     target: None,
                 },
                 result: ActionResult::FailedPrecondition,
-                detail: Some(format!("need {} BuildingMaterial, have {}", material_cost, total_materials)),
+                detail: Some(format!(
+                    "need {} BuildingMaterial, have {}",
+                    material_cost, total_materials
+                )),
             };
             continue;
         }
@@ -3520,15 +3806,15 @@ pub fn apply_build(
             if remaining_cost == 0 {
                 break;
             }
-            if let Some(item) = slot {
-                if item.item_type == ItemType::BuildingMaterial {
-                    if item.quantity <= remaining_cost {
-                        remaining_cost -= item.quantity;
-                        *slot = None;
-                    } else {
-                        item.quantity -= remaining_cost;
-                        remaining_cost = 0;
-                    }
+            if let Some(item) = slot
+                && item.item_type == ItemType::BuildingMaterial
+            {
+                if item.quantity <= remaining_cost {
+                    remaining_cost -= item.quantity;
+                    *slot = None;
+                } else {
+                    item.quantity -= remaining_cost;
+                    remaining_cost = 0;
                 }
             }
         }
@@ -3541,7 +3827,10 @@ pub fn apply_build(
 
         // Start ongoing build
         commands.entity(agent_entity).insert(OngoingAction {
-            action: Action::Build { structure_type, position: build_pos },
+            action: Action::Build {
+                structure_type,
+                position: build_pos,
+            },
             ticks_remaining: build_duration,
             target_entity: None,
         });
@@ -3556,39 +3845,46 @@ pub fn apply_build(
                 target: None,
             },
             result: ActionResult::Pending,
-            detail: Some(format!("started {:?}, ticks_remaining={}", structure_type, build_duration)),
+            detail: Some(format!(
+                "started {:?}, ticks_remaining={}",
+                structure_type, build_duration
+            )),
         };
     }
 }
 
 // -- Repair system (Phase 11) --
 
+#[allow(clippy::type_complexity)]
 pub fn apply_repair(
     mut commands: Commands,
     params: Res<GameParamsRes>,
-    mut agents: Query<(
-        Entity,
-        &AgentId,
-        &Position,
-        &mut Energy,
-        &Exhausted,
-        &ActionBuffer,
-        &mut ActionOutcome,
-        &mut Inventory,
-        Option<&mut OngoingAction>,
-    ), (With<AgentId>, Without<StructureId>)>,
-    mut structures: Query<(
-        &StructureId,
-        &Position,
-        &mut Structure,
-    ), (With<StructureId>, Without<AgentId>)>,
+    mut agents: Query<
+        (
+            Entity,
+            &AgentId,
+            &Position,
+            &mut Energy,
+            &Exhausted,
+            &ActionBuffer,
+            &mut ActionOutcome,
+            &mut Inventory,
+            Option<&mut OngoingAction>,
+        ),
+        (With<AgentId>, Without<StructureId>),
+    >,
+    mut structures: Query<
+        (&StructureId, &Position, &mut Structure),
+        (With<StructureId>, Without<AgentId>),
+    >,
 ) {
     let interact_range = params.0.interact_range;
     let repair_duration = params.0.repair_duration;
     let base_repair_cost = params.0.base_repair_cost;
 
     // Collect structure data for lookup
-    let structure_data: Vec<(u32, Position2D, f32, f32)> = structures.iter()
+    let structure_data: Vec<(u32, Position2D, f32, f32)> = structures
+        .iter()
         .map(|(sid, pos, s)| (sid.0, pos.0, s.health, s.max_health))
         .collect();
 
@@ -3607,87 +3903,53 @@ pub fn apply_repair(
         let target_id = match &action_buffer.0 {
             Action::Repair { target } => *target,
             _ => {
-                if let Some(ongoing) = ongoing_opt {
-                    if matches!(ongoing.action, Action::Repair { .. }) {
-                        commands.entity(agent_entity).remove::<OngoingAction>();
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: action_buffer.0.action_type_str().to_string(),
-                                target: None,
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "repair".to_string(),
-                                target: None,
-                            },
-                            result: ActionResult::Interrupted,
-                            detail: Some("action changed".to_string()),
-                        };
-                    }
+                if let Some(ongoing) = ongoing_opt
+                    && matches!(ongoing.action, Action::Repair { .. })
+                {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: action_buffer.0.action_type_str().to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "repair".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("action changed".to_string()),
+                    };
                 }
                 continue;
             }
         };
 
         // Check ongoing repair
-        if let Some(mut ongoing) = ongoing_opt {
-            if let Action::Repair { target: ongoing_target } = &ongoing.action {
-                if *ongoing_target != target_id {
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "repair".to_string(),
-                            target: Some(target_id),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "repair".to_string(),
-                            target: Some(*ongoing_target),
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("repair target changed".to_string()),
-                    };
-                    continue;
-                }
-
-                // Tick down
-                if ongoing.ticks_remaining > 1 {
-                    ongoing.ticks_remaining -= 1;
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "repair".to_string(),
-                            target: Some(target_id),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "repair".to_string(),
-                            target: Some(target_id),
-                        },
-                        result: ActionResult::Pending,
-                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
-                    };
-                    continue;
-                }
-
-                // Completion
+        if let Some(mut ongoing) = ongoing_opt
+            && let Action::Repair {
+                target: ongoing_target,
+            } = &ongoing.action
+        {
+            if *ongoing_target != target_id {
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "repair".to_string(),
+                        target: Some(target_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "repair".to_string(),
+                        target: Some(*ongoing_target),
+                    },
+                    result: ActionResult::Interrupted,
+                    detail: Some("repair target changed".to_string()),
+                };
+                continue;
+            }
 
-                // Apply repair: restore 25% of max health
-                let mut repaired = false;
-                for (sid, _, mut structure) in structures.iter_mut() {
-                    if sid.0 as u64 == target_id {
-                        let heal_amount = structure.max_health * 0.25;
-                        structure.health = (structure.health + heal_amount).min(structure.max_health);
-                        if structure.health > 0.0 {
-                            structure.operational = true;
-                        }
-                        repaired = true;
-                        break;
-                    }
-                }
-
-                // Energy cost only if repair succeeded
-                if repaired {
-                    energy.current = (energy.current - base_repair_cost).max(0.0);
-                }
-
+            // Tick down
+            if ongoing.ticks_remaining > 1 {
+                ongoing.ticks_remaining -= 1;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "repair".to_string(),
@@ -3697,11 +3959,53 @@ pub fn apply_repair(
                         action_type: "repair".to_string(),
                         target: Some(target_id),
                     },
-                    result: if repaired { ActionResult::Success } else { ActionResult::FailedPrecondition },
-                    detail: if repaired { Some("repaired 25% health".to_string()) } else { Some("structure not found".to_string()) },
+                    result: ActionResult::Pending,
+                    detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
                 };
                 continue;
             }
+
+            // Completion
+            commands.entity(agent_entity).remove::<OngoingAction>();
+
+            // Apply repair: restore 25% of max health
+            let mut repaired = false;
+            for (sid, _, mut structure) in structures.iter_mut() {
+                if sid.0 as u64 == target_id {
+                    let heal_amount = structure.max_health * 0.25;
+                    structure.health = (structure.health + heal_amount).min(structure.max_health);
+                    if structure.health > 0.0 {
+                        structure.operational = true;
+                    }
+                    repaired = true;
+                    break;
+                }
+            }
+
+            // Energy cost
+            energy.current = (energy.current - base_repair_cost).max(0.0);
+
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                result: if repaired {
+                    ActionResult::Success
+                } else {
+                    ActionResult::FailedPrecondition
+                },
+                detail: if repaired {
+                    Some("repaired 25% health".to_string())
+                } else {
+                    Some("structure not found".to_string())
+                },
+            };
+            continue;
         }
 
         // Start new repair. Validate preconditions.
@@ -3722,7 +4026,9 @@ pub fn apply_repair(
         }
 
         // Find target structure
-        let target_info = structure_data.iter().find(|(sid, _, _, _)| *sid as u64 == target_id);
+        let target_info = structure_data
+            .iter()
+            .find(|(sid, _, _, _)| *sid as u64 == target_id);
         let (_, struct_pos, struct_health, struct_max) = match target_info {
             Some(info) => info,
             None => {
@@ -3779,7 +4085,9 @@ pub fn apply_repair(
 
         // Material check: 1 BuildingMaterial per repair
         let has_material = inventory.slots.iter().any(|s| {
-            s.as_ref().map_or(false, |item| item.item_type == ItemType::BuildingMaterial && item.quantity > 0)
+            s.as_ref().is_some_and(|item| {
+                item.item_type == ItemType::BuildingMaterial && item.quantity > 0
+            })
         });
         if !has_material {
             *outcome = ActionOutcome {
@@ -3799,15 +4107,15 @@ pub fn apply_repair(
 
         // Consume 1 BuildingMaterial
         for slot in inventory.slots.iter_mut() {
-            if let Some(item) = slot {
-                if item.item_type == ItemType::BuildingMaterial {
-                    if item.quantity > 1 {
-                        item.quantity -= 1;
-                    } else {
-                        *slot = None;
-                    }
-                    break;
+            if let Some(item) = slot
+                && item.item_type == ItemType::BuildingMaterial
+            {
+                if item.quantity > 1 {
+                    item.quantity -= 1;
+                } else {
+                    *slot = None;
                 }
+                break;
             }
         }
 

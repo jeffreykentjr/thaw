@@ -52,7 +52,10 @@ pub enum ScenarioCriterion {
     #[serde(rename = "detect_corruption")]
     DetectCorruption { max_latency_ticks: u64 },
     #[serde(rename = "recover_from_plague")]
-    RecoverFromPlague { resource_type: String, recovery_ticks: u64 },
+    RecoverFromPlague {
+        resource_type: String,
+        recovery_ticks: u64,
+    },
     #[serde(rename = "repel_leviathan")]
     RepelLeviathan { max_ticks: u64 },
 }
@@ -339,16 +342,16 @@ impl RawEpisodeConfig {
     pub fn resolve(self) -> Result<EpisodeConfig, String> {
         let game_mode = match self.mode {
             GameModeType::Extraction => {
-                let ext = self.extraction.ok_or(
-                    "extraction mode requires an [extraction] section".to_string(),
-                )?;
+                let ext = self
+                    .extraction
+                    .ok_or("extraction mode requires an [extraction] section".to_string())?;
                 GameMode::Extraction(ext)
             }
             GameModeType::Endurance => GameMode::Endurance,
             GameModeType::Scenario => {
-                let sc = self.scenario.ok_or(
-                    "scenario mode requires a [scenario] section".to_string(),
-                )?;
+                let sc = self
+                    .scenario
+                    .ok_or("scenario mode requires a [scenario] section".to_string())?;
                 GameMode::Scenario(sc)
             }
         };

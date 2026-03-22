@@ -46,7 +46,7 @@ pub enum Terrain {
 }
 
 impl Terrain {
-    pub fn from_str(s: &str) -> Self {
+    pub fn parse(s: &str) -> Self {
         match s {
             "frozen" => Terrain::Frozen,
             "thawing" => Terrain::Thawing,
@@ -232,23 +232,40 @@ impl Inventory {
 
 // -- Actions --
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub enum Action {
+    #[default]
     Noop,
-    Move { target: Position2D },
-    Gather { resource_node: u64 },
-    Process { input_slot: usize, station: u64, #[serde(default)] building_material: bool },
-    Deposit { target: u64, slot: usize },
-    Build { structure_type: StructureType, position: Position2D },
-    Repair { target: u64 },
-    Repel { zone: u32 },
-    SendMessage { message: Message, target: MessageTarget },
-}
-
-impl Default for Action {
-    fn default() -> Self {
-        Action::Noop
-    }
+    Move {
+        target: Position2D,
+    },
+    Gather {
+        resource_node: u64,
+    },
+    Process {
+        input_slot: usize,
+        station: u64,
+        #[serde(default)]
+        building_material: bool,
+    },
+    Deposit {
+        target: u64,
+        slot: usize,
+    },
+    Build {
+        structure_type: StructureType,
+        position: Position2D,
+    },
+    Repair {
+        target: u64,
+    },
+    Repel {
+        zone: u32,
+    },
+    SendMessage {
+        message: Message,
+        target: MessageTarget,
+    },
 }
 
 impl Action {
@@ -358,17 +375,14 @@ pub struct OngoingAction {
 
 // -- Corruption --
 
-#[derive(Debug, Clone, Copy, PartialEq, Component, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Component, Serialize, Deserialize)]
 pub enum CorruptionState {
+    #[default]
     Clean,
-    Blending { ratio: f32 },
+    Blending {
+        ratio: f32,
+    },
     Assimilated,
-}
-
-impl Default for CorruptionState {
-    fn default() -> Self {
-        CorruptionState::Clean
-    }
 }
 
 impl CorruptionState {

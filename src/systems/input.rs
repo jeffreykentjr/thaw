@@ -77,7 +77,9 @@ pub fn consume_actions(
         };
 
         // Find the agent entity and update its action buffer
-        for (aid, agent_pos, inventory, corruption, mut buffer, mut timestamp, mut outcome) in agents.iter_mut() {
+        for (aid, agent_pos, inventory, corruption, mut buffer, mut timestamp, mut outcome) in
+            agents.iter_mut()
+        {
             if aid.0 == agent_id {
                 let submitted_summary = action_to_summary(&action);
 
@@ -122,15 +124,42 @@ pub fn consume_actions(
 
 fn action_to_summary(action: &Action) -> ActionSummary {
     match action {
-        Action::Noop => ActionSummary { action_type: "noop".to_string(), target: None },
-        Action::Move { .. } => ActionSummary { action_type: "move".to_string(), target: None },
-        Action::Gather { resource_node } => ActionSummary { action_type: "gather".to_string(), target: Some(*resource_node) },
-        Action::Process { station, .. } => ActionSummary { action_type: "process".to_string(), target: Some(*station) },
-        Action::Deposit { target, .. } => ActionSummary { action_type: "deposit".to_string(), target: Some(*target) },
-        Action::Build { .. } => ActionSummary { action_type: "build".to_string(), target: None },
-        Action::Repair { target } => ActionSummary { action_type: "repair".to_string(), target: Some(*target) },
-        Action::Repel { zone } => ActionSummary { action_type: "repel".to_string(), target: Some(*zone as u64) },
-        Action::SendMessage { .. } => ActionSummary { action_type: "send_message".to_string(), target: None },
+        Action::Noop => ActionSummary {
+            action_type: "noop".to_string(),
+            target: None,
+        },
+        Action::Move { .. } => ActionSummary {
+            action_type: "move".to_string(),
+            target: None,
+        },
+        Action::Gather { resource_node } => ActionSummary {
+            action_type: "gather".to_string(),
+            target: Some(*resource_node),
+        },
+        Action::Process { station, .. } => ActionSummary {
+            action_type: "process".to_string(),
+            target: Some(*station),
+        },
+        Action::Deposit { target, .. } => ActionSummary {
+            action_type: "deposit".to_string(),
+            target: Some(*target),
+        },
+        Action::Build { .. } => ActionSummary {
+            action_type: "build".to_string(),
+            target: None,
+        },
+        Action::Repair { target } => ActionSummary {
+            action_type: "repair".to_string(),
+            target: Some(*target),
+        },
+        Action::Repel { zone } => ActionSummary {
+            action_type: "repel".to_string(),
+            target: Some(*zone as u64),
+        },
+        Action::SendMessage { .. } => ActionSummary {
+            action_type: "send_message".to_string(),
+            target: None,
+        },
     }
 }
 
@@ -142,50 +171,77 @@ fn validate_action_at_input(action: &Action) -> (ActionResult, ActionSummary, Op
     match action {
         Action::Noop => (
             ActionResult::Success,
-            ActionSummary { action_type: "noop".to_string(), target: None },
+            ActionSummary {
+                action_type: "noop".to_string(),
+                target: None,
+            },
             None,
         ),
         Action::Move { .. } => (
             // Move is accepted into the buffer; movement system processes it
             ActionResult::Pending,
-            ActionSummary { action_type: "move".to_string(), target: None },
+            ActionSummary {
+                action_type: "move".to_string(),
+                target: None,
+            },
             None,
         ),
         Action::Gather { resource_node } => (
             // Gather is accepted into the buffer; gather system validates and processes
             ActionResult::Pending,
-            ActionSummary { action_type: "gather".to_string(), target: Some(*resource_node) },
+            ActionSummary {
+                action_type: "gather".to_string(),
+                target: Some(*resource_node),
+            },
             None,
         ),
         Action::Process { station, .. } => (
             ActionResult::Pending,
-            ActionSummary { action_type: "process".to_string(), target: Some(*station) },
+            ActionSummary {
+                action_type: "process".to_string(),
+                target: Some(*station),
+            },
             None,
         ),
         Action::Deposit { target, .. } => (
             ActionResult::Pending,
-            ActionSummary { action_type: "deposit".to_string(), target: Some(*target) },
+            ActionSummary {
+                action_type: "deposit".to_string(),
+                target: Some(*target),
+            },
             None,
         ),
         Action::Repel { zone } => (
             ActionResult::Pending,
-            ActionSummary { action_type: "repel".to_string(), target: Some(*zone as u64) },
+            ActionSummary {
+                action_type: "repel".to_string(),
+                target: Some(*zone as u64),
+            },
             None,
         ),
         Action::SendMessage { .. } => (
             // SendMessage is accepted; handle_send_message system processes it
             ActionResult::Pending,
-            ActionSummary { action_type: "send_message".to_string(), target: None },
+            ActionSummary {
+                action_type: "send_message".to_string(),
+                target: None,
+            },
             None,
         ),
         Action::Build { .. } => (
             ActionResult::Pending,
-            ActionSummary { action_type: "build".to_string(), target: None },
+            ActionSummary {
+                action_type: "build".to_string(),
+                target: None,
+            },
             None,
         ),
         Action::Repair { target } => (
             ActionResult::Pending,
-            ActionSummary { action_type: "repair".to_string(), target: Some(*target) },
+            ActionSummary {
+                action_type: "repair".to_string(),
+                target: Some(*target),
+            },
             None,
         ),
     }
@@ -193,6 +249,7 @@ fn validate_action_at_input(action: &Action) -> (ActionResult, ActionSummary, Op
 
 /// Apply corruption blending to an agent's action.
 /// Returns (final_action, was_deflected).
+#[allow(clippy::too_many_arguments)]
 fn apply_corruption_blending(
     action: &Action,
     corruption: &CorruptionState,

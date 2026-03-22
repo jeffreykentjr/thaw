@@ -3,11 +3,12 @@ use bevy_ecs::prelude::*;
 use crate::config::Position2D;
 use crate::ecs::components::*;
 use crate::ecs::resources::*;
-use crate::net::{self, ZmqSockets};
 use crate::net::protocol::*;
+use crate::net::{self, ZmqSockets};
 use crate::systems::simulation::distance;
 
 /// Publish per-agent observations to the ZMQ PUB socket.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn export_observations(
     clock: Res<SimClock>,
     sockets: Res<ZmqSockets>,
@@ -15,30 +16,47 @@ pub fn export_observations(
     config: Res<EpisodeConfigRes>,
     power_status: Res<PowerStatus>,
     mut rng: ResMut<SimRng>,
-    agents: Query<(
-        &AgentId,
-        &Position,
-        &Velocity,
-        &CurrentZone,
-        &Energy,
-        &Exhausted,
-        &PerceptionRange,
-        &ActionBuffer,
-        &ActionOutcome,
-        &BandwidthBudget,
-        &BiosphereExposure,
-        &CorruptionState,
-        &Inventory,
-    ), With<AgentId>>,
-    zones: Query<(&ZoneId, &Position, &Terrain, &ThawState, &BiosphereActivity, &HarvestNoise, &CommInterference), With<ZoneBounds>>,
-    resource_nodes: Query<(
-        &ResourceNodeId,
-        &Position,
-        &ResourceNodeType,
-        &ResourceQuantity,
-        &ResourceQuality,
-        &Accessible,
-    ), (With<ResourceNodeId>, Without<AgentId>)>,
+    agents: Query<
+        (
+            &AgentId,
+            &Position,
+            &Velocity,
+            &CurrentZone,
+            &Energy,
+            &Exhausted,
+            &PerceptionRange,
+            &ActionBuffer,
+            &ActionOutcome,
+            &BandwidthBudget,
+            &BiosphereExposure,
+            &CorruptionState,
+            &Inventory,
+        ),
+        With<AgentId>,
+    >,
+    zones: Query<
+        (
+            &ZoneId,
+            &Position,
+            &Terrain,
+            &ThawState,
+            &BiosphereActivity,
+            &HarvestNoise,
+            &CommInterference,
+        ),
+        With<ZoneBounds>,
+    >,
+    resource_nodes: Query<
+        (
+            &ResourceNodeId,
+            &Position,
+            &ResourceNodeType,
+            &ResourceQuantity,
+            &ResourceQuality,
+            &Accessible,
+        ),
+        (With<ResourceNodeId>, Without<AgentId>),
+    >,
     outpost: Query<(
         &Outpost,
         &Position,
@@ -51,20 +69,22 @@ pub fn export_observations(
         Option<&ExtractionDepot>,
     )>,
     gathering_agents: Query<(&AgentId, &ActionBuffer, Option<&OngoingAction>), With<AgentId>>,
-    fauna_query: Query<(
-        &FaunaId,
-        &Position,
-        &CurrentZone,
-        &FaunaType,
-        &FaunaBehavior,
-        &FaunaTarget,
-        Option<&RepelAccumulator>,
-    ), (With<FaunaId>, Without<AgentId>)>,
-    structure_query: Query<(
-        &StructureId,
-        &Position,
-        &Structure,
-    ), (With<StructureId>, Without<AgentId>, Without<FaunaId>)>,
+    fauna_query: Query<
+        (
+            &FaunaId,
+            &Position,
+            &CurrentZone,
+            &FaunaType,
+            &FaunaBehavior,
+            &FaunaTarget,
+            Option<&RepelAccumulator>,
+        ),
+        (With<FaunaId>, Without<AgentId>),
+    >,
+    structure_query: Query<
+        (&StructureId, &Position, &Structure),
+        (With<StructureId>, Without<AgentId>, Without<FaunaId>),
+    >,
     disaster_events: Res<DisasterEvents>,
     mut inboxes: Query<(&AgentId, &mut MessageInbox), With<AgentId>>,
 ) {
@@ -78,10 +98,17 @@ pub fn export_observations(
         .collect();
 
     // Collect all fauna data for visibility checks
-    let all_fauna: Vec<(u32, Position2D, u32, &FaunaType, &FaunaBehavior, Option<u32>)> = fauna_query
+    let all_fauna: Vec<(
+        u32,
+        Position2D,
+        u32,
+        &FaunaType,
+        &FaunaBehavior,
+        Option<u32>,
+    )> = fauna_query
         .iter()
         .map(|(fid, fpos, fzone, ftype, fbehavior, ftarget, _)| {
-            let apparent_target = ftarget.0.and_then(|_| {
+            let apparent_target = ftarget.0.and({
                 // We can't easily get AgentId from Entity here, so we report None for now
                 // unless we can match it. For simplicity, report the target agent id if possible.
                 None::<u32>
@@ -98,13 +125,25 @@ pub fn export_observations(
                 StructureType::FieldStation => "FieldStation",
                 StructureType::CommRelay => "CommRelay",
             };
-            let health_frac = if s.max_health > 0.0 { s.health / s.max_health } else { 0.0 };
-            (sid.0, pos.0, type_str.to_string(), health_frac, s.max_health, s.operational)
+            let health_frac = if s.max_health > 0.0 {
+                s.health / s.max_health
+            } else {
+                0.0
+            };
+            (
+                sid.0,
+                pos.0,
+                type_str.to_string(),
+                health_frac,
+                s.max_health,
+                s.operational,
+            )
         })
         .collect();
 
     // Collect disaster events as JSON values
-    let disaster_event_values: Vec<serde_json::Value> = disaster_events.events_this_tick
+    let disaster_event_values: Vec<serde_json::Value> = disaster_events
+        .events_this_tick
         .iter()
         .map(|(id, effect, zones)| {
             serde_json::json!({
@@ -134,12 +173,19 @@ pub fn export_observations(
         .collect();
 
     // Collect outpost info for can_process / can_deposit checks
-    let outpost_info: Option<(Position2D, u32, u32, bool, bool)> = outpost
-        .iter()
-        .next()
-        .map(|(_, pos, _th, _pw, _bf, ps, _int, _cont, depot)| {
-            (pos.0, ps.slots, ps.occupied, ps.operational, depot.is_some())
-        });
+    let outpost_info: Option<(Position2D, u32, u32, bool, bool)> =
+        outpost
+            .iter()
+            .next()
+            .map(|(_, pos, _th, _pw, _bf, ps, _int, _cont, depot)| {
+                (
+                    pos.0,
+                    ps.slots,
+                    ps.occupied,
+                    ps.operational,
+                    depot.is_some(),
+                )
+            });
 
     let base_status = build_base_status(&outpost, &config.0, clock.tick);
 
@@ -171,17 +217,24 @@ pub fn export_observations(
                 ResourceType::CryoCrystal => "CryoCrystal",
                 ResourceType::XenofloraSample => "XenofloraSample",
             };
-            (id.0 as u64, pos.0, type_str, qty.current, quality.0, accessible.0)
+            (
+                id.0 as u64,
+                pos.0,
+                type_str,
+                qty.current,
+                quality.0,
+                accessible.0,
+            )
         })
         .collect();
 
     // Build map of which agent is gathering which node
     let mut node_gatherer: std::collections::HashMap<u64, u32> = std::collections::HashMap::new();
     for (aid, action_buf, ongoing) in gathering_agents.iter() {
-        if let Action::Gather { resource_node } = &action_buf.0 {
-            if ongoing.is_some() {
-                node_gatherer.insert(*resource_node, aid.0);
-            }
+        if let Action::Gather { resource_node } = &action_buf.0
+            && ongoing.is_some()
+        {
+            node_gatherer.insert(*resource_node, aid.0);
         }
     }
 
@@ -248,7 +301,7 @@ pub fn export_observations(
             energy: energy.current,
             max_energy: energy.max,
             is_exhausted: exhausted.0,
-            current_zone: zone.0 .0,
+            current_zone: zone.0.0,
             bandwidth_remaining: bandwidth.remaining,
             biosphere_exposure: exposure.level,
             corruption_phase: corruption.phase_name().to_string(),
@@ -259,8 +312,7 @@ pub fn export_observations(
         let visible_agents: Vec<VisibleAgent> = all_agents
             .iter()
             .filter(|(id, other_pos, _, _)| {
-                *id != agent_id.0
-                    && distance(&pos.0, other_pos) <= perception.0
+                *id != agent_id.0 && distance(&pos.0, other_pos) <= perception.0
             })
             .map(|(id, other_pos, action_str, is_exhausted)| VisibleAgent {
                 agent_id: *id,
@@ -273,32 +325,32 @@ pub fn export_observations(
         // Visible resources: within perception range, with quantity noise
         let visible_resources: Vec<VisibleResource> = all_nodes
             .iter()
-            .filter(|(_, node_pos, _, _, _, _)| {
-                distance(&pos.0, node_pos) <= perception.0
-            })
-            .map(|(node_id, node_pos, rtype, quantity, quality, accessible)| {
-                let dist = distance(&pos.0, node_pos);
-                // Noise factor: 0 at distance 0, 0.3 at max perception range
-                let noise_factor = if perception.0 > 0.0 {
-                    (dist / perception.0) * 0.3
-                } else {
-                    0.0
-                };
-                // Apply noise to quantity and quality estimates
-                let noise_offset: f32 = rng.0.random_range(-noise_factor..noise_factor);
-                let est_quantity = (*quantity * (1.0 + noise_offset)).max(0.0);
-                let est_quality = (*quality * (1.0 + noise_offset * 0.5)).clamp(0.0, 1.0);
+            .filter(|(_, node_pos, _, _, _, _)| distance(&pos.0, node_pos) <= perception.0)
+            .map(
+                |(node_id, node_pos, rtype, quantity, quality, accessible)| {
+                    let dist = distance(&pos.0, node_pos);
+                    // Noise factor: 0 at distance 0, 0.3 at max perception range
+                    let noise_factor = if perception.0 > 0.0 {
+                        (dist / perception.0) * 0.3
+                    } else {
+                        0.0
+                    };
+                    // Apply noise to quantity and quality estimates
+                    let noise_offset: f32 = rng.0.random_range(-noise_factor..noise_factor);
+                    let est_quantity = (*quantity * (1.0 + noise_offset)).max(0.0);
+                    let est_quality = (*quality * (1.0 + noise_offset * 0.5)).clamp(0.0, 1.0);
 
-                VisibleResource {
-                    node_id: *node_id,
-                    position: *node_pos,
-                    resource_type: rtype.to_string(),
-                    estimated_quantity: est_quantity,
-                    estimated_quality: est_quality,
-                    accessible: *accessible,
-                    being_gathered_by: node_gatherer.get(node_id).copied(),
-                }
-            })
+                    VisibleResource {
+                        node_id: *node_id,
+                        position: *node_pos,
+                        resource_type: rtype.to_string(),
+                        estimated_quantity: est_quantity,
+                        estimated_quality: est_quality,
+                        accessible: *accessible,
+                        being_gathered_by: node_gatherer.get(node_id).copied(),
+                    }
+                },
+            )
             .collect();
 
         // can_gather: accessible nodes within gather_range with quantity, agent has empty slot
@@ -307,9 +359,7 @@ pub fn export_observations(
             all_nodes
                 .iter()
                 .filter(|(_, node_pos, _, quantity, _, accessible)| {
-                    *accessible
-                        && *quantity > 0.0
-                        && distance(&pos.0, node_pos) <= gather_range
+                    *accessible && *quantity > 0.0 && distance(&pos.0, node_pos) <= gather_range
                 })
                 .map(|(node_id, node_pos, rtype, quantity, quality, _)| {
                     let dist = distance(&pos.0, node_pos);
@@ -336,10 +386,18 @@ pub fn export_observations(
         // can_process: find processing stations in range with open slots, list inventory slots with raw resources
         let interact_range = params.0.interact_range;
         let can_process: Vec<ProcessTarget> = if !exhausted.0 {
-            if let Some((outpost_pos, total_slots, occupied, operational, _has_depot)) = outpost_info {
-                if operational && occupied < total_slots && distance(&pos.0, &outpost_pos) <= interact_range {
-                    let processable_slots: Vec<u32> = inventory.slots.iter().enumerate()
-                        .filter(|(_, s)| s.as_ref().map_or(false, |item| item.item_type.is_raw()))
+            if let Some((outpost_pos, total_slots, occupied, operational, _has_depot)) =
+                outpost_info
+            {
+                if operational
+                    && occupied < total_slots
+                    && distance(&pos.0, &outpost_pos) <= interact_range
+                {
+                    let processable_slots: Vec<u32> = inventory
+                        .slots
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, s)| s.as_ref().is_some_and(|item| item.item_type.is_raw()))
                         .map(|(i, _)| i as u32)
                         .collect();
                     // Only show if there are processable slots and an empty output slot
@@ -365,43 +423,57 @@ pub fn export_observations(
         };
 
         // can_deposit: find outpost/depot in range, list which inventory slots hold items the target accepts
-        let can_deposit: Vec<DepositTarget> = if let Some((outpost_pos, _total, _occ, _op, has_depot)) = outpost_info {
-            if distance(&pos.0, &outpost_pos) <= interact_range {
-                let mut targets = vec![];
+        let can_deposit: Vec<DepositTarget> =
+            if let Some((outpost_pos, _total, _occ, _op, has_depot)) = outpost_info {
+                if distance(&pos.0, &outpost_pos) <= interact_range {
+                    let mut targets = vec![];
 
-                // Outpost subsystem buffers accept processed goods
-                let depositable_subsystem: Vec<u32> = inventory.slots.iter().enumerate()
-                    .filter(|(_, s)| s.as_ref().map_or(false, |item| item.item_type.is_processed()))
-                    .map(|(i, _)| i as u32)
-                    .collect();
-                if !depositable_subsystem.is_empty() {
-                    targets.push(DepositTarget {
-                        target_id: 0, // outpost
-                        target_type: "outpost".to_string(),
-                        position: outpost_pos,
-                        accepts: vec!["HeatCell".to_string(), "FuelRod".to_string(), "FilterCompound".to_string()],
-                        depositable_inventory_slots: depositable_subsystem.clone(),
-                    });
+                    // Outpost subsystem buffers accept processed goods
+                    let depositable_subsystem: Vec<u32> = inventory
+                        .slots
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, s)| {
+                            s.as_ref().is_some_and(|item| item.item_type.is_processed())
+                        })
+                        .map(|(i, _)| i as u32)
+                        .collect();
+                    if !depositable_subsystem.is_empty() {
+                        targets.push(DepositTarget {
+                            target_id: 0, // outpost
+                            target_type: "outpost".to_string(),
+                            position: outpost_pos,
+                            accepts: vec![
+                                "HeatCell".to_string(),
+                                "FuelRod".to_string(),
+                                "FilterCompound".to_string(),
+                            ],
+                            depositable_inventory_slots: depositable_subsystem.clone(),
+                        });
+                    }
+
+                    // Extraction depot accepts processed goods for stockpiling
+                    if has_depot && !depositable_subsystem.is_empty() {
+                        targets.push(DepositTarget {
+                            target_id: 1, // depot
+                            target_type: "extraction_depot".to_string(),
+                            position: outpost_pos,
+                            accepts: vec![
+                                "HeatCell".to_string(),
+                                "FuelRod".to_string(),
+                                "FilterCompound".to_string(),
+                            ],
+                            depositable_inventory_slots: depositable_subsystem,
+                        });
+                    }
+
+                    targets
+                } else {
+                    vec![]
                 }
-
-                // Extraction depot accepts processed goods for stockpiling
-                if has_depot && !depositable_subsystem.is_empty() {
-                    targets.push(DepositTarget {
-                        target_id: 1, // depot
-                        target_type: "extraction_depot".to_string(),
-                        position: outpost_pos,
-                        accepts: vec!["HeatCell".to_string(), "FuelRod".to_string(), "FilterCompound".to_string()],
-                        depositable_inventory_slots: depositable_subsystem,
-                    });
-                }
-
-                targets
             } else {
                 vec![]
-            }
-        } else {
-            vec![]
-        };
+            };
 
         // Visible fauna: stalkers only visible if within 30% of perception range
         // or in Attacking/Retreating state
@@ -458,7 +530,9 @@ pub fn export_observations(
                 if *ft == FaunaType::Leviathan && cz.0.0 == agent_zone_id {
                     if let Some(accum) = accum_opt {
                         // Count distinct contributors within the window
-                        let valid: Vec<_> = accum.contributors.iter()
+                        let valid: Vec<_> = accum
+                            .contributors
+                            .iter()
                             .filter(|(_, tick)| clock.tick.saturating_sub(*tick) < accum.window)
                             .collect();
                         current_points = valid.len() as u32;
@@ -483,10 +557,7 @@ pub fn export_observations(
         };
 
         // Compute can_send_message: bandwidth remaining and agents in comm range
-        let agent_zone_interference = zone_interference
-            .get(&zone.0 .0)
-            .copied()
-            .unwrap_or(0.0);
+        let agent_zone_interference = zone_interference.get(&zone.0.0).copied().unwrap_or(0.0);
         let effective_comm_range = params.0.comm_base_range
             * (1.0 - agent_zone_interference)
             * power_status.comm_range_factor;
@@ -506,18 +577,22 @@ pub fn export_observations(
         let visible_structures: Vec<VisibleStructure> = all_structures
             .iter()
             .filter(|(_, spos, _, _, _, _)| distance(&pos.0, spos) <= perception.0)
-            .map(|(sid, spos, stype, health_frac, _, operational)| VisibleStructure {
-                structure_id: *sid,
-                position: *spos,
-                structure_type: stype.clone(),
-                health_fraction: *health_frac,
-                operational: *operational,
-            })
+            .map(
+                |(sid, spos, stype, health_frac, _, operational)| VisibleStructure {
+                    structure_id: *sid,
+                    position: *spos,
+                    structure_type: stype.clone(),
+                    health_fraction: *health_frac,
+                    operational: *operational,
+                },
+            )
             .collect();
 
         // can_build: check if agent has BuildingMaterial in inventory
         let can_build = if !exhausted.0 {
-            let material_count: u32 = inventory.slots.iter()
+            let material_count: u32 = inventory
+                .slots
+                .iter()
                 .filter_map(|s| s.as_ref())
                 .filter(|item| item.item_type == ItemType::BuildingMaterial)
                 .map(|item| item.quantity)
@@ -546,10 +621,14 @@ pub fn export_observations(
 
         // can_repair: structures within interact_range with health < max
         let can_repair: Vec<RepairTarget> = if !exhausted.0 {
-            let has_repair_material = inventory.slots.iter()
-                .any(|s| s.as_ref().map_or(false, |item| item.item_type == ItemType::BuildingMaterial && item.quantity > 0));
+            let has_repair_material = inventory.slots.iter().any(|s| {
+                s.as_ref().is_some_and(|item| {
+                    item.item_type == ItemType::BuildingMaterial && item.quantity > 0
+                })
+            });
             if has_repair_material {
-                all_structures.iter()
+                all_structures
+                    .iter()
                     .filter(|(_, spos, _, health_frac, _, _)| {
                         distance(&pos.0, spos) <= interact_range && *health_frac < 1.0
                     })
@@ -570,14 +649,20 @@ pub fn export_observations(
         // Add field stations to can_process
         let mut can_process_with_stations = can_process;
         if !exhausted.0 {
-            let processable_slots: Vec<u32> = inventory.slots.iter().enumerate()
-                .filter(|(_, s)| s.as_ref().map_or(false, |item| item.item_type.is_raw()))
+            let processable_slots: Vec<u32> = inventory
+                .slots
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| s.as_ref().is_some_and(|item| item.item_type.is_raw()))
                 .map(|(i, _)| i as u32)
                 .collect();
             let has_output = inventory.slots.iter().any(|s| s.is_none());
             if !processable_slots.is_empty() && has_output {
                 for (sid, spos, stype, _health_frac, _, operational) in &all_structures {
-                    if *stype == "FieldStation" && *operational && distance(&pos.0, spos) <= interact_range {
+                    if *stype == "FieldStation"
+                        && *operational
+                        && distance(&pos.0, spos) <= interact_range
+                    {
                         // Check if station has open slots (we approximate from health_frac > 0)
                         can_process_with_stations.push(ProcessTarget {
                             station_id: *sid as u64,
@@ -591,18 +676,21 @@ pub fn export_observations(
         }
 
         // Collect received messages for this agent
-        let agent_messages = inbox_messages
-            .remove(&agent_id.0)
-            .unwrap_or_default();
+        let agent_messages = inbox_messages.remove(&agent_id.0).unwrap_or_default();
 
         // Filter disaster events by perception range
         let agent_zone_id = zone.0.0;
         let filtered_events: Vec<serde_json::Value> = disaster_event_values
             .iter()
             .filter(|ev| {
-                let event_zones = ev.get("zones")
+                let event_zones = ev
+                    .get("zones")
                     .and_then(|v| v.as_array())
-                    .map(|arr| arr.iter().filter_map(|z| z.as_u64().map(|n| n as u32)).collect::<Vec<_>>())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|z| z.as_u64().map(|n| n as u32))
+                            .collect::<Vec<_>>()
+                    })
                     .unwrap_or_default();
                 if event_zones.contains(&agent_zone_id) {
                     return true;
@@ -656,10 +744,10 @@ pub fn export_observations(
         let payload = net::serialize(&obs, sockets.use_json);
         let msg = net::build_obs_message(agent_id.0, clock.tick, &payload);
 
-        if let Err(e) = sockets.obs_pub.send(&msg, zmq::DONTWAIT) {
-            if e != zmq::Error::EAGAIN {
-                eprintln!("thaw: obs pub send error: {}", e);
-            }
+        if let Err(e) = sockets.obs_pub.send(&msg, zmq::DONTWAIT)
+            && e != zmq::Error::EAGAIN
+        {
+            eprintln!("thaw: obs pub send error: {}", e);
         }
     }
 }
@@ -683,7 +771,8 @@ pub fn export_global_state(
 
     let base_integrity = outpost.iter().next().map(|i| i.0).unwrap_or(0.0);
 
-    let active_disasters: Vec<String> = disaster_tracker.active_temporary
+    let active_disasters: Vec<String> = disaster_tracker
+        .active_temporary
         .iter()
         .map(|d| format!("{} zones={:?}", d.effect_type, d.zones))
         .collect();
@@ -701,13 +790,14 @@ pub fn export_global_state(
     let payload = net::serialize(&state, sockets.use_json);
     let msg = net::build_state_message(clock.tick, &payload);
 
-    if let Err(e) = sockets.state_pub.send(&msg, zmq::DONTWAIT) {
-        if e != zmq::Error::EAGAIN {
-            eprintln!("thaw: state pub send error: {}", e);
-        }
+    if let Err(e) = sockets.state_pub.send(&msg, zmq::DONTWAIT)
+        && e != zmq::Error::EAGAIN
+    {
+        eprintln!("thaw: state pub send error: {}", e);
     }
 }
 
+#[allow(clippy::type_complexity)]
 fn build_base_status(
     outpost: &Query<(
         &Outpost,
@@ -764,20 +854,48 @@ fn build_base_status(
                 operational: station.operational,
             },
             extraction_depot: depot.map(|d| ExtractionDepotStatus {
-                heat_cells: StoredVsRequired { stored: d.heat_cells, required: req_heat },
-                fuel_rods: StoredVsRequired { stored: d.fuel_rods, required: req_fuel },
-                filter_compound: StoredVsRequired { stored: d.filter_compound, required: req_filter },
+                heat_cells: StoredVsRequired {
+                    stored: d.heat_cells,
+                    required: req_heat,
+                },
+                fuel_rods: StoredVsRequired {
+                    stored: d.fuel_rods,
+                    required: req_fuel,
+                },
+                filter_compound: StoredVsRequired {
+                    stored: d.filter_compound,
+                    required: req_filter,
+                },
                 ticks_until_extraction: ticks_until,
             }),
         }
     } else {
         BaseStatus {
             integrity: 0.0,
-            thermal: SubsystemStatus { buffer: 0.0, buffer_max: 0.0, health: 0.0, operational: false },
-            power: SubsystemStatus { buffer: 0.0, buffer_max: 0.0, health: 0.0, operational: false },
-            biofilter: SubsystemStatus { buffer: 0.0, buffer_max: 0.0, health: 0.0, operational: false },
+            thermal: SubsystemStatus {
+                buffer: 0.0,
+                buffer_max: 0.0,
+                health: 0.0,
+                operational: false,
+            },
+            power: SubsystemStatus {
+                buffer: 0.0,
+                buffer_max: 0.0,
+                health: 0.0,
+                operational: false,
+            },
+            biofilter: SubsystemStatus {
+                buffer: 0.0,
+                buffer_max: 0.0,
+                health: 0.0,
+                operational: false,
+            },
             contamination_level: 0.0,
-            processing_station: ProcessingStationStatus { total_slots: 0, occupied_slots: 0, operational: false },
+            processing_station: ProcessingStationStatus {
+                total_slots: 0,
+                occupied_slots: 0,
+                operational: false,
+            },
             extraction_depot: None,
         }
     }
@@ -786,29 +904,33 @@ fn build_base_status(
 // -- Metrics recording system --
 
 /// Each tick, write a TickMetrics struct to the binary metrics log.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn record_metrics(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     tracker: Res<ThroughputTracker>,
     metrics_log: Option<ResMut<crate::scoring::MetricsLog>>,
-    agents: Query<(
-        &AgentId,
-        &Position,
-        &Energy,
-        &BiosphereExposure,
-        &CorruptionState,
-        &ActionBuffer,
-        &ActionTimestamp,
-        &BandwidthBudget,
-    ), With<AgentId>>,
+    agents: Query<
+        (
+            &AgentId,
+            &Position,
+            &Energy,
+            &BiosphereExposure,
+            &CorruptionState,
+            &ActionBuffer,
+            &ActionTimestamp,
+            &BandwidthBudget,
+        ),
+        With<AgentId>,
+    >,
     outpost: Query<&Integrity, With<Outpost>>,
     zones: Query<&ThawState, With<ZoneId>>,
     fauna_query: Query<&FaunaId>,
     resource_nodes: Query<&Accessible, With<ResourceNodeId>>,
     routes: Query<&crate::ecs::components::Traversable, With<crate::ecs::components::RouteId>>,
 ) {
-    use std::io::Write;
     use crate::scoring::{AgentMetrics, TickMetrics};
+    use std::io::Write;
 
     let mut log = match metrics_log {
         Some(l) => l,
@@ -826,26 +948,31 @@ pub fn record_metrics(
 
     // Compute throughput rate from tracker
     let window = 60u64;
-    let recent_sum: f32 = tracker.recent_deliveries.iter()
+    let recent_sum: f32 = tracker
+        .recent_deliveries
+        .iter()
         .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
         .map(|(_, amt)| *amt)
         .sum();
     let throughput_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
 
-    let per_agent: Vec<AgentMetrics> = agents.iter().map(|(aid, pos, energy, exposure, corruption, action, ts, bw)| {
-        AgentMetrics {
-            agent_id: aid.0,
-            action_type: action.0.action_type_str().to_string(),
-            action_staleness: clock.tick.saturating_sub(ts.0),
-            position_x: pos.0.x,
-            position_y: pos.0.y,
-            energy: energy.current,
-            exposure: exposure.level,
-            corruption_state: corruption.phase_name().to_string(),
-            messages_sent: 0, // TODO: track per-tick
-            bandwidth_used: bw.max - bw.remaining,
-        }
-    }).collect();
+    let per_agent: Vec<AgentMetrics> = agents
+        .iter()
+        .map(|(aid, pos, energy, exposure, corruption, action, ts, bw)| {
+            AgentMetrics {
+                agent_id: aid.0,
+                action_type: action.0.action_type_str().to_string(),
+                action_staleness: clock.tick.saturating_sub(ts.0),
+                position_x: pos.0.x,
+                position_y: pos.0.y,
+                energy: energy.current,
+                exposure: exposure.level,
+                corruption_state: corruption.phase_name().to_string(),
+                messages_sent: 0, // TODO: track per-tick
+                bandwidth_used: bw.max - bw.remaining,
+            }
+        })
+        .collect();
 
     let wall_elapsed = log.start_wall.elapsed();
     let wall_time_ms = wall_elapsed.as_millis() as u64;
@@ -901,12 +1028,15 @@ pub fn publish_final_score(
     let payload = net::serialize(&outcome.score, sockets.use_json);
     let msg = net::build_state_message(clock.tick, &payload);
 
-    if let Err(e) = sockets.state_pub.send(&msg, zmq::DONTWAIT) {
-        if e != zmq::Error::EAGAIN {
-            eprintln!("thaw: final score pub send error: {}", e);
-        }
+    if let Err(e) = sockets.state_pub.send(&msg, zmq::DONTWAIT)
+        && e != zmq::Error::EAGAIN
+    {
+        eprintln!("thaw: final score pub send error: {}", e);
     }
-    println!("thaw: final score published: outcome={}", outcome.score.outcome);
+    println!(
+        "thaw: final score published: outcome={}",
+        outcome.score.outcome
+    );
 }
 
 // -- Handshake system (runs in Update, not FixedUpdate, for responsiveness) --

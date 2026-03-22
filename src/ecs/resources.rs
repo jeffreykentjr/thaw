@@ -49,7 +49,7 @@ pub struct EpisodeRunning(pub bool);
 pub struct NextEntityId(pub u32);
 
 impl NextEntityId {
-    pub fn next(&mut self) -> u32 {
+    pub fn allocate(&mut self) -> u32 {
         let id = self.0;
         self.0 += 1;
         id
@@ -62,8 +62,8 @@ pub struct UseTcp(pub bool);
 #[derive(Resource)]
 pub struct PowerStatus {
     pub operational: bool,
-    pub comm_range_factor: f32,   // 1.0 normal, 0.5 when power fails
-    pub perception_factor: f32,   // 1.0 normal, 0.75 when power fails
+    pub comm_range_factor: f32, // 1.0 normal, 0.5 when power fails
+    pub perception_factor: f32, // 1.0 normal, 0.75 when power fails
 }
 
 impl Default for PowerStatus {
