@@ -2390,6 +2390,156 @@ pub fn update_stationarity(
     }
 }
 
+// -- Corruption system (Phase 9a) --
+
+pub fn tick_corruption(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
+    mut agents: Query<(
+        &AgentId,
+        &CurrentZone,
+        &mut BiosphereExposure,
+        &mut CorruptionState,
+    ), With<AgentId>>,
+) {
+    let dt = clock.dt as f32;
+    let corruption_cfg = &config.0.corruption;
+
+    // Build zone lookup: zone_id -> (thaw_level, biosphere_activity)
+    let zone_data: std::collections::HashMap<u32, (f32, f32)> = zones
+        .iter()
+        .map(|(zid, thaw, bio)| (zid.0, (thaw.level, bio.level)))
+        .collect();
+
+    for (_agent_id, current_zone, mut exposure, mut corruption) in agents.iter_mut() {
+        let (thaw_level, bio_activity) = zone_data
+            .get(&current_zone.0 .0)
+            .copied()
+            .unwrap_or((0.0, 0.0));
+
+        // Exposure accumulation or decay
+        if thaw_level > corruption_cfg.exposure_threshold {
+            exposure.level += bio_activity * corruption_cfg.base_rate * dt;
+        } else {
+            exposure.level = (exposure.level - corruption_cfg.decay_rate * dt).max(0.0);
+        }
+
+        // State transitions
+        match *corruption {
+            CorruptionState::Clean => {
+                if exposure.level >= corruption_cfg.onset_threshold {
+                    *corruption = CorruptionState::Blending { ratio: 0.0 };
+                }
+            }
+            CorruptionState::Blending { ratio } => {
+                let new_ratio = (ratio + corruption_cfg.assimilation_rate * dt).min(1.0);
+                if new_ratio >= 1.0 {
+                    *corruption = CorruptionState::Assimilated;
+                } else {
+                    *corruption = CorruptionState::Blending { ratio: new_ratio };
+                }
+            }
+            CorruptionState::Assimilated => {
+                // Terminal state, no further transitions
+            }
+        }
+    }
+}
+
+// -- Biosphere intent (Phase 9b) --
+
+/// Compute the action the biosphere wants a corrupted agent to take.
+/// `ratio` is the blending ratio (0.0 to 1.0).
+/// `last_action` is the agent's submitted action.
+/// Returns the biosphere-chosen action.
+pub fn compute_biosphere_intent(
+    ratio: f32,
+    last_action: &Action,
+    agent_pos: &Position2D,
+    agent_inventory: &Inventory,
+    zone_data: &[(u32, Position2D, f32)], // (zone_id, center, biosphere_activity)
+    outpost_pos: Option<Position2D>,
+    mimic_ceiling: f32,
+    sabotage_ceiling: f32,
+    rng: &mut rand_chacha::ChaCha8Rng,
+) -> Action {
+    use rand::Rng;
+
+    if ratio < mimic_ceiling {
+        // Mimic phase: approximate last action, drift toward high-bio zones, occasional Noop
+        if rng.random_range(0.0f32..1.0) < 0.1 {
+            return Action::Noop;
+        }
+        // Drift the action toward high-bio zones
+        match last_action {
+            Action::Move { target } => {
+                // Nudge target toward highest biosphere zone
+                if let Some(high_bio) = highest_bio_zone(zone_data) {
+                    let drift = 0.2; // 20% drift
+                    let nudged = Position2D {
+                        x: target.x + (high_bio.x - target.x) * drift,
+                        y: target.y + (high_bio.y - target.y) * drift,
+                    };
+                    Action::Move { target: nudged }
+                } else {
+                    last_action.clone()
+                }
+            }
+            _ => last_action.clone(),
+        }
+    } else if ratio < sabotage_ceiling {
+        // Sabotage phase
+        // If carrying items, deposit wrong types at outpost
+        if let Some(op) = outpost_pos {
+            let has_items = agent_inventory.slots.iter().any(|s| s.is_some());
+            if has_items {
+                // Find a slot with items and try to deposit it
+                if let Some(slot_idx) = agent_inventory.slots.iter().position(|s| s.is_some()) {
+                    let dist = distance(agent_pos, &op);
+                    if dist < 15.0 {
+                        // Near outpost: deposit (wrong type sabotage)
+                        return Action::Deposit { target: 0, slot: slot_idx };
+                    } else {
+                        return Action::Move { target: op };
+                    }
+                }
+            }
+        }
+        // Otherwise move toward high-exposure zones
+        if let Some(target) = highest_bio_zone(zone_data) {
+            Action::Move { target }
+        } else {
+            Action::Noop
+        }
+    } else {
+        // Overt phase: move toward outpost to drain/damage, or block chokepoints
+        if let Some(op) = outpost_pos {
+            let dist = distance(agent_pos, &op);
+            if dist < 5.0 {
+                // Park at outpost consuming resources
+                Action::Noop
+            } else {
+                Action::Move { target: op }
+            }
+        } else if let Some(target) = highest_bio_zone(zone_data) {
+            // Block a high-activity zone as chokepoint
+            Action::Move { target }
+        } else {
+            Action::Noop
+        }
+    }
+}
+
+/// Find the center position of the zone with highest biosphere activity.
+fn highest_bio_zone(zone_data: &[(u32, Position2D, f32)]) -> Option<Position2D> {
+    zone_data
+        .iter()
+        .max_by(|a, b| a.2.partial_cmp(&b.2).unwrap_or(std::cmp::Ordering::Equal))
+        .filter(|z| z.2 > 0.0)
+        .map(|z| z.1)
+}
+
 // Helper: compute distance between two positions
 pub fn distance(a: &Position2D, b: &Position2D) -> f32 {
     let dx = a.x - b.x;

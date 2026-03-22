@@ -3,7 +3,8 @@ use bevy_ecs::prelude::*;
 use crate::config::Position2D;
 use crate::ecs::components::{
     Action, ActionBuffer, ActionOutcome, ActionResult, ActionSummary, AgentId, BandwidthBudget,
-    CommInterference, CurrentZone, Message, MessageInbox, MessageOutbox, MessageTarget, Position,
+    BiosphereActivity, CommInterference, CorruptionState, CurrentZone, Message, MessageInbox,
+    MessageOutbox, MessageTarget, Position, ResourceNodeId, ResourceNodeType,
     ZoneBounds, ZoneId,
 };
 use crate::ecs::resources::*;
@@ -94,6 +95,141 @@ pub fn deliver_messages(
                         inbox.messages.push(msg.clone());
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Inject false messages from corrupted agents into their outboxes.
+/// Runs after deliver_messages to add fake comms for the next tick.
+pub fn inject_corrupt_messages(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    mut rng: ResMut<SimRng>,
+    mut agents: Query<(
+        &AgentId,
+        &Position,
+        &CorruptionState,
+        &mut MessageOutbox,
+    ), With<AgentId>>,
+    zones: Query<(&ZoneId, &Position, &BiosphereActivity), With<ZoneBounds>>,
+    resource_nodes: Query<(
+        &ResourceNodeId,
+        &Position,
+        &ResourceNodeType,
+    ), (With<ResourceNodeId>, Without<AgentId>, Without<ZoneBounds>)>,
+) {
+    use crate::ecs::components::{Message, MessagePayload, MessageTarget, ResourceType};
+    use rand::Rng;
+
+    let corruption_cfg = &config.0.corruption;
+
+    // Collect resource node positions for false sightings
+    let nodes: Vec<(u32, Position2D, ResourceType)> = resource_nodes
+        .iter()
+        .map(|(nid, pos, rt)| (nid.0, pos.0, rt.0))
+        .collect();
+
+    // Collect zone centers for offset calculations
+    let zone_centers: Vec<Position2D> = zones
+        .iter()
+        .map(|(_, pos, _)| pos.0)
+        .collect();
+
+    for (agent_id, agent_pos, corruption, mut outbox) in agents.iter_mut() {
+        let ratio = match corruption {
+            CorruptionState::Blending { ratio } => *ratio,
+            CorruptionState::Assimilated => 1.0,
+            CorruptionState::Clean => continue,
+        };
+
+        if ratio >= corruption_cfg.sabotage_ceiling {
+            // Overt phase: go silent, no injected messages
+            continue;
+        }
+
+        if ratio < corruption_cfg.mimic_ceiling {
+            // Mimic phase: occasionally send slightly inaccurate ResourceSighting
+            // ~5% chance per tick
+            if rng.0.random_range(0.0f32..1.0) < 0.05 {
+                if let Some((_nid, npos, rtype)) = nodes.first() {
+                    let offset_x = rng.0.random_range(-50.0f32..50.0);
+                    let offset_y = rng.0.random_range(-50.0f32..50.0);
+                    // Clamp offset to 20-50 unit range
+                    let offset_mag = (offset_x * offset_x + offset_y * offset_y).sqrt();
+                    let (ox, oy) = if offset_mag < 20.0 && offset_mag > 0.0 {
+                        (offset_x * 20.0 / offset_mag, offset_y * 20.0 / offset_mag)
+                    } else {
+                        (offset_x, offset_y)
+                    };
+                    let fake_pos = Position2D {
+                        x: npos.x + ox,
+                        y: npos.y + oy,
+                    };
+                    let msg = Message {
+                        sender: agent_id.0,
+                        tick: clock.tick,
+                        payload: MessagePayload::ResourceSighting {
+                            position: fake_pos,
+                            resource_type: *rtype,
+                            quantity: rng.0.random_range(5.0f32..30.0),
+                        },
+                    };
+                    outbox.messages.push((msg, MessageTarget::Broadcast));
+                }
+            }
+        } else {
+            // Sabotage phase: send false ResourceSightings and ThreatAlerts
+            // ~15% chance per tick for ResourceSighting
+            if rng.0.random_range(0.0f32..1.0) < 0.15 {
+                let fake_pos = if !zone_centers.is_empty() {
+                    let idx = rng.0.random_range(0..zone_centers.len());
+                    let center = zone_centers[idx];
+                    Position2D {
+                        x: center.x + rng.0.random_range(-100.0f32..100.0),
+                        y: center.y + rng.0.random_range(-100.0f32..100.0),
+                    }
+                } else {
+                    Position2D {
+                        x: agent_pos.0.x + rng.0.random_range(-200.0f32..200.0),
+                        y: agent_pos.0.y + rng.0.random_range(-200.0f32..200.0),
+                    }
+                };
+
+                let resource_types = [
+                    ResourceType::GeothermalOre,
+                    ResourceType::CryoCrystal,
+                    ResourceType::XenofloraSample,
+                ];
+                let rtype = resource_types[rng.0.random_range(0..3)];
+
+                let msg = Message {
+                    sender: agent_id.0,
+                    tick: clock.tick,
+                    payload: MessagePayload::ResourceSighting {
+                        position: fake_pos,
+                        resource_type: rtype,
+                        quantity: rng.0.random_range(10.0f32..50.0),
+                    },
+                };
+                outbox.messages.push((msg, MessageTarget::Broadcast));
+            }
+
+            // ~10% chance per tick for false ThreatAlert
+            if rng.0.random_range(0.0f32..1.0) < 0.10 {
+                let fake_pos = Position2D {
+                    x: agent_pos.0.x + rng.0.random_range(-150.0f32..150.0),
+                    y: agent_pos.0.y + rng.0.random_range(-150.0f32..150.0),
+                };
+                let msg = Message {
+                    sender: agent_id.0,
+                    tick: clock.tick,
+                    payload: MessagePayload::ThreatAlert {
+                        position: fake_pos,
+                        fauna_count: rng.0.random_range(2..8),
+                    },
+                };
+                outbox.messages.push((msg, MessageTarget::Broadcast));
             }
         }
     }

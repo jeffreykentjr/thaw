@@ -140,6 +140,12 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
+        simulation::tick_corruption
+            .after(simulation::advance_thaw)
+            .after(input::consume_actions),
+    );
+    app.add_systems(
+        FixedUpdate,
         simulation::tick_fauna
             .after(simulation::advance_thaw)
             .after(input::consume_actions),
@@ -225,6 +231,11 @@ fn main() {
         communication::deliver_messages
             .after(communication::consume_messages),
     );
+    app.add_systems(
+        FixedUpdate,
+        communication::inject_corrupt_messages
+            .after(communication::deliver_messages),
+    );
 
     // Stage: output
     app.add_systems(
@@ -234,7 +245,7 @@ fn main() {
             output::export_global_state,
             check_max_ticks,
         )
-            .after(communication::deliver_messages)
+            .after(communication::inject_corrupt_messages)
             .after(simulation::tick_energy)
             .after(simulation::tick_base)
             .after(simulation::check_episode_end),
