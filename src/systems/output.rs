@@ -30,7 +30,7 @@ pub fn export_observations(
         &CorruptionState,
         &Inventory,
     ), With<AgentId>>,
-    zones: Query<(&ZoneId, &Terrain, &ThawState, &BiosphereActivity, &HarvestNoise, &CommInterference), With<ZoneBounds>>,
+    zones: Query<(&ZoneId, &Position, &Terrain, &ThawState, &BiosphereActivity, &HarvestNoise, &CommInterference), With<ZoneBounds>>,
     resource_nodes: Query<(
         &ResourceNodeId,
         &Position,
@@ -118,12 +118,12 @@ pub fn export_observations(
     // Build zone interference lookup for comm range calculation
     let zone_interference: std::collections::HashMap<u32, f32> = zones
         .iter()
-        .map(|(id, _, _, _, _, ci)| (id.0, ci.factor))
+        .map(|(id, _, _, _, _, _, ci)| (id.0, ci.factor))
         .collect();
 
     let visible_zones: Vec<VisibleZone> = zones
         .iter()
-        .map(|(id, terrain, thaw, bio, noise, _ci)| VisibleZone {
+        .map(|(id, _, terrain, thaw, bio, noise, _ci)| VisibleZone {
             zone_id: id.0,
             terrain: terrain.as_str().to_string(),
             thaw_level: thaw.level,
@@ -595,8 +595,27 @@ pub fn export_observations(
             .remove(&agent_id.0)
             .unwrap_or_default();
 
-        // Filter disaster events by perception range (check if any affected zone is visible)
-        let filtered_events: Vec<serde_json::Value> = disaster_event_values.clone();
+        // Filter disaster events by perception range
+        let agent_zone_id = zone.0.0;
+        let filtered_events: Vec<serde_json::Value> = disaster_event_values
+            .iter()
+            .filter(|ev| {
+                let event_zones = ev.get("zones")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| arr.iter().filter_map(|z| z.as_u64().map(|n| n as u32)).collect::<Vec<_>>())
+                    .unwrap_or_default();
+                if event_zones.contains(&agent_zone_id) {
+                    return true;
+                }
+                for (zid, zpos, _, _, _, _, _) in zones.iter() {
+                    if event_zones.contains(&zid.0) && distance(&pos.0, &zpos.0) <= perception.0 {
+                        return true;
+                    }
+                }
+                false
+            })
+            .cloned()
+            .collect();
 
         let obs = Observation {
             tick: clock.tick,
