@@ -39,6 +39,7 @@ pub fn export_observations(
     ), (With<ResourceNodeId>, Without<AgentId>)>,
     outpost: Query<(
         &Outpost,
+        &Position,
         &ThermalRegulator,
         &PowerGenerator,
         &Biofilter,
@@ -62,6 +63,14 @@ pub fn export_observations(
             noise_level: noise.level,
         })
         .collect();
+
+    // Collect outpost info for can_process / can_deposit checks
+    let outpost_info: Option<(Position2D, u32, u32, bool, bool)> = outpost
+        .iter()
+        .next()
+        .map(|(_, pos, _th, _pw, _bf, ps, _int, _cont, depot)| {
+            (pos.0, ps.slots, ps.occupied, ps.operational, depot.is_some())
+        });
 
     let base_status = build_base_status(&outpost);
 
@@ -237,6 +246,76 @@ pub fn export_observations(
             vec![]
         };
 
+        // can_process: find processing stations in range with open slots, list inventory slots with raw resources
+        let interact_range = params.0.interact_range;
+        let can_process: Vec<ProcessTarget> = if !exhausted.0 {
+            if let Some((outpost_pos, total_slots, occupied, operational, _has_depot)) = outpost_info {
+                if operational && occupied < total_slots && distance(&pos.0, &outpost_pos) <= interact_range {
+                    let processable_slots: Vec<u32> = inventory.slots.iter().enumerate()
+                        .filter(|(_, s)| s.as_ref().map_or(false, |item| item.item_type.is_raw()))
+                        .map(|(i, _)| i as u32)
+                        .collect();
+                    // Only show if there are processable slots and an empty output slot
+                    let has_output = inventory.slots.iter().any(|s| s.is_none());
+                    if !processable_slots.is_empty() && has_output {
+                        vec![ProcessTarget {
+                            station_id: 0, // outpost station id
+                            position: outpost_pos,
+                            open_slots: total_slots - occupied,
+                            processable_inventory_slots: processable_slots,
+                        }]
+                    } else {
+                        vec![]
+                    }
+                } else {
+                    vec![]
+                }
+            } else {
+                vec![]
+            }
+        } else {
+            vec![]
+        };
+
+        // can_deposit: find outpost/depot in range, list which inventory slots hold items the target accepts
+        let can_deposit: Vec<DepositTarget> = if let Some((outpost_pos, _total, _occ, _op, has_depot)) = outpost_info {
+            if distance(&pos.0, &outpost_pos) <= interact_range {
+                let mut targets = vec![];
+
+                // Outpost subsystem buffers accept processed goods
+                let depositable_subsystem: Vec<u32> = inventory.slots.iter().enumerate()
+                    .filter(|(_, s)| s.as_ref().map_or(false, |item| item.item_type.is_processed()))
+                    .map(|(i, _)| i as u32)
+                    .collect();
+                if !depositable_subsystem.is_empty() {
+                    targets.push(DepositTarget {
+                        target_id: 0, // outpost
+                        target_type: "outpost".to_string(),
+                        position: outpost_pos,
+                        accepts: vec!["HeatCell".to_string(), "FuelRod".to_string(), "FilterCompound".to_string()],
+                        depositable_inventory_slots: depositable_subsystem.clone(),
+                    });
+                }
+
+                // Extraction depot accepts processed goods for stockpiling
+                if has_depot && !depositable_subsystem.is_empty() {
+                    targets.push(DepositTarget {
+                        target_id: 1, // depot
+                        target_type: "extraction_depot".to_string(),
+                        position: outpost_pos,
+                        accepts: vec!["HeatCell".to_string(), "FuelRod".to_string(), "FilterCompound".to_string()],
+                        depositable_inventory_slots: depositable_subsystem,
+                    });
+                }
+
+                targets
+            } else {
+                vec![]
+            }
+        } else {
+            vec![]
+        };
+
         let obs = Observation {
             tick: clock.tick,
             sim_time: clock.sim_time,
@@ -256,6 +335,8 @@ pub fn export_observations(
             available_actions: AvailableActions {
                 can_move: !exhausted.0 || energy.current > 0.0,
                 can_gather,
+                can_process,
+                can_deposit,
             },
             visible_agents,
             visible_zones: visible_zones.clone(),
@@ -316,6 +397,7 @@ pub fn export_global_state(
 fn build_base_status(
     outpost: &Query<(
         &Outpost,
+        &Position,
         &ThermalRegulator,
         &PowerGenerator,
         &Biofilter,
@@ -325,7 +407,7 @@ fn build_base_status(
         Option<&ExtractionDepot>,
     )>,
 ) -> BaseStatus {
-    if let Some((_, thermal, power, biofilter, station, integrity, contamination, depot)) =
+    if let Some((_, _, thermal, power, biofilter, station, integrity, contamination, depot)) =
         outpost.iter().next()
     {
         BaseStatus {

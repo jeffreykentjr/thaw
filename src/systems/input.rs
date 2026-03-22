@@ -115,7 +115,16 @@ fn validate_action_at_input(action: &Action) -> (ActionResult, ActionSummary, Op
             ActionSummary { action_type: "gather".to_string(), target: Some(*resource_node) },
             None,
         ),
-        // Future phases will add more accepted actions here
+        Action::Process { station, .. } => (
+            ActionResult::Pending,
+            ActionSummary { action_type: "process".to_string(), target: Some(*station) },
+            None,
+        ),
+        Action::Deposit { target, .. } => (
+            ActionResult::Pending,
+            ActionSummary { action_type: "deposit".to_string(), target: Some(*target) },
+            None,
+        ),
         _ => (
             ActionResult::Invalid,
             ActionSummary { action_type: "noop".to_string(), target: None },

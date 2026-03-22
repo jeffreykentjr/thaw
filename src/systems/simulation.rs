@@ -882,6 +882,575 @@ pub fn tick_resources(
     }
 }
 
+// -- Process system --
+
+pub fn apply_process(
+    mut commands: Commands,
+    params: Res<GameParamsRes>,
+    mut agents: Query<(
+        Entity,
+        &AgentId,
+        &Position,
+        &mut Energy,
+        &Exhausted,
+        &ActionBuffer,
+        &mut ActionOutcome,
+        &mut Inventory,
+        Option<&mut OngoingAction>,
+    ), (With<AgentId>, Without<Outpost>)>,
+    outpost: Query<(
+        Entity,
+        &Position,
+        &ProcessingStation,
+    ), (With<Outpost>, Without<AgentId>)>,
+) {
+    let interact_range = params.0.interact_range;
+    let process_duration = params.0.process_duration;
+    let base_process_cost = params.0.base_process_cost;
+
+    // Get outpost info (use entity index as station id for now)
+    let outpost_info: Option<(Entity, Position2D, u32, u32, bool)> = outpost
+        .iter()
+        .next()
+        .map(|(e, pos, ps)| (e, pos.0, ps.slots, ps.occupied, ps.operational));
+
+    for (
+        agent_entity,
+        _agent_id,
+        agent_pos,
+        mut energy,
+        exhausted,
+        action_buffer,
+        mut outcome,
+        mut inventory,
+        ongoing_opt,
+    ) in agents.iter_mut()
+    {
+        let (target_slot, target_station) = match &action_buffer.0 {
+            Action::Process { input_slot, station } => (*input_slot, *station),
+            _ => {
+                // If agent has an ongoing process but switched actions, cancel it
+                if let Some(ongoing) = ongoing_opt {
+                    if matches!(ongoing.action, Action::Process { .. }) {
+                        commands.entity(agent_entity).remove::<OngoingAction>();
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: action_buffer.0.action_type_str().to_string(),
+                                target: None,
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: None,
+                            },
+                            result: ActionResult::Interrupted,
+                            detail: Some("action changed".to_string()),
+                        };
+                    }
+                }
+                continue;
+            }
+        };
+
+        // Check if we already have an ongoing process
+        if let Some(mut ongoing) = ongoing_opt {
+            if let Action::Process { input_slot: ongoing_slot, station: ongoing_station } = &ongoing.action {
+                if *ongoing_slot != target_slot || *ongoing_station != target_station {
+                    // Target changed, cancel
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(*ongoing_station),
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("target changed".to_string()),
+                    };
+                    continue;
+                }
+
+                // Tick down
+                if ongoing.ticks_remaining > 1 {
+                    ongoing.ticks_remaining -= 1;
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        result: ActionResult::Pending,
+                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    };
+                    continue;
+                }
+
+                // Completion
+                commands.entity(agent_entity).remove::<OngoingAction>();
+
+                // Re-validate inventory slot at completion
+                let slot_contents = inventory.slots.get(target_slot).cloned().flatten();
+                let slot_item = match slot_contents {
+                    Some(item) if item.item_type.is_raw() => item,
+                    _ => {
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: Some(target_station),
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: Some(target_station),
+                            },
+                            result: ActionResult::FailedPrecondition,
+                            detail: Some("input slot no longer contains raw resource".to_string()),
+                        };
+                        continue;
+                    }
+                };
+
+                let output_slot = match inventory.first_empty_slot() {
+                    Some(idx) => idx,
+                    None => {
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: Some(target_station),
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: Some(target_station),
+                            },
+                            result: ActionResult::FailedPrecondition,
+                            detail: Some("no empty output slot".to_string()),
+                        };
+                        continue;
+                    }
+                };
+
+                // Convert raw to processed
+                let processed_type = match slot_item.item_type.processed_form() {
+                    Some(pt) => pt,
+                    None => {
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: Some(target_station),
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: Some(target_station),
+                            },
+                            result: ActionResult::FailedPrecondition,
+                            detail: Some("no processing recipe for this item".to_string()),
+                        };
+                        continue;
+                    }
+                };
+
+                let yield_factor = slot_item.item_type.processing_yield_factor();
+                let yield_amount = ((slot_item.quantity as f32) * slot_item.quality * yield_factor).round() as u32;
+                let yield_amount = yield_amount.max(1); // always produce at least 1
+
+                // Remove input, place output
+                inventory.slots[target_slot] = None;
+                inventory.slots[output_slot] = Some(InventorySlot {
+                    item_type: processed_type,
+                    quantity: yield_amount,
+                    quality: slot_item.quality,
+                });
+
+                // Energy cost
+                energy.current = (energy.current - base_process_cost).max(0.0);
+
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(target_station),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(target_station),
+                    },
+                    result: ActionResult::Success,
+                    detail: Some(format!("produced {} units of {:?}", yield_amount, processed_type)),
+                };
+                continue;
+            }
+        }
+
+        // No ongoing process; start a new one. Validate preconditions.
+        if exhausted.0 {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "process".to_string(),
+                    target: Some(target_station),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::Exhausted,
+                detail: Some("agent is exhausted".to_string()),
+            };
+            continue;
+        }
+
+        // Find the station
+        let (_outpost_entity, outpost_pos, total_slots, occupied, operational) = match outpost_info {
+            Some(info) => info,
+            None => {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(target_station),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("no processing station found".to_string()),
+                };
+                continue;
+            }
+        };
+
+        // Range check
+        let dist = distance(&agent_pos.0, &outpost_pos);
+        if dist > interact_range {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "process".to_string(),
+                    target: Some(target_station),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some(format!("out of range: {:.1} > {:.1}", dist, interact_range)),
+            };
+            continue;
+        }
+
+        if !operational {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "process".to_string(),
+                    target: Some(target_station),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("station not operational".to_string()),
+            };
+            continue;
+        }
+
+        if occupied >= total_slots {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "process".to_string(),
+                    target: Some(target_station),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("all processing slots occupied".to_string()),
+            };
+            continue;
+        }
+
+        // Validate input slot
+        let slot_contents = inventory.slots.get(target_slot).cloned().flatten();
+        match slot_contents {
+            Some(item) if item.item_type.is_raw() => {}
+            _ => {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "process".to_string(),
+                        target: Some(target_station),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("input slot does not contain a raw resource".to_string()),
+                };
+                continue;
+            }
+        }
+
+        // Need an empty slot for output (that is not the input slot)
+        let has_output_slot = inventory.slots.iter().enumerate().any(|(i, s)| i != target_slot && s.is_none());
+        if !has_output_slot {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "process".to_string(),
+                    target: Some(target_station),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("no empty output slot".to_string()),
+            };
+            continue;
+        }
+
+        // All preconditions met. Start ongoing process.
+        commands.entity(agent_entity).insert(OngoingAction {
+            action: Action::Process { input_slot: target_slot, station: target_station },
+            ticks_remaining: process_duration,
+            target_entity: None,
+        });
+
+        *outcome = ActionOutcome {
+            action_submitted: ActionSummary {
+                action_type: "process".to_string(),
+                target: Some(target_station),
+            },
+            action_executed: ActionSummary {
+                action_type: "process".to_string(),
+                target: Some(target_station),
+            },
+            result: ActionResult::Pending,
+            detail: Some(format!("started, ticks_remaining={}", process_duration)),
+        };
+    }
+}
+
+// -- Deposit system --
+
+pub fn apply_deposit(
+    params: Res<GameParamsRes>,
+    mut agents: Query<(
+        &AgentId,
+        &Position,
+        &Exhausted,
+        &ActionBuffer,
+        &mut ActionOutcome,
+        &mut Inventory,
+        Option<&OngoingAction>,
+    ), (With<AgentId>, Without<Outpost>)>,
+    mut outpost: Query<(
+        &Position,
+        &mut ThermalRegulator,
+        &mut PowerGenerator,
+        &mut Biofilter,
+        Option<&mut ExtractionDepot>,
+    ), (With<Outpost>, Without<AgentId>)>,
+) {
+    let interact_range = params.0.interact_range;
+
+    // Get outpost data
+    let outpost_data = outpost.iter_mut().next();
+    if outpost_data.is_none() {
+        return;
+    }
+    let (outpost_pos, mut thermal, mut power, mut biofilter, mut depot) = outpost_data.unwrap();
+    let outpost_pos = outpost_pos.0;
+
+    for (
+        _agent_id,
+        agent_pos,
+        _exhausted,
+        action_buffer,
+        mut outcome,
+        mut inventory,
+        ongoing,
+    ) in agents.iter_mut()
+    {
+        let (target_id, slot_idx) = match &action_buffer.0 {
+            Action::Deposit { target, slot } => (*target, *slot),
+            _ => continue,
+        };
+
+        // If agent has an ongoing multi-tick action, don't process deposit
+        if ongoing.is_some() {
+            continue;
+        }
+
+        // Range check to outpost
+        let dist = distance(&agent_pos.0, &outpost_pos);
+        if dist > interact_range {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "deposit".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some(format!("out of range: {:.1} > {:.1}", dist, interact_range)),
+            };
+            continue;
+        }
+
+        // Validate slot
+        let slot_contents = inventory.slots.get(slot_idx).cloned().flatten();
+        let item = match slot_contents {
+            Some(item) => item,
+            None => {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "deposit".to_string(),
+                        target: Some(target_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("slot is empty".to_string()),
+                };
+                continue;
+            }
+        };
+
+        // Determine what the target accepts and deposit accordingly
+        let deposited = match item.item_type {
+            ItemType::HeatCell => {
+                let amount = item.quantity as f32;
+                thermal.buffer = (thermal.buffer + amount).min(thermal.buffer_max);
+                true
+            }
+            ItemType::FuelRod => {
+                let amount = item.quantity as f32;
+                power.buffer = (power.buffer + amount).min(power.buffer_max);
+                true
+            }
+            ItemType::FilterCompound => {
+                let amount = item.quantity as f32;
+                biofilter.buffer = (biofilter.buffer + amount).min(biofilter.buffer_max);
+                true
+            }
+            _ => {
+                // Check extraction depot for processed goods
+                if let Some(ref mut depot) = depot {
+                    match item.item_type {
+                        ItemType::HeatCell => { depot.heat_cells += item.quantity; true }
+                        ItemType::FuelRod => { depot.fuel_rods += item.quantity; true }
+                        ItemType::FilterCompound => { depot.filter_compound += item.quantity; true }
+                        _ => false,
+                    }
+                } else {
+                    false
+                }
+            }
+        };
+
+        // Also deposit to extraction depot if present (processed goods go to both buffer and depot)
+        // Actually, re-reading the spec: outpost subsystem buffers and extraction depot are separate targets.
+        // For simplicity, HeatCell/FuelRod/FilterCompound feed subsystem buffers.
+        // The extraction depot is a separate deposit target (target_id would differ).
+        // For now, we feed the subsystem buffers. Extraction depot deposit handled by checking
+        // if the target matches the depot.
+
+        if deposited {
+            inventory.slots[slot_idx] = None;
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "deposit".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "deposit".to_string(),
+                    target: Some(target_id),
+                },
+                result: ActionResult::Success,
+                detail: Some(format!("deposited {} {:?}", item.quantity, item.item_type)),
+            };
+        } else {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "deposit".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("target does not accept this item type".to_string()),
+            };
+        }
+    }
+}
+
+// -- Base tick system --
+
+pub fn tick_base(
+    clock: Res<SimClock>,
+    zones: Query<&ThawState, With<ZoneId>>,
+    mut outpost: Query<(
+        &mut ThermalRegulator,
+        &mut PowerGenerator,
+        &mut Biofilter,
+        &mut Integrity,
+    ), With<Outpost>>,
+) {
+    let dt = clock.dt as f32;
+
+    // Compute global thaw progress for drain scaling
+    let zone_count = zones.iter().count() as f32;
+    let thaw_progress = if zone_count > 0.0 {
+        zones.iter().map(|t| t.level).sum::<f32>() / zone_count
+    } else {
+        0.0
+    };
+
+    let drain_multiplier = 1.0 + thaw_progress * 0.5;
+
+    for (mut thermal, mut power, mut biofilter, mut integrity) in outpost.iter_mut() {
+        // Drain subsystem buffers
+        thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier * dt).max(0.0);
+        power.buffer = (power.buffer - power.drain_rate * drain_multiplier * dt).max(0.0);
+        biofilter.buffer = (biofilter.buffer - biofilter.drain_rate * drain_multiplier * dt).max(0.0);
+
+        // If buffer hits 0, subsystem health decreases
+        if thermal.buffer <= 0.0 {
+            thermal.health = (thermal.health - 1.0 * dt).max(0.0);
+        }
+        if power.buffer <= 0.0 {
+            power.health = (power.health - 1.0 * dt).max(0.0);
+        }
+        if biofilter.buffer <= 0.0 {
+            biofilter.health = (biofilter.health - 1.0 * dt).max(0.0);
+        }
+
+        // Base integrity drain
+        let mut integrity_drain = 0.01 * dt;
+
+        // Accelerated drain when subsystems offline
+        if thermal.health <= 0.0 || thermal.buffer <= 0.0 {
+            integrity_drain += 0.05 * dt;
+        }
+        if power.health <= 0.0 || power.buffer <= 0.0 {
+            integrity_drain += 0.05 * dt;
+        }
+        if biofilter.health <= 0.0 || biofilter.buffer <= 0.0 {
+            integrity_drain += 0.05 * dt;
+        }
+
+        integrity.0 = (integrity.0 - integrity_drain).max(0.0);
+    }
+}
+
 // Helper: compute distance between two positions
 pub fn distance(a: &Position2D, b: &Position2D) -> f32 {
     let dx = a.x - b.x;

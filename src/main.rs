@@ -151,9 +151,29 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
+        simulation::apply_process
+            .after(input::consume_actions)
+            .after(simulation::advance_thaw),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::apply_deposit
+            .after(input::consume_actions)
+            .after(simulation::apply_process),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::tick_base
+            .after(simulation::advance_thaw)
+            .after(simulation::apply_deposit),
+    );
+    app.add_systems(
+        FixedUpdate,
         simulation::tick_energy
             .after(simulation::apply_movement)
-            .after(simulation::apply_gather),
+            .after(simulation::apply_gather)
+            .after(simulation::apply_process)
+            .after(simulation::apply_deposit),
     );
 
     // Stage: output
@@ -164,7 +184,8 @@ fn main() {
             output::export_global_state,
             check_max_ticks,
         )
-            .after(simulation::tick_energy),
+            .after(simulation::tick_energy)
+            .after(simulation::tick_base),
     );
 
     // Update (runs every app loop iteration): control socket + exit check

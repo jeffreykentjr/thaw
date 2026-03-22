@@ -225,6 +225,10 @@ pub struct AvailableActions {
     pub can_move: bool,
     #[serde(default)]
     pub can_gather: Vec<GatherTarget>,
+    #[serde(default)]
+    pub can_process: Vec<ProcessTarget>,
+    #[serde(default)]
+    pub can_deposit: Vec<DepositTarget>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -234,6 +238,23 @@ pub struct GatherTarget {
     pub position: Position2D,
     pub estimated_quantity: f32,
     pub estimated_quality: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProcessTarget {
+    pub station_id: u64,
+    pub position: Position2D,
+    pub open_slots: u32,
+    pub processable_inventory_slots: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DepositTarget {
+    pub target_id: u64,
+    pub target_type: String,
+    pub position: Position2D,
+    pub accepts: Vec<String>,
+    pub depositable_inventory_slots: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
