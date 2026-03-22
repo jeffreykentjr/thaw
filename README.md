@@ -93,6 +93,8 @@ CLI flags:
 
 Requirements: Rust stable (1.94+) and cmake. The ZMQ dependency vendors libzmq from source, so no system libzmq package is needed.
 
+Run `cargo test` once after cloning to install git hooks (via cargo-husky). In git worktrees, hooks must be configured manually: `git config core.hooksPath .cargo-husky/hooks`.
+
 ## Episode configs
 
 The `episodes/` directory has several configs for different testing scenarios:
