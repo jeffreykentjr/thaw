@@ -43,6 +43,8 @@ pub struct AgentBundle {
     pub bandwidth_budget: BandwidthBudget,
     pub biosphere_exposure: BiosphereExposure,
     pub corruption_state: CorruptionState,
+    pub stationary_ticks: StationaryTicks,
+    pub previous_position: PreviousPosition,
 }
 
 #[derive(Bundle)]

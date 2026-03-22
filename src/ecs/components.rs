@@ -237,7 +237,7 @@ pub enum Action {
     Noop,
     Move { target: Position2D },
     Gather { resource_node: u64 },
-    Process { input_slot: usize, station: u64 },
+    Process { input_slot: usize, station: u64, #[serde(default)] building_material: bool },
     Deposit { target: u64, slot: usize },
     Build { structure_type: StructureType, position: Position2D },
     Repair { target: u64 },
@@ -613,6 +613,14 @@ pub struct RepelAccumulator {
     pub threshold: u32,
     pub window: u64,
 }
+
+// -- Agent stationarity tracking (for stalker targeting) --
+
+#[derive(Debug, Clone, Copy, Component, Default)]
+pub struct StationaryTicks(pub u64);
+
+#[derive(Debug, Clone, Copy, Component, Default)]
+pub struct PreviousPosition(pub Position2D);
 
 // -- Leviathan zone occupation --
 

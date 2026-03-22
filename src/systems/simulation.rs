@@ -112,6 +112,8 @@ pub fn spawn_world(mut commands: Commands, config: Res<EpisodeConfigRes>, mut ne
             },
             biosphere_exposure: BiosphereExposure::default(),
             corruption_state: CorruptionState::default(),
+            stationary_ticks: StationaryTicks::default(),
+            previous_position: PreviousPosition(spawn_pos),
         });
     }
 
@@ -354,6 +356,26 @@ pub fn apply_movement(
 
         match &action_buffer.0 {
             Action::Move { target } => {
+                // Exhausted agents with zero energy cannot start new actions,
+                // but spec says agents can always move (exhausted = half speed).
+                // However, if energy is depleted and agent is exhausted, report exhausted.
+                if energy.current <= 0.0 && exhausted.0 {
+                    vel.0 = Position2D { x: 0.0, y: 0.0 };
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "move".to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "noop".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Exhausted,
+                        detail: Some("agent is exhausted".to_string()),
+                    };
+                    continue;
+                }
+
                 let dx = target.x - pos.0.x;
                 let dy = target.y - pos.0.y;
                 let dist = (dx * dx + dy * dy).sqrt();
@@ -374,11 +396,6 @@ pub fn apply_movement(
                         detail: None,
                     };
                     continue;
-                }
-
-                // Check exhaustion
-                if exhausted.0 {
-                    // Exhausted agents move at half speed but can still move
                 }
 
                 // Compute movement cost based on current zone terrain
@@ -404,7 +421,7 @@ pub fn apply_movement(
                 pos.0.y += ny * move_dist;
 
                 // Energy drain
-                let energy_cost = params.0.base_move_cost * move_dist * terrain_cost * dt;
+                let energy_cost = params.0.base_move_cost * move_dist * terrain_cost;
                 energy.current = (energy.current - energy_cost).max(0.0);
 
                 // Update zone
@@ -440,22 +457,27 @@ pub fn apply_movement(
 
 pub fn tick_energy(
     clock: Res<SimClock>,
-    outpost_query: Query<(&Outpost, &CurrentZone, &ThermalRegulator)>,
-    mut agents: Query<(&AgentId, &CurrentZone, &mut Energy, &mut Exhausted), Without<Outpost>>,
+    outpost_query: Query<(&Outpost, &CurrentZone, &ThermalRegulator, &ContaminationLevel)>,
+    mut agents: Query<(&AgentId, &CurrentZone, &mut Energy, &mut Exhausted, &mut BiosphereExposure), Without<Outpost>>,
 ) {
     let dt = clock.dt as f32;
 
-    // Check if outpost thermal is operational
-    let (outpost_zone, thermal_ok) = outpost_query
+    // Check if outpost thermal is operational, and get contamination
+    let (outpost_zone, thermal_ok, contamination) = outpost_query
         .iter()
         .next()
-        .map(|(_, zone, thermal)| (zone.0, thermal.health > 0.0 && thermal.buffer > 0.0))
-        .unwrap_or((ZoneId(0), false));
+        .map(|(_, zone, thermal, cont)| (zone.0, thermal.health > 0.0 && thermal.buffer > 0.0, cont.0))
+        .unwrap_or((ZoneId(0), false, 0.0));
 
-    for (_agent_id, zone, mut energy, mut exhausted) in agents.iter_mut() {
+    for (_agent_id, zone, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
         // Regen energy at outpost if thermal is operational
         if zone.0 == outpost_zone && thermal_ok {
             energy.current = (energy.current + energy.regen_rate * dt).min(energy.max);
+        }
+
+        // Fix 10: Contamination causes corruption exposure for agents in the outpost zone
+        if zone.0 == outpost_zone && contamination > 0.0 {
+            exposure.level += contamination * 0.05 * dt;
         }
 
         // Update exhaustion state
@@ -464,6 +486,19 @@ pub fn tick_energy(
         } else if energy.current > energy.max * 0.2 && exhausted.0 {
             // Recover from exhaustion at 20% energy
             exhausted.0 = false;
+        }
+    }
+}
+
+// Fix 11: Check if episode should end due to outpost integrity reaching 0
+pub fn check_episode_end(
+    outpost: Query<&Integrity, With<Outpost>>,
+    mut running: ResMut<EpisodeRunning>,
+) {
+    for integrity in outpost.iter() {
+        if integrity.0 <= 0.0 {
+            println!("thaw: episode ended -- outpost integrity reached 0");
+            running.0 = false;
         }
     }
 }
@@ -563,7 +598,35 @@ pub fn apply_gather(
                     continue;
                 }
 
-                // Ongoing gather for same target. Tick it down.
+                // Ongoing gather for same target. Re-validate range each tick.
+                let mut out_of_range = false;
+                for (node_id, node_pos, _, _, _, _, _, _) in nodes.iter() {
+                    if (node_id.0 as u64) == target_node_id {
+                        let dist = distance(&agent_pos.0, &node_pos.0);
+                        if dist > gather_range {
+                            out_of_range = true;
+                        }
+                        break;
+                    }
+                }
+                if out_of_range {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("moved out of gather range".to_string()),
+                    };
+                    continue;
+                }
+
+                // Tick it down.
                 if ongoing.ticks_remaining > 1 {
                     ongoing.ticks_remaining -= 1;
                     *outcome = ActionOutcome {
@@ -926,8 +989,8 @@ pub fn apply_process(
         ongoing_opt,
     ) in agents.iter_mut()
     {
-        let (target_slot, target_station) = match &action_buffer.0 {
-            Action::Process { input_slot, station } => (*input_slot, *station),
+        let (target_slot, target_station, want_building_material) = match &action_buffer.0 {
+            Action::Process { input_slot, station, building_material } => (*input_slot, *station, *building_material),
             _ => {
                 // If agent has an ongoing process but switched actions, cancel it
                 if let Some(ongoing) = ongoing_opt {
@@ -953,7 +1016,7 @@ pub fn apply_process(
 
         // Check if we already have an ongoing process
         if let Some(mut ongoing) = ongoing_opt {
-            if let Action::Process { input_slot: ongoing_slot, station: ongoing_station } = &ongoing.action {
+            if let Action::Process { input_slot: ongoing_slot, station: ongoing_station, building_material: ongoing_bm } = &ongoing.action {
                 if *ongoing_slot != target_slot || *ongoing_station != target_station {
                     // Target changed, cancel
                     commands.entity(agent_entity).remove::<OngoingAction>();
@@ -1033,27 +1096,30 @@ pub fn apply_process(
                     }
                 };
 
-                // Convert raw to processed
-                let processed_type = match slot_item.item_type.processed_form() {
-                    Some(pt) => pt,
-                    None => {
-                        *outcome = ActionOutcome {
-                            action_submitted: ActionSummary {
-                                action_type: "process".to_string(),
-                                target: Some(target_station),
-                            },
-                            action_executed: ActionSummary {
-                                action_type: "process".to_string(),
-                                target: Some(target_station),
-                            },
-                            result: ActionResult::FailedPrecondition,
-                            detail: Some("no processing recipe for this item".to_string()),
-                        };
-                        continue;
+                // Convert raw to processed (or BuildingMaterial if requested)
+                let (processed_type, yield_factor) = if *ongoing_bm {
+                    (ItemType::BuildingMaterial, 1.0)
+                } else {
+                    match slot_item.item_type.processed_form() {
+                        Some(pt) => (pt, slot_item.item_type.processing_yield_factor()),
+                        None => {
+                            *outcome = ActionOutcome {
+                                action_submitted: ActionSummary {
+                                    action_type: "process".to_string(),
+                                    target: Some(target_station),
+                                },
+                                action_executed: ActionSummary {
+                                    action_type: "process".to_string(),
+                                    target: Some(target_station),
+                                },
+                                result: ActionResult::FailedPrecondition,
+                                detail: Some("no processing recipe for this item".to_string()),
+                            };
+                            continue;
+                        }
                     }
                 };
 
-                let yield_factor = slot_item.item_type.processing_yield_factor();
                 let yield_amount = ((slot_item.quantity as f32) * slot_item.quality * yield_factor).round() as u32;
                 let yield_amount = yield_amount.max(1); // always produce at least 1
 
@@ -1212,7 +1278,7 @@ pub fn apply_process(
 
         // All preconditions met. Start ongoing process.
         commands.entity(agent_entity).insert(OngoingAction {
-            action: Action::Process { input_slot: target_slot, station: target_station },
+            action: Action::Process { input_slot: target_slot, station: target_station, building_material: want_building_material },
             ticks_remaining: process_duration,
             target_entity: None,
         });
@@ -1322,44 +1388,42 @@ pub fn apply_deposit(
             }
         };
 
-        // Determine what the target accepts and deposit accordingly
-        let deposited = match item.item_type {
-            ItemType::HeatCell => {
-                let amount = item.quantity as f32;
-                thermal.buffer = (thermal.buffer + amount).min(thermal.buffer_max);
-                true
-            }
-            ItemType::FuelRod => {
-                let amount = item.quantity as f32;
-                power.buffer = (power.buffer + amount).min(power.buffer_max);
-                true
-            }
-            ItemType::FilterCompound => {
-                let amount = item.quantity as f32;
-                biofilter.buffer = (biofilter.buffer + amount).min(biofilter.buffer_max);
-                true
-            }
-            _ => {
-                // Check extraction depot for processed goods
-                if let Some(ref mut depot) = depot {
-                    match item.item_type {
-                        ItemType::HeatCell => { depot.heat_cells += item.quantity; true }
-                        ItemType::FuelRod => { depot.fuel_rods += item.quantity; true }
-                        ItemType::FilterCompound => { depot.filter_compound += item.quantity; true }
-                        _ => false,
-                    }
-                } else {
-                    false
+        // Route deposit based on target_id: 0 = outpost subsystem buffers, 1 = extraction depot
+        let deposited = if target_id == 0 {
+            // Deposit to outpost subsystem buffers
+            match item.item_type {
+                ItemType::HeatCell => {
+                    let amount = item.quantity as f32;
+                    thermal.buffer = (thermal.buffer + amount).min(thermal.buffer_max);
+                    true
                 }
+                ItemType::FuelRod => {
+                    let amount = item.quantity as f32;
+                    power.buffer = (power.buffer + amount).min(power.buffer_max);
+                    true
+                }
+                ItemType::FilterCompound => {
+                    let amount = item.quantity as f32;
+                    biofilter.buffer = (biofilter.buffer + amount).min(biofilter.buffer_max);
+                    true
+                }
+                _ => false,
             }
+        } else if target_id == 1 {
+            // Deposit to extraction depot
+            if let Some(ref mut depot) = depot {
+                match item.item_type {
+                    ItemType::HeatCell => { depot.heat_cells += item.quantity; true }
+                    ItemType::FuelRod => { depot.fuel_rods += item.quantity; true }
+                    ItemType::FilterCompound => { depot.filter_compound += item.quantity; true }
+                    _ => false,
+                }
+            } else {
+                false
+            }
+        } else {
+            false
         };
-
-        // Also deposit to extraction depot if present (processed goods go to both buffer and depot)
-        // Actually, re-reading the spec: outpost subsystem buffers and extraction depot are separate targets.
-        // For simplicity, HeatCell/FuelRod/FilterCompound feed subsystem buffers.
-        // The extraction depot is a separate deposit target (target_id would differ).
-        // For now, we feed the subsystem buffers. Extraction depot deposit handled by checking
-        // if the target matches the depot.
 
         if deposited {
             inventory.slots[slot_idx] = None;
@@ -1396,12 +1460,16 @@ pub fn apply_deposit(
 
 pub fn tick_base(
     clock: Res<SimClock>,
-    zones: Query<&ThawState, With<ZoneId>>,
+    zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
+    mut power_status: ResMut<PowerStatus>,
     mut outpost: Query<(
+        &CurrentZone,
         &mut ThermalRegulator,
         &mut PowerGenerator,
         &mut Biofilter,
+        &mut ProcessingStation,
         &mut Integrity,
+        &mut ContaminationLevel,
     ), With<Outpost>>,
 ) {
     let dt = clock.dt as f32;
@@ -1409,14 +1477,20 @@ pub fn tick_base(
     // Compute global thaw progress for drain scaling
     let zone_count = zones.iter().count() as f32;
     let thaw_progress = if zone_count > 0.0 {
-        zones.iter().map(|t| t.level).sum::<f32>() / zone_count
+        zones.iter().map(|(_, t, _)| t.level).sum::<f32>() / zone_count
     } else {
         0.0
     };
 
     let drain_multiplier = 1.0 + thaw_progress * 0.5;
 
-    for (mut thermal, mut power, mut biofilter, mut integrity) in outpost.iter_mut() {
+    // Build zone biosphere activity lookup
+    let zone_bio: std::collections::HashMap<u32, f32> = zones
+        .iter()
+        .map(|(id, _, bio)| (id.0, bio.level))
+        .collect();
+
+    for (outpost_zone, mut thermal, mut power, mut biofilter, mut station, mut integrity, mut contamination) in outpost.iter_mut() {
         // Drain subsystem buffers
         thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier * dt).max(0.0);
         power.buffer = (power.buffer - power.drain_rate * drain_multiplier * dt).max(0.0);
@@ -1433,18 +1507,48 @@ pub fn tick_base(
             biofilter.health = (biofilter.health - 1.0 * dt).max(0.0);
         }
 
+        // Fix 7: Set ProcessingStation.operational based on power status
+        let power_ok = power.health > 0.0 && power.buffer > 0.0;
+        station.operational = power_ok;
+
+        // Fix 8: Update PowerStatus resource
+        if power_ok {
+            power_status.operational = true;
+            power_status.comm_range_factor = 1.0;
+            power_status.perception_factor = 1.0;
+        } else {
+            power_status.operational = false;
+            power_status.comm_range_factor = 0.5;
+            power_status.perception_factor = 0.75;
+        }
+
+        // Fix 9: Update ContaminationLevel on biofilter failure
+        let biofilter_ok = biofilter.health > 0.0 && biofilter.buffer > 0.0;
+        let zone_bio_activity = zone_bio.get(&outpost_zone.0.0).copied().unwrap_or(0.0);
+        if !biofilter_ok {
+            contamination.0 += zone_bio_activity * 0.1 * dt;
+        } else {
+            // Scrub contamination when biofilter is operational
+            contamination.0 = (contamination.0 - 0.1 * dt).max(0.0);
+        }
+
         // Base integrity drain
         let mut integrity_drain = 0.01 * dt;
 
         // Accelerated drain when subsystems offline
-        if thermal.health <= 0.0 || thermal.buffer <= 0.0 {
+        let thermal_ok = thermal.health > 0.0 && thermal.buffer > 0.0;
+        if !thermal_ok {
+            integrity_drain += 0.05 * dt;
+            // Fix 12: Cold damage to integrity
+            integrity_drain += 0.02 * dt;
+        }
+        if !power_ok {
             integrity_drain += 0.05 * dt;
         }
-        if power.health <= 0.0 || power.buffer <= 0.0 {
+        if !biofilter_ok {
             integrity_drain += 0.05 * dt;
-        }
-        if biofilter.health <= 0.0 || biofilter.buffer <= 0.0 {
-            integrity_drain += 0.05 * dt;
+            // Fix 12: Contamination damage to integrity
+            integrity_drain += contamination.0 * 0.01 * dt;
         }
 
         integrity.0 = (integrity.0 - integrity_drain).max(0.0);
@@ -1497,8 +1601,9 @@ pub fn tick_fauna(
         &CurrentZone,
         &mut Energy,
         &ActionBuffer,
-        &ActionTimestamp,
+        &StationaryTicks,
         &PerceptionRange,
+        &mut BiosphereExposure,
     ), (With<AgentId>, Without<FaunaId>, Without<ZoneBounds>)>,
 ) {
     use rand::Rng;
@@ -1525,8 +1630,8 @@ pub fn tick_fauna(
     // Collect agent positions and stationary data for behavior AI
     let agent_data: Vec<(Entity, u32, Position2D, u32, u64, f32)> = agents
         .iter()
-        .map(|(e, aid, pos, zone, energy, _action, ts, _perc)| {
-            (e, aid.0, pos.0, zone.0.0, ts.0, energy.current)
+        .map(|(e, aid, pos, zone, energy, _action, stationary, _perc, _exposure)| {
+            (e, aid.0, pos.0, zone.0.0, stationary.0, energy.current)
         })
         .collect();
 
@@ -1766,12 +1871,13 @@ pub fn tick_fauna(
             }
             FaunaType::Stalker => {
                 // Find stationary agents in zone
+                // Fix 15: Use StationaryTicks (position-based) instead of ActionTimestamp
                 let stationary_agents: Vec<&(Entity, u32, Position2D, u32, u64, f32)> = agent_data
                     .iter()
-                    .filter(|(_, _, apos, azone, ts, _)| {
+                    .filter(|(_, _, apos, azone, stationary_ticks, _)| {
                         *azone == fzone.0.0
                             && distance(&fpos.0, apos) <= fstats.perception_range
-                            && clock.tick.saturating_sub(*ts) >= fauna_cfg.stalker_stationary_threshold
+                            && *stationary_ticks >= fauna_cfg.stalker_stationary_threshold
                     })
                     .collect();
 
@@ -1917,7 +2023,7 @@ pub fn tick_fauna(
             FaunaType::Grazer => {
                 if *fbehavior == FaunaBehavior::Attacking {
                     // Damage all agents in contact range
-                    for (agent_entity, _, apos, _, energy, _, _, _) in agents.iter() {
+                    for (agent_entity, _, apos, _, energy, _, _, _, _) in agents.iter() {
                         if distance(&fpos.0, &apos.0) <= FAUNA_CONTACT_RANGE {
                             // 5% of max energy
                             damage_events.push((agent_entity, energy.max * fstats.damage / 100.0));
@@ -1928,7 +2034,7 @@ pub fn tick_fauna(
             FaunaType::Stalker => {
                 if *fbehavior == FaunaBehavior::Attacking {
                     // Damage target agent in contact range
-                    for (agent_entity, _, apos, _, energy, _, _, _) in agents.iter() {
+                    for (agent_entity, _, apos, _, energy, _, _, _, _) in agents.iter() {
                         if distance(&fpos.0, &apos.0) <= FAUNA_CONTACT_RANGE {
                             damage_events.push((agent_entity, energy.max * fstats.damage / 100.0));
                         }
@@ -1938,11 +2044,12 @@ pub fn tick_fauna(
                 }
             }
             FaunaType::Leviathan => {
-                // Passive area damage to ALL agents in the zone, every tick
+                // Fix 13: Percentage-based passive area damage to ALL agents in the zone
                 let dt = clock.dt as f32;
-                for (agent_entity, _, _, azone, _energy, _, _, _) in agents.iter() {
+                for (agent_entity, _, _, azone, energy, _, _, _, _) in agents.iter() {
                     if azone.0.0 == fzone.0.0 {
-                        damage_events.push((agent_entity, fstats.damage * dt));
+                        // 10% of max energy per tick (scaled by dt)
+                        damage_events.push((agent_entity, energy.max * 0.10 * dt));
                     }
                 }
             }
@@ -1951,8 +2058,46 @@ pub fn tick_fauna(
 
     // Apply damage events
     for (agent_entity, damage) in &damage_events {
-        if let Ok((_, _, _, _, mut energy, _, _, _)) = agents.get_mut(*agent_entity) {
+        if let Ok((_, _, _, _, mut energy, _, _, _, _)) = agents.get_mut(*agent_entity) {
             energy.current = (energy.current - damage).max(0.0);
+        }
+    }
+
+    // Fix 14: Leviathan 2x corruption exposure boost
+    // Collect exposure events, then apply
+    let mut exposure_events: Vec<(Entity, f32)> = Vec::new();
+    for (
+        _fauna_entity,
+        _fauna_id,
+        _fpos,
+        _fvel,
+        fzone,
+        ftype,
+        _fbehavior,
+        _fstats,
+        _ftarget,
+        _fhome,
+        _ftimer,
+    ) in fauna.iter()
+    {
+        if *ftype != FaunaType::Leviathan {
+            continue;
+        }
+        let zone_bio_activity = zone_map
+            .get(&fzone.0.0)
+            .map(|(_, _, bio, _)| *bio)
+            .unwrap_or(0.0);
+        let dt = clock.dt as f32;
+        let extra = zone_bio_activity * config.0.corruption.base_rate * dt;
+        for &(agent_entity, _, _, agent_zone, _, _) in &agent_data {
+            if agent_zone == fzone.0.0 {
+                exposure_events.push((agent_entity, extra));
+            }
+        }
+    }
+    for (agent_entity, extra_exposure) in &exposure_events {
+        if let Ok((_, _, _, _, _, _, _, _, mut exposure)) = agents.get_mut(*agent_entity) {
+            exposure.level += extra_exposure;
         }
     }
 
@@ -2225,6 +2370,23 @@ pub fn apply_repel(
             result: ActionResult::Pending,
             detail: Some(format!("started, ticks_remaining={}", repel_duration)),
         };
+    }
+}
+
+// Fix 15: Track agent stationarity for stalker targeting
+pub fn update_stationarity(
+    mut agents: Query<(&Position, &mut StationaryTicks, &mut PreviousPosition), With<AgentId>>,
+) {
+    for (pos, mut stationary, mut prev_pos) in agents.iter_mut() {
+        let dx = pos.0.x - prev_pos.0.x;
+        let dy = pos.0.y - prev_pos.0.y;
+        let moved = (dx * dx + dy * dy).sqrt();
+        if moved < 0.1 {
+            stationary.0 += 1;
+        } else {
+            stationary.0 = 0;
+        }
+        prev_pos.0 = pos.0;
     }
 }
 

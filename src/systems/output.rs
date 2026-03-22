@@ -493,7 +493,7 @@ pub fn export_observations(
                 detail: action_outcome.detail.clone(),
             }),
             available_actions: AvailableActions {
-                can_move: !exhausted.0 || energy.current > 0.0,
+                can_move: true,
                 can_gather,
                 can_process,
                 can_deposit,

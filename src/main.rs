@@ -182,6 +182,16 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
+        simulation::check_episode_end
+            .after(simulation::tick_base),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::update_stationarity
+            .after(simulation::apply_movement),
+    );
+    app.add_systems(
+        FixedUpdate,
         simulation::tick_energy
             .after(simulation::apply_movement)
             .after(simulation::apply_gather)
@@ -226,7 +236,8 @@ fn main() {
         )
             .after(communication::deliver_messages)
             .after(simulation::tick_energy)
-            .after(simulation::tick_base),
+            .after(simulation::tick_base)
+            .after(simulation::check_episode_end),
     );
 
     // Update (runs every app loop iteration): control socket + exit check
