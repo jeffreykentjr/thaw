@@ -635,10 +635,3 @@ pub struct StationaryTicks(pub u64);
 
 #[derive(Debug, Clone, Copy, Component, Default)]
 pub struct PreviousPosition(pub Position2D);
-
-// -- Leviathan zone occupation --
-
-#[derive(Debug, Clone, Copy, Component)]
-pub struct LeviathanPresence {
-    pub zone: ZoneId,
-}

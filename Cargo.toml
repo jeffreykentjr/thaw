@@ -27,8 +27,6 @@ rand_chacha = "0.9"
 # CLI
 clap = { version = "4", features = ["derive"] }
 
-# Utilities
-ordered-float = { version = "5", features = ["serde"] }
 
 [dev-dependencies]
 tempfile = "3"

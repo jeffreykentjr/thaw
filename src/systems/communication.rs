@@ -250,6 +250,7 @@ pub fn inject_corrupt_messages(
 /// set outcome to Success immediately.
 pub fn handle_send_message(
     clock: Res<SimClock>,
+    mut counters: ResMut<LifetimeCounters>,
     mut agents: Query<
         (
             &AgentId,
@@ -272,6 +273,7 @@ pub fn handle_send_message(
             msg.tick = clock.tick;
 
             outbox.messages.push((msg, target.clone()));
+            counters.total_messages_sent += 1;
 
             let summary = ActionSummary {
                 action_type: "send_message".to_string(),

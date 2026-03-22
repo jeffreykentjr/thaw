@@ -194,6 +194,7 @@ pub fn spawn_world(
 pub fn advance_thaw(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
+    mut event_log: ResMut<EventLog>,
     mut zones: Query<(
         &ZoneId,
         &Position,
@@ -210,7 +211,7 @@ pub fn advance_thaw(
     // Effective thaw rate increases over time
     let effective_rate = thaw_cfg.thaw_rate + thaw_cfg.acceleration * elapsed;
 
-    for (_zone_id, pos, mut thaw_state, mut terrain, mut bio_activity, mut comm_interference) in
+    for (zone_id, pos, mut thaw_state, mut terrain, mut bio_activity, mut comm_interference) in
         zones.iter_mut()
     {
         // Compute thaw contribution from all centers
@@ -244,6 +245,11 @@ pub fn advance_thaw(
         };
 
         if *terrain != new_terrain {
+            event_log.events.push(SimEvent {
+                event_type: "zone_terrain_changed".to_string(),
+                zone: Some(zone_id.0),
+                detail: format!("{} -> {}", terrain.as_str(), new_terrain.as_str()),
+            });
             *terrain = new_terrain;
         }
 
@@ -333,6 +339,7 @@ pub fn decay_harvest_noise(clock: Res<SimClock>, mut zones: Query<&mut HarvestNo
 pub fn apply_movement(
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
+    mut counters: ResMut<LifetimeCounters>,
     zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>)>,
     mut agents: Query<
         (
@@ -450,6 +457,7 @@ pub fn apply_movement(
                 // Energy drain
                 let energy_cost = params.0.base_move_cost * move_dist * terrain_cost;
                 energy.current = (energy.current - energy_cost).max(0.0);
+                counters.total_energy_spent += energy_cost;
 
                 // Update zone
                 if let Some(new_zone) = find_zone_for_position(&pos.0, &zone_list) {
@@ -470,8 +478,7 @@ pub fn apply_movement(
                 };
             }
             Action::Noop => {
-                // Maintain previous velocity (drift) or zero
-                vel.0 = Position2D { x: 0.0, y: 0.0 };
+                // Spec: agent does nothing, previous velocity maintained.
             }
             _ => {
                 // Other actions handled by their respective systems
@@ -534,10 +541,13 @@ pub fn tick_energy(
 }
 
 // Fix 11: Check if episode should end due to outpost integrity reaching 0
+#[allow(clippy::too_many_arguments)]
 pub fn check_episode_end(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     tracker: Res<ThroughputTracker>,
+    counters: Res<LifetimeCounters>,
+    agent_timestamps: Query<&ActionTimestamp, With<AgentId>>,
     outpost: Query<(&Integrity, Option<&ExtractionDepot>), With<Outpost>>,
     mut running: ResMut<EpisodeRunning>,
     mut commands: Commands,
@@ -570,17 +580,48 @@ pub fn check_episode_end(
         .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
         .map(|(_, amt)| *amt)
         .sum();
-    let current_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+    let _current_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+
+    let mode_str = match &config.0.game_mode {
+        config::GameMode::Extraction(_) => "extraction",
+        config::GameMode::Endurance => "endurance",
+        config::GameMode::Scenario(_) => "scenario",
+    };
+    let throughput_stability =
+        crate::scoring::compute_throughput_stability(&tracker.throughput_history);
+    let total_msgs = counters.total_messages_sent;
+    let total_energy = counters.total_energy_spent;
+    let comm_eff = if total_msgs > 0 {
+        tracker.total_lifetime_deliveries / total_msgs as f32
+    } else {
+        0.0
+    };
+    let energy_eff = if total_energy > 0.0 {
+        tracker.total_lifetime_deliveries / total_energy
+    } else {
+        0.0
+    };
+    let staleness_mean = crate::scoring::compute_action_staleness_mean(
+        clock.tick,
+        agent_timestamps.iter().map(|ts| ts.0).collect(),
+    );
 
     let make_score = |outcome: &str,
                       extraction_completion: Option<f32>,
                       scenario_results: Option<Vec<CriterionResult>>| {
         EpisodeScore {
             outcome: outcome.to_string(),
+            mode: mode_str.to_string(),
             survival_ticks: clock.tick,
             extraction_completion,
             peak_throughput,
             mean_throughput,
+            throughput_stability,
+            total_messages_sent: total_msgs,
+            total_energy_spent: total_energy,
+            communication_efficiency: comm_eff,
+            energy_efficiency: energy_eff,
+            action_staleness_mean: staleness_mean,
             scenario_results,
         }
     };
@@ -684,13 +725,13 @@ pub fn check_episode_end(
                             for_ticks,
                         } => {
                             // Check if throughput exceeded min_rate for at least for_ticks consecutive ticks
-                            // Use the disaster tracker's consecutive_above as approximation
-                            let met = current_rate >= *min_rate;
+                            let peak_consecutive = tracker.peak_consecutive_above_min_rate;
+                            let met = peak_consecutive >= *for_ticks;
                             (
                                 met,
                                 format!(
-                                    "current_rate={:.2}, required={:.2} for {} ticks",
-                                    current_rate, min_rate, for_ticks
+                                    "peak_consecutive={}, required={} ticks at rate>={:.2}",
+                                    peak_consecutive, for_ticks, min_rate
                                 ),
                             )
                         }
@@ -1777,6 +1818,7 @@ pub fn tick_base(
     clock: Res<SimClock>,
     zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
     mut power_status: ResMut<PowerStatus>,
+    mut event_log: ResMut<EventLog>,
     mut outpost: Query<
         (
             &CurrentZone,
@@ -1816,11 +1858,37 @@ pub fn tick_base(
         mut contamination,
     ) in outpost.iter_mut()
     {
-        // Drain subsystem buffers
+        // Drain subsystem buffers; detect transitions to 0 for events
+        let thermal_was_ok = thermal.buffer > 0.0;
+        let power_was_ok = power.buffer > 0.0;
+        let biofilter_was_ok = biofilter.buffer > 0.0;
+
         thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier * dt).max(0.0);
         power.buffer = (power.buffer - power.drain_rate * drain_multiplier * dt).max(0.0);
         biofilter.buffer =
             (biofilter.buffer - biofilter.drain_rate * drain_multiplier * dt).max(0.0);
+
+        if thermal_was_ok && thermal.buffer <= 0.0 {
+            event_log.events.push(SimEvent {
+                event_type: "subsystem_failed".to_string(),
+                zone: Some(outpost_zone.0.0),
+                detail: "thermal buffer depleted".to_string(),
+            });
+        }
+        if power_was_ok && power.buffer <= 0.0 {
+            event_log.events.push(SimEvent {
+                event_type: "subsystem_failed".to_string(),
+                zone: Some(outpost_zone.0.0),
+                detail: "power buffer depleted".to_string(),
+            });
+        }
+        if biofilter_was_ok && biofilter.buffer <= 0.0 {
+            event_log.events.push(SimEvent {
+                event_type: "subsystem_failed".to_string(),
+                zone: Some(outpost_zone.0.0),
+                detail: "biofilter buffer depleted".to_string(),
+            });
+        }
 
         // If buffer hits 0, subsystem health decreases
         if thermal.buffer <= 0.0 {
@@ -1901,6 +1969,7 @@ pub fn tick_fauna(
     params: Res<GameParamsRes>,
     mut rng: ResMut<SimRng>,
     mut next_id: ResMut<NextEntityId>,
+    mut event_log: ResMut<EventLog>,
     zones: Query<
         (
             &ZoneId,
@@ -2024,6 +2093,11 @@ pub fn tick_fauna(
                         interest_timer: InterestTimer(GRAZER_INTEREST_TIMEOUT),
                     });
                 }
+                event_log.events.push(SimEvent {
+                    event_type: "fauna_spawned".to_string(),
+                    zone: Some(*zone_id),
+                    detail: format!("grazer pack of {} spawned", pack_size),
+                });
             }
         }
 
@@ -2058,6 +2132,11 @@ pub fn tick_fauna(
                         target: FaunaTarget(None),
                         home_zone: FaunaHomeZone(ZoneId(*zone_id)),
                         interest_timer: InterestTimer(0),
+                    });
+                    event_log.events.push(SimEvent {
+                        event_type: "fauna_spawned".to_string(),
+                        zone: Some(*zone_id),
+                        detail: "stalker spawned".to_string(),
                     });
                 }
             }
@@ -2094,6 +2173,11 @@ pub fn tick_fauna(
                     window: fauna_cfg.repel_window,
                 });
                 leviathan_count += 1;
+                event_log.events.push(SimEvent {
+                    event_type: "fauna_spawned".to_string(),
+                    zone: Some(*zone_id),
+                    detail: "leviathan spawned".to_string(),
+                });
             }
         }
     }
@@ -2778,7 +2862,8 @@ pub fn update_stationarity(
 pub fn tick_corruption(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
-    zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
+    zones: Query<(&ZoneId, &Terrain, &BiosphereActivity), With<ZoneBounds>>,
+    outpost: Query<(&CurrentZone, &Biofilter), With<Outpost>>,
     mut agents: Query<
         (
             &AgentId,
@@ -2792,22 +2877,34 @@ pub fn tick_corruption(
     let dt = clock.dt as f32;
     let corruption_cfg = &config.0.corruption;
 
-    // Build zone lookup: zone_id -> (thaw_level, biosphere_activity)
-    let zone_data: std::collections::HashMap<u32, (f32, f32)> = zones
+    // Build zone lookup: zone_id -> (terrain, biosphere_activity)
+    let zone_data: std::collections::HashMap<u32, (Terrain, f32)> = zones
         .iter()
-        .map(|(zid, thaw, bio)| (zid.0, (thaw.level, bio.level)))
+        .map(|(zid, terrain, bio)| (zid.0, (*terrain, bio.level)))
         .collect();
 
+    // Outpost zone and biofilter status
+    let (outpost_zone_id, biofilter_ok) = outpost
+        .iter()
+        .next()
+        .map(|(cz, bf)| (cz.0.0, bf.health > 0.0 && bf.buffer > 0.0))
+        .unwrap_or((u32::MAX, false));
+
     for (_agent_id, current_zone, mut exposure, mut corruption) in agents.iter_mut() {
-        let (thaw_level, bio_activity) = zone_data
+        let (terrain, bio_activity) = zone_data
             .get(&current_zone.0.0)
             .copied()
-            .unwrap_or((0.0, 0.0));
+            .unwrap_or((Terrain::Frozen, 0.0));
 
-        // Exposure accumulation or decay
-        if thaw_level > corruption_cfg.exposure_threshold {
+        // Exposure accumulation when in non-frozen zones with biosphere activity
+        let in_frozen = terrain == Terrain::Frozen;
+        let at_outpost_with_biofilter = current_zone.0.0 == outpost_zone_id && biofilter_ok;
+
+        if !in_frozen && !at_outpost_with_biofilter {
+            // Accumulate exposure based on biosphere activity
             exposure.level += bio_activity * corruption_cfg.base_rate * dt;
         } else {
+            // Decay when in frozen zones or at outpost with functional biofilter
             exposure.level = (exposure.level - exposure.decay_rate * dt).max(0.0);
         }
 
@@ -3376,6 +3473,9 @@ pub fn update_throughput_tracker(
         tracker.peak_throughput = rate;
     }
 
+    // Record throughput rate for coefficient of variation calculation
+    tracker.throughput_history.push(rate);
+
     for schedule in &config.0.disasters {
         if let config::DisasterTrigger::WhenThroughput { above, .. } = &schedule.trigger {
             let counter = tracker.consecutive_above.entry(schedule.id).or_insert(0);
@@ -3383,6 +3483,24 @@ pub fn update_throughput_tracker(
                 *counter += 1;
             } else {
                 *counter = 0;
+            }
+        }
+    }
+
+    // Track consecutive ticks above min_rate for MaintainThroughput scenario criterion.
+    // Use the first MaintainThroughput criterion found; if none, skip.
+    if let config::GameMode::Scenario(sc) = &config.0.game_mode {
+        for criterion in &sc.success_criteria {
+            if let config::ScenarioCriterion::MaintainThroughput { min_rate, .. } = criterion {
+                if rate >= *min_rate {
+                    tracker.consecutive_above_min_rate += 1;
+                } else {
+                    tracker.consecutive_above_min_rate = 0;
+                }
+                if tracker.consecutive_above_min_rate > tracker.peak_consecutive_above_min_rate {
+                    tracker.peak_consecutive_above_min_rate = tracker.consecutive_above_min_rate;
+                }
+                break;
             }
         }
     }
@@ -4139,4 +4257,11 @@ pub fn apply_repair(
             detail: Some(format!("started, ticks_remaining={}", repair_duration)),
         };
     }
+}
+
+/// Post-simulation constraint resolution. Runs after all parallel simulation
+/// systems. Checks invariants and applies hard failures. Currently a stub;
+/// will be filled in as constraint rules are finalized.
+pub fn resolve_constraints() {
+    // Placeholder: no invariant checks yet.
 }

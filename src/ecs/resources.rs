@@ -116,4 +116,31 @@ pub struct ThroughputTracker {
     pub peak_throughput: f32,
     /// Cumulative deliveries across the entire episode (for mean calculation).
     pub total_lifetime_deliveries: f32,
+    /// Per-tick throughput rates for coefficient of variation calculation.
+    pub throughput_history: Vec<f32>,
+    /// Consecutive ticks where throughput >= min_rate (for MaintainThroughput criterion).
+    pub consecutive_above_min_rate: u64,
+    /// Peak consecutive ticks above min_rate seen so far.
+    pub peak_consecutive_above_min_rate: u64,
+}
+
+/// Lifetime counters for scoring fields that accumulate over the episode.
+#[derive(Resource, Default)]
+pub struct LifetimeCounters {
+    pub total_messages_sent: u64,
+    pub total_energy_spent: f32,
+}
+
+/// Generic event log for non-disaster events (fauna spawns, subsystem failures,
+/// terrain changes). Systems push events here; export_observations drains them.
+#[derive(Debug, Clone)]
+pub struct SimEvent {
+    pub event_type: String,
+    pub zone: Option<u32>,
+    pub detail: String,
+}
+
+#[derive(Resource, Default)]
+pub struct EventLog {
+    pub events: Vec<SimEvent>,
 }
