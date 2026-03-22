@@ -178,10 +178,15 @@ fn validate_action_at_input(action: &Action) -> (ActionResult, ActionSummary, Op
             ActionSummary { action_type: "send_message".to_string(), target: None },
             None,
         ),
-        _ => (
-            ActionResult::Invalid,
-            ActionSummary { action_type: "noop".to_string(), target: None },
-            Some("action not yet implemented".to_string()),
+        Action::Build { .. } => (
+            ActionResult::Pending,
+            ActionSummary { action_type: "build".to_string(), target: None },
+            None,
+        ),
+        Action::Repair { target } => (
+            ActionResult::Pending,
+            ActionSummary { action_type: "repair".to_string(), target: Some(*target) },
+            None,
         ),
     }
 }

@@ -960,22 +960,34 @@ pub fn apply_process(
         &mut ActionOutcome,
         &mut Inventory,
         Option<&mut OngoingAction>,
-    ), (With<AgentId>, Without<Outpost>)>,
+    ), (With<AgentId>, Without<Outpost>, Without<StructureId>)>,
     outpost: Query<(
         Entity,
         &Position,
         &ProcessingStation,
-    ), (With<Outpost>, Without<AgentId>)>,
+    ), (With<Outpost>, Without<AgentId>, Without<StructureId>)>,
+    field_stations: Query<(
+        &StructureId,
+        &Position,
+        &Structure,
+        &ProcessingStation,
+    ), (With<StructureId>, Without<Outpost>, Without<AgentId>)>,
 ) {
     let interact_range = params.0.interact_range;
     let process_duration = params.0.process_duration;
     let base_process_cost = params.0.base_process_cost;
 
-    // Get outpost info (use entity index as station id for now)
+    // Get outpost info (use entity index as station id for now; station_id=0 is outpost)
     let outpost_info: Option<(Entity, Position2D, u32, u32, bool)> = outpost
         .iter()
         .next()
         .map(|(e, pos, ps)| (e, pos.0, ps.slots, ps.occupied, ps.operational));
+
+    // Collect field station info: (station_id, position, total_slots, occupied, operational)
+    let field_station_info: Vec<(u64, Position2D, u32, u32, bool)> = field_stations.iter()
+        .filter(|(_, _, s, _)| s.structure_type == StructureType::FieldStation)
+        .map(|(sid, pos, s, ps)| (sid.0 as u64, pos.0, ps.slots, ps.occupied, ps.operational && s.operational))
+        .collect();
 
     for (
         agent_entity,
@@ -1167,8 +1179,16 @@ pub fn apply_process(
             continue;
         }
 
-        // Find the station
-        let (_outpost_entity, outpost_pos, total_slots, occupied, operational) = match outpost_info {
+        // Find the station: station_id 0 = outpost, others = field stations
+        let station_info: Option<(Position2D, u32, u32, bool)> = if target_station == 0 {
+            outpost_info.map(|(_, pos, total, occ, op)| (pos, total, occ, op))
+        } else {
+            field_station_info.iter()
+                .find(|(sid, _, _, _, _)| *sid == target_station)
+                .map(|(_, pos, total, occ, op)| (*pos, *total, *occ, *op))
+        };
+
+        let (station_pos, total_slots, occupied, operational) = match station_info {
             Some(info) => info,
             None => {
                 *outcome = ActionOutcome {
@@ -1188,7 +1208,7 @@ pub fn apply_process(
         };
 
         // Range check
-        let dist = distance(&agent_pos.0, &outpost_pos);
+        let dist = distance(&agent_pos.0, &station_pos);
         if dist > interact_range {
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
@@ -1605,6 +1625,12 @@ pub fn tick_fauna(
         &PerceptionRange,
         &mut BiosphereExposure,
     ), (With<AgentId>, Without<FaunaId>, Without<ZoneBounds>)>,
+    mut structures: Query<(
+        &StructureId,
+        &Position,
+        &CurrentZone,
+        &mut Structure,
+    ), (With<StructureId>, Without<AgentId>, Without<FaunaId>, Without<ZoneBounds>)>,
 ) {
     use rand::Rng;
 
@@ -2060,6 +2086,40 @@ pub fn tick_fauna(
     for (agent_entity, damage) in &damage_events {
         if let Ok((_, _, _, _, mut energy, _, _, _, _)) = agents.get_mut(*agent_entity) {
             energy.current = (energy.current - damage).max(0.0);
+        }
+    }
+
+    // Structure damage from fauna contact
+    // Grazers: 1.0 damage, Stalkers: 5.0 damage when in contact range
+    for (
+        _fauna_entity,
+        _fauna_id,
+        fpos,
+        _fvel,
+        _fzone,
+        ftype,
+        _fbehavior,
+        _fstats,
+        _ftarget,
+        _fhome,
+        _ftimer,
+    ) in fauna.iter()
+    {
+        let struct_damage = match *ftype {
+            FaunaType::Grazer => 1.0,
+            FaunaType::Stalker => 5.0,
+            FaunaType::Leviathan => 0.0, // Leviathans don't damage structures directly
+        };
+        if struct_damage <= 0.0 {
+            continue;
+        }
+        for (_, spos, _, mut structure) in structures.iter_mut() {
+            if distance(&fpos.0, &spos.0) <= FAUNA_CONTACT_RANGE {
+                structure.health = (structure.health - struct_damage * clock.dt as f32).max(0.0);
+                if structure.health <= 0.0 {
+                    structure.operational = false;
+                }
+            }
         }
     }
 
@@ -2561,4 +2621,1029 @@ pub fn find_zone_for_position(
             da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
         })
         .map(|(id, _, _)| *id)
+}
+
+// -- Disaster system (Phase 10) --
+
+pub fn tick_disasters(
+    mut commands: Commands,
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    mut rng: ResMut<SimRng>,
+    mut next_id: ResMut<NextEntityId>,
+    mut tracker: ResMut<DisasterTracker>,
+    mut events: ResMut<DisasterEvents>,
+    throughput: Res<ThroughputTracker>,
+    mut zones: Query<(&ZoneId, &Position, &ZoneBounds, &ThawState, &mut BiosphereActivity, &mut Terrain), With<ZoneBounds>>,
+    outpost: Query<&Integrity, With<Outpost>>,
+    mut resource_nodes: Query<(
+        &ResourceNodeId,
+        &CurrentZone,
+        &ResourceNodeType,
+        &mut ResourceQuantity,
+        &mut Accessible,
+    ), With<ResourceNodeId>>,
+    mut routes: Query<(&RouteId, &RouteEndpoints, &mut Traversable), With<RouteId>>,
+) {
+    use rand::Rng;
+
+    events.events_this_tick.clear();
+
+    let base_integrity = outpost.iter().next().map(|i| i.0).unwrap_or(100.0);
+
+    // Build zone thaw lookup
+    let zone_thaw: std::collections::HashMap<u32, f32> = zones
+        .iter()
+        .map(|(id, _, _, thaw, _, _)| (id.0, thaw.level))
+        .collect();
+
+    // Evaluate each disaster schedule
+    for schedule in &config.0.disasters {
+        // Skip if already fired (one-shot disasters)
+        let is_repeatable = matches!(schedule.trigger, config::DisasterTrigger::Random { .. });
+        if !is_repeatable && tracker.fired.contains_key(&schedule.id) {
+            continue;
+        }
+
+        let should_fire = match &schedule.trigger {
+            config::DisasterTrigger::AtTick { tick } => clock.tick == *tick,
+            config::DisasterTrigger::AtThawLevel { zone, level } => {
+                let zone_level = zone_thaw.get(zone).copied().unwrap_or(0.0);
+                let prev_check = !tracker.fired.contains_key(&schedule.id);
+                prev_check && zone_level >= *level
+            }
+            config::DisasterTrigger::Random { probability_per_tick } => {
+                rng.0.random::<f32>() < *probability_per_tick
+            }
+            config::DisasterTrigger::WhenBaseHealth { below } => {
+                !tracker.fired.contains_key(&schedule.id) && base_integrity < *below
+            }
+            config::DisasterTrigger::AfterDisaster { disaster_id, delay } => {
+                if let Some(fired_tick) = tracker.fired.get(disaster_id) {
+                    clock.tick == fired_tick + delay
+                } else {
+                    false
+                }
+            }
+            config::DisasterTrigger::WhenThroughput { above, for_ticks } => {
+                let consec = throughput.consecutive_above.get(&schedule.id).copied().unwrap_or(0);
+                // Check if current throughput exceeds threshold
+                let window = 60u64; // 1 second window at 60Hz
+                let recent_sum: f32 = throughput.recent_deliveries.iter()
+                    .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
+                    .map(|(_, amt)| *amt)
+                    .sum();
+                let rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+                !tracker.fired.contains_key(&schedule.id) && rate > *above && consec >= *for_ticks
+            }
+        };
+
+        if !should_fire {
+            continue;
+        }
+
+        tracker.fired.insert(schedule.id, clock.tick);
+
+        // Apply effect
+        match &schedule.effect {
+            config::DisasterEffect::Plague { resource_type, zones: affected_zones, convert_to_xenoflora } => {
+                let target_type = match resource_type.as_str() {
+                    "geothermal_ore" => ResourceType::GeothermalOre,
+                    "cryo_crystal" => ResourceType::CryoCrystal,
+                    "xenoflora_sample" => ResourceType::XenofloraSample,
+                    _ => continue,
+                };
+
+                for (_node_id, node_zone, node_type, mut quantity, mut accessible) in resource_nodes.iter_mut() {
+                    if !affected_zones.contains(&node_zone.0.0) {
+                        continue;
+                    }
+                    if node_type.0 == target_type {
+                        // Blight: set quantity to 0, make inaccessible
+                        quantity.current = 0.0;
+                        quantity.regen_rate = 0.0;
+                        accessible.0 = false;
+                    }
+                }
+
+                if *convert_to_xenoflora {
+                    // Spawn xenoflora nodes in affected zones
+                    for zone_id in affected_zones {
+                        let zone_pos = zones.iter()
+                            .find(|(zid, _, _, _, _, _)| zid.0 == *zone_id)
+                            .map(|(_, pos, _, _, _, _)| pos.0);
+                        if let Some(zpos) = zone_pos {
+                            let nid = next_id.next();
+                            commands.spawn(crate::ecs::bundles::ResourceNodeBundle {
+                                node_id: ResourceNodeId(nid),
+                                position: Position(zpos),
+                                current_zone: CurrentZone(ZoneId(*zone_id)),
+                                resource_type: ResourceNodeType(ResourceType::XenofloraSample),
+                                quantity: ResourceQuantity {
+                                    current: 20.0,
+                                    max: 20.0,
+                                    regen_rate: 0.1,
+                                },
+                                quality: ResourceQuality(0.5),
+                                accessible: Accessible(true),
+                                requires_thaw: RequiresThawLevel(0.0),
+                                degrade_at: DegradeAtThawLevel(None),
+                                harvest_noise: NodeHarvestNoise(2.0),
+                            });
+                        }
+                    }
+                }
+
+                events.events_this_tick.push((
+                    schedule.id,
+                    format!("plague:{}", resource_type),
+                    affected_zones.clone(),
+                ));
+                println!("thaw: disaster {} fired: plague on {} in zones {:?}", schedule.id, resource_type, affected_zones);
+            }
+
+            config::DisasterEffect::Flood { zones: affected_zones, routes: affected_routes, temporary, duration_ticks } => {
+                // Set zones to flooded terrain
+                for (zid, _, _, _, _, mut terrain) in zones.iter_mut() {
+                    if affected_zones.contains(&zid.0) {
+                        *terrain = Terrain::Flooded;
+                    }
+                }
+
+                // Block affected routes
+                for (rid, _endpoints, mut trav) in routes.iter_mut() {
+                    if affected_routes.contains(&rid.0) {
+                        trav.0 = false;
+                    }
+                }
+
+                if *temporary {
+                    let end_tick = clock.tick + duration_ticks.unwrap_or(600);
+                    tracker.active_temporary.push(TemporaryDisaster {
+                        effect_type: "flood".to_string(),
+                        zones: affected_zones.clone(),
+                        routes: affected_routes.clone(),
+                        end_tick,
+                        biosphere_boost: 0.0,
+                    });
+                }
+
+                events.events_this_tick.push((
+                    schedule.id,
+                    "flood".to_string(),
+                    affected_zones.clone(),
+                ));
+                println!("thaw: disaster {} fired: flood in zones {:?}", schedule.id, affected_zones);
+            }
+
+            config::DisasterEffect::PredatorSurge { zones: affected_zones, duration_ticks } => {
+                // Spawn extra fauna in affected zones
+                for zone_id in affected_zones {
+                    let zone_info = zones.iter()
+                        .find(|(zid, _, _, _, _, _)| zid.0 == *zone_id);
+                    if let Some((_, zpos, zbounds, _, _, _)) = zone_info {
+                        let pack_size = rng.0.random_range(3u32..=6);
+                        for _ in 0..pack_size {
+                            let fid = next_id.next();
+                            let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
+                            let dist: f32 = rng.0.random_range(0.0..zbounds.radius * 0.8);
+                            let spawn_pos = Position2D {
+                                x: zpos.0.x + angle.cos() * dist,
+                                y: zpos.0.y + angle.sin() * dist,
+                            };
+                            commands.spawn(crate::ecs::bundles::FaunaBundle {
+                                fauna_id: FaunaId(fid),
+                                position: Position(spawn_pos),
+                                velocity: Velocity(Position2D::default()),
+                                current_zone: CurrentZone(ZoneId(*zone_id)),
+                                fauna_type: FaunaType::Grazer,
+                                behavior: FaunaBehavior::Alert,
+                                stats: FaunaStats {
+                                    speed_multiplier: 0.7,
+                                    damage: 8.0,
+                                    perception_range: 60.0,
+                                },
+                                target: FaunaTarget(None),
+                                home_zone: FaunaHomeZone(ZoneId(*zone_id)),
+                                interest_timer: InterestTimer(*duration_ticks),
+                            });
+                        }
+                    }
+                }
+
+                events.events_this_tick.push((
+                    schedule.id,
+                    "predator_surge".to_string(),
+                    affected_zones.clone(),
+                ));
+                println!("thaw: disaster {} fired: predator surge in zones {:?}", schedule.id, affected_zones);
+            }
+
+            config::DisasterEffect::ResourceBoom { zones: affected_zones, resource_type, quantity, quality } => {
+                let rt = match resource_type.as_str() {
+                    "geothermal_ore" => ResourceType::GeothermalOre,
+                    "cryo_crystal" => ResourceType::CryoCrystal,
+                    "xenoflora_sample" => ResourceType::XenofloraSample,
+                    _ => continue,
+                };
+
+                for zone_id in affected_zones {
+                    let zone_pos = zones.iter()
+                        .find(|(zid, _, _, _, _, _)| zid.0 == *zone_id)
+                        .map(|(_, pos, _, _, _, _)| pos.0);
+                    if let Some(zpos) = zone_pos {
+                        let nid = next_id.next();
+                        commands.spawn(crate::ecs::bundles::ResourceNodeBundle {
+                            node_id: ResourceNodeId(nid),
+                            position: Position(zpos),
+                            current_zone: CurrentZone(ZoneId(*zone_id)),
+                            resource_type: ResourceNodeType(rt),
+                            quantity: ResourceQuantity {
+                                current: *quantity,
+                                max: *quantity,
+                                regen_rate: 0.0,
+                            },
+                            quality: ResourceQuality(*quality),
+                            accessible: Accessible(true),
+                            requires_thaw: RequiresThawLevel(0.0),
+                            degrade_at: DegradeAtThawLevel(None),
+                            harvest_noise: NodeHarvestNoise(2.0),
+                        });
+                    }
+                }
+
+                events.events_this_tick.push((
+                    schedule.id,
+                    format!("resource_boom:{}", resource_type),
+                    affected_zones.clone(),
+                ));
+                println!("thaw: disaster {} fired: resource boom in zones {:?}", schedule.id, affected_zones);
+            }
+
+            config::DisasterEffect::BiosphereSurge { zones: affected_zones, activity_boost, permanent, duration_ticks } => {
+                // Boost biosphere activity in affected zones
+                for (zid, _, _, _, mut bio, _) in zones.iter_mut() {
+                    if affected_zones.contains(&zid.0) {
+                        bio.level = (bio.level + activity_boost).min(1.0);
+                    }
+                }
+
+                if !permanent {
+                    let end_tick = clock.tick + duration_ticks.unwrap_or(600);
+                    tracker.active_temporary.push(TemporaryDisaster {
+                        effect_type: "biosphere_surge".to_string(),
+                        zones: affected_zones.clone(),
+                        routes: vec![],
+                        end_tick,
+                        biosphere_boost: *activity_boost,
+                    });
+                }
+
+                events.events_this_tick.push((
+                    schedule.id,
+                    "biosphere_surge".to_string(),
+                    affected_zones.clone(),
+                ));
+                println!("thaw: disaster {} fired: biosphere surge in zones {:?}", schedule.id, affected_zones);
+            }
+        }
+    }
+}
+
+/// Track deposits to outpost for WhenThroughput triggers.
+pub fn update_throughput_tracker(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    mut tracker: ResMut<ThroughputTracker>,
+    agents: Query<(&ActionBuffer, &ActionOutcome), With<AgentId>>,
+) {
+    // Record deposits that just succeeded
+    for (action_buf, outcome) in agents.iter() {
+        if let Action::Deposit { target: 0, .. } = &action_buf.0 {
+            if matches!(outcome.result, ActionResult::Success) {
+                tracker.recent_deliveries.push_back((clock.tick, 1.0));
+            }
+        }
+    }
+
+    // Prune old entries (keep last 120 ticks worth)
+    let cutoff = clock.tick.saturating_sub(120);
+    while let Some(&(tick, _)) = tracker.recent_deliveries.front() {
+        if tick < cutoff {
+            tracker.recent_deliveries.pop_front();
+        } else {
+            break;
+        }
+    }
+
+    // Update consecutive_above counters for WhenThroughput disasters
+    let window = 60u64;
+    let recent_sum: f32 = tracker.recent_deliveries.iter()
+        .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
+        .map(|(_, amt)| *amt)
+        .sum();
+    let rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+
+    for schedule in &config.0.disasters {
+        if let config::DisasterTrigger::WhenThroughput { above, .. } = &schedule.trigger {
+            let counter = tracker.consecutive_above.entry(schedule.id).or_insert(0);
+            if rate > *above {
+                *counter += 1;
+            } else {
+                *counter = 0;
+            }
+        }
+    }
+}
+
+/// Revert temporary disaster effects when they expire.
+pub fn revert_temporary_disasters(
+    clock: Res<SimClock>,
+    mut tracker: ResMut<DisasterTracker>,
+    mut zone_terrain: Query<(&ZoneId, &ThawState, &mut Terrain, &mut BiosphereActivity), With<ZoneBounds>>,
+    mut routes: Query<(&RouteId, &mut Traversable), With<RouteId>>,
+) {
+    let mut expired_indices: Vec<usize> = Vec::new();
+
+    for (i, temp) in tracker.active_temporary.iter().enumerate() {
+        if clock.tick >= temp.end_tick {
+            expired_indices.push(i);
+        }
+    }
+
+    // Process in reverse order so indices stay valid
+    for &i in expired_indices.iter().rev() {
+        let temp = tracker.active_temporary.remove(i);
+
+        match temp.effect_type.as_str() {
+            "flood" => {
+                // Restore terrain from flooded based on thaw level
+                for (zid, thaw, mut terrain, _) in zone_terrain.iter_mut() {
+                    if temp.zones.contains(&zid.0) && *terrain == Terrain::Flooded {
+                        *terrain = if thaw.level >= 0.7 {
+                            Terrain::Thawed
+                        } else if thaw.level >= 0.3 {
+                            Terrain::Thawing
+                        } else {
+                            Terrain::Frozen
+                        };
+                    }
+                }
+                // Restore routes
+                for (rid, mut trav) in routes.iter_mut() {
+                    if temp.routes.contains(&rid.0) {
+                        trav.0 = true;
+                    }
+                }
+                println!("thaw: temporary flood expired for zones {:?}", temp.zones);
+            }
+            "biosphere_surge" => {
+                // Revert biosphere boost
+                for (zid, _, _, mut bio) in zone_terrain.iter_mut() {
+                    if temp.zones.contains(&zid.0) {
+                        bio.level = (bio.level - temp.biosphere_boost).max(0.0);
+                    }
+                }
+                println!("thaw: temporary biosphere surge expired for zones {:?}", temp.zones);
+            }
+            _ => {}
+        }
+    }
+}
+
+// -- Build system (Phase 11) --
+
+/// Material costs for structures.
+const FIELD_STATION_MATERIAL_COST: u32 = 3;
+const COMM_RELAY_MATERIAL_COST: u32 = 1;
+/// Max health values.
+const FIELD_STATION_MAX_HEALTH: f32 = 50.0;
+const COMM_RELAY_MAX_HEALTH: f32 = 25.0;
+/// Minimum spacing between structures.
+const STRUCTURE_MIN_SPACING: f32 = 20.0;
+
+pub fn apply_build(
+    mut commands: Commands,
+    params: Res<GameParamsRes>,
+    mut next_id: ResMut<NextEntityId>,
+    zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>, Without<StructureId>)>,
+    structures: Query<(&StructureId, &Position), (With<StructureId>, Without<AgentId>, Without<ZoneBounds>)>,
+    mut agents: Query<(
+        Entity,
+        &AgentId,
+        &Position,
+        &mut Energy,
+        &Exhausted,
+        &ActionBuffer,
+        &mut ActionOutcome,
+        &mut Inventory,
+        Option<&mut OngoingAction>,
+    ), (With<AgentId>, Without<StructureId>, Without<ZoneBounds>)>,
+) {
+    let build_range = params.0.build_range;
+    let build_cost_energy = params.0.base_build_cost;
+
+    // Collect structure positions for spacing checks
+    let existing_structures: Vec<Position2D> = structures.iter()
+        .map(|(_, pos)| pos.0)
+        .collect();
+
+    // Build zone lookup for position->zone mapping
+    let zone_list: Vec<(ZoneId, Position2D, f32, Terrain)> = zones.iter()
+        .map(|(id, pos, bounds, terrain)| (*id, pos.0, bounds.radius, *terrain))
+        .collect();
+
+    for (
+        agent_entity,
+        _agent_id,
+        agent_pos,
+        mut energy,
+        exhausted,
+        action_buffer,
+        mut outcome,
+        mut inventory,
+        ongoing_opt,
+    ) in agents.iter_mut()
+    {
+        let (structure_type, build_pos) = match &action_buffer.0 {
+            Action::Build { structure_type, position } => (*structure_type, *position),
+            _ => {
+                // If agent has an ongoing build but switched actions, cancel it
+                if let Some(ongoing) = ongoing_opt {
+                    if matches!(ongoing.action, Action::Build { .. }) {
+                        commands.entity(agent_entity).remove::<OngoingAction>();
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: action_buffer.0.action_type_str().to_string(),
+                                target: None,
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "build".to_string(),
+                                target: None,
+                            },
+                            result: ActionResult::Interrupted,
+                            detail: Some("action changed".to_string()),
+                        };
+                    }
+                }
+                continue;
+            }
+        };
+
+        // Check ongoing build
+        if let Some(mut ongoing) = ongoing_opt {
+            if let Action::Build { structure_type: ongoing_type, position: ongoing_pos } = &ongoing.action {
+                if *ongoing_type != structure_type || ongoing_pos.x != build_pos.x || ongoing_pos.y != build_pos.y {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "build".to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "build".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("build target changed".to_string()),
+                    };
+                    continue;
+                }
+
+                // Re-validate range each tick
+                let dist = distance(&agent_pos.0, &build_pos);
+                if dist > build_range * 2.0 {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "build".to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "build".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("moved too far from build site".to_string()),
+                    };
+                    continue;
+                }
+
+                // Tick down
+                if ongoing.ticks_remaining > 1 {
+                    ongoing.ticks_remaining -= 1;
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "build".to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "build".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::Pending,
+                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    };
+                    continue;
+                }
+
+                // Completion: spawn the structure
+                commands.entity(agent_entity).remove::<OngoingAction>();
+
+                let build_zone = zone_list.iter()
+                    .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
+                    .min_by(|(_, ca, _, _), (_, cb, _, _)| {
+                        let da = distance(&build_pos, ca);
+                        let db = distance(&build_pos, cb);
+                        da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                    })
+                    .map(|(id, _, _, _)| *id)
+                    .unwrap_or(ZoneId(0));
+
+                let sid = next_id.next();
+                match structure_type {
+                    StructureType::FieldStation => {
+                        commands.spawn(crate::ecs::bundles::FieldStationBundle {
+                            structure_id: StructureId(sid),
+                            position: Position(build_pos),
+                            current_zone: CurrentZone(build_zone),
+                            structure: Structure {
+                                structure_type: StructureType::FieldStation,
+                                health: FIELD_STATION_MAX_HEALTH,
+                                max_health: FIELD_STATION_MAX_HEALTH,
+                                operational: true,
+                            },
+                            processing_station: ProcessingStation {
+                                slots: 1,
+                                occupied: 0,
+                                operational: true,
+                            },
+                            field_station_slots: FieldStationSlots {
+                                total: 1,
+                                occupied: 0,
+                            },
+                        });
+                    }
+                    StructureType::CommRelay => {
+                        commands.spawn(crate::ecs::bundles::StructureBundle {
+                            structure_id: StructureId(sid),
+                            position: Position(build_pos),
+                            current_zone: CurrentZone(build_zone),
+                            structure: Structure {
+                                structure_type: StructureType::CommRelay,
+                                health: COMM_RELAY_MAX_HEALTH,
+                                max_health: COMM_RELAY_MAX_HEALTH,
+                                operational: true,
+                            },
+                        });
+                    }
+                }
+
+                // Energy cost
+                energy.current = (energy.current - build_cost_energy).max(0.0);
+
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "build".to_string(),
+                        target: None,
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "build".to_string(),
+                        target: Some(sid as u64),
+                    },
+                    result: ActionResult::Success,
+                    detail: Some(format!("built {:?} (id={})", structure_type, sid)),
+                };
+                continue;
+            }
+        }
+
+        // No ongoing build; start new. Validate preconditions.
+        if exhausted.0 {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::Exhausted,
+                detail: Some("agent is exhausted".to_string()),
+            };
+            continue;
+        }
+
+        // Range check
+        let dist = distance(&agent_pos.0, &build_pos);
+        if dist > build_range {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some(format!("out of build range: {:.1} > {:.1}", dist, build_range)),
+            };
+            continue;
+        }
+
+        // Terrain check: cannot build on flooded or frozen terrain
+        let build_terrain = zone_list.iter()
+            .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
+            .min_by(|(_, ca, _, _), (_, cb, _, _)| {
+                let da = distance(&build_pos, ca);
+                let db = distance(&build_pos, cb);
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(_, _, _, terrain)| *terrain);
+
+        match build_terrain {
+            Some(Terrain::Flooded) | Some(Terrain::Frozen) | None => {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "build".to_string(),
+                        target: None,
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("cannot build on frozen/flooded terrain".to_string()),
+                };
+                continue;
+            }
+            _ => {}
+        }
+
+        // Spacing check
+        let too_close = existing_structures.iter().any(|sp| distance(&build_pos, sp) < STRUCTURE_MIN_SPACING);
+        if too_close {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some(format!("too close to existing structure (min {})", STRUCTURE_MIN_SPACING)),
+            };
+            continue;
+        }
+
+        // Material check
+        let material_cost = match structure_type {
+            StructureType::FieldStation => FIELD_STATION_MATERIAL_COST,
+            StructureType::CommRelay => COMM_RELAY_MATERIAL_COST,
+        };
+
+        let mut total_materials: u32 = 0;
+        for slot in &inventory.slots {
+            if let Some(item) = slot {
+                if item.item_type == ItemType::BuildingMaterial {
+                    total_materials += item.quantity;
+                }
+            }
+        }
+
+        if total_materials < material_cost {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some(format!("need {} BuildingMaterial, have {}", material_cost, total_materials)),
+            };
+            continue;
+        }
+
+        // Consume materials from inventory
+        let mut remaining_cost = material_cost;
+        for slot in inventory.slots.iter_mut() {
+            if remaining_cost == 0 {
+                break;
+            }
+            if let Some(item) = slot {
+                if item.item_type == ItemType::BuildingMaterial {
+                    if item.quantity <= remaining_cost {
+                        remaining_cost -= item.quantity;
+                        *slot = None;
+                    } else {
+                        item.quantity -= remaining_cost;
+                        remaining_cost = 0;
+                    }
+                }
+            }
+        }
+
+        // Determine build duration
+        let build_duration = match structure_type {
+            StructureType::FieldStation => params.0.build_duration_field_station,
+            StructureType::CommRelay => params.0.build_duration_comm_relay,
+        };
+
+        // Start ongoing build
+        commands.entity(agent_entity).insert(OngoingAction {
+            action: Action::Build { structure_type, position: build_pos },
+            ticks_remaining: build_duration,
+            target_entity: None,
+        });
+
+        *outcome = ActionOutcome {
+            action_submitted: ActionSummary {
+                action_type: "build".to_string(),
+                target: None,
+            },
+            action_executed: ActionSummary {
+                action_type: "build".to_string(),
+                target: None,
+            },
+            result: ActionResult::Pending,
+            detail: Some(format!("started {:?}, ticks_remaining={}", structure_type, build_duration)),
+        };
+    }
+}
+
+// -- Repair system (Phase 11) --
+
+pub fn apply_repair(
+    mut commands: Commands,
+    params: Res<GameParamsRes>,
+    mut agents: Query<(
+        Entity,
+        &AgentId,
+        &Position,
+        &mut Energy,
+        &Exhausted,
+        &ActionBuffer,
+        &mut ActionOutcome,
+        &mut Inventory,
+        Option<&mut OngoingAction>,
+    ), (With<AgentId>, Without<StructureId>)>,
+    mut structures: Query<(
+        &StructureId,
+        &Position,
+        &mut Structure,
+    ), (With<StructureId>, Without<AgentId>)>,
+) {
+    let interact_range = params.0.interact_range;
+    let repair_duration = params.0.repair_duration;
+    let base_repair_cost = params.0.base_repair_cost;
+
+    // Collect structure data for lookup
+    let structure_data: Vec<(u32, Position2D, f32, f32)> = structures.iter()
+        .map(|(sid, pos, s)| (sid.0, pos.0, s.health, s.max_health))
+        .collect();
+
+    for (
+        agent_entity,
+        _agent_id,
+        agent_pos,
+        mut energy,
+        exhausted,
+        action_buffer,
+        mut outcome,
+        mut inventory,
+        ongoing_opt,
+    ) in agents.iter_mut()
+    {
+        let target_id = match &action_buffer.0 {
+            Action::Repair { target } => *target,
+            _ => {
+                if let Some(ongoing) = ongoing_opt {
+                    if matches!(ongoing.action, Action::Repair { .. }) {
+                        commands.entity(agent_entity).remove::<OngoingAction>();
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: action_buffer.0.action_type_str().to_string(),
+                                target: None,
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "repair".to_string(),
+                                target: None,
+                            },
+                            result: ActionResult::Interrupted,
+                            detail: Some("action changed".to_string()),
+                        };
+                    }
+                }
+                continue;
+            }
+        };
+
+        // Check ongoing repair
+        if let Some(mut ongoing) = ongoing_opt {
+            if let Action::Repair { target: ongoing_target } = &ongoing.action {
+                if *ongoing_target != target_id {
+                    commands.entity(agent_entity).remove::<OngoingAction>();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "repair".to_string(),
+                            target: Some(target_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "repair".to_string(),
+                            target: Some(*ongoing_target),
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("repair target changed".to_string()),
+                    };
+                    continue;
+                }
+
+                // Tick down
+                if ongoing.ticks_remaining > 1 {
+                    ongoing.ticks_remaining -= 1;
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "repair".to_string(),
+                            target: Some(target_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "repair".to_string(),
+                            target: Some(target_id),
+                        },
+                        result: ActionResult::Pending,
+                        detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    };
+                    continue;
+                }
+
+                // Completion
+                commands.entity(agent_entity).remove::<OngoingAction>();
+
+                // Apply repair: restore 25% of max health
+                let mut repaired = false;
+                for (sid, _, mut structure) in structures.iter_mut() {
+                    if sid.0 as u64 == target_id {
+                        let heal_amount = structure.max_health * 0.25;
+                        structure.health = (structure.health + heal_amount).min(structure.max_health);
+                        if structure.health > 0.0 {
+                            structure.operational = true;
+                        }
+                        repaired = true;
+                        break;
+                    }
+                }
+
+                // Energy cost
+                energy.current = (energy.current - base_repair_cost).max(0.0);
+
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "repair".to_string(),
+                        target: Some(target_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "repair".to_string(),
+                        target: Some(target_id),
+                    },
+                    result: if repaired { ActionResult::Success } else { ActionResult::FailedPrecondition },
+                    detail: if repaired { Some("repaired 25% health".to_string()) } else { Some("structure not found".to_string()) },
+                };
+                continue;
+            }
+        }
+
+        // Start new repair. Validate preconditions.
+        if exhausted.0 {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::Exhausted,
+                detail: Some("agent is exhausted".to_string()),
+            };
+            continue;
+        }
+
+        // Find target structure
+        let target_info = structure_data.iter().find(|(sid, _, _, _)| *sid as u64 == target_id);
+        let (_, struct_pos, struct_health, struct_max) = match target_info {
+            Some(info) => info,
+            None => {
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "repair".to_string(),
+                        target: Some(target_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("structure not found".to_string()),
+                };
+                continue;
+            }
+        };
+
+        // Range check
+        let dist = distance(&agent_pos.0, struct_pos);
+        if dist > interact_range {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some(format!("out of range: {:.1} > {:.1}", dist, interact_range)),
+            };
+            continue;
+        }
+
+        // Already at full health?
+        if *struct_health >= *struct_max {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("structure already at full health".to_string()),
+            };
+            continue;
+        }
+
+        // Material check: 1 BuildingMaterial per repair
+        let has_material = inventory.slots.iter().any(|s| {
+            s.as_ref().map_or(false, |item| item.item_type == ItemType::BuildingMaterial && item.quantity > 0)
+        });
+        if !has_material {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("need 1 BuildingMaterial for repair".to_string()),
+            };
+            continue;
+        }
+
+        // Consume 1 BuildingMaterial
+        for slot in inventory.slots.iter_mut() {
+            if let Some(item) = slot {
+                if item.item_type == ItemType::BuildingMaterial {
+                    if item.quantity > 1 {
+                        item.quantity -= 1;
+                    } else {
+                        *slot = None;
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Start ongoing repair
+        commands.entity(agent_entity).insert(OngoingAction {
+            action: Action::Repair { target: target_id },
+            ticks_remaining: repair_duration,
+            target_entity: None,
+        });
+
+        *outcome = ActionOutcome {
+            action_submitted: ActionSummary {
+                action_type: "repair".to_string(),
+                target: Some(target_id),
+            },
+            action_executed: ActionSummary {
+                action_type: "repair".to_string(),
+                target: Some(target_id),
+            },
+            result: ActionResult::Pending,
+            detail: Some(format!("started, ticks_remaining={}", repair_duration)),
+        };
+    }
 }

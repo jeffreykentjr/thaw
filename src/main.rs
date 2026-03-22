@@ -113,6 +113,9 @@ fn main() {
     app.insert_resource(agent_registry);
     app.insert_resource(UseTcp(cli.tcp));
     app.insert_resource(PowerStatus::default());
+    app.insert_resource(DisasterTracker::default());
+    app.insert_resource(DisasterEvents::default());
+    app.insert_resource(ThroughputTracker::default());
 
     // Startup: spawn world entities
     app.add_systems(Startup, simulation::spawn_world);
@@ -137,6 +140,17 @@ fn main() {
             simulation::tick_resources,
         )
             .after(input::consume_actions),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::tick_disasters
+            .after(simulation::advance_thaw)
+            .after(input::consume_actions),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::revert_temporary_disasters
+            .after(simulation::tick_disasters),
     );
     app.add_systems(
         FixedUpdate,
@@ -176,6 +190,23 @@ fn main() {
     );
     app.add_systems(
         FixedUpdate,
+        simulation::update_throughput_tracker
+            .after(simulation::apply_deposit),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::apply_build
+            .after(input::consume_actions)
+            .after(simulation::advance_thaw),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::apply_repair
+            .after(input::consume_actions)
+            .after(simulation::advance_thaw),
+    );
+    app.add_systems(
+        FixedUpdate,
         simulation::apply_repel
             .after(input::consume_actions)
             .after(simulation::tick_fauna),
@@ -203,6 +234,8 @@ fn main() {
             .after(simulation::apply_gather)
             .after(simulation::apply_process)
             .after(simulation::apply_deposit)
+            .after(simulation::apply_build)
+            .after(simulation::apply_repair)
             .after(simulation::apply_repel)
             .after(simulation::tick_fauna),
     );

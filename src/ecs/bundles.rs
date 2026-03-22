@@ -95,3 +95,13 @@ pub struct StructureBundle {
     pub current_zone: CurrentZone,
     pub structure: Structure,
 }
+
+#[derive(Bundle)]
+pub struct FieldStationBundle {
+    pub structure_id: StructureId,
+    pub position: Position,
+    pub current_zone: CurrentZone,
+    pub structure: Structure,
+    pub processing_station: ProcessingStation,
+    pub field_station_slots: FieldStationSlots,
+}

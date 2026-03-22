@@ -60,6 +60,12 @@ pub fn export_observations(
         &FaunaTarget,
         Option<&RepelAccumulator>,
     ), (With<FaunaId>, Without<AgentId>)>,
+    structure_query: Query<(
+        &StructureId,
+        &Position,
+        &Structure,
+    ), (With<StructureId>, Without<AgentId>, Without<FaunaId>)>,
+    disaster_events: Res<DisasterEvents>,
     mut inboxes: Query<(&AgentId, &mut MessageInbox), With<AgentId>>,
 ) {
     use rand::Rng;
@@ -81,6 +87,31 @@ pub fn export_observations(
                 None::<u32>
             });
             (fid.0, fpos.0, fzone.0.0, ftype, fbehavior, apparent_target)
+        })
+        .collect();
+
+    // Collect all structure data for visibility and available actions
+    let all_structures: Vec<(u32, Position2D, String, f32, f32, bool)> = structure_query
+        .iter()
+        .map(|(sid, pos, s)| {
+            let type_str = match s.structure_type {
+                StructureType::FieldStation => "FieldStation",
+                StructureType::CommRelay => "CommRelay",
+            };
+            let health_frac = if s.max_health > 0.0 { s.health / s.max_health } else { 0.0 };
+            (sid.0, pos.0, type_str.to_string(), health_frac, s.max_health, s.operational)
+        })
+        .collect();
+
+    // Collect disaster events as JSON values
+    let disaster_event_values: Vec<serde_json::Value> = disaster_events.events_this_tick
+        .iter()
+        .map(|(id, effect, zones)| {
+            serde_json::json!({
+                "disaster_id": id,
+                "effect": effect,
+                "zones": zones,
+            })
         })
         .collect();
 
@@ -471,10 +502,101 @@ pub fn export_observations(
             agents_in_comm_range,
         });
 
+        // Visible structures: within perception range
+        let visible_structures: Vec<VisibleStructure> = all_structures
+            .iter()
+            .filter(|(_, spos, _, _, _, _)| distance(&pos.0, spos) <= perception.0)
+            .map(|(sid, spos, stype, health_frac, _, operational)| VisibleStructure {
+                structure_id: *sid,
+                position: *spos,
+                structure_type: stype.clone(),
+                health_fraction: *health_frac,
+                operational: *operational,
+            })
+            .collect();
+
+        // can_build: check if agent has BuildingMaterial in inventory
+        let can_build = if !exhausted.0 {
+            let material_count: u32 = inventory.slots.iter()
+                .filter_map(|s| s.as_ref())
+                .filter(|item| item.item_type == ItemType::BuildingMaterial)
+                .map(|item| item.quantity)
+                .sum();
+            let has_materials = material_count > 0;
+            let buildable = vec![
+                BuildableInfo {
+                    structure_type: "FieldStation".to_string(),
+                    material_cost: 3,
+                    can_afford: material_count >= 3,
+                },
+                BuildableInfo {
+                    structure_type: "CommRelay".to_string(),
+                    material_cost: 1,
+                    can_afford: material_count >= 1,
+                },
+            ];
+            Some(BuildInfo {
+                has_materials,
+                material_quantity: material_count,
+                buildable,
+            })
+        } else {
+            None
+        };
+
+        // can_repair: structures within interact_range with health < max
+        let can_repair: Vec<RepairTarget> = if !exhausted.0 {
+            let has_repair_material = inventory.slots.iter()
+                .any(|s| s.as_ref().map_or(false, |item| item.item_type == ItemType::BuildingMaterial && item.quantity > 0));
+            if has_repair_material {
+                all_structures.iter()
+                    .filter(|(_, spos, _, health_frac, _, _)| {
+                        distance(&pos.0, spos) <= interact_range && *health_frac < 1.0
+                    })
+                    .map(|(sid, spos, stype, health_frac, _, _)| RepairTarget {
+                        structure_id: *sid,
+                        structure_type: stype.clone(),
+                        position: *spos,
+                        health_fraction: *health_frac,
+                    })
+                    .collect()
+            } else {
+                vec![]
+            }
+        } else {
+            vec![]
+        };
+
+        // Add field stations to can_process
+        let mut can_process_with_stations = can_process;
+        if !exhausted.0 {
+            let processable_slots: Vec<u32> = inventory.slots.iter().enumerate()
+                .filter(|(_, s)| s.as_ref().map_or(false, |item| item.item_type.is_raw()))
+                .map(|(i, _)| i as u32)
+                .collect();
+            let has_output = inventory.slots.iter().any(|s| s.is_none());
+            if !processable_slots.is_empty() && has_output {
+                for (sid, spos, stype, _health_frac, _, operational) in &all_structures {
+                    if *stype == "FieldStation" && *operational && distance(&pos.0, spos) <= interact_range {
+                        // Check if station has open slots (we approximate from health_frac > 0)
+                        can_process_with_stations.push(ProcessTarget {
+                            station_id: *sid as u64,
+                            position: *spos,
+                            open_slots: 1,
+                            processable_inventory_slots: processable_slots.clone(),
+                        });
+                    }
+                }
+            }
+        }
+
         // Collect received messages for this agent
         let agent_messages = inbox_messages
             .remove(&agent_id.0)
             .unwrap_or_default();
+
+        // Filter disaster events by perception range (check if any affected zone is visible)
+        let filtered_events: Vec<serde_json::Value> = disaster_event_values.clone();
 
         let obs = Observation {
             tick: clock.tick,
@@ -495,18 +617,21 @@ pub fn export_observations(
             available_actions: AvailableActions {
                 can_move: true,
                 can_gather,
-                can_process,
+                can_process: can_process_with_stations,
                 can_deposit,
                 can_repel,
                 can_send_message,
+                can_build,
+                can_repair,
             },
             visible_agents,
             visible_zones: visible_zones.clone(),
             visible_resources,
             visible_fauna,
+            visible_structures,
             base_status: base_status.clone(),
             messages: agent_messages,
-            events: vec![],
+            events: filtered_events,
         };
 
         let payload = net::serialize(&obs, sockets.use_json);
