@@ -309,6 +309,7 @@ pub struct RawEpisodeConfig {
     pub agents: AgentConfig,
     pub resources: Vec<ResourceSpawnConfig>,
     pub fauna: FaunaConfig,
+    #[serde(default)]
     pub disasters: Vec<DisasterSchedule>,
     pub corruption: CorruptionConfig,
     #[serde(default)]

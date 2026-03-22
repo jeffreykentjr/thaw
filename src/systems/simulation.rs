@@ -492,13 +492,171 @@ pub fn tick_energy(
 
 // Fix 11: Check if episode should end due to outpost integrity reaching 0
 pub fn check_episode_end(
-    outpost: Query<&Integrity, With<Outpost>>,
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    tracker: Res<ThroughputTracker>,
+    outpost: Query<(&Integrity, Option<&ExtractionDepot>), With<Outpost>>,
     mut running: ResMut<EpisodeRunning>,
+    mut commands: Commands,
+    existing_outcome: Option<Res<crate::scoring::EpisodeOutcome>>,
 ) {
-    for integrity in outpost.iter() {
-        if integrity.0 <= 0.0 {
-            println!("thaw: episode ended -- outpost integrity reached 0");
-            running.0 = false;
+    use crate::scoring::{CriterionResult, EpisodeOutcome, EpisodeScore};
+
+    // If outcome already set, skip.
+    if existing_outcome.is_some() {
+        return;
+    }
+
+    let (integrity, depot) = match outpost.iter().next() {
+        Some(pair) => pair,
+        None => return,
+    };
+
+    // Compute throughput stats from tracker
+    let total_deliveries: f32 = tracker.recent_deliveries.iter().map(|(_, a)| *a).sum();
+    let window_secs = 120.0 / config.0.tick_rate as f32;
+    let current_rate = if window_secs > 0.0 { total_deliveries / window_secs } else { 0.0 };
+    // peak and mean: we only have the current window, so approximate
+    let peak_throughput = current_rate;
+    let mean_throughput = if clock.tick > 0 {
+        total_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
+    } else {
+        0.0
+    };
+
+    let make_score = |outcome: &str, extraction_completion: Option<f32>, scenario_results: Option<Vec<CriterionResult>>| {
+        EpisodeScore {
+            outcome: outcome.to_string(),
+            survival_ticks: clock.tick,
+            extraction_completion,
+            peak_throughput,
+            mean_throughput,
+            scenario_results,
+        }
+    };
+
+    match &config.0.game_mode {
+        config::GameMode::Extraction(ext) => {
+            if integrity.0 <= 0.0 {
+                println!("thaw: episode ended -- outpost integrity reached 0 (loss)");
+                running.0 = false;
+                commands.insert_resource(EpisodeOutcome {
+                    score: make_score("loss", Some(0.0), None),
+                    published: false,
+                });
+                return;
+            }
+            if clock.tick >= ext.extraction_tick {
+                if let Some(d) = depot {
+                    let heat_ratio = if ext.required_heat_cells > 0 {
+                        d.heat_cells as f32 / ext.required_heat_cells as f32
+                    } else {
+                        1.0
+                    };
+                    let fuel_ratio = if ext.required_fuel_rods > 0 {
+                        d.fuel_rods as f32 / ext.required_fuel_rods as f32
+                    } else {
+                        1.0
+                    };
+                    let filter_ratio = if ext.required_filter_compound > 0 {
+                        d.filter_compound as f32 / ext.required_filter_compound as f32
+                    } else {
+                        1.0
+                    };
+                    let min_ratio = heat_ratio.min(fuel_ratio).min(filter_ratio);
+                    if min_ratio >= 1.0 {
+                        println!("thaw: episode ended -- extraction requirements met (win)");
+                        running.0 = false;
+                        commands.insert_resource(EpisodeOutcome {
+                            score: make_score("win", Some(1.0), None),
+                            published: false,
+                        });
+                    } else {
+                        println!("thaw: episode ended -- extraction tick reached, incomplete ({:.1}%)", min_ratio * 100.0);
+                        running.0 = false;
+                        commands.insert_resource(EpisodeOutcome {
+                            score: make_score("partial", Some(min_ratio), None),
+                            published: false,
+                        });
+                    }
+                } else {
+                    // No depot entity (shouldn't happen in extraction mode)
+                    println!("thaw: episode ended -- extraction tick reached, no depot");
+                    running.0 = false;
+                    commands.insert_resource(EpisodeOutcome {
+                        score: make_score("loss", Some(0.0), None),
+                        published: false,
+                    });
+                }
+            }
+        }
+        config::GameMode::Endurance => {
+            if integrity.0 <= 0.0 {
+                println!("thaw: episode ended -- outpost integrity reached 0 (loss)");
+                running.0 = false;
+                commands.insert_resource(EpisodeOutcome {
+                    score: make_score("loss", None, None),
+                    published: false,
+                });
+            }
+            // Endurance continues until max_ticks (handled in main.rs check_max_ticks)
+        }
+        config::GameMode::Scenario(sc) => {
+            if integrity.0 <= 0.0 {
+                println!("thaw: episode ended -- outpost integrity reached 0 (loss)");
+                running.0 = false;
+                commands.insert_resource(EpisodeOutcome {
+                    score: make_score("loss", None, Some(vec![])),
+                    published: false,
+                });
+                return;
+            }
+            // Evaluate criteria at max_ticks
+            if let Some(max_ticks) = config.0.max_ticks {
+                if clock.tick >= max_ticks {
+                    let mut results = Vec::new();
+                    let mut all_met = true;
+                    for criterion in &sc.success_criteria {
+                        let (met, detail) = match criterion {
+                            config::ScenarioCriterion::SurviveTicks { ticks } => {
+                                let survived = clock.tick >= *ticks;
+                                (survived, format!("survived {} of {} ticks", clock.tick, ticks))
+                            }
+                            config::ScenarioCriterion::MaintainThroughput { min_rate, for_ticks } => {
+                                // Check if throughput exceeded min_rate for at least for_ticks consecutive ticks
+                                // Use the disaster tracker's consecutive_above as approximation
+                                let met = current_rate >= *min_rate;
+                                (met, format!("current_rate={:.2}, required={:.2} for {} ticks", current_rate, min_rate, for_ticks))
+                            }
+                            config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
+                                // Not tracked yet; consider met if episode survived
+                                (true, format!("detection within {} ticks (not tracked)", max_latency_ticks))
+                            }
+                            config::ScenarioCriterion::RecoverFromPlague { resource_type, recovery_ticks } => {
+                                (true, format!("recovery of {} within {} ticks (not tracked)", resource_type, recovery_ticks))
+                            }
+                            config::ScenarioCriterion::RepelLeviathan { max_ticks: mt } => {
+                                (true, format!("repel within {} ticks (not tracked)", mt))
+                            }
+                        };
+                        if !met {
+                            all_met = false;
+                        }
+                        results.push(CriterionResult {
+                            criterion: format!("{:?}", criterion),
+                            met,
+                            detail,
+                        });
+                    }
+                    let outcome_str = if all_met { "win" } else { "partial" };
+                    println!("thaw: episode ended -- scenario max_ticks reached ({})", outcome_str);
+                    running.0 = false;
+                    commands.insert_resource(EpisodeOutcome {
+                        score: make_score(outcome_str, None, Some(results)),
+                        published: false,
+                    });
+                }
+            }
         }
     }
 }

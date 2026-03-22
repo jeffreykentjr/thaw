@@ -193,10 +193,23 @@ pub fn process_control_messages(
                 }, sockets.use_json)
             }
             Ok(ControlRequest::Rules) => {
-                // TODO: return machine-readable rulebook (phase 14)
-                serialize(&StatusResponse {
-                    status: "ok".to_string(),
-                }, sockets.use_json)
+                // Return machine-readable rulebook from thaw-rules.json
+                match std::fs::read_to_string("thaw-rules.json") {
+                    Ok(json_str) => {
+                        match serde_json::from_str::<serde_json::Value>(&json_str) {
+                            Ok(rules) => serialize(&rules, sockets.use_json),
+                            Err(_) => serialize(&StatusResponse {
+                                status: "ok".to_string(),
+                            }, sockets.use_json),
+                        }
+                    }
+                    Err(_) => {
+                        // Fallback: return status ok if file not found
+                        serialize(&StatusResponse {
+                            status: "ok".to_string(),
+                        }, sockets.use_json)
+                    }
+                }
             }
             Err(e) => {
                 serialize(&ErrorResponse {
