@@ -4,7 +4,8 @@ use crate::config::Position2D;
 use crate::ecs::components::{
     Action, ActionBuffer, ActionOutcome, ActionResult, ActionSummary, AgentId, BandwidthBudget,
     BiosphereActivity, CommInterference, CorruptionState, CurrentZone, Message, MessageInbox,
-    MessageOutbox, MessageTarget, Position, ResourceNodeId, ResourceNodeType, ZoneBounds, ZoneId,
+    MessageOutbox, MessageTarget, MessagesReceivedThisTick, MessagesSentThisTick, Position,
+    ResourceNodeId, ResourceNodeType, ZoneBounds, ZoneId,
 };
 use crate::ecs::resources::*;
 use crate::systems::simulation::distance;
@@ -41,7 +42,15 @@ pub fn deliver_messages(
     power_status: Res<PowerStatus>,
     zones: Query<(&ZoneId, &CommInterference), With<ZoneBounds>>,
     mut outboxes: Query<(&AgentId, &Position, &CurrentZone, &mut MessageOutbox), With<AgentId>>,
-    mut inboxes: Query<(&AgentId, &Position, &mut MessageInbox), With<AgentId>>,
+    mut inboxes: Query<
+        (
+            &AgentId,
+            &Position,
+            &mut MessageInbox,
+            &mut MessagesReceivedThisTick,
+        ),
+        With<AgentId>,
+    >,
     structures: Query<
         (&CurrentZone, &crate::ecs::components::Structure),
         With<crate::ecs::components::StructureId>,
@@ -90,10 +99,11 @@ pub fn deliver_messages(
         match &target {
             MessageTarget::Agent(target_id) => {
                 // Targeted: deliver only if target is within range
-                for (aid, apos, mut inbox) in inboxes.iter_mut() {
+                for (aid, apos, mut inbox, mut recv_count) in inboxes.iter_mut() {
                     if aid.0 == *target_id {
                         if distance(&sender_pos, &apos.0) <= effective_range {
                             inbox.messages.push(msg.clone());
+                            recv_count.0 += 1;
                         }
                         break;
                     }
@@ -101,12 +111,13 @@ pub fn deliver_messages(
             }
             MessageTarget::Broadcast => {
                 // Broadcast: deliver to all agents within range (except sender)
-                for (aid, apos, mut inbox) in inboxes.iter_mut() {
+                for (aid, apos, mut inbox, mut recv_count) in inboxes.iter_mut() {
                     if aid.0 == sender_id {
                         continue;
                     }
                     if distance(&sender_pos, &apos.0) <= effective_range {
                         inbox.messages.push(msg.clone());
+                        recv_count.0 += 1;
                     }
                 }
             }
@@ -257,11 +268,12 @@ pub fn handle_send_message(
             &mut ActionBuffer,
             &mut ActionOutcome,
             &mut MessageOutbox,
+            &mut MessagesSentThisTick,
         ),
         With<AgentId>,
     >,
 ) {
-    for (agent_id, mut buffer, mut outcome, mut outbox) in agents.iter_mut() {
+    for (agent_id, mut buffer, mut outcome, mut outbox, mut msgs_sent) in agents.iter_mut() {
         if let Action::SendMessage {
             ref message,
             ref target,
@@ -274,6 +286,7 @@ pub fn handle_send_message(
 
             outbox.messages.push((msg, target.clone()));
             counters.total_messages_sent += 1;
+            msgs_sent.0 += 1;
 
             let summary = ActionSummary {
                 action_type: "send_message".to_string(),

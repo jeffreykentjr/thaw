@@ -49,6 +49,8 @@ fn check_max_ticks(
     config: Res<EpisodeConfigRes>,
     tracker: Res<ThroughputTracker>,
     counters: Res<LifetimeCounters>,
+    corruption_tracker: Res<thaw::ecs::resources::CorruptionTracker>,
+    adaptation_trackers: Res<thaw::ecs::resources::AdaptationTrackers>,
     agents: Query<&thaw::ecs::components::ActionTimestamp, With<thaw::ecs::components::AgentId>>,
     mut running: ResMut<EpisodeRunning>,
     mut commands: Commands,
@@ -65,52 +67,22 @@ fn check_max_ticks(
         running.0 = false;
         // Only insert outcome if not already set
         if existing_outcome.is_none() {
-            let peak_throughput = tracker.peak_throughput;
-            let mean_throughput = if clock.tick > 0 {
-                tracker.total_lifetime_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
-            } else {
-                0.0
-            };
-            let mode_str = match &config.0.game_mode {
-                thaw::config::GameMode::Extraction(_) => "extraction",
-                thaw::config::GameMode::Endurance => "endurance",
-                thaw::config::GameMode::Scenario(_) => "scenario",
-            };
-            let throughput_stability =
-                thaw::scoring::compute_throughput_stability(&tracker.throughput_history);
-            let total_msgs = counters.total_messages_sent;
-            let total_energy = counters.total_energy_spent;
-            let comm_eff = if total_msgs > 0 {
-                tracker.total_lifetime_deliveries / total_msgs as f32
-            } else {
-                0.0
-            };
-            let energy_eff = if total_energy > 0.0 {
-                tracker.total_lifetime_deliveries / total_energy
-            } else {
-                0.0
-            };
-            let staleness_mean = thaw::scoring::compute_action_staleness_mean(
-                clock.tick,
-                agents.iter().map(|ts| ts.0).collect(),
-            );
             println!("thaw: episode ended -- max_ticks reached (timeout)");
+            let score = thaw::scoring::build_episode_score(
+                "timeout",
+                clock.tick,
+                config.0.tick_rate,
+                &config.0.game_mode,
+                &tracker,
+                &counters,
+                &adaptation_trackers,
+                &corruption_tracker,
+                agents.iter().map(|ts| ts.0).collect(),
+                None,
+                None,
+            );
             commands.insert_resource(thaw::scoring::EpisodeOutcome {
-                score: thaw::scoring::EpisodeScore {
-                    outcome: "timeout".to_string(),
-                    mode: mode_str.to_string(),
-                    survival_ticks: clock.tick,
-                    extraction_completion: None,
-                    peak_throughput,
-                    mean_throughput,
-                    throughput_stability,
-                    total_messages_sent: total_msgs,
-                    total_energy_spent: total_energy,
-                    communication_efficiency: comm_eff,
-                    energy_efficiency: energy_eff,
-                    action_staleness_mean: staleness_mean,
-                    scenario_results: None,
-                },
+                score,
                 published: false,
             });
         }
@@ -191,6 +163,9 @@ fn main() {
     app.insert_resource(ThroughputTracker::default());
     app.insert_resource(LifetimeCounters::default());
     app.insert_resource(EventLog::default());
+    app.insert_resource(CorruptionTracker::default());
+    app.insert_resource(AdaptationTrackers::default());
+    app.insert_resource(LeviathanRepelTracker::default());
 
     // Metrics log
     match thaw::scoring::MetricsLog::new(&cli.metrics_path) {
@@ -213,6 +188,12 @@ fn main() {
             advance_sim_clock,
             input::consume_actions.after(advance_sim_clock),
         ),
+    );
+
+    // Reset per-tick counters at the start of each tick
+    app.add_systems(
+        FixedUpdate,
+        simulation::reset_per_tick_counters.after(advance_sim_clock),
     );
 
     // Stage: simulation
@@ -275,6 +256,15 @@ fn main() {
     app.add_systems(
         FixedUpdate,
         simulation::update_throughput_tracker.after(simulation::apply_deposit),
+    );
+    app.add_systems(
+        FixedUpdate,
+        (
+            simulation::collect_staleness_samples,
+            simulation::track_adaptation,
+        )
+            .after(simulation::update_throughput_tracker)
+            .after(simulation::tick_disasters),
     );
     app.add_systems(
         FixedUpdate,

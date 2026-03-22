@@ -45,6 +45,8 @@ pub struct AgentBundle {
     pub corruption_state: CorruptionState,
     pub stationary_ticks: StationaryTicks,
     pub previous_position: PreviousPosition,
+    pub messages_sent_this_tick: MessagesSentThisTick,
+    pub messages_received_this_tick: MessagesReceivedThisTick,
 }
 
 #[derive(Bundle)]

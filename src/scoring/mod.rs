@@ -18,6 +18,7 @@ pub struct AgentMetrics {
     pub exposure: f32,
     pub corruption_state: String,
     pub messages_sent: u32,
+    pub messages_received: u32,
     pub bandwidth_used: u32,
 }
 
@@ -33,9 +34,30 @@ pub struct TickMetrics {
     pub fauna_count: u32,
     pub accessible_resource_nodes: u32,
     pub traversable_routes: u32,
+    pub goods_delivered_this_tick: u32,
+    /// Approximate decision latency in microseconds (staleness * us_per_tick).
+    /// This is a proxy; true latency would require wall-clock timestamps at pub/recv.
+    pub decision_latency_us: u64,
+    pub active_disasters: Vec<String>,
 }
 
 // -- EpisodeScore: computed at episode end --
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdaptationEvent {
+    pub disaster_id: u32,
+    pub throughput_before: f32,
+    pub throughput_nadir: f32,
+    pub recovery_ticks: Option<u64>,
+    pub recovery_fraction: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CorruptionEvent {
+    pub agent_id: u32,
+    pub onset_tick: u64,
+    pub detection_tick: Option<u64>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EpisodeScore {
@@ -51,6 +73,11 @@ pub struct EpisodeScore {
     pub communication_efficiency: f32, // throughput / messages, or 0.0
     pub energy_efficiency: f32,        // throughput / energy, or 0.0
     pub action_staleness_mean: f32,
+    pub decision_latency_p50: f64,
+    pub decision_latency_p95: f64,
+    pub decision_latency_p99: f64,
+    pub adaptation_events: Vec<AdaptationEvent>,
+    pub corruption_events: Vec<CorruptionEvent>,
     pub scenario_results: Option<Vec<CriterionResult>>,
 }
 
@@ -107,6 +134,129 @@ pub fn compute_action_staleness_mean(current_tick: u64, timestamps: Vec<u64>) ->
         .map(|ts| current_tick.saturating_sub(*ts))
         .sum();
     total as f32 / timestamps.len() as f32
+}
+
+/// Compute a percentile value from a sorted slice. `p` is in [0.0, 1.0].
+pub fn percentile(sorted: &[f32], p: f64) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    if sorted.len() == 1 {
+        return sorted[0] as f64;
+    }
+    let idx = p * (sorted.len() - 1) as f64;
+    let lo = idx.floor() as usize;
+    let hi = idx.ceil() as usize;
+    let frac = idx - lo as f64;
+    sorted[lo] as f64 * (1.0 - frac) + sorted[hi] as f64 * frac
+}
+
+/// Build an EpisodeScore from accumulated resources. Used by both
+/// check_episode_end and check_max_ticks to avoid duplicating construction.
+#[allow(clippy::too_many_arguments)]
+pub fn build_episode_score(
+    outcome: &str,
+    tick: u64,
+    tick_rate: u32,
+    game_mode: &crate::config::GameMode,
+    tracker: &crate::ecs::resources::ThroughputTracker,
+    counters: &crate::ecs::resources::LifetimeCounters,
+    adaptation_trackers: &crate::ecs::resources::AdaptationTrackers,
+    corruption_tracker: &crate::ecs::resources::CorruptionTracker,
+    agent_timestamps: Vec<u64>,
+    extraction_completion: Option<f32>,
+    scenario_results: Option<Vec<CriterionResult>>,
+) -> EpisodeScore {
+    let peak_throughput = tracker.peak_throughput;
+    let mean_throughput = if tick > 0 {
+        tracker.total_lifetime_deliveries / (tick as f32 / tick_rate as f32)
+    } else {
+        0.0
+    };
+    let mode_str = match game_mode {
+        crate::config::GameMode::Extraction(_) => "extraction",
+        crate::config::GameMode::Endurance => "endurance",
+        crate::config::GameMode::Scenario(_) => "scenario",
+    };
+    let throughput_stability = compute_throughput_stability(&tracker.throughput_history);
+    let total_msgs = counters.total_messages_sent;
+    let total_energy = counters.total_energy_spent;
+    let comm_eff = if total_msgs > 0 {
+        tracker.total_lifetime_deliveries / total_msgs as f32
+    } else {
+        0.0
+    };
+    let energy_eff = if total_energy > 0.0 {
+        tracker.total_lifetime_deliveries / total_energy
+    } else {
+        0.0
+    };
+    let staleness_mean = compute_action_staleness_mean(tick, agent_timestamps);
+
+    let mut sorted_staleness = counters.staleness_samples.clone();
+    sorted_staleness.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let latency_p50 = percentile(&sorted_staleness, 0.50);
+    let latency_p95 = percentile(&sorted_staleness, 0.95);
+    let latency_p99 = percentile(&sorted_staleness, 0.99);
+
+    let adaptation_events: Vec<AdaptationEvent> = adaptation_trackers
+        .completed
+        .iter()
+        .chain(adaptation_trackers.active.iter())
+        .map(|at| {
+            let recovery_ticks = at.recovery_tick.map(|rt| rt - at.fire_tick);
+            let recovery_fraction = if at.throughput_before > 0.0 {
+                let drop = at.throughput_before - at.throughput_nadir;
+                if drop > 0.0 && at.recovered {
+                    1.0
+                } else if at.throughput_before > 0.0 {
+                    at.throughput_nadir / at.throughput_before
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+            AdaptationEvent {
+                disaster_id: at.disaster_id,
+                throughput_before: at.throughput_before,
+                throughput_nadir: at.throughput_nadir,
+                recovery_ticks,
+                recovery_fraction,
+            }
+        })
+        .collect();
+
+    let corruption_events: Vec<CorruptionEvent> = corruption_tracker
+        .onsets
+        .iter()
+        .map(|o| CorruptionEvent {
+            agent_id: o.agent_id,
+            onset_tick: o.onset_tick,
+            detection_tick: None,
+        })
+        .collect();
+
+    EpisodeScore {
+        outcome: outcome.to_string(),
+        mode: mode_str.to_string(),
+        survival_ticks: tick,
+        extraction_completion,
+        peak_throughput,
+        mean_throughput,
+        throughput_stability,
+        total_messages_sent: total_msgs,
+        total_energy_spent: total_energy,
+        communication_efficiency: comm_eff,
+        energy_efficiency: energy_eff,
+        action_staleness_mean: staleness_mean,
+        decision_latency_p50: latency_p50,
+        decision_latency_p95: latency_p95,
+        decision_latency_p99: latency_p99,
+        adaptation_events,
+        corruption_events,
+        scenario_results,
+    }
 }
 
 // -- EpisodeOutcome resource: set when episode ends --

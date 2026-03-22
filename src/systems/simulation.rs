@@ -125,6 +125,8 @@ pub fn spawn_world(
             corruption_state: CorruptionState::default(),
             stationary_ticks: StationaryTicks::default(),
             previous_position: PreviousPosition(spawn_pos),
+            messages_sent_this_tick: MessagesSentThisTick::default(),
+            messages_received_this_tick: MessagesReceivedThisTick::default(),
         });
     }
 
@@ -547,13 +549,17 @@ pub fn check_episode_end(
     config: Res<EpisodeConfigRes>,
     tracker: Res<ThroughputTracker>,
     counters: Res<LifetimeCounters>,
+    corruption_tracker: Res<CorruptionTracker>,
+    adaptation_trackers: Res<AdaptationTrackers>,
+    leviathan_tracker: Res<LeviathanRepelTracker>,
+    disaster_tracker: Res<DisasterTracker>,
     agent_timestamps: Query<&ActionTimestamp, With<AgentId>>,
     outpost: Query<(&Integrity, Option<&ExtractionDepot>), With<Outpost>>,
     mut running: ResMut<EpisodeRunning>,
     mut commands: Commands,
     existing_outcome: Option<Res<crate::scoring::EpisodeOutcome>>,
 ) {
-    use crate::scoring::{CriterionResult, EpisodeOutcome, EpisodeScore};
+    use crate::scoring::{CriterionResult, EpisodeOutcome};
 
     // If outcome already set, skip.
     if existing_outcome.is_some() {
@@ -565,65 +571,24 @@ pub fn check_episode_end(
         None => return,
     };
 
-    // Compute throughput stats from tracker
-    let peak_throughput = tracker.peak_throughput;
-    let mean_throughput = if clock.tick > 0 {
-        tracker.total_lifetime_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
-    } else {
-        0.0
-    };
-    // Current rate for scenario criterion checks
-    let window = 60u64;
-    let recent_sum: f32 = tracker
-        .recent_deliveries
-        .iter()
-        .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
-        .map(|(_, amt)| *amt)
-        .sum();
-    let _current_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
-
-    let mode_str = match &config.0.game_mode {
-        config::GameMode::Extraction(_) => "extraction",
-        config::GameMode::Endurance => "endurance",
-        config::GameMode::Scenario(_) => "scenario",
-    };
-    let throughput_stability =
-        crate::scoring::compute_throughput_stability(&tracker.throughput_history);
-    let total_msgs = counters.total_messages_sent;
-    let total_energy = counters.total_energy_spent;
-    let comm_eff = if total_msgs > 0 {
-        tracker.total_lifetime_deliveries / total_msgs as f32
-    } else {
-        0.0
-    };
-    let energy_eff = if total_energy > 0.0 {
-        tracker.total_lifetime_deliveries / total_energy
-    } else {
-        0.0
-    };
-    let staleness_mean = crate::scoring::compute_action_staleness_mean(
-        clock.tick,
-        agent_timestamps.iter().map(|ts| ts.0).collect(),
-    );
+    let agent_ts: Vec<u64> = agent_timestamps.iter().map(|ts| ts.0).collect();
 
     let make_score = |outcome: &str,
                       extraction_completion: Option<f32>,
                       scenario_results: Option<Vec<CriterionResult>>| {
-        EpisodeScore {
-            outcome: outcome.to_string(),
-            mode: mode_str.to_string(),
-            survival_ticks: clock.tick,
+        crate::scoring::build_episode_score(
+            outcome,
+            clock.tick,
+            config.0.tick_rate,
+            &config.0.game_mode,
+            &tracker,
+            &counters,
+            &adaptation_trackers,
+            &corruption_tracker,
+            agent_ts.clone(),
             extraction_completion,
-            peak_throughput,
-            mean_throughput,
-            throughput_stability,
-            total_messages_sent: total_msgs,
-            total_energy_spent: total_energy,
-            communication_efficiency: comm_eff,
-            energy_efficiency: energy_eff,
-            action_staleness_mean: staleness_mean,
             scenario_results,
-        }
+        )
     };
 
     match &config.0.game_mode {
@@ -736,27 +701,110 @@ pub fn check_episode_end(
                             )
                         }
                         config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
-                            // Not tracked yet; consider met if episode survived
-                            (
-                                true,
-                                format!(
-                                    "detection within {} ticks (not tracked)",
-                                    max_latency_ticks
-                                ),
-                            )
+                            // Pass if no corruption occurred (nothing to detect).
+                            // If corruption occurred, pass if the team survived at
+                            // least max_latency_ticks after the first onset (the
+                            // budget within which detection should happen).
+                            if corruption_tracker.onsets.is_empty() {
+                                (
+                                    true,
+                                    "no corruption onset, criterion trivially met".to_string(),
+                                )
+                            } else {
+                                let earliest_onset = corruption_tracker
+                                    .onsets
+                                    .iter()
+                                    .map(|o| o.onset_tick)
+                                    .min()
+                                    .unwrap();
+                                let ticks_since = clock.tick.saturating_sub(earliest_onset);
+                                let met = ticks_since >= *max_latency_ticks;
+                                (
+                                    met,
+                                    format!(
+                                        "onset at tick {}, survived {} ticks after, budget={}",
+                                        earliest_onset, ticks_since, max_latency_ticks
+                                    ),
+                                )
+                            }
                         }
                         config::ScenarioCriterion::RecoverFromPlague {
                             resource_type,
                             recovery_ticks,
-                        } => (
-                            true,
-                            format!(
-                                "recovery of {} within {} ticks (not tracked)",
-                                resource_type, recovery_ticks
-                            ),
-                        ),
+                        } => {
+                            // Check if a plague disaster targeting the specified resource_type
+                            // fired and throughput recovered to 80% of pre-plague level
+                            // within recovery_ticks.
+                            let matches_plague = |d: &config::DisasterSchedule| {
+                                matches!(
+                                    &d.effect,
+                                    config::DisasterEffect::Plague {
+                                        resource_type: rt, ..
+                                    } if rt == resource_type
+                                )
+                            };
+                            let plague_fired = disaster_tracker.fired.keys().any(|id| {
+                                config
+                                    .0
+                                    .disasters
+                                    .iter()
+                                    .any(|d| d.id == *id && matches_plague(d))
+                            });
+                            if !plague_fired {
+                                (true, format!("no {} plague occurred", resource_type))
+                            } else {
+                                // Look for adaptation events linked to matching plague disasters
+                                let plague_ids: Vec<u32> = disaster_tracker
+                                    .fired
+                                    .keys()
+                                    .filter(|id| {
+                                        config
+                                            .0
+                                            .disasters
+                                            .iter()
+                                            .any(|d| d.id == **id && matches_plague(d))
+                                    })
+                                    .copied()
+                                    .collect();
+                                let recovered = adaptation_trackers
+                                    .completed
+                                    .iter()
+                                    .chain(adaptation_trackers.active.iter())
+                                    .any(|at| {
+                                        plague_ids.contains(&at.disaster_id)
+                                            && at.recovered
+                                            && at
+                                                .recovery_tick
+                                                .map(|rt| rt - at.fire_tick)
+                                                .is_some_and(|dt| dt <= *recovery_ticks)
+                                    });
+                                (
+                                    recovered,
+                                    format!(
+                                        "plague recovery within {} ticks: {}",
+                                        recovery_ticks,
+                                        if recovered { "yes" } else { "no" }
+                                    ),
+                                )
+                            }
+                        }
                         config::ScenarioCriterion::RepelLeviathan { max_ticks: mt } => {
-                            (true, format!("repel within {} ticks (not tracked)", mt))
+                            // Check if a leviathan was repelled within max_ticks of spawn.
+                            if !leviathan_tracker.repelled {
+                                (false, "no leviathan repelled".to_string())
+                            } else {
+                                let spawn = leviathan_tracker.spawn_tick.unwrap_or(0);
+                                let repel = leviathan_tracker.repel_tick.unwrap_or(0);
+                                let elapsed = repel.saturating_sub(spawn);
+                                let met = elapsed <= *mt;
+                                (
+                                    met,
+                                    format!(
+                                        "repelled at tick {} (spawn {}), elapsed={}, budget={}",
+                                        repel, spawn, elapsed, mt
+                                    ),
+                                )
+                            }
                         }
                     };
                     if !met {
@@ -1970,6 +2018,7 @@ pub fn tick_fauna(
     mut rng: ResMut<SimRng>,
     mut next_id: ResMut<NextEntityId>,
     mut event_log: ResMut<EventLog>,
+    mut leviathan_tracker: ResMut<LeviathanRepelTracker>,
     zones: Query<
         (
             &ZoneId,
@@ -2025,8 +2074,8 @@ pub fn tick_fauna(
     let fauna_cfg = &config.0.fauna;
     let base_speed = params.0.movement_speed;
 
-    // Build zone lookup
-    let zone_map: std::collections::HashMap<u32, (Position2D, f32, f32, f32)> = zones
+    // Build zone lookup (BTreeMap for deterministic iteration with RNG)
+    let zone_map: std::collections::BTreeMap<u32, (Position2D, f32, f32, f32)> = zones
         .iter()
         .map(|(id, pos, bounds, bio, noise)| (id.0, (pos.0, bounds.radius, bio.level, noise.level)))
         .collect();
@@ -2173,6 +2222,9 @@ pub fn tick_fauna(
                     window: fauna_cfg.repel_window,
                 });
                 leviathan_count += 1;
+                // Always update spawn_tick so the RepelLeviathan criterion
+                // measures elapsed time from the most recent spawn.
+                leviathan_tracker.spawn_tick = Some(clock.tick);
                 event_log.events.push(SimEvent {
                     event_type: "fauna_spawned".to_string(),
                     zone: Some(*zone_id),
@@ -2582,6 +2634,7 @@ pub fn apply_repel(
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
     config: Res<EpisodeConfigRes>,
+    mut leviathan_tracker: ResMut<LeviathanRepelTracker>,
     mut agents: Query<
         (
             Entity,
@@ -2722,6 +2775,8 @@ pub fn apply_repel(
                     // Leviathan departs
                     commands.entity(leviathan_entity).despawn();
                     repelled = true;
+                    leviathan_tracker.repelled = true;
+                    leviathan_tracker.repel_tick = Some(clock.tick);
                 }
                 break;
             }
@@ -2862,6 +2917,7 @@ pub fn update_stationarity(
 pub fn tick_corruption(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
+    mut corruption_tracker: ResMut<CorruptionTracker>,
     zones: Query<(&ZoneId, &Terrain, &BiosphereActivity), With<ZoneBounds>>,
     outpost: Query<(&CurrentZone, &Biofilter), With<Outpost>>,
     mut agents: Query<
@@ -2890,7 +2946,7 @@ pub fn tick_corruption(
         .map(|(cz, bf)| (cz.0.0, bf.health > 0.0 && bf.buffer > 0.0))
         .unwrap_or((u32::MAX, false));
 
-    for (_agent_id, current_zone, mut exposure, mut corruption) in agents.iter_mut() {
+    for (agent_id, current_zone, mut exposure, mut corruption) in agents.iter_mut() {
         let (terrain, bio_activity) = zone_data
             .get(&current_zone.0.0)
             .copied()
@@ -2913,6 +2969,10 @@ pub fn tick_corruption(
             CorruptionState::Clean => {
                 if exposure.level >= corruption_cfg.onset_threshold {
                     *corruption = CorruptionState::Blending { ratio: 0.0 };
+                    corruption_tracker.onsets.push(CorruptionOnset {
+                        agent_id: agent_id.0,
+                        onset_tick: clock.tick,
+                    });
                 }
             }
             CorruptionState::Blending { ratio } => {
@@ -3105,6 +3165,7 @@ pub fn tick_disasters(
             Without<ResourceNodeId>,
         ),
     >,
+    mut adaptation: ResMut<AdaptationTrackers>,
 ) {
     use rand::Rng;
 
@@ -3112,17 +3173,51 @@ pub fn tick_disasters(
 
     let base_integrity = outpost.iter().next().map(|i| i.0).unwrap_or(100.0);
 
+    // Snapshot current throughput rate before any disaster effects are applied.
+    // track_adaptation will use this for the pre-disaster baseline.
+    let window = 60u64;
+    let pre_disaster_rate: f32 = {
+        let recent_sum: f32 = throughput
+            .recent_deliveries
+            .iter()
+            .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
+            .map(|(_, amt)| *amt)
+            .sum();
+        recent_sum / (window as f32 / config.0.tick_rate as f32)
+    };
+
     // Build zone thaw lookup
     let zone_thaw: std::collections::HashMap<u32, f32> = zones
         .iter()
         .map(|(id, _, _, thaw, _, _)| (id.0, thaw.level))
         .collect();
 
+    // Safety cap on same-tick cascade chain length. Primary loop prevention
+    // is via the fired map (one-shot disasters cannot re-fire). This cap
+    // prevents pathological configs with long linear chains from consuming
+    // excessive CPU.
+    let mut cascade_count = 0u32;
+    const MAX_CASCADE_DEPTH: u32 = 10;
+
     // Evaluate each disaster schedule
     for schedule in &config.0.disasters {
         // Skip if already fired (one-shot disasters)
         let is_repeatable = matches!(schedule.trigger, config::DisasterTrigger::Random { .. });
         if !is_repeatable && tracker.fired.contains_key(&schedule.id) {
+            continue;
+        }
+
+        // Enforce cascade depth limit for AfterDisaster triggers
+        let is_cascade = matches!(
+            schedule.trigger,
+            config::DisasterTrigger::AfterDisaster { .. }
+        );
+        if is_cascade && cascade_count >= MAX_CASCADE_DEPTH {
+            bevy_log::warn!(
+                "thaw: cascade depth limit ({}) reached, skipping disaster {}",
+                MAX_CASCADE_DEPTH,
+                schedule.id
+            );
             continue;
         }
 
@@ -3169,7 +3264,17 @@ pub fn tick_disasters(
             continue;
         }
 
+        if is_cascade {
+            cascade_count += 1;
+        }
+
         tracker.fired.insert(schedule.id, clock.tick);
+
+        // Record pre-disaster throughput so track_adaptation uses the
+        // snapshot from before the effect was applied.
+        adaptation
+            .pre_disaster_throughput
+            .insert(schedule.id, pre_disaster_rate);
 
         // Apply effect
         match &schedule.effect {
@@ -4264,4 +4369,113 @@ pub fn apply_repair(
 /// will be filled in as constraint rules are finalized.
 pub fn resolve_constraints() {
     // Placeholder: no invariant checks yet.
+}
+
+/// Reset per-tick message counters at the start of each tick.
+pub fn reset_per_tick_counters(
+    mut sent: Query<&mut MessagesSentThisTick, With<AgentId>>,
+    mut received: Query<&mut MessagesReceivedThisTick, With<AgentId>>,
+) {
+    for mut counter in sent.iter_mut() {
+        counter.0 = 0;
+    }
+    for mut counter in received.iter_mut() {
+        counter.0 = 0;
+    }
+}
+
+/// Collect staleness samples each tick for percentile computation at episode end.
+pub fn collect_staleness_samples(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    mut counters: ResMut<LifetimeCounters>,
+    mut rng: ResMut<SimRng>,
+    agents: Query<&ActionTimestamp, With<AgentId>>,
+) {
+    const MAX_STALENESS_SAMPLES: usize = 10_000;
+
+    let us_per_tick = 1_000_000.0 / config.0.tick_rate as f32;
+    for ts in agents.iter() {
+        let staleness = clock.tick.saturating_sub(ts.0) as f32;
+        let value = staleness * us_per_tick;
+        if counters.staleness_samples.len() < MAX_STALENESS_SAMPLES {
+            counters.staleness_samples.push(value);
+        } else {
+            // Reservoir sampling: replace a random existing entry.
+            use rand::Rng;
+            let idx = rng.0.random_range(0..counters.staleness_samples.len());
+            counters.staleness_samples[idx] = value;
+        }
+    }
+}
+
+/// Track throughput around disaster events for adaptation scoring.
+pub fn track_adaptation(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    tracker: Res<ThroughputTracker>,
+    disaster_tracker: Res<DisasterTracker>,
+    mut adaptation: ResMut<AdaptationTrackers>,
+) {
+    let window = 60u64;
+    let recent_sum: f32 = tracker
+        .recent_deliveries
+        .iter()
+        .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
+        .map(|(_, amt)| *amt)
+        .sum();
+    let current_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+
+    // Start tracking new disasters that just fired
+    for (disaster_id, fired_tick) in &disaster_tracker.fired {
+        if *fired_tick == clock.tick
+            && !adaptation
+                .active
+                .iter()
+                .any(|a| a.disaster_id == *disaster_id)
+            && !adaptation
+                .completed
+                .iter()
+                .any(|a| a.disaster_id == *disaster_id)
+        {
+            // Use the pre-disaster throughput snapshot captured by tick_disasters
+            // before it applied the effect. Falls back to current_rate if missing.
+            let before = adaptation
+                .pre_disaster_throughput
+                .remove(disaster_id)
+                .unwrap_or(current_rate);
+            adaptation.active.push(AdaptationTracker {
+                disaster_id: *disaster_id,
+                fire_tick: *fired_tick,
+                throughput_before: before,
+                throughput_nadir: current_rate,
+                recovered: false,
+                recovery_tick: None,
+            });
+        }
+    }
+
+    // Update active trackers
+    let mut newly_completed = Vec::new();
+    for (i, at) in adaptation.active.iter_mut().enumerate() {
+        if current_rate < at.throughput_nadir {
+            at.throughput_nadir = current_rate;
+        }
+        // Check recovery: throughput >= 80% of pre-disaster level
+        if !at.recovered
+            && at.throughput_before > 0.0
+            && current_rate >= at.throughput_before * 0.8
+            && clock.tick > at.fire_tick
+        {
+            at.recovered = true;
+            at.recovery_tick = Some(clock.tick);
+            newly_completed.push(i);
+        }
+    }
+
+    // Move completed trackers
+    for i in newly_completed.into_iter().rev() {
+        let completed = adaptation.active.remove(i);
+        adaptation.completed.push(completed);
+    }
 }
