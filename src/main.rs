@@ -43,10 +43,13 @@ fn advance_sim_clock(mut clock: ResMut<SimClock>) {
     clock.wall_time = std::time::Instant::now();
 }
 
+#[allow(clippy::too_many_arguments)]
 fn check_max_ticks(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     tracker: Res<ThroughputTracker>,
+    counters: Res<LifetimeCounters>,
+    agents: Query<&thaw::ecs::components::ActionTimestamp, With<thaw::ecs::components::AgentId>>,
     mut running: ResMut<EpisodeRunning>,
     mut commands: Commands,
     existing_outcome: Option<Res<thaw::scoring::EpisodeOutcome>>,
@@ -68,14 +71,44 @@ fn check_max_ticks(
             } else {
                 0.0
             };
+            let mode_str = match &config.0.game_mode {
+                thaw::config::GameMode::Extraction(_) => "extraction",
+                thaw::config::GameMode::Endurance => "endurance",
+                thaw::config::GameMode::Scenario(_) => "scenario",
+            };
+            let throughput_stability =
+                thaw::scoring::compute_throughput_stability(&tracker.throughput_history);
+            let total_msgs = counters.total_messages_sent;
+            let total_energy = counters.total_energy_spent;
+            let comm_eff = if total_msgs > 0 {
+                tracker.total_lifetime_deliveries / total_msgs as f32
+            } else {
+                0.0
+            };
+            let energy_eff = if total_energy > 0.0 {
+                tracker.total_lifetime_deliveries / total_energy
+            } else {
+                0.0
+            };
+            let staleness_mean = thaw::scoring::compute_action_staleness_mean(
+                clock.tick,
+                agents.iter().map(|ts| ts.0).collect(),
+            );
             println!("thaw: episode ended -- max_ticks reached (timeout)");
             commands.insert_resource(thaw::scoring::EpisodeOutcome {
                 score: thaw::scoring::EpisodeScore {
                     outcome: "timeout".to_string(),
+                    mode: mode_str.to_string(),
                     survival_ticks: clock.tick,
                     extraction_completion: None,
                     peak_throughput,
                     mean_throughput,
+                    throughput_stability,
+                    total_messages_sent: total_msgs,
+                    total_energy_spent: total_energy,
+                    communication_efficiency: comm_eff,
+                    energy_efficiency: energy_eff,
+                    action_staleness_mean: staleness_mean,
                     scenario_results: None,
                 },
                 published: false,
@@ -156,6 +189,8 @@ fn main() {
     app.insert_resource(DisasterTracker::default());
     app.insert_resource(DisasterEvents::default());
     app.insert_resource(ThroughputTracker::default());
+    app.insert_resource(LifetimeCounters::default());
+    app.insert_resource(EventLog::default());
 
     // Metrics log
     match thaw::scoring::MetricsLog::new(&cli.metrics_path) {
@@ -286,6 +321,23 @@ fn main() {
             .after(simulation::tick_fauna),
     );
 
+    // Post-simulation constraint resolution
+    app.add_systems(
+        FixedUpdate,
+        simulation::resolve_constraints
+            .after(simulation::tick_energy)
+            .after(simulation::tick_base)
+            .after(simulation::tick_corruption)
+            .after(simulation::tick_fauna)
+            .after(simulation::apply_movement)
+            .after(simulation::apply_gather)
+            .after(simulation::apply_process)
+            .after(simulation::apply_deposit)
+            .after(simulation::apply_build)
+            .after(simulation::apply_repair)
+            .after(simulation::apply_repel),
+    );
+
     // Stage: communication (after input, handle SendMessage action)
     app.add_systems(
         FixedUpdate,
@@ -317,8 +369,16 @@ fn main() {
     // Stage: output
     app.add_systems(
         FixedUpdate,
+        output::export_observations
+            .after(communication::inject_corrupt_messages)
+            .after(simulation::tick_energy)
+            .after(simulation::tick_base)
+            .after(simulation::check_episode_end)
+            .after(simulation::resolve_constraints),
+    );
+    app.add_systems(
+        FixedUpdate,
         (
-            output::export_observations,
             output::export_global_state,
             output::record_metrics,
             check_max_ticks,

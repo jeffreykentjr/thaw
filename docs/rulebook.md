@@ -20,7 +20,7 @@ Do nothing for one tick. Energy cost: 0. Duration: 1 tick.
 
 Move toward a target position.
 
-- Energy cost: `base_move_cost` (1.0) per tick of movement
+- Energy cost: `base_move_cost * distance * terrain_cost` per tick of movement (flooded=2x, overgrown=1.5x)
 - Duration: `distance / movement_speed` ticks (movement_speed = 2.0 units/tick)
 - Preconditions: not exhausted (but exhausted agents can move at half speed); route between zones must be traversable
 - Agent velocity is set toward the target each tick; movement is continuous
@@ -29,7 +29,7 @@ Move toward a target position.
 
 Harvest raw resources from a resource node.
 
-- Energy cost: `base_gather_cost` (1.0)
+- Energy cost: `base_gather_cost * node.harvest_noise`
 - Duration: `gather_duration` (15) ticks
 - Range: `gather_range` (15.0 units)
 - Preconditions: within range of an accessible node with quantity > 0; agent has an empty inventory slot; not exhausted
@@ -53,9 +53,9 @@ Processing recipes:
 | CryoCrystal       | FuelRod         | 0.6          |
 | XenofloraSample   | FilterCompound  | 0.7          |
 
-Output quantity = floor(input_quantity * yield_factor), minimum 1.
+Output quantity = floor(input_quantity * quality * yield_factor), minimum 1.
 
-Set `building_material: true` on the Process action to produce BuildingMaterial instead. Any raw resource type works. Yield is 1:1.
+Set `building_material: true` on the Process action to produce BuildingMaterial instead. Any raw resource type works. Yield: output = input_quantity (quality ignored, 1:1).
 
 ### Deposit
 
@@ -183,22 +183,23 @@ Three fauna types, each with different spawn conditions and behavior.
 - Spawn: zone harvest noise exceeds `grazer_noise_threshold` (5.0)
 - Spawns in packs of `grazer_pack_size_min` (2) to `grazer_pack_size_max` (6)
 - Behavior: dormant -> patrolling -> alert (agents nearby) -> hunting -> attacking -> retreating
-- Damage: 2.0 per attack
-- Speed: 0.8x agent movement speed
+- Damage: 5% max energy per contact
+- Speed: 0.5x agent movement speed
 
 ### Stalker
 
 - Spawn: zone biosphere_activity exceeds `stalker_biosphere_threshold` (0.6) AND an agent is stationary for `stalker_stationary_threshold` (60) ticks
 - Behavior: lurks near stationary agents, ambush attacks
 - Detection: only visible at 30% of normal perception range
-- Damage: 5.0 per attack
-- Speed: 1.2x agent movement speed
+- Damage: 25% max energy per contact
+- Speed: 1.5x agent movement speed
 
 ### Leviathan
 
 - Spawn: zone biosphere_activity exceeds `leviathan_biosphere_threshold` (0.9), with `leviathan_spawn_chance_per_tick` (0.0001) random chance
 - Occupies an entire zone, blocking all resource access in that zone
-- Does not deal direct damage
+- Passive area damage: 10% max energy per tick to all agents in the zone
+- Applies 2x corruption exposure boost to agents in the zone
 - Departs after `leviathan_departure_ticks` (300) ticks, or when repelled by `repel_threshold` (3) coordinated agents within `repel_window` (120) ticks
 
 ## Communication

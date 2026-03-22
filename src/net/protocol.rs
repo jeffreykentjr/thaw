@@ -218,6 +218,9 @@ pub struct SelfState {
     pub max_energy: f32,
     pub is_exhausted: bool,
     pub current_zone: u32,
+    pub zone_terrain: String,
+    pub zone_thaw_level: f32,
+    pub zone_biosphere_activity: f32,
     pub bandwidth_remaining: u32,
     pub biosphere_exposure: f32,
     pub corruption_phase: String,
@@ -470,7 +473,17 @@ impl RegistrationResponse {
                 max_ticks: config.max_ticks,
                 mode: mode_str.to_string(),
                 extraction,
-                scenario_criteria: None, // TODO: serialize scenario criteria
+                scenario_criteria: match &config.game_mode {
+                    crate::config::GameMode::Scenario(sc) => {
+                        let values: Vec<serde_json::Value> = sc
+                            .success_criteria
+                            .iter()
+                            .filter_map(|c| serde_json::to_value(c).ok())
+                            .collect();
+                        Some(values)
+                    }
+                    _ => None,
+                },
                 zones,
                 routes,
                 thaw_centers,

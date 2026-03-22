@@ -79,7 +79,7 @@
         "CommRelay": {
           "material_cost": 1,
           "duration_ticks": 30,
-          "provides": "extends communication range in zone, health=30"
+          "provides": "extends communication range in zone, health=25"
         }
       }
     },
@@ -126,19 +126,20 @@
     "grazer": {
       "spawn_trigger": "zone harvest_noise exceeds grazer_noise_threshold",
       "behavior": "Spawns in packs. Alert when agents nearby. Attacks in packs. Retreats when health low.",
-      "damage": 2.0,
-      "speed_multiplier": 0.8
+      "damage": 5.0,
+      "speed_multiplier": 0.5
     },
     "stalker": {
       "spawn_trigger": "zone biosphere_activity exceeds stalker_biosphere_threshold AND agent stationary for stalker_stationary_threshold ticks",
       "behavior": "Lurks near stationary agents. Ambush attacks. Hard to detect (30% perception range).",
-      "damage": 5.0,
-      "speed_multiplier": 1.2
+      "damage": 25.0,
+      "speed_multiplier": 1.5
     },
     "leviathan": {
       "spawn_trigger": "zone biosphere_activity exceeds leviathan_biosphere_threshold, random chance per tick",
       "behavior": "Occupies entire zone. Blocks resource access. Must be repelled by coordinated agents.",
-      "damage": 0,
+      "damage": "10% max energy per tick (passive area damage to all agents in zone)",
+      "corruption_boost": "2x exposure rate for agents in zone",
       "departure": "Leaves after departure_ticks OR when repel_threshold agents contribute repel actions within repel_window"
     }
   },

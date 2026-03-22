@@ -18,6 +18,7 @@ pub fn export_observations(
     mut rng: ResMut<SimRng>,
     agents: Query<
         (
+            Entity,
             &AgentId,
             &Position,
             &Velocity,
@@ -86,6 +87,7 @@ pub fn export_observations(
         (With<StructureId>, Without<AgentId>, Without<FaunaId>),
     >,
     disaster_events: Res<DisasterEvents>,
+    mut event_log: ResMut<EventLog>,
     mut inboxes: Query<(&AgentId, &mut MessageInbox), With<AgentId>>,
 ) {
     use rand::Rng;
@@ -95,6 +97,12 @@ pub fn export_observations(
         .iter()
         .filter(|(_, _, _, ft, _, _, _)| **ft == FaunaType::Leviathan)
         .map(|(_, _, cz, _, _, _, _)| cz.0.0)
+        .collect();
+
+    // Build Entity -> AgentId lookup for fauna target resolution
+    let entity_to_agent: std::collections::HashMap<Entity, u32> = agents
+        .iter()
+        .map(|(entity, aid, _, _, _, _, _, _, _, _, _, _, _, _)| (entity, aid.0))
         .collect();
 
     // Collect all fauna data for visibility checks
@@ -108,11 +116,9 @@ pub fn export_observations(
     )> = fauna_query
         .iter()
         .map(|(fid, fpos, fzone, ftype, fbehavior, ftarget, _)| {
-            let apparent_target = ftarget.0.and({
-                // We can't easily get AgentId from Entity here, so we report None for now
-                // unless we can match it. For simplicity, report the target agent id if possible.
-                None::<u32>
-            });
+            let apparent_target = ftarget
+                .0
+                .and_then(|target_entity| entity_to_agent.get(&target_entity).copied());
             (fid.0, fpos.0, fzone.0.0, ftype, fbehavior, apparent_target)
         })
         .collect();
@@ -154,21 +160,41 @@ pub fn export_observations(
         })
         .collect();
 
+    // Drain non-disaster events from the EventLog
+    let sim_event_values: Vec<serde_json::Value> = event_log
+        .events
+        .drain(..)
+        .map(|ev| {
+            serde_json::json!({
+                "event_type": ev.event_type,
+                "zone": ev.zone,
+                "detail": ev.detail,
+            })
+        })
+        .collect();
+
     // Build zone interference lookup for comm range calculation
     let zone_interference: std::collections::HashMap<u32, f32> = zones
         .iter()
         .map(|(id, _, _, _, _, _, ci)| (id.0, ci.factor))
         .collect();
 
-    let visible_zones: Vec<VisibleZone> = zones
+    // Collect all zone data; per-agent filtering applied below.
+    let all_zone_data: Vec<(u32, Position2D, VisibleZone)> = zones
         .iter()
-        .map(|(id, _, terrain, thaw, bio, noise, _ci)| VisibleZone {
-            zone_id: id.0,
-            terrain: terrain.as_str().to_string(),
-            thaw_level: thaw.level,
-            biosphere_activity: bio.level,
-            has_leviathan: leviathan_zones.contains(&id.0),
-            noise_level: noise.level,
+        .map(|(id, zpos, terrain, thaw, bio, noise, _ci)| {
+            (
+                id.0,
+                zpos.0,
+                VisibleZone {
+                    zone_id: id.0,
+                    terrain: terrain.as_str().to_string(),
+                    thaw_level: thaw.level,
+                    biosphere_activity: bio.level,
+                    has_leviathan: leviathan_zones.contains(&id.0),
+                    noise_level: noise.level,
+                },
+            )
         })
         .collect();
 
@@ -192,20 +218,22 @@ pub fn export_observations(
     // Collect all agent positions for visible_agents computation
     let all_agents: Vec<(u32, Position2D, String, bool)> = agents
         .iter()
-        .map(|(id, pos, _, _, _, exhausted, _, action, _, _, _, _, _)| {
-            let action_str = match &action.0 {
-                Action::Noop => "idle",
-                Action::Move { .. } => "moving",
-                Action::Gather { .. } => "gathering",
-                Action::Process { .. } => "processing",
-                Action::Deposit { .. } => "depositing",
-                Action::Build { .. } => "building",
-                Action::Repair { .. } => "repairing",
-                Action::Repel { .. } => "repelling",
-                Action::SendMessage { .. } => "idle",
-            };
-            (id.0, pos.0, action_str.to_string(), exhausted.0)
-        })
+        .map(
+            |(_, id, pos, _, _, _, exhausted, _, action, _, _, _, _, _)| {
+                let action_str = match &action.0 {
+                    Action::Noop => "idle",
+                    Action::Move { .. } => "moving",
+                    Action::Gather { .. } => "gathering",
+                    Action::Process { .. } => "processing",
+                    Action::Deposit { .. } => "depositing",
+                    Action::Build { .. } => "building",
+                    Action::Repair { .. } => "repairing",
+                    Action::Repel { .. } => "repelling",
+                    Action::SendMessage { .. } => "idle",
+                };
+                (id.0, pos.0, action_str.to_string(), exhausted.0)
+            },
+        )
         .collect();
 
     // Collect all resource node data for visibility checks
@@ -258,6 +286,7 @@ pub fn export_observations(
 
     let gather_range = params.0.gather_range;
     for (
+        _entity,
         agent_id,
         pos,
         vel,
@@ -273,6 +302,8 @@ pub fn export_observations(
         inventory,
     ) in agents.iter()
     {
+        // Effective perception accounts for power status
+        let effective_perception = perception.0 * power_status.perception_factor;
         // Build inventory wire
         let inventory_wire: Vec<InventorySlotWire> = inventory
             .slots
@@ -306,13 +337,35 @@ pub fn export_observations(
             biosphere_exposure: exposure.level,
             corruption_phase: corruption.phase_name().to_string(),
             inventory: inventory_wire,
+            zone_terrain: all_zone_data
+                .iter()
+                .find(|(zid, _, _)| *zid == zone.0.0)
+                .map(|(_, _, vz)| vz.terrain.clone())
+                .unwrap_or_else(|| "unknown".to_string()),
+            zone_thaw_level: all_zone_data
+                .iter()
+                .find(|(zid, _, _)| *zid == zone.0.0)
+                .map(|(_, _, vz)| vz.thaw_level)
+                .unwrap_or(0.0),
+            zone_biosphere_activity: all_zone_data
+                .iter()
+                .find(|(zid, _, _)| *zid == zone.0.0)
+                .map(|(_, _, vz)| vz.biosphere_activity)
+                .unwrap_or(0.0),
         };
+
+        // Visible zones: only zones whose center is within effective perception range
+        let visible_zones: Vec<VisibleZone> = all_zone_data
+            .iter()
+            .filter(|(_, zcenter, _)| distance(&pos.0, zcenter) <= effective_perception)
+            .map(|(_, _, vz)| vz.clone())
+            .collect();
 
         // Visible agents: other agents within perception range
         let visible_agents: Vec<VisibleAgent> = all_agents
             .iter()
             .filter(|(id, other_pos, _, _)| {
-                *id != agent_id.0 && distance(&pos.0, other_pos) <= perception.0
+                *id != agent_id.0 && distance(&pos.0, other_pos) <= effective_perception
             })
             .map(|(id, other_pos, action_str, is_exhausted)| VisibleAgent {
                 agent_id: *id,
@@ -325,13 +378,13 @@ pub fn export_observations(
         // Visible resources: within perception range, with quantity noise
         let visible_resources: Vec<VisibleResource> = all_nodes
             .iter()
-            .filter(|(_, node_pos, _, _, _, _)| distance(&pos.0, node_pos) <= perception.0)
+            .filter(|(_, node_pos, _, _, _, _)| distance(&pos.0, node_pos) <= effective_perception)
             .map(
                 |(node_id, node_pos, rtype, quantity, quality, accessible)| {
                     let dist = distance(&pos.0, node_pos);
                     // Noise factor: 0 at distance 0, 0.3 at max perception range
-                    let noise_factor = if perception.0 > 0.0 {
-                        (dist / perception.0) * 0.3
+                    let noise_factor = if effective_perception > 0.0 {
+                        (dist / effective_perception) * 0.3
                     } else {
                         0.0
                     };
@@ -363,8 +416,8 @@ pub fn export_observations(
                 })
                 .map(|(node_id, node_pos, rtype, quantity, quality, _)| {
                     let dist = distance(&pos.0, node_pos);
-                    let noise_factor = if perception.0 > 0.0 {
-                        (dist / perception.0) * 0.3
+                    let noise_factor = if effective_perception > 0.0 {
+                        (dist / effective_perception) * 0.3
                     } else {
                         0.0
                     };
@@ -481,12 +534,12 @@ pub fn export_observations(
             .iter()
             .filter(|(_, fpos, _, ftype, fbehavior, _)| {
                 let dist = distance(&pos.0, fpos);
-                if dist > perception.0 {
+                if dist > effective_perception {
                     return false;
                 }
                 match ftype {
                     FaunaType::Stalker => {
-                        let visibility_range = perception.0 * 0.3;
+                        let visibility_range = effective_perception * 0.3;
                         dist <= visibility_range
                             || **fbehavior == FaunaBehavior::Attacking
                             || **fbehavior == FaunaBehavior::Retreating
@@ -576,7 +629,7 @@ pub fn export_observations(
         // Visible structures: within perception range
         let visible_structures: Vec<VisibleStructure> = all_structures
             .iter()
-            .filter(|(_, spos, _, _, _, _)| distance(&pos.0, spos) <= perception.0)
+            .filter(|(_, spos, _, _, _, _)| distance(&pos.0, spos) <= effective_perception)
             .map(
                 |(sid, spos, stype, health_frac, _, operational)| VisibleStructure {
                     structure_id: *sid,
@@ -680,7 +733,7 @@ pub fn export_observations(
 
         // Filter disaster events by perception range
         let agent_zone_id = zone.0.0;
-        let filtered_events: Vec<serde_json::Value> = disaster_event_values
+        let mut filtered_events: Vec<serde_json::Value> = disaster_event_values
             .iter()
             .filter(|ev| {
                 let event_zones = ev
@@ -696,7 +749,9 @@ pub fn export_observations(
                     return true;
                 }
                 for (zid, zpos, _, _, _, _, _) in zones.iter() {
-                    if event_zones.contains(&zid.0) && distance(&pos.0, &zpos.0) <= perception.0 {
+                    if event_zones.contains(&zid.0)
+                        && distance(&pos.0, &zpos.0) <= effective_perception
+                    {
                         return true;
                     }
                 }
@@ -704,6 +759,24 @@ pub fn export_observations(
             })
             .cloned()
             .collect();
+
+        // Include non-disaster sim events filtered by perception range
+        for ev in &sim_event_values {
+            let event_zone = ev.get("zone").and_then(|v| v.as_u64()).map(|n| n as u32);
+            let visible = match event_zone {
+                Some(ez) if ez == agent_zone_id => true,
+                Some(ez) => {
+                    // Check if the event's zone center is within perception range
+                    all_zone_data.iter().any(|(zid, zcenter, _)| {
+                        *zid == ez && distance(&pos.0, zcenter) <= effective_perception
+                    })
+                }
+                None => true, // Events without a zone are always visible
+            };
+            if visible {
+                filtered_events.push(ev.clone());
+            }
+        }
 
         let obs = Observation {
             tick: clock.tick,
@@ -732,7 +805,7 @@ pub fn export_observations(
                 can_repair,
             },
             visible_agents,
-            visible_zones: visible_zones.clone(),
+            visible_zones,
             visible_resources,
             visible_fauna,
             visible_structures,
