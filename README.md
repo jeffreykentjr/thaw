@@ -6,20 +6,14 @@ Thaw is a continuous-time cooperative multi-agent benchmark. A Bevy ECS simulati
 
 ## Quick start
 
-Install dependencies:
-
-```
-pip install pyzmq msgpack
-```
-
-Build and start the sim (requires Rust 1.94+ and cmake):
+Build and start the sim (see [Building and running](#building-and-running) for prerequisites):
 
 ```
 cargo build --release
 cargo run -- --json-mode
 ```
 
-In another terminal, run this Python agent. It connects, registers, receives observations, and gathers the first available resource each tick.
+Install the Python dependencies (`pip install pyzmq msgpack`), then in another terminal run this agent. It connects, registers, receives observations, and gathers the first available resource each tick.
 
 ```python
 import json
@@ -121,11 +115,3 @@ The `episodes/` directory has several configs for different testing scenarios:
 [docs/api.md](docs/api.md) covers the ZMQ protocol: socket topology, wire format, handshake sequence, and the full schemas for observations, actions, and global state. Read this to build an agent.
 
 The sim also serves a machine-readable rulebook over the control socket. Send `{"type": "rules"}` to get the contents of [thaw-rules.json](thaw-rules.json), which agents can parse at startup to reason about game mechanics programmatically.
-
-## Design
-
-The technical specification describes the design rationale, benchmark goals, and the full world model. It is a design document, not user-facing documentation. The docs above describe the software as built.
-
-## License
-
-See LICENSE.
