@@ -166,9 +166,20 @@ pub struct Observation {
     pub visible_resources: Vec<VisibleResource>,
     #[serde(default)]
     pub visible_fauna: Vec<VisibleFauna>,
+    #[serde(default)]
+    pub visible_structures: Vec<VisibleStructure>,
     pub base_status: BaseStatus,
     pub messages: Vec<MessageWire>,
     pub events: Vec<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VisibleStructure {
+    pub structure_id: u32,
+    pub position: Position2D,
+    pub structure_type: String,
+    pub health_fraction: f32,
+    pub operational: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,12 +259,38 @@ pub struct AvailableActions {
     pub can_repel: Option<RepelInfo>,
     #[serde(default)]
     pub can_send_message: Option<SendMessageInfo>,
+    #[serde(default)]
+    pub can_build: Option<BuildInfo>,
+    #[serde(default)]
+    pub can_repair: Vec<RepairTarget>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SendMessageInfo {
     pub bandwidth_remaining: u32,
     pub agents_in_comm_range: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BuildInfo {
+    pub has_materials: bool,
+    pub material_quantity: u32,
+    pub buildable: Vec<BuildableInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BuildableInfo {
+    pub structure_type: String,
+    pub material_cost: u32,
+    pub can_afford: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RepairTarget {
+    pub structure_id: u32,
+    pub structure_type: String,
+    pub position: Position2D,
+    pub health_fraction: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
