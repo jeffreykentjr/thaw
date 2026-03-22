@@ -112,4 +112,8 @@ pub struct ThroughputTracker {
     /// Number of consecutive ticks where throughput exceeded a given threshold.
     /// Keyed by disaster_id so each WhenThroughput trigger tracks independently.
     pub consecutive_above: HashMap<u32, u64>,
+    /// Highest throughput rate observed across the entire episode.
+    pub peak_throughput: f32,
+    /// Cumulative deliveries across the entire episode (for mean calculation).
+    pub total_lifetime_deliveries: f32,
 }

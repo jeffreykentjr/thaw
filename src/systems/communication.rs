@@ -43,11 +43,19 @@ pub fn deliver_messages(
     zones: Query<(&ZoneId, &CommInterference), With<ZoneBounds>>,
     mut outboxes: Query<(&AgentId, &Position, &CurrentZone, &mut MessageOutbox), With<AgentId>>,
     mut inboxes: Query<(&AgentId, &Position, &mut MessageInbox), With<AgentId>>,
+    structures: Query<(&CurrentZone, &crate::ecs::components::Structure), With<crate::ecs::components::StructureId>>,
 ) {
     // Build zone interference lookup
     let zone_interference: std::collections::HashMap<u32, f32> = zones
         .iter()
         .map(|(zid, ci)| (zid.0, ci.factor))
+        .collect();
+
+    // Build set of zones containing an operational CommRelay
+    let comm_relay_zones: std::collections::HashSet<u32> = structures
+        .iter()
+        .filter(|(_, s)| s.structure_type == crate::ecs::components::StructureType::CommRelay && s.operational)
+        .map(|(cz, _)| cz.0.0)
         .collect();
 
     // Collect all messages to deliver (sender_id, message, target, effective_range)
@@ -62,9 +70,14 @@ pub fn deliver_messages(
             .get(&sender_zone.0 .0)
             .copied()
             .unwrap_or(0.0);
-        let effective_range = params.0.comm_base_range
+        let mut effective_range = params.0.comm_base_range
             * (1.0 - interference)
             * power_status.comm_range_factor;
+
+        // CommRelay in sender's zone provides a 50% range bonus
+        if comm_relay_zones.contains(&sender_zone.0 .0) {
+            effective_range *= 1.5;
+        }
 
         for (msg, target) in outbox.messages.drain(..) {
             to_deliver.push((sender_id.0, sender_pos.0, msg, target, effective_range));

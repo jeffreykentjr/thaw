@@ -59,11 +59,9 @@ fn check_max_ticks(
             running.0 = false;
             // Only insert outcome if not already set
             if existing_outcome.is_none() {
-                let total_deliveries: f32 = tracker.recent_deliveries.iter().map(|(_, a)| *a).sum();
-                let window_secs = 120.0 / config.0.tick_rate as f32;
-                let current_rate = if window_secs > 0.0 { total_deliveries / window_secs } else { 0.0 };
+                let peak_throughput = tracker.peak_throughput;
                 let mean_throughput = if clock.tick > 0 {
-                    total_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
+                    tracker.total_lifetime_deliveries / (clock.tick as f32 / config.0.tick_rate as f32)
                 } else {
                     0.0
                 };
@@ -73,7 +71,7 @@ fn check_max_ticks(
                         outcome: "timeout".to_string(),
                         survival_ticks: clock.tick,
                         extraction_completion: None,
-                        peak_throughput: current_rate,
+                        peak_throughput,
                         mean_throughput,
                         scenario_results: None,
                     },

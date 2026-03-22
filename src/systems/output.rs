@@ -141,7 +141,7 @@ pub fn export_observations(
             (pos.0, ps.slots, ps.occupied, ps.operational, depot.is_some())
         });
 
-    let base_status = build_base_status(&outpost);
+    let base_status = build_base_status(&outpost, &config.0, clock.tick);
 
     // Collect all agent positions for visible_agents computation
     let all_agents: Vec<(u32, Position2D, String, bool)> = agents
@@ -672,6 +672,7 @@ pub fn export_global_state(
     agents: Query<&AgentId>,
     outpost: Query<&Integrity, With<Outpost>>,
     fauna_query: Query<&FaunaId>,
+    disaster_tracker: Res<DisasterTracker>,
 ) {
     let zone_count = zones.iter().count() as f32;
     let thaw_progress = if zone_count > 0.0 {
@@ -682,13 +683,18 @@ pub fn export_global_state(
 
     let base_integrity = outpost.iter().next().map(|i| i.0).unwrap_or(0.0);
 
+    let active_disasters: Vec<String> = disaster_tracker.active_temporary
+        .iter()
+        .map(|d| format!("{} zones={:?}", d.effect_type, d.zones))
+        .collect();
+
     let state = GlobalState {
         tick: clock.tick,
         sim_time: clock.sim_time,
         base_integrity,
         thaw_progress,
         agent_count: agents.iter().count() as u32,
-        active_disasters: vec![],
+        active_disasters,
         fauna_count: fauna_query.iter().count() as u32,
     };
 
@@ -714,10 +720,23 @@ fn build_base_status(
         &ContaminationLevel,
         Option<&ExtractionDepot>,
     )>,
+    config: &crate::config::EpisodeConfig,
+    current_tick: u64,
 ) -> BaseStatus {
     if let Some((_, _, thermal, power, biofilter, station, integrity, contamination, depot)) =
         outpost.iter().next()
     {
+        // Extract extraction requirements and ticks_until_extraction from config
+        let (req_heat, req_fuel, req_filter, ticks_until) = match &config.game_mode {
+            crate::config::GameMode::Extraction(ext) => (
+                ext.required_heat_cells,
+                ext.required_fuel_rods,
+                ext.required_filter_compound,
+                ext.extraction_tick.saturating_sub(current_tick),
+            ),
+            _ => (0, 0, 0, 0),
+        };
+
         BaseStatus {
             integrity: integrity.0,
             thermal: SubsystemStatus {
@@ -745,10 +764,10 @@ fn build_base_status(
                 operational: station.operational,
             },
             extraction_depot: depot.map(|d| ExtractionDepotStatus {
-                heat_cells: StoredVsRequired { stored: d.heat_cells, required: 0 },
-                fuel_rods: StoredVsRequired { stored: d.fuel_rods, required: 0 },
-                filter_compound: StoredVsRequired { stored: d.filter_compound, required: 0 },
-                ticks_until_extraction: 0,
+                heat_cells: StoredVsRequired { stored: d.heat_cells, required: req_heat },
+                fuel_rods: StoredVsRequired { stored: d.fuel_rods, required: req_fuel },
+                filter_compound: StoredVsRequired { stored: d.filter_compound, required: req_filter },
+                ticks_until_extraction: ticks_until,
             }),
         }
     } else {
@@ -857,6 +876,7 @@ pub fn publish_final_score(
     clock: Res<SimClock>,
     mut outcome: Option<ResMut<crate::scoring::EpisodeOutcome>>,
     running: Res<EpisodeRunning>,
+    metrics_log: Option<ResMut<crate::scoring::MetricsLog>>,
 ) {
     if running.0 {
         return;
@@ -869,6 +889,14 @@ pub fn publish_final_score(
         return;
     }
     outcome.published = true;
+
+    // Flush metrics log before publishing final score
+    if let Some(mut log) = metrics_log {
+        use std::io::Write;
+        if let Err(e) = log.writer.flush() {
+            eprintln!("thaw: metrics log flush error: {}", e);
+        }
+    }
 
     let payload = net::serialize(&outcome.score, sockets.use_json);
     let msg = net::build_state_message(clock.tick, &payload);
