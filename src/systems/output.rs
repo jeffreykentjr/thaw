@@ -56,7 +56,7 @@ pub fn export_observations(
         .iter()
         .map(|(id, terrain, thaw, bio, noise)| VisibleZone {
             zone_id: id.0,
-            terrain: format!("{:?}", terrain),
+            terrain: terrain.as_str().to_string(),
             thaw_level: thaw.level,
             biosphere_activity: bio.level,
             has_leviathan: false,
@@ -329,7 +329,7 @@ pub fn export_observations(
                     action_type: action_outcome.action_executed.action_type.clone(),
                     target: action_outcome.action_executed.target,
                 },
-                result: format!("{:?}", action_outcome.result),
+                result: action_outcome.result.as_str().to_string(),
                 detail: action_outcome.detail.clone(),
             }),
             available_actions: AvailableActions {

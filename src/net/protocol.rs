@@ -129,6 +129,10 @@ pub struct ParamsInfo {
     pub base_repel_cost: f32,
     pub comm_base_range: f32,
     pub movement_speed: f32,
+    pub exposure_threshold: f32,
+    pub exposure_decay_rate: f32,
+    pub repel_threshold: u32,
+    pub repel_window: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -432,6 +436,10 @@ impl RegistrationResponse {
                     base_repel_cost: p.base_repel_cost,
                     comm_base_range: p.comm_base_range,
                     movement_speed: p.movement_speed,
+                    exposure_threshold: config.corruption.exposure_threshold,
+                    exposure_decay_rate: config.corruption.decay_rate,
+                    repel_threshold: config.fauna.repel_threshold,
+                    repel_window: config.fauna.repel_window,
                 },
             },
         }

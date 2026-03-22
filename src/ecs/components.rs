@@ -56,6 +56,16 @@ impl Terrain {
             _ => Terrain::Frozen,
         }
     }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Terrain::Frozen => "frozen",
+            Terrain::Thawing => "thawing",
+            Terrain::Thawed => "thawed",
+            Terrain::Flooded => "flooded",
+            Terrain::Overgrown => "overgrown",
+        }
+    }
 }
 
 // -- Zone components --
@@ -292,6 +302,20 @@ pub enum ActionResult {
     Invalid,
     Exhausted,
     Pending, // multi-tick action in progress
+}
+
+impl ActionResult {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ActionResult::Success => "success",
+            ActionResult::FailedPrecondition => "failed_precondition",
+            ActionResult::Interrupted => "interrupted",
+            ActionResult::Deflected => "deflected",
+            ActionResult::Invalid => "invalid",
+            ActionResult::Exhausted => "exhausted",
+            ActionResult::Pending => "pending",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
