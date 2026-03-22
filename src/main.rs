@@ -1,0 +1,166 @@
+use bevy_app::{App, AppExit, FixedUpdate, ScheduleRunnerPlugin, Startup, Update};
+use bevy_ecs::prelude::*;
+use bevy_time::{Fixed, Time, TimePlugin};
+use clap::Parser;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use thaw::config::loader::load_episode_config;
+use thaw::ecs::resources::*;
+use thaw::net;
+use thaw::systems::{input, output, simulation};
+
+#[derive(Parser, Debug)]
+#[command(name = "thaw", about = "Continuous-time cooperative multi-agent benchmark")]
+struct Cli {
+    /// Path to episode config file (TOML)
+    #[arg(short, long, default_value = "episodes/standard.toml")]
+    config: PathBuf,
+
+    /// Lock simulation to real-time (default: run as fast as possible)
+    #[arg(long)]
+    realtime: bool,
+
+    /// Use TCP transport instead of IPC for ZMQ sockets
+    #[arg(long)]
+    tcp: bool,
+
+    /// Use JSON serialization instead of MessagePack (for debugging)
+    #[arg(long)]
+    json_mode: bool,
+}
+
+fn advance_sim_clock(mut clock: ResMut<SimClock>) {
+    clock.tick += 1;
+    clock.sim_time += clock.dt;
+    clock.wall_time = std::time::Instant::now();
+}
+
+fn check_max_ticks(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    mut running: ResMut<EpisodeRunning>,
+) {
+    if let Some(max_ticks) = config.0.max_ticks {
+        if clock.tick >= max_ticks {
+            running.0 = false;
+        }
+    }
+}
+
+fn exit_when_done(running: Res<EpisodeRunning>, mut exit: MessageWriter<AppExit>) {
+    if !running.0 {
+        exit.write(AppExit::Success);
+    }
+}
+
+fn main() {
+    let cli = Cli::parse();
+
+    let config = match load_episode_config(&cli.config) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("thaw: {}", e);
+            std::process::exit(1);
+        }
+    };
+
+    let tick_rate = config.tick_rate;
+    let tick_duration = Duration::from_secs_f64(1.0 / f64::from(tick_rate));
+    let realtime = cli.realtime || config.realtime_lock;
+
+    let sim_clock = SimClock::new(tick_rate, realtime);
+    let rng = SimRng::new(config.seed);
+    let params = config.params.clone();
+
+    println!(
+        "thaw: seed={} tick_rate={}Hz mode={} agents={}",
+        config.seed,
+        tick_rate,
+        match &config.game_mode {
+            thaw::config::GameMode::Extraction(_) => "extraction",
+            thaw::config::GameMode::Endurance => "endurance",
+            thaw::config::GameMode::Scenario(_) => "scenario",
+        },
+        config.agents.count
+    );
+
+    // Create ZMQ sockets
+    let sockets = match net::create_zmq_sockets(cli.tcp, cli.json_mode) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("thaw: {}", e);
+            std::process::exit(1);
+        }
+    };
+
+    let agent_registry = net::AgentRegistry::new(config.agents.count);
+
+    let loop_delay = if realtime { tick_duration } else { Duration::ZERO };
+
+    let mut app = App::new();
+    app.add_plugins(TimePlugin);
+    app.add_plugins(ScheduleRunnerPlugin::run_loop(loop_delay));
+    app.insert_resource(Time::<Fixed>::from_duration(tick_duration));
+
+    app.insert_resource(sim_clock);
+    app.insert_resource(rng);
+    app.insert_resource(GameParamsRes(params));
+    app.insert_resource(EpisodeConfigRes(config));
+    app.insert_resource(EpisodeRunning(true));
+    app.insert_resource(NextEntityId(0));
+    app.insert_resource(sockets);
+    app.insert_resource(agent_registry);
+    app.insert_resource(UseTcp(cli.tcp));
+
+    // Startup: spawn world entities
+    app.add_systems(Startup, simulation::spawn_world);
+
+    // FixedUpdate: simulation tick pipeline
+    // Stage: input
+    app.add_systems(
+        FixedUpdate,
+        (
+            advance_sim_clock,
+            input::consume_actions.after(advance_sim_clock),
+        ),
+    );
+
+    // Stage: simulation
+    app.add_systems(
+        FixedUpdate,
+        (
+            simulation::advance_thaw,
+            simulation::update_routes,
+            simulation::decay_harvest_noise,
+        )
+            .after(input::consume_actions),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::apply_movement
+            .after(input::consume_actions)
+            .after(simulation::advance_thaw),
+    );
+    app.add_systems(
+        FixedUpdate,
+        simulation::tick_energy
+            .after(simulation::apply_movement),
+    );
+
+    // Stage: output
+    app.add_systems(
+        FixedUpdate,
+        (
+            output::export_observations,
+            output::export_global_state,
+            check_max_ticks,
+        )
+            .after(simulation::tick_energy),
+    );
+
+    // Update (runs every app loop iteration): control socket + exit check
+    app.add_systems(Update, (output::handle_control_messages, exit_when_done));
+
+    app.run();
+}

@@ -1,0 +1,197 @@
+use std::path::Path;
+
+use crate::config::{EpisodeConfig, RawEpisodeConfig};
+
+pub fn load_episode_config(path: &Path) -> Result<EpisodeConfig, String> {
+    let content = std::fs::read_to_string(path)
+        .map_err(|e| format!("failed to read config file {}: {}", path.display(), e))?;
+
+    let raw: RawEpisodeConfig = toml::from_str(&content)
+        .map_err(|e| format!("failed to parse config file {}: {}", path.display(), e))?;
+
+    let config = raw.resolve()?;
+
+    validate_config(&config)?;
+
+    Ok(config)
+}
+
+fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
+    if config.tick_rate == 0 {
+        return Err("tick_rate must be > 0".to_string());
+    }
+
+    if config.agents.count == 0 {
+        return Err("agent count must be > 0".to_string());
+    }
+
+    if config.map.zones.is_empty() {
+        return Err("map must have at least one zone".to_string());
+    }
+
+    // Verify spawn zone exists
+    let zone_ids: Vec<u32> = config.map.zones.iter().map(|z| z.zone_id).collect();
+    if !zone_ids.contains(&config.agents.spawn_zone) {
+        return Err(format!(
+            "agent spawn_zone {} not found in map zones",
+            config.agents.spawn_zone
+        ));
+    }
+
+    // Verify outpost zone exists
+    if !zone_ids.contains(&config.outpost.zone_id) {
+        return Err(format!(
+            "outpost zone {} not found in map zones",
+            config.outpost.zone_id
+        ));
+    }
+
+    // Verify route endpoints reference valid zones
+    for route in &config.map.routes {
+        if !zone_ids.contains(&route.zone_a) {
+            return Err(format!(
+                "route {} references unknown zone_a {}",
+                route.route_id, route.zone_a
+            ));
+        }
+        if !zone_ids.contains(&route.zone_b) {
+            return Err(format!(
+                "route {} references unknown zone_b {}",
+                route.route_id, route.zone_b
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::NamedTempFile;
+
+    fn minimal_config_toml() -> String {
+        r#"
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 3600
+resources = []
+disasters = []
+
+[map]
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+radius = 100.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 1
+position = { x = 200.0, y = 0.0 }
+radius = 80.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[thaw]
+thaw_rate = 0.001
+acceleration = 0.0001
+[[thaw.thaw_centers]]
+position = { x = 200.0, y = 0.0 }
+intensity = 1.0
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 2
+[outpost.thermal]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.1
+[outpost.power]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.1
+[outpost.biofilter]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.1
+
+[agents]
+count = 4
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.5
+perception_range = 100.0
+inventory_slots = 4
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+[fauna]
+grazer_noise_threshold = 5.0
+grazer_pack_size_min = 2
+grazer_pack_size_max = 6
+stalker_stationary_threshold = 60
+stalker_biosphere_threshold = 0.6
+leviathan_biosphere_threshold = 0.9
+leviathan_spawn_chance_per_tick = 0.0001
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+[corruption]
+exposure_threshold = 0.3
+base_rate = 0.01
+onset_threshold = 10.0
+assimilation_rate = 0.005
+decay_rate = 0.02
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+"#
+        .to_string()
+    }
+
+    #[test]
+    fn test_load_minimal_config() {
+        let mut tmpfile = NamedTempFile::new().unwrap();
+        write!(tmpfile, "{}", minimal_config_toml()).unwrap();
+        let config = load_episode_config(tmpfile.path());
+        assert!(config.is_ok(), "config load failed: {:?}", config.err());
+        let config = config.unwrap();
+        assert_eq!(config.tick_rate, 60);
+        assert_eq!(config.seed, 42);
+        assert_eq!(config.agents.count, 4);
+        assert_eq!(config.map.zones.len(), 2);
+        assert_eq!(config.map.routes.len(), 1);
+    }
+
+    #[test]
+    fn test_load_standard_toml() {
+        let path = std::path::Path::new("episodes/standard.toml");
+        if !path.exists() {
+            // Skip if running from a different working directory
+            return;
+        }
+        let config = load_episode_config(path);
+        assert!(config.is_ok(), "standard.toml failed: {:?}", config.err());
+        let config = config.unwrap();
+        assert_eq!(config.map.zones.len(), 5);
+        assert_eq!(config.map.routes.len(), 6);
+        assert_eq!(config.agents.count, 4);
+        assert_eq!(config.resources.len(), 4);
+        assert_eq!(config.disasters.len(), 3);
+    }
+}

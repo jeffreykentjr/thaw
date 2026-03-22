@@ -1,0 +1,95 @@
+use bevy_ecs::prelude::*;
+
+use super::components::*;
+
+#[derive(Bundle)]
+pub struct ZoneBundle {
+    pub zone_id: ZoneId,
+    pub position: Position,
+    pub bounds: ZoneBounds,
+    pub thaw_state: ThawState,
+    pub terrain: Terrain,
+    pub biosphere_activity: BiosphereActivity,
+    pub comm_interference: CommInterference,
+    pub harvest_noise: HarvestNoise,
+}
+
+#[derive(Bundle)]
+pub struct RouteBundle {
+    pub route_id: RouteId,
+    pub endpoints: RouteEndpoints,
+    pub traversable: Traversable,
+    pub base_traversal_cost: BaseTraversalCost,
+    pub traversal_cost: TraversalCost,
+    pub thaw_state: RouteThawState,
+}
+
+#[derive(Bundle)]
+pub struct AgentBundle {
+    pub agent_id: AgentId,
+    pub position: Position,
+    pub velocity: Velocity,
+    pub current_zone: CurrentZone,
+    pub energy: Energy,
+    pub exhausted: Exhausted,
+    pub inventory: Inventory,
+    pub perception_range: PerceptionRange,
+    pub perception_shape: PerceptionShape,
+    pub action_buffer: ActionBuffer,
+    pub action_timestamp: ActionTimestamp,
+    pub action_outcome: ActionOutcome,
+    pub message_outbox: MessageOutbox,
+    pub message_inbox: MessageInbox,
+    pub bandwidth_budget: BandwidthBudget,
+    pub biosphere_exposure: BiosphereExposure,
+    pub corruption_state: CorruptionState,
+}
+
+#[derive(Bundle)]
+pub struct ResourceNodeBundle {
+    pub node_id: ResourceNodeId,
+    pub position: Position,
+    pub current_zone: CurrentZone,
+    pub resource_type: ResourceNodeType,
+    pub quantity: ResourceQuantity,
+    pub quality: ResourceQuality,
+    pub accessible: Accessible,
+    pub requires_thaw: RequiresThawLevel,
+    pub degrade_at: DegradeAtThawLevel,
+    pub harvest_noise: NodeHarvestNoise,
+}
+
+#[derive(Bundle)]
+pub struct OutpostBundle {
+    pub outpost: Outpost,
+    pub position: Position,
+    pub current_zone: CurrentZone,
+    pub thermal: ThermalRegulator,
+    pub power: PowerGenerator,
+    pub biofilter: Biofilter,
+    pub processing_station: ProcessingStation,
+    pub integrity: Integrity,
+    pub contamination: ContaminationLevel,
+}
+
+#[derive(Bundle)]
+pub struct FaunaBundle {
+    pub fauna_id: FaunaId,
+    pub position: Position,
+    pub velocity: Velocity,
+    pub current_zone: CurrentZone,
+    pub fauna_type: FaunaType,
+    pub behavior: FaunaBehavior,
+    pub stats: FaunaStats,
+    pub target: FaunaTarget,
+    pub home_zone: FaunaHomeZone,
+    pub interest_timer: InterestTimer,
+}
+
+#[derive(Bundle)]
+pub struct StructureBundle {
+    pub structure_id: StructureId,
+    pub position: Position,
+    pub current_zone: CurrentZone,
+    pub structure: Structure,
+}
