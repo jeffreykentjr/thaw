@@ -199,7 +199,7 @@ pub fn process_control_messages(
                         registry.registered.len(),
                         registry.expected_count
                     );
-                    let resp = RegistrationResponse::from_config(config);
+                    let resp = registration_response_from_config(config);
                     serialize(&resp, sockets.use_json)
                 }
             }
@@ -229,7 +229,7 @@ pub fn process_control_messages(
                 }
             }
             Ok(ControlRequest::Info) => {
-                let resp = RegistrationResponse::from_config(config);
+                let resp = registration_response_from_config(config);
                 serialize(&resp, sockets.use_json)
             }
             Ok(ControlRequest::Spectate) => {

@@ -2,13 +2,9 @@ pub mod loader;
 
 use serde::{Deserialize, Serialize};
 
-// -- Position --
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default)]
-pub struct Position2D {
-    pub x: f32,
-    pub y: f32,
-}
+// Re-export wire-visible types from thaw-protocol so the rest of the sim
+// can continue to use `crate::config::Position2D` etc.
+pub use thaw_protocol::{ExtractionConfig, Position2D, ScenarioCriterion};
 
 // -- Game mode --
 
@@ -30,34 +26,8 @@ pub enum GameMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ExtractionConfig {
-    pub extraction_tick: u64,
-    pub required_heat_cells: u32,
-    pub required_fuel_rods: u32,
-    pub required_filter_compound: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScenarioConfig {
     pub success_criteria: Vec<ScenarioCriterion>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
-pub enum ScenarioCriterion {
-    #[serde(rename = "survive_ticks")]
-    SurviveTicks { ticks: u64 },
-    #[serde(rename = "maintain_throughput")]
-    MaintainThroughput { min_rate: f32, for_ticks: u64 },
-    #[serde(rename = "detect_corruption")]
-    DetectCorruption { max_latency_ticks: u64 },
-    #[serde(rename = "recover_from_plague")]
-    RecoverFromPlague {
-        resource_type: String,
-        recovery_ticks: u64,
-    },
-    #[serde(rename = "repel_leviathan")]
-    RepelLeviathan { max_ticks: u64 },
 }
 
 // -- Map config --

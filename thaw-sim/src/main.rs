@@ -5,10 +5,10 @@ use clap::Parser;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use thaw::config::loader::load_episode_config;
-use thaw::ecs::resources::*;
-use thaw::net;
-use thaw::systems::{communication, input, output, simulation};
+use thaw_sim::config::loader::load_episode_config;
+use thaw_sim::ecs::resources::*;
+use thaw_sim::net;
+use thaw_sim::systems::{communication, input, output, simulation};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -49,12 +49,15 @@ fn check_max_ticks(
     config: Res<EpisodeConfigRes>,
     tracker: Res<ThroughputTracker>,
     counters: Res<LifetimeCounters>,
-    corruption_tracker: Res<thaw::ecs::resources::CorruptionTracker>,
-    adaptation_trackers: Res<thaw::ecs::resources::AdaptationTrackers>,
-    agents: Query<&thaw::ecs::components::ActionTimestamp, With<thaw::ecs::components::AgentId>>,
+    corruption_tracker: Res<thaw_sim::ecs::resources::CorruptionTracker>,
+    adaptation_trackers: Res<thaw_sim::ecs::resources::AdaptationTrackers>,
+    agents: Query<
+        &thaw_sim::ecs::components::ActionTimestamp,
+        With<thaw_sim::ecs::components::AgentId>,
+    >,
     mut running: ResMut<EpisodeRunning>,
     mut commands: Commands,
-    existing_outcome: Option<Res<thaw::scoring::EpisodeOutcome>>,
+    existing_outcome: Option<Res<thaw_sim::scoring::EpisodeOutcome>>,
 ) {
     if existing_outcome.is_some() && !running.0 {
         // Outcome already determined by check_episode_end (scenario/extraction)
@@ -68,7 +71,7 @@ fn check_max_ticks(
         // Only insert outcome if not already set
         if existing_outcome.is_none() {
             println!("thaw: episode ended -- max_ticks reached (timeout)");
-            let score = thaw::scoring::build_episode_score(
+            let score = thaw_sim::scoring::build_episode_score(
                 "timeout",
                 clock.tick,
                 config.0.tick_rate,
@@ -81,7 +84,7 @@ fn check_max_ticks(
                 None,
                 None,
             );
-            commands.insert_resource(thaw::scoring::EpisodeOutcome {
+            commands.insert_resource(thaw_sim::scoring::EpisodeOutcome {
                 score,
                 published: false,
             });
@@ -119,9 +122,9 @@ fn main() {
         config.seed,
         tick_rate,
         match &config.game_mode {
-            thaw::config::GameMode::Extraction(_) => "extraction",
-            thaw::config::GameMode::Endurance => "endurance",
-            thaw::config::GameMode::Scenario(_) => "scenario",
+            thaw_sim::config::GameMode::Extraction(_) => "extraction",
+            thaw_sim::config::GameMode::Endurance => "endurance",
+            thaw_sim::config::GameMode::Scenario(_) => "scenario",
         },
         config.agents.count
     );
@@ -168,7 +171,7 @@ fn main() {
     app.insert_resource(LeviathanRepelTracker::default());
 
     // Metrics log
-    match thaw::scoring::MetricsLog::new(&cli.metrics_path) {
+    match thaw_sim::scoring::MetricsLog::new(&cli.metrics_path) {
         Ok(log) => {
             app.insert_resource(log);
         }

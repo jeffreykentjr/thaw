@@ -3,6 +3,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Position2D;
 
+// Re-export wire-visible types from thaw-protocol so the rest of the sim
+// can continue to use `use crate::ecs::components::*`.
+pub use thaw_protocol::{
+    Action, ActionResult, ActionSummary, InventorySlot, ItemType, Message, MessagePayload,
+    MessageTarget, ResourceType, StructureType,
+};
+
 // -- ID newtypes --
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Component, Serialize, Deserialize)]
@@ -137,76 +144,6 @@ pub enum PerceptionShape {
 
 // -- Inventory --
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ResourceType {
-    GeothermalOre,
-    CryoCrystal,
-    XenofloraSample,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ItemType {
-    // Raw resources
-    GeothermalOre,
-    CryoCrystal,
-    XenofloraSample,
-    // Processed goods
-    HeatCell,
-    FuelRod,
-    FilterCompound,
-    // Construction
-    BuildingMaterial,
-}
-
-impl ItemType {
-    pub fn is_raw(&self) -> bool {
-        matches!(
-            self,
-            ItemType::GeothermalOre | ItemType::CryoCrystal | ItemType::XenofloraSample
-        )
-    }
-
-    pub fn is_processed(&self) -> bool {
-        matches!(
-            self,
-            ItemType::HeatCell | ItemType::FuelRod | ItemType::FilterCompound
-        )
-    }
-
-    pub fn from_resource_type(rt: ResourceType) -> Self {
-        match rt {
-            ResourceType::GeothermalOre => ItemType::GeothermalOre,
-            ResourceType::CryoCrystal => ItemType::CryoCrystal,
-            ResourceType::XenofloraSample => ItemType::XenofloraSample,
-        }
-    }
-
-    pub fn processed_form(&self) -> Option<ItemType> {
-        match self {
-            ItemType::GeothermalOre => Some(ItemType::HeatCell),
-            ItemType::CryoCrystal => Some(ItemType::FuelRod),
-            ItemType::XenofloraSample => Some(ItemType::FilterCompound),
-            _ => None,
-        }
-    }
-
-    pub fn processing_yield_factor(&self) -> f32 {
-        match self {
-            ItemType::GeothermalOre => 0.8,
-            ItemType::CryoCrystal => 0.6,
-            ItemType::XenofloraSample => 0.7,
-            _ => 1.0, // BuildingMaterial from any raw
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct InventorySlot {
-    pub item_type: ItemType,
-    pub quantity: u32,
-    pub quality: f32,
-}
-
 #[derive(Debug, Clone, Component)]
 pub struct Inventory {
     pub slots: Vec<Option<InventorySlot>>,
@@ -232,70 +169,6 @@ impl Inventory {
 
 // -- Actions --
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub enum Action {
-    #[default]
-    Noop,
-    Move {
-        target: Position2D,
-    },
-    Gather {
-        resource_node: u64,
-    },
-    Process {
-        input_slot: usize,
-        station: u64,
-        #[serde(default)]
-        building_material: bool,
-    },
-    Deposit {
-        target: u64,
-        slot: usize,
-    },
-    Build {
-        structure_type: StructureType,
-        position: Position2D,
-    },
-    Repair {
-        target: u64,
-    },
-    Repel {
-        zone: u32,
-    },
-    SendMessage {
-        message: Message,
-        target: MessageTarget,
-    },
-}
-
-impl Action {
-    pub fn action_type_str(&self) -> &'static str {
-        match self {
-            Action::Noop => "noop",
-            Action::Move { .. } => "move",
-            Action::Gather { .. } => "gather",
-            Action::Process { .. } => "process",
-            Action::Deposit { .. } => "deposit",
-            Action::Build { .. } => "build",
-            Action::Repair { .. } => "repair",
-            Action::Repel { .. } => "repel",
-            Action::SendMessage { .. } => "send_message",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum StructureType {
-    FieldStation,
-    CommRelay,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum MessageTarget {
-    Agent(u32),
-    Broadcast,
-}
-
 #[derive(Debug, Clone, Component)]
 pub struct ActionBuffer(pub Action);
 
@@ -309,37 +182,6 @@ impl Default for ActionBuffer {
 pub struct ActionTimestamp(pub u64);
 
 // -- Action outcome --
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum ActionResult {
-    Success,
-    FailedPrecondition,
-    Interrupted,
-    Deflected,
-    Invalid,
-    Exhausted,
-    Pending, // multi-tick action in progress
-}
-
-impl ActionResult {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            ActionResult::Success => "success",
-            ActionResult::FailedPrecondition => "failed_precondition",
-            ActionResult::Interrupted => "interrupted",
-            ActionResult::Deflected => "deflected",
-            ActionResult::Invalid => "invalid",
-            ActionResult::Exhausted => "exhausted",
-            ActionResult::Pending => "pending",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ActionSummary {
-    pub action_type: String,
-    pub target: Option<u64>,
-}
 
 #[derive(Debug, Clone, Component, Serialize, Deserialize)]
 pub struct ActionOutcome {
@@ -411,64 +253,6 @@ impl Default for BiosphereExposure {
 }
 
 // -- Messages --
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Message {
-    pub sender: u32,
-    pub tick: u64,
-    pub payload: MessagePayload,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum MessagePayload {
-    ResourceSighting {
-        position: Position2D,
-        resource_type: ResourceType,
-        quantity: f32,
-    },
-    ThreatAlert {
-        position: Position2D,
-        fauna_count: u32,
-    },
-    PositionReport {
-        position: Position2D,
-        current_action: String,
-    },
-    RoleDeclaration {
-        role: String,
-    },
-    CoordinationRequest {
-        task: String,
-        position: Position2D,
-        needed_agents: u32,
-    },
-    CoordinationAck {
-        request_id: u32,
-        eta_ticks: u32,
-    },
-    InventoryReport {
-        contents: Vec<(String, u32)>,
-    },
-    Warning {
-        target_agent: u32,
-        reason: String,
-    },
-}
-
-impl MessagePayload {
-    pub fn bandwidth_cost(&self) -> u32 {
-        match self {
-            MessagePayload::ResourceSighting { .. } => 2,
-            MessagePayload::ThreatAlert { .. } => 2,
-            MessagePayload::PositionReport { .. } => 1,
-            MessagePayload::RoleDeclaration { .. } => 1,
-            MessagePayload::CoordinationRequest { .. } => 3,
-            MessagePayload::CoordinationAck { .. } => 1,
-            MessagePayload::InventoryReport { .. } => 2,
-            MessagePayload::Warning { .. } => 2,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Component, Default)]
 pub struct MessageOutbox {
