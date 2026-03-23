@@ -51,7 +51,18 @@ impl AgentRegistry {
 
 // -- Socket initialization --
 
-pub fn create_zmq_sockets(use_tcp: bool, use_json: bool) -> Result<ZmqSockets, String> {
+pub struct EndpointOverrides {
+    pub obs: Option<String>,
+    pub act: Option<String>,
+    pub state: Option<String>,
+    pub ctrl: Option<String>,
+}
+
+pub fn create_zmq_sockets(
+    use_tcp: bool,
+    use_json: bool,
+    overrides: &EndpointOverrides,
+) -> Result<(ZmqSockets, crate::ecs::resources::ZmqEndpoints), String> {
     let ctx = zmq::Context::new();
 
     let obs_pub = ctx
@@ -67,35 +78,50 @@ pub fn create_zmq_sockets(use_tcp: bool, use_json: bool) -> Result<ZmqSockets, S
         .socket(zmq::REP)
         .map_err(|e| format!("failed to create ctrl REP socket: {}", e))?;
 
-    if use_tcp {
-        obs_pub
-            .bind("tcp://0.0.0.0:9100")
-            .map_err(|e| format!("bind obs: {}", e))?;
-        act_pull
-            .bind("tcp://0.0.0.0:9101")
-            .map_err(|e| format!("bind act: {}", e))?;
-        state_pub
-            .bind("tcp://0.0.0.0:9102")
-            .map_err(|e| format!("bind state: {}", e))?;
-        ctrl_rep
-            .bind("tcp://0.0.0.0:9103")
-            .map_err(|e| format!("bind ctrl: {}", e))?;
-        println!("thaw: ZMQ listening on TCP ports 9100-9103");
+    // Determine endpoints: CLI overrides take precedence, then --tcp/IPC defaults
+    let (def_obs, def_act, def_state, def_ctrl) = if use_tcp {
+        (
+            "tcp://0.0.0.0:9100",
+            "tcp://0.0.0.0:9101",
+            "tcp://0.0.0.0:9102",
+            "tcp://0.0.0.0:9103",
+        )
     } else {
-        obs_pub
-            .bind("ipc:///tmp/thaw-obs")
-            .map_err(|e| format!("bind obs: {}", e))?;
-        act_pull
-            .bind("ipc:///tmp/thaw-act")
-            .map_err(|e| format!("bind act: {}", e))?;
-        state_pub
-            .bind("ipc:///tmp/thaw-state")
-            .map_err(|e| format!("bind state: {}", e))?;
-        ctrl_rep
-            .bind("ipc:///tmp/thaw-ctrl")
-            .map_err(|e| format!("bind ctrl: {}", e))?;
-        println!("thaw: ZMQ listening on IPC (ipc:///tmp/thaw-*)");
-    }
+        (
+            "ipc:///tmp/thaw-obs",
+            "ipc:///tmp/thaw-act",
+            "ipc:///tmp/thaw-state",
+            "ipc:///tmp/thaw-ctrl",
+        )
+    };
+    let obs_ep = overrides.obs.clone().unwrap_or_else(|| def_obs.to_string());
+    let act_ep = overrides.act.clone().unwrap_or_else(|| def_act.to_string());
+    let state_ep = overrides
+        .state
+        .clone()
+        .unwrap_or_else(|| def_state.to_string());
+    let ctrl_ep = overrides
+        .ctrl
+        .clone()
+        .unwrap_or_else(|| def_ctrl.to_string());
+
+    obs_pub
+        .bind(&obs_ep)
+        .map_err(|e| format!("bind obs ({}): {}", obs_ep, e))?;
+    act_pull
+        .bind(&act_ep)
+        .map_err(|e| format!("bind act ({}): {}", act_ep, e))?;
+    state_pub
+        .bind(&state_ep)
+        .map_err(|e| format!("bind state ({}): {}", state_ep, e))?;
+    ctrl_rep
+        .bind(&ctrl_ep)
+        .map_err(|e| format!("bind ctrl ({}): {}", ctrl_ep, e))?;
+
+    println!(
+        "thaw: ZMQ listening on obs={} act={} state={} ctrl={}",
+        obs_ep, act_ep, state_ep, ctrl_ep
+    );
 
     // Set non-blocking receive on action socket
     act_pull
@@ -107,13 +133,23 @@ pub fn create_zmq_sockets(use_tcp: bool, use_json: bool) -> Result<ZmqSockets, S
         .set_rcvtimeo(0)
         .map_err(|e| format!("set rcvtimeo: {}", e))?;
 
-    Ok(ZmqSockets {
-        obs_pub,
-        act_pull,
-        state_pub,
-        ctrl_rep,
-        use_json,
-    })
+    let endpoints = crate::ecs::resources::ZmqEndpoints {
+        obs: obs_ep,
+        act: act_ep,
+        state: state_ep,
+        ctrl: ctrl_ep,
+    };
+
+    Ok((
+        ZmqSockets {
+            obs_pub,
+            act_pull,
+            state_pub,
+            ctrl_rep,
+            use_json,
+        },
+        endpoints,
+    ))
 }
 
 // -- Serialization helpers --
@@ -151,7 +187,7 @@ pub fn process_control_messages(
     sockets: &ZmqSockets,
     registry: &mut AgentRegistry,
     config: &EpisodeConfig,
-    use_tcp: bool,
+    endpoints: &crate::ecs::resources::ZmqEndpoints,
 ) {
     loop {
         let msg = match sockets.ctrl_rep.recv_bytes(zmq::DONTWAIT) {
@@ -232,26 +268,13 @@ pub fn process_control_messages(
                 let resp = registration_response_from_config(config);
                 serialize(&resp, sockets.use_json)
             }
-            Ok(ControlRequest::Spectate) => {
-                let (obs_ep, state_ep) = if use_tcp {
-                    (
-                        "tcp://0.0.0.0:9100".to_string(),
-                        "tcp://0.0.0.0:9102".to_string(),
-                    )
-                } else {
-                    (
-                        "ipc:///tmp/thaw-obs".to_string(),
-                        "ipc:///tmp/thaw-state".to_string(),
-                    )
-                };
-                serialize(
-                    &SpectateResponse {
-                        obs_endpoint: obs_ep,
-                        state_endpoint: state_ep,
-                    },
-                    sockets.use_json,
-                )
-            }
+            Ok(ControlRequest::Spectate) => serialize(
+                &SpectateResponse {
+                    obs_endpoint: endpoints.obs.clone(),
+                    state_endpoint: endpoints.state.clone(),
+                },
+                sockets.use_json,
+            ),
             Ok(ControlRequest::Rules) => {
                 // Return machine-readable rulebook from thaw-rules.json
                 match std::fs::read_to_string("thaw-rules.json") {

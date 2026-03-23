@@ -56,8 +56,13 @@ impl NextEntityId {
     }
 }
 
-#[derive(Resource)]
-pub struct UseTcp(pub bool);
+#[derive(Resource, Clone)]
+pub struct ZmqEndpoints {
+    pub obs: String,
+    pub act: String,
+    pub state: String,
+    pub ctrl: String,
+}
 
 #[derive(Resource)]
 pub struct PowerStatus {

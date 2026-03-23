@@ -1165,7 +1165,7 @@ pub fn handle_control_messages(
     sockets: Res<ZmqSockets>,
     config: Res<EpisodeConfigRes>,
     mut registry: ResMut<crate::net::AgentRegistry>,
-    use_tcp: Res<UseTcp>,
+    endpoints: Res<crate::ecs::resources::ZmqEndpoints>,
 ) {
-    crate::net::process_control_messages(&sockets, &mut registry, &config.0, use_tcp.0);
+    crate::net::process_control_messages(&sockets, &mut registry, &config.0, &endpoints);
 }

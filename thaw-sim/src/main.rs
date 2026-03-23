@@ -35,6 +35,22 @@ struct Cli {
     /// Path for the binary metrics log file
     #[arg(long, default_value = "thaw-metrics.bin")]
     metrics_path: PathBuf,
+
+    /// Override ZMQ observation PUB endpoint (e.g. ipc:///tmp/my-obs)
+    #[arg(long)]
+    zmq_obs: Option<String>,
+
+    /// Override ZMQ action PULL endpoint (e.g. ipc:///tmp/my-act)
+    #[arg(long)]
+    zmq_act: Option<String>,
+
+    /// Override ZMQ state PUB endpoint (e.g. ipc:///tmp/my-state)
+    #[arg(long)]
+    zmq_state: Option<String>,
+
+    /// Override ZMQ control REP endpoint (e.g. ipc:///tmp/my-ctrl)
+    #[arg(long)]
+    zmq_ctrl: Option<String>,
 }
 
 fn advance_sim_clock(mut clock: ResMut<SimClock>) {
@@ -130,13 +146,20 @@ fn main() {
     );
 
     // Create ZMQ sockets
-    let sockets = match net::create_zmq_sockets(cli.tcp, cli.json_mode) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("thaw: {}", e);
-            std::process::exit(1);
-        }
+    let endpoint_overrides = net::EndpointOverrides {
+        obs: cli.zmq_obs,
+        act: cli.zmq_act,
+        state: cli.zmq_state,
+        ctrl: cli.zmq_ctrl,
     };
+    let (sockets, endpoints) =
+        match net::create_zmq_sockets(cli.tcp, cli.json_mode, &endpoint_overrides) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("thaw: {}", e);
+                std::process::exit(1);
+            }
+        };
 
     let agent_registry = net::AgentRegistry::new(config.agents.count);
 
@@ -159,7 +182,7 @@ fn main() {
     app.insert_resource(NextEntityId(0));
     app.insert_resource(sockets);
     app.insert_resource(agent_registry);
-    app.insert_resource(UseTcp(cli.tcp));
+    app.insert_resource(endpoints);
     app.insert_resource(PowerStatus::default());
     app.insert_resource(DisasterTracker::default());
     app.insert_resource(DisasterEvents::default());
