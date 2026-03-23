@@ -1459,7 +1459,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "thaw"
+name = "thaw-protocol"
+version = "0.1.0"
+dependencies = [
+ "rmp-serde",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "thaw-sim"
 version = "0.1.0"
 dependencies = [
  "bevy_app",
@@ -1475,6 +1484,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thaw-protocol",
  "toml",
  "zmq",
 ]
