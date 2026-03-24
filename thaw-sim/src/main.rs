@@ -51,6 +51,14 @@ struct Cli {
     /// Override ZMQ control REP endpoint (e.g. ipc:///tmp/my-ctrl)
     #[arg(long)]
     zmq_ctrl: Option<String>,
+
+    /// Expected thaw-protocol version (exits with error if mismatched)
+    #[arg(long)]
+    protocol_version: Option<String>,
+
+    /// Seconds to wait for all agents to register and ready (default: 120)
+    #[arg(long, default_value = "120")]
+    handshake_timeout: u64,
 }
 
 fn advance_sim_clock(mut clock: ResMut<SimClock>) {
@@ -117,6 +125,17 @@ fn exit_when_done(running: Res<EpisodeRunning>, mut exit: MessageWriter<AppExit>
 fn main() {
     let cli = Cli::parse();
 
+    if let Some(ref expected) = cli.protocol_version {
+        let compiled = thaw_protocol::VERSION;
+        if expected != compiled {
+            eprintln!(
+                "thaw: protocol version mismatch: NIF expects {}, sim compiled with {}",
+                expected, compiled
+            );
+            std::process::exit(2);
+        }
+    }
+
     let config = match load_episode_config(&cli.config) {
         Ok(c) => c,
         Err(e) => {
@@ -161,18 +180,44 @@ fn main() {
             }
         };
 
-    let agent_registry = net::AgentRegistry::new(config.agents.count);
+    let mut agent_registry = net::AgentRegistry::new(config.agents.count);
 
-    let loop_delay = if realtime {
-        tick_duration
-    } else {
-        Duration::ZERO
-    };
+    // Block until all agents register and ready BEFORE starting the Bevy app.
+    // In fast-forward mode, the sim completes all ticks in milliseconds. The
+    // handshake must happen here so agents are connected when ticks start.
+    let handshake_timeout = Duration::from_secs(cli.handshake_timeout);
+    let handshake_start = std::time::Instant::now();
+    while !agent_registry.all_ready() {
+        if handshake_start.elapsed() > handshake_timeout {
+            eprintln!(
+                "thaw: timeout waiting for agents: {}/{} registered, {}/{} ready after {}s",
+                agent_registry.registered.len(),
+                config.agents.count,
+                agent_registry.ready.len(),
+                config.agents.count,
+                handshake_timeout.as_secs()
+            );
+            std::process::exit(1);
+        }
+        net::process_control_messages(&sockets, &mut agent_registry, &config, &endpoints);
+        std::thread::sleep(Duration::from_millis(10));
+    }
 
     let mut app = App::new();
     app.add_plugins(TimePlugin);
-    app.add_plugins(ScheduleRunnerPlugin::run_loop(loop_delay));
-    app.insert_resource(Time::<Fixed>::from_duration(tick_duration));
+
+    if realtime {
+        // Realtime: main loop paces at tick rate, FixedUpdate runs 1 tick per frame
+        app.add_plugins(ScheduleRunnerPlugin::run_loop(tick_duration));
+        app.insert_resource(Time::<Fixed>::from_duration(tick_duration));
+    } else {
+        // Fast-forward: main loop runs at 1kHz. FixedUpdate uses a 1us timestep
+        // so the accumulator grants ~1000 ticks per frame. 3600 ticks completes
+        // in a few milliseconds. The 1ms loop delay keeps CPU usage reasonable
+        // and gives the Update schedule (ZMQ action polling) time to process.
+        app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)));
+        app.insert_resource(Time::<Fixed>::from_duration(Duration::from_micros(1)));
+    };
 
     app.insert_resource(sim_clock);
     app.insert_resource(rng);

@@ -17,8 +17,13 @@ import zmq
 
 
 def start_sim(json_mode=True):
-    """Start the thaw sim in the background. Returns the process."""
-    args = ["cargo", "run", "--"]
+    """Start the thaw sim in the background. Returns the process.
+
+    Always uses --realtime so the sim stays alive across multiple tests.
+    Without --realtime, fast-forward mode completes all ticks in milliseconds
+    after agents register, leaving no time for subsequent test functions.
+    """
+    args = ["cargo", "run", "--", "--realtime"]
     if json_mode:
         args.append("--json-mode")
     proc = subprocess.Popen(
@@ -53,34 +58,36 @@ def test_phase3_connect_register_observe(use_json=True):
     ctrl.setsockopt(zmq.RCVTIMEO, 5000)
     ctrl.setsockopt(zmq.SNDTIMEO, 5000)
 
-    # Register agent 0
-    if use_json:
-        import json
-        ctrl.send(json.dumps({"type": "register", "agent_id": 0}).encode())
-        resp_raw = ctrl.recv()
-        resp = json.loads(resp_raw)
-    else:
-        ctrl.send(msgpack.packb({"type": "register", "agent_id": 0}))
-        resp_raw = ctrl.recv()
-        resp = msgpack.unpackb(resp_raw, raw=False)
-
-    assert resp["status"] == "ok", f"register failed: {resp}"
-    assert "episode" in resp, "no episode info in response"
-    ep = resp["episode"]
-    assert ep["tick_rate"] == 60, f"wrong tick_rate: {ep['tick_rate']}"
-    assert ep["agent_count"] == 4, f"wrong agent_count: {ep['agent_count']}"
-    assert len(ep["zones"]) == 5, f"wrong zone count: {len(ep['zones'])}"
-    assert len(ep["routes"]) == 6, f"wrong route count: {len(ep['routes'])}"
+    # Register all 4 agents (sim blocks until all are ready)
+    import json
+    for aid in range(4):
+        if use_json:
+            ctrl.send(json.dumps({"type": "register", "agent_id": aid}).encode())
+            resp_raw = ctrl.recv()
+            resp = json.loads(resp_raw)
+        else:
+            ctrl.send(msgpack.packb({"type": "register", "agent_id": aid}))
+            resp_raw = ctrl.recv()
+            resp = msgpack.unpackb(resp_raw, raw=False)
+        assert resp["status"] == "ok", f"register agent {aid} failed: {resp}"
+        if aid == 0:
+            assert "episode" in resp, "no episode info in response"
+            ep = resp["episode"]
+            assert ep["tick_rate"] == 60, f"wrong tick_rate: {ep['tick_rate']}"
+            assert ep["agent_count"] == 4, f"wrong agent_count: {ep['agent_count']}"
+            assert len(ep["zones"]) == 5, f"wrong zone count: {len(ep['zones'])}"
+            assert len(ep["routes"]) == 6, f"wrong route count: {len(ep['routes'])}"
     print("register OK", end=" ", flush=True)
 
-    # Send ready
-    if use_json:
-        ctrl.send(json.dumps({"type": "ready", "agent_id": 0}).encode())
-        resp = json.loads(ctrl.recv())
-    else:
-        ctrl.send(msgpack.packb({"type": "ready", "agent_id": 0}))
-        resp = msgpack.unpackb(ctrl.recv(), raw=False)
-    assert resp["status"] == "ok", f"ready failed: {resp}"
+    # Ready all 4 agents
+    for aid in range(4):
+        if use_json:
+            ctrl.send(json.dumps({"type": "ready", "agent_id": aid}).encode())
+            resp = json.loads(ctrl.recv())
+        else:
+            ctrl.send(msgpack.packb({"type": "ready", "agent_id": aid}))
+            resp = msgpack.unpackb(ctrl.recv(), raw=False)
+        assert resp["status"] == "ok", f"ready agent {aid} failed: {resp}"
 
     # Subscribe to observations for agent 0
     obs_sock = ctx.socket(zmq.SUB)
@@ -173,15 +180,10 @@ def test_phase4_movement(use_json=True):
 
     ctx = zmq.Context()
 
-    # Register agent 0
-    ctrl = ctx.socket(zmq.REQ)
-    ctrl.connect("ipc:///tmp/thaw-ctrl")
-    ctrl.setsockopt(zmq.RCVTIMEO, 5000)
-    ctrl.send(json_mod.dumps({"type": "register", "agent_id": 1}).encode())
-    resp = json_mod.loads(ctrl.recv())
-    assert resp["status"] == "ok"
-    ctrl.send(json_mod.dumps({"type": "ready", "agent_id": 1}).encode())
-    ctrl.recv()
+    # Agent 1 already registered by test_phase3. Just connect to observe.
+    # No re-registration needed; the sim is already running with all agents.
+    # Note: this test depends on test_phase3 having completed successfully.
+    # If the sim is not running, the observation recv below will timeout.
 
     # Subscribe to observations
     obs_sock = ctx.socket(zmq.SUB)
@@ -233,7 +235,6 @@ def test_phase4_movement(use_json=True):
 
     obs_sock.close()
     act_sock.close()
-    ctrl.close()
     ctx.term()
 
     print("PASS")
