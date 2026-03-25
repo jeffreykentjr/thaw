@@ -1,0 +1,521 @@
+"""Thaw OpenReward environment server.
+
+Wraps the thaw-sim Rust binary in an OpenReward Environment subclass,
+translating HTTP tool calls into ZMQ actions and observations into
+LLM-readable text.
+"""
+
+import json
+import threading
+import time
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+# These imports work when the installed openreward package is available.
+# During local development without the package, tests can mock these.
+try:
+    from openreward.environments import Environment, tool, ToolOutput, TextBlock, Split
+except ImportError:
+    # Stub for local development / import checking
+    from abc import ABC, abstractmethod
+
+    class Environment(ABC):  # type: ignore[no-redef]
+        def __init__(self, task_spec=None, secrets=None):
+            self.task_spec = task_spec or {}
+
+        def setup(self): pass
+        def teardown(self): pass
+
+        @abstractmethod
+        def get_prompt(self): pass
+
+        @classmethod
+        @abstractmethod
+        def list_tasks(cls, split): pass
+
+        @classmethod
+        @abstractmethod
+        def list_splits(cls): pass
+
+    def tool(fn):  # type: ignore[no-redef]
+        fn._env_tool = True
+        fn._env_tool_shared = True
+        return fn
+
+    class ToolOutput(BaseModel):  # type: ignore[no-redef]
+        blocks: list = []
+        metadata: Optional[dict] = None
+        reward: Optional[float] = None
+        finished: bool = False
+
+    class TextBlock(BaseModel):  # type: ignore[no-redef]
+        text: str
+        type: str = "text"
+
+    class Split(BaseModel):  # type: ignore[no-redef]
+        name: str
+        type: str
+
+from .sim_manager import SimManager
+from .zmq_bridge import ZmqBridge
+from .observation import format_observation, format_initial_prompt
+from .reward import compute_step_reward, compute_terminal_reward
+from . import tasks as task_module
+
+
+# -- Pydantic models for tool parameters --
+
+class ObserveParams(BaseModel):
+    """Observe an agent's current state without taking an action."""
+    agent_id: int = Field(description="Agent to observe (0 to agent_count-1)")
+
+
+class MoveParams(BaseModel):
+    """Move an agent toward a target position."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    target_x: float = Field(description="Target X coordinate")
+    target_y: float = Field(description="Target Y coordinate")
+
+
+class GatherParams(BaseModel):
+    """Command an agent to gather from a resource node."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    resource_node: int = Field(description="Resource node ID to gather from")
+
+
+class ProcessParams(BaseModel):
+    """Command an agent to process a raw resource into goods."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    input_slot: int = Field(description="Inventory slot index containing raw resource")
+    station: int = Field(description="Processing station ID")
+    building_material: bool = Field(
+        default=False,
+        description="If true, produce BuildingMaterial instead of the normal processed good",
+    )
+
+
+class DepositParams(BaseModel):
+    """Command an agent to deposit goods from inventory."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    target: int = Field(description="Target entity ID (outpost or extraction depot)")
+    slot: int = Field(description="Inventory slot index to deposit from")
+
+
+class BuildParams(BaseModel):
+    """Command an agent to build a structure."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    structure_type: str = Field(description="'FieldStation' or 'CommRelay'")
+    position_x: float = Field(description="Build position X coordinate")
+    position_y: float = Field(description="Build position Y coordinate")
+
+
+class RepairParams(BaseModel):
+    """Command an agent to repair a damaged structure."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    target: int = Field(description="Structure entity ID to repair")
+
+
+class RepelParams(BaseModel):
+    """Command an agent to contribute to repelling a leviathan."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    zone: int = Field(description="Zone ID where the leviathan is")
+
+
+class SendMessageParams(BaseModel):
+    """Command an agent to send a message to teammates."""
+    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
+    message_type: str = Field(
+        description=(
+            "One of: resource_sighting, threat_alert, position_report, "
+            "role_declaration, coordination_request, coordination_ack, "
+            "inventory_report, warning"
+        )
+    )
+    target: str = Field(
+        description="'broadcast' to send to all, or 'agent:N' to send to agent N"
+    )
+    payload: dict = Field(
+        description="Message payload fields (depend on message_type)"
+    )
+
+
+class GetRulesParams(BaseModel):
+    """Retrieve the full game rules reference."""
+    pass
+
+
+# -- Message type translation --
+
+_MESSAGE_TYPE_MAP = {
+    "resource_sighting": "ResourceSighting",
+    "threat_alert": "ThreatAlert",
+    "position_report": "PositionReport",
+    "role_declaration": "RoleDeclaration",
+    "coordination_request": "CoordinationRequest",
+    "coordination_ack": "CoordinationAck",
+    "inventory_report": "InventoryReport",
+    "warning": "Warning",
+}
+
+
+def _build_message_action(agent_id, message_type, target_str, payload):
+    """Build a SendMessage Action dict from tool params."""
+    # Parse target
+    if target_str == "broadcast":
+        target = "Broadcast"
+    elif target_str.startswith("agent:"):
+        target_agent = int(target_str.split(":")[1])
+        target = {"Agent": target_agent}
+    else:
+        raise ValueError(f"Invalid target: {target_str}. Use 'broadcast' or 'agent:N'.")
+
+    # Map message_type to serde variant name
+    variant = _MESSAGE_TYPE_MAP.get(message_type)
+    if variant is None:
+        raise ValueError(
+            f"Invalid message_type: {message_type}. "
+            f"Must be one of: {', '.join(_MESSAGE_TYPE_MAP.keys())}"
+        )
+
+    # Build the message payload in the format the sim expects
+    message = {
+        "sender": agent_id,
+        "tick": 0,  # sim fills this in
+        "payload": {variant: payload},
+    }
+
+    return {
+        "SendMessage": {
+            "message": message,
+            "target": target,
+        }
+    }
+
+
+# -- Environment --
+
+class ThawEnvironment(Environment):
+    """Thaw benchmark environment for OpenReward."""
+
+    def __init__(self, task_spec=None, secrets=None):
+        super().__init__(task_spec=task_spec or {}, secrets=secrets or {})
+        self.sim = None
+        self.bridge = None
+        self.episode_info = None
+        self.prev_all_obs = None
+        self.last_command_tick = None
+        self._agent_count = 0
+        self._finished = False
+        self._terminal_reward = None
+        self._terminal_obs_text = None
+        self._action_lock = threading.Lock()
+
+    def setup(self):
+        """Start thaw-sim and register all agents."""
+        config_name = self.task_spec.get("config", "standard")
+        tick_rate = self.task_spec.get("tick_rate", 2)
+        realtime = self.task_spec.get("realtime", True)
+        self._tick_rate = tick_rate
+
+        self.sim = SimManager(config_name, tick_rate, realtime=realtime)
+        self.sim.start()
+
+        self.bridge = ZmqBridge(self.sim.ports)
+        self._agent_count = self.sim.agent_count
+        self.bridge.register_all(self._agent_count)
+
+        # Get episode info
+        info_resp = self.bridge.request_info()
+        self.episode_info = info_resp.get("episode", info_resp)
+
+        # Wait briefly for first observations to arrive
+        time.sleep(0.5)
+
+    def teardown(self):
+        """Stop sim and clean up."""
+        if self.bridge:
+            self.bridge.close()
+        if self.sim:
+            self.sim.stop()
+
+    def get_prompt(self):
+        """Return initial observations and game summary."""
+        all_obs = self.bridge.get_all_latest()
+        self.prev_all_obs = all_obs
+        prompt_text = format_initial_prompt(all_obs, self.episode_info)
+        return [TextBlock(text=prompt_text)]
+
+    @classmethod
+    def list_splits(cls):
+        return [
+            Split(name="train", type="train"),
+            Split(name="test", type="test"),
+            Split(name="validation", type="validation"),
+        ]
+
+    @classmethod
+    def list_tasks(cls, split):
+        return task_module.list_tasks_for_split(split)
+
+    # -- Internal helpers --
+
+    def _check_finished(self):
+        """Check if the episode has ended. Returns True if finished."""
+        if self._finished:
+            return True
+
+        # Check bridge episode_finished flag (set by background drain thread)
+        if self.bridge and self.bridge.episode_finished:
+            self._finalize_episode()
+            return True
+
+        # Check if sim process died
+        if self.sim and self.sim.process and self.sim.process.poll() is not None:
+            self._finished = True
+            self._terminal_reward = 0.0
+            self._terminal_obs_text = "Simulation process terminated unexpectedly."
+            return True
+
+        return False
+
+    def _finalize_episode(self):
+        """Cache terminal state when episode ends."""
+        self._finished = True
+        terminal_data = self.bridge.terminal_data
+        if terminal_data:
+            self._terminal_reward = compute_terminal_reward(terminal_data)
+        else:
+            self._terminal_reward = 0.0
+
+        # Build terminal observation text
+        all_obs = self.bridge.get_all_latest()
+        if all_obs:
+            obs_text = format_observation(
+                0, next(iter(all_obs.values())), all_obs,
+                self.episode_info, self.last_command_tick,
+            )
+            outcome = terminal_data.get("outcome", "unknown") if terminal_data else "unknown"
+            self._terminal_obs_text = (
+                f"{obs_text}\n\n"
+                f"EPISODE ENDED: {outcome}\n"
+                f"Terminal reward: {self._terminal_reward:.3f}"
+            )
+        else:
+            self._terminal_obs_text = "Episode ended. No final observations available."
+
+    def _make_terminal_output(self):
+        """Return ToolOutput for a finished episode."""
+        metadata = None
+        if self.bridge and self.bridge.terminal_data:
+            metadata = self.bridge.terminal_data
+        return ToolOutput(
+            blocks=[TextBlock(text=self._terminal_obs_text or "Episode ended.")],
+            metadata=metadata,
+            reward=self._terminal_reward or 0.0,
+            finished=True,
+        )
+
+    def _validate_agent_id(self, agent_id):
+        """Raise ValueError if agent_id is out of range."""
+        if agent_id < 0 or agent_id >= self._agent_count:
+            raise ValueError(
+                f"agent_id {agent_id} out of range [0, {self._agent_count})"
+            )
+
+    def _execute_action(self, agent_id, action):
+        """Send an action and wait for the outcome observation.
+
+        Polls the observation buffer until a newer tick appears for this agent,
+        rather than using a fixed sleep. This keeps rapid-fire commands fast.
+
+        Serialized via _action_lock to prevent concurrent tool calls from
+        racing on prev_all_obs and last_command_tick.
+        """
+        if self._check_finished():
+            return self._make_terminal_output()
+
+        self._validate_agent_id(agent_id)
+
+        with self._action_lock:
+            # Record the current tick before sending
+            prev_obs = self.bridge.get_latest_observation(agent_id)
+            prev_tick = prev_obs.get("tick", 0) if prev_obs else 0
+
+            # Send the action
+            self.bridge.send_action(agent_id, action)
+
+            # Poll for a newer observation (action outcome).
+            # Timeout scales with tick rate: at least 2s, or 3 ticks worth.
+            poll_timeout = max(2.0, 3.0 / max(self._tick_rate, 1))
+            deadline = time.monotonic() + poll_timeout
+            while time.monotonic() < deadline:
+                curr_obs = self.bridge.get_latest_observation(agent_id)
+                if curr_obs and curr_obs.get("tick", 0) > prev_tick:
+                    break
+                if self._check_finished():
+                    return self._make_terminal_output()
+                time.sleep(0.01)  # 10ms poll interval, avoids CPU spin
+
+            # Gather all observations
+            all_obs = self.bridge.get_all_latest()
+
+            # Check for episode end after action
+            if self._check_finished():
+                return self._make_terminal_output()
+
+            # Format observation
+            agent_obs = all_obs.get(agent_id, {})
+            obs_text = format_observation(
+                agent_id, agent_obs, all_obs,
+                self.episode_info, self.last_command_tick,
+            )
+
+            # Compute reward
+            reward = compute_step_reward(self.prev_all_obs, all_obs)
+
+            # Update state
+            self.prev_all_obs = all_obs
+            self.last_command_tick = agent_obs.get("tick", self.last_command_tick)
+
+        return ToolOutput(
+            blocks=[TextBlock(text=obs_text)],
+            reward=reward,
+            finished=False,
+        )
+
+    # -- Tools --
+
+    @tool
+    def observe(self, params: ObserveParams) -> ToolOutput:
+        """Observe an agent's current state without taking an action. Free to call -- does not consume a tick or send any action to the sim. Use this to survey your team before deciding what to do."""
+        with self._action_lock:
+            if self._check_finished():
+                return self._make_terminal_output()
+
+        self._validate_agent_id(params.agent_id)
+
+        all_obs = self.bridge.get_all_latest()
+        agent_obs = all_obs.get(params.agent_id, {})
+
+        obs_text = format_observation(
+            params.agent_id, agent_obs, all_obs,
+            self.episode_info, self.last_command_tick,
+        )
+
+        # Observation-only: no reward delta, just return current state
+        return ToolOutput(
+            blocks=[TextBlock(text=obs_text)],
+            reward=0.0,
+            finished=False,
+        )
+
+    @tool
+    def move_to(self, params: MoveParams) -> ToolOutput:
+        """Command an agent to move toward a target position. Movement is continuous and costs energy. Terrain affects movement speed."""
+        return self._execute_action(params.agent_id, {
+            "Move": {"target": {"x": params.target_x, "y": params.target_y}}
+        })
+
+    @tool
+    def gather(self, params: GatherParams) -> ToolOutput:
+        """Command an agent to gather from a resource node. Takes 15 ticks. The agent must be within gather range of the node."""
+        return self._execute_action(params.agent_id, {
+            "Gather": {"resource_node": params.resource_node}
+        })
+
+    @tool
+    def process(self, params: ProcessParams) -> ToolOutput:
+        """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound. Set building_material=true to produce BuildingMaterial instead."""
+        return self._execute_action(params.agent_id, {
+            "Process": {
+                "input_slot": params.input_slot,
+                "station": params.station,
+                "building_material": params.building_material,
+            }
+        })
+
+    @tool
+    def deposit(self, params: DepositParams) -> ToolOutput:
+        """Command an agent to deposit goods from inventory into the outpost or extraction depot. Instant action. Depositing refills the corresponding subsystem buffer."""
+        return self._execute_action(params.agent_id, {
+            "Deposit": {"target": params.target, "slot": params.slot}
+        })
+
+    @tool
+    def build(self, params: BuildParams) -> ToolOutput:
+        """Command an agent to build a structure. FieldStation (60 ticks, 1 remote processing slot) or CommRelay (30 ticks, extends communication range). Requires BuildingMaterial in inventory."""
+        return self._execute_action(params.agent_id, {
+            "Build": {
+                "structure_type": params.structure_type,
+                "position": {"x": params.position_x, "y": params.position_y},
+            }
+        })
+
+    @tool
+    def repair(self, params: RepairParams) -> ToolOutput:
+        """Command an agent to repair a damaged structure. Consumes BuildingMaterial from inventory."""
+        return self._execute_action(params.agent_id, {
+            "Repair": {"target": params.target}
+        })
+
+    @tool
+    def repel(self, params: RepelParams) -> ToolOutput:
+        """Command an agent to contribute to repelling a leviathan in a zone. Requires 3 agents contributing within a time window to succeed."""
+        return self._execute_action(params.agent_id, {
+            "Repel": {"zone": params.zone}
+        })
+
+    @tool
+    def send_message(self, params: SendMessageParams) -> ToolOutput:
+        """Command an agent to send a message to teammates. Costs bandwidth. Message types: resource_sighting, threat_alert, position_report, role_declaration, coordination_request, coordination_ack, inventory_report, warning. Target: 'broadcast' or 'agent:N'."""
+        try:
+            action = _build_message_action(
+                params.agent_id, params.message_type,
+                params.target, params.payload,
+            )
+        except ValueError as e:
+            return ToolOutput(
+                blocks=[TextBlock(text=f"Invalid message parameters: {e}")],
+                reward=-0.01,
+                finished=False,
+            )
+        return self._execute_action(params.agent_id, action)
+
+    @tool
+    def get_rules(self, params: GetRulesParams) -> ToolOutput:
+        """Retrieve the full game rules reference. Cached after first call. Use this to look up specific mechanics mid-episode."""
+        if self._check_finished():
+            return self._make_terminal_output()
+
+        rules_text = self.bridge.request_rules()
+        return ToolOutput(
+            blocks=[TextBlock(text=rules_text)],
+            reward=0.0,
+            finished=False,
+        )
+
+
+# -- Server entrypoint --
+
+def run_server(host="0.0.0.0", port=8080):
+    """Start the OpenReward server hosting the Thaw environment."""
+    try:
+        from openreward.environments import Server
+        server = Server([ThawEnvironment])
+        server.run(host=host, port=port)
+    except ImportError:
+        # Fallback for local testing without the full openreward package
+        import uvicorn
+        from fastapi import FastAPI
+        app = FastAPI(title="Thaw OpenReward Environment")
+
+        @app.get("/health")
+        def health():
+            return {"status": "ok"}
+
+        uvicorn.run(app, host=host, port=port)
+
+
+if __name__ == "__main__":
+    run_server()
