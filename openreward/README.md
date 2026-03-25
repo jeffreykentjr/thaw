@@ -231,6 +231,68 @@ Note: 60Hz baselines run in fast-forward (agents decide every tick). OR deployme
 
 On `corruption_onset`, the heuristic wins trivially by surviving the 3000-tick scenario without needing to detect corruption. This config's short duration means survival alone satisfies the win condition.
 
+## RL Training (Tinker)
+
+Thaw has been validated with [Tinker](https://tinker.thinkingmachines.ai/) for RL fine-tuning via the [openreward-cookbook](https://github.com/OpenRewardAI/openreward-cookbook/tree/main/training/tinker).
+
+### Validated configuration
+
+- Model: Qwen 3.5 4B with LoRA rank 8
+- Loss: PPO with clip thresholds 0.8/1.2
+- Rollouts: 2 per task, sequential (concurrency 1)
+- Token budget: 512 max response, 8192 max total per rollout
+- Rollout time: ~60-120 seconds each (wall clock)
+
+### 10-step training run
+
+| Step | Loss | Reward Mean |
+|------|------|-------------|
+| 0 | 2522 | -0.0103 |
+| 1 | 1908 | -0.0053 |
+| 2 | 1456 | -0.0079 |
+| 5 | 1192 | -0.0053 |
+| 9 | 1825 | -0.0078 |
+
+Loss oscillates (expected with noisy PPO on a random-ish 4B policy). Reward mean stays near zero -- the model makes mostly-failed tool calls, triggering small action failure penalties. 10/10 steps completed with zero errors. The validation run sampled all train-split configs (baseline, or_standard, standard, validation), not just or_standard.
+
+### Concurrency note
+
+The OR deployment supports 1 concurrent session. Set `max_rollout_concurrency: 1` in the Tinker config. With sequential rollouts, each training step takes ~5-6 minutes (4 rollouts * ~90s each + training). Set `rollout_timeout` high enough to account for queueing time (1200s recommended).
+
+### Example config
+
+```yaml
+model_name: "Qwen/Qwen3.5-4B"
+lora_rank: 8
+max_response_tokens: 512
+max_total_tokens: 8192
+loss_fn: "ppo"
+loss_fn_config:
+  clip_low_threshold: 0.8
+  clip_high_threshold: 1.2
+batch_size: 2
+learning_rate: 1e-5
+num_epochs: 5
+thinking: false
+max_active_tasks: 1
+max_rollout_concurrency: 1
+rollout_timeout: 1200
+
+environments:
+  neoteny-ai/thaw:
+    splits:
+      train:
+        shuffle: true
+        num_samples: null
+    num_rollouts: 2
+    max_failing_rollouts: 0
+    temperature: 1.0
+    reward_reduction: "sum"
+    nonterminal_reward: 0.0
+```
+
+Requires `TINKER_API_KEY`, `OPENREWARD_API_KEY`, and `WANDB_API_KEY` environment variables.
+
 ## Configuration
 
 The default tick rate for OpenReward is 2Hz (500ms per tick). You can override this in the task spec:
