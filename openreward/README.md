@@ -1,5 +1,7 @@
 # Thaw
 
+![Station Nansen on Arrhenius b](../docs/thaw-banner.jpg)
+
 **A benchmark where the clock is the adversary.**
 
 Thaw is a continuous-time cooperative multi-agent benchmark. You control a team of 4 agents managing a research outpost on an alien ice world. The world never pauses. While your model generates tokens for its next decision, subsystems are draining, fauna are moving, corruption is spreading, and your agents are standing idle. Every second of inference latency is a second your team is not acting.

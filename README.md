@@ -1,36 +1,40 @@
 # Thaw
 
-*Spring is coming.*
+![Station Nansen on Arrhenius b: the frozen outpost and the advancing thaw front](docs/thaw-banner.jpg)
 
-Thaw is a continuous-time cooperative multi-agent benchmark. A Bevy ECS simulation runs the world; agents connect over ZMQ sockets and exchange MessagePack (or JSON) messages. The setting: a research outpost on a thawing planet, where a team of agents must gather resources, maintain failing subsystems, and deal with an awakening biosphere that includes hostile fauna, environmental disasters, and a corruption mechanic that can turn agents against their team. The benchmark tests coordination, resource logistics, communication under uncertainty, and social deduction.
+Continuous-time cooperative multi-agent benchmark. A Bevy ECS simulation runs the world; agents connect over ZMQ sockets (MessagePack or JSON) or through [OpenReward](https://openreward.ai) for LLM tool-calling agents.
 
-## Quick start
+The setting: a research outpost on a thawing alien planet. A team of agents gathers resources, maintains failing subsystems, and contends with hostile fauna, environmental disasters, and a corruption mechanic that can turn teammates against the group. The benchmark tests coordination under real-time pressure, resource logistics, communication under uncertainty, and social deduction.
 
-Build and start the sim (see [Building and running](#building-and-running) for prerequisites):
+## Two ways to connect
+
+**ZMQ (direct)**: Build the sim, connect over ZMQ sockets, receive observations every tick, send actions. Full control, zero latency. For custom agent architectures and research that needs tick-level access.
+
+**OpenReward (tool-calling)**: Connect via the OR HTTP API using standard LLM tool-calling. The sim runs on OR's infrastructure. For LLM agents, RL training with Tinker, and researchers who don't want to build Rust. See [openreward/README.md](openreward/README.md) for the OR-specific environment card.
+
+## Quick start (ZMQ)
+
+Build and start the sim:
 
 ```
 cargo build --release
-cargo run -- --json-mode
+cargo run -- --json-mode --realtime
 ```
 
-Install the Python dependencies (`pip install pyzmq msgpack`), then in another terminal run this agent. It connects, registers, receives observations, and gathers the first available resource each tick.
+In another terminal, run a minimal Python agent (`pip install pyzmq msgpack`):
 
 ```python
-import json
-import struct
-import zmq
+import json, struct, zmq
 
 AGENT_ID = 0
-
 ctx = zmq.Context()
 
-# Register with the sim
+# Register
 ctrl = ctx.socket(zmq.REQ)
 ctrl.connect("ipc:///tmp/thaw-ctrl")
 ctrl.send(json.dumps({"type": "register", "agent_id": AGENT_ID}).encode())
 resp = json.loads(ctrl.recv())
 assert resp["status"] == "ok"
-episode = resp["episode"]
 
 # Subscribe to observations
 obs = ctx.socket(zmq.SUB)
@@ -38,18 +42,17 @@ obs.connect("ipc:///tmp/thaw-obs")
 obs.setsockopt(zmq.SUBSCRIBE, struct.pack("<I", AGENT_ID))
 obs.setsockopt(zmq.RCVTIMEO, 5000)
 
-# Connect action socket
+# Action socket
 act = ctx.socket(zmq.PUSH)
 act.connect("ipc:///tmp/thaw-act")
 
-# Signal ready
+# Ready
 ctrl.send(json.dumps({"type": "ready", "agent_id": AGENT_ID}).encode())
 assert json.loads(ctrl.recv())["status"] == "ok"
 
-# Main loop
+# Main loop: gather whenever possible
 while True:
     msg = obs.recv()
-    tick = struct.unpack("<Q", msg[4:12])[0]
     observation = json.loads(msg[12:])
 
     action = "Noop"
@@ -60,28 +63,49 @@ while True:
     act.send(struct.pack("<I", AGENT_ID) + json.dumps(action).encode())
 ```
 
-This uses `--json-mode` for readability. For production agents, use MessagePack instead:
+The default config expects 4 agents. The sim blocks until all registered agents send `ready`. For single-agent testing, use a config with `agents.count = 1`.
+
+For production agents, use MessagePack instead of JSON (drop the `--json-mode` flag):
 
 ```python
 import msgpack
-
-# Serialize action
 payload = msgpack.packb(action)
-
-# Deserialize observation
 observation = msgpack.unpackb(msg[12:], raw=False)
 ```
 
-The default config expects 4 agents. The sim starts ticking once all registered agents send `ready`. To test with a single agent, create a config with `agent_count = 1` or register all four agent IDs from one process.
+## Quick start (OpenReward)
+
+```
+pip install openreward
+```
+
+```python
+import asyncio
+from openreward import AsyncOpenReward
+
+async def main():
+    client = AsyncOpenReward(api_key="YOUR_API_KEY")
+    env = client.environments.get("neoteny-ai/thaw")
+    async with env.session(split="train", index=1) as session:
+        result = await session.call_tool("observe", {"agent_id": 0})
+        print(result.blocks[0].text)
+
+asyncio.run(main())
+```
+
+See [openreward/README.md](openreward/README.md) for full docs, baselines, and Tinker RL training config.
 
 ## Building and running
 
 ```
 cargo build --release
-cargo run -- --config episodes/standard.toml
+cargo run --bin thaw-sim -- --config episodes/standard.toml
+cargo test --workspace
 ```
 
-CLI flags:
+Requirements: Rust stable (1.94+), cmake. ZMQ vendors libzmq from source -- no system package needed.
+
+### CLI flags
 
 | Flag | Effect |
 |------|--------|
@@ -90,30 +114,95 @@ CLI flags:
 | `--json-mode` | JSON serialization instead of MessagePack |
 | `--realtime` | Lock sim to real-time tick rate |
 | `--metrics-path <path>` | Binary metrics log file (default: `thaw-metrics.bin`) |
+| `--zmq-obs <endpoint>` | Override ZMQ observation PUB endpoint |
+| `--zmq-act <endpoint>` | Override ZMQ action PULL endpoint |
+| `--zmq-state <endpoint>` | Override ZMQ state PUB endpoint |
+| `--zmq-ctrl <endpoint>` | Override ZMQ control REP endpoint |
+| `--protocol-version <ver>` | Expected thaw-protocol version (exits on mismatch) |
+| `--handshake-timeout <sec>` | Seconds to wait for all agents to register (default: 120) |
 
-Requirements: Rust stable (1.94+) and cmake. The ZMQ dependency vendors libzmq from source, so no system libzmq package is needed.
+Run `cargo test` once after cloning to install git hooks (via cargo-husky). In git worktrees, run `git config core.hooksPath .cargo-husky/hooks` manually.
 
-Run `cargo test` once after cloning to install git hooks (via cargo-husky). In git worktrees, hooks must be configured manually: `git config core.hooksPath .cargo-husky/hooks`.
+## Project structure
+
+```
+Cargo.toml              -- workspace root
+thaw-protocol/          -- wire-visible types (lib crate, zero Bevy deps)
+thaw-sim/               -- Bevy ECS benchmark sim (bin crate)
+openreward/             -- OpenReward environment wrapper (Python)
+episodes/               -- TOML episode configs
+tools/                  -- smoke tests and baseline agents
+docs/                   -- agent author documentation
+```
 
 ## Episode configs
 
-The `episodes/` directory has several configs for different testing scenarios:
+14 configs across three categories.
 
-| Config | Mode | Focus |
-|--------|------|-------|
-| `standard.toml` | Endurance | Balanced defaults, 4 agents, 5 zones |
-| `baseline.toml` | Endurance | No disasters, no corruption (baseline testing) |
-| `corruption_onset.toml` | Scenario | High biosphere, tests corruption detection |
-| `trust_inference.toml` | Scenario | Fast corruption, tests team trust inference |
-| `flood_cascade.toml` | Endurance | Progressive route severance |
-| `single_plague.toml` | Endurance | Resource plague at tick 500 |
-| `full_gauntlet.toml` | Endurance | Stress test with many disaster types |
-| `late_game_crisis.toml` | Endurance | High initial thaw, immediate crisis |
+### ZMQ configs (original maps, designed for tick-level agents)
+
+| Config | Mode | Agents | Focus |
+|--------|------|--------|-------|
+| `standard` | Endurance | 4 | Balanced defaults, 5 zones, scheduled disasters |
+| `baseline` | Endurance | 4 | No disasters, no corruption (controlled testing) |
+| `corruption_onset` | Scenario | 4 | High biosphere, tests corruption detection |
+| `trust_inference` | Scenario | 4 | Fast corruption, tests behavioral divergence detection |
+| `flood_cascade` | Endurance | 4 | Progressive route severance |
+| `single_plague` | Endurance | 4 | Resource plague mid-episode |
+| `full_gauntlet` | Endurance | 4 | Stress test with many disaster types |
+| `late_game_crisis` | Endurance | 4 | High initial thaw, immediate late-game pressure |
+
+### OR config (compact map, designed for tool-calling agents)
+
+| Config | Mode | Agents | Focus |
+|--------|------|--------|-------|
+| `or_standard` | Endurance | 4 | Compact map (zones 30-45 units from outpost), 300 energy, faster thaw, higher drain rates. The canonical OpenReward benchmark config. |
+
+### Validation configs (held-out, for generalization testing)
+
+| Config | Mode | Agents | Focus |
+|--------|------|--------|-------|
+| `validation` | Endurance | 2 | Basic endurance |
+| `validation_corruption` | Endurance | 2 | Corruption scenario |
+| `validation_drain` | Endurance | 2 | Subsystem drain |
+| `validation_energy` | Endurance | 2 | Energy management |
+| `validation_extraction` | Extraction | 2 | Extraction mode with deadline |
+
+Note: validation configs use 2 agents, not 4.
 
 ## Documentation
 
-[docs/rulebook.md](docs/rulebook.md) covers all game mechanics: actions, energy, inventory, fauna, corruption, communication, outpost subsystems, scoring, and disasters. Read this to understand how the world works.
+- [docs/rulebook.md](docs/rulebook.md) -- game mechanics: actions, energy, inventory, fauna, corruption, communication, subsystems, scoring, disasters
+- [docs/api.md](docs/api.md) -- ZMQ protocol: socket topology, wire format, handshake sequence, observation/action/state schemas
+- [openreward/README.md](openreward/README.md) -- OpenReward environment card: tool definitions, baselines, reward structure, Tinker RL training
+- [thaw-rules.json](thaw-rules.json) -- machine-readable rulebook served via the control socket (`{"type": "rules"}`)
 
-[docs/api.md](docs/api.md) covers the ZMQ protocol: socket topology, wire format, handshake sequence, and the full schemas for observations, actions, and global state. Read this to build an agent.
+## Baseline agents
 
-The sim also serves a machine-readable rulebook over the control socket. Send `{"type": "rules"}` to get the contents of [thaw-rules.json](thaw-rules.json), which agents can parse at startup to reason about game mechanics programmatically.
+Three reference agents in `tools/baselines/`:
+
+| Agent | Interface | Description |
+|-------|-----------|-------------|
+| `random_agent.py` | OR (in-process) | Uniformly random valid actions. Performance floor. |
+| `heuristic_agent.py` | OR (in-process) | Scripted priority queue: gather, process, deposit. Zero latency, zero intelligence. |
+| `llm_agent.py` | OR (in-process) | Qwen 3.5 via local LM Studio. Vanilla tool-calling loop. |
+
+Run: `python tools/baselines/heuristic_agent.py --config or_standard --tick-rate 60`
+
+## Release process
+
+Two artifacts, separate tags:
+
+- `protocol-X.Y.Z` for thaw-protocol (library crate consumed by downstream agents)
+- `sim-X.Y.Z` for thaw-sim (binary + OR wrapper)
+
+Current versions: thaw-protocol 0.2.0, thaw-sim 0.1.0.
+
+Downstream consumers reference thaw-protocol as a git dep:
+```toml
+thaw-protocol = { git = "ssh://git@github.com/jeffreykentjr/thaw.git", tag = "protocol-0.2.0" }
+```
+
+## License
+
+MIT
