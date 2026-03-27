@@ -203,13 +203,14 @@ decay_rate = 0.02
 mimic_ceiling = 0.4
 sabotage_ceiling = 0.8
 
-# -- Disasters: plague on cryo crystals at tick 500 --
+# -- Disasters: plague on cryo crystals at tick 10000 --
+# Moved from tick 500 so the heuristic has deposited goods before the disaster.
 
 [[disasters]]
 id = 0
 [disasters.trigger]
 type = "at_tick"
-tick = 500
+tick = 10000
 [disasters.effect]
 type = "plague"
 resource_type = "cryo_crystal"
