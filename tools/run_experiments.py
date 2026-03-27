@@ -19,19 +19,28 @@ MATRIX = [
     ("heuristic", "or_trust_inference", [42]),
 ]
 
+# Targeted runs for paper v2: plague timing fix + communication
+MATRIX_V2 = [
+    ("heuristic", "or_single_plague", [42, 123]),          # adaptation metrics
+    ("heuristic", "or_standard", [42]),                     # communication baseline
+    ("heuristic", "or_standard", [42], ["--no-comms"]),     # control (no comms)
+]
+
 RUN_TIMEOUT = 720  # seconds (36000 ticks at 60Hz = 600s + buffer)
 
 
 def expand_matrix(matrix):
-    """Expand matrix into list of (agent, config, seed) tuples."""
+    """Expand matrix into list of (agent, config, seed, extra_args) tuples."""
     runs = []
-    for agent, config, seeds in matrix:
+    for entry in matrix:
+        agent, config, seeds = entry[0], entry[1], entry[2]
+        extra_args = entry[3] if len(entry) > 3 else []
         for seed in seeds:
-            runs.append((agent, config, seed))
+            runs.append((agent, config, seed, extra_args))
     return runs
 
 
-def run_single(agent, config, seed):
+def run_single(agent, config, seed, extra_args=None):
     """Run a single agent experiment. Returns parsed result dict or None."""
     script = os.path.join(PROJECT_ROOT, "tools", "baselines", f"{agent}_agent.py")
     cmd = [
@@ -40,6 +49,8 @@ def run_single(agent, config, seed):
         "--tick-rate", "60",
         "--seed", str(seed),
     ]
+    if extra_args:
+        cmd.extend(extra_args)
     env = dict(os.environ, PYTHONUNBUFFERED="1")
 
     try:
@@ -124,19 +135,30 @@ def main():
         "--output", default="results/experiment_results.csv",
         help="Output CSV path (default: results/experiment_results.csv)",
     )
+    parser.add_argument(
+        "--matrix", choices=["v1", "v2"], default="v1",
+        help="Experiment matrix to run (v1=original, v2=targeted paper fixes)",
+    )
     args = parser.parse_args()
 
-    runs = expand_matrix(MATRIX)
+    matrix = MATRIX_V2 if args.matrix == "v2" else MATRIX
+    if args.matrix == "v2" and args.output == "results/experiment_results.csv":
+        args.output = "results/experiment_results_v2.csv"
+    runs = expand_matrix(matrix)
     total = len(runs)
     results = []
 
     print(f"Running {total} experiments\n")
 
-    for i, (agent, config, seed) in enumerate(runs, 1):
-        print(f"[{i}/{total}] {agent} {config} seed={seed} ...", flush=True)
+    for i, (agent, config, seed, extra_args) in enumerate(runs, 1):
+        extra_label = f" {' '.join(extra_args)}" if extra_args else ""
+        print(f"[{i}/{total}] {agent} {config} seed={seed}{extra_label} ...", flush=True)
         t0 = time.monotonic()
-        result = run_single(agent, config, seed)
+        result = run_single(agent, config, seed, extra_args)
         elapsed = time.monotonic() - t0
+        # Tag no-comms runs so they're distinguishable in results
+        if "--no-comms" in (extra_args or []):
+            result["agent"] = result.get("agent", agent) + "_nocomms"
         results.append(result)
 
         outcome = result.get("outcome", "?")
