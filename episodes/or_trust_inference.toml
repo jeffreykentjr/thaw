@@ -1,0 +1,222 @@
+# OR compact map with aggressive corruption onset
+
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 36000
+
+[scenario]
+[[scenario.success_criteria]]
+type = "survive_ticks"
+ticks = 36000
+
+# -- Compact map: zone 1 starts partially thawed for biosphere activity --
+
+[map]
+
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+radius = 60.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 1
+position = { x = 40.0, y = 0.0 }
+radius = 40.0
+initial_terrain = "thawing"
+initial_thaw_level = 0.5
+
+[[map.zones]]
+zone_id = 2
+position = { x = -30.0, y = 35.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 3
+position = { x = 0.0, y = -45.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 4
+position = { x = -35.0, y = -25.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 4
+zone_a = 1
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.2
+
+[[map.routes]]
+route_id = 5
+zone_a = 2
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.1
+
+# -- Thaw: center in zone 1, secondary in zone 4 --
+
+[thaw]
+thaw_rate = 0.001
+acceleration = 0.0001
+
+[[thaw.thaw_centers]]
+position = { x = 40.0, y = 0.0 }
+intensity = 1.0
+
+[[thaw.thaw_centers]]
+position = { x = -35.0, y = -25.0 }
+intensity = 0.7
+
+# -- Outpost in zone 0 --
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 2
+
+[outpost.thermal]
+initial_buffer = 80.0
+buffer_max = 100.0
+drain_rate = 0.6
+
+[outpost.power]
+initial_buffer = 80.0
+buffer_max = 100.0
+drain_rate = 0.5
+
+[outpost.biofilter]
+initial_buffer = 80.0
+buffer_max = 100.0
+drain_rate = 0.4
+
+# -- Agents --
+
+[agents]
+count = 4
+spawn_zone = 0
+initial_energy = 300.0
+max_energy = 300.0
+energy_regen_rate = 1.5
+perception_range = 120.0
+inventory_slots = 4
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+# -- Resources: close to outpost --
+
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.15
+requires_thaw_level = 0.1
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 2
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 0.7
+regen_rate = 0.08
+requires_thaw_level = 0.1
+degrade_at_thaw_level = 0.6
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 3
+resource_type = "xenoflora_sample"
+quantity_max = 40.0
+quality = 0.6
+regen_rate = 0.1
+requires_thaw_level = 0.3
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 4
+resource_type = "geothermal_ore"
+quantity_max = 35.0
+quality = 0.9
+regen_rate = 0.08
+requires_thaw_level = 0.1
+harvest_noise = 3.5
+
+# -- Fauna --
+
+[fauna]
+grazer_noise_threshold = 5.0
+grazer_pack_size_min = 2
+grazer_pack_size_max = 5
+stalker_stationary_threshold = 60
+stalker_biosphere_threshold = 0.6
+leviathan_biosphere_threshold = 0.9
+leviathan_spawn_chance_per_tick = 0.0001
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+# -- Corruption: aggressive thresholds for compact map --
+
+[corruption]
+exposure_threshold = 0.05
+base_rate = 0.05
+onset_threshold = 3.0
+assimilation_rate = 0.02
+decay_rate = 0.02
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+# -- Disasters: biosphere surge to drive corruption --
+
+[[disasters]]
+id = 0
+[disasters.trigger]
+type = "at_tick"
+tick = 1
+[disasters.effect]
+type = "biosphere_surge"
+zones = [1]
+activity_boost = 0.6
+permanent = true

@@ -9,4 +9,5 @@ __pycache__/
 .worktrees/
 thaw-metrics.bin
 logs/
+results/
 # Thaw OpenReward Credentials Backup

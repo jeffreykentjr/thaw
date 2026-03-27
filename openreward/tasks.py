@@ -28,6 +28,9 @@ _SPLIT_MAP = {
     "single_plague": "test",
     "late_game_crisis": "test",
     "trust_inference": "test",
+    "or_flood_cascade": "test",
+    "or_single_plague": "test",
+    "or_trust_inference": "test",
     # Validation: held-out configs for generalization testing
     "validation_corruption": "validation",
     "validation_drain": "validation",
@@ -73,6 +76,18 @@ _TASK_DESCRIPTIONS = {
     "trust_inference": (
         "Corruption detection isolated. Minimal other pressures, guaranteed "
         "corruption events. Designed to test behavioral divergence detection."
+    ),
+    "or_flood_cascade": (
+        "Compact map with progressive route severance. Three floods cut routes "
+        "at ticks 500, 1000, 1500. Tests spatial adaptation on a small map."
+    ),
+    "or_single_plague": (
+        "Compact map with a cryo crystal plague at tick 500. Tests supply chain "
+        "pivoting when a key resource is destroyed on a small map."
+    ),
+    "or_trust_inference": (
+        "Compact map with aggressive corruption onset. Zone 1 starts thawed "
+        "with a biosphere surge. Tests corruption detection on a small map."
     ),
     "validation": (
         "Basic validation config for generalization testing."

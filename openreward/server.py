@@ -216,9 +216,10 @@ class ThawEnvironment(Environment):
         config_name = self.task_spec.get("config", "standard")
         tick_rate = self.task_spec.get("tick_rate", 2)
         realtime = self.task_spec.get("realtime", True)
+        seed = self.task_spec.get("seed")
         self._tick_rate = tick_rate
 
-        self.sim = SimManager(config_name, tick_rate, realtime=realtime)
+        self.sim = SimManager(config_name, tick_rate, realtime=realtime, seed=seed)
         self.sim.start()
 
         self.bridge = ZmqBridge(self.sim.ports)
