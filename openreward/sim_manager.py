@@ -39,10 +39,11 @@ def _find_thaw_sim_binary():
 class SimManager:
     """Start, configure, and stop a thaw-sim subprocess."""
 
-    def __init__(self, config_name: str, tick_rate: int = 2, realtime: bool = True):
+    def __init__(self, config_name: str, tick_rate: int = 2, realtime: bool = True, seed: int | None = None):
         self._config_name = config_name
         self._tick_rate = tick_rate
         self._realtime = realtime
+        self._seed = seed
         self._proc = None
         self._tmp_toml = None
         self._ports = None
@@ -72,6 +73,8 @@ class SimManager:
         config = dict(self._parsed_config)
         config["tick_rate"] = self._tick_rate
         config["realtime_lock"] = self._realtime
+        if self._seed is not None:
+            config["seed"] = self._seed
 
         fd, tmp_path = tempfile.mkstemp(suffix=".toml", prefix="thaw_or_")
         with os.fdopen(fd, "w") as f:

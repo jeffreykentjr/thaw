@@ -6,6 +6,7 @@ If it doesn't, the benchmark has a difficulty problem.
 """
 
 import argparse
+import json
 import random
 import sys
 import os
@@ -89,9 +90,9 @@ def pick_random_action(obs, agent_id, zone_positions):
     return "observe", None
 
 
-def run(config, tick_rate, max_steps, realtime=True):
+def run(config, tick_rate, max_steps, realtime=True, seed=None):
     env = ThawEnvironment(
-        task_spec={"config": config, "tick_rate": tick_rate, "realtime": realtime},
+        task_spec={"config": config, "tick_rate": tick_rate, "realtime": realtime, "seed": seed},
     )
 
     try:
@@ -150,11 +151,11 @@ def run(config, tick_rate, max_steps, realtime=True):
 
                 if result.finished:
                     print(f"\nEpisode finished at step {step}")
-                    _print_summary(config, step, result, total_reward)
+                    _print_summary(config, step, result, total_reward, seed)
                     return
 
         print(f"\nReached max steps ({max_steps})")
-        _print_summary(config, step, None, total_reward)
+        _print_summary(config, step, None, total_reward, seed)
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
@@ -162,17 +163,36 @@ def run(config, tick_rate, max_steps, realtime=True):
         env.teardown()
 
 
-def _print_summary(config, steps, final_result, total_reward):
+def _print_summary(config, steps, final_result, total_reward, seed=None):
     print("\n--- Summary ---")
     print(f"Config: {config}")
     print(f"Steps: {steps}")
     print(f"Total reward: {total_reward:+.3f}")
 
+    terminal_data = None
     if final_result and final_result.metadata:
-        td = final_result.metadata
+        terminal_data = final_result.metadata
+        td = terminal_data
         print(f"Outcome: {td.get('outcome', 'unknown')}")
         print(f"Survival ticks: {td.get('survival_ticks', '?')}")
         print(f"Mean throughput: {td.get('mean_throughput', '?')}")
+
+    # Machine-parseable result line
+    result_obj = {
+        "agent": "random",
+        "config": config,
+        "seed": seed,
+        "steps": steps,
+        "total_reward": round(total_reward, 4),
+    }
+    if terminal_data:
+        result_obj["outcome"] = terminal_data.get("outcome", "unknown")
+        for k, v in terminal_data.items():
+            if k not in result_obj:
+                result_obj[k] = v
+    else:
+        result_obj["outcome"] = "incomplete"
+    print(f"RESULT_JSON: {json.dumps(result_obj)}")
 
 
 if __name__ == "__main__":
@@ -181,5 +201,6 @@ if __name__ == "__main__":
     parser.add_argument("--tick-rate", type=int, default=60, help="Sim tick rate")
     parser.add_argument("--max-steps", type=int, default=40000, help="Max action steps")
     parser.add_argument("--no-realtime", action="store_true", help="Run sim in fast-forward mode")
+    parser.add_argument("--seed", type=int, default=None, help="RNG seed for deterministic episodes")
     args = parser.parse_args()
-    run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime)
+    run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime, seed=args.seed)
