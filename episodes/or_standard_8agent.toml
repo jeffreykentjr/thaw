@@ -1,0 +1,376 @@
+# OpenReward 8-agent scaling: doubled map with mirrored zones.
+# All non-scaling parameters (corruption, fauna, thaw rates, resources per zone)
+# identical to or_standard. Drain rates 2x to match agent count scaling.
+
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 36000
+
+# -- Map: 10 zones (original 5 + 5 mirrored at y+100 offset) --
+
+[map]
+
+# Original zones 0-4
+
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+radius = 60.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 1
+position = { x = 40.0, y = 0.0 }
+radius = 40.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 2
+position = { x = -30.0, y = 35.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 3
+position = { x = 0.0, y = -45.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 4
+position = { x = -35.0, y = -25.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+# Mirrored zones 5-9
+
+[[map.zones]]
+zone_id = 5
+position = { x = 0.0, y = 100.0 }
+radius = 60.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 6
+position = { x = 40.0, y = 100.0 }
+radius = 40.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 7
+position = { x = -30.0, y = 135.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 8
+position = { x = 0.0, y = 55.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 9
+position = { x = -35.0, y = 75.0 }
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+# Original routes (zones 0-4)
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 4
+zone_a = 1
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.2
+
+[[map.routes]]
+route_id = 5
+zone_a = 2
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.1
+
+# Mirrored routes (zones 5-9)
+
+[[map.routes]]
+route_id = 6
+zone_a = 5
+zone_b = 6
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 7
+zone_a = 5
+zone_b = 7
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 8
+zone_a = 5
+zone_b = 8
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 9
+zone_a = 5
+zone_b = 9
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 10
+zone_a = 6
+zone_b = 8
+initial_traversable = true
+base_traversal_cost = 1.2
+
+[[map.routes]]
+route_id = 11
+zone_a = 7
+zone_b = 9
+initial_traversable = true
+base_traversal_cost = 1.1
+
+# Bridge routes connecting the two halves
+
+[[map.routes]]
+route_id = 12
+zone_a = 0
+zone_b = 5
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 13
+zone_a = 3
+zone_b = 8
+initial_traversable = true
+base_traversal_cost = 1.0
+
+# -- Thaw: original 2 centers + 2 mirrored --
+
+[thaw]
+thaw_rate = 0.001
+acceleration = 0.0001
+
+[[thaw.thaw_centers]]
+position = { x = 40.0, y = 0.0 }
+intensity = 1.0
+
+[[thaw.thaw_centers]]
+position = { x = -35.0, y = -25.0 }
+intensity = 0.7
+
+[[thaw.thaw_centers]]
+position = { x = 40.0, y = 100.0 }
+intensity = 1.0
+
+[[thaw.thaw_centers]]
+position = { x = -35.0, y = 75.0 }
+intensity = 0.7
+
+# -- Outpost in zone 0 --
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 4
+
+# Drain rates 2x: 8 agents need to supply twice the throughput.
+[outpost.thermal]
+initial_buffer = 80.0
+buffer_max = 100.0
+drain_rate = 1.2
+
+[outpost.power]
+initial_buffer = 80.0
+buffer_max = 100.0
+drain_rate = 1.0
+
+[outpost.biofilter]
+initial_buffer = 80.0
+buffer_max = 100.0
+drain_rate = 0.8
+
+# -- Agents --
+
+[agents]
+count = 8
+spawn_zone = 0
+initial_energy = 300.0
+max_energy = 300.0
+energy_regen_rate = 1.5
+perception_range = 120.0
+inventory_slots = 4
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+# -- Resources: original 4 + 4 mirrored in new zones --
+
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.15
+requires_thaw_level = 0.1
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 2
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 0.7
+regen_rate = 0.08
+requires_thaw_level = 0.1
+degrade_at_thaw_level = 0.6
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 3
+resource_type = "xenoflora_sample"
+quantity_max = 40.0
+quality = 0.6
+regen_rate = 0.1
+requires_thaw_level = 0.3
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 4
+resource_type = "geothermal_ore"
+quantity_max = 35.0
+quality = 0.9
+regen_rate = 0.08
+requires_thaw_level = 0.1
+harvest_noise = 3.5
+
+[[resources]]
+zone_id = 6
+resource_type = "geothermal_ore"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.15
+requires_thaw_level = 0.1
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 7
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 0.7
+regen_rate = 0.08
+requires_thaw_level = 0.1
+degrade_at_thaw_level = 0.6
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 8
+resource_type = "xenoflora_sample"
+quantity_max = 40.0
+quality = 0.6
+regen_rate = 0.1
+requires_thaw_level = 0.3
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 9
+resource_type = "geothermal_ore"
+quantity_max = 35.0
+quality = 0.9
+regen_rate = 0.08
+requires_thaw_level = 0.1
+harvest_noise = 3.5
+
+# -- Fauna --
+
+[fauna]
+grazer_noise_threshold = 5.0
+grazer_pack_size_min = 2
+grazer_pack_size_max = 5
+stalker_stationary_threshold = 60
+stalker_biosphere_threshold = 0.6
+leviathan_biosphere_threshold = 0.9
+leviathan_spawn_chance_per_tick = 0.0001
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+# -- Corruption --
+
+[corruption]
+exposure_threshold = 0.3
+base_rate = 0.01
+onset_threshold = 10.0
+assimilation_rate = 0.005
+decay_rate = 0.02
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+# -- Disasters: same as or_standard but zones include mirrored zones --
+
+[[disasters]]
+id = 0
+[disasters.trigger]
+type = "at_tick"
+tick = 8000
+[disasters.effect]
+type = "predator_surge"
+zones = [1, 3, 6, 8]
+duration_ticks = 600
+
+[[disasters]]
+id = 1
+[disasters.trigger]
+type = "at_tick"
+tick = 1200
+[disasters.effect]
+type = "plague"
+resource_type = "cryo_crystal"
+zones = [2, 7]
+convert_to_xenoflora = true

@@ -339,6 +339,136 @@ def dispatch_tool_call(env, name, args):
     return result, text
 
 
+# -- Context management --
+
+# Conservative chars-per-token ratio for Thaw's dense numeric/coordinate content.
+# Thaw observations contain coordinates, IDs, and short tokens that tokenize
+# closer to 1:1 with characters than typical English prose (~3.5).
+CHARS_PER_TOKEN = 2.5
+
+class RollingSummary:
+    """Rolling buffer of recent action summaries."""
+
+    def __init__(self, max_chars=500):
+        self.max_chars = max_chars
+        self.buffer = ""
+
+    def update(self, step, tick, action_name, agent_id, outcome_snippet):
+        line = f"[t{tick}] agent{agent_id}:{action_name}->{outcome_snippet[:40]}\n"
+        self.buffer += line
+        if len(self.buffer) > self.max_chars:
+            self.buffer = self.buffer[-self.max_chars:]
+
+    def as_text(self):
+        return self.buffer.strip()
+
+
+class ContextManager:
+    """Token-budget-aware message history manager."""
+
+    def __init__(self, max_tokens, system_message):
+        self.max_tokens = max_tokens
+        self.system_msg = {"role": "system", "content": system_message}
+        self.system_tokens = self._estimate_tokens(system_message)
+        self.summary = RollingSummary()
+        self.messages = []  # excludes system msg and summary
+
+    def _estimate_tokens(self, text):
+        """Conservative token estimate for dense numeric/coordinate content."""
+        if not text:
+            return 0
+        return max(1, int(len(str(text)) / CHARS_PER_TOKEN))
+
+    def add_message(self, msg):
+        """Add a message to history."""
+        self.messages.append(msg)
+        self._trim_to_budget()
+
+    def get_messages(self):
+        """Return full message list for API call."""
+        result = [self.system_msg]
+        summary_text = self.summary.as_text()
+        if summary_text:
+            result.append({"role": "user", "content": f"ACTION HISTORY (recent):\n{summary_text}"})
+        result.extend(self.messages)
+        return result
+
+    def available_budget_for_content(self):
+        """Return estimated tokens remaining for new content (e.g. observation truncation)."""
+        used = self._total_tokens()
+        remaining = self.max_tokens - used
+        # Reserve some headroom for the model's response and message overhead
+        return max(200, remaining - 500)
+
+    def _trim_to_budget(self):
+        """Trim messages to fit within token budget."""
+        # Always keep: system + summary + last 4 messages (2 tool call/result pairs)
+        min_keep = 4
+
+        while len(self.messages) > min_keep:
+            total = self._total_tokens()
+            if total <= self.max_tokens:
+                break
+            # Find first safe trim point (don't orphan tool results)
+            trim_idx = 0
+            while trim_idx < len(self.messages) - min_keep:
+                if self.messages[trim_idx].get("role") == "tool":
+                    trim_idx += 1  # skip orphaned tool results
+                else:
+                    break
+            if trim_idx >= len(self.messages) - min_keep:
+                break
+            self.messages.pop(trim_idx)
+
+        # If still over budget, truncate tool result contents
+        if self._total_tokens() > self.max_tokens:
+            for msg in self.messages[:-min_keep]:
+                if msg.get("role") == "tool" and len(msg.get("content", "")) > 400:
+                    msg["content"] = msg["content"][:400] + "\n[truncated]"
+
+    def _total_tokens(self):
+        total = self.system_tokens
+        summary_text = self.summary.as_text()
+        if summary_text:
+            total += self._estimate_tokens(summary_text) + 20  # overhead
+        for msg in self.messages:
+            content = msg.get("content") or ""
+            total += self._estimate_tokens(content) + 10  # message overhead
+            # Tool calls have arguments too
+            for tc in msg.get("tool_calls", []):
+                total += self._estimate_tokens(tc.get("function", {}).get("arguments", ""))
+        return total
+
+
+# -- Per-step JSONL logging --
+
+class StepLogger:
+    """Writes per-step records to a JSONL file for post-hoc analysis."""
+
+    def __init__(self, path):
+        self.path = path
+        self.fh = open(path, "w")
+
+    def log(self, step, tick, action_name, agent_id, tokens_prompt, tokens_completion,
+            context_messages, context_est_tokens, action_valid, wall_clock_ms,
+            tool_call_json, llm_reasoning, reward):
+        record = {
+            "step": step, "tick": tick, "action_name": action_name,
+            "agent_id": agent_id, "tokens_prompt": tokens_prompt,
+            "tokens_completion": tokens_completion,
+            "context_messages": context_messages,
+            "context_est_tokens": context_est_tokens,
+            "action_valid": action_valid, "wall_clock_ms": wall_clock_ms,
+            "tool_call_json": tool_call_json, "llm_reasoning": llm_reasoning,
+            "reward": reward,
+        }
+        self.fh.write(json.dumps(record) + "\n")
+        self.fh.flush()
+
+    def close(self):
+        self.fh.close()
+
+
 # -- LM Studio client --
 
 def check_lm_studio(base_url):
@@ -388,21 +518,34 @@ def run_agent(args):
         "config": args.config,
         "tick_rate": args.tick_rate,
     }
+    if args.seed is not None:
+        task_spec["seed"] = args.seed
     env = ThawEnvironment(task_spec=task_spec)
 
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
     env.setup()
 
+    # Set up step logger
+    step_log_path = args.step_log
+    if step_log_path is None:
+        seed_str = str(args.seed) if args.seed is not None else "none"
+        ts = int(time.time())
+        safe_model = args.model.replace("/", "_")
+        step_log_path = f"llm_steps_{safe_model}_{args.config}_s{seed_str}_{ts}.jsonl"
+    step_logger = None
+
     try:
+        step_logger = StepLogger(step_log_path)
+        print(f"Step log: {step_log_path}")
         # Get initial prompt
         prompt_blocks = env.get_prompt()
         initial_prompt = prompt_blocks[0].text
 
         system_msg = build_system_message(initial_prompt)
-        messages = [{"role": "system", "content": system_msg}]
+        ctx = ContextManager(args.context_limit, system_msg)
 
         # Initial user message
-        messages.append({
+        ctx.add_message({
             "role": "user",
             "content": (
                 "The episode has started. Observe all your agents first, "
@@ -416,6 +559,7 @@ def run_agent(args):
         finished = False
         wall_start = time.monotonic()
         wall_budget = args.wall_timeout
+        last_tick = 0
 
         while step < args.max_steps and not finished:
             # Check wall-clock budget
@@ -426,29 +570,14 @@ def run_agent(args):
                 for aid in range(env._agent_count):
                     env.observe(ObserveParams(agent_id=aid))
                 break
-            # Trim conversation to avoid context overflow.
-            # Keep system message + last N messages, but trim at safe
-            # boundaries (never split a tool_call from its tool result).
-            # With 4k context and large observations, 12 messages is about
-            # the limit (system + 5-6 tool call/result pairs).
-            max_history = 12
-            if len(messages) > max_history + 1:
-                tail = messages[-(max_history):]
-                # Find the first safe trim point: skip any leading "tool"
-                # role messages (orphaned results without their call).
-                trim_start = 0
-                while trim_start < len(tail) and tail[trim_start].get("role") == "tool":
-                    trim_start += 1
-                # Safety cap: don't trim away everything
-                if trim_start >= len(tail):
-                    trim_start = 0
-                messages = [messages[0]] + tail[trim_start:]
 
             # Call LLM
+            step_wall_start = time.monotonic()
             try:
+                api_messages = ctx.get_messages()
                 response = client.chat.completions.create(
                     model=args.model,
-                    messages=messages,
+                    messages=api_messages,
                     tools=TOOLS,
                     tool_choice="auto",
                 )
@@ -460,16 +589,32 @@ def run_agent(args):
             choice = response.choices[0]
             assistant_msg = choice.message
 
+            # Extract token usage from response
+            usage = response.usage
+            tokens_prompt = usage.prompt_tokens if usage else 0
+            tokens_completion = usage.completion_tokens if usage else 0
+
             # If no tool call, re-prompt
             if not assistant_msg.tool_calls:
                 text = assistant_msg.content or ""
                 if text:
                     print(f"  [{step}] LLM thinking: {text[:120]}")
-                messages.append({"role": "assistant", "content": text})
-                messages.append({
+                ctx.add_message({"role": "assistant", "content": text})
+                ctx.add_message({
                     "role": "user",
                     "content": "Please choose a tool to call.",
                 })
+                step_wall_ms = (time.monotonic() - step_wall_start) * 1000
+                step_logger.log(
+                    step=step, tick=last_tick, action_name="thinking",
+                    agent_id=-1, tokens_prompt=tokens_prompt,
+                    tokens_completion=tokens_completion,
+                    context_messages=len(api_messages),
+                    context_est_tokens=ctx._total_tokens(),
+                    action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
+                    tool_call_json=None, llm_reasoning=text[:200],
+                    reward=0.0,
+                )
                 step += 1
                 continue
 
@@ -484,7 +629,7 @@ def run_agent(args):
                         "arguments": tc.function.arguments,
                     },
                 })
-            messages.append({
+            ctx.add_message({
                 "role": "assistant",
                 "content": assistant_msg.content,
                 "tool_calls": tool_calls_serialized,
@@ -498,11 +643,24 @@ def run_agent(args):
                 except json.JSONDecodeError as e:
                     error_text = f"Invalid JSON in tool arguments: {e}"
                     print(f"  [{step}] {name} -> JSON error")
-                    messages.append({
+                    ctx.add_message({
                         "role": "tool",
                         "tool_call_id": tc.id,
                         "content": error_text,
                     })
+                    step_wall_ms = (time.monotonic() - step_wall_start) * 1000
+                    step_logger.log(
+                        step=step, tick=last_tick, action_name=name,
+                        agent_id=tool_args.get("agent_id", -1) if isinstance(tool_args, dict) else -1,
+                        tokens_prompt=tokens_prompt,
+                        tokens_completion=tokens_completion,
+                        context_messages=len(api_messages),
+                        context_est_tokens=ctx._total_tokens(),
+                        action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
+                        tool_call_json=tc.function.arguments,
+                        llm_reasoning=assistant_msg.content or "",
+                        reward=0.0,
+                    )
                     step += 1
                     continue
 
@@ -511,16 +669,29 @@ def run_agent(args):
                 except Exception as e:
                     error_text = f"Tool error: {e}"
                     print(f"  [{step}] {name} -> error: {e}")
-                    messages.append({
+                    ctx.add_message({
                         "role": "tool",
                         "tool_call_id": tc.id,
                         "content": error_text,
                     })
+                    step_wall_ms = (time.monotonic() - step_wall_start) * 1000
+                    step_logger.log(
+                        step=step, tick=last_tick, action_name=name,
+                        agent_id=tool_args.get("agent_id", -1),
+                        tokens_prompt=tokens_prompt,
+                        tokens_completion=tokens_completion,
+                        context_messages=len(api_messages),
+                        context_est_tokens=ctx._total_tokens(),
+                        action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
+                        tool_call_json=tc.function.arguments,
+                        llm_reasoning=assistant_msg.content or "",
+                        reward=0.0,
+                    )
                     step += 1
                     continue
 
                 if result is None:
-                    messages.append({
+                    ctx.add_message({
                         "role": "tool",
                         "tool_call_id": tc.id,
                         "content": text,
@@ -540,15 +711,45 @@ def run_agent(args):
                     f"-> {summary_line} | reward={reward:.3f}"
                 )
 
-                # Truncate observation text to fit in context window.
-                # Keep 1200 chars to preserve agent state, base status,
-                # AND available_actions (needed for valid tool calls).
-                truncated = text[:1200] if len(text) > 1200 else text
-                messages.append({
+                # Update rolling summary with action outcome
+                tick = last_tick
+                # Try to extract tick from observation text
+                for line in text.split("\n"):
+                    if line.startswith("tick:"):
+                        try:
+                            tick = int(line.split(":")[1].strip())
+                            last_tick = tick
+                        except (ValueError, IndexError):
+                            pass
+                        break
+                ctx.summary.update(step, tick, name, agent_id, summary_line)
+
+                # Truncate observation text using context-aware budget.
+                # Use the smaller of 1200 or the available budget converted to chars.
+                available_tokens = ctx.available_budget_for_content()
+                # Convert token budget back to approximate chars (inverse of estimate)
+                char_limit = min(1200, int(available_tokens * CHARS_PER_TOKEN))
+                char_limit = max(400, char_limit)  # never go below 400 chars
+                truncated = text[:char_limit] if len(text) > char_limit else text
+                ctx.add_message({
                     "role": "tool",
                     "tool_call_id": tc.id,
                     "content": truncated,
                 })
+
+                step_wall_ms = (time.monotonic() - step_wall_start) * 1000
+                step_logger.log(
+                    step=step, tick=tick, action_name=name,
+                    agent_id=agent_id,
+                    tokens_prompt=tokens_prompt,
+                    tokens_completion=tokens_completion,
+                    context_messages=len(api_messages),
+                    context_est_tokens=ctx._total_tokens(),
+                    action_valid=True, wall_clock_ms=round(step_wall_ms, 1),
+                    tool_call_json=tc.function.arguments,
+                    llm_reasoning=assistant_msg.content or "",
+                    reward=reward,
+                )
                 step += 1
 
                 if finished:
@@ -557,7 +758,7 @@ def run_agent(args):
             # Qwen and some other models require a user message after tool
             # results. Add a brief prompt to continue.
             if not finished:
-                messages.append({
+                ctx.add_message({
                     "role": "user",
                     "content": "Continue. Choose your next action.",
                 })
@@ -569,21 +770,49 @@ def run_agent(args):
         print(f"  Model: {args.model}")
         print(f"  Steps: {step}")
         print(f"  Total reward: {total_reward:.3f}")
+        print(f"  Step log: {step_log_path}")
+
+        terminal_data = None
+        outcome = "max_steps_reached"
 
         if env.bridge and env.bridge.terminal_data:
-            td = env.bridge.terminal_data
-            print(f"  Outcome: {td.get('outcome', 'unknown')}")
+            terminal_data = env.bridge.terminal_data
+            td = terminal_data
+            outcome = td.get("outcome", "unknown")
+            print(f"  Outcome: {outcome}")
             print(f"  Survival ticks: {td.get('survival_ticks', '?')}")
-            mt = td.get('mean_throughput')
+            mt = td.get("mean_throughput")
             if mt is not None:
                 print(f"  Mean throughput: {mt:.3f}")
         elif finished:
+            outcome = "finished"
             print("  Outcome: finished (no terminal data)")
         else:
             print("  Outcome: max steps reached")
         print("=" * 60)
 
+        # Machine-parseable result line (matches heuristic_agent.py format)
+        result_obj = {
+            "agent": "llm",
+            "model": args.model,
+            "config": args.config,
+            "seed": args.seed,
+            "steps": step,
+            "total_reward": round(total_reward, 4),
+            "context_limit": args.context_limit,
+        }
+        if terminal_data:
+            result_obj["outcome"] = terminal_data.get("outcome", "unknown")
+            for k, v in terminal_data.items():
+                if k not in result_obj:
+                    result_obj[k] = v
+        else:
+            result_obj["outcome"] = outcome
+        print(f"RESULT_JSON: {json.dumps(result_obj)}")
+
     finally:
+        if step_logger is not None:
+            step_logger.close()
         env.teardown()
 
 
@@ -614,6 +843,18 @@ def main():
     parser.add_argument(
         "--wall-timeout", type=int, default=600,
         help="Wall-clock timeout in seconds (default: 600 = 10 min)",
+    )
+    parser.add_argument(
+        "--context-limit", type=int, default=8192,
+        help="Max tokens for context window (default: 8192)",
+    )
+    parser.add_argument(
+        "--seed", type=int, default=None,
+        help="RNG seed for deterministic episodes",
+    )
+    parser.add_argument(
+        "--step-log", default=None,
+        help="Path for JSONL step log (default: auto-generated)",
     )
     args = parser.parse_args()
     run_agent(args)
