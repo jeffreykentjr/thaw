@@ -8,7 +8,6 @@ gather-process-deposit pipeline with energy management.
 
 import argparse
 import json
-import math
 import sys
 import os
 
@@ -23,172 +22,13 @@ from openreward.server import (
     ProcessParams,
     DepositParams,
     RepelParams,
-    SendMessageParams,
 )
 
-
-# Resource chain: subsystem -> processed good -> raw resource
-SUBSYSTEM_TO_GOOD = {
-    "thermal": "HeatCell",
-    "power": "FuelRod",
-    "biofilter": "FilterCompound",
-}
-GOOD_TO_RAW = {
-    "HeatCell": "GeothermalOre",
-    "FuelRod": "CryoCrystal",
-    "FilterCompound": "XenofloraSample",
-}
-SUBSYSTEM_TO_RAW = {s: GOOD_TO_RAW[g] for s, g in SUBSYSTEM_TO_GOOD.items()}
-RAW_TYPES = set(GOOD_TO_RAW.values())
-GOOD_TYPES = set(GOOD_TO_RAW.keys())
-
-
-def _dist(ax, ay, bx, by):
-    return math.sqrt((ax - bx) ** 2 + (ay - by) ** 2)
-
-
-def _buf_ratio(sub):
-    bmax = sub.get("buffer_max", 0)
-    return sub.get("buffer", 0) / bmax if bmax > 0 else 1.0
-
-
-def _most_critical(bs):
-    ratios = {s: _buf_ratio(bs.get(s, {})) for s in ("thermal", "power", "biofilter")}
-    return min(ratios, key=ratios.get)
-
-
-def _inv_items(obs):
-    """Return list of (slot_index, item_type, quantity)."""
-    ss = obs.get("self_state") or {}
-    return [
-        (s["slot_index"], s.get("item_type"), s.get("quantity", 0))
-        for s in ss.get("inventory", [])
-        if s.get("item_type") is not None
-    ]
-
-
-def _has_empty_slot(obs):
-    ss = obs.get("self_state") or {}
-    for s in ss.get("inventory", []):
-        if s.get("item_type") is None:
-            return True
-    return False
-
-
-THREAT_AVOIDANCE_RADIUS = 100
-
-# Bandwidth costs per message type (from thaw-protocol MessagePayload::bandwidth_cost)
-_MSG_COST = {
-    "threat_alert": 2,
-    "resource_sighting": 2,
-}
-
-# Dedup keys expire after this many ticks so agents re-report changed conditions.
-_DEDUP_TTL_TICKS = 3000
-
-
-def _send_if_possible(agent_id, env, msg_type, payload, bandwidth_remaining):
-    """Send a message if bandwidth allows. Returns True if sent.
-
-    Only one message is sent per call to maybe_send_message, so
-    bandwidth_remaining does not need to be updated after sending.
-    The sim silently drops messages that exceed bandwidth on its side;
-    the pre-check here avoids wasting a tick on a message the sim will drop.
-    """
-    cost = _MSG_COST.get(msg_type, 2)
-    if bandwidth_remaining < cost:
-        return False
-    env.send_message(SendMessageParams(
-        agent_id=agent_id,
-        message_type=msg_type,
-        target="broadcast",
-        payload=payload,
-    ))
-    return True
-
-
-def maybe_send_message(agent_id, obs, env, sent_tracker):
-    """Send one message per call if conditions are met. Returns True if sent."""
-    ss = obs.get("self_state") or {}
-    aa = obs.get("available_actions", {})
-    send_info = aa.get("can_send_message")
-    if not send_info:
-        return False
-    bandwidth = send_info.get("bandwidth_remaining", 0)
-
-    tick = obs.get("tick", 0)
-    zone = ss.get("current_zone")
-    pos = ss.get("position", {"x": 0, "y": 0})
-
-    # Expire old dedup keys
-    expired = [k for k, exp_tick in sent_tracker.items() if tick >= exp_tick]
-    for k in expired:
-        del sent_tracker[k]
-
-    # 1. Threat alert for visible fauna
-    for fauna in obs.get("visible_fauna", []):
-        fauna_pos = fauna.get("position")
-        if fauna_pos is None:
-            continue
-        fx = int(fauna_pos.get("x", 0))
-        fy = int(fauna_pos.get("y", 0))
-        grid_key = (fx // THREAT_AVOIDANCE_RADIUS, fy // THREAT_AVOIDANCE_RADIUS)
-        key = (agent_id, "threat", grid_key)
-        if key not in sent_tracker:
-            payload = {
-                "position": {"x": fauna_pos.get("x", 0), "y": fauna_pos.get("y", 0)},
-                "fauna_count": 1,
-            }
-            if _send_if_possible(agent_id, env, "threat_alert", payload, bandwidth):
-                sent_tracker[key] = tick + _DEDUP_TTL_TICKS
-                return True
-
-    # 2. Resource sighting for gatherable resources
-    for g in aa.get("can_gather", []):
-        rtype = g.get("resource_type", "unknown")
-        gpos = g.get("position", pos)
-        key = (agent_id, "resource", zone, rtype)
-        if key not in sent_tracker:
-            payload = {
-                "position": {"x": gpos.get("x", 0), "y": gpos.get("y", 0)},
-                "resource_type": rtype,
-                "quantity": g.get("estimated_quantity", 1.0),
-            }
-            if _send_if_possible(agent_id, env, "resource_sighting", payload, bandwidth):
-                sent_tracker[key] = tick + _DEDUP_TTL_TICKS
-                return True
-
-    return False
-
-
-def process_messages(obs):
-    """Extract actionable signals from received messages.
-
-    Message payload is a serde externally-tagged enum:
-      {"ThreatAlert": {"position": {"x": ..., "y": ...}, "fauna_count": ...}}
-      {"ResourceSighting": {"position": ..., "resource_type": ..., "quantity": ...}}
-    """
-    threat_positions = []
-    resource_tips = []
-
-    for msg in obs.get("messages", []):
-        payload = msg.get("payload", {})
-        if not isinstance(payload, dict):
-            continue
-
-        if "ThreatAlert" in payload:
-            inner = payload["ThreatAlert"]
-            tpos = inner.get("position", {})
-            threat_positions.append((tpos.get("x", 0), tpos.get("y", 0)))
-
-        if "ResourceSighting" in payload:
-            inner = payload["ResourceSighting"]
-            rtype = inner.get("resource_type")
-            rpos = inner.get("position", {})
-            if rtype:
-                resource_tips.append((rpos.get("x", 0), rpos.get("y", 0), rtype))
-
-    return {"threat_positions": threat_positions, "resource_tips": resource_tips}
+from heuristic_common import (
+    SUBSYSTEM_TO_RAW, RAW_TYPES, GOOD_TYPES, THREAT_AVOIDANCE_RADIUS,
+    dist, buf_ratio, most_critical, inv_items, has_empty_slot,
+    maybe_send_message, process_messages,
+)
 
 
 def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
@@ -214,10 +54,10 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     ss = obs.get("self_state") or {}
     pos = ss.get("position", {"x": 0, "y": 0})
     ax, ay = pos["x"], pos["y"]
-    critical = _most_critical(bs)
+    critical = most_critical(bs)
     critical_raw = SUBSYSTEM_TO_RAW[critical]
 
-    inv = _inv_items(obs)
+    inv = inv_items(obs)
     inv_types = {it for _, it, _ in inv}
     has_raws = bool(inv_types & RAW_TYPES)
     has_goods = bool(inv_types & GOOD_TYPES)
@@ -228,7 +68,7 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     max_energy = ss.get("max_energy", 100)
     is_exhausted = ss.get("is_exhausted", False)
     energy_frac = energy / max_energy if max_energy > 0 else 0
-    dist_to_outpost = _dist(ax, ay, outpost_pos[0], outpost_pos[1])
+    dist_to_outpost = dist(ax, ay, outpost_pos[0], outpost_pos[1])
 
     # Energy regen is per-second (regen_rate * dt), not per-tick.
     # At 60Hz: 0.5 * (1/60) = 0.0083/tick. Move cost: ~0.033/tick.
@@ -298,62 +138,62 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     # 4. If carrying processed goods, return to outpost to deposit
     if has_goods and aa.get("can_move"):
         ox, oy = outpost_pos
-        if _dist(ax, ay, ox, oy) > 15:
+        if dist(ax, ay, ox, oy) > 15:
             return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
 
     # 4b. If carrying raw resources and near outpost, stay to process
     # (processing station is at the outpost)
     if has_raws and aa.get("can_move"):
         ox, oy = outpost_pos
-        if _dist(ax, ay, ox, oy) > 15:
+        if dist(ax, ay, ox, oy) > 15:
             return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
 
     # 5. Gather if possible
     can_gather = aa.get("can_gather", [])
-    if can_gather and _has_empty_slot(obs):
+    if can_gather and has_empty_slot(obs):
         # Prefer critical raw
         preferred = [g for g in can_gather if g["resource_type"] == critical_raw]
         if preferred:
-            preferred.sort(key=lambda g: _dist(ax, ay, g["position"]["x"], g["position"]["y"]))
+            preferred.sort(key=lambda g: dist(ax, ay, g["position"]["x"], g["position"]["y"]))
             t = preferred[0]
         else:
-            can_gather.sort(key=lambda g: _dist(ax, ay, g["position"]["x"], g["position"]["y"]))
+            can_gather.sort(key=lambda g: dist(ax, ay, g["position"]["x"], g["position"]["y"]))
             t = can_gather[0]
         return "gather", GatherParams(agent_id=agent_id, resource_node=t["node_id"])
 
     # 6. Move toward visible accessible resources (avoid threat areas)
-    if aa.get("can_move") and _has_empty_slot(obs):
+    if aa.get("can_move") and has_empty_slot(obs):
         visible = obs.get("visible_resources", [])
         accessible = [r for r in visible if r.get("accessible", False)]
         # Filter out resources near reported threats
         if threat_positions:
             safe = [r for r in accessible
-                    if not any(_dist(r["position"]["x"], r["position"]["y"], tx, ty)
+                    if not any(dist(r["position"]["x"], r["position"]["y"], tx, ty)
                                < THREAT_AVOIDANCE_RADIUS for tx, ty in threat_positions)]
             accessible = safe if safe else accessible
         if accessible:
             # Prefer critical raw type
             preferred = [r for r in accessible if r.get("resource_type") == critical_raw]
             targets = preferred if preferred else accessible
-            targets.sort(key=lambda r: _dist(ax, ay, r["position"]["x"], r["position"]["y"]))
+            targets.sort(key=lambda r: dist(ax, ay, r["position"]["x"], r["position"]["y"]))
             rp = targets[0]["position"]
             return "move_to", MoveParams(agent_id=agent_id, target_x=rp["x"], target_y=rp["y"])
 
     # 6b. Check resource tips from teammates (prefer critical raw, sort by distance)
-    if aa.get("can_move") and _has_empty_slot(obs) and msg_signals.get("resource_tips"):
+    if aa.get("can_move") and has_empty_slot(obs) and msg_signals.get("resource_tips"):
         tips = msg_signals["resource_tips"]
         # Filter out tips near threats
         if threat_positions:
             tips = [(tx, ty, rt) for tx, ty, rt in tips
-                    if not any(_dist(tx, ty, thx, thy) < THREAT_AVOIDANCE_RADIUS
+                    if not any(dist(tx, ty, thx, thy) < THREAT_AVOIDANCE_RADIUS
                                for thx, thy in threat_positions)]
         if tips:
             # Prefer critical raw type, then sort by distance
             preferred = [(tx, ty, rt) for tx, ty, rt in tips if rt == critical_raw]
             candidates = preferred if preferred else tips
-            candidates.sort(key=lambda t: _dist(ax, ay, t[0], t[1]))
+            candidates.sort(key=lambda t: dist(ax, ay, t[0], t[1]))
             tip_x, tip_y, _ = candidates[0]
-            if _dist(ax, ay, tip_x, tip_y) > 20:
+            if dist(ax, ay, tip_x, tip_y) > 20:
                 return "move_to", MoveParams(
                     agent_id=agent_id, target_x=tip_x, target_y=tip_y,
                 )
@@ -363,18 +203,18 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     if aa.get("can_move") and zone_positions:
         ox, oy = outpost_pos
         non_outpost = [(i, z) for i, z in enumerate(zone_positions)
-                       if _dist(z["x"], z["y"], ox, oy) > 50]
+                       if dist(z["x"], z["y"], ox, oy) > 50]
         # Filter out zones near reported threats
         if threat_positions:
             safe = [(i, z) for i, z in non_outpost
-                    if not any(_dist(z["x"], z["y"], tx, ty) < THREAT_AVOIDANCE_RADIUS
+                    if not any(dist(z["x"], z["y"], tx, ty) < THREAT_AVOIDANCE_RADIUS
                                for tx, ty in threat_positions)]
             non_outpost = safe if safe else non_outpost
-        non_outpost.sort(key=lambda iz: _dist(iz[1]["x"], iz[1]["y"], ox, oy))
+        non_outpost.sort(key=lambda iz: dist(iz[1]["x"], iz[1]["y"], ox, oy))
         if non_outpost:
             idx = agent_id % len(non_outpost)
             _, target_zone = non_outpost[idx]
-            if _dist(ax, ay, target_zone["x"], target_zone["y"]) > 20:
+            if dist(ax, ay, target_zone["x"], target_zone["y"]) > 20:
                 return "move_to", MoveParams(
                     agent_id=agent_id, target_x=target_zone["x"], target_y=target_zone["y"],
                 )
@@ -382,7 +222,8 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     return "observe", None
 
 
-def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True):
+def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
+        throttle_hz=None):
     env = ThawEnvironment(
         task_spec={"config": config, "tick_rate": tick_rate, "realtime": realtime, "seed": seed},
     )
@@ -402,6 +243,13 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True):
         total_reward = 0.0
         total_messages_sent = 0
         sent_tracker = {}  # key -> expiry_tick for dedup with TTL
+
+        # Throttle support: reduce decision frequency to simulate slower agents
+        if throttle_hz is not None and throttle_hz > 0:
+            decision_interval = max(1, int(tick_rate / throttle_hz))
+        else:
+            decision_interval = None
+        last_decision_tick = {}  # agent_id -> tick of last real decision
 
         import time as _time
         tick_period = 1.0 / max(tick_rate, 1)
@@ -443,9 +291,21 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True):
                 # Process incoming messages for decision-making
                 msg_signals = process_messages(obs) if comms else None
 
-                action_name, params = pick_action(
-                    obs, agent_id, outpost_pos, zone_positions, msg_signals,
-                )
+                # Throttle: skip decision-making if not enough ticks elapsed
+                current_tick = obs.get("tick", 0)
+                if decision_interval is not None:
+                    last_tick = last_decision_tick.get(agent_id, -decision_interval)
+                    if current_tick - last_tick < decision_interval:
+                        action_name, params = "noop", None
+                    else:
+                        action_name, params = pick_action(
+                            obs, agent_id, outpost_pos, zone_positions, msg_signals,
+                        )
+                        last_decision_tick[agent_id] = current_tick
+                else:
+                    action_name, params = pick_action(
+                        obs, agent_id, outpost_pos, zone_positions, msg_signals,
+                    )
 
                 if action_name == "noop":
                     # Send a real Noop to the sim (consumes one tick, lets
@@ -468,8 +328,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True):
                 is_productive = action_name in ("gather", "process", "deposit", "repel", "noop")
                 if step % 500 == 0 or step <= 5 or result.finished or is_productive:
                     bs = obs.get("base_status", {})
-                    critical = _most_critical(bs)
-                    ratio = _buf_ratio(bs.get(critical, {}))
+                    critical = most_critical(bs)
+                    ratio = buf_ratio(bs.get(critical, {}))
                     ss = obs.get("self_state") or {}
                     energy = ss.get("energy", 0)
                     print(
@@ -537,6 +397,8 @@ if __name__ == "__main__":
     parser.add_argument("--no-realtime", action="store_true", help="Run sim in fast-forward mode")
     parser.add_argument("--no-comms", action="store_true", help="Disable message sending/reading")
     parser.add_argument("--seed", type=int, default=None, help="RNG seed for deterministic episodes")
+    parser.add_argument("--throttle-hz", type=float, default=None,
+                        help="Limit decision frequency (Hz). None = full speed.")
     args = parser.parse_args()
     run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime,
-        seed=args.seed, comms=not args.no_comms)
+        seed=args.seed, comms=not args.no_comms, throttle_hz=args.throttle_hz)

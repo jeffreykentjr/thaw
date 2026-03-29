@@ -39,11 +39,13 @@ def _find_thaw_sim_binary():
 class SimManager:
     """Start, configure, and stop a thaw-sim subprocess."""
 
-    def __init__(self, config_name: str, tick_rate: int = 2, realtime: bool = True, seed: int | None = None):
+    def __init__(self, config_name: str, tick_rate: int = 2, realtime: bool = True,
+                 seed: int | None = None, metrics_path: str | None = None):
         self._config_name = config_name
         self._tick_rate = tick_rate
         self._realtime = realtime
         self._seed = seed
+        self._metrics_path = metrics_path
         self._proc = None
         self._tmp_toml = None
         self._ports = None
@@ -93,6 +95,8 @@ class SimManager:
             "--zmq-ctrl", f"tcp://127.0.0.1:{self._ports['ctrl']}",
             "--handshake-timeout", "30",
         ]
+        if self._metrics_path:
+            cmd.extend(["--metrics-path", self._metrics_path])
         if self._realtime:
             cmd.insert(1, "--realtime")
 

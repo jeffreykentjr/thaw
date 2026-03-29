@@ -111,6 +111,9 @@ def flatten_record(record):
         flat[f"agent_{aid}_staleness"] = agent.get("action_staleness")
         flat[f"agent_{aid}_exposure"] = agent.get("exposure")
         flat[f"agent_{aid}_corruption"] = agent.get("corruption_state")
+        flat[f"agent_{aid}_messages_sent"] = agent.get("messages_sent")
+        flat[f"agent_{aid}_messages_received"] = agent.get("messages_received")
+        flat[f"agent_{aid}_bandwidth_used"] = agent.get("bandwidth_used")
 
     return flat
 
