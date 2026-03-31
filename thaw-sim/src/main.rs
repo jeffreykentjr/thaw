@@ -24,6 +24,10 @@ struct Cli {
     #[arg(long)]
     realtime: bool,
 
+    /// Advance the simulation only when explicitly requested over the control socket
+    #[arg(long)]
+    manual_step: bool,
+
     /// Use TCP transport instead of IPC for ZMQ sockets
     #[arg(long)]
     tcp: bool,
@@ -61,10 +65,22 @@ struct Cli {
     handshake_timeout: u64,
 }
 
-fn advance_sim_clock(mut clock: ResMut<SimClock>) {
+fn can_run_sim_tick(manual: Res<ManualStepController>) -> bool {
+    !manual.enabled || manual.pending_ticks > 0
+}
+
+fn advance_sim_clock(
+    mut clock: ResMut<SimClock>,
+) {
     clock.tick += 1;
     clock.sim_time += clock.dt;
     clock.wall_time = std::time::Instant::now();
+}
+
+fn finish_manual_step_tick(mut manual: ResMut<ManualStepController>) {
+    if manual.enabled && manual.pending_ticks > 0 {
+        manual.pending_ticks -= 1;
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -199,7 +215,7 @@ fn main() {
             );
             std::process::exit(1);
         }
-        net::process_control_messages(&sockets, &mut agent_registry, &config, &endpoints);
+        net::process_control_messages(&sockets, &mut agent_registry, &config, &endpoints, None);
         std::thread::sleep(Duration::from_millis(10));
     }
 
@@ -210,6 +226,16 @@ fn main() {
         // Realtime: main loop paces at tick rate, FixedUpdate runs 1 tick per frame
         app.add_plugins(ScheduleRunnerPlugin::run_loop(tick_duration));
         app.insert_resource(Time::<Fixed>::from_duration(tick_duration));
+    } else if cli.manual_step {
+        // Manual-step mode still needs Update to stay responsive so the control
+        // socket can accept the next AdvanceTicks request. Use one FixedUpdate
+        // slice per frame instead of the ultra-small fast-forward timestep.
+        //
+        // SimClock::dt still controls the in-sim duration of each tick, so this
+        // does not change game mechanics; it only avoids FixedUpdate catch-up
+        // churn starving control handling between explicit step requests.
+        app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)));
+        app.insert_resource(Time::<Fixed>::from_duration(Duration::from_millis(1)));
     } else {
         // Fast-forward: main loop runs at 1kHz. FixedUpdate uses a 1us timestep
         // so the accumulator grants ~1000 ticks per frame. 3600 ticks completes
@@ -225,6 +251,7 @@ fn main() {
     app.insert_resource(EpisodeConfigRes(config));
     app.insert_resource(EpisodeRunning(true));
     app.insert_resource(NextEntityId(0));
+    app.insert_resource(ManualStepController::new(cli.manual_step));
     app.insert_resource(sockets);
     app.insert_resource(agent_registry);
     app.insert_resource(endpoints);
@@ -258,13 +285,16 @@ fn main() {
         (
             advance_sim_clock,
             input::consume_actions.after(advance_sim_clock),
-        ),
+        )
+            .run_if(can_run_sim_tick),
     );
 
     // Reset per-tick counters at the start of each tick
     app.add_systems(
         FixedUpdate,
-        simulation::reset_per_tick_counters.after(advance_sim_clock),
+        simulation::reset_per_tick_counters
+            .after(advance_sim_clock)
+            .run_if(can_run_sim_tick),
     );
 
     // Stage: simulation
@@ -276,57 +306,69 @@ fn main() {
             simulation::decay_harvest_noise,
             simulation::tick_resources,
         )
-            .after(input::consume_actions),
+            .after(input::consume_actions)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::tick_disasters
             .after(simulation::advance_thaw)
-            .after(input::consume_actions),
+            .after(input::consume_actions)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
-        simulation::revert_temporary_disasters.after(simulation::tick_disasters),
+        simulation::revert_temporary_disasters
+            .after(simulation::tick_disasters)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::tick_corruption
             .after(simulation::advance_thaw)
-            .after(input::consume_actions),
+            .after(input::consume_actions)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::tick_fauna
             .after(simulation::advance_thaw)
-            .after(input::consume_actions),
+            .after(input::consume_actions)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::apply_movement
             .after(input::consume_actions)
-            .after(simulation::advance_thaw),
+            .after(simulation::advance_thaw)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::apply_gather
             .after(input::consume_actions)
-            .after(simulation::advance_thaw),
+            .after(simulation::advance_thaw)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::apply_process
             .after(input::consume_actions)
-            .after(simulation::advance_thaw),
+            .after(simulation::advance_thaw)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::apply_deposit
             .after(input::consume_actions)
-            .after(simulation::apply_process),
+            .after(simulation::apply_process)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
-        simulation::update_throughput_tracker.after(simulation::apply_deposit),
+        simulation::update_throughput_tracker
+            .after(simulation::apply_deposit)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
@@ -335,39 +377,48 @@ fn main() {
             simulation::track_adaptation,
         )
             .after(simulation::update_throughput_tracker)
-            .after(simulation::tick_disasters),
+            .after(simulation::tick_disasters)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::apply_build
             .after(input::consume_actions)
-            .after(simulation::advance_thaw),
+            .after(simulation::advance_thaw)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::apply_repair
             .after(input::consume_actions)
-            .after(simulation::advance_thaw),
+            .after(simulation::advance_thaw)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::apply_repel
             .after(input::consume_actions)
-            .after(simulation::tick_fauna),
+            .after(simulation::tick_fauna)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         simulation::tick_base
             .after(simulation::advance_thaw)
-            .after(simulation::apply_deposit),
+            .after(simulation::apply_deposit)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
-        simulation::check_episode_end.after(simulation::tick_base),
+        simulation::check_episode_end
+            .after(simulation::tick_base)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
-        simulation::update_stationarity.after(simulation::apply_movement),
+        simulation::update_stationarity
+            .after(simulation::apply_movement)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
@@ -379,7 +430,8 @@ fn main() {
             .after(simulation::apply_build)
             .after(simulation::apply_repair)
             .after(simulation::apply_repel)
-            .after(simulation::tick_fauna),
+            .after(simulation::tick_fauna)
+            .run_if(can_run_sim_tick),
     );
 
     // Post-simulation constraint resolution
@@ -396,7 +448,8 @@ fn main() {
             .after(simulation::apply_deposit)
             .after(simulation::apply_build)
             .after(simulation::apply_repair)
-            .after(simulation::apply_repel),
+            .after(simulation::apply_repel)
+            .run_if(can_run_sim_tick),
     );
 
     // Stage: communication (after input, handle SendMessage action)
@@ -404,27 +457,34 @@ fn main() {
         FixedUpdate,
         communication::handle_send_message
             .after(input::consume_actions)
-            .after(simulation::apply_movement),
+            .after(simulation::apply_movement)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         communication::refill_bandwidth
             .after(simulation::tick_energy)
-            .after(simulation::tick_base),
+            .after(simulation::tick_base)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         communication::consume_messages
             .after(communication::refill_bandwidth)
-            .after(communication::handle_send_message),
+            .after(communication::handle_send_message)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
-        communication::deliver_messages.after(communication::consume_messages),
+        communication::deliver_messages
+            .after(communication::consume_messages)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
-        communication::inject_corrupt_messages.after(communication::deliver_messages),
+        communication::inject_corrupt_messages
+            .after(communication::deliver_messages)
+            .run_if(can_run_sim_tick),
     );
 
     // Stage: output
@@ -435,7 +495,8 @@ fn main() {
             .after(simulation::tick_energy)
             .after(simulation::tick_base)
             .after(simulation::check_episode_end)
-            .after(simulation::resolve_constraints),
+            .after(simulation::resolve_constraints)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
@@ -447,13 +508,24 @@ fn main() {
             .after(communication::inject_corrupt_messages)
             .after(simulation::tick_energy)
             .after(simulation::tick_base)
-            .after(simulation::check_episode_end),
+            .after(simulation::check_episode_end)
+            .run_if(can_run_sim_tick),
     );
     app.add_systems(
         FixedUpdate,
         output::publish_final_score
             .after(check_max_ticks)
-            .after(simulation::check_episode_end),
+            .after(simulation::check_episode_end)
+            .run_if(can_run_sim_tick),
+    );
+    app.add_systems(
+        FixedUpdate,
+        finish_manual_step_tick
+            .after(output::publish_final_score)
+            .after(output::record_metrics)
+            .after(output::export_global_state)
+            .after(output::export_observations)
+            .run_if(can_run_sim_tick),
     );
 
     // Update (runs every app loop iteration): control socket + exit check

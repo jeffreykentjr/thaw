@@ -188,6 +188,7 @@ pub fn process_control_messages(
     registry: &mut AgentRegistry,
     config: &EpisodeConfig,
     endpoints: &crate::ecs::resources::ZmqEndpoints,
+    mut manual_step: Option<&mut crate::ecs::resources::ManualStepController>,
 ) {
     loop {
         let msg = match sockets.ctrl_rep.recv_bytes(zmq::DONTWAIT) {
@@ -259,6 +260,36 @@ pub fn process_control_messages(
                     serialize(
                         &StatusResponse {
                             status: "ok".to_string(),
+                        },
+                        sockets.use_json,
+                    )
+                }
+            }
+            Ok(ControlRequest::AdvanceTicks { count }) => {
+                if let Some(controller) = manual_step.as_deref_mut() {
+                    if !controller.enabled {
+                        serialize(
+                            &ErrorResponse {
+                                status: "error".to_string(),
+                                error: "manual-step mode is not enabled".to_string(),
+                            },
+                            sockets.use_json,
+                        )
+                    } else {
+                        controller.pending_ticks =
+                            controller.pending_ticks.saturating_add(count);
+                        serialize(
+                            &StatusResponse {
+                                status: "ok".to_string(),
+                            },
+                            sockets.use_json,
+                        )
+                    }
+                } else {
+                    serialize(
+                        &ErrorResponse {
+                            status: "error".to_string(),
+                            error: "advance_ticks unavailable before app start".to_string(),
                         },
                         sockets.use_json,
                     )

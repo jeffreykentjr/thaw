@@ -21,16 +21,16 @@ def _find_free_port():
 
 def _find_thaw_sim_binary():
     """Locate the thaw-sim binary."""
-    # Check PATH first (Docker / installed case)
-    found = shutil.which("thaw-sim")
-    if found:
-        return found
     # Check common build output locations relative to project root
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for profile in ("release", "debug"):
+    for profile in ("debug", "release"):
         candidate = os.path.join(project_root, "target", profile, "thaw-sim")
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
+    # Fall back to PATH (Docker / installed case)
+    found = shutil.which("thaw-sim")
+    if found:
+        return found
     raise FileNotFoundError(
         "thaw-sim binary not found in PATH or target/{release,debug}/"
     )
@@ -40,10 +40,12 @@ class SimManager:
     """Start, configure, and stop a thaw-sim subprocess."""
 
     def __init__(self, config_name: str, tick_rate: int = 2, realtime: bool = True,
-                 seed: int | None = None, metrics_path: str | None = None):
+                 seed: int | None = None, metrics_path: str | None = None,
+                 synchronous: bool = False):
         self._config_name = config_name
         self._tick_rate = tick_rate
         self._realtime = realtime
+        self._synchronous = synchronous
         self._seed = seed
         self._metrics_path = metrics_path
         self._proc = None
@@ -95,6 +97,8 @@ class SimManager:
             "--zmq-ctrl", f"tcp://127.0.0.1:{self._ports['ctrl']}",
             "--handshake-timeout", "30",
         ]
+        if self._synchronous:
+            cmd.insert(1, "--manual-step")
         if self._metrics_path:
             cmd.extend(["--metrics-path", self._metrics_path])
         if self._realtime:

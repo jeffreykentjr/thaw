@@ -68,33 +68,21 @@ def has_empty_slot(obs):
     return False
 
 
-def _send_if_possible(agent_id, env, msg_type, payload, bandwidth_remaining):
-    """Send a message if bandwidth allows. Returns True if sent.
-
-    Only one message is sent per call to maybe_send_message, so
-    bandwidth_remaining does not need to be updated after sending.
-    The sim silently drops messages that exceed bandwidth on its side;
-    the pre-check here avoids wasting a tick on a message the sim will drop.
-    """
+def _message_if_possible(msg_type, payload, bandwidth_remaining):
+    """Return message metadata if bandwidth allows, else None."""
     cost = _MSG_COST.get(msg_type, 2)
     if bandwidth_remaining < cost:
-        return False
-    env.send_message(SendMessageParams(
-        agent_id=agent_id,
-        message_type=msg_type,
-        target="broadcast",
-        payload=payload,
-    ))
-    return True
+        return None
+    return {"message_type": msg_type, "payload": payload}
 
 
-def maybe_send_message(agent_id, obs, env, sent_tracker):
-    """Send one message per call if conditions are met. Returns True if sent."""
+def planned_message(agent_id, obs, sent_tracker):
+    """Return one deterministic message plan for the current observation, if any."""
     ss = obs.get("self_state") or {}
     aa = obs.get("available_actions", {})
     send_info = aa.get("can_send_message")
     if not send_info:
-        return False
+        return None
     bandwidth = send_info.get("bandwidth_remaining", 0)
 
     tick = obs.get("tick", 0)
@@ -120,9 +108,18 @@ def maybe_send_message(agent_id, obs, env, sent_tracker):
                 "position": {"x": fauna_pos.get("x", 0), "y": fauna_pos.get("y", 0)},
                 "fauna_count": 1,
             }
-            if _send_if_possible(agent_id, env, "threat_alert", payload, bandwidth):
-                sent_tracker[key] = tick + _DEDUP_TTL_TICKS
-                return True
+            message = _message_if_possible("threat_alert", payload, bandwidth)
+            if message:
+                return {
+                    "params": SendMessageParams(
+                        agent_id=agent_id,
+                        message_type=message["message_type"],
+                        target="broadcast",
+                        payload=message["payload"],
+                    ),
+                    "dedup_key": key,
+                    "expiry_tick": tick + _DEDUP_TTL_TICKS,
+                }
 
     # 2. Resource sighting for gatherable resources
     for g in aa.get("can_gather", []):
@@ -135,11 +132,30 @@ def maybe_send_message(agent_id, obs, env, sent_tracker):
                 "resource_type": rtype,
                 "quantity": g.get("estimated_quantity", 1.0),
             }
-            if _send_if_possible(agent_id, env, "resource_sighting", payload, bandwidth):
-                sent_tracker[key] = tick + _DEDUP_TTL_TICKS
-                return True
+            message = _message_if_possible("resource_sighting", payload, bandwidth)
+            if message:
+                return {
+                    "params": SendMessageParams(
+                        agent_id=agent_id,
+                        message_type=message["message_type"],
+                        target="broadcast",
+                        payload=message["payload"],
+                    ),
+                    "dedup_key": key,
+                    "expiry_tick": tick + _DEDUP_TTL_TICKS,
+                }
 
-    return False
+    return None
+
+
+def maybe_send_message(agent_id, obs, env, sent_tracker):
+    """Send one message per call if conditions are met. Returns True if sent."""
+    message = planned_message(agent_id, obs, sent_tracker)
+    if message is None:
+        return False
+    env.send_message(message["params"])
+    sent_tracker[message["dedup_key"]] = message["expiry_tick"]
+    return True
 
 
 def process_messages(obs):

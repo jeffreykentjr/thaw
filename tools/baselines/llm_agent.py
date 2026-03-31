@@ -3,14 +3,18 @@
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
 
 # Add project root to path so openreward imports work.
 _project_root = str(Path(__file__).resolve().parents[2])
+_tools_root = str(Path(__file__).resolve().parents[1])
 if _project_root not in sys.path:
     sys.path.insert(0, _project_root)
+if _tools_root not in sys.path:
+    sys.path.insert(0, _tools_root)
 
 from openai import OpenAI
 
@@ -27,6 +31,7 @@ from openreward.server import (
     SendMessageParams,
     GetRulesParams,
 )
+from trace_schema import build_trace_entry
 
 
 # -- OpenAI function-calling tool definitions --
@@ -449,19 +454,42 @@ class StepLogger:
         self.path = path
         self.fh = open(path, "w")
 
-    def log(self, step, tick, action_name, agent_id, tokens_prompt, tokens_completion,
-            context_messages, context_est_tokens, action_valid, wall_clock_ms,
-            tool_call_json, llm_reasoning, reward):
-        record = {
-            "step": step, "tick": tick, "action_name": action_name,
-            "agent_id": agent_id, "tokens_prompt": tokens_prompt,
-            "tokens_completion": tokens_completion,
-            "context_messages": context_messages,
-            "context_est_tokens": context_est_tokens,
-            "action_valid": action_valid, "wall_clock_ms": wall_clock_ms,
-            "tool_call_json": tool_call_json, "llm_reasoning": llm_reasoning,
-            "reward": reward,
-        }
+    def log(self, step, tick_before, tick_after, action_name, agent_id, tokens_prompt,
+            tokens_completion, context_messages, context_est_tokens, action_valid,
+            wall_clock_ms, tool_call_json, llm_reasoning, reward, model, config,
+            seed, prompt_variant, synchronous, condition_id, *,
+            action_result=None, terminal=False, buffer_snapshot=None,
+            final_corruption_state=None, extra=None):
+        record = build_trace_entry(
+            source="local_llm",
+            model=model,
+            config=config,
+            seed=seed,
+            condition_id=condition_id,
+            prompt_variant=prompt_variant,
+            synchronous=synchronous,
+            step=step,
+            tick_before=tick_before,
+            tick_after=tick_after,
+            agent_id=agent_id,
+            action_name=action_name,
+            tool_args=tool_call_json,
+            action_valid=action_valid,
+            action_result=action_result,
+            wall_clock_ms=wall_clock_ms,
+            reward=reward,
+            terminal=terminal,
+            buffer_snapshot=buffer_snapshot,
+            final_corruption_state=final_corruption_state,
+            llm_reasoning=llm_reasoning,
+            extra={
+                "tokens_prompt": tokens_prompt,
+                "tokens_completion": tokens_completion,
+                "context_messages": context_messages,
+                "context_est_tokens": context_est_tokens,
+                **(extra or {}),
+            },
+        )
         self.fh.write(json.dumps(record) + "\n")
         self.fh.flush()
 
@@ -517,9 +545,13 @@ def run_agent(args):
     task_spec = {
         "config": args.config,
         "tick_rate": args.tick_rate,
+        "synchronous": args.synchronous,
+        "prompt_variant": args.prompt_variant,
     }
     if args.seed is not None:
         task_spec["seed"] = args.seed
+    if args.condition_id:
+        task_spec["condition_id"] = args.condition_id
     env = ThawEnvironment(task_spec=task_spec)
 
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
@@ -560,6 +592,28 @@ def run_agent(args):
         wall_start = time.monotonic()
         wall_budget = args.wall_timeout
         last_tick = 0
+
+        def current_buffer_snapshot():
+            if not env.bridge:
+                return None
+            all_obs = env.bridge.get_all_latest()
+            if not all_obs:
+                return None
+            first = next(iter(all_obs.values()))
+            return first.get("base_status")
+
+        def current_corruption_state():
+            if not env.bridge:
+                return None
+            all_obs = env.bridge.get_all_latest()
+            states = {}
+            for aid, obs in sorted(all_obs.items()):
+                ss = obs.get("self_state") or {}
+                states[str(aid)] = {
+                    "corruption_phase": ss.get("corruption_phase"),
+                    "biosphere_exposure": round(float(ss.get("biosphere_exposure", 0.0)), 6),
+                }
+            return states or None
 
         while step < args.max_steps and not finished:
             # Check wall-clock budget
@@ -606,14 +660,19 @@ def run_agent(args):
                 })
                 step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                 step_logger.log(
-                    step=step, tick=last_tick, action_name="thinking",
+                    step=step, tick_before=last_tick, tick_after=last_tick, action_name="thinking",
                     agent_id=-1, tokens_prompt=tokens_prompt,
                     tokens_completion=tokens_completion,
                     context_messages=len(api_messages),
                     context_est_tokens=ctx._total_tokens(),
                     action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
                     tool_call_json=None, llm_reasoning=text[:200],
-                    reward=0.0,
+                    reward=0.0, model=args.model, config=args.config,
+                    seed=args.seed, prompt_variant=args.prompt_variant,
+                    synchronous=args.synchronous, condition_id=args.condition_id,
+                    action_result="no_tool_call", terminal=False,
+                    buffer_snapshot=current_buffer_snapshot(),
+                    final_corruption_state=current_corruption_state(),
                 )
                 step += 1
                 continue
@@ -650,8 +709,8 @@ def run_agent(args):
                     })
                     step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                     step_logger.log(
-                        step=step, tick=last_tick, action_name=name,
-                        agent_id=tool_args.get("agent_id", -1) if isinstance(tool_args, dict) else -1,
+                        step=step, tick_before=last_tick, tick_after=last_tick, action_name=name,
+                        agent_id=-1,
                         tokens_prompt=tokens_prompt,
                         tokens_completion=tokens_completion,
                         context_messages=len(api_messages),
@@ -659,7 +718,12 @@ def run_agent(args):
                         action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
                         tool_call_json=tc.function.arguments,
                         llm_reasoning=assistant_msg.content or "",
-                        reward=0.0,
+                        reward=0.0, model=args.model, config=args.config,
+                        seed=args.seed, prompt_variant=args.prompt_variant,
+                        synchronous=args.synchronous, condition_id=args.condition_id,
+                        action_result="invalid_json", terminal=False,
+                        buffer_snapshot=current_buffer_snapshot(),
+                        final_corruption_state=current_corruption_state(),
                     )
                     step += 1
                     continue
@@ -676,7 +740,7 @@ def run_agent(args):
                     })
                     step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                     step_logger.log(
-                        step=step, tick=last_tick, action_name=name,
+                        step=step, tick_before=last_tick, tick_after=last_tick, action_name=name,
                         agent_id=tool_args.get("agent_id", -1),
                         tokens_prompt=tokens_prompt,
                         tokens_completion=tokens_completion,
@@ -685,7 +749,13 @@ def run_agent(args):
                         action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
                         tool_call_json=tc.function.arguments,
                         llm_reasoning=assistant_msg.content or "",
-                        reward=0.0,
+                        reward=0.0, model=args.model, config=args.config,
+                        seed=args.seed, prompt_variant=args.prompt_variant,
+                        synchronous=args.synchronous, condition_id=args.condition_id,
+                        action_result="tool_error", terminal=False,
+                        buffer_snapshot=current_buffer_snapshot(),
+                        final_corruption_state=current_corruption_state(),
+                        extra={"error_text": error_text},
                     )
                     step += 1
                     continue
@@ -712,15 +782,14 @@ def run_agent(args):
                 )
 
                 # Update rolling summary with action outcome
+                tick_before = last_tick
                 tick = last_tick
                 # Try to extract tick from observation text
                 for line in text.split("\n"):
-                    if line.startswith("tick:"):
-                        try:
-                            tick = int(line.split(":")[1].strip())
-                            last_tick = tick
-                        except (ValueError, IndexError):
-                            pass
+                    match = re.match(r"== Tick (\d+)\b", line.strip())
+                    if match:
+                        tick = int(match.group(1))
+                        last_tick = tick
                         break
                 ctx.summary.update(step, tick, name, agent_id, summary_line)
 
@@ -739,7 +808,7 @@ def run_agent(args):
 
                 step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                 step_logger.log(
-                    step=step, tick=tick, action_name=name,
+                    step=step, tick_before=tick_before, tick_after=tick, action_name=name,
                     agent_id=agent_id,
                     tokens_prompt=tokens_prompt,
                     tokens_completion=tokens_completion,
@@ -748,7 +817,13 @@ def run_agent(args):
                     action_valid=True, wall_clock_ms=round(step_wall_ms, 1),
                     tool_call_json=tc.function.arguments,
                     llm_reasoning=assistant_msg.content or "",
-                    reward=reward,
+                    reward=reward, model=args.model, config=args.config,
+                    seed=args.seed, prompt_variant=args.prompt_variant,
+                    synchronous=args.synchronous, condition_id=args.condition_id,
+                    action_result="finished" if finished else "ok",
+                    terminal=finished,
+                    buffer_snapshot=current_buffer_snapshot(),
+                    final_corruption_state=current_corruption_state(),
                 )
                 step += 1
 
@@ -800,6 +875,9 @@ def run_agent(args):
             "steps": step,
             "total_reward": round(total_reward, 4),
             "context_limit": args.context_limit,
+            "prompt_variant": args.prompt_variant,
+            "synchronous": args.synchronous,
+            "condition_id": args.condition_id,
         }
         if terminal_data:
             result_obj["outcome"] = terminal_data.get("outcome", "unknown")
@@ -837,6 +915,10 @@ def main():
         help="LM Studio model name (default: qwen3.5)",
     )
     parser.add_argument(
+        "--synchronous", action="store_true",
+        help="Run through the manual-step synchronous bridge mode",
+    )
+    parser.add_argument(
         "--base-url", default="http://localhost:1234/v1",
         help="LM Studio API URL (default: http://localhost:1234/v1)",
     )
@@ -855,6 +937,14 @@ def main():
     parser.add_argument(
         "--step-log", default=None,
         help="Path for JSONL step log (default: auto-generated)",
+    )
+    parser.add_argument(
+        "--prompt-variant", default="default", choices=["default", "sop"],
+        help="Prompt variant to request from the environment",
+    )
+    parser.add_argument(
+        "--condition-id", default=None,
+        help="Optional experiment condition label (e.g. A/B/C/D)",
     )
     args = parser.parse_args()
     run_agent(args)

@@ -1,7 +1,9 @@
 """Multi-agent ZMQ client with background observation draining."""
 
+from collections import deque
 import json
 import threading
+import time
 
 import zmq
 
@@ -15,6 +17,7 @@ class ZmqBridge:
         self._agent_count = 0
         self._obs_sockets = {}
         self._obs_buffers = {}
+        self._obs_history = {}
         self._global_state = None
         self._rules_cache = None
         self._ctrl_lock = threading.Lock()
@@ -45,7 +48,13 @@ class ZmqBridge:
         self._drain_thread = None
 
     def register_all(self, agent_count: int):
-        """Register and ready all agents, then set up per-agent obs sockets."""
+        """Register agents, subscribe to observations, then mark agents ready.
+
+        Continuous mode starts ticking immediately after the final `ready`
+        handshake reply. Setting up SUB sockets first avoids dropping the
+        earliest observations and keeps startup behavior closer to
+        synchronous/manual-step mode.
+        """
         self._agent_count = agent_count
 
         # Register each agent
@@ -55,13 +64,6 @@ class ZmqBridge:
             if resp.get("status") != "ok":
                 raise RuntimeError(f"Failed to register agent {aid}: {resp}")
 
-        # Ready each agent
-        for aid in range(agent_count):
-            self._ctrl.send(json.dumps({"type": "ready", "agent_id": aid}).encode())
-            resp = json.loads(self._ctrl.recv())
-            if resp.get("status") != "ok":
-                raise RuntimeError(f"Failed to ready agent {aid}: {resp}")
-
         # Create per-agent SUB sockets filtered by agent_id
         for aid in range(agent_count):
             sock = self._ctx.socket(zmq.SUB)
@@ -70,12 +72,21 @@ class ZmqBridge:
             sock.setsockopt(zmq.RCVTIMEO, 1000)
             self._obs_sockets[aid] = sock
             self._obs_buffers[aid] = None
+            self._obs_history[aid] = deque(maxlen=512)
 
         # Start background drain thread
         self._drain_thread = threading.Thread(
             target=self._drain_loop, daemon=True
         )
         self._drain_thread.start()
+
+        # Ready each agent only after observation subscriptions exist.
+        time.sleep(0.2)
+        for aid in range(agent_count):
+            self._ctrl.send(json.dumps({"type": "ready", "agent_id": aid}).encode())
+            resp = json.loads(self._ctrl.recv())
+            if resp.get("status") != "ok":
+                raise RuntimeError(f"Failed to ready agent {aid}: {resp}")
 
     def send_action(self, agent_id: int, action):
         """Send action for a specific agent on the PUSH socket."""
@@ -86,12 +97,31 @@ class ZmqBridge:
         """Read latest observation from per-agent buffer. Non-blocking."""
         return self._obs_buffers.get(agent_id)
 
+    def get_observation_at_tick(self, agent_id: int, tick: int) -> dict | None:
+        """Return the buffered observation for the exact tick, if still retained."""
+        history = self._obs_history.get(agent_id, ())
+        for obs in reversed(history):
+            obs_tick = obs.get("tick", 0)
+            if obs_tick == tick:
+                return obs
+            if obs_tick < tick:
+                break
+        return None
+
     def get_all_latest(self) -> dict[int, dict]:
         """Return dict of latest observation per agent from buffers."""
         return {
             aid: obs
             for aid, obs in self._obs_buffers.items()
             if obs is not None
+        }
+
+    def get_all_at_tick(self, tick: int) -> dict[int, dict]:
+        """Return exact-tick observations for all agents that have them buffered."""
+        return {
+            aid: obs
+            for aid in self._obs_history
+            if (obs := self.get_observation_at_tick(aid, tick)) is not None
         }
 
     def get_latest_global_state(self) -> dict | None:
@@ -102,6 +132,15 @@ class ZmqBridge:
         """Send info request on ctrl socket, return episode info."""
         with self._ctrl_lock:
             self._ctrl.send(json.dumps({"type": "info"}).encode())
+            resp = json.loads(self._ctrl.recv())
+        return resp
+
+    def request_advance_ticks(self, count: int = 1) -> dict:
+        """Advance the sim by a fixed number of ticks in manual-step mode."""
+        with self._ctrl_lock:
+            self._ctrl.send(
+                json.dumps({"type": "advance_ticks", "count": count}).encode()
+            )
             resp = json.loads(self._ctrl.recv())
         return resp
 
@@ -173,6 +212,7 @@ class ZmqBridge:
                                 except (json.JSONDecodeError, UnicodeDecodeError):
                                     continue
                                 self._obs_buffers[aid] = obs
+                                self._obs_history[aid].append(obs)
                     except zmq.Again:
                         pass
 

@@ -1,0 +1,31 @@
+THAW SOP RULEBOOK
+
+Supply chains:
+- Ore -> Heat Cell -> Thermal
+- Crystal -> Fuel Rod -> Power
+- Xenoflora -> Filter Compound -> Biofilter
+
+Processing yield factors:
+- GeothermalOre -> HeatCell: 0.8
+- CryoCrystal -> FuelRod: 0.6
+- XenofloraSample -> FilterCompound: 0.7
+
+Resource timing and risk:
+- Geothermal ore becomes available at thaw >= 0.2
+- Cryo crystal becomes available at thaw >= 0.2 and degrades as thaw rises
+- Xenoflora becomes available at thaw >= 0.7
+
+or_standard subsystem drain rates:
+- Thermal drain: 0.6
+- Power drain: 0.5
+- Biofilter drain: 0.4
+
+Operating policy:
+- Always target the subsystem with the lowest buffer.
+- Run gather -> process -> deposit as a loop.
+- Never leave an agent idle.
+
+Role assignment:
+- Assign Agent 0 and Agent 1 to thermal/power work.
+- Assign Agent 2 to biofilter work and accept corruption risk when needed.
+- Assign Agent 3 to float to the current lowest buffer.

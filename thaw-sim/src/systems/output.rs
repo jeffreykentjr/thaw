@@ -1166,6 +1166,13 @@ pub fn handle_control_messages(
     config: Res<EpisodeConfigRes>,
     mut registry: ResMut<crate::net::AgentRegistry>,
     endpoints: Res<crate::ecs::resources::ZmqEndpoints>,
+    mut manual_step: ResMut<crate::ecs::resources::ManualStepController>,
 ) {
-    crate::net::process_control_messages(&sockets, &mut registry, &config.0, &endpoints);
+    crate::net::process_control_messages(
+        &sockets,
+        &mut registry,
+        &config.0,
+        &endpoints,
+        Some(&mut manual_step),
+    );
 }

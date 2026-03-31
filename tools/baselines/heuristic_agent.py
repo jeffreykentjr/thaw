@@ -8,8 +8,10 @@ gather-process-deposit pipeline with energy management.
 
 import argparse
 import json
+from pathlib import Path
 import sys
 import os
+from types import SimpleNamespace
 
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, _PROJECT_ROOT)
@@ -22,12 +24,14 @@ from openreward.server import (
     ProcessParams,
     DepositParams,
     RepelParams,
+    _build_message_action,
 )
+from openreward.reward import compute_step_reward
 
 from heuristic_common import (
     SUBSYSTEM_TO_RAW, RAW_TYPES, GOOD_TYPES, THREAT_AVOIDANCE_RADIUS,
     dist, buf_ratio, most_critical, inv_items, has_empty_slot,
-    maybe_send_message, process_messages,
+    maybe_send_message, planned_message, process_messages,
 )
 
 
@@ -222,14 +226,94 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     return "observe", None
 
 
+def _round_float(value, digits=3):
+    if value is None:
+        return None
+    return round(float(value), digits)
+
+
+def _build_state_snapshot(all_obs, focus_agent_id=None):
+    snapshot = {"agents": {}, "base_status": None}
+    if not all_obs:
+        return snapshot
+
+    if focus_agent_id is not None and focus_agent_id in all_obs:
+        relevant_items = [(focus_agent_id, all_obs[focus_agent_id])]
+        first_obs = all_obs[focus_agent_id]
+    else:
+        relevant_items = sorted(all_obs.items())
+        first_obs = next(iter(all_obs.values()))
+
+    if first_obs.get("base_status") is not None:
+        base_status = {}
+        for subsystem, status in first_obs.get("base_status", {}).items():
+            if isinstance(status, dict):
+                base_status[subsystem] = {}
+                for key, value in status.items():
+                    if isinstance(value, bool):
+                        base_status[subsystem][key] = value
+                    elif isinstance(value, (int, float)):
+                        base_status[subsystem][key] = _round_float(value)
+                    else:
+                        base_status[subsystem][key] = value
+            elif isinstance(status, (int, float)):
+                base_status[subsystem] = _round_float(status)
+            else:
+                base_status[subsystem] = status
+        snapshot["base_status"] = base_status
+
+    for agent_id, obs in relevant_items:
+        self_state = obs.get("self_state") or {}
+        position = self_state.get("position") or {}
+        inventory = []
+        for item in self_state.get("inventory", []):
+            inventory.append({
+                "slot": item.get("slot"),
+                "item": item.get("item"),
+                "quantity": _round_float(item.get("quantity")),
+            })
+        snapshot["agents"][str(agent_id)] = {
+            "tick": obs.get("tick", 0),
+            "position": {
+                "x": _round_float(position.get("x")),
+                "y": _round_float(position.get("y")),
+            },
+            "energy": _round_float(self_state.get("energy")),
+            "exhausted": bool(self_state.get("is_exhausted", False)),
+            "inventory": inventory,
+            "last_action_result": ((obs.get("last_action_outcome") or {}).get("result")),
+        }
+    return snapshot
+
+
 def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
-        throttle_hz=None):
+        throttle_hz=None, synchronous=False, action_log=None, startup_advance_ticks=0,
+        normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6):
     env = ThawEnvironment(
-        task_spec={"config": config, "tick_rate": tick_rate, "realtime": realtime, "seed": seed},
+        task_spec={
+            "config": config,
+            "tick_rate": tick_rate,
+            "realtime": realtime,
+            "seed": seed,
+            "synchronous": synchronous,
+        },
     )
 
     try:
+        import time as _time
+        tick_period = 1.0 / max(tick_rate, 1)
+        idle_advance_ticks = 6
+        exact_tick_timeout = max(0.05, min(0.25, tick_period * 5))
+
         env.setup()
+        if synchronous and startup_advance_ticks > 0:
+            env.bridge.request_advance_ticks(startup_advance_ticks)
+            wait_deadline = _time.monotonic() + max(2.0, tick_period * (startup_advance_ticks + 30))
+            while _time.monotonic() < wait_deadline:
+                all_obs = env.bridge.get_all_latest()
+                if all_obs and min(obs.get("tick", 0) for obs in all_obs.values()) >= startup_advance_ticks:
+                    break
+                _time.sleep(0.001)
         prompt = env.get_prompt()
         print(prompt[0].text[:200] + "...\n")
 
@@ -243,6 +327,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
         total_reward = 0.0
         total_messages_sent = 0
         sent_tracker = {}  # key -> expiry_tick for dedup with TTL
+        action_fh = open(action_log, "w") if action_log else None
 
         # Throttle support: reduce decision frequency to simulate slower agents
         if throttle_hz is not None and throttle_hz > 0:
@@ -251,8 +336,252 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
             decision_interval = None
         last_decision_tick = {}  # agent_id -> tick of last real decision
 
-        import time as _time
-        tick_period = 1.0 / max(tick_rate, 1)
+        def wait_for_tick(agent_id, min_tick, timeout_s=2.0):
+            """Wait until an agent observation reaches the requested sim tick."""
+            deadline = _time.monotonic() + timeout_s
+            latest = env.bridge.get_latest_observation(agent_id)
+            while _time.monotonic() < deadline:
+                latest = env.bridge.get_latest_observation(agent_id)
+                if latest and latest.get("tick", 0) >= min_tick:
+                    return latest
+                if env._check_finished():
+                    return latest
+                _time.sleep(0.001)
+            return latest
+
+        def wait_for_exact_agent_tick(agent_id, target_tick, timeout_s=2.0):
+            """Wait until the exact tick for one agent is available in history."""
+            deadline = _time.monotonic() + timeout_s
+            obs = env.bridge.get_observation_at_tick(agent_id, target_tick)
+            while _time.monotonic() < deadline:
+                obs = env.bridge.get_observation_at_tick(agent_id, target_tick)
+                if obs is not None:
+                    return obs
+                if env._check_finished():
+                    return obs
+                _time.sleep(0.001)
+            return obs
+
+        def wait_for_all_agents_tick(min_tick, timeout_s=2.0, require_coherent=False):
+            """Wait until every buffered observation reaches the requested tick."""
+            deadline = _time.monotonic() + timeout_s
+            latest = env.bridge.get_all_latest()
+            while _time.monotonic() < deadline:
+                latest = env.bridge.get_all_latest()
+                if len(latest) == agent_count:
+                    ticks = [obs.get("tick", 0) for obs in latest.values()]
+                    if min(ticks) >= min_tick and (not require_coherent or max(ticks) == min(ticks)):
+                        return latest
+                if env._check_finished():
+                    return latest
+                _time.sleep(0.001)
+            return latest
+
+        def wait_for_exact_all_agents_tick(target_tick, timeout_s=2.0):
+            """Wait until every agent has the exact target tick buffered in history."""
+            deadline = _time.monotonic() + timeout_s
+            exact = env.bridge.get_all_at_tick(target_tick)
+            while _time.monotonic() < deadline:
+                exact = env.bridge.get_all_at_tick(target_tick)
+                if len(exact) == agent_count:
+                    return exact
+                if env._check_finished():
+                    return exact
+                _time.sleep(0.001)
+            return exact
+
+        def build_action_payload(agent_id, action_name, params):
+            if action_name == "noop":
+                return "Noop"
+            if action_name == "move_to":
+                return {"Move": {"target": {"x": params.target_x, "y": params.target_y}}}
+            if action_name == "gather":
+                return {"Gather": {"resource_node": params.resource_node}}
+            if action_name == "process":
+                return {
+                    "Process": {
+                        "input_slot": params.input_slot,
+                        "station": params.station,
+                        "building_material": params.building_material,
+                    }
+                }
+            if action_name == "deposit":
+                return {"Deposit": {"target": params.target, "slot": params.slot}}
+            if action_name == "repel":
+                return {"Repel": {"zone": params.zone}}
+            if action_name == "send_message":
+                return _build_message_action(
+                    agent_id,
+                    params.message_type,
+                    params.target,
+                    params.payload,
+                )
+            raise ValueError(f"Unsupported normalized action: {action_name}")
+
+        def execute_exact_action(agent_id, action_name, params, current_tick):
+            if env._check_finished():
+                return env._make_terminal_output()
+
+            with env._action_lock:
+                payload = build_action_payload(agent_id, action_name, params)
+                env.bridge.send_action(agent_id, payload)
+
+                if synchronous:
+                    resp = env.bridge.request_advance_ticks(1)
+                    if resp.get("status") != "ok":
+                        raise RuntimeError(f"advance_ticks failed: {resp}")
+
+                all_obs = wait_for_all_agents_tick(
+                    current_tick + 1,
+                    timeout_s=max(2.0, tick_period * 30),
+                    require_coherent=synchronous,
+                )
+                exact_obs = wait_for_exact_all_agents_tick(
+                    current_tick + 1,
+                    timeout_s=exact_tick_timeout,
+                )
+                if len(exact_obs) == agent_count:
+                    all_obs = exact_obs
+
+                if env._check_finished():
+                    return env._make_terminal_output()
+
+                reward = compute_step_reward(env.prev_all_obs, all_obs)
+                agent_obs = all_obs.get(agent_id, {})
+                env.prev_all_obs = all_obs
+                env.last_command_tick = agent_obs.get("tick", env.last_command_tick)
+                return SimpleNamespace(reward=reward, finished=False, metadata=None)
+
+        def log_action(record):
+            if action_fh is None:
+                return
+            action_fh.write(json.dumps(record) + "\n")
+            action_fh.flush()
+
+        def execute_normalized_policy():
+            nonlocal step, total_reward, total_messages_sent
+
+            while step < max_steps:
+                agent_id = step % agent_count
+                target_tick = normalized_start_tick + step * normalized_step_ticks
+                current_all_obs = env.bridge.get_all_latest()
+                current_min_tick = (
+                    min(obs.get("tick", 0) for obs in current_all_obs.values())
+                    if len(current_all_obs) == agent_count else 0
+                )
+                if current_min_tick < target_tick:
+                    delta = target_tick - current_min_tick
+                    if synchronous:
+                        env.bridge.request_advance_ticks(delta)
+                    wait_for_all_agents_tick(
+                        target_tick,
+                        timeout_s=max(2.0, tick_period * (delta + normalized_step_ticks + 30)),
+                        require_coherent=synchronous,
+                    )
+                all_obs = env.bridge.get_all_latest()
+                if len(all_obs) != agent_count:
+                    result = env.observe(ObserveParams(agent_id=agent_id))
+                    if result.finished:
+                        _print_summary(config, step, result, total_reward, seed,
+                                       total_messages_sent, synchronous=synchronous)
+                        return
+                    all_obs = env.bridge.get_all_latest()
+                    if len(all_obs) != agent_count:
+                        continue
+
+                obs = wait_for_exact_agent_tick(
+                    agent_id,
+                    target_tick,
+                    timeout_s=exact_tick_timeout,
+                )
+                if obs is None:
+                    obs = all_obs.get(agent_id)
+                if obs is None:
+                    continue
+
+                message_plan = planned_message(agent_id, obs, sent_tracker) if comms else None
+                msg_signals = process_messages(obs) if comms else None
+                if message_plan is not None:
+                    action_name = "send_message"
+                    params = message_plan["params"]
+                else:
+                    action_name, params = pick_action(
+                        obs, agent_id, outpost_pos, zone_positions, msg_signals,
+                    )
+
+                pre_snapshot = _build_state_snapshot({agent_id: obs}, focus_agent_id=agent_id)
+                if action_name == "send_message":
+                    result = execute_exact_action(agent_id, action_name, params, obs.get("tick", 0))
+                    sent_tracker[message_plan["dedup_key"]] = message_plan["expiry_tick"]
+                    total_messages_sent += 1
+                elif action_name == "noop":
+                    result = execute_exact_action(agent_id, action_name, None, obs.get("tick", 0))
+                elif params is None:
+                    result = env.observe(ObserveParams(agent_id=agent_id))
+                else:
+                    result = execute_exact_action(agent_id, action_name, params, obs.get("tick", 0))
+
+                reward = result.reward or 0.0
+                total_reward += reward
+                step += 1
+
+                if params is None:
+                    post_snapshot = pre_snapshot
+                else:
+                    post_obs = wait_for_exact_agent_tick(
+                        agent_id,
+                        obs.get("tick", 0) + 1,
+                        timeout_s=exact_tick_timeout,
+                    )
+                    if post_obs is None:
+                        post_all_obs = env.bridge.get_all_latest()
+                        post_snapshot = _build_state_snapshot(post_all_obs, focus_agent_id=agent_id)
+                    else:
+                        post_snapshot = _build_state_snapshot({agent_id: post_obs}, focus_agent_id=agent_id)
+                record = {
+                    "step": step,
+                    "agent_id": agent_id,
+                    "tick": obs.get("tick", 0),
+                    "action_name": action_name,
+                    "config": config,
+                    "seed": seed,
+                    "synchronous": synchronous,
+                    "normalized_policy": True,
+                    "reward": reward,
+                    "state_before": pre_snapshot,
+                    "state_after": post_snapshot,
+                }
+                if params is not None:
+                    record["params"] = params.model_dump()
+                log_action(record)
+
+                is_productive = action_name in ("gather", "process", "deposit", "repel", "noop")
+                if step % 500 == 0 or step <= 5 or result.finished or is_productive:
+                    bs = obs.get("base_status", {})
+                    critical = most_critical(bs)
+                    ratio = buf_ratio(bs.get(critical, {}))
+                    ss = obs.get("self_state") or {}
+                    energy = ss.get("energy", 0)
+                    print(
+                        f"step={step:5d} tick={obs.get('tick', '?'):>6} "
+                        f"agent={agent_id} {action_name:10s} "
+                        f"critical={critical}({ratio:.0%}) "
+                        f"energy={energy:.0f} "
+                        f"reward={reward:+.4f} total={total_reward:+.4f}"
+                    )
+
+                if result.finished:
+                    _print_summary(config, step, result, total_reward, seed,
+                                   total_messages_sent, synchronous=synchronous)
+                    return
+
+            print(f"\nReached max steps ({max_steps})")
+            _print_summary(config, step, None, total_reward, seed, total_messages_sent,
+                           synchronous=synchronous)
+
+        if normalized_policy:
+            execute_normalized_policy()
+            return
 
         while step < max_steps:
             for agent_id in range(agent_count):
@@ -264,7 +593,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                     result = env.observe(ObserveParams(agent_id=agent_id))
                     if result.finished:
                         _print_summary(config, step, result, total_reward, seed,
-                                       total_messages_sent)
+                                       total_messages_sent, synchronous=synchronous)
                         return
                     obs = env.bridge.get_latest_observation(agent_id)
                     if obs is None:
@@ -282,7 +611,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                         result = env.observe(ObserveParams(agent_id=agent_id))
                         if result.finished:
                             _print_summary(config, step, result, total_reward, seed,
-                                           total_messages_sent)
+                                           total_messages_sent, synchronous=synchronous)
                             return
                         obs = env.bridge.get_latest_observation(agent_id)
                         if obs is None:
@@ -312,10 +641,24 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                     # available_actions refresh for the new position).
                     result = env._execute_action(agent_id, "Noop")
                 elif params is None:
-                    # Agent has a pending action or is regening. Sleep to let
-                    # sim ticks advance rather than burning steps on instant
-                    # observes.
-                    _time.sleep(tick_period * 5)
+                    # Agent has a pending action or is regening.
+                    # In synchronous/manual-step mode, advance the sim
+                    # explicitly. In continuous mode, wait for sim ticks
+                    # rather than wall time so fast-forward mode remains
+                    # comparable to synchronous/manual-step execution.
+                    if synchronous:
+                        env.bridge.request_advance_ticks(idle_advance_ticks)
+                        wait_for_tick(
+                            agent_id,
+                            current_tick + idle_advance_ticks,
+                            timeout_s=max(2.0, tick_period * 30),
+                        )
+                    else:
+                        wait_for_tick(
+                            agent_id,
+                            current_tick + idle_advance_ticks,
+                            timeout_s=max(2.0, tick_period * 30),
+                        )
                     result = env.observe(ObserveParams(agent_id=agent_id))
                 else:
                     method = getattr(env, action_name)
@@ -340,22 +683,40 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                         f"reward={reward:+.4f} total={total_reward:+.4f}"
                     )
 
+                record = {
+                    "step": step,
+                    "agent_id": agent_id,
+                    "tick": obs.get("tick", 0),
+                    "action_name": action_name,
+                    "config": config,
+                    "seed": seed,
+                    "synchronous": synchronous,
+                    "throttle_hz": throttle_hz,
+                    "reward": reward,
+                }
+                if params is not None:
+                    record["params"] = params.model_dump()
+                log_action(record)
+
                 if result.finished:
                     _print_summary(config, step, result, total_reward, seed,
-                                   total_messages_sent)
+                                   total_messages_sent, synchronous=synchronous)
                     return
 
         print(f"\nReached max steps ({max_steps})")
-        _print_summary(config, step, None, total_reward, seed, total_messages_sent)
+        _print_summary(config, step, None, total_reward, seed, total_messages_sent,
+                       synchronous=synchronous)
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
     finally:
+        if 'action_fh' in locals() and action_fh is not None:
+            action_fh.close()
         env.teardown()
 
 
 def _print_summary(config, steps, final_result, total_reward, seed=None,
-                    total_messages_sent=0):
+                    total_messages_sent=0, synchronous=False):
     print("\n--- Summary ---")
     print(f"Config: {config}")
     print(f"Steps: {steps}")
@@ -378,6 +739,7 @@ def _print_summary(config, steps, final_result, total_reward, seed=None,
         "steps": steps,
         "total_reward": round(total_reward, 4),
         "total_messages_sent": total_messages_sent,
+        "synchronous": synchronous,
     }
     if terminal_data:
         result_obj["outcome"] = terminal_data.get("outcome", "unknown")
@@ -399,6 +761,23 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=None, help="RNG seed for deterministic episodes")
     parser.add_argument("--throttle-hz", type=float, default=None,
                         help="Limit decision frequency (Hz). None = full speed.")
+    parser.add_argument("--synchronous", action="store_true",
+                        help="Run through the manual-step synchronous bridge mode")
+    parser.add_argument("--action-log", default=None,
+                        help="Optional JSONL path for per-step action records")
+    parser.add_argument("--startup-advance-ticks", type=int, default=0,
+                        help="Extra ticks to advance before the first decision in synchronous mode")
+    parser.add_argument("--normalized-policy", action="store_true",
+                        help="Use the deterministic tick-indexed reference policy loop")
+    parser.add_argument("--normalized-start-tick", type=int, default=60,
+                        help="First decision tick for the normalized reference policy")
+    parser.add_argument("--normalized-step-ticks", type=int, default=6,
+                        help="Tick spacing between successive normalized policy decisions")
     args = parser.parse_args()
     run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime,
-        seed=args.seed, comms=not args.no_comms, throttle_hz=args.throttle_hz)
+        seed=args.seed, comms=not args.no_comms, throttle_hz=args.throttle_hz,
+        synchronous=args.synchronous, action_log=args.action_log,
+        startup_advance_ticks=args.startup_advance_ticks,
+        normalized_policy=args.normalized_policy,
+        normalized_start_tick=args.normalized_start_tick,
+        normalized_step_ticks=args.normalized_step_ticks)
