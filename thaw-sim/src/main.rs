@@ -69,9 +69,7 @@ fn can_run_sim_tick(manual: Res<ManualStepController>) -> bool {
     !manual.enabled || manual.pending_ticks > 0
 }
 
-fn advance_sim_clock(
-    mut clock: ResMut<SimClock>,
-) {
+fn advance_sim_clock(mut clock: ResMut<SimClock>) {
     clock.tick += 1;
     clock.sim_time += clock.dt;
     clock.wall_time = std::time::Instant::now();

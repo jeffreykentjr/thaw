@@ -849,7 +849,7 @@ pub fn apply_gather(
             &Position,
             &mut Energy,
             &Exhausted,
-            &ActionBuffer,
+            &mut ActionBuffer,
             &mut ActionOutcome,
             &mut Inventory,
             Option<&mut OngoingAction>,
@@ -884,7 +884,7 @@ pub fn apply_gather(
         agent_pos,
         mut energy,
         exhausted,
-        action_buffer,
+        mut action_buffer,
         mut outcome,
         mut inventory,
         ongoing_opt,
@@ -952,6 +952,7 @@ pub fn apply_gather(
             }
             if out_of_range {
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1007,6 +1008,7 @@ pub fn apply_gather(
 
                 // Re-validate at completion
                 if !accessible.0 || quantity.current <= 0.0 {
+                    action_buffer.0 = Action::Noop;
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: "gather".to_string(),
@@ -1026,6 +1028,7 @@ pub fn apply_gather(
                 let slot_idx = match inventory.first_empty_slot() {
                     Some(idx) => idx,
                     None => {
+                        action_buffer.0 = Action::Noop;
                         *outcome = ActionOutcome {
                             action_submitted: ActionSummary {
                                 action_type: "gather".to_string(),
@@ -1066,6 +1069,9 @@ pub fn apply_gather(
                     }
                 }
 
+                // Consume the command after one completed gather cycle so a
+                // single submitted gather cannot silently repeat.
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1083,6 +1089,7 @@ pub fn apply_gather(
             }
 
             if !completed {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1101,6 +1108,7 @@ pub fn apply_gather(
 
         // No ongoing gather; start a new one. Validate preconditions.
         if exhausted.0 {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "gather".to_string(),
@@ -1135,6 +1143,7 @@ pub fn apply_gather(
 
             let dist = distance(&agent_pos.0, &node_pos.0);
             if dist > gather_range {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1151,6 +1160,7 @@ pub fn apply_gather(
             }
 
             if !accessible.0 {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1167,6 +1177,7 @@ pub fn apply_gather(
             }
 
             if quantity.current <= 0.0 {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1183,6 +1194,7 @@ pub fn apply_gather(
             }
 
             if !inventory.has_empty_slot() {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1223,6 +1235,7 @@ pub fn apply_gather(
         }
 
         if !found_node {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "gather".to_string(),
@@ -1235,6 +1248,217 @@ pub fn apply_gather(
                 result: ActionResult::FailedPrecondition,
                 detail: Some("resource node not found".to_string()),
             };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::apply_gather;
+    use crate::config::GameParams;
+    use crate::config::Position2D;
+    use crate::ecs::components::{
+        Accessible, Action, ActionBuffer, ActionOutcome, AgentId, CurrentZone, Energy, Exhausted,
+        HarvestNoise, Inventory, NodeHarvestNoise, OngoingAction, Position, ResourceNodeId,
+        ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType, ZoneBounds, ZoneId,
+    };
+    use crate::ecs::resources::GameParamsRes;
+    use bevy_ecs::prelude::*;
+
+    #[test]
+    fn gather_is_consumed_after_one_completed_cycle() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_gather);
+
+        let mut params = GameParams::default();
+        params.gather_duration = 2;
+        params.gather_range = 20.0;
+        world.insert_resource(GameParamsRes(params));
+
+        world.spawn((
+            ZoneId(1),
+            ZoneBounds { radius: 50.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Gather { resource_node: 10 }),
+                ActionOutcome::default(),
+                Inventory::new(4),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+
+        let node = world
+            .spawn((
+                ResourceNodeId(10),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                ResourceNodeType(ResourceType::GeothermalOre),
+                ResourceQuantity {
+                    current: 20.0,
+                    max: 20.0,
+                    regen_rate: 0.0,
+                },
+                ResourceQuality(0.8),
+                Accessible(true),
+                NodeHarvestNoise(1.0),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        {
+            let ongoing = world.get::<OngoingAction>(agent);
+            let action_buffer = world.get::<ActionBuffer>(agent).unwrap();
+            let inventory = world.get::<Inventory>(agent).unwrap();
+
+            assert!(ongoing.is_some());
+            assert!(matches!(
+                action_buffer.0,
+                Action::Gather { resource_node: 10 }
+            ));
+            assert!(inventory.slots.iter().all(Option::is_none));
+        }
+
+        schedule.run(&mut world);
+        world.flush();
+
+        {
+            let ongoing = world.get::<OngoingAction>(agent);
+            let action_buffer = world.get::<ActionBuffer>(agent).unwrap();
+            let inventory = world.get::<Inventory>(agent).unwrap();
+
+            assert!(ongoing.is_some());
+            assert!(matches!(
+                action_buffer.0,
+                Action::Gather { resource_node: 10 }
+            ));
+            assert!(inventory.slots.iter().all(Option::is_none));
+        }
+
+        schedule.run(&mut world);
+        world.flush();
+
+        {
+            let ongoing = world.get::<OngoingAction>(agent);
+            let action_buffer = world.get::<ActionBuffer>(agent).unwrap();
+            let inventory = world.get::<Inventory>(agent).unwrap();
+            let outcome = world.get::<ActionOutcome>(agent).unwrap();
+            let node_quantity = world.get::<ResourceQuantity>(node).unwrap();
+
+            assert!(ongoing.is_none());
+            assert!(matches!(action_buffer.0, Action::Noop));
+            assert!(inventory.slots[0].is_some());
+            assert!(inventory.slots[1].is_none());
+            assert!(matches!(
+                outcome.result,
+                crate::ecs::components::ActionResult::Success
+            ));
+            assert_eq!(node_quantity.current, 15.0);
+        }
+    }
+
+    #[test]
+    fn exhausted_gather_is_consumed_and_does_not_auto_retry_after_recovery() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_gather);
+
+        let mut params = GameParams::default();
+        params.gather_duration = 2;
+        params.gather_range = 20.0;
+        world.insert_resource(GameParamsRes(params));
+
+        world.spawn((
+            ZoneId(1),
+            ZoneBounds { radius: 50.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 0.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(true),
+                ActionBuffer(Action::Gather { resource_node: 10 }),
+                ActionOutcome::default(),
+                Inventory::new(4),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+
+        let node = world
+            .spawn((
+                ResourceNodeId(10),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                ResourceNodeType(ResourceType::GeothermalOre),
+                ResourceQuantity {
+                    current: 20.0,
+                    max: 20.0,
+                    regen_rate: 0.0,
+                },
+                ResourceQuality(0.8),
+                Accessible(true),
+                NodeHarvestNoise(1.0),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        {
+            let ongoing = world.get::<OngoingAction>(agent);
+            let action_buffer = world.get::<ActionBuffer>(agent).unwrap();
+            let outcome = world.get::<ActionOutcome>(agent).unwrap();
+            let inventory = world.get::<Inventory>(agent).unwrap();
+            let node_quantity = world.get::<ResourceQuantity>(node).unwrap();
+
+            assert!(ongoing.is_none());
+            assert!(matches!(action_buffer.0, Action::Noop));
+            assert!(matches!(
+                outcome.result,
+                crate::ecs::components::ActionResult::Exhausted
+            ));
+            assert!(inventory.slots.iter().all(Option::is_none));
+            assert_eq!(node_quantity.current, 20.0);
+        }
+
+        {
+            let mut exhausted = world.get_mut::<Exhausted>(agent).unwrap();
+            exhausted.0 = false;
+        }
+
+        schedule.run(&mut world);
+        world.flush();
+
+        {
+            let ongoing = world.get::<OngoingAction>(agent);
+            let action_buffer = world.get::<ActionBuffer>(agent).unwrap();
+            let inventory = world.get::<Inventory>(agent).unwrap();
+            let node_quantity = world.get::<ResourceQuantity>(node).unwrap();
+
+            assert!(ongoing.is_none());
+            assert!(matches!(action_buffer.0, Action::Noop));
+            assert!(inventory.slots.iter().all(Option::is_none));
+            assert_eq!(node_quantity.current, 20.0);
         }
     }
 }
