@@ -276,8 +276,7 @@ pub fn process_control_messages(
                             sockets.use_json,
                         )
                     } else {
-                        controller.pending_ticks =
-                            controller.pending_ticks.saturating_add(count);
+                        controller.pending_ticks = controller.pending_ticks.saturating_add(count);
                         serialize(
                             &StatusResponse {
                                 status: "ok".to_string(),
