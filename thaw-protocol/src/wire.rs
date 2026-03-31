@@ -11,6 +11,8 @@ pub enum ControlRequest {
     Register { agent_id: u32 },
     #[serde(rename = "ready")]
     Ready { agent_id: u32 },
+    #[serde(rename = "advance_ticks")]
+    AdvanceTicks { count: u32 },
     #[serde(rename = "info")]
     Info,
     #[serde(rename = "spectate")]

@@ -8,6 +8,7 @@ LLM-readable text.
 import json
 import threading
 import time
+from pathlib import Path
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -62,6 +63,16 @@ from .zmq_bridge import ZmqBridge
 from .observation import format_observation, format_initial_prompt
 from .reward import compute_step_reward, compute_terminal_reward
 from . import tasks as task_module
+
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+_RULEBOOK_PATH = _PROJECT_ROOT / "rulebook.txt"
+
+
+def _load_rulebook_text() -> str:
+    if not _RULEBOOK_PATH.exists():
+        return ""
+    return _RULEBOOK_PATH.read_text().strip()
 
 
 # -- Pydantic models for tool parameters --
@@ -210,28 +221,53 @@ class ThawEnvironment(Environment):
         self._terminal_reward = None
         self._terminal_obs_text = None
         self._action_lock = threading.Lock()
+        self._synchronous = False
+        self._prompt_variant = "default"
+        self._condition_id = None
 
     def setup(self):
         """Start thaw-sim and register all agents."""
         config_name = self.task_spec.get("config", "standard")
         tick_rate = self.task_spec.get("tick_rate", 2)
         realtime = self.task_spec.get("realtime", True)
+        synchronous = self.task_spec.get("synchronous", False)
+        prompt_variant = self.task_spec.get("prompt_variant", "default")
+        condition_id = self.task_spec.get("condition_id")
         seed = self.task_spec.get("seed")
         self._tick_rate = tick_rate
+        self._synchronous = synchronous
+        self._prompt_variant = prompt_variant
+        self._condition_id = condition_id
 
-        self.sim = SimManager(config_name, tick_rate, realtime=realtime, seed=seed)
+        self.sim = SimManager(
+            config_name,
+            tick_rate,
+            realtime=realtime,
+            seed=seed,
+            synchronous=synchronous,
+        )
         self.sim.start()
 
         self.bridge = ZmqBridge(self.sim.ports)
         self._agent_count = self.sim.agent_count
         self.bridge.register_all(self._agent_count)
 
+        if self._synchronous:
+            time.sleep(0.2)
+            resp = self.bridge.request_advance_ticks(1)
+            if resp.get("status") != "ok":
+                raise RuntimeError(f"initial advance_ticks failed: {resp}")
+
         # Get episode info
         info_resp = self.bridge.request_info()
         self.episode_info = info_resp.get("episode", info_resp)
 
         # Wait briefly for first observations to arrive
-        time.sleep(0.5)
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:
+            if self.bridge.get_all_latest():
+                break
+            time.sleep(0.05)
 
     def teardown(self):
         """Stop sim and clean up."""
@@ -245,15 +281,32 @@ class ThawEnvironment(Environment):
         all_obs = self.bridge.get_all_latest()
         self.prev_all_obs = all_obs
         prompt_text = format_initial_prompt(all_obs, self.episode_info)
+        header_lines = []
+        if self._condition_id:
+            header_lines.append(f"EXPERIMENT CONDITION: {self._condition_id}")
+        header_lines.append(
+            f"PROMPT VARIANT: {self._prompt_variant} | EXECUTION MODE: "
+            f"{'synchronous' if self._synchronous else 'continuous'}"
+        )
+        if self._prompt_variant == "sop":
+            rulebook = _load_rulebook_text()
+            if rulebook:
+                prompt_text = (
+                    "\n".join(header_lines)
+                    + "\n\n"
+                    + prompt_text
+                    + "\n\nSOP RULEBOOK:\n"
+                    + rulebook
+                )
+            else:
+                prompt_text = "\n".join(header_lines) + "\n\n" + prompt_text
+        else:
+            prompt_text = "\n".join(header_lines) + "\n\n" + prompt_text
         return [TextBlock(text=prompt_text)]
 
     @classmethod
     def list_splits(cls):
-        return [
-            Split(name="train", type="train"),
-            Split(name="test", type="test"),
-            Split(name="validation", type="validation"),
-        ]
+        return task_module.list_split_objects(Split)
 
     @classmethod
     def list_tasks(cls, split):
@@ -309,7 +362,13 @@ class ThawEnvironment(Environment):
         """Return ToolOutput for a finished episode."""
         metadata = None
         if self.bridge and self.bridge.terminal_data:
-            metadata = self.bridge.terminal_data
+            metadata = dict(self.bridge.terminal_data)
+            metadata["config"] = self.task_spec.get("config", "standard")
+            metadata["tick_rate"] = self._tick_rate
+            metadata["prompt_variant"] = self._prompt_variant
+            metadata["synchronous"] = self._synchronous
+            if self._condition_id is not None:
+                metadata["condition_id"] = self._condition_id
         return ToolOutput(
             blocks=[TextBlock(text=self._terminal_obs_text or "Episode ended.")],
             metadata=metadata,
@@ -345,6 +404,11 @@ class ThawEnvironment(Environment):
 
             # Send the action
             self.bridge.send_action(agent_id, action)
+
+            if self._synchronous:
+                resp = self.bridge.request_advance_ticks(1)
+                if resp.get("status") != "ok":
+                    raise RuntimeError(f"advance_ticks failed: {resp}")
 
             # Poll for a newer observation (action outcome).
             # Timeout scales with tick rate: at least 2s, or 3 ticks worth.

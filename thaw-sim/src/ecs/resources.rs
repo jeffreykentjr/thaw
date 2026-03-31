@@ -28,6 +28,21 @@ impl SimClock {
 }
 
 #[derive(Resource)]
+pub struct ManualStepController {
+    pub enabled: bool,
+    pub pending_ticks: u32,
+}
+
+impl ManualStepController {
+    pub fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            pending_ticks: 0,
+        }
+    }
+}
+
+#[derive(Resource)]
 pub struct SimRng(pub ChaCha8Rng);
 
 impl SimRng {

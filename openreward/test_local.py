@@ -7,11 +7,19 @@ Does not require the openreward package to be installed.
 
 import sys
 import time
+from pathlib import Path
 
 from sim_manager import SimManager
 from zmq_bridge import ZmqBridge
 from observation import format_observation, format_initial_prompt
 from reward import compute_step_reward, compute_terminal_reward
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from openreward.server import ThawEnvironment, ObserveParams
+from openreward import tasks as task_module
 
 
 def test_bridge_lifecycle():
@@ -127,6 +135,148 @@ def test_bridge_lifecycle():
         sim.stop()
 
 
+def test_manual_step_bridge():
+    """Manual-step mode should advance only when explicitly requested."""
+    print("test_manual_step_bridge ... ", end="", flush=True)
+
+    sim = SimManager("baseline", tick_rate=10, synchronous=True)
+    sim.start()
+
+    try:
+        bridge = ZmqBridge(sim.ports)
+        bridge.register_all(sim.agent_count)
+
+        time.sleep(0.2)
+        resp = bridge.request_advance_ticks(1)
+        assert resp.get("status") == "ok", f"initial advance failed: {resp}"
+        deadline = time.time() + 2.0
+        all_obs = {}
+        while time.time() < deadline:
+            all_obs = bridge.get_all_latest()
+            if all_obs:
+                break
+            time.sleep(0.05)
+        assert all_obs, "expected initial observations in manual-step mode"
+        tick0 = all_obs[0].get("tick", 0)
+        print(f"tick0={tick0}", end=" ", flush=True)
+
+        # Waiting without advance should not change the buffered tick.
+        time.sleep(0.2)
+        tick_still = bridge.get_all_latest()[0].get("tick", 0)
+        assert tick_still == tick0, f"tick advanced without request: {tick0} -> {tick_still}"
+        print("idle_ok", end=" ", flush=True)
+
+        resp = bridge.request_advance_ticks(1)
+        assert resp.get("status") == "ok", f"advance failed: {resp}"
+        tick1 = tick0
+        deadline = time.time() + 2.0
+        while time.time() < deadline:
+            tick1 = bridge.get_all_latest().get(0, {}).get("tick", 0)
+            if tick1 > tick0:
+                break
+            time.sleep(0.05)
+        assert tick1 > tick0, f"tick did not advance after request: {tick0} -> {tick1}"
+        print(f"tick1={tick1}", end=" ", flush=True)
+
+        bridge.close()
+        print("PASS")
+        return True
+    finally:
+        sim.stop()
+
+
+def _snapshot_env_state(env):
+    all_obs = env.bridge.get_all_latest()
+    snap = {
+        "ticks": {aid: obs.get("tick", 0) for aid, obs in sorted(all_obs.items())},
+        "base_status": None,
+        "agents": {},
+    }
+    if all_obs:
+        first_obs = next(iter(all_obs.values()))
+        snap["base_status"] = first_obs.get("base_status")
+    for aid, obs in sorted(all_obs.items()):
+        ss = obs.get("self_state") or {}
+        snap["agents"][aid] = {
+            "position": ss.get("position"),
+            "energy": ss.get("energy"),
+            "inventory": ss.get("inventory"),
+            "last_action_outcome": obs.get("last_action_outcome"),
+        }
+    return snap
+
+
+def _run_observe_then_noop(observe_count: int) -> dict:
+    env = ThawEnvironment(task_spec={
+        "config": "baseline",
+        "tick_rate": 10,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        # Drain repeated free observations before the same real action.
+        for _ in range(observe_count):
+            result = env.observe(ObserveParams(agent_id=0))
+            assert not result.finished, "observe unexpectedly finished episode"
+        before = _snapshot_env_state(env)
+        result = env._execute_action(0, "Noop")
+        assert not result.finished, "noop unexpectedly finished episode"
+        after = _snapshot_env_state(env)
+        return {"before": before, "after": after}
+    finally:
+        env.teardown()
+
+
+def test_synchronous_observe_is_free():
+    """Repeated observe calls in synchronous mode must not advance world state."""
+    print("test_synchronous_observe_is_free ... ", end="", flush=True)
+
+    zero = _run_observe_then_noop(0)
+    many = _run_observe_then_noop(10)
+
+    assert zero["before"] == many["before"], (
+        "world state drifted before the real action after repeated observe calls"
+    )
+    assert zero["after"] == many["after"], (
+        "world state drifted after the real action when extra observe calls were inserted"
+    )
+    print("PASS")
+    return True
+
+
+def test_synthetic_splits_and_tasks():
+    """Synthetic 2x2 eval and RL splits should be discoverable with metadata."""
+    print("test_synthetic_splits_and_tasks ... ", end="", flush=True)
+
+    split_names = [split.name for split in ThawEnvironment.list_splits()]
+    expected = {
+        "eval_continuous_no_sop",
+        "eval_continuous_sop",
+        "eval_synchronous_no_sop",
+        "eval_synchronous_sop",
+        "rl_validation_no_sop",
+        "rl_validation_sop",
+    }
+    assert expected.issubset(split_names), f"missing synthetic splits: {expected - set(split_names)}"
+
+    sync_task = task_module.list_tasks_for_split("eval_synchronous_sop")[0]
+    sync_tasks = task_module.list_tasks_for_split("eval_synchronous_sop")
+    assert len(sync_tasks) == 3, f"expected 3 seeded eval tasks: {sync_tasks}"
+    assert [task["seed"] for task in sync_tasks] == [42, 123, 456], sync_tasks
+    sync_task = sync_tasks[0]
+    assert sync_task["condition_id"] == "D", f"wrong condition id: {sync_task}"
+    assert sync_task["prompt_variant"] == "sop", f"wrong prompt variant: {sync_task}"
+    assert sync_task["synchronous"] is True, f"wrong sync mode: {sync_task}"
+
+    rl_task = task_module.list_tasks_for_split("rl_validation_no_sop")[0]
+    assert rl_task["config"] == "validation", f"wrong RL config: {rl_task}"
+    assert rl_task["condition_id"] == "rl_vanilla", f"wrong RL condition: {rl_task}"
+    print("PASS")
+    return True
+
+
 def test_terminal_reward():
     """Test terminal reward computation with synthetic data."""
     print("test_terminal_reward ... ", end="", flush=True)
@@ -166,7 +316,13 @@ def main():
     passed = 0
     failed = 0
 
-    for test_fn in [test_terminal_reward, test_bridge_lifecycle]:
+    for test_fn in [
+        test_terminal_reward,
+        test_bridge_lifecycle,
+        test_manual_step_bridge,
+        test_synchronous_observe_is_free,
+        test_synthetic_splits_and_tasks,
+    ]:
         try:
             if test_fn():
                 passed += 1

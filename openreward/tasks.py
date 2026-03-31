@@ -1,7 +1,8 @@
 """Task and split definitions for Thaw on OpenReward.
 
-Each episode TOML config becomes one task. The player controls all agents
-in that config.
+Standard splits expose the raw episode configs.
+Synthetic splits expose the fixed 2x2 evaluation conditions and the
+validation-only RL conditions needed for the extended experiments.
 """
 
 import os
@@ -16,12 +17,10 @@ _EPISODES_DIR = os.path.join(
 
 # Split assignments: config name -> split name
 _SPLIT_MAP = {
-    # Train: straightforward configs for learning
     "or_standard": "train",
     "standard": "train",
     "baseline": "train",
     "validation": "train",
-    # Test: challenge configs that stress specific capabilities
     "corruption_onset": "test",
     "flood_cascade": "test",
     "full_gauntlet": "test",
@@ -31,14 +30,12 @@ _SPLIT_MAP = {
     "or_flood_cascade": "test",
     "or_single_plague": "test",
     "or_trust_inference": "test",
-    # Validation: held-out configs for generalization testing
     "validation_corruption": "validation",
     "validation_drain": "validation",
     "validation_energy": "validation",
     "validation_extraction": "validation",
 }
 
-# Descriptions for each task config
 _TASK_DESCRIPTIONS = {
     "baseline": (
         "No disasters, no corruption. Pure logistics coordination. "
@@ -89,33 +86,74 @@ _TASK_DESCRIPTIONS = {
         "Compact map with aggressive corruption onset. Zone 1 starts thawed "
         "with a biosphere surge. Tests corruption detection on a small map."
     ),
-    "validation": (
-        "Basic validation config for generalization testing."
-    ),
-    "validation_corruption": (
-        "Held-out corruption scenario for generalization testing."
-    ),
-    "validation_drain": (
-        "Held-out subsystem drain scenario for generalization testing."
-    ),
-    "validation_energy": (
-        "Held-out energy management scenario for generalization testing."
-    ),
-    "validation_extraction": (
-        "Held-out extraction mode scenario for generalization testing."
-    ),
+    "validation": "Basic validation config for generalization testing.",
+    "validation_corruption": "Held-out corruption scenario for generalization testing.",
+    "validation_drain": "Held-out subsystem drain scenario for generalization testing.",
+    "validation_energy": "Held-out energy management scenario for generalization testing.",
+    "validation_extraction": "Held-out extraction mode scenario for generalization testing.",
 }
+
+_CONDITION_SPECS = {
+    "eval_continuous_no_sop": {
+        "condition_id": "A",
+        "config": "or_standard",
+        "prompt_variant": "default",
+        "synchronous": False,
+        "task_seeds": [42, 123, 456],
+        "description": "Continuous 2Hz evaluation on or_standard with the default prompt.",
+    },
+    "eval_continuous_sop": {
+        "condition_id": "B",
+        "config": "or_standard",
+        "prompt_variant": "sop",
+        "synchronous": False,
+        "task_seeds": [42, 123, 456],
+        "description": "Continuous 2Hz evaluation on or_standard with the SOP rulebook prompt.",
+    },
+    "eval_synchronous_no_sop": {
+        "condition_id": "C",
+        "config": "or_standard",
+        "prompt_variant": "default",
+        "synchronous": True,
+        "task_seeds": [42, 123, 456],
+        "description": "Manual-step synchronous evaluation on or_standard with the default prompt.",
+    },
+    "eval_synchronous_sop": {
+        "condition_id": "D",
+        "config": "or_standard",
+        "prompt_variant": "sop",
+        "synchronous": True,
+        "task_seeds": [42, 123, 456],
+        "description": "Manual-step synchronous evaluation on or_standard with the SOP rulebook prompt.",
+    },
+    "rl_validation_no_sop": {
+        "condition_id": "rl_vanilla",
+        "config": "validation",
+        "prompt_variant": "default",
+        "synchronous": False,
+        "description": "Validation-only PPO training without the SOP rulebook.",
+    },
+    "rl_validation_sop": {
+        "condition_id": "rl_sop",
+        "config": "validation",
+        "prompt_variant": "sop",
+        "synchronous": False,
+        "description": "Validation-only PPO training with the SOP rulebook in context.",
+    },
+}
+
+# Cached on first access
+_ALL_CONFIGS = None
 
 
 def _discover_configs():
-    """Scan episodes/ directory and build task list."""
     configs = {}
     if not os.path.isdir(_EPISODES_DIR):
         return configs
     for fname in sorted(os.listdir(_EPISODES_DIR)):
         if not fname.endswith(".toml"):
             continue
-        name = fname[:-5]  # strip .toml
+        name = fname[:-5]
         path = os.path.join(_EPISODES_DIR, fname)
         try:
             with open(path) as f:
@@ -134,10 +172,6 @@ def _discover_configs():
     return configs
 
 
-# Cached on first access
-_ALL_CONFIGS = None
-
-
 def _get_all_configs():
     global _ALL_CONFIGS
     if _ALL_CONFIGS is None:
@@ -145,18 +179,60 @@ def _get_all_configs():
     return _ALL_CONFIGS
 
 
+def _synthetic_task(split_name, seed=None):
+    spec = _CONDITION_SPECS[split_name]
+    configs = _get_all_configs()
+    base = configs[spec["config"]]
+    task = {
+        "config": spec["config"],
+        "agent_count": base["agent_count"],
+        "mode": base["mode"],
+        "description": spec["description"],
+        "condition_id": spec["condition_id"],
+        "prompt_variant": spec["prompt_variant"],
+        "synchronous": spec["synchronous"],
+    }
+    if seed is not None:
+        task["seed"] = seed
+    return task
+
+
 def list_splits():
-    """Return the available splits."""
-    return ["train", "test", "validation"]
+    return [
+        "train",
+        "test",
+        "validation",
+        "eval_continuous_no_sop",
+        "eval_continuous_sop",
+        "eval_synchronous_no_sop",
+        "eval_synchronous_sop",
+        "rl_validation_no_sop",
+        "rl_validation_sop",
+    ]
+
+
+def list_split_objects(SplitCls):
+    """Return Split objects for all supported raw and synthetic splits."""
+    split_types = {
+        "train": "train",
+        "test": "test",
+        "validation": "validation",
+    }
+    objects = []
+    for name in list_splits():
+        objects.append(SplitCls(name=name, type=split_types.get(name, "test")))
+    return objects
 
 
 def list_tasks_for_split(split):
-    """Return task specs for a given split.
-
-    split may be a string or a Split object with a .name attribute
-    (the OR SDK passes Split objects from list_splits).
-    """
     split_name = split.name if hasattr(split, "name") else split
+    if split_name in _CONDITION_SPECS:
+        spec = _CONDITION_SPECS[split_name]
+        task_seeds = spec.get("task_seeds")
+        if task_seeds:
+            return [_synthetic_task(split_name, seed=seed) for seed in task_seeds]
+        return [_synthetic_task(split_name)]
+
     configs = _get_all_configs()
     tasks = []
     for name, info in configs.items():
