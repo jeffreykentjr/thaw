@@ -188,6 +188,7 @@ pub struct VisibleStructure {
 pub struct VisibleFauna {
     pub fauna_id: u32,
     pub position: Position2D,
+    pub current_zone: u32,
     pub fauna_type: String,
     pub behavior_state: String,
     pub apparent_target: Option<u32>,

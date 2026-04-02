@@ -2002,24 +2002,13 @@ pub fn apply_process(
                 }
             };
 
-            let output_slot = match inventory.first_empty_slot() {
-                Some(idx) => idx,
-                None => {
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "process".to_string(),
-                            target: Some(target_station),
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "process".to_string(),
-                            target: Some(target_station),
-                        },
-                        result: ActionResult::FailedPrecondition,
-                        detail: Some("no empty output slot".to_string()),
-                    };
-                    continue;
-                }
-            };
+            let output_slot = inventory
+                .slots
+                .iter()
+                .enumerate()
+                .find(|(idx, slot)| *idx != target_slot && slot.is_none())
+                .map(|(idx, _)| idx)
+                .unwrap_or(target_slot);
 
             // Convert raw to processed (or BuildingMaterial if requested)
             let (processed_type, yield_factor) = if *ongoing_bm {
@@ -2049,8 +2038,11 @@ pub fn apply_process(
                 ((slot_item.quantity as f32) * slot_item.quality * yield_factor).round() as u32;
             let yield_amount = yield_amount.max(1); // always produce at least 1
 
-            // Remove input, place output
-            inventory.slots[target_slot] = None;
+            // If there is no spare slot, overwrite the input slot so a full raw
+            // inventory can still be processed instead of deadlocking the agent.
+            if output_slot != target_slot {
+                inventory.slots[target_slot] = None;
+            }
             inventory.slots[output_slot] = Some(InventorySlot {
                 item_type: processed_type,
                 quantity: yield_amount,
@@ -2193,28 +2185,6 @@ pub fn apply_process(
                 };
                 continue;
             }
-        }
-
-        // Need an empty slot for output (that is not the input slot)
-        let has_output_slot = inventory
-            .slots
-            .iter()
-            .enumerate()
-            .any(|(i, s)| i != target_slot && s.is_none());
-        if !has_output_slot {
-            *outcome = ActionOutcome {
-                action_submitted: ActionSummary {
-                    action_type: "process".to_string(),
-                    target: Some(target_station),
-                },
-                action_executed: ActionSummary {
-                    action_type: "noop".to_string(),
-                    target: None,
-                },
-                result: ActionResult::FailedPrecondition,
-                detail: Some("no empty output slot".to_string()),
-            };
-            continue;
         }
 
         // All preconditions met. Start ongoing process.
