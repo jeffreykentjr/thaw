@@ -461,9 +461,7 @@ pub fn export_observations(
                         .filter(|(_, s)| s.as_ref().is_some_and(|item| item.item_type.is_raw()))
                         .map(|(i, _)| i as u32)
                         .collect();
-                    // Only show if there are processable slots and an empty output slot
-                    let has_output = inventory.slots.iter().any(|s| s.is_none());
-                    if !processable_slots.is_empty() && has_output {
+                    if !processable_slots.is_empty() {
                         vec![ProcessTarget {
                             station_id: 0, // outpost station id
                             position: outpost_pos,
@@ -555,7 +553,7 @@ pub fn export_observations(
                     _ => true,
                 }
             })
-            .map(|(fid, fpos, _, ftype, fbehavior, target)| {
+            .map(|(fid, fpos, fzone, ftype, fbehavior, target)| {
                 let type_str = match ftype {
                     FaunaType::Grazer => "grazer",
                     FaunaType::Stalker => "stalker",
@@ -573,6 +571,7 @@ pub fn export_observations(
                 VisibleFauna {
                     fauna_id: *fid,
                     position: *fpos,
+                    current_zone: *fzone,
                     fauna_type: type_str.to_string(),
                     behavior_state: behavior_str.to_string(),
                     apparent_target: *target,
@@ -717,8 +716,7 @@ pub fn export_observations(
                 .filter(|(_, s)| s.as_ref().is_some_and(|item| item.item_type.is_raw()))
                 .map(|(i, _)| i as u32)
                 .collect();
-            let has_output = inventory.slots.iter().any(|s| s.is_none());
-            if !processable_slots.is_empty() && has_output {
+            if !processable_slots.is_empty() {
                 for (sid, spos, stype, _health_frac, _, operational) in &all_structures {
                     if *stype == "FieldStation"
                         && *operational
