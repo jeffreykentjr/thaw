@@ -257,9 +257,9 @@ impl Default for GameParams {
             base_process_cost: 2.0,
             base_build_cost: 3.0,
             base_repair_cost: 1.5,
-            base_repel_cost: 5.0,
+            base_repel_cost: 5.0 / 60.0,
             comm_base_range: 200.0,
-            movement_speed: 2.0,
+            movement_speed: 2.0 / 60.0,
         }
     }
 }

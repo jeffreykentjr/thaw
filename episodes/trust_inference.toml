@@ -75,8 +75,8 @@ initial_traversable = true
 base_traversal_cost = 1.5
 
 [thaw]
-thaw_rate = 0.001
-acceleration = 0.0001
+thaw_rate = 1.6666666666666667e-05
+acceleration = 2.777777777777778e-08
 [[thaw.thaw_centers]]
 position = { x = 200.0, y = 0.0 }
 intensity = 2.0
@@ -89,15 +89,15 @@ processing_slots = 2
 [outpost.thermal]
 initial_buffer = 80.0
 buffer_max = 100.0
-drain_rate = 0.05
+drain_rate = 0.0008333333333333334
 [outpost.power]
 initial_buffer = 80.0
 buffer_max = 100.0
-drain_rate = 0.04
+drain_rate = 0.0006666666666666666
 [outpost.biofilter]
 initial_buffer = 80.0
 buffer_max = 100.0
-drain_rate = 0.03
+drain_rate = 0.0005
 
 # All agents spawn in zone 1 (high biosphere) to force early corruption
 [agents]
@@ -105,7 +105,7 @@ count = 4
 spawn_zone = 1
 initial_energy = 100.0
 max_energy = 100.0
-energy_regen_rate = 0.5
+energy_regen_rate = 0.008333333333333333
 perception_range = 120.0
 inventory_slots = 4
 [agents.bandwidth]
@@ -117,7 +117,7 @@ zone_id = 1
 resource_type = "geothermal_ore"
 quantity_max = 50.0
 quality = 0.8
-regen_rate = 0.1
+regen_rate = 0.0016666666666666668
 requires_thaw_level = 0.2
 harvest_noise = 3.0
 
@@ -126,7 +126,7 @@ zone_id = 2
 resource_type = "cryo_crystal"
 quantity_max = 30.0
 quality = 0.7
-regen_rate = 0.05
+regen_rate = 0.0008333333333333334
 requires_thaw_level = 0.2
 degrade_at_thaw_level = 0.5
 harvest_noise = 1.0
@@ -136,7 +136,7 @@ zone_id = 3
 resource_type = "xenoflora_sample"
 quantity_max = 40.0
 quality = 0.6
-regen_rate = 0.08
+regen_rate = 0.0013333333333333333
 requires_thaw_level = 0.7
 harvest_noise = 2.0
 
@@ -167,9 +167,9 @@ repel_window = 120
 # Very fast corruption onset
 [corruption]
 exposure_threshold = 0.15
-base_rate = 0.03
+base_rate = 0.0005
 onset_threshold = 2.0
-assimilation_rate = 0.015
-decay_rate = 0.003
+assimilation_rate = 0.00025
+decay_rate = 5e-05
 mimic_ceiling = 0.3
 sabotage_ceiling = 0.7

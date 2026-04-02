@@ -207,8 +207,7 @@ pub fn advance_thaw(
     )>,
 ) {
     let thaw_cfg = &config.0.thaw;
-    let dt = clock.dt as f32;
-    let elapsed = clock.sim_time as f32;
+    let elapsed = clock.tick as f32;
 
     // Effective thaw rate increases over time
     let effective_rate = thaw_cfg.thaw_rate + thaw_cfg.acceleration * elapsed;
@@ -226,7 +225,7 @@ pub fn advance_thaw(
 
             // Inverse distance falloff: closer zones thaw faster
             let influence = center.intensity / (1.0 + dist * 0.01);
-            thaw_increment += influence * effective_rate * dt;
+            thaw_increment += influence * effective_rate;
         }
 
         thaw_state.level = (thaw_state.level + thaw_increment).min(1.0);
@@ -328,10 +327,10 @@ pub fn update_routes(
 // -- Harvest noise decay --
 
 pub fn decay_harvest_noise(clock: Res<SimClock>, mut zones: Query<&mut HarvestNoise>) {
-    let dt = clock.dt as f32;
+    let _ = &clock; // clock kept in signature for consistency
     for mut noise in zones.iter_mut() {
         // Noise decays over time
-        noise.level = (noise.level - 1.0 * dt).max(0.0);
+        noise.level = (noise.level - NOISE_DECAY_RATE).max(0.0);
     }
 }
 
@@ -358,7 +357,7 @@ pub fn apply_movement(
         (With<AgentId>, Without<ZoneBounds>),
     >,
 ) {
-    let dt = clock.dt as f32;
+    let _ = &clock; // clock kept in signature for consistency
     let speed = params.0.movement_speed;
 
     // Build zone lookup for zone detection
@@ -442,7 +441,7 @@ pub fn apply_movement(
                 };
 
                 let effective_speed = if exhausted.0 { speed * 0.5 } else { speed };
-                let move_dist = (effective_speed * dt).min(dist);
+                let move_dist = effective_speed.min(dist);
 
                 // Normalize direction
                 let nx = dx / dist;
@@ -510,7 +509,7 @@ pub fn tick_energy(
         Without<Outpost>,
     >,
 ) {
-    let dt = clock.dt as f32;
+    let _ = &clock; // clock kept in signature for consistency
 
     // Check if outpost thermal is operational, and get contamination
     let (outpost_zone, thermal_ok, contamination) = outpost_query
@@ -524,12 +523,12 @@ pub fn tick_energy(
     for (_agent_id, zone, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
         // Regen energy at outpost if thermal is operational
         if zone.0 == outpost_zone && thermal_ok {
-            energy.current = (energy.current + energy.regen_rate * dt).min(energy.max);
+            energy.current = (energy.current + energy.regen_rate).min(energy.max);
         }
 
         // Fix 10: Contamination causes corruption exposure for agents in the outpost zone
         if zone.0 == outpost_zone && contamination > 0.0 {
-            exposure.level += contamination * 0.05 * dt;
+            exposure.level += contamination * CONTAMINATION_EXPOSURE_RATE;
         }
 
         // Update exhaustion state
@@ -837,6 +836,22 @@ pub fn check_episode_end(
 const GATHER_AMOUNT: f32 = 5.0;
 /// Max items per inventory slot.
 const MAX_STACK_SIZE: u32 = 20;
+
+// Per-tick rate constants (derived from legacy 60Hz reference values).
+// These replace hard-coded values that were previously multiplied by dt.
+const NOISE_DECAY_RATE: f32 = 1.0 / 60.0;
+const CONTAMINATION_EXPOSURE_RATE: f32 = 0.05 / 60.0;
+const SUBSYSTEM_HEALTH_DEGRADE_RATE: f32 = 1.0 / 60.0;
+const CONTAMINATION_ACCUMULATE_RATE: f32 = 0.1 / 60.0;
+const CONTAMINATION_SCRUB_RATE: f32 = 0.1 / 60.0;
+const BASE_INTEGRITY_DRAIN: f32 = 0.01 / 60.0;
+const SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN: f32 = 0.05 / 60.0;
+const COLD_DAMAGE_RATE: f32 = 0.02 / 60.0;
+const CONTAMINATION_INTEGRITY_RATE: f32 = 0.01 / 60.0;
+const LEVIATHAN_DAMAGE_FRACTION: f32 = 0.10 / 60.0;
+const GRAZER_STRUCT_DAMAGE: f32 = 1.0 / 60.0;
+const STALKER_STRUCT_DAMAGE: f32 = 5.0 / 60.0;
+const PLAGUE_XENOFLORA_REGEN_RATE: f32 = 0.1 / 60.0;
 
 #[allow(clippy::type_complexity)]
 pub fn apply_gather(
@@ -1254,16 +1269,127 @@ pub fn apply_gather(
 
 #[cfg(test)]
 mod tests {
-    use super::apply_gather;
-    use crate::config::GameParams;
-    use crate::config::Position2D;
-    use crate::ecs::components::{
-        Accessible, Action, ActionBuffer, ActionOutcome, AgentId, CurrentZone, Energy, Exhausted,
-        HarvestNoise, Inventory, NodeHarvestNoise, OngoingAction, Position, ResourceNodeId,
-        ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType, ZoneBounds, ZoneId,
+    use super::{
+        PLAGUE_XENOFLORA_REGEN_RATE, apply_gather, distance, tick_disasters, tick_resources,
     };
-    use crate::ecs::resources::GameParamsRes;
+    use crate::config::loader::load_episode_config;
+    use crate::config::{
+        AgentConfig, BandwidthConfig, CorruptionConfig, DisasterEffect, DisasterSchedule,
+        DisasterTrigger, EpisodeConfig, FaunaConfig, GameMode, GameParams, MapConfig,
+        OutpostConfig, Position2D, ResourceSpawnConfig, RouteConfig, SubsystemConfig, ThawConfig,
+        ZoneConfig,
+    };
+    use crate::ecs::components::{
+        Accessible, Action, ActionBuffer, ActionOutcome, AgentId, BiosphereActivity, CurrentZone,
+        DegradeAtThawLevel, Energy, Exhausted, HarvestNoise, Integrity, Inventory,
+        NodeHarvestNoise, OngoingAction, Outpost, Position, RequiresThawLevel, ResourceNodeId,
+        ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType, Terrain, ThawState,
+        ZoneBounds, ZoneId,
+    };
+    use crate::ecs::resources::{
+        AdaptationTrackers, DisasterEvents, DisasterTracker, EpisodeConfigRes, EventLog,
+        GameParamsRes, LifetimeCounters, NextEntityId, PowerStatus, SimClock, SimRng,
+        ThroughputTracker,
+    };
     use bevy_ecs::prelude::*;
+
+    fn plague_conversion_test_config() -> EpisodeConfig {
+        EpisodeConfig {
+            seed: 42,
+            tick_rate: 60,
+            realtime_lock: false,
+            max_ticks: None,
+            game_mode: GameMode::Endurance,
+            map: MapConfig {
+                zones: vec![ZoneConfig {
+                    zone_id: 2,
+                    position: Position2D { x: -30.0, y: 35.0 },
+                    radius: 35.0,
+                    initial_terrain: "thawed".to_string(),
+                    initial_thaw_level: 1.0,
+                }],
+                routes: Vec::<RouteConfig>::new(),
+            },
+            thaw: ThawConfig {
+                thaw_rate: 0.0,
+                thaw_centers: vec![],
+                acceleration: 0.0,
+            },
+            outpost: OutpostConfig {
+                zone_id: 2,
+                position: Position2D { x: 0.0, y: 0.0 },
+                initial_integrity: 100.0,
+                thermal: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                power: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                biofilter: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                processing_slots: 2,
+            },
+            agents: AgentConfig {
+                count: 1,
+                spawn_zone: 2,
+                initial_energy: 100.0,
+                max_energy: 100.0,
+                energy_regen_rate: 0.0,
+                perception_range: 100.0,
+                inventory_slots: 4,
+                bandwidth: BandwidthConfig {
+                    max: 10,
+                    refill_per_tick: 1,
+                },
+            },
+            resources: Vec::<ResourceSpawnConfig>::new(),
+            fauna: FaunaConfig {
+                grazer_noise_threshold: 5.0,
+                grazer_pack_size_min: 2,
+                grazer_pack_size_max: 6,
+                stalker_stationary_threshold: 60,
+                stalker_biosphere_threshold: 0.6,
+                leviathan_biosphere_threshold: 0.9,
+                leviathan_spawn_chance_per_tick: 0.0,
+                leviathan_departure_ticks: 300,
+                repel_threshold: 3,
+                repel_window: 120,
+            },
+            disasters: vec![DisasterSchedule {
+                id: 1,
+                trigger: DisasterTrigger::AtTick { tick: 1 },
+                effect: DisasterEffect::Plague {
+                    resource_type: "cryo_crystal".to_string(),
+                    zones: vec![2],
+                    convert_to_xenoflora: true,
+                },
+            }],
+            corruption: CorruptionConfig {
+                exposure_threshold: 0.3,
+                base_rate: 0.0,
+                onset_threshold: 10.0,
+                assimilation_rate: 0.0,
+                decay_rate: 0.0,
+                mimic_ceiling: 0.4,
+                sabotage_ceiling: 0.8,
+            },
+            params: GameParams::default(),
+        }
+    }
+
+    fn advance_clock_for_test(world: &mut World) {
+        let mut clock = world.resource_mut::<SimClock>();
+        clock.tick += 1;
+        clock.sim_time += clock.dt;
+        clock.wall_time = std::time::Instant::now();
+    }
 
     #[test]
     fn gather_is_consumed_after_one_completed_cycle() {
@@ -1461,6 +1587,207 @@ mod tests {
             assert_eq!(node_quantity.current, 20.0);
         }
     }
+
+    #[test]
+    fn plague_converted_xenoflora_regen_is_tick_based() {
+        let mut world = World::new();
+        let mut disaster_schedule = Schedule::default();
+        let mut resource_schedule = Schedule::default();
+        disaster_schedule.add_systems(tick_disasters);
+        resource_schedule.add_systems(tick_resources);
+
+        let mut clock = SimClock::new(60, false);
+        clock.tick = 1;
+        world.insert_resource(clock);
+        world.insert_resource(EpisodeConfigRes(plague_conversion_test_config()));
+        world.insert_resource(SimRng::new(42));
+        world.insert_resource(NextEntityId(100));
+        world.insert_resource(DisasterTracker::default());
+        world.insert_resource(DisasterEvents::default());
+        world.insert_resource(ThroughputTracker::default());
+        world.insert_resource(AdaptationTrackers::default());
+
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: -30.0, y: 35.0 }),
+            ZoneBounds { radius: 35.0 },
+            ThawState { level: 1.0 },
+            BiosphereActivity { level: 0.0 },
+            Terrain::Thawed,
+        ));
+        world.spawn((Outpost, Integrity(100.0)));
+        world.spawn((
+            ResourceNodeId(10),
+            CurrentZone(ZoneId(2)),
+            ResourceNodeType(ResourceType::CryoCrystal),
+            ResourceQuantity {
+                current: 30.0,
+                max: 30.0,
+                regen_rate: 0.0,
+            },
+            Accessible(true),
+            RequiresThawLevel(0.0),
+            DegradeAtThawLevel(None),
+        ));
+
+        disaster_schedule.run(&mut world);
+        world.flush();
+
+        let mut converted_entity = None;
+        let mut query = world.query::<(
+            Entity,
+            &CurrentZone,
+            &ResourceNodeType,
+            &ResourceQuantity,
+            &Accessible,
+        )>();
+        for (entity, zone, node_type, quantity, accessible) in query.iter(&world) {
+            if zone.0 == ZoneId(2) && node_type.0 == ResourceType::XenofloraSample {
+                converted_entity = Some(entity);
+                assert!(accessible.0);
+                assert!((quantity.regen_rate - PLAGUE_XENOFLORA_REGEN_RATE).abs() < 1e-6);
+            }
+        }
+
+        let converted_entity = converted_entity.expect("converted xenoflora node should spawn");
+        world
+            .get_mut::<ResourceQuantity>(converted_entity)
+            .unwrap()
+            .current = 10.0;
+
+        resource_schedule.run(&mut world);
+        world.flush();
+
+        let quantity = world.get::<ResourceQuantity>(converted_entity).unwrap();
+        assert!((quantity.current - (10.0 + PLAGUE_XENOFLORA_REGEN_RATE)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn or_standard_plague_conversion_regen_matches_legacy_60hz() {
+        let path = std::path::Path::new("episodes/or_standard.toml");
+        if !path.exists() {
+            return;
+        }
+
+        let config = load_episode_config(path).expect("or_standard.toml should load");
+        assert_eq!(config.tick_rate, 60);
+
+        let mut world = World::new();
+        world.insert_resource(EpisodeConfigRes(config.clone()));
+        world.insert_resource(GameParamsRes(config.params.clone()));
+        world.insert_resource(NextEntityId(1));
+        world.insert_resource(SimClock::new(config.tick_rate, false));
+        world.insert_resource(SimRng::new(config.seed));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(EventLog::default());
+        world.insert_resource(DisasterTracker::default());
+        world.insert_resource(DisasterEvents::default());
+        world.insert_resource(ThroughputTracker::default());
+        world.insert_resource(AdaptationTrackers::default());
+        world.insert_resource(PowerStatus::default());
+
+        let mut startup_schedule = Schedule::default();
+        let mut thaw_schedule = Schedule::default();
+        let mut resource_schedule = Schedule::default();
+        let mut disaster_schedule = Schedule::default();
+        let mut movement_schedule = Schedule::default();
+        let mut gather_schedule = Schedule::default();
+
+        startup_schedule.add_systems(super::spawn_world);
+        thaw_schedule.add_systems(super::advance_thaw);
+        resource_schedule.add_systems(tick_resources);
+        disaster_schedule.add_systems(tick_disasters);
+        movement_schedule.add_systems(super::apply_movement);
+        gather_schedule.add_systems(apply_gather);
+
+        startup_schedule.run(&mut world);
+        world.flush();
+
+        let agent_entity = world
+            .query::<(Entity, &AgentId)>()
+            .iter(&world)
+            .find_map(|(entity, agent_id)| (agent_id.0 == 0).then_some(entity))
+            .expect("agent 0 should exist");
+
+        let target_pos = Position2D { x: -30.0, y: 35.0 };
+        world.get_mut::<ActionBuffer>(agent_entity).unwrap().0 =
+            Action::Move { target: target_pos };
+
+        for _ in 0..1200 {
+            advance_clock_for_test(&mut world);
+
+            thaw_schedule.run(&mut world);
+            world.flush();
+            resource_schedule.run(&mut world);
+            world.flush();
+            disaster_schedule.run(&mut world);
+            world.flush();
+            movement_schedule.run(&mut world);
+            world.flush();
+            gather_schedule.run(&mut world);
+            world.flush();
+        }
+
+        let mut converted_node = None;
+        let mut node_query = world.query::<(
+            Entity,
+            &Position,
+            &ResourceNodeId,
+            &ResourceNodeType,
+            &ResourceQuantity,
+        )>();
+        for (entity, position, node_id, node_type, quantity) in node_query.iter(&world) {
+            if node_type.0 == ResourceType::XenofloraSample
+                && (position.0.x - target_pos.x).abs() < 1e-6
+                && (position.0.y - target_pos.y).abs() < 1e-6
+            {
+                converted_node = Some((entity, node_id.0 as u64));
+                assert!((quantity.current - 20.0).abs() < 1e-6);
+            }
+        }
+
+        let (converted_entity, converted_id) =
+            converted_node.expect("plague should spawn converted xenoflora in zone 2");
+        let agent_pos = world.get::<Position>(agent_entity).unwrap().0;
+        assert!(distance(&agent_pos, &target_pos) < config.params.gather_range);
+
+        world.get_mut::<ActionBuffer>(agent_entity).unwrap().0 = Action::Gather {
+            resource_node: converted_id,
+        };
+
+        for _ in 0..16 {
+            advance_clock_for_test(&mut world);
+
+            thaw_schedule.run(&mut world);
+            world.flush();
+            resource_schedule.run(&mut world);
+            world.flush();
+            disaster_schedule.run(&mut world);
+            world.flush();
+            movement_schedule.run(&mut world);
+            world.flush();
+            gather_schedule.run(&mut world);
+            world.flush();
+        }
+
+        let quantity_after_gather = world.get::<ResourceQuantity>(converted_entity).unwrap();
+        assert!((quantity_after_gather.current - 15.0).abs() < 1e-6);
+
+        advance_clock_for_test(&mut world);
+        thaw_schedule.run(&mut world);
+        world.flush();
+        resource_schedule.run(&mut world);
+        world.flush();
+        disaster_schedule.run(&mut world);
+        world.flush();
+        movement_schedule.run(&mut world);
+        world.flush();
+        gather_schedule.run(&mut world);
+        world.flush();
+
+        let quantity_after_regen = world.get::<ResourceQuantity>(converted_entity).unwrap();
+        assert!((quantity_after_regen.current - (15.0 + PLAGUE_XENOFLORA_REGEN_RATE)).abs() < 1e-6);
+    }
 }
 
 // -- Resource tick system --
@@ -1479,7 +1806,7 @@ pub fn tick_resources(
         With<ResourceNodeId>,
     >,
 ) {
-    let dt = clock.dt as f32;
+    let _ = &clock; // clock kept in signature for consistency
 
     // Build zone thaw lookup
     let zone_thaw: std::collections::HashMap<u32, f32> =
@@ -1502,7 +1829,7 @@ pub fn tick_resources(
 
         // Regeneration: only if node has some quantity and is below max
         if quantity.current > 0.0 && quantity.current < quantity.max {
-            quantity.current = (quantity.current + quantity.regen_rate * dt).min(quantity.max);
+            quantity.current = (quantity.current + quantity.regen_rate).min(quantity.max);
         }
 
         // Depleted nodes stay at 0
@@ -2104,7 +2431,7 @@ pub fn tick_base(
         With<Outpost>,
     >,
 ) {
-    let dt = clock.dt as f32;
+    let _ = &clock; // clock kept in signature for consistency
 
     // Compute global thaw progress for drain scaling
     let zone_count = zones.iter().count() as f32;
@@ -2135,10 +2462,9 @@ pub fn tick_base(
         let power_was_ok = power.buffer > 0.0;
         let biofilter_was_ok = biofilter.buffer > 0.0;
 
-        thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier * dt).max(0.0);
-        power.buffer = (power.buffer - power.drain_rate * drain_multiplier * dt).max(0.0);
-        biofilter.buffer =
-            (biofilter.buffer - biofilter.drain_rate * drain_multiplier * dt).max(0.0);
+        thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier).max(0.0);
+        power.buffer = (power.buffer - power.drain_rate * drain_multiplier).max(0.0);
+        biofilter.buffer = (biofilter.buffer - biofilter.drain_rate * drain_multiplier).max(0.0);
 
         if thermal_was_ok && thermal.buffer <= 0.0 {
             event_log.events.push(SimEvent {
@@ -2164,13 +2490,13 @@ pub fn tick_base(
 
         // If buffer hits 0, subsystem health decreases
         if thermal.buffer <= 0.0 {
-            thermal.health = (thermal.health - 1.0 * dt).max(0.0);
+            thermal.health = (thermal.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
         }
         if power.buffer <= 0.0 {
-            power.health = (power.health - 1.0 * dt).max(0.0);
+            power.health = (power.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
         }
         if biofilter.buffer <= 0.0 {
-            biofilter.health = (biofilter.health - 1.0 * dt).max(0.0);
+            biofilter.health = (biofilter.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
         }
 
         // Fix 7: Set ProcessingStation.operational based on power status
@@ -2192,29 +2518,29 @@ pub fn tick_base(
         let biofilter_ok = biofilter.health > 0.0 && biofilter.buffer > 0.0;
         let zone_bio_activity = zone_bio.get(&outpost_zone.0.0).copied().unwrap_or(0.0);
         if !biofilter_ok {
-            contamination.0 += zone_bio_activity * 0.1 * dt;
+            contamination.0 += zone_bio_activity * CONTAMINATION_ACCUMULATE_RATE;
         } else {
             // Scrub contamination when biofilter is operational
-            contamination.0 = (contamination.0 - 0.1 * dt).max(0.0);
+            contamination.0 = (contamination.0 - CONTAMINATION_SCRUB_RATE).max(0.0);
         }
 
         // Base integrity drain
-        let mut integrity_drain = 0.01 * dt;
+        let mut integrity_drain = BASE_INTEGRITY_DRAIN;
 
         // Accelerated drain when subsystems offline
         let thermal_ok = thermal.health > 0.0 && thermal.buffer > 0.0;
         if !thermal_ok {
-            integrity_drain += 0.05 * dt;
+            integrity_drain += SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN;
             // Fix 12: Cold damage to integrity
-            integrity_drain += 0.02 * dt;
+            integrity_drain += COLD_DAMAGE_RATE;
         }
         if !power_ok {
-            integrity_drain += 0.05 * dt;
+            integrity_drain += SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN;
         }
         if !biofilter_ok {
-            integrity_drain += 0.05 * dt;
+            integrity_drain += SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN;
             // Fix 12: Contamination damage to integrity
-            integrity_drain += contamination.0 * 0.01 * dt;
+            integrity_drain += contamination.0 * CONTAMINATION_INTEGRITY_RATE;
         }
 
         integrity.0 = (integrity.0 - integrity_drain).max(0.0);
@@ -2473,7 +2799,6 @@ pub fn tick_fauna(
         mut ftimer,
     ) in fauna.iter_mut()
     {
-        let dt = clock.dt as f32;
         let fauna_speed = base_speed * fstats.speed_multiplier;
 
         match *ftype {
@@ -2500,7 +2825,7 @@ pub fn tick_fauna(
                             // Wander randomly in home zone
                             if let Some((zone_pos, zone_radius, _, _)) = zone_map.get(&fhome.0.0) {
                                 let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
-                                let wander_dist = fauna_speed * dt;
+                                let wander_dist = fauna_speed;
                                 let new_x = fpos.0.x + angle.cos() * wander_dist;
                                 let new_y = fpos.0.y + angle.sin() * wander_dist;
                                 // Clamp to zone
@@ -2528,7 +2853,7 @@ pub fn tick_fauna(
                             let dy = apos.y - fpos.0.y;
                             let d = (dx * dx + dy * dy).sqrt();
                             if d > FAUNA_CONTACT_RANGE {
-                                let move_dist = (fauna_speed * dt).min(d);
+                                let move_dist = fauna_speed.min(d);
                                 let nx = dx / d;
                                 let ny = dy / d;
                                 fpos.0.x += nx * move_dist;
@@ -2600,7 +2925,7 @@ pub fn tick_fauna(
                             let dy = apos.y - fpos.0.y;
                             let d = (dx * dx + dy * dy).sqrt();
                             if d > FAUNA_CONTACT_RANGE {
-                                let move_dist = (fauna_speed * dt).min(d);
+                                let move_dist = fauna_speed.min(d);
                                 let nx = dx / d;
                                 let ny = dy / d;
                                 fpos.0.x += nx * move_dist;
@@ -2629,7 +2954,7 @@ pub fn tick_fauna(
                                     *fbehavior = FaunaBehavior::Attacking;
                                     fvel.0 = Position2D::default();
                                 } else {
-                                    let move_dist = (fauna_speed * dt).min(d);
+                                    let move_dist = fauna_speed.min(d);
                                     let nx = dx / d;
                                     let ny = dy / d;
                                     fpos.0.x += nx * move_dist;
@@ -2666,7 +2991,7 @@ pub fn tick_fauna(
                             let dy = zone_pos.y - fpos.0.y;
                             let d = (dx * dx + dy * dy).sqrt();
                             if d > 5.0 {
-                                let move_dist = (fauna_speed * dt).min(d);
+                                let move_dist = fauna_speed.min(d);
                                 let nx = dx / d;
                                 let ny = dy / d;
                                 fpos.0.x += nx * move_dist;
@@ -2749,11 +3074,10 @@ pub fn tick_fauna(
             }
             FaunaType::Leviathan => {
                 // Fix 13: Percentage-based passive area damage to ALL agents in the zone
-                let dt = clock.dt as f32;
                 for (agent_entity, _, _, azone, energy, _, _, _, _) in agents.iter() {
                     if azone.0.0 == fzone.0.0 {
-                        // 10% of max energy per tick (scaled by dt)
-                        damage_events.push((agent_entity, energy.max * 0.10 * dt));
+                        // 10% of max energy per tick
+                        damage_events.push((agent_entity, energy.max * LEVIATHAN_DAMAGE_FRACTION));
                     }
                 }
             }
@@ -2784,8 +3108,8 @@ pub fn tick_fauna(
     ) in fauna.iter()
     {
         let struct_damage = match *ftype {
-            FaunaType::Grazer => 1.0,
-            FaunaType::Stalker => 5.0,
+            FaunaType::Grazer => GRAZER_STRUCT_DAMAGE,
+            FaunaType::Stalker => STALKER_STRUCT_DAMAGE,
             FaunaType::Leviathan => 0.0, // Leviathans don't damage structures directly
         };
         if struct_damage <= 0.0 {
@@ -2793,7 +3117,7 @@ pub fn tick_fauna(
         }
         for (_, spos, _, mut structure) in structures.iter_mut() {
             if distance(&fpos.0, &spos.0) <= FAUNA_CONTACT_RANGE {
-                structure.health = (structure.health - struct_damage * clock.dt as f32).max(0.0);
+                structure.health = (structure.health - struct_damage).max(0.0);
                 if structure.health <= 0.0 {
                     structure.operational = false;
                 }
@@ -2825,8 +3149,7 @@ pub fn tick_fauna(
             .get(&fzone.0.0)
             .map(|(_, _, bio, _)| *bio)
             .unwrap_or(0.0);
-        let dt = clock.dt as f32;
-        let extra = zone_bio_activity * config.0.corruption.base_rate * dt;
+        let extra = zone_bio_activity * config.0.corruption.base_rate;
         for &(agent_entity, _, _, agent_zone, _, _) in &agent_data {
             if agent_zone == fzone.0.0 {
                 exposure_events.push((agent_entity, extra));
@@ -2949,7 +3272,7 @@ pub fn apply_repel(
                 ongoing.ticks_remaining -= 1;
 
                 // Energy cost per tick
-                let tick_cost = base_repel_cost * clock.dt as f32;
+                let tick_cost = base_repel_cost;
                 energy.current = (energy.current - tick_cost).max(0.0);
 
                 *outcome = ActionOutcome {
@@ -3154,7 +3477,6 @@ pub fn tick_corruption(
         With<AgentId>,
     >,
 ) {
-    let dt = clock.dt as f32;
     let corruption_cfg = &config.0.corruption;
 
     // Build zone lookup: zone_id -> (terrain, biosphere_activity)
@@ -3182,10 +3504,10 @@ pub fn tick_corruption(
 
         if !in_frozen && !at_outpost_with_biofilter {
             // Accumulate exposure based on biosphere activity
-            exposure.level += bio_activity * corruption_cfg.base_rate * dt;
+            exposure.level += bio_activity * corruption_cfg.base_rate;
         } else {
             // Decay when in frozen zones or at outpost with functional biofilter
-            exposure.level = (exposure.level - exposure.decay_rate * dt).max(0.0);
+            exposure.level = (exposure.level - exposure.decay_rate).max(0.0);
         }
 
         // State transitions
@@ -3200,7 +3522,7 @@ pub fn tick_corruption(
                 }
             }
             CorruptionState::Blending { ratio } => {
-                let new_ratio = (ratio + corruption_cfg.assimilation_rate * dt).min(1.0);
+                let new_ratio = (ratio + corruption_cfg.assimilation_rate).min(1.0);
                 if new_ratio >= 1.0 {
                     *corruption = CorruptionState::Assimilated;
                 } else {
@@ -3545,7 +3867,7 @@ pub fn tick_disasters(
                                 quantity: ResourceQuantity {
                                     current: 20.0,
                                     max: 20.0,
-                                    regen_rate: 0.1,
+                                    regen_rate: PLAGUE_XENOFLORA_REGEN_RATE,
                                 },
                                 quality: ResourceQuality(0.5),
                                 accessible: Accessible(true),

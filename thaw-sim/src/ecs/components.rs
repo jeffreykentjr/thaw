@@ -247,7 +247,7 @@ impl Default for BiosphereExposure {
     fn default() -> Self {
         Self {
             level: 0.0,
-            decay_rate: 0.01,
+            decay_rate: 0.01 / 60.0,
         }
     }
 }

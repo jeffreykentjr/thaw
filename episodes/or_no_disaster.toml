@@ -91,8 +91,8 @@ base_traversal_cost = 1.1
 # -- Thaw: center in zone 1, secondary in zone 4 --
 
 [thaw]
-thaw_rate = 0.001
-acceleration = 0.0001
+thaw_rate = 1.6666666666666667e-05
+acceleration = 2.777777777777778e-08
 
 [[thaw.thaw_centers]]
 position = { x = 40.0, y = 0.0 }
@@ -113,17 +113,17 @@ processing_slots = 2
 [outpost.thermal]
 initial_buffer = 80.0
 buffer_max = 100.0
-drain_rate = 0.6
+drain_rate = 0.01
 
 [outpost.power]
 initial_buffer = 80.0
 buffer_max = 100.0
-drain_rate = 0.5
+drain_rate = 0.008333333333333333
 
 [outpost.biofilter]
 initial_buffer = 80.0
 buffer_max = 100.0
-drain_rate = 0.4
+drain_rate = 0.006666666666666667
 
 # -- Agents --
 
@@ -132,7 +132,7 @@ count = 4
 spawn_zone = 0
 initial_energy = 300.0
 max_energy = 300.0
-energy_regen_rate = 1.5
+energy_regen_rate = 0.025
 perception_range = 120.0
 inventory_slots = 4
 
@@ -147,7 +147,7 @@ zone_id = 1
 resource_type = "geothermal_ore"
 quantity_max = 50.0
 quality = 0.8
-regen_rate = 0.15
+regen_rate = 0.0025
 requires_thaw_level = 0.1
 harvest_noise = 3.0
 
@@ -156,7 +156,7 @@ zone_id = 2
 resource_type = "cryo_crystal"
 quantity_max = 30.0
 quality = 0.7
-regen_rate = 0.08
+regen_rate = 0.0013333333333333333
 requires_thaw_level = 0.1
 degrade_at_thaw_level = 0.6
 harvest_noise = 1.0
@@ -166,7 +166,7 @@ zone_id = 3
 resource_type = "xenoflora_sample"
 quantity_max = 40.0
 quality = 0.6
-regen_rate = 0.1
+regen_rate = 0.0016666666666666668
 requires_thaw_level = 0.3
 harvest_noise = 2.0
 
@@ -175,7 +175,7 @@ zone_id = 4
 resource_type = "geothermal_ore"
 quantity_max = 35.0
 quality = 0.9
-regen_rate = 0.08
+regen_rate = 0.0013333333333333333
 requires_thaw_level = 0.1
 harvest_noise = 3.5
 
@@ -197,10 +197,10 @@ repel_window = 120
 
 [corruption]
 exposure_threshold = 0.3
-base_rate = 0.01
+base_rate = 0.00016666666666666666
 onset_threshold = 10.0
-assimilation_rate = 0.005
-decay_rate = 0.02
+assimilation_rate = 8.333333333333333e-05
+decay_rate = 0.0003333333333333333
 mimic_ceiling = 0.4
 sabotage_ceiling = 0.8
 
