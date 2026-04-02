@@ -104,8 +104,8 @@ initial_traversable = true
 base_traversal_cost = 1.0
 
 [thaw]
-thaw_rate = 0.001
-acceleration = 0.0001
+thaw_rate = 1.6666666666666667e-05
+acceleration = 2.777777777777778e-08
 [[thaw.thaw_centers]]
 position = { x = 200.0, y = 0.0 }
 intensity = 1.0
@@ -118,22 +118,22 @@ processing_slots = 2
 [outpost.thermal]
 initial_buffer = 50.0
 buffer_max = 100.0
-drain_rate = 0.1
+drain_rate = 0.0016666666666666668
 [outpost.power]
 initial_buffer = 50.0
 buffer_max = 100.0
-drain_rate = 0.1
+drain_rate = 0.0016666666666666668
 [outpost.biofilter]
 initial_buffer = 50.0
 buffer_max = 100.0
-drain_rate = 0.1
+drain_rate = 0.0016666666666666668
 
 [agents]
 count = 4
 spawn_zone = 0
 initial_energy = 100.0
 max_energy = 100.0
-energy_regen_rate = 0.5
+energy_regen_rate = 0.008333333333333333
 perception_range = 100.0
 inventory_slots = 4
 [agents.bandwidth]
@@ -154,10 +154,10 @@ repel_window = 120
 
 [corruption]
 exposure_threshold = 0.3
-base_rate = 0.01
+base_rate = 0.00016666666666666666
 onset_threshold = 10.0
-assimilation_rate = 0.005
-decay_rate = 0.02
+assimilation_rate = 8.333333333333333e-05
+decay_rate = 0.0003333333333333333
 mimic_ceiling = 0.4
 sabotage_ceiling = 0.8
 "#
@@ -322,10 +322,10 @@ sabotage_ceiling = 0.8
                 crate::config::GameMode::Endurance
             ));
             assert_eq!(config.max_ticks, Some(10000));
-            // High drain rates
-            assert_eq!(config.outpost.thermal.drain_rate, 5.0);
-            assert_eq!(config.outpost.power.drain_rate, 5.0);
-            assert_eq!(config.outpost.biofilter.drain_rate, 5.0);
+            // High drain rates (5.0 / 60.0 after tick-based migration)
+            assert!((config.outpost.thermal.drain_rate - 5.0 / 60.0).abs() < 1e-6);
+            assert!((config.outpost.power.drain_rate - 5.0 / 60.0).abs() < 1e-6);
+            assert!((config.outpost.biofilter.drain_rate - 5.0 / 60.0).abs() < 1e-6);
             // Low initial buffers
             assert_eq!(config.outpost.thermal.initial_buffer, 2.0);
         }

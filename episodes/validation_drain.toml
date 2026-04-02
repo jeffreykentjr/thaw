@@ -56,8 +56,8 @@ base_traversal_cost = 1.2
 # -- Thaw --
 
 [thaw]
-thaw_rate = 0.01
-acceleration = 0.001
+thaw_rate = 0.00016666666666666666
+acceleration = 2.7777777777777776e-07
 
 [[thaw.thaw_centers]]
 position = { x = 150.0, y = 0.0 }
@@ -74,17 +74,17 @@ processing_slots = 2
 [outpost.thermal]
 initial_buffer = 2.0
 buffer_max = 100.0
-drain_rate = 5.0
+drain_rate = 0.08333333333333333
 
 [outpost.power]
 initial_buffer = 2.0
 buffer_max = 100.0
-drain_rate = 5.0
+drain_rate = 0.08333333333333333
 
 [outpost.biofilter]
 initial_buffer = 2.0
 buffer_max = 100.0
-drain_rate = 5.0
+drain_rate = 0.08333333333333333
 
 # -- Agents --
 
@@ -93,7 +93,7 @@ count = 2
 spawn_zone = 0
 initial_energy = 100.0
 max_energy = 100.0
-energy_regen_rate = 0.5
+energy_regen_rate = 0.008333333333333333
 perception_range = 200.0
 inventory_slots = 4
 
@@ -108,7 +108,7 @@ zone_id = 1
 resource_type = "geothermal_ore"
 quantity_max = 50.0
 quality = 0.8
-regen_rate = 0.1
+regen_rate = 0.0016666666666666668
 requires_thaw_level = 0.0
 harvest_noise = 3.0
 
@@ -117,7 +117,7 @@ zone_id = 0
 resource_type = "cryo_crystal"
 quantity_max = 30.0
 quality = 0.7
-regen_rate = 0.05
+regen_rate = 0.0008333333333333334
 requires_thaw_level = 0.0
 harvest_noise = 1.0
 
@@ -139,9 +139,9 @@ repel_window = 120
 
 [corruption]
 exposure_threshold = 0.3
-base_rate = 0.5
+base_rate = 0.008333333333333333
 onset_threshold = 2.0
-assimilation_rate = 0.1
-decay_rate = 0.02
+assimilation_rate = 0.0016666666666666668
+decay_rate = 0.0003333333333333333
 mimic_ceiling = 0.4
 sabotage_ceiling = 0.8
