@@ -11,7 +11,10 @@
       "description": "Move toward a target position.",
       "energy_cost_per_tick": 1.0,
       "duration_ticks": "variable (distance / movement_speed)",
-      "preconditions": ["not exhausted", "route traversable between zones"]
+      "preconditions": [
+        "route traversable between zones",
+        "exhausted agents may still move at half speed"
+      ]
     },
     "gather": {
       "description": "Harvest raw resources from a resource node.",
@@ -20,6 +23,7 @@
       "preconditions": [
         "within gather_range of accessible resource node",
         "resource node has quantity > 0",
+        "resource zone is not blocked by a leviathan",
         "agent has empty inventory slot",
         "not exhausted"
       ],

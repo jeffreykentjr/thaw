@@ -342,6 +342,7 @@ pub fn apply_movement(
     params: Res<GameParamsRes>,
     mut counters: ResMut<LifetimeCounters>,
     zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>)>,
+    routes: Query<(&RouteEndpoints, &Traversable), With<RouteId>>,
     mut agents: Query<
         (
             &AgentId,
@@ -371,6 +372,11 @@ pub fn apply_movement(
         .iter()
         .map(|(id, _, _, terrain)| (id.0, *terrain))
         .collect();
+    let traversable_routes: std::collections::HashSet<(u32, u32)> = routes
+        .iter()
+        .filter(|(_, traversable)| traversable.0)
+        .map(|(endpoints, _)| route_key(endpoints.0, endpoints.1))
+        .collect();
 
     for (
         _agent_id,
@@ -391,26 +397,6 @@ pub fn apply_movement(
 
         match &action_buffer.0 {
             Action::Move { target } => {
-                // Exhausted agents with zero energy cannot start new actions,
-                // but spec says agents can always move (exhausted = half speed).
-                // However, if energy is depleted and agent is exhausted, report exhausted.
-                if energy.current <= 0.0 && exhausted.0 {
-                    vel.0 = Position2D { x: 0.0, y: 0.0 };
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "move".to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "noop".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::Exhausted,
-                        detail: Some("agent is exhausted".to_string()),
-                    };
-                    continue;
-                }
-
                 let dx = target.x - pos.0.x;
                 let dy = target.y - pos.0.y;
                 let dist = (dx * dx + dy * dy).sqrt();
@@ -446,14 +432,65 @@ pub fn apply_movement(
                 // Normalize direction
                 let nx = dx / dist;
                 let ny = dy / dist;
+                let next_pos = Position2D {
+                    x: pos.0.x + nx * move_dist,
+                    y: pos.0.y + ny * move_dist,
+                };
+                let next_zone = find_zone_for_position(&next_pos, &zone_list);
+                let target_zone = find_zone_for_position(target, &zone_list);
+                let leaving_current_zone = zone_list
+                    .iter()
+                    .find(|(zone_id, _, _)| *zone_id == current_zone.0)
+                    .is_some_and(|(_, center, radius)| distance(&next_pos, center) > *radius);
+
+                if let Some(destination_zone) = target_zone
+                    && destination_zone != current_zone.0
+                    && !has_traversable_route(current_zone.0, destination_zone, &traversable_routes)
+                {
+                    vel.0 = Position2D::default();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "move".to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "move".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some(format!(
+                            "route from zone {} to zone {} is not traversable",
+                            current_zone.0.0, destination_zone.0
+                        )),
+                    };
+                    continue;
+                }
+                if target_zone.is_none() && leaving_current_zone {
+                    vel.0 = Position2D::default();
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "move".to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "move".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some(
+                            "movement cannot leave the current zone without a traversable destination"
+                                .to_string(),
+                        ),
+                    };
+                    continue;
+                }
 
                 // Update velocity and position
                 vel.0 = Position2D {
                     x: nx * effective_speed,
                     y: ny * effective_speed,
                 };
-                pos.0.x += nx * move_dist;
-                pos.0.y += ny * move_dist;
+                pos.0 = next_pos;
 
                 // Energy drain
                 let energy_cost = params.0.base_move_cost * move_dist * terrain_cost;
@@ -461,7 +498,7 @@ pub fn apply_movement(
                 counters.total_energy_spent += energy_cost;
 
                 // Update zone
-                if let Some(new_zone) = find_zone_for_position(&pos.0, &zone_list) {
+                if let Some(new_zone) = next_zone {
                     current_zone.0 = new_zone;
                 }
 
@@ -857,6 +894,7 @@ const PLAGUE_XENOFLORA_REGEN_RATE: f32 = 0.1 / 60.0;
 pub fn apply_gather(
     mut commands: Commands,
     params: Res<GameParamsRes>,
+    fauna: Query<(&CurrentZone, &FaunaType), With<FaunaId>>,
     mut agents: Query<
         (
             Entity,
@@ -892,6 +930,11 @@ pub fn apply_gather(
     let gather_range = params.0.gather_range;
     let gather_duration = params.0.gather_duration;
     let base_gather_cost = params.0.base_gather_cost;
+    let leviathan_zones: std::collections::HashSet<u32> = fauna
+        .iter()
+        .filter(|(_, fauna_type)| **fauna_type == FaunaType::Leviathan)
+        .map(|(zone, _)| zone.0.0)
+        .collect();
 
     for (
         agent_entity,
@@ -956,12 +999,14 @@ pub fn apply_gather(
 
             // Ongoing gather for same target. Re-validate range each tick.
             let mut out_of_range = false;
-            for (node_id, node_pos, _, _, _, _, _, _) in nodes.iter() {
+            let mut blocked_by_leviathan = false;
+            for (node_id, node_pos, _, _, _, _, _, node_zone) in nodes.iter() {
                 if (node_id.0 as u64) == target_node_id {
                     let dist = distance(&agent_pos.0, &node_pos.0);
                     if dist > gather_range {
                         out_of_range = true;
                     }
+                    blocked_by_leviathan = leviathan_zones.contains(&node_zone.0.0);
                     break;
                 }
             }
@@ -979,6 +1024,23 @@ pub fn apply_gather(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("moved out of gather range".to_string()),
+                };
+                continue;
+            }
+            if blocked_by_leviathan {
+                commands.entity(agent_entity).remove::<OngoingAction>();
+                action_buffer.0 = Action::Noop;
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    result: ActionResult::Interrupted,
+                    detail: Some("resource access blocked by leviathan".to_string()),
                 };
                 continue;
             }
@@ -1022,6 +1084,24 @@ pub fn apply_gather(
                 }
 
                 // Re-validate at completion
+                if leviathan_zones.contains(&node_zone.0.0) {
+                    action_buffer.0 = Action::Noop;
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "gather".to_string(),
+                            target: Some(target_node_id),
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some("resource access blocked by leviathan".to_string()),
+                    };
+                    completed = true;
+                    break;
+                }
+
                 if !accessible.0 || quantity.current <= 0.0 {
                     action_buffer.0 = Action::Noop;
                     *outcome = ActionOutcome {
@@ -1148,13 +1228,30 @@ pub fn apply_gather(
             _quality,
             accessible,
             _node_noise,
-            _node_zone,
+            node_zone,
         ) in nodes.iter()
         {
             if (node_id.0 as u64) != target_node_id {
                 continue;
             }
             found_node = true;
+
+            if leviathan_zones.contains(&node_zone.0.0) {
+                action_buffer.0 = Action::Noop;
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "gather".to_string(),
+                        target: Some(target_node_id),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "noop".to_string(),
+                        target: None,
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("resource access blocked by leviathan".to_string()),
+                };
+                break;
+            }
 
             let dist = distance(&agent_pos.0, &node_pos.0);
             if dist > gather_range {
@@ -1270,7 +1367,8 @@ pub fn apply_gather(
 #[cfg(test)]
 mod tests {
     use super::{
-        PLAGUE_XENOFLORA_REGEN_RATE, apply_gather, distance, tick_disasters, tick_resources,
+        PLAGUE_XENOFLORA_REGEN_RATE, apply_gather, apply_movement, distance, tick_corruption,
+        tick_disasters, tick_fauna, tick_resources,
     };
     use crate::config::loader::load_episode_config;
     use crate::config::{
@@ -1280,16 +1378,17 @@ mod tests {
         ZoneConfig,
     };
     use crate::ecs::components::{
-        Accessible, Action, ActionBuffer, ActionOutcome, AgentId, BiosphereActivity, CurrentZone,
-        DegradeAtThawLevel, Energy, Exhausted, HarvestNoise, Integrity, Inventory,
-        NodeHarvestNoise, OngoingAction, Outpost, Position, RequiresThawLevel, ResourceNodeId,
-        ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType, Terrain, ThawState,
-        ZoneBounds, ZoneId,
+        Accessible, Action, ActionBuffer, ActionOutcome, AgentId, BiosphereActivity,
+        BiosphereExposure, CorruptionState, CurrentZone, DegradeAtThawLevel, Energy, Exhausted,
+        FaunaBehavior, FaunaId, FaunaType, HarvestNoise, Integrity, Inventory, NodeHarvestNoise,
+        OngoingAction, Outpost, PerceptionRange, Position, RequiresThawLevel, ResourceNodeId,
+        ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType, RouteEndpoints, RouteId,
+        StationaryTicks, Terrain, ThawState, Traversable, Velocity, ZoneBounds, ZoneId,
     };
     use crate::ecs::resources::{
         AdaptationTrackers, DisasterEvents, DisasterTracker, EpisodeConfigRes, EventLog,
-        GameParamsRes, LifetimeCounters, NextEntityId, PowerStatus, SimClock, SimRng,
-        ThroughputTracker,
+        GameParamsRes, LeviathanRepelTracker, LifetimeCounters, NextEntityId, PowerStatus,
+        SimClock, SimRng, ThroughputTracker,
     };
     use bevy_ecs::prelude::*;
 
@@ -1389,6 +1488,396 @@ mod tests {
         clock.tick += 1;
         clock.sim_time += clock.dt;
         clock.wall_time = std::time::Instant::now();
+    }
+
+    #[test]
+    fn exhausted_agents_can_move_at_half_speed() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_movement);
+
+        let mut params = GameParams::default();
+        params.movement_speed = 2.0;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(SimClock::new(60, false));
+
+        world.spawn((
+            ZoneId(1),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds { radius: 50.0 },
+            Terrain::Thawed,
+        ));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Velocity(Position2D::default()),
+                CurrentZone(ZoneId(1)),
+                Energy {
+                    current: 0.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(true),
+                ActionBuffer(Action::Move {
+                    target: Position2D { x: 10.0, y: 0.0 },
+                }),
+                ActionOutcome::default(),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let position = world.get::<Position>(agent).unwrap().0;
+        let velocity = world.get::<Velocity>(agent).unwrap().0;
+        let energy = world.get::<Energy>(agent).unwrap();
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+
+        assert!((position.x - 1.0).abs() < 1e-6);
+        assert_eq!(position.y, 0.0);
+        assert!((velocity.x - 1.0).abs() < 1e-6);
+        assert_eq!(energy.current, 0.0);
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::Pending
+        ));
+    }
+
+    #[test]
+    fn movement_requires_a_traversable_route_between_zones() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_movement);
+
+        let mut params = GameParams::default();
+        params.movement_speed = 10.0;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(SimClock::new(60, false));
+
+        world.spawn((
+            ZoneId(1),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds { radius: 5.0 },
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: 20.0, y: 0.0 }),
+            ZoneBounds { radius: 5.0 },
+            Terrain::Thawed,
+        ));
+        let route = world
+            .spawn((
+                RouteId(1),
+                RouteEndpoints(ZoneId(1), ZoneId(2)),
+                Traversable(false),
+            ))
+            .id();
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 4.0, y: 0.0 }),
+                Velocity(Position2D::default()),
+                CurrentZone(ZoneId(1)),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Move {
+                    target: Position2D { x: 20.0, y: 0.0 },
+                }),
+                ActionOutcome::default(),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let position = world.get::<Position>(agent).unwrap().0;
+        let zone = world.get::<CurrentZone>(agent).unwrap().0;
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+
+        assert_eq!(position.x, 4.0);
+        assert_eq!(zone, ZoneId(1));
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::FailedPrecondition
+        ));
+
+        world.get_mut::<Traversable>(route).unwrap().0 = true;
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let position = world.get::<Position>(agent).unwrap().0;
+        let zone = world.get::<CurrentZone>(agent).unwrap().0;
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+
+        assert_eq!(position.x, 14.0);
+        assert_eq!(zone, ZoneId(1));
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::Pending
+        ));
+    }
+
+    #[test]
+    fn stalkers_only_spawn_when_a_stationary_agent_is_present() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_fauna);
+
+        let mut config = plague_conversion_test_config();
+        config.fauna.stalker_biosphere_threshold = 0.0;
+        config.fauna.stalker_stationary_threshold = 3;
+        world.insert_resource(EpisodeConfigRes(config.clone()));
+        world.insert_resource(GameParamsRes(config.params.clone()));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimRng::new(42));
+        world.insert_resource(NextEntityId(1));
+        world.insert_resource(EventLog::default());
+        world.insert_resource(LeviathanRepelTracker::default());
+
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: -30.0, y: 35.0 }),
+            ZoneBounds { radius: 35.0 },
+            BiosphereActivity { level: 200.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: -30.0, y: 35.0 }),
+                CurrentZone(ZoneId(2)),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                ActionBuffer(Action::Noop),
+                StationaryTicks(2),
+                PerceptionRange(100.0),
+                BiosphereExposure::default(),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let stalker_count = world
+            .query::<&FaunaType>()
+            .iter(&world)
+            .filter(|fauna_type| **fauna_type == FaunaType::Stalker)
+            .count();
+        assert_eq!(stalker_count, 0);
+
+        world.get_mut::<StationaryTicks>(agent).unwrap().0 = 3;
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let stalkers: Vec<(FaunaType, FaunaBehavior)> = world
+            .query::<(&FaunaType, &FaunaBehavior)>()
+            .iter(&world)
+            .map(|(fauna_type, behavior)| (*fauna_type, *behavior))
+            .collect();
+
+        assert_eq!(
+            stalkers
+                .iter()
+                .filter(|(fauna_type, _)| *fauna_type == FaunaType::Stalker)
+                .count(),
+            1
+        );
+        assert!(stalkers.iter().any(|(fauna_type, behavior)| {
+            *fauna_type == FaunaType::Stalker && *behavior == FaunaBehavior::Lurking
+        }));
+    }
+
+    #[test]
+    fn lack_of_stationary_agents_does_not_block_leviathan_spawn() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_fauna);
+
+        let mut config = plague_conversion_test_config();
+        config.fauna.stalker_biosphere_threshold = 0.0;
+        config.fauna.stalker_stationary_threshold = 3;
+        config.fauna.leviathan_biosphere_threshold = 0.5;
+        config.fauna.leviathan_spawn_chance_per_tick = 1.0;
+        world.insert_resource(EpisodeConfigRes(config.clone()));
+        world.insert_resource(GameParamsRes(config.params.clone()));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimRng::new(42));
+        world.insert_resource(NextEntityId(1));
+        world.insert_resource(EventLog::default());
+        world.insert_resource(LeviathanRepelTracker::default());
+
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: -30.0, y: 35.0 }),
+            ZoneBounds { radius: 35.0 },
+            BiosphereActivity { level: 1.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+        world.spawn((
+            AgentId(0),
+            Position(Position2D { x: -30.0, y: 35.0 }),
+            CurrentZone(ZoneId(2)),
+            Energy {
+                current: 100.0,
+                max: 100.0,
+                regen_rate: 0.0,
+            },
+            ActionBuffer(Action::Noop),
+            StationaryTicks(0),
+            PerceptionRange(100.0),
+            BiosphereExposure::default(),
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        assert_eq!(
+            world
+                .query::<&FaunaType>()
+                .iter(&world)
+                .filter(|fauna_type| **fauna_type == FaunaType::Stalker)
+                .count(),
+            0
+        );
+        assert_eq!(
+            world
+                .query::<&FaunaType>()
+                .iter(&world)
+                .filter(|fauna_type| **fauna_type == FaunaType::Leviathan)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn exposure_threshold_is_enforced_before_exposure_accumulates() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_corruption);
+
+        let mut config = plague_conversion_test_config();
+        config.corruption.exposure_threshold = 0.3;
+        config.corruption.base_rate = 0.4;
+        world.insert_resource(EpisodeConfigRes(config));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(crate::ecs::resources::CorruptionTracker::default());
+
+        let zone = world
+            .spawn((
+                ZoneId(2),
+                ZoneBounds { radius: 35.0 },
+                Terrain::Thawed,
+                BiosphereActivity { level: 0.2 },
+            ))
+            .id();
+        let agent = world
+            .spawn((
+                AgentId(0),
+                CurrentZone(ZoneId(2)),
+                BiosphereExposure {
+                    level: 1.0,
+                    decay_rate: 0.1,
+                },
+                CorruptionState::Clean,
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        assert!((world.get::<BiosphereExposure>(agent).unwrap().level - 0.9).abs() < 1e-6);
+
+        world.get_mut::<BiosphereActivity>(zone).unwrap().level = 0.5;
+        world.get_mut::<BiosphereExposure>(agent).unwrap().level = 0.0;
+
+        schedule.run(&mut world);
+        world.flush();
+
+        assert!((world.get::<BiosphereExposure>(agent).unwrap().level - 0.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn leviathans_block_gathering_in_their_zone() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_gather);
+
+        let mut params = GameParams::default();
+        params.gather_duration = 2;
+        params.gather_range = 20.0;
+        world.insert_resource(GameParamsRes(params));
+
+        world.spawn((
+            ZoneId(1),
+            ZoneBounds { radius: 50.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Gather { resource_node: 10 }),
+                ActionOutcome::default(),
+                Inventory::new(4),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+
+        world.spawn((
+            ResourceNodeId(10),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ResourceNodeType(ResourceType::GeothermalOre),
+            ResourceQuantity {
+                current: 20.0,
+                max: 20.0,
+                regen_rate: 0.0,
+            },
+            ResourceQuality(0.8),
+            Accessible(true),
+            NodeHarvestNoise(1.0),
+            CurrentZone(ZoneId(1)),
+        ));
+        world.spawn((FaunaId(99), CurrentZone(ZoneId(1)), FaunaType::Leviathan));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let action_buffer = world.get::<ActionBuffer>(agent).unwrap();
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        let inventory = world.get::<Inventory>(agent).unwrap();
+
+        assert!(matches!(action_buffer.0, Action::Noop));
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::FailedPrecondition
+        ));
+        assert_eq!(
+            outcome.detail.as_deref(),
+            Some("resource access blocked by leviathan")
+        );
+        assert!(inventory.slots.iter().all(Option::is_none));
     }
 
     #[test]
@@ -2670,12 +3159,19 @@ pub fn tick_fauna(
             }
         }
 
-        // Stalker spawning: BiosphereActivity > threshold
+        // Stalker spawning: biosphere threshold plus a stationary agent in the zone
         if bio_activity > fauna_cfg.stalker_biosphere_threshold {
+            let has_stationary_agent =
+                agent_data
+                    .iter()
+                    .any(|(_, _, _, agent_zone, stationary_ticks, _)| {
+                        *agent_zone == *zone_id
+                            && *stationary_ticks >= fauna_cfg.stalker_stationary_threshold
+                    });
             let has_stalker = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
                 cz.0.0 == *zone_id && *ft == FaunaType::Stalker
             });
-            if !has_stalker {
+            if has_stationary_agent && !has_stalker {
                 let spawn_chance = (bio_activity - fauna_cfg.stalker_biosphere_threshold) * 0.01;
                 if rng.0.random::<f32>() < spawn_chance {
                     let fid = next_id.allocate();
@@ -3472,7 +3968,10 @@ pub fn tick_corruption(
         let in_frozen = terrain == Terrain::Frozen;
         let at_outpost_with_biofilter = current_zone.0.0 == outpost_zone_id && biofilter_ok;
 
-        if !in_frozen && !at_outpost_with_biofilter {
+        if !in_frozen
+            && !at_outpost_with_biofilter
+            && bio_activity > corruption_cfg.exposure_threshold
+        {
             // Accumulate exposure based on biosphere activity
             exposure.level += bio_activity * corruption_cfg.base_rate;
         } else {
@@ -3608,6 +4107,18 @@ pub fn distance(a: &Position2D, b: &Position2D) -> f32 {
     let dx = a.x - b.x;
     let dy = a.y - b.y;
     (dx * dx + dy * dy).sqrt()
+}
+
+fn route_key(a: ZoneId, b: ZoneId) -> (u32, u32) {
+    if a.0 <= b.0 { (a.0, b.0) } else { (b.0, a.0) }
+}
+
+fn has_traversable_route(
+    current_zone: ZoneId,
+    next_zone: ZoneId,
+    traversable_routes: &std::collections::HashSet<(u32, u32)>,
+) -> bool {
+    traversable_routes.contains(&route_key(current_zone, next_zone))
 }
 
 // Helper: find which zone a position is in

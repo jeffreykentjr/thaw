@@ -51,6 +51,7 @@ pub fn export_observations(
         (
             &ResourceNodeId,
             &Position,
+            &CurrentZone,
             &ResourceNodeType,
             &ResourceQuantity,
             &ResourceQuality,
@@ -237,9 +238,9 @@ pub fn export_observations(
         .collect();
 
     // Collect all resource node data for visibility checks
-    let all_nodes: Vec<(u64, Position2D, &str, f32, f32, bool)> = resource_nodes
+    let all_nodes: Vec<(u64, Position2D, u32, &str, f32, f32, bool)> = resource_nodes
         .iter()
-        .map(|(id, pos, rtype, qty, quality, accessible)| {
+        .map(|(id, pos, zone, rtype, qty, quality, accessible)| {
             let type_str = match rtype.0 {
                 ResourceType::GeothermalOre => "GeothermalOre",
                 ResourceType::CryoCrystal => "CryoCrystal",
@@ -248,6 +249,7 @@ pub fn export_observations(
             (
                 id.0 as u64,
                 pos.0,
+                zone.0.0,
                 type_str,
                 qty.current,
                 quality.0,
@@ -378,9 +380,11 @@ pub fn export_observations(
         // Visible resources: within perception range, with quantity noise
         let visible_resources: Vec<VisibleResource> = all_nodes
             .iter()
-            .filter(|(_, node_pos, _, _, _, _)| distance(&pos.0, node_pos) <= effective_perception)
+            .filter(|(_, node_pos, _, _, _, _, _)| {
+                distance(&pos.0, node_pos) <= effective_perception
+            })
             .map(
-                |(node_id, node_pos, rtype, quantity, quality, accessible)| {
+                |(node_id, node_pos, zone_id, rtype, quantity, quality, accessible)| {
                     let dist = distance(&pos.0, node_pos);
                     // Noise factor: 0 at distance 0, 0.3 at max perception range
                     let noise_factor = if effective_perception > 0.0 {
@@ -403,7 +407,7 @@ pub fn export_observations(
                         resource_type: rtype.to_string(),
                         estimated_quantity: est_quantity,
                         estimated_quality: est_quality,
-                        accessible: *accessible,
+                        accessible: *accessible && !leviathan_zones.contains(zone_id),
                         being_gathered_by: node_gatherer.get(node_id).copied(),
                     }
                 },
@@ -415,10 +419,13 @@ pub fn export_observations(
         let can_gather: Vec<GatherTarget> = if has_empty_slot && !exhausted.0 {
             all_nodes
                 .iter()
-                .filter(|(_, node_pos, _, quantity, _, accessible)| {
-                    *accessible && *quantity > 0.0 && distance(&pos.0, node_pos) <= gather_range
+                .filter(|(_, node_pos, zone_id, _, quantity, _, accessible)| {
+                    *accessible
+                        && !leviathan_zones.contains(zone_id)
+                        && *quantity > 0.0
+                        && distance(&pos.0, node_pos) <= gather_range
                 })
-                .map(|(node_id, node_pos, rtype, quantity, quality, _)| {
+                .map(|(node_id, node_pos, _, rtype, quantity, quality, _)| {
                     let dist = distance(&pos.0, node_pos);
                     let noise_factor = if effective_perception > 0.0 {
                         (dist / effective_perception) * 0.3
