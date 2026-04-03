@@ -1,0 +1,273 @@
+seed = 42
+tick_rate = 60
+realtime_lock = true
+mode = "endurance"
+max_ticks = 36000
+[[resources]]
+zone_id = 0
+resource_type = "geothermal_ore"
+quantity_max = 10.0
+quality = 0.7
+regen_rate = 0.00025
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 42.0
+quality = 0.8
+regen_rate = 0.0025
+requires_thaw_level = 0.08
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 2
+resource_type = "cryo_crystal"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.005
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 3
+resource_type = "xenoflora_sample"
+quantity_max = 70.0
+quality = 0.8
+regen_rate = 0.003
+requires_thaw_level = 0.1
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 4
+resource_type = "geothermal_ore"
+quantity_max = 32.0
+quality = 0.9
+regen_rate = 0.001333333333333333
+requires_thaw_level = 0.1
+harvest_noise = 3.5
+
+[[resources]]
+zone_id = 1
+resource_type = "cryo_crystal"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.005
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[disasters]]
+id = 0
+
+[disasters.trigger]
+type = "at_tick"
+tick = 33600
+[disasters.effect]
+type = "predator_surge"
+zones = [ 1, 3,]
+duration_ticks = 300
+[[disasters]]
+id = 1
+
+[disasters.trigger]
+type = "at_tick"
+tick = 30000
+[disasters.effect]
+type = "plague"
+resource_type = "geothermal_ore"
+zones = [ 4,]
+convert_to_xenoflora = true
+[[disasters]]
+id = 2
+
+[disasters.trigger]
+type = "at_tick"
+tick = 24600
+[disasters.effect]
+type = "resource_boom"
+zones = [ 2,]
+resource_type = "cryo_crystal"
+quantity = 35.0
+quality = 0.9
+
+[map]
+[[map.zones]]
+zone_id = 0
+radius = 60.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = 0.0
+[[map.zones]]
+zone_id = 1
+radius = 40.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.12
+
+[map.zones.position]
+x = 40.0
+y = 0.0
+[[map.zones]]
+zone_id = 2
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.14
+
+[map.zones.position]
+x = -30.0
+y = 35.0
+[[map.zones]]
+zone_id = 3
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.18
+
+[map.zones.position]
+x = 0.0
+y = -45.0
+[[map.zones]]
+zone_id = 4
+radius = 35.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.16
+
+[map.zones.position]
+x = -35.0
+y = -25.0
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 4
+zone_a = 1
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.2
+
+[[map.routes]]
+route_id = 5
+zone_a = 2
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.1
+
+[thaw]
+thaw_rate = 1.5833333333333e-5
+acceleration = 1.527777778e-9
+[[thaw.thaw_centers]]
+intensity = 1.0
+
+[thaw.thaw_centers.position]
+x = 40.0
+y = 0.0
+[[thaw.thaw_centers]]
+intensity = 0.7
+
+[thaw.thaw_centers.position]
+x = -35.0
+y = -25.0
+
+[outpost]
+zone_id = 0
+initial_integrity = 100.0
+processing_slots = 2
+
+[agents]
+count = 4
+spawn_zone = 0
+initial_energy = 800.0
+max_energy = 800.0
+energy_regen_rate = 0.14583333333333334
+perception_range = 120.0
+inventory_slots = 4
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 15
+process_duration = 30
+build_duration_field_station = 60
+build_duration_comm_relay = 30
+repair_duration = 20
+repel_duration = 30
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 0.23333333333333334
+
+[fauna]
+grazer_noise_threshold = 8.5
+grazer_pack_size_min = 1
+grazer_pack_size_max = 3
+stalker_stationary_threshold = 420
+stalker_biosphere_threshold = 0.992
+leviathan_biosphere_threshold = 0.996
+leviathan_spawn_chance_per_tick = 5e-6
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+[corruption]
+exposure_threshold = 0.3
+base_rate = 9.1666666666667e-5
+onset_threshold = 9.0
+assimilation_rate = 8.3333333333333e-5
+decay_rate = 0.000666666666666667
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+[outpost.position]
+x = 0.0
+y = 0.0
+
+[outpost.thermal]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.005
+
+[outpost.power]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.004166666666666667
+
+[outpost.biofilter]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.003333333333333333
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1

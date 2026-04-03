@@ -196,6 +196,7 @@ def test_phase4_movement(use_json=True):
     obs = json_mod.loads(msg[12:])
     assert obs.get("self_state") is not None, "no self_state in observation"
     start_pos = obs["self_state"]["position"]
+    start_energy = obs["self_state"]["energy"]
     print(f"start=({start_pos['x']:.1f},{start_pos['y']:.1f})", end=" ", flush=True)
 
     # Send Move action to a different position
@@ -226,9 +227,12 @@ def test_phase4_movement(use_json=True):
     assert moved > 0.1, f"agent did not move: dx={dx:.3f} dy={dy:.3f}"
     print(f"moved={moved:.1f}u", end=" ", flush=True)
 
-    # Check energy decreased
+    # A short move starting inside the outpost zone may still leave energy
+    # unchanged if thermal-powered outpost regen offsets the move cost.
     energy = latest_obs["self_state"]["energy"]
-    assert energy <= 100.0, f"energy should have decreased: {energy}"
+    assert energy <= start_energy + 1e-6, (
+        f"energy should not increase during the smoke move: start={start_energy} end={energy}"
+    )
 
     # Check visible_agents is present (may see other agents)
     assert "visible_agents" in latest_obs, "no visible_agents field"

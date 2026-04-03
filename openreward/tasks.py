@@ -38,29 +38,29 @@ _SPLIT_MAP = {
 
 _TASK_DESCRIPTIONS = {
     "baseline": (
-        "No disasters, no corruption. Pure logistics coordination. "
-        "If your agent scores poorly here, the architecture has "
-        "fundamental coordination problems."
+        "No disasters, no corruption. Controlled large-map logistics "
+        "baseline with real sustainment pressure. If your agent scores "
+        "poorly here, the architecture has fundamental coordination problems."
     ),
     "or_standard": (
-        "Compact map designed for tool-calling agents. Zones within "
-        "round-trip energy range of the outpost. The canonical OR benchmark config."
+        "Compact map designed for tool-calling agents. The canonical OR "
+        "benchmark config, tuned to require sustained thermal, power, and biofilter work."
     ),
     "standard": (
-        "Original map with distant resource zones. Designed for ZMQ agents "
-        "that command every tick. Harder for tool-calling agents due to travel distances."
+        "Original large-map endurance config with scheduled disasters and "
+        "forced sustainment. Designed for ZMQ agents that command every tick."
     ),
     "single_plague": (
-        "Tests adaptation to resource loss. One resource type dies mid-episode. "
-        "Can the team pivot its supply chain?"
+        "Tests adaptation to resource loss under real sustainment pressure. "
+        "A cryo-crystal plague forces a post-plague power pivot."
     ),
     "flood_cascade": (
-        "Tests spatial reasoning under route disruption. Routes get severed "
-        "progressively. Can the team find alternate paths?"
+        "Tests spatial reasoning under route disruption. Progressive floods "
+        "cut routes and force the supply chain to consolidate onto surviving lanes."
     ),
     "corruption_onset": (
-        "Tests trust inference. Agents start getting corrupted mid-episode. "
-        "Can the LLM detect behavioral divergence from its own commands?"
+        "Tests trust inference under active sustainment pressure. Agents start "
+        "getting corrupted while still needing to keep core subsystems supplied."
     ),
     "late_game_crisis": (
         "Compound late-game pressure: scarce crystals, active biosphere, "
@@ -71,8 +71,8 @@ _TASK_DESCRIPTIONS = {
         "high corruption pressure, route disruption."
     ),
     "trust_inference": (
-        "Corruption detection isolated. Minimal other pressures, guaranteed "
-        "corruption events. Designed to test behavioral divergence detection."
+        "Corruption detection under sustained logistics pressure. Guaranteed "
+        "corruption events while the team still has to keep the outpost running."
     ),
     "or_flood_cascade": (
         "Compact map with progressive route severance. Three floods cut routes "
@@ -86,11 +86,26 @@ _TASK_DESCRIPTIONS = {
         "Compact map with aggressive corruption onset. Zone 1 starts thawed "
         "with a biosphere surge. Tests corruption detection on a small map."
     ),
-    "validation": "Basic validation config for generalization testing.",
-    "validation_corruption": "Held-out corruption scenario for generalization testing.",
-    "validation_drain": "Held-out subsystem drain scenario for generalization testing.",
-    "validation_energy": "Held-out energy management scenario for generalization testing.",
-    "validation_extraction": "Held-out extraction mode scenario for generalization testing.",
+    "validation": (
+        "Held-out compact endurance sanity check for generalization testing. "
+        "Still requires real gather/process/deposit work."
+    ),
+    "validation_corruption": (
+        "Held-out corruption scenario for generalization testing, with "
+        "corruption pressure happening during active sustainment."
+    ),
+    "validation_drain": (
+        "Held-out subsystem sustainment boundary. Still exercises drain pressure, "
+        "but is tuned to remain statically feasible."
+    ),
+    "validation_energy": (
+        "Held-out energy management scenario for generalization testing. "
+        "Agents can exhaust themselves while thermal hauling is still required."
+    ),
+    "validation_extraction": (
+        "Held-out extraction-mode coupling check. Deadline and quotas are small "
+        "enough to stay feasible while still exercising joint scheduling."
+    ),
 }
 
 _CONDITION_SPECS = {

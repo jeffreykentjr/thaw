@@ -1,4 +1,5 @@
-# Single plague: endurance, plague on cryo crystals at tick 500
+# Single plague: endurance with real pre-plague sustainment and an alternate
+# post-plague power path.
 
 seed = 200
 tick_rate = 60
@@ -7,7 +8,6 @@ mode = "endurance"
 max_ticks = 18000
 
 [map]
-
 [[map.zones]]
 zone_id = 0
 position = { x = 0.0, y = 0.0 }
@@ -67,36 +67,45 @@ base_traversal_cost = 1.5
 [thaw]
 thaw_rate = 8.333333333333334e-06
 acceleration = 1.388888888888889e-08
+
 [[thaw.thaw_centers]]
 position = { x = 250.0, y = 0.0 }
 intensity = 1.0
+
+[[thaw.thaw_centers]]
+position = { x = 100.0, y = -250.0 }
+intensity = 0.7
 
 [outpost]
 zone_id = 0
 position = { x = 0.0, y = 0.0 }
 initial_integrity = 100.0
 processing_slots = 2
+
 [outpost.thermal]
-initial_buffer = 80.0
+initial_buffer = 16.0
 buffer_max = 100.0
-drain_rate = 0.0008333333333333334
+drain_rate = 0.001
+
 [outpost.power]
-initial_buffer = 80.0
+initial_buffer = 16.0
 buffer_max = 100.0
-drain_rate = 0.0006666666666666666
+drain_rate = 0.0008
+
 [outpost.biofilter]
-initial_buffer = 80.0
+initial_buffer = 18.0
 buffer_max = 100.0
-drain_rate = 0.0005
+drain_rate = 0.00055
 
 [agents]
 count = 4
 spawn_zone = 0
-initial_energy = 100.0
-max_energy = 100.0
-energy_regen_rate = 0.008333333333333333
+initial_energy = 800.0
+max_energy = 800.0
+energy_regen_rate = 0.14583333333333334
 perception_range = 120.0
 inventory_slots = 4
+
 [agents.bandwidth]
 max = 10
 refill_per_tick = 1
@@ -104,36 +113,44 @@ refill_per_tick = 1
 [[resources]]
 zone_id = 1
 resource_type = "geothermal_ore"
-quantity_max = 50.0
-quality = 0.8
-regen_rate = 0.0016666666666666668
-requires_thaw_level = 0.2
+quantity_max = 60.0
+quality = 0.9
+regen_rate = 0.003
+requires_thaw_level = 0.0
 harvest_noise = 3.0
 
 [[resources]]
 zone_id = 2
 resource_type = "cryo_crystal"
-quantity_max = 30.0
-quality = 0.7
-regen_rate = 0.0008333333333333334
-requires_thaw_level = 0.2
-degrade_at_thaw_level = 0.5
+quantity_max = 52.0
+quality = 0.9
+regen_rate = 0.002
+requires_thaw_level = 0.0
 harvest_noise = 1.0
 
 [[resources]]
 zone_id = 3
 resource_type = "xenoflora_sample"
-quantity_max = 40.0
-quality = 0.6
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.7
+quantity_max = 52.0
+quality = 0.85
+regen_rate = 0.002
+requires_thaw_level = 0.0
 harvest_noise = 2.0
+
+[[resources]]
+zone_id = 3
+resource_type = "cryo_crystal"
+quantity_max = 40.0
+quality = 0.8
+regen_rate = 0.0015
+requires_thaw_level = 0.0
+harvest_noise = 1.0
 
 [[disasters]]
 id = 0
 [disasters.trigger]
 type = "at_tick"
-tick = 500
+tick = 7000
 [disasters.effect]
 type = "plague"
 resource_type = "cryo_crystal"
@@ -160,3 +177,22 @@ assimilation_rate = 8.333333333333333e-05
 decay_rate = 0.0003333333333333333
 mimic_ceiling = 0.4
 sabotage_ceiling = 0.8
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 15
+process_duration = 30
+build_duration_field_station = 60
+build_duration_comm_relay = 30
+repair_duration = 20
+repel_duration = 30
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 0.23333333333333334

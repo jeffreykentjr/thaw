@@ -20,10 +20,11 @@ Do nothing for one tick. Energy cost: 0. Duration: 1 tick.
 
 Move toward a target position.
 
-- Energy cost: `base_move_cost * distance * terrain_cost` per tick of movement (flooded=2x, overgrown=1.5x)
-- Duration: `distance / movement_speed` ticks (movement_speed = 2.0 units/tick)
-- Preconditions: not exhausted (but exhausted agents can move at half speed); route between zones must be traversable
+- Energy cost: `base_move_cost * actual_distance_moved_this_tick * terrain_cost` (flooded=2x, overgrown=1.5x)
+- Duration: `distance / movement_speed` ticks (default `movement_speed = 2.0 / 60.0` units/tick)
+- Preconditions: none. Exhausted agents still move, but at half speed.
 - Agent velocity is set toward the target each tick; movement is continuous
+- Current engine note: route traversability is tracked for disasters and reporting, but `Move` does not currently enforce route blocking.
 
 ### Gather
 
@@ -135,7 +136,7 @@ Targets: `Agent(id)` for direct message, `Broadcast` for all agents in comm rang
 ## Energy
 
 - Each agent starts with `initial_energy` (100.0) and has `max_energy` (100.0)
-- Energy regenerates at `energy_regen_rate` (0.5) per tick while in the outpost zone (if thermal subsystem is operational)
+- Energy regenerates at `energy_regen_rate` per tick only while the agent is in the outpost zone and the thermal subsystem is operational. In `standard.toml` this is `0.5 / 60.0 = 0.008333333333333333` per tick.
 - When energy hits 0, the agent becomes **exhausted**
 - Exhaustion clears when energy recovers above 20% of max_energy
 - Exhausted agents can still move at half speed but cannot perform any other action
@@ -149,24 +150,24 @@ Targets: `Agent(id)` for direct message, `Broadcast` for all agents in comm rang
 
 ## Outpost subsystems
 
-Three subsystems drain their buffers every tick. When a buffer reaches 0, the subsystem fails.
+Three subsystems drain their buffers every tick. The current engine scales drain by global thaw progress using `1.0 + thaw_progress * 0.5`, where thaw progress is the mean thaw level across all zones. When a buffer reaches 0, the subsystem begins losing health and can fail.
 
 | Subsystem  | Refill item     | Drain rate | Buffer max | Failure effect                                         |
 |------------|-----------------|------------|------------|--------------------------------------------------------|
-| Thermal    | HeatCell        | 0.05/tick  | 100.0      | Integrity decays faster; thaw damage increases         |
-| Power      | FuelRod         | 0.04/tick  | 100.0      | Processing offline; comm range halved; perception down |
-| Biofilter  | FilterCompound  | 0.03/tick  | 100.0      | Contamination rises; biosphere exposure rate increases |
+| Thermal    | HeatCell        | 0.0008333333333333334/tick | 100.0 | Integrity decays faster; thaw damage increases         |
+| Power      | FuelRod         | 0.0006666666666666666/tick | 100.0 | Processing offline; comm range halved; perception down |
+| Biofilter  | FilterCompound  | 0.0005/tick | 100.0      | Contamination rises; biosphere exposure rate increases |
 
-Drain rates and buffer sizes are per-episode config. Values above are from `standard.toml`.
+Drain rates and buffer sizes are per-episode config. Values above are the configured base rates from `standard.toml`; actual per-tick drain is that base rate multiplied by the thaw-progress scalar.
 
 ## Corruption
 
-Agents accumulate **biosphere exposure** while in zones where biosphere_activity exceeds `exposure_threshold` (0.3). Exposure decays at `decay_rate` (0.02/tick) when not exposed.
+Agents accumulate **biosphere exposure** while in non-frozen zones when they are not in the outpost zone with a functioning biofilter. Exposure gain is `biosphere_activity * base_rate` each tick. Outpost contamination also adds `contamination * (0.05 / 60.0)` exposure each tick for agents standing in the outpost zone. In the current engine, exposure decay is a fixed `0.01 / 60.0` per tick when not exposed; the per-config `corruption.decay_rate` value is exported but not applied to exposure decay.
 
 Phases:
 
 1. **Clean** -- no corruption, default state
-2. **Blending** -- entered when cumulative exposure exceeds `onset_threshold` (10.0). Blending ratio starts at 0 and increases at `assimilation_rate` (0.005/tick) while exposed, decays otherwise. Actions may be deflected.
+2. **Blending** -- entered when cumulative exposure exceeds `onset_threshold` (10.0). Blending ratio starts at 0 and, in the current engine, increases by `assimilation_rate` every tick until assimilation. Actions may be deflected.
    - ratio < `mimic_ceiling` (0.4): subtle action modifications, inaccurate messages
    - ratio >= `mimic_ceiling` and < `sabotage_ceiling` (0.8): false messages, harmful actions
    - ratio >= `sabotage_ceiling` (0.8): direct sabotage, comms silenced

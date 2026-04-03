@@ -143,12 +143,12 @@ docs/                   -- agent author documentation
 
 | Config | Mode | Agents | Focus |
 |--------|------|--------|-------|
-| `standard` | Endurance | 4 | Balanced defaults, 5 zones, scheduled disasters |
-| `baseline` | Endurance | 4 | No disasters, no corruption (controlled testing) |
-| `corruption_onset` | Scenario | 4 | High biosphere, tests corruption detection |
-| `trust_inference` | Scenario | 4 | Fast corruption, tests behavioral divergence detection |
-| `flood_cascade` | Endurance | 4 | Progressive route severance |
-| `single_plague` | Endurance | 4 | Resource plague mid-episode |
+| `standard` | Endurance | 4 | Large-map endurance with scheduled disasters and forced sustainment |
+| `baseline` | Endurance | 4 | No disasters, no corruption. Controlled large-map logistics baseline with real sustainment pressure |
+| `corruption_onset` | Scenario | 4 | Fast corruption onset while agents still need to keep core subsystems supplied |
+| `trust_inference` | Scenario | 4 | Behavioral divergence detection under sustained logistics pressure |
+| `flood_cascade` | Endurance | 4 | Progressive route severance that forces the supply chain to consolidate |
+| `single_plague` | Endurance | 4 | Resource plague mid-episode with a required post-plague supply pivot |
 | `full_gauntlet` | Endurance | 4 | Stress test with many disaster types |
 | `late_game_crisis` | Endurance | 4 | High initial thaw, immediate late-game pressure |
 
@@ -156,17 +156,17 @@ docs/                   -- agent author documentation
 
 | Config | Mode | Agents | Focus |
 |--------|------|--------|-------|
-| `or_standard` | Endurance | 4 | Compact map (zones 30-45 units from outpost), 300 energy, faster thaw, higher drain rates. The canonical OpenReward benchmark config. |
+| `or_standard` | Endurance | 4 | Compact benchmark with forced three-lane sustainment. The canonical OpenReward config. |
 
 ### Validation configs (held-out, for generalization testing)
 
 | Config | Mode | Agents | Focus |
 |--------|------|--------|-------|
-| `validation` | Endurance | 2 | Basic endurance |
-| `validation_corruption` | Endurance | 2 | Corruption scenario |
-| `validation_drain` | Endurance | 2 | Subsystem drain |
-| `validation_energy` | Endurance | 2 | Energy management |
-| `validation_extraction` | Extraction | 2 | Extraction mode with deadline |
+| `validation` | Endurance | 2 | Compact held-out endurance sanity check with forced sustainment |
+| `validation_corruption` | Endurance | 2 | Held-out corruption scenario under active logistics pressure |
+| `validation_drain` | Endurance | 2 | Feasible subsystem sustainment boundary |
+| `validation_energy` | Endurance | 2 | Held-out energy exhaustion case with forced thermal hauling |
+| `validation_extraction` | Extraction | 2 | Feasible extraction deadline coupling check |
 
 Note: validation configs use 2 agents, not 4.
 
@@ -188,6 +188,17 @@ Three reference agents in `tools/baselines/`:
 | `llm_agent.py` | OR (in-process) | Qwen 3.5 via local LM Studio. Vanilla tool-calling loop. |
 
 Run: `python tools/baselines/heuristic_agent.py --config or_standard --tick-rate 60`
+
+## Playability analyzer
+
+Use the deterministic feasibility checker to audit episode TOMLs before running experiments:
+
+```bash
+python tools/config_feasibility.py analyze episodes/or_standard.toml
+python tools/config_feasibility.py analyze episodes /path/to/other/episodes --markdown-out docs/playability-report.md
+```
+
+The analyzer reads TOMLs directly and computes deterministic structural blockers only: cycle times from Euclidean geometry, thaw/unlock timing, thaw-scaled subsystem drain, first-deposit vs buffer races, optimistic supply ceilings, conservative energy bounds, and conservative corruption-budget bounds. It does not simulate full runs.
 
 ## Release process
 

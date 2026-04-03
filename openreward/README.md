@@ -137,21 +137,21 @@ Each task corresponds to an episode configuration. The LLM controls all agents i
 
 | Config | Mode | Agents | What it tests |
 |--------|------|--------|---------------|
-| **`or_standard`** | endurance | 4 | **Recommended starting config for OR agents.** Compact map (zones 30-45 units from outpost), 300 energy budget, faster thaw rate. Designed for the 2Hz tool-calling cadence. Includes disasters (predator surge at tick 8000, plague at tick 1200). All baselines were measured on this config. |
-| `baseline` | endurance | 4 | No disasters, no corruption. Original large map (zones 200+ units from outpost, 100 energy). Designed for ZMQ agents that command every tick. Harder for OR agents due to travel distances. |
-| `standard` | endurance | 4 | Original map with moderate difficulty. Scheduled disasters, corruption present. Designed for ZMQ agents. |
-| `validation` | endurance | 2 | Basic endurance for generalization testing. Note: 2 agents, not 4. |
+| **`or_standard`** | endurance | 4 | **Recommended starting config for OR agents.** Compact benchmark tuned to require sustained thermal, power, and biofilter work at the 2Hz tool-calling cadence. All baselines were measured on this config. |
+| `baseline` | endurance | 4 | No disasters, no corruption. Controlled large-map logistics baseline with real sustainment pressure. |
+| `standard` | endurance | 4 | Large-map endurance with scheduled disasters, corruption, and forced sustainment. |
+| `validation` | endurance | 2 | Compact held-out endurance sanity check with forced sustainment. Note: 2 agents, not 4. |
 
 ### Test split
 
 | Config | Mode | Agents | What it tests |
 |--------|------|--------|---------------|
-| `single_plague` | endurance | 4 | Adaptation to resource loss. Cryo crystals die mid-episode. Can the team pivot its supply chain to alternative resources? |
-| `flood_cascade` | endurance | 4 | Spatial reasoning under route disruption. Routes get severed progressively. Can the team find alternate paths and relocate operations? |
-| `corruption_onset` | scenario | 4 | Trust inference. Agents start getting corrupted mid-episode. Can the LLM detect behavioral divergence from its own commands? |
+| `single_plague` | endurance | 4 | Adaptation to resource loss under active sustainment. A cryo-crystal plague forces a post-plague power pivot. |
+| `flood_cascade` | endurance | 4 | Spatial reasoning under route disruption. Progressive floods cut routes and force the supply chain to consolidate. |
+| `corruption_onset` | scenario | 4 | Trust inference under active sustainment. Agents start getting corrupted while still needing to keep the outpost supplied. |
 | `late_game_crisis` | endurance | 4 | Compound late-game pressure. Scarce crystals, active biosphere, corruption risk on every xenoflora gathering run. |
 | `full_gauntlet` | endurance | 4 | Everything at once. Multiple disaster types, high corruption pressure, route disruption. The stress test. |
-| `trust_inference` | scenario | 4 | Corruption detection isolated. Minimal other pressures, guaranteed corruption events. Designed to test behavioral divergence detection specifically. |
+| `trust_inference` | scenario | 4 | Behavioral divergence detection under sustained logistics pressure and guaranteed corruption events. |
 
 ### Validation split
 
@@ -159,10 +159,10 @@ Note: validation configs use 2 agents, not 4. Read agent count from the episode 
 
 | Config | Mode | Agents | What it tests |
 |--------|------|--------|---------------|
-| `validation_corruption` | endurance | 2 | Held-out corruption scenario for generalization testing. |
-| `validation_drain` | endurance | 2 | Held-out subsystem drain scenario. |
-| `validation_energy` | endurance | 2 | Held-out energy management scenario. |
-| `validation_extraction` | extraction | 2 | Held-out extraction mode with deadline. |
+| `validation_corruption` | endurance | 2 | Held-out corruption scenario for generalization testing under active logistics pressure. |
+| `validation_drain` | endurance | 2 | Held-out feasible subsystem sustainment boundary. |
+| `validation_energy` | endurance | 2 | Held-out energy management scenario with forced thermal hauling. |
+| `validation_extraction` | extraction | 2 | Held-out feasible extraction-mode coupling check. |
 
 ## Reward Structure
 
@@ -231,7 +231,7 @@ The LLM baseline shows the latency tradeoff: at 2Hz with ~6s per tool call, each
 
 Note: 60Hz baselines run in fast-forward (agents decide every tick). OR deployment runs at 2Hz realtime. These numbers are not directly comparable. The 60Hz numbers show what is achievable with zero latency.
 
-On `corruption_onset`, the heuristic wins trivially by surviving the 3000-tick scenario without needing to detect corruption. This config's short duration means survival alone satisfies the win condition.
+The scenario and validation configs were retuned on April 3, 2026 to force positive-demand logistics. Any older notes that treated `corruption_onset` as a trivial survive-only case should be considered stale.
 
 ## RL Training (Tinker)
 
