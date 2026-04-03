@@ -131,6 +131,8 @@ pub struct ParamsInfo {
     pub base_repel_cost: f32,
     pub comm_base_range: f32,
     pub movement_speed: f32,
+    pub stalker_speed_multiplier: f32,
+    pub stalker_pursuit_grace_ticks: u64,
     pub exposure_threshold: f32,
     pub exposure_decay_rate: f32,
     pub repel_threshold: u32,

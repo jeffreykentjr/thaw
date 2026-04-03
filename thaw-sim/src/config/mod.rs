@@ -134,11 +134,23 @@ pub struct FaunaConfig {
     pub grazer_pack_size_max: u32,
     pub stalker_stationary_threshold: u64,
     pub stalker_biosphere_threshold: f32,
+    #[serde(default = "default_stalker_speed_multiplier")]
+    pub stalker_speed_multiplier: f32,
+    #[serde(default = "default_stalker_pursuit_grace_ticks")]
+    pub stalker_pursuit_grace_ticks: u64,
     pub leviathan_biosphere_threshold: f32,
     pub leviathan_spawn_chance_per_tick: f32,
     pub leviathan_departure_ticks: u64,
     pub repel_threshold: u32,
     pub repel_window: u64,
+}
+
+fn default_stalker_speed_multiplier() -> f32 {
+    1.2
+}
+
+fn default_stalker_pursuit_grace_ticks() -> u64 {
+    15
 }
 
 // -- Corruption config --

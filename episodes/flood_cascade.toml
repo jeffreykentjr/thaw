@@ -109,9 +109,9 @@ buffer_max = 100.0
 drain_rate = 0.001
 
 [outpost.power]
-initial_buffer = 16.0
+initial_buffer = 20.0
 buffer_max = 100.0
-drain_rate = 0.0008
+drain_rate = 0.00072
 
 [outpost.biofilter]
 initial_buffer = 16.0
@@ -224,6 +224,8 @@ grazer_pack_size_min = 2
 grazer_pack_size_max = 6
 stalker_stationary_threshold = 60
 stalker_biosphere_threshold = 0.6
+stalker_speed_multiplier = 1.2
+stalker_pursuit_grace_ticks = 15
 leviathan_biosphere_threshold = 0.9
 leviathan_spawn_chance_per_tick = 0.0001
 leviathan_departure_ticks = 300
@@ -255,5 +257,5 @@ base_process_cost = 0.48
 base_build_cost = 1.2
 base_repair_cost = 0.6
 base_repel_cost = 0.025
-comm_base_range = 200.0
+comm_base_range = 300.0
 movement_speed = 0.23333333333333334

@@ -142,6 +142,8 @@ pub fn registration_response_from_config(
                 base_repel_cost: p.base_repel_cost,
                 comm_base_range: p.comm_base_range,
                 movement_speed: p.movement_speed,
+                stalker_speed_multiplier: config.fauna.stalker_speed_multiplier,
+                stalker_pursuit_grace_ticks: config.fauna.stalker_pursuit_grace_ticks,
                 exposure_threshold: config.corruption.exposure_threshold,
                 exposure_decay_rate: config.corruption.decay_rate,
                 repel_threshold: config.fauna.repel_threshold,

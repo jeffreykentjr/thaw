@@ -589,8 +589,8 @@ pub fn check_episode_end(
     adaptation_trackers: Res<AdaptationTrackers>,
     leviathan_tracker: Res<LeviathanRepelTracker>,
     disaster_tracker: Res<DisasterTracker>,
-    agent_timestamps: Query<&ActionTimestamp, With<AgentId>>,
-    outpost: Query<(&Integrity, Option<&ExtractionDepot>), With<Outpost>>,
+    agent_state: Query<(&ActionTimestamp, &Energy, &CorruptionState), With<AgentId>>,
+    outpost: Query<(&Integrity, &ThermalRegulator, Option<&ExtractionDepot>), With<Outpost>>,
     mut running: ResMut<EpisodeRunning>,
     mut commands: Commands,
     existing_outcome: Option<Res<crate::scoring::EpisodeOutcome>>,
@@ -602,12 +602,12 @@ pub fn check_episode_end(
         return;
     }
 
-    let (integrity, depot) = match outpost.iter().next() {
+    let (integrity, thermal, depot) = match outpost.iter().next() {
         Some(pair) => pair,
         None => return,
     };
 
-    let agent_ts: Vec<u64> = agent_timestamps.iter().map(|ts| ts.0).collect();
+    let agent_ts: Vec<u64> = agent_state.iter().map(|(ts, _, _)| ts.0).collect();
 
     let make_score = |outcome: &str,
                       extraction_completion: Option<f32>,
@@ -626,6 +626,22 @@ pub fn check_episode_end(
             scenario_results,
         )
     };
+
+    let thermal_operational = thermal.health > 0.0 && thermal.buffer > 0.0;
+    let team_terminal = !agent_state.is_empty()
+        && agent_state.iter().all(|(_, energy, corruption)| {
+            matches!(corruption, CorruptionState::Assimilated)
+                || (!thermal_operational && energy.current <= 0.0)
+        });
+    if team_terminal {
+        println!("thaw: episode ended -- team reached terminal state (loss)");
+        running.0 = false;
+        commands.insert_resource(EpisodeOutcome {
+            score: make_score("loss", None, None),
+            published: false,
+        });
+        return;
+    }
 
     match &config.0.game_mode {
         config::GameMode::Extraction(ext) => {
@@ -1455,6 +1471,8 @@ mod tests {
                 grazer_pack_size_max: 6,
                 stalker_stationary_threshold: 60,
                 stalker_biosphere_threshold: 0.6,
+                stalker_speed_multiplier: 1.2,
+                stalker_pursuit_grace_ticks: 15,
                 leviathan_biosphere_threshold: 0.9,
                 leviathan_spawn_chance_per_tick: 0.0,
                 leviathan_departure_ticks: 300,
@@ -2802,9 +2820,13 @@ pub fn apply_deposit(
                     true
                 }
                 ItemType::FuelRod => {
-                    let amount = item.quantity as f32;
-                    power.buffer = (power.buffer + amount).min(power.buffer_max);
-                    true
+                    if power.health <= 0.0 {
+                        false
+                    } else {
+                        let amount = item.quantity as f32;
+                        power.buffer = (power.buffer + amount).min(power.buffer_max);
+                        true
+                    }
                 }
                 ItemType::FilterCompound => {
                     let amount = item.quantity as f32;
@@ -2853,6 +2875,12 @@ pub fn apply_deposit(
                 detail: Some(format!("deposited {} {:?}", item.quantity, item.item_type)),
             };
         } else {
+            let detail =
+                if target_id == 0 && item.item_type == ItemType::FuelRod && power.health <= 0.0 {
+                    "power subsystem permanently collapsed".to_string()
+                } else {
+                    "target does not accept this item type".to_string()
+                };
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "deposit".to_string(),
@@ -2863,7 +2891,7 @@ pub fn apply_deposit(
                     target: None,
                 },
                 result: ActionResult::FailedPrecondition,
-                detail: Some("target does not accept this item type".to_string()),
+                detail: Some(detail),
             };
         }
     }
@@ -2947,20 +2975,21 @@ pub fn tick_base(
             });
         }
 
-        // If buffer hits 0, subsystem health decreases
+        // If buffer hits 0, subsystem health decreases. Power collapse is immediate and permanent.
         if thermal.buffer <= 0.0 {
             thermal.health = (thermal.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
         }
         if power.buffer <= 0.0 {
-            power.health = (power.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
+            power.health = 0.0;
         }
         if biofilter.buffer <= 0.0 {
             biofilter.health = (biofilter.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
         }
 
-        // Fix 7: Set ProcessingStation.operational based on power status
+        // Power failure no longer hard-locks processing; the outpost can still process
+        // non-power supplies while the episode winds down toward other loss conditions.
         let power_ok = power.health > 0.0 && power.buffer > 0.0;
-        station.operational = power_ok;
+        station.operational = true;
 
         // Fix 8: Update PowerStatus resource
         if power_ok {
@@ -3190,7 +3219,7 @@ pub fn tick_fauna(
                         fauna_type: FaunaType::Stalker,
                         behavior: FaunaBehavior::Lurking,
                         stats: FaunaStats {
-                            speed_multiplier: 1.5,
+                            speed_multiplier: fauna_cfg.stalker_speed_multiplier,
                             damage: 25.0,
                             perception_range: 80.0,
                         },
@@ -3385,6 +3414,7 @@ pub fn tick_fauna(
                     FaunaBehavior::Lurking => {
                         if let Some((agent_entity, _, apos, _, _, _)) = stationary_agents.first() {
                             ftarget.0 = Some(*agent_entity);
+                            ftimer.0 = fauna_cfg.stalker_pursuit_grace_ticks;
                             *fbehavior = FaunaBehavior::Hunting;
                             // Move toward target
                             let dx = apos.x - fpos.0.x;
@@ -3409,10 +3439,23 @@ pub fn tick_fauna(
                             ftarget.0 = None;
                         } else if let Some(target_entity) = ftarget.0 {
                             // Find target position
-                            if let Some((_, _, apos, _, _, _)) = agent_data
+                            if let Some((_, _, apos, _, stationary_ticks, _)) = agent_data
                                 .iter()
                                 .find(|(e, _, _, _, _, _)| *e == target_entity)
                             {
+                                let target_is_stationary =
+                                    *stationary_ticks >= fauna_cfg.stalker_stationary_threshold;
+                                if target_is_stationary {
+                                    ftimer.0 = fauna_cfg.stalker_pursuit_grace_ticks;
+                                } else if ftimer.0 > 0 {
+                                    ftimer.0 -= 1;
+                                } else {
+                                    *fbehavior = FaunaBehavior::Retreating;
+                                    ftarget.0 = None;
+                                    fvel.0 = Position2D::default();
+                                    continue;
+                                }
+
                                 let dx = apos.x - fpos.0.x;
                                 let dy = apos.y - fpos.0.y;
                                 let d = (dx * dx + dy * dy).sqrt();
@@ -5504,5 +5547,534 @@ pub fn track_adaptation(
     for i in newly_completed.into_iter().rev() {
         let completed = adaptation.active.remove(i);
         adaptation.completed.push(completed);
+    }
+}
+
+#[cfg(test)]
+mod regression_tests {
+    use super::{apply_deposit, apply_process, check_episode_end, tick_base, tick_fauna};
+    use crate::config::{
+        AgentConfig, BandwidthConfig, CorruptionConfig, EpisodeConfig, FaunaConfig, GameMode,
+        GameParams, MapConfig, OutpostConfig, Position2D, ResourceSpawnConfig, RouteConfig,
+        SubsystemConfig, ThawConfig, ZoneConfig,
+    };
+    use crate::ecs::components::{
+        Action, ActionBuffer, ActionOutcome, ActionTimestamp, AgentId, Biofilter,
+        BiosphereActivity, BiosphereExposure, ContaminationLevel, CorruptionState, CurrentZone,
+        Energy, Exhausted, ExtractionDepot, FaunaBehavior, FaunaHomeZone, FaunaId, FaunaStats,
+        FaunaTarget, FaunaType, HarvestNoise, Integrity, InterestTimer, Inventory, InventorySlot,
+        ItemType, OngoingAction, Outpost, PerceptionRange, Position, PowerGenerator,
+        ProcessingStation, StationaryTicks, ThawState, ThermalRegulator, Velocity, ZoneBounds,
+        ZoneId,
+    };
+    use crate::ecs::resources::{
+        AdaptationTrackers, CorruptionTracker, DisasterTracker, EpisodeConfigRes, EpisodeRunning,
+        EventLog, GameParamsRes, LeviathanRepelTracker, LifetimeCounters, NextEntityId,
+        PowerStatus, SimClock, SimRng, ThroughputTracker,
+    };
+    use bevy_ecs::prelude::*;
+
+    fn regression_config() -> EpisodeConfig {
+        EpisodeConfig {
+            seed: 42,
+            tick_rate: 60,
+            realtime_lock: false,
+            max_ticks: Some(3600),
+            game_mode: GameMode::Endurance,
+            map: MapConfig {
+                zones: vec![ZoneConfig {
+                    zone_id: 2,
+                    position: Position2D { x: 0.0, y: 0.0 },
+                    radius: 80.0,
+                    initial_terrain: "thawed".to_string(),
+                    initial_thaw_level: 1.0,
+                }],
+                routes: Vec::<RouteConfig>::new(),
+            },
+            thaw: ThawConfig {
+                thaw_rate: 0.0,
+                thaw_centers: vec![],
+                acceleration: 0.0,
+            },
+            outpost: OutpostConfig {
+                zone_id: 2,
+                position: Position2D { x: 0.0, y: 0.0 },
+                initial_integrity: 100.0,
+                thermal: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                power: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                biofilter: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                processing_slots: 2,
+            },
+            agents: AgentConfig {
+                count: 2,
+                spawn_zone: 2,
+                initial_energy: 100.0,
+                max_energy: 100.0,
+                energy_regen_rate: 0.0,
+                perception_range: 100.0,
+                inventory_slots: 4,
+                bandwidth: BandwidthConfig {
+                    max: 10,
+                    refill_per_tick: 1,
+                },
+            },
+            resources: Vec::<ResourceSpawnConfig>::new(),
+            fauna: FaunaConfig {
+                grazer_noise_threshold: 5.0,
+                grazer_pack_size_min: 2,
+                grazer_pack_size_max: 6,
+                stalker_stationary_threshold: 60,
+                stalker_biosphere_threshold: 0.6,
+                stalker_speed_multiplier: 1.2,
+                stalker_pursuit_grace_ticks: 15,
+                leviathan_biosphere_threshold: 0.9,
+                leviathan_spawn_chance_per_tick: 0.0,
+                leviathan_departure_ticks: 300,
+                repel_threshold: 3,
+                repel_window: 120,
+            },
+            disasters: vec![],
+            corruption: CorruptionConfig {
+                exposure_threshold: 0.3,
+                base_rate: 0.0,
+                onset_threshold: 10.0,
+                assimilation_rate: 0.0,
+                decay_rate: 0.0,
+                mimic_ceiling: 0.4,
+                sabotage_ceiling: 0.8,
+            },
+            params: GameParams::default(),
+        }
+    }
+
+    #[test]
+    fn power_collapse_keeps_outpost_processing_online() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_base);
+
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(PowerStatus::default());
+        world.insert_resource(EventLog::default());
+
+        world.spawn((
+            ZoneId(0),
+            ThawState { level: 0.0 },
+            BiosphereActivity { level: 0.0 },
+        ));
+        let outpost = world
+            .spawn((
+                Outpost,
+                CurrentZone(ZoneId(0)),
+                ThermalRegulator {
+                    health: 100.0,
+                    drain_rate: 0.0,
+                    buffer: 100.0,
+                    buffer_max: 100.0,
+                },
+                PowerGenerator {
+                    health: 100.0,
+                    drain_rate: 1.0,
+                    buffer: 0.5,
+                    buffer_max: 100.0,
+                },
+                Biofilter {
+                    health: 100.0,
+                    drain_rate: 0.0,
+                    buffer: 100.0,
+                    buffer_max: 100.0,
+                },
+                ProcessingStation {
+                    slots: 2,
+                    occupied: 0,
+                    operational: true,
+                },
+                Integrity(100.0),
+                ContaminationLevel(0.0),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let power = world.get::<PowerGenerator>(outpost).unwrap();
+        let station = world.get::<ProcessingStation>(outpost).unwrap();
+        let power_status = world.resource::<PowerStatus>();
+
+        assert_eq!(power.health, 0.0);
+        assert_eq!(power.buffer, 0.0);
+        assert!(station.operational);
+        assert!(!power_status.operational);
+    }
+
+    #[test]
+    fn collapsed_power_still_allows_processing() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_process);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+
+        let mut inventory = Inventory::new(4);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::CryoCrystal,
+            quantity: 2,
+            quality: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Process {
+                    input_slot: 0,
+                    station: 0,
+                    building_material: false,
+                }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ProcessingStation {
+                slots: 2,
+                occupied: 0,
+                operational: true,
+            },
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let ongoing = world.get::<OngoingAction>(agent);
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert!(ongoing.is_some());
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::Pending
+        ));
+    }
+
+    #[test]
+    fn collapsed_power_rejects_outpost_fuelrod_deposit_but_depot_still_accepts_it() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_deposit);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+
+        let mut inventory = Inventory::new(2);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::FuelRod,
+            quantity: 3,
+            quality: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Exhausted(false),
+                ActionBuffer(Action::Deposit { target: 0, slot: 0 }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ThermalRegulator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            PowerGenerator {
+                health: 0.0,
+                drain_rate: 0.0,
+                buffer: 0.0,
+                buffer_max: 100.0,
+            },
+            Biofilter {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            ExtractionDepot {
+                heat_cells: 0,
+                fuel_rods: 0,
+                filter_compound: 0,
+            },
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        let inventory = world.get::<Inventory>(agent).unwrap();
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::FailedPrecondition
+        ));
+        assert_eq!(
+            outcome.detail.as_deref(),
+            Some("power subsystem permanently collapsed")
+        );
+        assert!(inventory.slots[0].is_some());
+
+        world.get_mut::<ActionBuffer>(agent).unwrap().0 = Action::Deposit { target: 1, slot: 0 };
+        schedule.run(&mut world);
+        world.flush();
+
+        let success = {
+            let outcome = world.get::<ActionOutcome>(agent).unwrap();
+            matches!(
+                outcome.result,
+                crate::ecs::components::ActionResult::Success
+            )
+        };
+        let inventory_empty = {
+            let inventory = world.get::<Inventory>(agent).unwrap();
+            inventory.slots[0].is_none()
+        };
+        let depot_fuel_rods = {
+            let mut depot_query = world.query::<&ExtractionDepot>();
+            depot_query.single(&world).unwrap().fuel_rods
+        };
+        assert!(success);
+        assert!(inventory_empty);
+        assert_eq!(depot_fuel_rods, 3);
+    }
+
+    #[test]
+    fn terminal_team_loss_triggers_when_all_agents_are_unrecoverable() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(check_episode_end);
+
+        let config = regression_config();
+        world.insert_resource(EpisodeConfigRes(config));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(ThroughputTracker::default());
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(CorruptionTracker::default());
+        world.insert_resource(AdaptationTrackers::default());
+        world.insert_resource(LeviathanRepelTracker::default());
+        world.insert_resource(DisasterTracker::default());
+        world.insert_resource(EpisodeRunning(true));
+
+        world.spawn((
+            Outpost,
+            Integrity(100.0),
+            ThermalRegulator {
+                health: 0.0,
+                drain_rate: 0.0,
+                buffer: 0.0,
+                buffer_max: 100.0,
+            },
+        ));
+
+        world.spawn((
+            AgentId(0),
+            ActionTimestamp(0),
+            Energy {
+                current: 0.0,
+                max: 100.0,
+                regen_rate: 0.0,
+            },
+            CorruptionState::Clean,
+        ));
+        world.spawn((
+            AgentId(1),
+            ActionTimestamp(0),
+            Energy {
+                current: 50.0,
+                max: 100.0,
+                regen_rate: 0.0,
+            },
+            CorruptionState::Assimilated,
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        assert!(!world.resource::<EpisodeRunning>().0);
+        assert!(world.contains_resource::<crate::scoring::EpisodeOutcome>());
+    }
+
+    #[test]
+    fn stalker_disengages_after_pursuit_grace_when_target_moves() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_fauna);
+
+        let mut config = regression_config();
+        config.fauna.stalker_stationary_threshold = 3;
+        config.fauna.stalker_pursuit_grace_ticks = 2;
+        config.fauna.stalker_speed_multiplier = 1.2;
+        let mut params = config.params.clone();
+        params.movement_speed = 4.0;
+
+        world.insert_resource(EpisodeConfigRes(config));
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimRng::new(42));
+        world.insert_resource(NextEntityId(1));
+        world.insert_resource(EventLog::default());
+        world.insert_resource(LeviathanRepelTracker::default());
+
+        let zone = ZoneId(2);
+        world.spawn((
+            zone,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds { radius: 80.0 },
+            BiosphereActivity { level: 1.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 12.0, y: 0.0 }),
+                CurrentZone(zone),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                ActionBuffer(Action::Noop),
+                StationaryTicks(3),
+                PerceptionRange(100.0),
+                BiosphereExposure::default(),
+            ))
+            .id();
+        let stalker = world
+            .spawn((
+                FaunaId(7),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Velocity(Position2D::default()),
+                CurrentZone(zone),
+                FaunaType::Stalker,
+                FaunaBehavior::Hunting,
+                FaunaStats {
+                    speed_multiplier: 1.2,
+                    damage: 25.0,
+                    perception_range: 80.0,
+                },
+                FaunaTarget(Some(agent)),
+                FaunaHomeZone(zone),
+                InterestTimer(2),
+            ))
+            .id();
+
+        for step in 0..4 {
+            if step == 0 {
+                world.get_mut::<StationaryTicks>(agent).unwrap().0 = 0;
+            }
+            world.get_mut::<Position>(agent).unwrap().0.x += 10.0;
+            schedule.run(&mut world);
+            world.flush();
+        }
+
+        let behavior = *world.get::<FaunaBehavior>(stalker).unwrap();
+        let energy = world.get::<Energy>(agent).unwrap();
+        assert!(matches!(
+            behavior,
+            FaunaBehavior::Retreating | FaunaBehavior::Lurking
+        ));
+        assert_eq!(energy.current, 100.0);
+    }
+
+    #[test]
+    fn delayed_solo_reaction_still_allows_stalker_contact() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_fauna);
+
+        let mut config = regression_config();
+        config.fauna.stalker_stationary_threshold = 3;
+        config.fauna.stalker_pursuit_grace_ticks = 2;
+        config.fauna.stalker_speed_multiplier = 1.2;
+        let mut params = config.params.clone();
+        params.movement_speed = 4.0;
+
+        world.insert_resource(EpisodeConfigRes(config));
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimRng::new(42));
+        world.insert_resource(NextEntityId(1));
+        world.insert_resource(EventLog::default());
+        world.insert_resource(LeviathanRepelTracker::default());
+
+        let zone = ZoneId(2);
+        world.spawn((
+            zone,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds { radius: 80.0 },
+            BiosphereActivity { level: 1.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 8.0, y: 0.0 }),
+                CurrentZone(zone),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                ActionBuffer(Action::Noop),
+                StationaryTicks(3),
+                PerceptionRange(100.0),
+                BiosphereExposure::default(),
+            ))
+            .id();
+        world.spawn((
+            FaunaId(8),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            Velocity(Position2D::default()),
+            CurrentZone(zone),
+            FaunaType::Stalker,
+            FaunaBehavior::Hunting,
+            FaunaStats {
+                speed_multiplier: 1.2,
+                damage: 25.0,
+                perception_range: 80.0,
+            },
+            FaunaTarget(Some(agent)),
+            FaunaHomeZone(zone),
+            InterestTimer(2),
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+        schedule.run(&mut world);
+        world.flush();
+
+        let energy = world.get::<Energy>(agent).unwrap();
+        assert!(energy.current < energy.max);
     }
 }

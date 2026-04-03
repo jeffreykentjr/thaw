@@ -174,8 +174,10 @@ inventory_slots = 4
 grazer_noise_threshold = 4.0
 grazer_pack_size_min = 3
 grazer_pack_size_max = 8
-stalker_stationary_threshold = 40
+stalker_stationary_threshold = 50
 stalker_biosphere_threshold = 0.4
+stalker_speed_multiplier = 1.25
+stalker_pursuit_grace_ticks = 10
 leviathan_biosphere_threshold = 0.7
 leviathan_spawn_chance_per_tick = 0.001
 leviathan_departure_ticks = 300
@@ -207,7 +209,7 @@ base_process_cost = 0.48
 base_build_cost = 1.2
 base_repair_cost = 0.6
 base_repel_cost = 0.025
-comm_base_range = 200.0
+comm_base_range = 300.0
 movement_speed = 0.23333333333333334
 
 [outpost.position]
@@ -220,9 +222,9 @@ buffer_max = 100.0
 drain_rate = 0.0013333333333333333
 
 [outpost.power]
-initial_buffer = 50.0
+initial_buffer = 60.0
 buffer_max = 100.0
-drain_rate = 0.001
+drain_rate = 0.0009
 
 [outpost.biofilter]
 initial_buffer = 30.0
