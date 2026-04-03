@@ -135,9 +135,10 @@
     },
     "stalker": {
       "spawn_trigger": "zone biosphere_activity exceeds stalker_biosphere_threshold AND agent stationary for stalker_stationary_threshold ticks",
-      "behavior": "Lurks near stationary agents. Ambush attacks. Hard to detect (30% perception range).",
+      "behavior": "Lurks near stationary agents. Ambush attacks. Hard to detect (30% perception range). Gives moving targets only a short pursuit grace window before disengaging.",
       "damage": 25.0,
-      "speed_multiplier": 1.5
+      "speed_multiplier": 1.2,
+      "pursuit_grace_ticks": 15
     },
     "leviathan": {
       "spawn_trigger": "zone biosphere_activity exceeds leviathan_biosphere_threshold, random chance per tick",
@@ -169,7 +170,7 @@
     },
     "power": {
       "refill_item": "FuelRod",
-      "failure_effect": "Processing station offline; comm range halved; perception reduced"
+      "failure_effect": "Permanent collapse; FuelRods no longer restore outpost power; comm range halved; perception reduced; outpost processing remains available"
     },
     "biofilter": {
       "refill_item": "FilterCompound",

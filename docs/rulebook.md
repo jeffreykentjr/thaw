@@ -155,10 +155,12 @@ Three subsystems drain their buffers every tick. The current engine scales drain
 | Subsystem  | Refill item     | Drain rate | Buffer max | Failure effect                                         |
 |------------|-----------------|------------|------------|--------------------------------------------------------|
 | Thermal    | HeatCell        | 0.0008333333333333334/tick | 100.0 | Integrity decays faster; thaw damage increases         |
-| Power      | FuelRod         | 0.0006666666666666666/tick | 100.0 | Processing offline; comm range halved; perception down |
+| Power      | FuelRod         | 0.0006666666666666666/tick | 100.0 | Permanent collapse; FuelRods no longer restore power; comm range halved; perception down |
 | Biofilter  | FilterCompound  | 0.0005/tick | 100.0      | Contamination rises; biosphere exposure rate increases |
 
 Drain rates and buffer sizes are per-episode config. Values above are the configured base rates from `standard.toml`; actual per-tick drain is that base rate multiplied by the thaw-progress scalar.
+
+When the power buffer reaches 0, the current engine permanently collapses the power subsystem by dropping its health to 0 immediately. The outpost processing station remains usable, but FuelRods can no longer restore outpost power in that episode.
 
 ## Corruption
 
@@ -190,10 +192,10 @@ Three fauna types, each with different spawn conditions and behavior.
 ### Stalker
 
 - Spawn: zone biosphere_activity exceeds `stalker_biosphere_threshold` (0.6) AND an agent is stationary for `stalker_stationary_threshold` (60) ticks
-- Behavior: lurks near stationary agents, ambush attacks
+- Behavior: lurks near stationary agents, ambush attacks, then disengages if a moving target survives beyond `stalker_pursuit_grace_ticks`
 - Detection: only visible at 30% of normal perception range
 - Damage: 25% max energy per contact
-- Speed: 1.5x agent movement speed
+- Speed: `stalker_speed_multiplier` (default 1.2x agent movement speed)
 
 ### Leviathan
 
@@ -209,6 +211,7 @@ Three fauna types, each with different spawn conditions and behavior.
 - Base comm range: `comm_base_range` (200.0 units)
 - CommRelay structures extend range in their zone
 - High zone biosphere activity causes comm interference
+- Effective range is clamped to at least the shortest direct route span in the active map, even under interference and power failure
 - Messages delivered to the recipient's inbox on the next tick
 
 ## Building

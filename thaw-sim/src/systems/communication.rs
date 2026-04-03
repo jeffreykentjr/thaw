@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::*;
 
-use crate::config::Position2D;
+use crate::config::{EpisodeConfig, GameParams, Position2D};
 use crate::ecs::components::{
     Action, ActionBuffer, ActionOutcome, ActionResult, ActionSummary, AgentId, BandwidthBudget,
     BiosphereActivity, CommInterference, CorruptionState, CurrentZone, Message, MessageInbox,
@@ -9,6 +9,44 @@ use crate::ecs::components::{
 };
 use crate::ecs::resources::*;
 use crate::systems::simulation::distance;
+
+fn min_route_center_distance(config: &EpisodeConfig) -> f32 {
+    let zone_positions: std::collections::HashMap<u32, Position2D> = config
+        .map
+        .zones
+        .iter()
+        .map(|zone| (zone.zone_id, zone.position))
+        .collect();
+
+    config
+        .map
+        .routes
+        .iter()
+        .filter_map(|route| {
+            let a = zone_positions.get(&route.zone_a)?;
+            let b = zone_positions.get(&route.zone_b)?;
+            Some(distance(a, b))
+        })
+        .min_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+        .unwrap_or(0.0)
+}
+
+pub fn effective_comm_range(
+    config: &EpisodeConfig,
+    params: &GameParams,
+    power_status: &PowerStatus,
+    zone_interference: f32,
+    has_comm_relay: bool,
+) -> f32 {
+    let mut effective_range =
+        params.comm_base_range * (1.0 - zone_interference) * power_status.comm_range_factor;
+
+    if has_comm_relay {
+        effective_range *= 1.5;
+    }
+
+    effective_range.max(min_route_center_distance(config))
+}
 
 /// Each tick, refill each agent's bandwidth budget.
 pub fn refill_bandwidth(mut agents: Query<&mut BandwidthBudget, With<AgentId>>) {
@@ -38,6 +76,7 @@ pub fn consume_messages(
 
 /// Route messages from outboxes to inboxes based on range and interference.
 pub fn deliver_messages(
+    config: Res<EpisodeConfigRes>,
     params: Res<GameParamsRes>,
     power_status: Res<PowerStatus>,
     zones: Query<(&ZoneId, &CommInterference), With<ZoneBounds>>,
@@ -81,13 +120,13 @@ pub fn deliver_messages(
             .get(&sender_zone.0.0)
             .copied()
             .unwrap_or(0.0);
-        let mut effective_range =
-            params.0.comm_base_range * (1.0 - interference) * power_status.comm_range_factor;
-
-        // CommRelay in sender's zone provides a 50% range bonus
-        if comm_relay_zones.contains(&sender_zone.0.0) {
-            effective_range *= 1.5;
-        }
+        let effective_range = effective_comm_range(
+            &config.0,
+            &params.0,
+            &power_status,
+            interference,
+            comm_relay_zones.contains(&sender_zone.0.0),
+        );
 
         for (msg, target) in outbox.messages.drain(..) {
             to_deliver.push((sender_id.0, sender_pos.0, msg, target, effective_range));
@@ -302,5 +341,206 @@ pub fn handle_send_message(
             // Reset buffer to Noop so it doesn't re-trigger
             buffer.0 = Action::Noop;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{deliver_messages, effective_comm_range};
+    use crate::config::{
+        AgentConfig, BandwidthConfig, CorruptionConfig, EpisodeConfig, FaunaConfig, GameMode,
+        GameParams, MapConfig, OutpostConfig, Position2D, RouteConfig, SubsystemConfig, ThawConfig,
+        ZoneConfig,
+    };
+    use crate::ecs::components::{
+        AgentId, CommInterference, CurrentZone, Message, MessageInbox, MessageOutbox,
+        MessagePayload, MessageTarget, MessagesReceivedThisTick, Position, ZoneBounds, ZoneId,
+    };
+    use crate::ecs::resources::{EpisodeConfigRes, GameParamsRes, PowerStatus};
+    use bevy_ecs::prelude::*;
+
+    fn comm_test_config(route_distance: f32) -> EpisodeConfig {
+        EpisodeConfig {
+            seed: 1,
+            tick_rate: 60,
+            realtime_lock: false,
+            max_ticks: Some(60),
+            game_mode: GameMode::Endurance,
+            map: MapConfig {
+                zones: vec![
+                    ZoneConfig {
+                        zone_id: 0,
+                        position: Position2D { x: 0.0, y: 0.0 },
+                        radius: 20.0,
+                        initial_terrain: "frozen".to_string(),
+                        initial_thaw_level: 0.0,
+                    },
+                    ZoneConfig {
+                        zone_id: 1,
+                        position: Position2D {
+                            x: route_distance,
+                            y: 0.0,
+                        },
+                        radius: 20.0,
+                        initial_terrain: "frozen".to_string(),
+                        initial_thaw_level: 0.0,
+                    },
+                ],
+                routes: if route_distance > 0.0 {
+                    vec![RouteConfig {
+                        route_id: 0,
+                        zone_a: 0,
+                        zone_b: 1,
+                        initial_traversable: true,
+                        base_traversal_cost: 1.0,
+                    }]
+                } else {
+                    vec![]
+                },
+            },
+            thaw: ThawConfig {
+                thaw_rate: 0.0,
+                thaw_centers: vec![],
+                acceleration: 0.0,
+            },
+            outpost: OutpostConfig {
+                zone_id: 0,
+                position: Position2D { x: 0.0, y: 0.0 },
+                initial_integrity: 100.0,
+                thermal: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                power: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                biofilter: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.0,
+                },
+                processing_slots: 2,
+            },
+            agents: AgentConfig {
+                count: 2,
+                spawn_zone: 0,
+                initial_energy: 100.0,
+                max_energy: 100.0,
+                energy_regen_rate: 0.0,
+                perception_range: 100.0,
+                inventory_slots: 4,
+                bandwidth: BandwidthConfig {
+                    max: 10,
+                    refill_per_tick: 1,
+                },
+            },
+            resources: vec![],
+            fauna: FaunaConfig {
+                grazer_noise_threshold: 5.0,
+                grazer_pack_size_min: 2,
+                grazer_pack_size_max: 6,
+                stalker_stationary_threshold: 60,
+                stalker_biosphere_threshold: 0.6,
+                stalker_speed_multiplier: 1.2,
+                stalker_pursuit_grace_ticks: 15,
+                leviathan_biosphere_threshold: 0.9,
+                leviathan_spawn_chance_per_tick: 0.0,
+                leviathan_departure_ticks: 300,
+                repel_threshold: 3,
+                repel_window: 120,
+            },
+            disasters: vec![],
+            corruption: CorruptionConfig {
+                exposure_threshold: 0.3,
+                base_rate: 0.0,
+                onset_threshold: 10.0,
+                assimilation_rate: 0.0,
+                decay_rate: 0.0,
+                mimic_ceiling: 0.4,
+                sabotage_ceiling: 0.8,
+            },
+            params: GameParams::default(),
+        }
+    }
+
+    #[test]
+    fn effective_comm_range_clamps_to_shortest_route_and_applies_relay_bonus() {
+        let config = comm_test_config(25.0);
+        let params = GameParams::default();
+        let power_status = PowerStatus {
+            operational: false,
+            comm_range_factor: 0.5,
+            perception_factor: 0.75,
+        };
+
+        let without_relay = effective_comm_range(&config, &params, &power_status, 0.8, false);
+        let with_relay = effective_comm_range(&config, &params, &power_status, 0.8, true);
+
+        assert!((without_relay - 25.0).abs() < 1e-4);
+        assert!((with_relay - 30.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn deliver_messages_silently_drops_out_of_range_messages() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(deliver_messages);
+
+        let mut params = GameParams::default();
+        params.comm_base_range = 10.0;
+
+        world.insert_resource(EpisodeConfigRes(comm_test_config(0.0)));
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(PowerStatus::default());
+
+        world.spawn((
+            ZoneId(0),
+            CommInterference { factor: 0.0 },
+            ZoneBounds { radius: 20.0 },
+        ));
+        world.spawn((
+            ZoneId(1),
+            CommInterference { factor: 0.0 },
+            ZoneBounds { radius: 20.0 },
+        ));
+
+        world.spawn((
+            AgentId(0),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            CurrentZone(ZoneId(0)),
+            MessageOutbox {
+                messages: vec![(
+                    Message {
+                        sender: 0,
+                        tick: 0,
+                        payload: MessagePayload::RoleDeclaration {
+                            role: "scout".to_string(),
+                        },
+                    },
+                    MessageTarget::Agent(1),
+                )],
+            },
+        ));
+
+        let receiver = world
+            .spawn((
+                AgentId(1),
+                Position(Position2D { x: 50.0, y: 0.0 }),
+                CurrentZone(ZoneId(1)),
+                MessageInbox::default(),
+                MessagesReceivedThisTick(0),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let inbox = world.get::<MessageInbox>(receiver).unwrap();
+        let received = world.get::<MessagesReceivedThisTick>(receiver).unwrap();
+        assert!(inbox.messages.is_empty());
+        assert_eq!(received.0, 0);
     }
 }

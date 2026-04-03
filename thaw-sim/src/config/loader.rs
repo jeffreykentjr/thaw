@@ -176,6 +176,8 @@ sabotage_ceiling = 0.8
         assert_eq!(config.agents.count, 4);
         assert_eq!(config.map.zones.len(), 2);
         assert_eq!(config.map.routes.len(), 1);
+        assert!((config.fauna.stalker_speed_multiplier - 1.2).abs() < 1e-6);
+        assert_eq!(config.fauna.stalker_pursuit_grace_ticks, 15);
     }
 
     #[test]
