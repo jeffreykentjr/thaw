@@ -32,7 +32,7 @@ Harvest raw resources from a resource node.
 - Energy cost: `base_gather_cost * node.harvest_noise`
 - Duration: `gather_duration` (15) ticks
 - Range: `gather_range` (15.0 units)
-- Preconditions: within range of an accessible node with quantity > 0; agent has an empty inventory slot; not exhausted
+- Preconditions: within range of an accessible node with quantity > 0; zone is not blocked by a leviathan; agent has an empty inventory slot; not exhausted
 - Yields: up to 5 units of the raw resource type per completion
 - Side effect: increases zone harvest noise (attracts grazers)
 
