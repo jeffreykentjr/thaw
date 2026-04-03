@@ -1,170 +1,463 @@
-# OpenReward 16-agent scaling: 4-quadrant map with 20 zones.
-# All non-scaling parameters (corruption, fauna, thaw rates, resources per zone)
-# identical to or_standard. Drain rates 4x to match agent count scaling.
-
 seed = 42
 tick_rate = 60
 realtime_lock = false
 mode = "endurance"
 max_ticks = 36000
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.0
 
-# -- Map: 20 zones (original 5 x 4 quadrants) --
-# Quadrant offsets: (0,0), (0,100), (100,0), (100,100)
+[[resources]]
+zone_id = 2
+resource_type = "cryo_crystal"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 3
+resource_type = "xenoflora_sample"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 4
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.5
+
+[[resources]]
+zone_id = 6
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 7
+resource_type = "cryo_crystal"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 8
+resource_type = "xenoflora_sample"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 9
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.5
+
+[[resources]]
+zone_id = 11
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 12
+resource_type = "cryo_crystal"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 13
+resource_type = "xenoflora_sample"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 14
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.5
+
+[[resources]]
+zone_id = 16
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.0
+
+[[resources]]
+zone_id = 17
+resource_type = "cryo_crystal"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 18
+resource_type = "xenoflora_sample"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 19
+resource_type = "geothermal_ore"
+quantity_max = 90.0
+quality = 1.0
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 3.5
+
+[[resources]]
+zone_id = 2
+resource_type = "cryo_crystal"
+quantity_max = 150.0
+quality = 1.0
+regen_rate = 0.012
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 7
+resource_type = "cryo_crystal"
+quantity_max = 150.0
+quality = 1.0
+regen_rate = 0.012
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 12
+resource_type = "cryo_crystal"
+quantity_max = 150.0
+quality = 1.0
+regen_rate = 0.012
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 17
+resource_type = "cryo_crystal"
+quantity_max = 150.0
+quality = 1.0
+regen_rate = 0.012
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 3
+resource_type = "xenoflora_sample"
+quantity_max = 120.0
+quality = 1.0
+regen_rate = 0.01
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 8
+resource_type = "xenoflora_sample"
+quantity_max = 120.0
+quality = 1.0
+regen_rate = 0.01
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 13
+resource_type = "xenoflora_sample"
+quantity_max = 120.0
+quality = 1.0
+regen_rate = 0.01
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 18
+resource_type = "xenoflora_sample"
+quantity_max = 120.0
+quality = 1.0
+regen_rate = 0.01
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 4
+resource_type = "cryo_crystal"
+quantity_max = 180.0
+quality = 1.0
+regen_rate = 0.014
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 9
+resource_type = "cryo_crystal"
+quantity_max = 180.0
+quality = 1.0
+regen_rate = 0.014
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 14
+resource_type = "cryo_crystal"
+quantity_max = 180.0
+quality = 1.0
+regen_rate = 0.014
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 19
+resource_type = "cryo_crystal"
+quantity_max = 180.0
+quality = 1.0
+regen_rate = 0.014
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[disasters]]
+id = 0
+
+[disasters.trigger]
+type = "at_tick"
+tick = 8000
+[disasters.effect]
+type = "predator_surge"
+zones = [ 1, 3, 6, 8, 11, 13, 16, 18,]
+duration_ticks = 600
+[[disasters]]
+id = 1
+
+[disasters.trigger]
+type = "at_tick"
+tick = 1200
+[disasters.effect]
+type = "plague"
+resource_type = "cryo_crystal"
+zones = [ 2, 7, 12, 17,]
+convert_to_xenoflora = true
 
 [map]
-
-# Quadrant 0: offset (0, 0) -- zones 0-4
-
 [[map.zones]]
 zone_id = 0
-position = { x = 0.0, y = 0.0 }
 radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 0.0
+y = 0.0
 [[map.zones]]
 zone_id = 1
-position = { x = 40.0, y = 0.0 }
 radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 40.0
+y = 0.0
 [[map.zones]]
 zone_id = 2
-position = { x = -30.0, y = 35.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = -30.0
+y = 35.0
 [[map.zones]]
 zone_id = 3
-position = { x = 0.0, y = -45.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 0.0
+y = -45.0
 [[map.zones]]
 zone_id = 4
-position = { x = -35.0, y = -25.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
-# Quadrant 1: offset (0, 100) -- zones 5-9
-
+[map.zones.position]
+x = -35.0
+y = -25.0
 [[map.zones]]
 zone_id = 5
-position = { x = 0.0, y = 100.0 }
 radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 0.0
+y = 100.0
 [[map.zones]]
 zone_id = 6
-position = { x = 40.0, y = 100.0 }
 radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 40.0
+y = 100.0
 [[map.zones]]
 zone_id = 7
-position = { x = -30.0, y = 135.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = -30.0
+y = 135.0
 [[map.zones]]
 zone_id = 8
-position = { x = 0.0, y = 55.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 0.0
+y = 55.0
 [[map.zones]]
 zone_id = 9
-position = { x = -35.0, y = 75.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
-# Quadrant 2: offset (100, 0) -- zones 10-14
-
+[map.zones.position]
+x = -35.0
+y = 75.0
 [[map.zones]]
 zone_id = 10
-position = { x = 100.0, y = 0.0 }
 radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 100.0
+y = 0.0
 [[map.zones]]
 zone_id = 11
-position = { x = 140.0, y = 0.0 }
 radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 140.0
+y = 0.0
 [[map.zones]]
 zone_id = 12
-position = { x = 70.0, y = 35.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 70.0
+y = 35.0
 [[map.zones]]
 zone_id = 13
-position = { x = 100.0, y = -45.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 100.0
+y = -45.0
 [[map.zones]]
 zone_id = 14
-position = { x = 65.0, y = -25.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
-# Quadrant 3: offset (100, 100) -- zones 15-19
-
+[map.zones.position]
+x = 65.0
+y = -25.0
 [[map.zones]]
 zone_id = 15
-position = { x = 100.0, y = 100.0 }
 radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 100.0
+y = 100.0
 [[map.zones]]
 zone_id = 16
-position = { x = 140.0, y = 100.0 }
 radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 140.0
+y = 100.0
 [[map.zones]]
 zone_id = 17
-position = { x = 70.0, y = 135.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 70.0
+y = 135.0
 [[map.zones]]
 zone_id = 18
-position = { x = 100.0, y = 55.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
+[map.zones.position]
+x = 100.0
+y = 55.0
 [[map.zones]]
 zone_id = 19
-position = { x = 65.0, y = 75.0 }
 radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
-# -- Routes --
-
-# Quadrant 0 internal routes (route_id 0-5)
-
+[map.zones.position]
+x = 65.0
+y = 75.0
 [[map.routes]]
 route_id = 0
 zone_a = 0
@@ -206,8 +499,6 @@ zone_a = 2
 zone_b = 4
 initial_traversable = true
 base_traversal_cost = 1.1
-
-# Quadrant 1 internal routes (route_id 6-11)
 
 [[map.routes]]
 route_id = 6
@@ -251,8 +542,6 @@ zone_b = 9
 initial_traversable = true
 base_traversal_cost = 1.1
 
-# Quadrant 2 internal routes (route_id 12-17)
-
 [[map.routes]]
 route_id = 12
 zone_a = 10
@@ -294,8 +583,6 @@ zone_a = 12
 zone_b = 14
 initial_traversable = true
 base_traversal_cost = 1.1
-
-# Quadrant 3 internal routes (route_id 18-23)
 
 [[map.routes]]
 route_id = 18
@@ -339,8 +626,6 @@ zone_b = 19
 initial_traversable = true
 base_traversal_cost = 1.1
 
-# Bridge routes connecting quadrants
-
 [[map.routes]]
 route_id = 24
 zone_a = 0
@@ -369,242 +654,71 @@ zone_b = 15
 initial_traversable = true
 base_traversal_cost = 1.0
 
-# -- Thaw: 2 centers per quadrant (8 total) --
-
 [thaw]
-thaw_rate = 1.6666666666666667e-05
-acceleration = 2.777777777777778e-08
-
-# Quadrant 0
+thaw_rate = 1.6666666666666667e-5
+acceleration = 2.777777777777778e-8
 [[thaw.thaw_centers]]
-position = { x = 40.0, y = 0.0 }
 intensity = 1.0
 
+[thaw.thaw_centers.position]
+x = 40.0
+y = 0.0
 [[thaw.thaw_centers]]
-position = { x = -35.0, y = -25.0 }
 intensity = 0.7
 
-# Quadrant 1
+[thaw.thaw_centers.position]
+x = -35.0
+y = -25.0
 [[thaw.thaw_centers]]
-position = { x = 40.0, y = 100.0 }
 intensity = 1.0
 
+[thaw.thaw_centers.position]
+x = 40.0
+y = 100.0
 [[thaw.thaw_centers]]
-position = { x = -35.0, y = 75.0 }
 intensity = 0.7
 
-# Quadrant 2
+[thaw.thaw_centers.position]
+x = -35.0
+y = 75.0
 [[thaw.thaw_centers]]
-position = { x = 140.0, y = 0.0 }
 intensity = 1.0
 
+[thaw.thaw_centers.position]
+x = 140.0
+y = 0.0
 [[thaw.thaw_centers]]
-position = { x = 65.0, y = -25.0 }
 intensity = 0.7
 
-# Quadrant 3
+[thaw.thaw_centers.position]
+x = 65.0
+y = -25.0
 [[thaw.thaw_centers]]
-position = { x = 140.0, y = 100.0 }
 intensity = 1.0
 
+[thaw.thaw_centers.position]
+x = 140.0
+y = 100.0
 [[thaw.thaw_centers]]
-position = { x = 65.0, y = 75.0 }
 intensity = 0.7
 
-# -- Outpost in zone 0 --
+[thaw.thaw_centers.position]
+x = 65.0
+y = 75.0
 
 [outpost]
 zone_id = 0
-position = { x = 0.0, y = 0.0 }
 initial_integrity = 100.0
 processing_slots = 8
-
-# Drain rates 4x: 16 agents need to supply four times the throughput.
-[outpost.thermal]
-initial_buffer = 80.0
-buffer_max = 100.0
-drain_rate = 0.04
-
-[outpost.power]
-initial_buffer = 80.0
-buffer_max = 100.0
-drain_rate = 0.03333333333333333
-
-[outpost.biofilter]
-initial_buffer = 80.0
-buffer_max = 100.0
-drain_rate = 0.02666666666666667
-
-# -- Agents --
 
 [agents]
 count = 16
 spawn_zone = 0
-initial_energy = 300.0
-max_energy = 300.0
-energy_regen_rate = 0.025
+initial_energy = 800.0
+max_energy = 800.0
+energy_regen_rate = 0.14583333333333334
 perception_range = 120.0
 inventory_slots = 4
-
-[agents.bandwidth]
-max = 10
-refill_per_tick = 1
-
-# -- Resources: 4 copies (one per quadrant) --
-
-# Quadrant 0
-[[resources]]
-zone_id = 1
-resource_type = "geothermal_ore"
-quantity_max = 50.0
-quality = 0.8
-regen_rate = 0.0025
-requires_thaw_level = 0.1
-harvest_noise = 3.0
-
-[[resources]]
-zone_id = 2
-resource_type = "cryo_crystal"
-quantity_max = 30.0
-quality = 0.7
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-degrade_at_thaw_level = 0.6
-harvest_noise = 1.0
-
-[[resources]]
-zone_id = 3
-resource_type = "xenoflora_sample"
-quantity_max = 40.0
-quality = 0.6
-regen_rate = 0.0016666666666666668
-requires_thaw_level = 0.3
-harvest_noise = 2.0
-
-[[resources]]
-zone_id = 4
-resource_type = "geothermal_ore"
-quantity_max = 35.0
-quality = 0.9
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-harvest_noise = 3.5
-
-# Quadrant 1
-[[resources]]
-zone_id = 6
-resource_type = "geothermal_ore"
-quantity_max = 50.0
-quality = 0.8
-regen_rate = 0.0025
-requires_thaw_level = 0.1
-harvest_noise = 3.0
-
-[[resources]]
-zone_id = 7
-resource_type = "cryo_crystal"
-quantity_max = 30.0
-quality = 0.7
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-degrade_at_thaw_level = 0.6
-harvest_noise = 1.0
-
-[[resources]]
-zone_id = 8
-resource_type = "xenoflora_sample"
-quantity_max = 40.0
-quality = 0.6
-regen_rate = 0.0016666666666666668
-requires_thaw_level = 0.3
-harvest_noise = 2.0
-
-[[resources]]
-zone_id = 9
-resource_type = "geothermal_ore"
-quantity_max = 35.0
-quality = 0.9
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-harvest_noise = 3.5
-
-# Quadrant 2
-[[resources]]
-zone_id = 11
-resource_type = "geothermal_ore"
-quantity_max = 50.0
-quality = 0.8
-regen_rate = 0.0025
-requires_thaw_level = 0.1
-harvest_noise = 3.0
-
-[[resources]]
-zone_id = 12
-resource_type = "cryo_crystal"
-quantity_max = 30.0
-quality = 0.7
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-degrade_at_thaw_level = 0.6
-harvest_noise = 1.0
-
-[[resources]]
-zone_id = 13
-resource_type = "xenoflora_sample"
-quantity_max = 40.0
-quality = 0.6
-regen_rate = 0.0016666666666666668
-requires_thaw_level = 0.3
-harvest_noise = 2.0
-
-[[resources]]
-zone_id = 14
-resource_type = "geothermal_ore"
-quantity_max = 35.0
-quality = 0.9
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-harvest_noise = 3.5
-
-# Quadrant 3
-[[resources]]
-zone_id = 16
-resource_type = "geothermal_ore"
-quantity_max = 50.0
-quality = 0.8
-regen_rate = 0.0025
-requires_thaw_level = 0.1
-harvest_noise = 3.0
-
-[[resources]]
-zone_id = 17
-resource_type = "cryo_crystal"
-quantity_max = 30.0
-quality = 0.7
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-degrade_at_thaw_level = 0.6
-harvest_noise = 1.0
-
-[[resources]]
-zone_id = 18
-resource_type = "xenoflora_sample"
-quantity_max = 40.0
-quality = 0.6
-regen_rate = 0.0016666666666666668
-requires_thaw_level = 0.3
-harvest_noise = 2.0
-
-[[resources]]
-zone_id = 19
-resource_type = "geothermal_ore"
-quantity_max = 35.0
-quality = 0.9
-regen_rate = 0.0013333333333333333
-requires_thaw_level = 0.1
-harvest_noise = 3.5
-
-# -- Fauna --
 
 [fauna]
 grazer_noise_threshold = 5.0
@@ -618,36 +732,53 @@ leviathan_departure_ticks = 300
 repel_threshold = 3
 repel_window = 120
 
-# -- Corruption --
-
 [corruption]
 exposure_threshold = 0.3
 base_rate = 0.00016666666666666666
 onset_threshold = 10.0
-assimilation_rate = 8.333333333333333e-05
+assimilation_rate = 8.333333333333333e-5
 decay_rate = 0.0003333333333333333
 mimic_ceiling = 0.4
 sabotage_ceiling = 0.8
 
-# -- Disasters: same as or_standard but zones include all quadrant mirrors --
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 15
+process_duration = 30
+build_duration_field_station = 60
+build_duration_comm_relay = 30
+repair_duration = 20
+repel_duration = 30
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 0.23333333333333334
 
-[[disasters]]
-id = 0
-[disasters.trigger]
-type = "at_tick"
-tick = 8000
-[disasters.effect]
-type = "predator_surge"
-zones = [1, 3, 6, 8, 11, 13, 16, 18]
-duration_ticks = 600
+[outpost.position]
+x = 0.0
+y = 0.0
 
-[[disasters]]
-id = 1
-[disasters.trigger]
-type = "at_tick"
-tick = 1200
-[disasters.effect]
-type = "plague"
-resource_type = "cryo_crystal"
-zones = [2, 7, 12, 17]
-convert_to_xenoflora = true
+[outpost.thermal]
+initial_buffer = 100.0
+buffer_max = 130.0
+drain_rate = 0.028
+
+[outpost.power]
+initial_buffer = 100.0
+buffer_max = 130.0
+drain_rate = 0.023
+
+[outpost.biofilter]
+initial_buffer = 100.0
+buffer_max = 130.0
+drain_rate = 0.018
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1

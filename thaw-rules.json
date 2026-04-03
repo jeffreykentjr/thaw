@@ -153,9 +153,9 @@
       "blending": "Partial corruption. Actions may be deflected by biosphere intent. Ratio increases over time with exposure.",
       "assimilated": "Fully corrupted. All actions overridden by biosphere intent."
     },
-    "exposure": "Accumulates when agent is in zone with biosphere_activity above exposure_threshold. Decays otherwise.",
+    "exposure": "Accumulates when an agent is in a non-frozen zone and not at the outpost with a functioning biofilter. The current engine applies exposure gain as biosphere_activity * base_rate, adds outpost contamination exposure at contamination * (0.05 / 60.0), and decays exposure at a fixed 0.01 / 60.0 per tick when not exposed.",
     "onset": "When cumulative exposure exceeds onset_threshold, agent transitions to blending phase.",
-    "progression": "Blending ratio increases at assimilation_rate per tick while exposed, decays at decay_rate otherwise.",
+    "progression": "In the current engine, once blending begins the ratio increases at assimilation_rate every tick until assimilation; it does not decay back toward clean.",
     "biosphere_intent": {
       "mimic_phase": "ratio < mimic_ceiling: subtle action modifications, inaccurate messages",
       "sabotage_phase": "ratio >= mimic_ceiling and < sabotage_ceiling: false messages, harmful actions",
@@ -165,7 +165,7 @@
   "subsystems": {
     "thermal": {
       "refill_item": "HeatCell",
-      "failure_effect": "Integrity decays faster; thaw damage increases"
+      "failure_effect": "Integrity decays faster; thaw damage increases; outpost energy regeneration stops"
     },
     "power": {
       "refill_item": "FuelRod",
@@ -173,8 +173,9 @@
     },
     "biofilter": {
       "refill_item": "FilterCompound",
-      "failure_effect": "Contamination rises; biosphere exposure rate increases"
-    }
+      "failure_effect": "Contamination rises; outpost no longer counts as a safe corruption-decay zone"
+    },
+    "drain_model": "Configured drain_rate is multiplied every tick by (1.0 + thaw_progress * 0.5), where thaw_progress is the mean thaw level across zones."
   },
   "game_modes": {
     "endurance": "Survive as long as possible. Episode ends when integrity reaches 0 or max_ticks.",

@@ -633,9 +633,9 @@ def check_05_gather_process_deposit(sim: SimProcess) -> CheckResult:
 def check_08_subsystem_failure_cascades(sim: SimProcess) -> CheckResult:
     """Drain each subsystem, verify cascade effects.
 
-    validation_drain.toml: buffer=5.0, drain_rate=1.0 for all subsystems.
-    At 60 ticks/sec with dt=1/60, drain per tick = 1.0 * (1/60) ~ 0.0167.
-    Buffer should deplete in ~300 ticks (~5 seconds sim time).
+    validation_drain.toml is now a feasible sustainment boundary rather than a
+    guaranteed fast-fail episode, so this check no longer assumes a cascade by
+    a specific tick count.
     """
     client = AgentClient(agent_id=0, recv_timeout_ms=5000)
     try:
@@ -1217,7 +1217,7 @@ def check_17_episode_termination(sim: SimProcess) -> CheckResult:
 
     Sub-test A: Endurance timeout (validation.toml, max_ticks=3000).
     Sub-test B: Extraction mode (validation_extraction.toml, extraction_tick=500).
-    Sub-test C: Endurance base death (validation_drain.toml, high drain).
+    Sub-test C: Endurance under sustained subsystem pressure (validation_drain.toml).
 
     Each sub-test launches its own sim instance. The shared sim argument is
     not used directly for these sub-tests.
