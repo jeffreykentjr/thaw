@@ -111,15 +111,6 @@ def _format_available_actions(aa, agent_pos):
             f"{repel.get('ticks_remaining_in_window', '?')} ticks left in window)"
         )
 
-    # SendMessage
-    msg_info = aa.get("can_send_message")
-    if msg_info:
-        agents_str = ", ".join(str(a) for a in msg_info.get("agents_in_comm_range", []))
-        lines.append(
-            f"    send_message: bandwidth={msg_info.get('bandwidth_remaining', 0)}, "
-            f"agents in range: [{agents_str}]"
-        )
-
     return "\n".join(lines)
 
 
@@ -356,6 +347,60 @@ def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=N
     return "\n".join(lines)
 
 
+def _resource_availability_hint(episode_info):
+    resources = episode_info.get("resources", []) or []
+    if not resources:
+        return (
+            "EARLY GAME: Scout zones, identify accessible resources, then run "
+            "gather -> process -> deposit loops to stabilize the lowest buffer."
+        )
+
+    resource_rows = {}
+    for resource in resources:
+        resource_type = resource.get("resource_type")
+        if not resource_type or resource_type in resource_rows:
+            continue
+        resource_rows[resource_type] = {
+            "requires": float(resource.get("requires_thaw_level", 0.0) or 0.0),
+            "degrade": resource.get("degrade_at_thaw_level"),
+        }
+
+    if resource_rows and all(row["requires"] <= 0.0 for row in resource_rows.values()):
+        return (
+            "EARLY GAME: On this compact OR map, geothermal ore, cryo crystal, and xenoflora "
+            "nodes are available from episode start. Scout quickly, then switch to sustained "
+            "gather -> process -> deposit loops for the lowest buffer. Cryo crystals are more "
+            "fragile under plague/disaster pressure, so do not overcommit to a single crystal lane."
+        )
+
+    parts = []
+    label_map = {
+        "geothermal_ore": "GeothermalOre",
+        "cryo_crystal": "CryoCrystal",
+        "xenoflora_sample": "XenofloraSample",
+    }
+    for resource_type in ("geothermal_ore", "cryo_crystal", "xenoflora_sample"):
+        row = resource_rows.get(resource_type)
+        if not row:
+            continue
+        label = label_map[resource_type]
+        clause = f"{label} appears at thaw >= {row['requires']:.2f}"
+        degrade = row.get("degrade")
+        if degrade is not None:
+            clause += f" and degrades above thaw {float(degrade):.2f}"
+        parts.append(clause)
+    if not parts:
+        return (
+            "EARLY GAME: Scout zones, identify accessible resources, then run "
+            "gather -> process -> deposit loops to stabilize the lowest buffer."
+        )
+    return (
+        "EARLY GAME: Resources unlock as thaw progresses. "
+        + "; ".join(parts)
+        + ". Scout higher-thaw zones first, then run gather -> process -> deposit loops to refill the lowest buffer."
+    )
+
+
 _GAME_SUMMARY = """GAME SUMMARY:
 You are controlling agents in Thaw, a cooperative survival benchmark on an alien ice world.
 
@@ -434,14 +479,6 @@ def format_initial_prompt(all_obs, episode_info):
         "Batch observations, plan sequences, then rapid-fire actions."
     )
     lines.append("")
-    lines.append(
-        "EARLY GAME: The planet starts frozen. Resources unlock as zones thaw. "
-        "Move agents toward other zones to find resources. "
-        "GeothermalOre appears at thaw >= 0.1, CryoCrystal at thaw >= 0.1 "
-        "(degrades above 0.5-0.6), XenofloraSample at thaw >= 0.3-0.7. "
-        "Thaw progresses from thaw centers outward. Scout zones with higher "
-        "thaw levels first. Once you find resources: gather, return to outpost, "
-        "process into goods, deposit to refill subsystem buffers."
-    )
+    lines.append(_resource_availability_hint(episode_info))
 
     return "\n".join(lines)

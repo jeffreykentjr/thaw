@@ -22,8 +22,10 @@ except ImportError:
     sys.exit("toml package required: pip install toml")
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))
+from experiment_paths import DEFAULT_DB_PATH
 
-DB_PATH = os.path.join(PROJECT_ROOT, "results", "experiments.db")
+DB_PATH = str(DEFAULT_DB_PATH)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS campaigns (
@@ -110,11 +112,12 @@ def get_connection(db_path=DB_PATH):
     return conn
 
 
-def reset_stale_running(conn):
-    """Reset any rows stuck in 'running' state back to 'pending'."""
+def reset_stale_running(conn, max_age_hours=6):
+    """Reset rows that have been stuck in 'running' state for a long time."""
     cur = conn.execute(
         "UPDATE runs SET status = 'pending', worker_id = NULL "
-        "WHERE status = 'running'"
+        "WHERE status = 'running' AND (started_at IS NULL OR started_at < datetime('now', ?))",
+        (f"-{max_age_hours} hours",),
     )
     if cur.rowcount > 0:
         print(f"Reset {cur.rowcount} stale running rows to pending")
@@ -280,6 +283,34 @@ def run_dir(campaign_id, agent, model, config, seed, extra_args):
 # Run execution
 # ---------------------------------------------------------------------------
 
+def build_run_command(row, run_output_dir):
+    """Build the subprocess command for a single run."""
+    agent = row["agent"]
+    config = row["config"]
+    seed = row["seed"]
+    tick_rate = row["tick_rate"]
+    extra_args = json.loads(row["extra_args"])
+    model = row["model"]
+
+    script = os.path.join(PROJECT_ROOT, "tools", "baselines", f"{agent}_agent.py")
+    cmd = [
+        sys.executable, script,
+        "--config", config,
+        "--tick-rate", str(tick_rate),
+        "--seed", str(seed),
+    ]
+
+    if agent == "llm":
+        if model:
+            cmd.extend(["--model", model])
+        if "--step-log" not in extra_args:
+            cmd.extend(["--step-log", os.path.join(run_output_dir, "trace.jsonl")])
+
+    if extra_args:
+        cmd.extend(extra_args)
+
+    return script, cmd
+
 def execute_run(row):
     """Execute a single run. Returns (run_id, result_dict, stdout, stderr, wall_seconds)."""
     run_id = row["run_id"]
@@ -291,26 +322,18 @@ def execute_run(row):
     extra_args = json.loads(row["extra_args"])
     model = row["model"]
 
-    script = os.path.join(PROJECT_ROOT, "tools", "baselines", f"{agent}_agent.py")
-    if not os.path.isfile(script):
-        return (run_id, None, "", f"Agent script not found: {script}", 0.0, "error")
-
-    cmd = [
-        sys.executable, script,
-        "--config", config,
-        "--tick-rate", str(tick_rate),
-        "--seed", str(seed),
-    ]
-    if extra_args:
-        cmd.extend(extra_args)
-
-    # Set THAW_METRICS_DIR so the sim writes metrics into the per-run
-    # directory instead of the project root, avoiding races between
-    # parallel workers.
     rdir_for_metrics = run_dir(
         row["campaign_id"], agent, model, config, seed, extra_args,
     )
     os.makedirs(rdir_for_metrics, exist_ok=True)
+
+    script, cmd = build_run_command(row, rdir_for_metrics)
+    if not os.path.isfile(script):
+        return (run_id, None, "", f"Agent script not found: {script}", 0.0, "error")
+
+    # Set THAW_METRICS_DIR so the sim writes metrics into the per-run
+    # directory instead of the project root, avoiding races between
+    # parallel workers.
     env = dict(os.environ, PYTHONUNBUFFERED="1", THAW_METRICS_DIR=rdir_for_metrics)
 
     t0 = time.monotonic()
@@ -368,6 +391,11 @@ def save_run_artifacts(conn, run_id, row, result, stdout, stderr, wall, outcome)
         f.write(stdout)
     with open(stderr_path, "w") as f:
         f.write(stderr)
+    if result is not None:
+        result_path = os.path.join(rdir, "result.json")
+        with open(result_path, "w") as f:
+            json.dump(result, f, indent=2, sort_keys=True)
+            f.write("\n")
 
     # Move thaw-metrics.bin if it exists in the run directory or project root.
     # Check the run-specific directory first (written by the sim when
@@ -389,10 +417,13 @@ def save_run_artifacts(conn, run_id, row, result, stdout, stderr, wall, outcome)
 
     result_json = json.dumps(result) if result else None
     error_msg = None
+    process_timed_out = result is None and outcome == "timeout"
     if outcome == "error":
         error_msg = (stderr or "")[-500:]
-    elif outcome == "timeout":
+    elif process_timed_out:
         error_msg = "Process timed out"
+
+    final_status = "failed" if outcome == "error" or process_timed_out else "completed"
 
     conn.execute(
         "UPDATE runs SET status = ?, outcome = ?, result_json = ?, "
@@ -400,8 +431,7 @@ def save_run_artifacts(conn, run_id, row, result, stdout, stderr, wall, outcome)
         "metrics_path = ?, stdout_path = ?, stderr_path = ?, error_message = ? "
         "WHERE run_id = ?",
         (
-            "completed" if outcome not in ("error", "timeout") else "failed",
-            outcome, result_json, wall,
+            final_status, outcome, result_json, wall,
             metrics_path, os.path.relpath(stdout_path, PROJECT_ROOT),
             os.path.relpath(stderr_path, PROJECT_ROOT),
             error_msg, run_id,

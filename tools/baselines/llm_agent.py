@@ -2,7 +2,9 @@
 """Vanilla LLM baseline agent for Thaw. Uses local LM Studio (Qwen 3.5) for decisions."""
 
 import argparse
+import copy
 import json
+import os
 import re
 import sys
 import time
@@ -28,7 +30,6 @@ from openreward.server import (
     BuildParams,
     RepairParams,
     RepelParams,
-    SendMessageParams,
     GetRulesParams,
 )
 from trace_schema import build_trace_entry
@@ -63,7 +64,9 @@ TOOLS = [
             "name": "move_to",
             "description": (
                 "Move an agent toward a target position. "
-                "Movement is continuous and costs energy. Terrain affects speed."
+                "In continuous mode this may return pending while the agent is still traveling; "
+                "in synchronous mode the tool blocks until the move resolves. "
+                "Movement costs energy. Terrain affects speed."
             ),
             "parameters": {
                 "type": "object",
@@ -91,7 +94,9 @@ TOOLS = [
             "name": "gather",
             "description": (
                 "Command an agent to gather from a resource node. "
-                "Takes 15 ticks. Agent must be within gather range of the node."
+                "Takes 15 ticks. In continuous mode this may return pending; "
+                "in synchronous mode the tool blocks until the gather resolves. "
+                "Agent must be within gather range of the node."
             ),
             "parameters": {
                 "type": "object",
@@ -115,6 +120,8 @@ TOOLS = [
             "name": "process",
             "description": (
                 "Process a raw resource into goods at a station. Takes 30 ticks. "
+                "In continuous mode this may return pending; in synchronous mode the tool "
+                "blocks until the action resolves. "
                 "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
                 "XenofloraSample -> FilterCompound. "
                 "Set building_material=true to produce BuildingMaterial instead."
@@ -181,7 +188,8 @@ TOOLS = [
             "description": (
                 "Build a structure. FieldStation (60 ticks, 1 remote processing slot) "
                 "or CommRelay (30 ticks, extends communication range). "
-                "Requires BuildingMaterial in inventory."
+                "In continuous mode this may return pending; in synchronous mode the tool "
+                "blocks until the build resolves. Requires BuildingMaterial in inventory."
             ),
             "parameters": {
                 "type": "object",
@@ -213,7 +221,9 @@ TOOLS = [
         "function": {
             "name": "repair",
             "description": (
-                "Repair a damaged structure. Consumes BuildingMaterial from inventory."
+                "Repair a damaged structure. In continuous mode this may return pending; "
+                "in synchronous mode the tool blocks until the repair resolves. "
+                "Consumes BuildingMaterial from inventory."
             ),
             "parameters": {
                 "type": "object",
@@ -236,7 +246,8 @@ TOOLS = [
         "function": {
             "name": "repel",
             "description": (
-                "Contribute to repelling a leviathan in a zone. "
+                "Contribute to repelling a leviathan in a zone. In continuous mode this may "
+                "return pending; in synchronous mode the tool blocks until the action resolves. "
                 "Requires 3 agents contributing within a time window to succeed."
             ),
             "parameters": {
@@ -258,51 +269,6 @@ TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": "send_message",
-            "description": (
-                "Send a message to teammates. Costs bandwidth. "
-                "Message types: resource_sighting, threat_alert, position_report, "
-                "role_declaration, coordination_request, coordination_ack, "
-                "inventory_report, warning. "
-                "Target: 'broadcast' or 'agent:N'."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "agent_id": {
-                        "type": "integer",
-                        "description": "Agent to command (0-3)",
-                    },
-                    "message_type": {
-                        "type": "string",
-                        "enum": [
-                            "resource_sighting",
-                            "threat_alert",
-                            "position_report",
-                            "role_declaration",
-                            "coordination_request",
-                            "coordination_ack",
-                            "inventory_report",
-                            "warning",
-                        ],
-                        "description": "Type of message to send",
-                    },
-                    "target": {
-                        "type": "string",
-                        "description": "'broadcast' to send to all, or 'agent:N' to send to agent N",
-                    },
-                    "payload": {
-                        "type": "object",
-                        "description": "Message payload fields (depend on message_type)",
-                    },
-                },
-                "required": ["agent_id", "message_type", "target", "payload"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "get_rules",
             "description": (
                 "Retrieve the full game rules reference. "
@@ -318,6 +284,78 @@ TOOLS = [
 ]
 
 
+def _agent_id_description(agent_count):
+    upper = max(0, int(agent_count) - 1)
+    return f"Agent to command (0-{upper})"
+
+
+def _observe_agent_description(agent_count):
+    upper = max(0, int(agent_count) - 1)
+    return f"Agent to observe (0-{upper})"
+
+
+def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
+    """Build a task-aware tool schema for the current environment."""
+    tools = copy.deepcopy(TOOLS)
+
+    if synchronous and sync_tool_mode == "legacy_pending":
+        long_action_note = (
+            "In this legacy synchronous mode each tool call advances only one tick, "
+            "so long actions may return pending repeatedly until they complete. "
+        )
+    else:
+        long_action_note = (
+            "In continuous mode this may return pending while the action is still in progress; "
+            "in synchronous mode the tool blocks until the action resolves. "
+        )
+
+    for tool in tools:
+        function = tool["function"]
+        properties = function["parameters"]["properties"]
+        if "agent_id" in properties:
+            if function["name"] == "observe":
+                properties["agent_id"]["description"] = _observe_agent_description(agent_count)
+            else:
+                properties["agent_id"]["description"] = _agent_id_description(agent_count)
+
+    tool_by_name = {tool["function"]["name"]: tool for tool in tools}
+    tool_by_name["move_to"]["function"]["description"] = (
+        "Move an agent toward a target position. "
+        f"{long_action_note}"
+        "Movement costs energy. Terrain affects speed."
+    )
+    tool_by_name["gather"]["function"]["description"] = (
+        "Command an agent to gather from a resource node. "
+        "Takes 15 ticks. "
+        f"{long_action_note}"
+        "Agent must be within gather range of the node."
+    )
+    tool_by_name["process"]["function"]["description"] = (
+        "Process a raw resource into goods at a station. Takes 30 ticks. "
+        f"{long_action_note}"
+        "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
+        "XenofloraSample -> FilterCompound. "
+        "Set building_material=true to produce BuildingMaterial instead."
+    )
+    tool_by_name["build"]["function"]["description"] = (
+        "Build a structure. FieldStation (60 ticks, 1 remote processing slot) "
+        "or CommRelay (30 ticks, extends communication range). "
+        f"{long_action_note}"
+        "Requires BuildingMaterial in inventory."
+    )
+    tool_by_name["repair"]["function"]["description"] = (
+        "Repair a damaged structure. "
+        f"{long_action_note}"
+        "Consumes BuildingMaterial from inventory."
+    )
+    tool_by_name["repel"]["function"]["description"] = (
+        "Contribute to repelling a leviathan in a zone. "
+        f"{long_action_note}"
+        "Requires 3 agents contributing within a time window to succeed."
+    )
+    return tools
+
+
 # -- Tool dispatch --
 
 _DISPATCH = {
@@ -329,7 +367,6 @@ _DISPATCH = {
     "build": lambda env, args: env.build(BuildParams(**args)),
     "repair": lambda env, args: env.repair(RepairParams(**args)),
     "repel": lambda env, args: env.repel(RepelParams(**args)),
-    "send_message": lambda env, args: env.send_message(SendMessageParams(**args)),
     "get_rules": lambda env, args: env.get_rules(GetRulesParams()),
 }
 
@@ -499,6 +536,8 @@ class StepLogger:
 
 # -- LM Studio client --
 
+DEFAULT_BASE_URL = os.environ.get("THAW_LM_STUDIO_BASE_URL", "http://localhost:1234/v1")
+
 def check_lm_studio(base_url):
     """Check if LM Studio is responding."""
     import urllib.request
@@ -515,6 +554,90 @@ def check_lm_studio(base_url):
         return False
 
 
+def resolve_lm_studio_base_url(base_url):
+    """Resolve a working LM Studio base URL, trying common local ports."""
+    candidates = [base_url]
+    if base_url == "http://localhost:1234/v1":
+        candidates.append("http://localhost:1235/v1")
+    for candidate in candidates:
+        if check_lm_studio(candidate):
+            return candidate
+    return None
+
+
+def _lm_studio_http_base(base_url):
+    url = base_url.rstrip("/")
+    if url.endswith("/v1"):
+        url = url[:-3]
+    return url
+
+
+def _lm_studio_model_matches(requested_model, key):
+    requested = str(requested_model or "").strip().lower()
+    key = str(key or "").strip().lower()
+    if not requested or not key:
+        return False
+    if requested == key:
+        return True
+    if "/" in requested and requested.split("/", 1)[1] == key:
+        return True
+    return False
+
+
+def ensure_lm_studio_model(base_url, requested_model, context_limit):
+    """Ensure LM Studio has a loaded instance with sufficient context; return model/instance id."""
+    import urllib.error
+    import urllib.request
+
+    http_base = _lm_studio_http_base(base_url)
+    try:
+        with urllib.request.urlopen(http_base + "/api/v1/models", timeout=10) as response:
+            payload = json.load(response)
+    except (urllib.error.URLError, OSError, ValueError):
+        return requested_model
+
+    for model_info in payload.get("models", []):
+        key = model_info.get("key")
+        if not _lm_studio_model_matches(requested_model, key):
+            continue
+
+        loaded = sorted(
+            model_info.get("loaded_instances", []),
+            key=lambda inst: int((inst.get("config") or {}).get("context_length") or 0),
+        )
+        for inst in loaded:
+            inst_ctx = int((inst.get("config") or {}).get("context_length") or 0)
+            if inst_ctx >= int(context_limit):
+                instance_id = inst.get("id") or requested_model
+                if instance_id != requested_model:
+                    print(f"LM Studio using preloaded instance {instance_id} for context {inst_ctx}")
+                return instance_id
+
+        body = json.dumps({
+            "model": key,
+            "context_length": max(int(context_limit), 4096),
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            http_base + "/api/v1/models/load",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as response:
+                load_resp = json.load(response)
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            print(f"WARNING: LM Studio load request failed for {requested_model}: {exc}")
+            return requested_model
+
+        instance_id = load_resp.get("instance_id") or requested_model
+        if instance_id != requested_model:
+            print(f"LM Studio loaded {instance_id} for requested model {requested_model}")
+        return instance_id
+
+    return requested_model
+
+
 def build_system_message(initial_prompt):
     """Build the system message from the initial prompt."""
     strategy = (
@@ -526,7 +649,9 @@ def build_system_message(initial_prompt):
         "- The resource chain is: gather raw -> process at station -> deposit at outpost.\n"
         "- Keep agents near the outpost zone for energy regeneration.\n"
         "- Watch for fauna threats and low energy.\n"
-        "- Call one tool at a time. Each tool call commands one agent."
+        "- Call one tool at a time. Each tool call commands one agent.\n"
+        "- Focus on observe, move_to, gather, process, deposit, and get_rules.\n"
+        "- Do not invent messaging or coordination payloads. Communication tools are not part of this evaluation."
     )
     return initial_prompt + strategy
 
@@ -534,10 +659,15 @@ def build_system_message(initial_prompt):
 def run_agent(args):
     """Run the LLM baseline agent."""
     # Check LM Studio
-    if not check_lm_studio(args.base_url):
+    resolved_base_url = resolve_lm_studio_base_url(args.base_url)
+    if resolved_base_url is None:
         print(f"ERROR: LM Studio not responding at {args.base_url}")
         print("Start LM Studio and load a model, then retry.")
         sys.exit(1)
+    if resolved_base_url != args.base_url:
+        print(f"LM Studio detected at {resolved_base_url} (requested {args.base_url})")
+    args.base_url = resolved_base_url
+    api_model = ensure_lm_studio_model(args.base_url, args.model, args.context_limit)
 
     client = OpenAI(base_url=args.base_url, api_key="lm-studio")
 
@@ -556,6 +686,12 @@ def run_agent(args):
 
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
     env.setup()
+    sync_tool_mode = getattr(args, "sync_tool_mode", "blocking")
+    active_tools = build_tools(
+        env._agent_count,
+        synchronous=args.synchronous,
+        sync_tool_mode=sync_tool_mode,
+    )
 
     # Set up step logger
     step_log_path = args.step_log
@@ -630,9 +766,9 @@ def run_agent(args):
             try:
                 api_messages = ctx.get_messages()
                 response = client.chat.completions.create(
-                    model=args.model,
+                    model=api_model,
                     messages=api_messages,
-                    tools=TOOLS,
+                    tools=active_tools,
                     tool_choice="auto",
                 )
             except Exception as e:
@@ -782,15 +918,18 @@ def run_agent(args):
                 )
 
                 # Update rolling summary with action outcome
-                tick_before = last_tick
-                tick = last_tick
-                # Try to extract tick from observation text
-                for line in text.split("\n"):
-                    match = re.match(r"== Tick (\d+)\b", line.strip())
-                    if match:
-                        tick = int(match.group(1))
-                        last_tick = tick
-                        break
+                metadata = result.metadata or {}
+                tick_before = metadata.get("tick_before", last_tick)
+                tick = metadata.get("tick_after", last_tick)
+                if tick == last_tick:
+                    # Fall back to parsing the observation text when metadata is absent.
+                    for line in text.split("\n"):
+                        match = re.match(r"== Tick (\d+)\b", line.strip())
+                        if match:
+                            tick = int(match.group(1))
+                            break
+                last_tick = tick
+                action_result = metadata.get("action_result") or ("finished" if finished else "ok")
                 ctx.summary.update(step, tick, name, agent_id, summary_line)
 
                 # Truncate observation text using context-aware budget.
@@ -820,10 +959,14 @@ def run_agent(args):
                     reward=reward, model=args.model, config=args.config,
                     seed=args.seed, prompt_variant=args.prompt_variant,
                     synchronous=args.synchronous, condition_id=args.condition_id,
-                    action_result="finished" if finished else "ok",
+                    action_result=action_result,
                     terminal=finished,
                     buffer_snapshot=current_buffer_snapshot(),
                     final_corruption_state=current_corruption_state(),
+                    extra={
+                        "tool_metadata": metadata,
+                        "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
+                    },
                 )
                 step += 1
 
@@ -919,8 +1062,8 @@ def main():
         help="Run through the manual-step synchronous bridge mode",
     )
     parser.add_argument(
-        "--base-url", default="http://localhost:1234/v1",
-        help="LM Studio API URL (default: http://localhost:1234/v1)",
+        "--base-url", default=DEFAULT_BASE_URL,
+        help="LM Studio API URL (default: THAW_LM_STUDIO_BASE_URL or http://localhost:1234/v1; auto-detects 1235 fallback)",
     )
     parser.add_argument(
         "--wall-timeout", type=int, default=600,

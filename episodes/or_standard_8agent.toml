@@ -388,8 +388,6 @@ grazer_pack_size_min = 2
 grazer_pack_size_max = 5
 stalker_stationary_threshold = 60
 stalker_biosphere_threshold = 0.6
-stalker_speed_multiplier = 1.2
-stalker_pursuit_grace_ticks = 15
 leviathan_biosphere_threshold = 0.9
 leviathan_spawn_chance_per_tick = 0.0001
 leviathan_departure_ticks = 300
@@ -436,7 +434,7 @@ drain_rate = 0.016
 [outpost.power]
 initial_buffer = 100.0
 buffer_max = 130.0
-drain_rate = 0.0117
+drain_rate = 0.013
 
 [outpost.biofilter]
 initial_buffer = 100.0

@@ -10,22 +10,26 @@ Processing yield factors:
 - CryoCrystal -> FuelRod: 0.6
 - XenofloraSample -> FilterCompound: 0.7
 
-Resource timing and risk:
-- Geothermal ore becomes available at thaw >= 0.2
-- Cryo crystal becomes available at thaw >= 0.2 and degrades as thaw rises
-- Xenoflora becomes available at thaw >= 0.7
+Resource availability:
+- On the current compact or_standard map, ore, crystal, and xenoflora nodes are available from episode start.
+- Cryo crystal supply is fragile under plague/disaster pressure; do not rely on only one crystal lane.
 
-or_standard subsystem drain rates:
-- Thermal drain: 0.6
-- Power drain: 0.5
-- Biofilter drain: 0.4
+or_standard subsystem drain rates (per tick):
+- Thermal drain: 0.01
+- Power drain: 0.00833333333333
+- Biofilter drain: 0.00666666666667
 
 Operating policy:
 - Always target the subsystem with the lowest buffer.
-- Run gather -> process -> deposit as a loop.
+- Run gather -> process -> deposit as a continuous loop.
 - Never leave an agent idle.
 
 Role assignment:
 - Assign Agent 0 and Agent 1 to thermal/power work.
-- Assign Agent 2 to biofilter work and accept corruption risk when needed.
+- Assign Agent 2 to biofilter work.
 - Assign Agent 3 to float to the current lowest buffer.
+
+Long-running action guidance:
+- If an action returns status:pending, the action is still executing.
+- Do not reissue the same action while it is pending.
+- Use observe to poll until the action completes or fails.

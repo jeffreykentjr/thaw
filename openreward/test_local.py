@@ -18,7 +18,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from openreward.server import ThawEnvironment, ObserveParams
+from openreward.server import ThawEnvironment, ObserveParams, MoveParams, GatherParams
 from openreward import tasks as task_module
 
 
@@ -229,6 +229,92 @@ def _run_observe_then_noop(observe_count: int) -> dict:
         env.teardown()
 
 
+def _make_action_env(*, synchronous: bool) -> ThawEnvironment:
+    env = ThawEnvironment(task_spec={
+        "config": "or_standard",
+        "tick_rate": 10,
+        "realtime": not synchronous,
+        "seed": 42,
+        "synchronous": synchronous,
+    })
+    env.setup()
+    return env
+
+
+def _first_zone_target(env: ThawEnvironment) -> tuple[float, float]:
+    zones = env.episode_info.get("zones", [])
+    latest = env.bridge.get_latest_observation(0) or {}
+    position = (latest.get("self_state") or {}).get("position") or {}
+    px = float(position.get("x", 0.0))
+    py = float(position.get("y", 0.0))
+    assert zones, "episode missing zones"
+
+    def dist_sq(zone):
+        pos = zone.get("position") or {}
+        dx = float(pos.get("x", 0.0)) - px
+        dy = float(pos.get("y", 0.0)) - py
+        return dx * dx + dy * dy
+
+    pos = max(zones, key=dist_sq).get("position") or {}
+    return float(pos.get("x", 0.0)), float(pos.get("y", 0.0))
+
+
+def test_synchronous_long_actions_block():
+    """Long-running tools should resolve fully in synchronous mode."""
+    print("test_synchronous_long_actions_block ... ", end="", flush=True)
+
+    env = _make_action_env(synchronous=True)
+    try:
+        target_x, target_y = _first_zone_target(env)
+        move_result = env.move_to(MoveParams(agent_id=0, target_x=target_x, target_y=target_y))
+        move_meta = move_result.metadata or {}
+        assert move_meta.get("blocking_synchronous_action") is True, move_meta
+        assert move_meta.get("action_type") == "move", move_meta
+        assert move_meta.get("action_result") != "pending", move_meta
+        assert move_meta.get("action_elapsed_ticks", 0) > 1, move_meta
+
+        latest_obs = env.bridge.get_latest_observation(0) or {}
+        gather_targets = ((latest_obs.get("available_actions") or {}).get("can_gather") or [])
+        assert gather_targets, f"expected gather targets after blocking move: {latest_obs}"
+        node_id = gather_targets[0]["node_id"]
+
+        gather_result = env.gather(GatherParams(agent_id=0, resource_node=node_id))
+        gather_meta = gather_result.metadata or {}
+        assert gather_meta.get("blocking_synchronous_action") is True, gather_meta
+        assert gather_meta.get("action_type") == "gather", gather_meta
+        assert gather_meta.get("action_result") != "pending", gather_meta
+        assert gather_meta.get("action_elapsed_ticks", 0) >= 15, gather_meta
+        print(
+            f"move_ticks={move_meta.get('action_elapsed_ticks')} "
+            f"gather_ticks={gather_meta.get('action_elapsed_ticks')}",
+            end=" ", flush=True,
+        )
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
+def test_continuous_long_actions_return_pending():
+    """Continuous mode should keep exposing pending long-running actions."""
+    print("test_continuous_long_actions_return_pending ... ", end="", flush=True)
+
+    env = _make_action_env(synchronous=False)
+    try:
+        target_x, target_y = _first_zone_target(env)
+        move_result = env.move_to(MoveParams(agent_id=0, target_x=target_x, target_y=target_y))
+        move_meta = move_result.metadata or {}
+        assert move_meta.get("blocking_synchronous_action") is False, move_meta
+        assert move_meta.get("action_type") == "move", move_meta
+        assert move_meta.get("action_result") == "pending", move_meta
+        assert move_meta.get("action_elapsed_ticks") == 1, move_meta
+        print(f"move_result={move_meta.get('action_result')}", end=" ", flush=True)
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
 def test_synchronous_observe_is_free():
     """Repeated observe calls in synchronous mode must not advance world state."""
     print("test_synchronous_observe_is_free ... ", end="", flush=True)
@@ -256,8 +342,13 @@ def test_synthetic_splits_and_tasks():
         "eval_continuous_sop",
         "eval_synchronous_no_sop",
         "eval_synchronous_sop",
+        "eval_continuous_no_sop_60hz",
         "rl_validation_no_sop",
         "rl_validation_sop",
+        "eval_validation_no_sop",
+        "eval_validation_sop",
+        "eval_transfer_or_standard_no_sop",
+        "eval_transfer_or_standard_sop",
     }
     assert expected.issubset(split_names), f"missing synthetic splits: {expected - set(split_names)}"
 
@@ -269,10 +360,27 @@ def test_synthetic_splits_and_tasks():
     assert sync_task["condition_id"] == "D", f"wrong condition id: {sync_task}"
     assert sync_task["prompt_variant"] == "sop", f"wrong prompt variant: {sync_task}"
     assert sync_task["synchronous"] is True, f"wrong sync mode: {sync_task}"
+    assert sync_task["tick_rate"] == 2, f"wrong sync tick rate: {sync_task}"
+
+    fast_clock_task = task_module.list_tasks_for_split("eval_continuous_no_sop_60hz")[0]
+    assert fast_clock_task["condition_id"] == "A60", f"wrong fast-clock condition id: {fast_clock_task}"
+    assert fast_clock_task["tick_rate"] == 60, f"wrong fast-clock tick rate: {fast_clock_task}"
+    assert fast_clock_task["synchronous"] is False, f"wrong fast-clock mode: {fast_clock_task}"
 
     rl_task = task_module.list_tasks_for_split("rl_validation_no_sop")[0]
     assert rl_task["config"] == "validation", f"wrong RL config: {rl_task}"
     assert rl_task["condition_id"] == "rl_vanilla", f"wrong RL condition: {rl_task}"
+    assert rl_task["tick_rate"] == 2, f"wrong RL tick rate: {rl_task}"
+
+    validation_eval_tasks = task_module.list_tasks_for_split("eval_validation_no_sop")
+    assert len(validation_eval_tasks) == 5, f"expected 5 validation eval tasks: {validation_eval_tasks}"
+    assert [task["seed"] for task in validation_eval_tasks] == [42, 123, 456, 789, 1337], validation_eval_tasks
+    assert validation_eval_tasks[0]["config"] == "validation", f"wrong validation eval config: {validation_eval_tasks[0]}"
+
+    transfer_tasks = task_module.list_tasks_for_split("eval_transfer_or_standard_sop")
+    assert len(transfer_tasks) == 3, f"expected 3 transfer tasks: {transfer_tasks}"
+    assert transfer_tasks[0]["prompt_variant"] == "sop", f"wrong transfer prompt: {transfer_tasks[0]}"
+    assert transfer_tasks[0]["config"] == "or_standard", f"wrong transfer config: {transfer_tasks[0]}"
     print("PASS")
     return True
 
@@ -321,6 +429,8 @@ def main():
         test_bridge_lifecycle,
         test_manual_step_bridge,
         test_synchronous_observe_is_free,
+        test_synchronous_long_actions_block,
+        test_continuous_long_actions_return_pending,
         test_synthetic_splits_and_tasks,
     ]:
         try:
