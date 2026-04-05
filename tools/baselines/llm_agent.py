@@ -2,6 +2,7 @@
 """Vanilla LLM baseline agent for Thaw. Uses local LM Studio (Qwen 3.5) for decisions."""
 
 import argparse
+import asyncio
 import copy
 import json
 import os
@@ -377,6 +378,8 @@ def dispatch_tool_call(env, name, args):
     if fn is None:
         return None, f"Unknown tool: {name}"
     result = fn(env, args)
+    if hasattr(result, "__await__"):
+        result = asyncio.run(result)
     text = result.blocks[0].text if result.blocks else "(no output)"
     return result, text
 

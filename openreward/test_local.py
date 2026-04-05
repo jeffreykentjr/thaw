@@ -221,7 +221,7 @@ def _run_observe_then_noop(observe_count: int) -> dict:
             result = env.observe(ObserveParams(agent_id=0))
             assert not result.finished, "observe unexpectedly finished episode"
         before = _snapshot_env_state(env)
-        result = env._execute_action(0, "Noop")
+        result = env._execute_action_sync(0, "Noop")
         assert not result.finished, "noop unexpectedly finished episode"
         after = _snapshot_env_state(env)
         return {"before": before, "after": after}
@@ -266,7 +266,7 @@ def test_synchronous_long_actions_block():
     env = _make_action_env(synchronous=True)
     try:
         target_x, target_y = _first_zone_target(env)
-        move_result = env.move_to(MoveParams(agent_id=0, target_x=target_x, target_y=target_y))
+        move_result = env._execute_action_sync(0, {"Move": {"target": {"x": target_x, "y": target_y}}})
         move_meta = move_result.metadata or {}
         assert move_meta.get("blocking_synchronous_action") is True, move_meta
         assert move_meta.get("action_type") == "move", move_meta
@@ -278,7 +278,7 @@ def test_synchronous_long_actions_block():
         assert gather_targets, f"expected gather targets after blocking move: {latest_obs}"
         node_id = gather_targets[0]["node_id"]
 
-        gather_result = env.gather(GatherParams(agent_id=0, resource_node=node_id))
+        gather_result = env._execute_action_sync(0, {"Gather": {"resource_node": node_id}})
         gather_meta = gather_result.metadata or {}
         assert gather_meta.get("blocking_synchronous_action") is True, gather_meta
         assert gather_meta.get("action_type") == "gather", gather_meta
@@ -302,7 +302,7 @@ def test_continuous_long_actions_return_pending():
     env = _make_action_env(synchronous=False)
     try:
         target_x, target_y = _first_zone_target(env)
-        move_result = env.move_to(MoveParams(agent_id=0, target_x=target_x, target_y=target_y))
+        move_result = env._execute_action_sync(0, {"Move": {"target": {"x": target_x, "y": target_y}}})
         move_meta = move_result.metadata or {}
         assert move_meta.get("blocking_synchronous_action") is False, move_meta
         assert move_meta.get("action_type") == "move", move_meta
