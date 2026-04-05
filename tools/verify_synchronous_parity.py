@@ -14,26 +14,30 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 def run_heuristic(
     config,
+    tick_rate,
     seed,
     synchronous,
     action_log,
     max_steps,
     timeout,
+    realtime=False,
     normalized_policy=False,
     normalized_start_tick=60,
     normalized_step_ticks=6,
+    comms=True,
 ):
     cmd = [
         sys.executable,
         str(PROJECT_ROOT / "tools" / "baselines" / "heuristic_agent.py"),
         "--config", config,
-        "--tick-rate", "60",
+        "--tick-rate", str(tick_rate),
         "--seed", str(seed),
         "--max-steps", str(max_steps),
         "--action-log", str(action_log),
     ]
-    if synchronous:
+    if not realtime:
         cmd.append("--no-realtime")
+    if synchronous:
         cmd.append("--synchronous")
     if normalized_policy:
         cmd.extend([
@@ -41,6 +45,8 @@ def run_heuristic(
             "--normalized-start-tick", str(normalized_start_tick),
             "--normalized-step-ticks", str(normalized_step_ticks),
         ])
+    if not comms:
+        cmd.append("--no-comms")
     try:
         proc = subprocess.run(
             cmd,
@@ -99,22 +105,26 @@ def main():
         sync_log = Path(tmp) / "sync.jsonl"
         native_result, native_actions = run_heuristic(
             args.config,
+            60,
             args.seed,
             False,
             native_log,
             args.max_steps,
             args.timeout,
+            realtime=True,
             normalized_policy=True,
             normalized_start_tick=args.normalized_start_tick,
             normalized_step_ticks=args.normalized_step_ticks,
         )
         sync_result, sync_actions = run_heuristic(
             args.config,
+            60,
             args.seed,
             True,
             sync_log,
             args.max_steps,
             args.timeout,
+            realtime=False,
             normalized_policy=True,
             normalized_start_tick=args.normalized_start_tick,
             normalized_step_ticks=args.normalized_step_ticks,

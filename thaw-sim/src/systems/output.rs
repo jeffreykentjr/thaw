@@ -5,7 +5,6 @@ use crate::ecs::components::*;
 use crate::ecs::resources::*;
 use crate::net::protocol::*;
 use crate::net::{self, ZmqSockets};
-use crate::systems::communication::effective_comm_range;
 use crate::systems::simulation::distance;
 
 /// Publish per-agent observations to the ZMQ PUB socket.
@@ -85,7 +84,7 @@ pub fn export_observations(
         (With<FaunaId>, Without<AgentId>),
     >,
     structure_query: Query<
-        (&StructureId, &Position, &CurrentZone, &Structure),
+        (&StructureId, &Position, &Structure),
         (With<StructureId>, Without<AgentId>, Without<FaunaId>),
     >,
     disaster_events: Res<DisasterEvents>,
@@ -126,9 +125,9 @@ pub fn export_observations(
         .collect();
 
     // Collect all structure data for visibility and available actions
-    let all_structures: Vec<(u32, Position2D, u32, String, f32, f32, bool)> = structure_query
+    let all_structures: Vec<(u32, Position2D, String, f32, f32, bool)> = structure_query
         .iter()
-        .map(|(sid, pos, zone, s)| {
+        .map(|(sid, pos, s)| {
             let type_str = match s.structure_type {
                 StructureType::FieldStation => "FieldStation",
                 StructureType::CommRelay => "CommRelay",
@@ -141,7 +140,6 @@ pub fn export_observations(
             (
                 sid.0,
                 pos.0,
-                zone.0.0,
                 type_str.to_string(),
                 health_frac,
                 s.max_health,
@@ -202,26 +200,19 @@ pub fn export_observations(
         .collect();
 
     // Collect outpost info for can_process / can_deposit checks
-    let outpost_info: Option<(Position2D, u32, u32, bool, bool, bool)> =
+    let outpost_info: Option<(Position2D, u32, u32, bool, bool)> =
         outpost
             .iter()
             .next()
-            .map(|(_, pos, _th, pw, _bf, ps, _int, _cont, depot)| {
+            .map(|(_, pos, _th, _pw, _bf, ps, _int, _cont, depot)| {
                 (
                     pos.0,
                     ps.slots,
                     ps.occupied,
                     ps.operational,
                     depot.is_some(),
-                    pw.health <= 0.0,
                 )
             });
-
-    let comm_relay_zones: std::collections::HashSet<u32> = all_structures
-        .iter()
-        .filter(|(_, _, _, stype, _, _, operational)| *stype == "CommRelay" && *operational)
-        .map(|(_, _, zone_id, _, _, _, _)| *zone_id)
-        .collect();
 
     let base_status = build_base_status(&outpost, &config.0, clock.tick);
 
@@ -463,14 +454,8 @@ pub fn export_observations(
         // can_process: find processing stations in range with open slots, list inventory slots with raw resources
         let interact_range = params.0.interact_range;
         let can_process: Vec<ProcessTarget> = if !exhausted.0 {
-            if let Some((
-                outpost_pos,
-                total_slots,
-                occupied,
-                operational,
-                _has_depot,
-                _power_failed,
-            )) = outpost_info
+            if let Some((outpost_pos, total_slots, occupied, operational, _has_depot)) =
+                outpost_info
             {
                 if operational
                     && occupied < total_slots
@@ -505,11 +490,12 @@ pub fn export_observations(
 
         // can_deposit: find outpost/depot in range, list which inventory slots hold items the target accepts
         let can_deposit: Vec<DepositTarget> =
-            if let Some((outpost_pos, _total, _occ, _op, has_depot, power_failed)) = outpost_info {
+            if let Some((outpost_pos, _total, _occ, _op, has_depot)) = outpost_info {
                 if distance(&pos.0, &outpost_pos) <= interact_range {
                     let mut targets = vec![];
 
-                    let depositable_processed: Vec<u32> = inventory
+                    // Outpost subsystem buffers accept processed goods
+                    let depositable_subsystem: Vec<u32> = inventory
                         .slots
                         .iter()
                         .enumerate()
@@ -518,37 +504,22 @@ pub fn export_observations(
                         })
                         .map(|(i, _)| i as u32)
                         .collect();
-
-                    // Outpost subsystem buffers accept processed goods except FuelRod after collapse
-                    let depositable_subsystem: Vec<u32> = inventory
-                        .slots
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, s)| {
-                            s.as_ref().is_some_and(|item| {
-                                item.item_type.is_processed()
-                                    && !(power_failed && item.item_type == ItemType::FuelRod)
-                            })
-                        })
-                        .map(|(i, _)| i as u32)
-                        .collect();
                     if !depositable_subsystem.is_empty() {
-                        let mut accepts =
-                            vec!["HeatCell".to_string(), "FilterCompound".to_string()];
-                        if !power_failed {
-                            accepts.insert(1, "FuelRod".to_string());
-                        }
                         targets.push(DepositTarget {
                             target_id: 0, // outpost
                             target_type: "outpost".to_string(),
                             position: outpost_pos,
-                            accepts,
+                            accepts: vec![
+                                "HeatCell".to_string(),
+                                "FuelRod".to_string(),
+                                "FilterCompound".to_string(),
+                            ],
                             depositable_inventory_slots: depositable_subsystem.clone(),
                         });
                     }
 
                     // Extraction depot accepts processed goods for stockpiling
-                    if has_depot && !depositable_processed.is_empty() {
+                    if has_depot && !depositable_subsystem.is_empty() {
                         targets.push(DepositTarget {
                             target_id: 1, // depot
                             target_type: "extraction_depot".to_string(),
@@ -558,7 +529,7 @@ pub fn export_observations(
                                 "FuelRod".to_string(),
                                 "FilterCompound".to_string(),
                             ],
-                            depositable_inventory_slots: depositable_processed,
+                            depositable_inventory_slots: depositable_subsystem,
                         });
                     }
 
@@ -654,13 +625,9 @@ pub fn export_observations(
 
         // Compute can_send_message: bandwidth remaining and agents in comm range
         let agent_zone_interference = zone_interference.get(&zone.0.0).copied().unwrap_or(0.0);
-        let effective_comm_range = effective_comm_range(
-            &config.0,
-            &params.0,
-            &power_status,
-            agent_zone_interference,
-            comm_relay_zones.contains(&zone.0.0),
-        );
+        let effective_comm_range = params.0.comm_base_range
+            * (1.0 - agent_zone_interference)
+            * power_status.comm_range_factor;
         let agents_in_comm_range: Vec<u32> = all_agents
             .iter()
             .filter(|(id, other_pos, _, _)| {
@@ -676,9 +643,9 @@ pub fn export_observations(
         // Visible structures: within perception range
         let visible_structures: Vec<VisibleStructure> = all_structures
             .iter()
-            .filter(|(_, spos, _, _, _, _, _)| distance(&pos.0, spos) <= effective_perception)
+            .filter(|(_, spos, _, _, _, _)| distance(&pos.0, spos) <= effective_perception)
             .map(
-                |(sid, spos, _, stype, health_frac, _, operational)| VisibleStructure {
+                |(sid, spos, stype, health_frac, _, operational)| VisibleStructure {
                     structure_id: *sid,
                     position: *spos,
                     structure_type: stype.clone(),
@@ -729,10 +696,10 @@ pub fn export_observations(
             if has_repair_material {
                 all_structures
                     .iter()
-                    .filter(|(_, spos, _, _, health_frac, _, _)| {
+                    .filter(|(_, spos, _, health_frac, _, _)| {
                         distance(&pos.0, spos) <= interact_range && *health_frac < 1.0
                     })
-                    .map(|(sid, spos, _, stype, health_frac, _, _)| RepairTarget {
+                    .map(|(sid, spos, stype, health_frac, _, _)| RepairTarget {
                         structure_id: *sid,
                         structure_type: stype.clone(),
                         position: *spos,
@@ -757,7 +724,7 @@ pub fn export_observations(
                 .map(|(i, _)| i as u32)
                 .collect();
             if !processable_slots.is_empty() {
-                for (sid, spos, _zone_id, stype, _health_frac, _, operational) in &all_structures {
+                for (sid, spos, stype, _health_frac, _, operational) in &all_structures {
                     if *stype == "FieldStation"
                         && *operational
                         && distance(&pos.0, spos) <= interact_range

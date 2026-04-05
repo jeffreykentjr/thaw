@@ -139,17 +139,16 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
                 station=pt["station_id"],
             )
 
-    # 4. If carrying processed goods, return to outpost to deposit
+    # 4. If carrying processed goods, keep returning until deposit is actually available.
     if has_goods and aa.get("can_move"):
         ox, oy = outpost_pos
-        if dist(ax, ay, ox, oy) > 15:
+        if not aa.get("can_deposit") and dist(ax, ay, ox, oy) > 2:
             return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
 
-    # 4b. If carrying raw resources and near outpost, stay to process
-    # (processing station is at the outpost)
+    # 4b. If carrying raw resources, keep returning until the outpost processor is in range.
     if has_raws and aa.get("can_move"):
         ox, oy = outpost_pos
-        if dist(ax, ay, ox, oy) > 15:
+        if not aa.get("can_process") and dist(ax, ay, ox, oy) > 2:
             return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
 
     # 5. Gather if possible

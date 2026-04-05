@@ -10,7 +10,7 @@ Thaw is a continuous-time cooperative multi-agent benchmark. You control a team 
 
 Station Nansen, planet Arrhenius b. A geothermal thaw front is spreading across the frozen surface, unlocking resources but also waking a hostile biosphere. The outpost's three subsystems (thermal, power, biofilter) drain every tick. If any subsystem fails, cascading damage erodes outpost integrity toward zero. Your team gathers raw resources, processes them into maintenance goods, and deposits them to keep the station alive. Meanwhile, the advancing thaw brings fauna threats, corruption exposure, and route-disrupting floods.
 
-Thaw levels govern what is available and what is dangerous. On the standard map: geothermal ore unlocks at thaw 0.2, cryo crystals degrade above 0.5, xenoflora appears at 0.7. On the compact OR map (`or_standard`): thresholds are lower (0.1 for ore/crystals, 0.3 for xenoflora) so resources appear sooner.
+Thaw levels govern what is available and what is dangerous. On the standard map: geothermal ore unlocks at thaw 0.2, cryo crystals degrade above 0.5, xenoflora appears at 0.7. On the current compact OR map (`or_standard`), resource nodes are available from episode start and the pressure comes from logistics throughput, drain, and scheduled disasters rather than delayed resource unlocks.
 
 ## What does this benchmark measure that others don't?
 
@@ -70,7 +70,7 @@ async def main():
         # == Tick 89 | Sim Time 1.5s ==
         #
         # AGENT 0 (you commanded this agent):
-        #   Position (0.0, 0.0) | Zone 0 (frozen, thaw=0.00) | Energy 300/300
+        #   Position (0.0, 0.0) | Zone 0 (frozen, thaw=0.00) | Energy 800/800
         #   Inventory: [0] empty | [1] empty | [2] empty | [3] empty
         #   Available:
         #     move: can_move=True
@@ -78,7 +78,7 @@ async def main():
         #   Nearby: (none)
         #
         # TEAM STATUS:
-        #   Agent 1: (0.0, 0.0) Zone 0 | Energy 300/300 | noop | clean
+        #   Agent 1: (0.0, 0.0) Zone 0 | Energy 800/800 | noop | clean
         #   ...
         #
         # BASE: Integrity 100% | Thermal 79/100 (ok) | Power 79/100 (ok) | Biofilter 79/100 (ok)
@@ -119,13 +119,13 @@ Commanding agent 0 to gather while agents 1-3 sit idle for the duration of your 
 | Tool | Params | Duration | Description |
 |------|--------|----------|-------------|
 | `observe` | `agent_id` | instant | Read latest observation. Free, no sim interaction. |
-| `move_to` | `agent_id, target_x, target_y` | continuous | Move toward position. Costs energy. Terrain affects speed. |
-| `gather` | `agent_id, resource_node` | 15 ticks | Harvest raw resources from a node. |
-| `process` | `agent_id, input_slot, station, building_material` | 30 ticks | Convert raw resources to goods at a station. |
+| `move_to` | `agent_id, target_x, target_y` | continuous / blocking in sync | Continuous mode may return `pending` while travel is in progress. Synchronous mode blocks until the move resolves. Costs energy. Terrain affects speed. |
+| `gather` | `agent_id, resource_node` | 15 ticks / blocking in sync | Continuous mode may return `pending` while gathering is in progress. Synchronous mode blocks until the gather resolves. |
+| `process` | `agent_id, input_slot, station, building_material` | 30 ticks / blocking in sync | Continuous mode may return `pending` while processing is in progress. Synchronous mode blocks until the action resolves. |
 | `deposit` | `agent_id, target, slot` | instant | Deposit goods into outpost (refills subsystem) or extraction depot. |
-| `build` | `agent_id, structure_type, position_x, position_y` | 30-60 ticks | Build FieldStation (remote processing) or CommRelay (extended comms). |
-| `repair` | `agent_id, target` | 20 ticks | Repair a damaged structure. Consumes BuildingMaterial. |
-| `repel` | `agent_id, zone` | 30 ticks | Contribute to repelling a leviathan. Needs 3 agents within 120 ticks. |
+| `build` | `agent_id, structure_type, position_x, position_y` | 30-60 ticks / blocking in sync | Continuous mode may return `pending` while building is in progress. Synchronous mode blocks until the build resolves. |
+| `repair` | `agent_id, target` | 20 ticks / blocking in sync | Continuous mode may return `pending` while repair is in progress. Synchronous mode blocks until the repair resolves. |
+| `repel` | `agent_id, zone` | 30 ticks / blocking in sync | Continuous mode may return `pending` while repelling is in progress. Synchronous mode blocks until the action resolves. Needs 3 agents within 120 ticks. |
 | `send_message` | `agent_id, message_type, target, payload` | instant | Send a typed message. Costs bandwidth. |
 | `get_rules` | (none) | instant | Retrieve full game rules reference. Cached. |
 
@@ -137,21 +137,21 @@ Each task corresponds to an episode configuration. The LLM controls all agents i
 
 | Config | Mode | Agents | What it tests |
 |--------|------|--------|---------------|
-| **`or_standard`** | endurance | 4 | **Recommended starting config for OR agents.** Compact benchmark tuned to require sustained thermal, power, and biofilter work at the 2Hz tool-calling cadence. All baselines were measured on this config. |
-| `baseline` | endurance | 4 | No disasters, no corruption. Controlled large-map logistics baseline with real sustainment pressure. |
-| `standard` | endurance | 4 | Large-map endurance with scheduled disasters, corruption, and forced sustainment. |
-| `validation` | endurance | 2 | Compact held-out endurance sanity check with forced sustainment. Note: 2 agents, not 4. |
+| **`or_standard`** | endurance | 4 | **Recommended starting config for OR agents.** Compact map (zones 30-45 units from outpost), 800 energy budget, retuned resource supply, and scheduled disasters (predator surge at tick 8000, plague at tick 1200). All baselines were measured on this config. |
+| `baseline` | endurance | 4 | No disasters, no corruption. Original large map (zones 200+ units from outpost, 100 energy). Designed for ZMQ agents that command every tick. Harder for OR agents due to travel distances. |
+| `standard` | endurance | 4 | Original map with moderate difficulty. Scheduled disasters, corruption present. Designed for ZMQ agents. |
+| `validation` | endurance | 2 | Basic endurance for generalization testing. Note: 2 agents, not 4. |
 
 ### Test split
 
 | Config | Mode | Agents | What it tests |
 |--------|------|--------|---------------|
-| `single_plague` | endurance | 4 | Adaptation to resource loss under active sustainment. A cryo-crystal plague forces a post-plague power pivot. |
-| `flood_cascade` | endurance | 4 | Spatial reasoning under route disruption. Progressive floods cut routes and force the supply chain to consolidate. |
-| `corruption_onset` | scenario | 4 | Trust inference under active sustainment. Agents start getting corrupted while still needing to keep the outpost supplied. |
+| `single_plague` | endurance | 4 | Adaptation to resource loss. Cryo crystals die mid-episode. Can the team pivot its supply chain to alternative resources? |
+| `flood_cascade` | endurance | 4 | Spatial reasoning under route disruption. Routes get severed progressively. Can the team find alternate paths and relocate operations? |
+| `corruption_onset` | scenario | 4 | Trust inference. Agents start getting corrupted mid-episode. Can the LLM detect behavioral divergence from its own commands? |
 | `late_game_crisis` | endurance | 4 | Compound late-game pressure. Scarce crystals, active biosphere, corruption risk on every xenoflora gathering run. |
 | `full_gauntlet` | endurance | 4 | Everything at once. Multiple disaster types, high corruption pressure, route disruption. The stress test. |
-| `trust_inference` | scenario | 4 | Behavioral divergence detection under sustained logistics pressure and guaranteed corruption events. |
+| `trust_inference` | scenario | 4 | Corruption detection isolated. Minimal other pressures, guaranteed corruption events. Designed to test behavioral divergence detection specifically. |
 
 ### Validation split
 
@@ -159,10 +159,10 @@ Note: validation configs use 2 agents, not 4. Read agent count from the episode 
 
 | Config | Mode | Agents | What it tests |
 |--------|------|--------|---------------|
-| `validation_corruption` | endurance | 2 | Held-out corruption scenario for generalization testing under active logistics pressure. |
-| `validation_drain` | endurance | 2 | Held-out feasible subsystem sustainment boundary. |
-| `validation_energy` | endurance | 2 | Held-out energy management scenario with forced thermal hauling. |
-| `validation_extraction` | extraction | 2 | Held-out feasible extraction-mode coupling check. |
+| `validation_corruption` | endurance | 2 | Held-out corruption scenario for generalization testing. |
+| `validation_drain` | endurance | 2 | Held-out subsystem drain scenario. |
+| `validation_energy` | endurance | 2 | Held-out energy management scenario. |
+| `validation_extraction` | extraction | 2 | Held-out extraction mode with deadline. |
 
 ## Reward Structure
 
@@ -231,7 +231,7 @@ The LLM baseline shows the latency tradeoff: at 2Hz with ~6s per tool call, each
 
 Note: 60Hz baselines run in fast-forward (agents decide every tick). OR deployment runs at 2Hz realtime. These numbers are not directly comparable. The 60Hz numbers show what is achievable with zero latency.
 
-The scenario and validation configs were retuned on April 3, 2026 to force positive-demand logistics. Any older notes that treated `corruption_onset` as a trivial survive-only case should be considered stale.
+On `corruption_onset`, the heuristic wins trivially by surviving the 3000-tick scenario without needing to detect corruption. This config's short duration means survival alone satisfies the win condition.
 
 ## RL Training (Tinker)
 

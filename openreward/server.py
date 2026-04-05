@@ -39,10 +39,14 @@ except ImportError:
         @abstractmethod
         def list_splits(cls): pass
 
-    def tool(fn):  # type: ignore[no-redef]
-        fn._env_tool = True
-        fn._env_tool_shared = True
-        return fn
+    def tool(fn=None, *, shared=True):  # type: ignore[no-redef]
+        def _decorate(inner_fn):
+            inner_fn._env_tool = True
+            inner_fn._env_tool_shared = shared
+            return inner_fn
+        if fn is None:
+            return _decorate
+        return _decorate(fn)
 
     class ToolOutput(BaseModel):  # type: ignore[no-redef]
         blocks: list = []
@@ -67,12 +71,39 @@ from . import tasks as task_module
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _RULEBOOK_PATH = _PROJECT_ROOT / "rulebook.txt"
+_SYNC_BLOCKING_ACTION_TYPES = {"move", "gather", "process", "build", "repair", "repel"}
 
 
 def _load_rulebook_text() -> str:
     if not _RULEBOOK_PATH.exists():
         return ""
     return _RULEBOOK_PATH.read_text().strip()
+
+
+def _normalize_action_name(name: str | None) -> str | None:
+    if not name:
+        return None
+    normalized = name.strip().lower()
+    return {
+        "move": "move",
+        "gather": "gather",
+        "process": "process",
+        "deposit": "deposit",
+        "build": "build",
+        "repair": "repair",
+        "repel": "repel",
+        "sendmessage": "send_message",
+        "send_message": "send_message",
+        "noop": "noop",
+    }.get(normalized, normalized)
+
+
+def _requested_action_name(action) -> str | None:
+    if isinstance(action, str):
+        return _normalize_action_name(action)
+    if isinstance(action, dict) and action:
+        return _normalize_action_name(next(iter(action)))
+    return None
 
 
 # -- Pydantic models for tool parameters --
@@ -398,53 +429,93 @@ class ThawEnvironment(Environment):
         self._validate_agent_id(agent_id)
 
         with self._action_lock:
-            # Record the current tick before sending
+            # Record the current tick before sending.
             prev_obs = self.bridge.get_latest_observation(agent_id)
-            prev_tick = prev_obs.get("tick", 0) if prev_obs else 0
+            tick_before = prev_obs.get("tick", 0) if prev_obs else 0
+            prev_tick = tick_before
+            requested_action = _requested_action_name(action)
+            block_until_complete = (
+                self._synchronous and requested_action in _SYNC_BLOCKING_ACTION_TYPES
+            )
+            advanced_ticks = 0
 
-            # Send the action
+            # Send the action.
             self.bridge.send_action(agent_id, action)
 
-            if self._synchronous:
-                resp = self.bridge.request_advance_ticks(1)
-                if resp.get("status") != "ok":
-                    raise RuntimeError(f"advance_ticks failed: {resp}")
+            curr_obs = prev_obs
+            while True:
+                if self._synchronous:
+                    resp = self.bridge.request_advance_ticks(1)
+                    if resp.get("status") != "ok":
+                        raise RuntimeError(f"advance_ticks failed: {resp}")
+                    advanced_ticks += 1
+                    if advanced_ticks > 5000:
+                        raise RuntimeError(
+                            f"synchronous action exceeded 5000 ticks without resolving: {requested_action}"
+                        )
 
-            # Poll for a newer observation (action outcome).
-            # Timeout scales with tick rate: at least 2s, or 3 ticks worth.
-            poll_timeout = max(2.0, 3.0 / max(self._tick_rate, 1))
-            deadline = time.monotonic() + poll_timeout
-            while time.monotonic() < deadline:
-                curr_obs = self.bridge.get_latest_observation(agent_id)
-                if curr_obs and curr_obs.get("tick", 0) > prev_tick:
-                    break
+                # Poll for a newer observation (action outcome).
+                # Timeout scales with tick rate: at least 2s, or 3 ticks worth.
+                poll_timeout = max(2.0, 3.0 / max(self._tick_rate, 1))
+                deadline = time.monotonic() + poll_timeout
+                while time.monotonic() < deadline:
+                    curr_obs = self.bridge.get_latest_observation(agent_id)
+                    if curr_obs and curr_obs.get("tick", 0) > prev_tick:
+                        prev_tick = curr_obs.get("tick", 0)
+                        break
+                    if self._check_finished():
+                        return self._make_terminal_output()
+                    time.sleep(0.01)  # 10ms poll interval, avoids CPU spin
+
                 if self._check_finished():
                     return self._make_terminal_output()
-                time.sleep(0.01)  # 10ms poll interval, avoids CPU spin
 
-            # Gather all observations
+                if not block_until_complete:
+                    break
+
+                last_action = (curr_obs or {}).get("last_action_outcome") or {}
+                result = last_action.get("result")
+                executed = _normalize_action_name(
+                    (last_action.get("action_executed") or {}).get("action_type")
+                )
+                if result != "pending" or executed != requested_action:
+                    break
+
+            # Gather all observations.
             all_obs = self.bridge.get_all_latest()
 
-            # Check for episode end after action
+            # Check for episode end after action.
             if self._check_finished():
                 return self._make_terminal_output()
 
-            # Format observation
+            # Format observation.
             agent_obs = all_obs.get(agent_id, {})
             obs_text = format_observation(
                 agent_id, agent_obs, all_obs,
                 self.episode_info, self.last_command_tick,
             )
 
-            # Compute reward
+            # Compute reward.
             reward = compute_step_reward(self.prev_all_obs, all_obs)
 
-            # Update state
+            # Update state.
             self.prev_all_obs = all_obs
             self.last_command_tick = agent_obs.get("tick", self.last_command_tick)
+            last_action = agent_obs.get("last_action_outcome") or {}
+            metadata = {
+                "tick_before": tick_before,
+                "tick_after": agent_obs.get("tick", tick_before),
+                "action_elapsed_ticks": max(0, agent_obs.get("tick", tick_before) - tick_before),
+                "action_result": last_action.get("result"),
+                "action_type": _normalize_action_name(
+                    (last_action.get("action_executed") or {}).get("action_type")
+                ),
+                "blocking_synchronous_action": block_until_complete,
+            }
 
         return ToolOutput(
             blocks=[TextBlock(text=obs_text)],
+            metadata=metadata,
             reward=reward,
             finished=False,
         )
@@ -477,21 +548,21 @@ class ThawEnvironment(Environment):
 
     @tool
     def move_to(self, params: MoveParams) -> ToolOutput:
-        """Command an agent to move toward a target position. Movement is continuous and costs energy. Terrain affects movement speed."""
+        """Command an agent to move toward a target position. In continuous mode this may return a pending in-progress state; in synchronous mode it blocks until the move resolves. Movement costs energy and terrain affects movement speed."""
         return self._execute_action(params.agent_id, {
             "Move": {"target": {"x": params.target_x, "y": params.target_y}}
         })
 
     @tool
     def gather(self, params: GatherParams) -> ToolOutput:
-        """Command an agent to gather from a resource node. Takes 15 ticks. The agent must be within gather range of the node."""
+        """Command an agent to gather from a resource node. Takes 15 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the gather resolves. The agent must be within gather range of the node."""
         return self._execute_action(params.agent_id, {
             "Gather": {"resource_node": params.resource_node}
         })
 
     @tool
     def process(self, params: ProcessParams) -> ToolOutput:
-        """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound. Set building_material=true to produce BuildingMaterial instead."""
+        """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound. Set building_material=true to produce BuildingMaterial instead."""
         return self._execute_action(params.agent_id, {
             "Process": {
                 "input_slot": params.input_slot,
@@ -509,7 +580,7 @@ class ThawEnvironment(Environment):
 
     @tool
     def build(self, params: BuildParams) -> ToolOutput:
-        """Command an agent to build a structure. FieldStation (60 ticks, 1 remote processing slot) or CommRelay (30 ticks, extends communication range). Requires BuildingMaterial in inventory."""
+        """Command an agent to build a structure. FieldStation (60 ticks, 1 remote processing slot) or CommRelay (30 ticks, extends communication range). In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires BuildingMaterial in inventory."""
         return self._execute_action(params.agent_id, {
             "Build": {
                 "structure_type": params.structure_type,
@@ -519,19 +590,19 @@ class ThawEnvironment(Environment):
 
     @tool
     def repair(self, params: RepairParams) -> ToolOutput:
-        """Command an agent to repair a damaged structure. Consumes BuildingMaterial from inventory."""
+        """Command an agent to repair a damaged structure. In continuous mode this may return pending; in synchronous mode it blocks until the repair resolves. Consumes BuildingMaterial from inventory."""
         return self._execute_action(params.agent_id, {
             "Repair": {"target": params.target}
         })
 
     @tool
     def repel(self, params: RepelParams) -> ToolOutput:
-        """Command an agent to contribute to repelling a leviathan in a zone. Requires 3 agents contributing within a time window to succeed."""
+        """Command an agent to contribute to repelling a leviathan in a zone. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires 3 agents contributing within a time window to succeed."""
         return self._execute_action(params.agent_id, {
             "Repel": {"zone": params.zone}
         })
 
-    @tool
+    @tool(shared=False)
     def send_message(self, params: SendMessageParams) -> ToolOutput:
         """Command an agent to send a message to teammates. Costs bandwidth. Message types: resource_sighting, threat_alert, position_report, role_declaration, coordination_request, coordination_ack, inventory_report, warning. Target: 'broadcast' or 'agent:N'."""
         try:
