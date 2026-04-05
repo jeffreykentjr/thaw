@@ -292,7 +292,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                     result = env.observe(ObserveParams(agent_id=agent_id))
                 else:
                     method = getattr(env, action_name)
-                    result = method(params)
+                    result = env.call_tool_sync(action_name, params)
 
                 reward = result.reward or 0.0
                 total_reward += reward

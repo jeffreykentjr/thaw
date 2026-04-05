@@ -5,9 +5,13 @@ translating HTTP tool calls into ZMQ actions and observations into
 LLM-readable text.
 """
 
+import asyncio
+import contextvars
+import inspect
 import json
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -72,6 +76,11 @@ from . import tasks as task_module
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _RULEBOOK_PATH = _PROJECT_ROOT / "rulebook.txt"
 _SYNC_BLOCKING_ACTION_TYPES = {"move", "gather", "process", "build", "repair", "repel"}
+_CURRENT_STREAM_TASK_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "thaw_current_stream_task_id",
+    default=None,
+)
+_STREAM_PROGRESS_CHANNELS: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Queue[str]]] = {}
 
 
 def _load_rulebook_text() -> str:
@@ -104,6 +113,129 @@ def _requested_action_name(action) -> str | None:
     if isinstance(action, dict) and action:
         return _normalize_action_name(next(iter(action)))
     return None
+
+
+def _emit_progress_event(payload: dict) -> None:
+    """Queue a best-effort progress event for the current streamed tool call."""
+    task_id = _CURRENT_STREAM_TASK_ID.get()
+    if not task_id:
+        return
+    channel = _STREAM_PROGRESS_CHANNELS.get(task_id)
+    if not channel:
+        return
+    loop, queue = channel
+    try:
+        loop.call_soon_threadsafe(
+            queue.put_nowait,
+            json.dumps(payload, separators=(",", ":")),
+        )
+    except RuntimeError:
+        return
+
+
+def _install_streaming_progress_support():
+    """Patch the OR SDK SSE loop so Thaw can emit progress during long sync actions."""
+    from openreward.environments import reconnect as reconnect_mod
+    from openreward.environments import server as server_mod
+
+    if getattr(reconnect_mod, "_thaw_progress_patch_installed", False):
+        return
+
+    original_tasks = reconnect_mod.tasks
+    original_task_info = reconnect_mod.TaskInfo
+    original_on_task_done = reconnect_mod._on_task_done
+    chunk_size = reconnect_mod.CHUNK_SIZE
+
+    def start_task(coro):
+        task_id = uuid.uuid4().hex
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[str] = asyncio.Queue()
+        _STREAM_PROGRESS_CHANNELS[task_id] = (loop, queue)
+
+        async def runner():
+            token = _CURRENT_STREAM_TASK_ID.set(task_id)
+            try:
+                return await coro
+            finally:
+                _CURRENT_STREAM_TASK_ID.reset(token)
+
+        task = asyncio.create_task(runner())
+        original_tasks[task_id] = original_task_info(task=task)
+
+        def _done_callback(done_task: asyncio.Task):
+            try:
+                original_on_task_done(task_id, done_task)
+            finally:
+                _STREAM_PROGRESS_CHANNELS.pop(task_id, None)
+
+        task.add_done_callback(_done_callback)
+        return task_id
+
+    async def sse_task_stream(task_factory, request, task_id=None):
+        if task_id is None:
+            task_id = start_task(task_factory())
+
+        ti = original_tasks.get(task_id)
+        if not ti:
+            yield {"event": "error", "data": "unknown task_id"}
+            return
+
+        yield {"event": "task_id", "data": task_id}
+        progress_queue = _STREAM_PROGRESS_CHANNELS.get(task_id, (None, None))[1]
+
+        while not ti.done.is_set():
+            if progress_queue is None:
+                try:
+                    await asyncio.wait_for(asyncio.shield(ti.done.wait()), timeout=10)
+                except asyncio.TimeoutError:
+                    if await request.is_disconnected():
+                        return
+                continue
+
+            progress_wait = asyncio.create_task(progress_queue.get())
+            done_wait = asyncio.create_task(ti.done.wait())
+            try:
+                done, pending = await asyncio.wait(
+                    {progress_wait, done_wait},
+                    timeout=10,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+            finally:
+                for pending_task in pending:
+                    pending_task.cancel()
+                for pending_task in pending:
+                    try:
+                        await pending_task
+                    except asyncio.CancelledError:
+                        pass
+
+            if not done:
+                if await request.is_disconnected():
+                    return
+                continue
+
+            if progress_wait in done:
+                yield {"event": "progress", "data": progress_wait.result()}
+
+        while progress_queue is not None and not progress_queue.empty():
+            yield {"event": "progress", "data": progress_queue.get_nowait()}
+
+        if ti.error is not None:
+            yield {"event": "error", "data": str(ti.error)}
+            return
+
+        assert ti.result is not None
+        for i in range(0, len(ti.result), chunk_size):
+            chunk = ti.result[i:i + chunk_size]
+            yield {
+                "event": "end" if i + chunk_size >= len(ti.result) else "chunk",
+                "data": chunk,
+            }
+
+    reconnect_mod.start_task = start_task
+    reconnect_mod.sse_task_stream = sse_task_stream
+    server_mod.sse_task_stream = sse_task_stream
+    reconnect_mod._thaw_progress_patch_installed = True
 
 
 # -- Pydantic models for tool parameters --
@@ -415,6 +547,19 @@ class ThawEnvironment(Environment):
             )
 
     def _execute_action(self, agent_id, action):
+        return self._execute_action_sync(agent_id, action)
+
+    async def _execute_action_async(self, agent_id, action):
+        return await asyncio.to_thread(self._execute_action_sync, agent_id, action)
+
+    def call_tool_sync(self, action_name, params):
+        method = getattr(self, action_name)
+        result = method(params)
+        if inspect.isawaitable(result):
+            return asyncio.run(result)
+        return result
+
+    def _execute_action_sync(self, agent_id, action):
         """Send an action and wait for the outcome observation.
 
         Polls the observation buffer until a newer tick appears for this agent,
@@ -429,7 +574,6 @@ class ThawEnvironment(Environment):
         self._validate_agent_id(agent_id)
 
         with self._action_lock:
-            # Record the current tick before sending.
             prev_obs = self.bridge.get_latest_observation(agent_id)
             tick_before = prev_obs.get("tick", 0) if prev_obs else 0
             prev_tick = tick_before
@@ -438,8 +582,8 @@ class ThawEnvironment(Environment):
                 self._synchronous and requested_action in _SYNC_BLOCKING_ACTION_TYPES
             )
             advanced_ticks = 0
+            progress_last_emitted = 0.0
 
-            # Send the action.
             self.bridge.send_action(agent_id, action)
 
             curr_obs = prev_obs
@@ -453,9 +597,18 @@ class ThawEnvironment(Environment):
                         raise RuntimeError(
                             f"synchronous action exceeded 5000 ticks without resolving: {requested_action}"
                         )
+                    now = time.monotonic()
+                    if block_until_complete and (advanced_ticks == 1 or now - progress_last_emitted >= 1.0):
+                        _emit_progress_event({
+                            "kind": "action_progress",
+                            "action": requested_action,
+                            "agent_id": agent_id,
+                            "advanced_ticks": advanced_ticks,
+                            "tick_before": tick_before,
+                            "latest_tick": prev_tick,
+                        })
+                        progress_last_emitted = now
 
-                # Poll for a newer observation (action outcome).
-                # Timeout scales with tick rate: at least 2s, or 3 ticks worth.
                 poll_timeout = max(2.0, 3.0 / max(self._tick_rate, 1))
                 deadline = time.monotonic() + poll_timeout
                 while time.monotonic() < deadline:
@@ -465,7 +618,7 @@ class ThawEnvironment(Environment):
                         break
                     if self._check_finished():
                         return self._make_terminal_output()
-                    time.sleep(0.01)  # 10ms poll interval, avoids CPU spin
+                    time.sleep(0.01)
 
                 if self._check_finished():
                     return self._make_terminal_output()
@@ -481,24 +634,19 @@ class ThawEnvironment(Environment):
                 if result != "pending" or executed != requested_action:
                     break
 
-            # Gather all observations.
             all_obs = self.bridge.get_all_latest()
 
-            # Check for episode end after action.
             if self._check_finished():
                 return self._make_terminal_output()
 
-            # Format observation.
             agent_obs = all_obs.get(agent_id, {})
             obs_text = format_observation(
                 agent_id, agent_obs, all_obs,
                 self.episode_info, self.last_command_tick,
             )
 
-            # Compute reward.
             reward = compute_step_reward(self.prev_all_obs, all_obs)
 
-            # Update state.
             self.prev_all_obs = all_obs
             self.last_command_tick = agent_obs.get("tick", self.last_command_tick)
             last_action = agent_obs.get("last_action_outcome") or {}
@@ -547,23 +695,23 @@ class ThawEnvironment(Environment):
         )
 
     @tool
-    def move_to(self, params: MoveParams) -> ToolOutput:
+    async def move_to(self, params: MoveParams) -> ToolOutput:
         """Command an agent to move toward a target position. In continuous mode this may return a pending in-progress state; in synchronous mode it blocks until the move resolves. Movement costs energy and terrain affects movement speed."""
-        return self._execute_action(params.agent_id, {
+        return await self._execute_action_async(params.agent_id, {
             "Move": {"target": {"x": params.target_x, "y": params.target_y}}
         })
 
     @tool
-    def gather(self, params: GatherParams) -> ToolOutput:
+    async def gather(self, params: GatherParams) -> ToolOutput:
         """Command an agent to gather from a resource node. Takes 15 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the gather resolves. The agent must be within gather range of the node."""
-        return self._execute_action(params.agent_id, {
+        return await self._execute_action_async(params.agent_id, {
             "Gather": {"resource_node": params.resource_node}
         })
 
     @tool
-    def process(self, params: ProcessParams) -> ToolOutput:
+    async def process(self, params: ProcessParams) -> ToolOutput:
         """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound. Set building_material=true to produce BuildingMaterial instead."""
-        return self._execute_action(params.agent_id, {
+        return await self._execute_action_async(params.agent_id, {
             "Process": {
                 "input_slot": params.input_slot,
                 "station": params.station,
@@ -572,16 +720,16 @@ class ThawEnvironment(Environment):
         })
 
     @tool
-    def deposit(self, params: DepositParams) -> ToolOutput:
+    async def deposit(self, params: DepositParams) -> ToolOutput:
         """Command an agent to deposit goods from inventory into the outpost or extraction depot. Instant action. Depositing refills the corresponding subsystem buffer."""
-        return self._execute_action(params.agent_id, {
+        return await self._execute_action_async(params.agent_id, {
             "Deposit": {"target": params.target, "slot": params.slot}
         })
 
     @tool
-    def build(self, params: BuildParams) -> ToolOutput:
+    async def build(self, params: BuildParams) -> ToolOutput:
         """Command an agent to build a structure. FieldStation (60 ticks, 1 remote processing slot) or CommRelay (30 ticks, extends communication range). In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires BuildingMaterial in inventory."""
-        return self._execute_action(params.agent_id, {
+        return await self._execute_action_async(params.agent_id, {
             "Build": {
                 "structure_type": params.structure_type,
                 "position": {"x": params.position_x, "y": params.position_y},
@@ -589,21 +737,21 @@ class ThawEnvironment(Environment):
         })
 
     @tool
-    def repair(self, params: RepairParams) -> ToolOutput:
+    async def repair(self, params: RepairParams) -> ToolOutput:
         """Command an agent to repair a damaged structure. In continuous mode this may return pending; in synchronous mode it blocks until the repair resolves. Consumes BuildingMaterial from inventory."""
-        return self._execute_action(params.agent_id, {
+        return await self._execute_action_async(params.agent_id, {
             "Repair": {"target": params.target}
         })
 
     @tool
-    def repel(self, params: RepelParams) -> ToolOutput:
+    async def repel(self, params: RepelParams) -> ToolOutput:
         """Command an agent to contribute to repelling a leviathan in a zone. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires 3 agents contributing within a time window to succeed."""
-        return self._execute_action(params.agent_id, {
+        return await self._execute_action_async(params.agent_id, {
             "Repel": {"zone": params.zone}
         })
 
     @tool(shared=False)
-    def send_message(self, params: SendMessageParams) -> ToolOutput:
+    async def send_message(self, params: SendMessageParams) -> ToolOutput:
         """Command an agent to send a message to teammates. Costs bandwidth. Message types: resource_sighting, threat_alert, position_report, role_declaration, coordination_request, coordination_ack, inventory_report, warning. Target: 'broadcast' or 'agent:N'."""
         try:
             action = _build_message_action(
@@ -616,7 +764,7 @@ class ThawEnvironment(Environment):
                 reward=-0.01,
                 finished=False,
             )
-        return self._execute_action(params.agent_id, action)
+        return await self._execute_action_async(params.agent_id, action)
 
     @tool
     def get_rules(self, params: GetRulesParams) -> ToolOutput:
@@ -637,6 +785,7 @@ class ThawEnvironment(Environment):
 def run_server(host="0.0.0.0", port=8080):
     """Start the OpenReward server hosting the Thaw environment."""
     try:
+        _install_streaming_progress_support()
         from openreward.environments import Server
         server = Server([ThawEnvironment])
         server.run(host=host, port=port)
