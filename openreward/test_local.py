@@ -185,6 +185,39 @@ def test_manual_step_bridge():
         sim.stop()
 
 
+def test_geometry_grounding_in_prompt_and_observation():
+    """Map geometry and coordinate scale should be visible to the model."""
+    print("test_geometry_grounding_in_prompt_and_observation ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "or_standard",
+        "tick_rate": 2,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        all_obs = env.bridge.get_all_latest()
+        prompt = format_initial_prompt(all_obs, env.episode_info)
+        obs_text = format_observation(0, all_obs[0], all_obs, env.episode_info)
+
+        for text in (prompt, obs_text):
+            assert "MAP GEOMETRY:" in text, text
+            assert "Coordinates are world units" in text, text
+            assert "Action scale: move_speed=0.233 units/tick | gather_range=15.0 | interact_range=10.0 | perception_range=120.0" in text, text
+            assert "Z0 center=(0.0, 0.0) r=60.0" in text, text
+            assert "Z1 center=(40.0, 0.0) r=40.0" in text, text
+            assert "R0: Z0<->Z1" in text, text
+
+        assert "Relative to outpost:" in obs_text, obs_text
+        print("grounded", end=" ", flush=True)
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
 def _snapshot_env_state(env):
     all_obs = env.bridge.get_all_latest()
     snap = {
@@ -428,6 +461,7 @@ def main():
         test_terminal_reward,
         test_bridge_lifecycle,
         test_manual_step_bridge,
+        test_geometry_grounding_in_prompt_and_observation,
         test_synchronous_observe_is_free,
         test_synchronous_long_actions_block,
         test_continuous_long_actions_return_pending,

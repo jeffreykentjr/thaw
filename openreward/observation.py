@@ -171,6 +171,57 @@ def _format_message_payload(payload):
     return str(payload)
 
 
+def _format_coord(x, y):
+    return f"({float(x):.1f}, {float(y):.1f})"
+
+
+def _iter_sorted_zones(episode_info):
+    zones = episode_info.get("zones", []) or []
+    return sorted(zones, key=lambda zone: zone.get("zone_id", 0))
+
+
+def _format_map_geometry(episode_info):
+    """Summarize global map geometry and action scale for grounding."""
+    outpost = (episode_info.get("outpost") or {}).get("position") or {}
+    params = episode_info.get("params") or {}
+    perception_range = float(episode_info.get("perception_range", 0.0) or 0.0)
+    move_speed = float(params.get("movement_speed", 0.0) or 0.0)
+    gather_range = float(params.get("gather_range", 0.0) or 0.0)
+    interact_range = float(params.get("interact_range", 0.0) or 0.0)
+
+    lines = ["MAP GEOMETRY:"]
+    lines.append(
+        "  Coordinates are world units on a compact map. "
+        f"Outpost is at {_format_coord(outpost.get('x', 0.0), outpost.get('y', 0.0))}."
+    )
+    lines.append(
+        f"  Action scale: move_speed={move_speed:.3f} units/tick | "
+        f"gather_range={gather_range:.1f} | interact_range={interact_range:.1f} | "
+        f"perception_range={perception_range:.1f}"
+    )
+
+    zone_parts = []
+    for zone in _iter_sorted_zones(episode_info):
+        pos = zone.get("position") or {}
+        zone_parts.append(
+            f"Z{zone.get('zone_id', '?')} center={_format_coord(pos.get('x', 0.0), pos.get('y', 0.0))} "
+            f"r={float(zone.get('radius', 0.0) or 0.0):.1f}"
+        )
+    if zone_parts:
+        lines.append("  Zones: " + " | ".join(zone_parts))
+
+    routes = episode_info.get("routes", []) or []
+    if routes:
+        route_parts = []
+        for route in sorted(routes, key=lambda route: route.get("route_id", 0))[:8]:
+            route_parts.append(
+                f"R{route.get('route_id', '?')}: Z{route.get('zone_a', '?')}<->Z{route.get('zone_b', '?')}"
+            )
+        lines.append("  Routes: " + " | ".join(route_parts))
+
+    return lines
+
+
 def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=None):
     """Render a structured text observation for the LLM.
 
@@ -195,6 +246,9 @@ def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=N
 
     lines = [header, ""]
 
+    lines.extend(_format_map_geometry(episode_info))
+    lines.append("")
+
     # -- Self state --
     ss = obs.get("self_state") or {}
     pos = ss.get("position", {})
@@ -210,6 +264,12 @@ def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=N
     lines.append(
         f"  Position ({x:.1f}, {y:.1f}) | Zone {zone_id} ({terrain}, thaw={thaw:.2f}) "
         f"| Energy {energy:.0f}/{max_energy:.0f}"
+    )
+    outpost = (episode_info.get("outpost") or {}).get("position") or {}
+    dist_to_outpost = _distance(x, y, outpost.get("x", 0.0), outpost.get("y", 0.0))
+    lines.append(
+        f"  Relative to outpost: {_format_coord(x - outpost.get('x', 0.0), y - outpost.get('y', 0.0))} "
+        f"| Distance to outpost {dist_to_outpost:.1f}"
     )
 
     inventory = ss.get("inventory", [])
@@ -461,6 +521,8 @@ def format_initial_prompt(all_obs, episode_info):
             criteria_strs.append(str(c))
         lines.append(f"  Scenario criteria: {'; '.join(criteria_strs)}")
 
+    lines.append("")
+    lines.extend(_format_map_geometry(episode_info))
     lines.append("")
 
     # Initial observations -- full for agent 0, compact for others

@@ -12,6 +12,8 @@ Processing yield factors:
 
 Resource availability:
 - On the current compact or_standard map, ore, crystal, and xenoflora nodes are available from episode start.
+- The state payload includes explicit map geometry every turn: outpost coordinates, zone centers/radii, route links, movement speed, gather range, interact range, and perception range.
+- Treat coordinates as world units, not tile indices. Use the visible zone centers and target coordinates directly; large jumps like (100, 100) cross most of the compact map.
 - Cryo crystal supply is fragile under plague/disaster pressure; do not rely on only one crystal lane.
 
 or_standard subsystem drain rates (per tick):
