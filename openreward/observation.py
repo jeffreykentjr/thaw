@@ -39,7 +39,7 @@ def _format_inventory(inventory):
     return " | ".join(parts) if parts else "(empty)"
 
 
-def _format_available_actions(aa, agent_pos):
+def _format_available_actions(aa, agent_pos, *, include_send_message=False):
     """Format available actions block."""
     lines = []
 
@@ -110,6 +110,15 @@ def _format_available_actions(aa, agent_pos):
             f"({repel.get('current_repel_points', 0)}/{repel.get('repel_threshold', 0)} points, "
             f"{repel.get('ticks_remaining_in_window', '?')} ticks left in window)"
         )
+
+    if include_send_message:
+        msg_info = aa.get("can_send_message")
+        if msg_info:
+            agents_str = ", ".join(str(a) for a in msg_info.get("agents_in_comm_range", []))
+            lines.append(
+                f"    send_message: bandwidth={msg_info.get('bandwidth_remaining', 0)}, "
+                f"agents in range: [{agents_str}]"
+            )
 
     return "\n".join(lines)
 
@@ -222,7 +231,16 @@ def _format_map_geometry(episode_info):
     return lines
 
 
-def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=None):
+def format_observation(
+    agent_id,
+    obs,
+    all_obs,
+    episode_info,
+    last_command_tick=None,
+    *,
+    grounded=True,
+    include_send_message=False,
+):
     """Render a structured text observation for the LLM.
 
     Args:
@@ -246,8 +264,9 @@ def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=N
 
     lines = [header, ""]
 
-    lines.extend(_format_map_geometry(episode_info))
-    lines.append("")
+    if grounded:
+        lines.extend(_format_map_geometry(episode_info))
+        lines.append("")
 
     # -- Self state --
     ss = obs.get("self_state") or {}
@@ -267,10 +286,11 @@ def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=N
     )
     outpost = (episode_info.get("outpost") or {}).get("position") or {}
     dist_to_outpost = _distance(x, y, outpost.get("x", 0.0), outpost.get("y", 0.0))
-    lines.append(
-        f"  Relative to outpost: {_format_coord(x - outpost.get('x', 0.0), y - outpost.get('y', 0.0))} "
-        f"| Distance to outpost {dist_to_outpost:.1f}"
-    )
+    if grounded:
+        lines.append(
+            f"  Relative to outpost: {_format_coord(x - outpost.get('x', 0.0), y - outpost.get('y', 0.0))} "
+            f"| Distance to outpost {dist_to_outpost:.1f}"
+        )
 
     inventory = ss.get("inventory", [])
     lines.append(f"  Inventory: {_format_inventory(inventory)}")
@@ -295,7 +315,13 @@ def format_observation(agent_id, obs, all_obs, episode_info, last_command_tick=N
     aa = obs.get("available_actions", {})
     agent_pos = (x, y) if ss else None
     lines.append("  Available:")
-    lines.append(_format_available_actions(aa, agent_pos))
+    lines.append(
+        _format_available_actions(
+            aa,
+            agent_pos,
+            include_send_message=include_send_message,
+        )
+    )
 
     # Fauna
     fauna = obs.get("visible_fauna", [])
@@ -461,6 +487,17 @@ def _resource_availability_hint(episode_info):
     )
 
 
+_LEGACY_EARLY_GAME_HINT = (
+    "EARLY GAME: The planet starts frozen. Resources unlock as zones thaw. "
+    "Move agents toward other zones to find resources. "
+    "GeothermalOre appears at thaw >= 0.1, CryoCrystal at thaw >= 0.1 "
+    "(degrades above 0.5-0.6), XenofloraSample at thaw >= 0.3-0.7. "
+    "Thaw progresses from thaw centers outward. Scout zones with higher "
+    "thaw levels first. Once you find resources: gather, return to outpost, "
+    "process into goods, deposit to refill subsystem buffers."
+)
+
+
 _GAME_SUMMARY = """GAME SUMMARY:
 You are controlling agents in Thaw, a cooperative survival benchmark on an alien ice world.
 
@@ -483,7 +520,14 @@ COMMUNICATION: Bandwidth-limited messaging. Use PositionReport, ResourceSighting
 In extraction mode, you must also stockpile HeatCells, FuelRods, and FilterCompound in the extraction depot before the deadline."""
 
 
-def format_initial_prompt(all_obs, episode_info):
+def format_initial_prompt(
+    all_obs,
+    episode_info,
+    *,
+    grounded=True,
+    include_send_message=False,
+    legacy_early_game_hint=False,
+):
     """Format the initial prompt including game summary and first observations.
 
     Args:
@@ -521,9 +565,10 @@ def format_initial_prompt(all_obs, episode_info):
             criteria_strs.append(str(c))
         lines.append(f"  Scenario criteria: {'; '.join(criteria_strs)}")
 
-    lines.append("")
-    lines.extend(_format_map_geometry(episode_info))
-    lines.append("")
+    if grounded:
+        lines.append("")
+        lines.extend(_format_map_geometry(episode_info))
+        lines.append("")
 
     # Initial observations -- full for agent 0, compact for others
     sorted_ids = sorted(int(k) for k in all_obs.keys())
@@ -532,7 +577,16 @@ def format_initial_prompt(all_obs, episode_info):
         primary_obs = all_obs.get(primary, all_obs.get(str(primary), {}))
         lines.append("INITIAL OBSERVATIONS:")
         lines.append("")
-        lines.append(format_observation(primary, primary_obs, all_obs, episode_info))
+        lines.append(
+            format_observation(
+                primary,
+                primary_obs,
+                all_obs,
+                episode_info,
+                grounded=grounded,
+                include_send_message=include_send_message,
+            )
+        )
     lines.append("")
 
     lines.append(
@@ -541,6 +595,9 @@ def format_initial_prompt(all_obs, episode_info):
         "Batch observations, plan sequences, then rapid-fire actions."
     )
     lines.append("")
-    lines.append(_resource_availability_hint(episode_info))
+    if legacy_early_game_hint:
+        lines.append(_LEGACY_EARLY_GAME_HINT)
+    else:
+        lines.append(_resource_availability_hint(episode_info))
 
     return "\n".join(lines)

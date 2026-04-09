@@ -118,6 +118,30 @@ _CONDITION_SPECS = {
         "task_seeds": [42, 123, 456],
         "description": "Continuous 2Hz evaluation on or_standard with the default prompt.",
     },
+    "eval_continuous_no_sop_legacy_surface": {
+        "condition_id": "A_LEGACY",
+        "config": "or_standard",
+        "prompt_variant": "default",
+        "synchronous": False,
+        "tick_rate": 2,
+        "task_seeds": [42, 123, 456],
+        "grounded_observation": False,
+        "include_send_message_in_observation": True,
+        "legacy_early_game_hint": True,
+        "description": "Continuous 2Hz evaluation on or_standard with the legacy lean observation surface used by earlier successful A/B runs.",
+    },
+    "eval_continuous_no_sop_grounded_messaging": {
+        "condition_id": "A_GROUNDED_MSG",
+        "config": "or_standard",
+        "prompt_variant": "default",
+        "synchronous": False,
+        "tick_rate": 2,
+        "task_seeds": [42, 123, 456],
+        "grounded_observation": True,
+        "include_send_message_in_observation": True,
+        "legacy_early_game_hint": True,
+        "description": "Continuous 2Hz evaluation on or_standard with grounded observations plus restored messaging cues.",
+    },
     "eval_continuous_sop": {
         "condition_id": "B",
         "config": "or_standard",
@@ -259,6 +283,13 @@ def _synthetic_task(split_name, seed=None):
         "synchronous": spec["synchronous"],
         "tick_rate": spec.get("tick_rate", 2),
     }
+    for key in (
+        "grounded_observation",
+        "include_send_message_in_observation",
+        "legacy_early_game_hint",
+    ):
+        if key in spec:
+            task[key] = spec[key]
     if seed is not None:
         task["seed"] = seed
     return task
@@ -270,6 +301,8 @@ def list_splits():
         "test",
         "validation",
         "eval_continuous_no_sop",
+        "eval_continuous_no_sop_legacy_surface",
+        "eval_continuous_no_sop_grounded_messaging",
         "eval_continuous_sop",
         "eval_synchronous_no_sop",
         "eval_synchronous_sop",
