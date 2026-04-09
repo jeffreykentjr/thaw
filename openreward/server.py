@@ -387,6 +387,9 @@ class ThawEnvironment(Environment):
         self._synchronous = False
         self._prompt_variant = "default"
         self._condition_id = None
+        self._grounded_observation = True
+        self._include_send_message_in_observation = False
+        self._legacy_early_game_hint = False
 
     def setup(self):
         """Start thaw-sim and register all agents."""
@@ -396,11 +399,17 @@ class ThawEnvironment(Environment):
         synchronous = self.task_spec.get("synchronous", False)
         prompt_variant = self.task_spec.get("prompt_variant", "default")
         condition_id = self.task_spec.get("condition_id")
+        grounded_observation = self.task_spec.get("grounded_observation", True)
+        include_send_message_in_observation = self.task_spec.get("include_send_message_in_observation", False)
+        legacy_early_game_hint = self.task_spec.get("legacy_early_game_hint", False)
         seed = self.task_spec.get("seed")
         self._tick_rate = tick_rate
         self._synchronous = synchronous
         self._prompt_variant = prompt_variant
         self._condition_id = condition_id
+        self._grounded_observation = bool(grounded_observation)
+        self._include_send_message_in_observation = bool(include_send_message_in_observation)
+        self._legacy_early_game_hint = bool(legacy_early_game_hint)
 
         self.sim = SimManager(
             config_name,
@@ -443,7 +452,13 @@ class ThawEnvironment(Environment):
         """Return initial observations and game summary."""
         all_obs = self.bridge.get_all_latest()
         self.prev_all_obs = all_obs
-        prompt_text = format_initial_prompt(all_obs, self.episode_info)
+        prompt_text = format_initial_prompt(
+            all_obs,
+            self.episode_info,
+            grounded=self._grounded_observation,
+            include_send_message=self._include_send_message_in_observation,
+            legacy_early_game_hint=self._legacy_early_game_hint,
+        )
         header_lines = []
         if self._condition_id:
             header_lines.append(f"EXPERIMENT CONDITION: {self._condition_id}")
@@ -510,7 +525,10 @@ class ThawEnvironment(Environment):
         if all_obs:
             obs_text = format_observation(
                 0, next(iter(all_obs.values())), all_obs,
-                self.episode_info, self.last_command_tick,
+                self.episode_info,
+                self.last_command_tick,
+                grounded=self._grounded_observation,
+                include_send_message=self._include_send_message_in_observation,
             )
             outcome = terminal_data.get("outcome", "unknown") if terminal_data else "unknown"
             self._terminal_obs_text = (
@@ -642,7 +660,10 @@ class ThawEnvironment(Environment):
             agent_obs = all_obs.get(agent_id, {})
             obs_text = format_observation(
                 agent_id, agent_obs, all_obs,
-                self.episode_info, self.last_command_tick,
+                self.episode_info,
+                self.last_command_tick,
+                grounded=self._grounded_observation,
+                include_send_message=self._include_send_message_in_observation,
             )
 
             reward = compute_step_reward(self.prev_all_obs, all_obs)
@@ -684,7 +705,10 @@ class ThawEnvironment(Environment):
 
         obs_text = format_observation(
             params.agent_id, agent_obs, all_obs,
-            self.episode_info, self.last_command_tick,
+            self.episode_info,
+            self.last_command_tick,
+            grounded=self._grounded_observation,
+            include_send_message=self._include_send_message_in_observation,
         )
 
         # Observation-only: no reward delta, just return current state
