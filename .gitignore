@@ -8,6 +8,10 @@ __pycache__/
 *.pyc
 .venv-or/
 .worktrees/
+.skills/
+.codex_tinker_main.py
+codex_tinker_main.py
+wandb/
 thaw-metrics.bin
 logs/
 results/

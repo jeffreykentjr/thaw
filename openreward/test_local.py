@@ -219,7 +219,12 @@ def test_geometry_grounding_in_prompt_and_observation():
 
 
 def _snapshot_env_state(env):
+    expected_agents = int(env.episode_info.get("agent_count") or 0)
+    deadline = time.time() + 2.0
     all_obs = env.bridge.get_all_latest()
+    while expected_agents and len(all_obs) < expected_agents and time.time() < deadline:
+        time.sleep(0.01)
+        all_obs = env.bridge.get_all_latest()
     snap = {
         "ticks": {aid: obs.get("tick", 0) for aid, obs in sorted(all_obs.items())},
         "base_status": None,
