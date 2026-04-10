@@ -169,6 +169,15 @@ _CONDITION_SPECS = {
         "task_seeds": [42, 123, 456],
         "description": "Manual-step synchronous evaluation on or_standard with the SOP rulebook prompt.",
     },
+    "eval_validation_synchronous_sop": {
+        "condition_id": "validation_sync_sop",
+        "config": "validation",
+        "prompt_variant": "sop",
+        "synchronous": True,
+        "tick_rate": 2,
+        "task_seeds": [42, 123, 456],
+        "description": "Manual-step synchronous evaluation on validation with the SOP rulebook prompt.",
+    },
     "eval_continuous_no_sop_60hz": {
         "condition_id": "A60",
         "config": "or_standard",
@@ -306,6 +315,7 @@ def list_splits():
         "eval_continuous_sop",
         "eval_synchronous_no_sop",
         "eval_synchronous_sop",
+        "eval_validation_synchronous_sop",
         "eval_continuous_no_sop_60hz",
         "rl_validation_no_sop",
         "rl_validation_sop",

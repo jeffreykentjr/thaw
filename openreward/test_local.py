@@ -375,6 +375,7 @@ def test_synthetic_splits_and_tasks():
         "eval_continuous_sop",
         "eval_synchronous_no_sop",
         "eval_synchronous_sop",
+        "eval_validation_synchronous_sop",
         "eval_continuous_no_sop_60hz",
         "rl_validation_no_sop",
         "rl_validation_sop",
@@ -394,6 +395,16 @@ def test_synthetic_splits_and_tasks():
     assert sync_task["prompt_variant"] == "sop", f"wrong prompt variant: {sync_task}"
     assert sync_task["synchronous"] is True, f"wrong sync mode: {sync_task}"
     assert sync_task["tick_rate"] == 2, f"wrong sync tick rate: {sync_task}"
+
+    validation_sync_tasks = task_module.list_tasks_for_split("eval_validation_synchronous_sop")
+    assert len(validation_sync_tasks) == 3, f"expected 3 validation sync tasks: {validation_sync_tasks}"
+    assert [task["seed"] for task in validation_sync_tasks] == [42, 123, 456], validation_sync_tasks
+    validation_sync_task = validation_sync_tasks[0]
+    assert validation_sync_task["condition_id"] == "validation_sync_sop", f"wrong validation sync condition id: {validation_sync_task}"
+    assert validation_sync_task["config"] == "validation", f"wrong validation sync config: {validation_sync_task}"
+    assert validation_sync_task["prompt_variant"] == "sop", f"wrong validation sync prompt variant: {validation_sync_task}"
+    assert validation_sync_task["synchronous"] is True, f"wrong validation sync mode: {validation_sync_task}"
+    assert validation_sync_task["tick_rate"] == 2, f"wrong validation sync tick rate: {validation_sync_task}"
 
     fast_clock_task = task_module.list_tasks_for_split("eval_continuous_no_sop_60hz")[0]
     assert fast_clock_task["condition_id"] == "A60", f"wrong fast-clock condition id: {fast_clock_task}"
