@@ -1084,11 +1084,7 @@ pub fn record_metrics(
         .collect();
 
     // Approximate: uses staleness * us_per_tick as a proxy for decision latency.
-    let decision_latency_us = if agent_count > 0 {
-        total_latency_us / agent_count
-    } else {
-        0
-    };
+    let decision_latency_us = total_latency_us.checked_div(agent_count).unwrap_or(0);
 
     let active_disasters: Vec<String> = disaster_tracker
         .active_temporary

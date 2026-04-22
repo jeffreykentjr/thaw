@@ -17,6 +17,10 @@ DEPOSIT_DURATION_TICKS = 1
 FIXED_EXPOSURE_DECAY_RATE = 0.01 / 60.0
 PLAGUE_XENOFLORA_REGEN_RATE = 0.1 / 60.0
 
+# Subsystem lane identifiers in canonical order. Imported by
+# feasibility_functions.py and dp_schedule_optimizer.py.
+LANES: tuple[str, ...] = ("thermal", "power", "biofilter")
+
 DEFAULT_PARAMS: dict[str, float] = {
     "gather_range": 15.0,
     "interact_range": 10.0,
@@ -147,6 +151,7 @@ class Episode:
     initial_energy: float
     max_energy: float
     energy_regen_rate: float
+    inventory_slots: int
     params: dict[str, float]
     resources: list[ResourceNode]
     thaw_rate: float
@@ -409,6 +414,7 @@ def load_episode(path: Path) -> Episode:
         initial_energy=float(raw["agents"]["initial_energy"]),
         max_energy=float(raw["agents"]["max_energy"]),
         energy_regen_rate=float(raw["agents"]["energy_regen_rate"]),
+        inventory_slots=int(raw["agents"].get("inventory_slots", 4)),
         params=merge_params(raw.get("params")),
         resources=resources,
         thaw_rate=float(raw["thaw"]["thaw_rate"]),
@@ -999,20 +1005,30 @@ def static_candidate_analysis(
     travel_ticks_round_trip = int(math.ceil(round_trip_distance / movement_speed)) if round_trip_distance > 0.0 else 0
     gather_duration = int(episode.params["gather_duration"])
     process_duration = int(episode.params["process_duration"])
-    service_ticks = gather_duration + process_duration + DEPOSIT_DURATION_TICKS
+
+    # ISSUE-001 fix: agents batch inventory_slots gathers per trip rather
+    # than one. They travel out, gather N times, travel back, then process
+    # and deposit N times at the outpost. This matches the sim's actual
+    # agent behavior and the batching logic in feasibility_functions.py.
+    batch_size = max(1, int(episode.inventory_slots))
+    service_ticks = (
+        gather_duration * batch_size
+        + (process_duration + DEPOSIT_DURATION_TICKS) * batch_size
+    )
     cycle_ticks_nominal = travel_ticks_round_trip + service_ticks
-    yield_units = processed_units_per_cycle(node)
+    yield_units = processed_units_per_cycle(node) * batch_size
 
     terrain = terrain_at_tick(episode, node.zone_id, access_start, resolved_disasters)
     move_energy = float(episode.params["base_move_cost"]) * round_trip_distance * terrain_energy_multiplier(terrain)
-    cycle_energy_cost = (
-        move_energy
-        + float(episode.params["base_gather_cost"]) * node.harvest_noise
-        + float(episode.params["base_process_cost"])
-    )
+    gather_cost = float(episode.params["base_gather_cost"]) * node.harvest_noise * batch_size
+    process_cost = float(episode.params["base_process_cost"]) * batch_size
+    cycle_energy_cost = move_energy + gather_cost + process_cost
+    # Energy regenerates while the agent is at the outpost processing and
+    # depositing. With a batched trip that's N * (process_duration + deposit)
+    # ticks of in-outpost time.
     cycle_energy_regen = episode.energy_regen_rate * (
-        int(episode.params["process_duration"]) + DEPOSIT_DURATION_TICKS
-    )
+        process_duration + DEPOSIT_DURATION_TICKS
+    ) * batch_size
 
     energy_feasible = True
     startup_recharge_ticks = 0
@@ -1060,7 +1076,14 @@ def static_candidate_analysis(
             else:
                 recharge_ticks = int(math.ceil(net_deficit / episode.energy_regen_rate))
 
-    first_process_tick = access_start + startup_recharge_ticks + travel_ticks_round_trip + gather_duration
+    # With batched gathers, first process happens after travel_out + N
+    # gathers + travel_back (the full round trip + all gathers at the node).
+    first_process_tick = (
+        access_start
+        + startup_recharge_ticks
+        + travel_ticks_round_trip
+        + gather_duration * batch_size
+    )
     if energy_feasible and not subsystem_is_operational_through_tick(
         power_subsystem,
         episode,

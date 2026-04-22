@@ -137,7 +137,7 @@ docs/                   -- agent author documentation
 
 ## Episode configs
 
-14 configs across three categories.
+Configs across three categories, plus a horizon ladder and `*_demand` siblings.
 
 ### ZMQ configs (original maps, designed for tick-level agents)
 
@@ -188,6 +188,84 @@ Three reference agents in `tools/baselines/`:
 | `llm_agent.py` | OR (in-process) | Qwen 3.5 via local LM Studio. Vanilla tool-calling loop. |
 
 Run: `python tools/baselines/heuristic_agent.py --config or_standard --tick-rate 60`
+
+## Feasibility & optimization tooling
+
+Four Python tools in `tools/` analyze and plan against episode configs, ordered
+from coarsest to most detailed. All require only Python 3.11+ (uses stdlib
+`tomllib`); no external dependencies.
+
+| Tool | Question it answers | Cost |
+|------|--------------------|------|
+| `config_feasibility.py` | "Given infinitely fine fractional agents, can the lane-throughput math sustain drain over the horizon?" | ~ms per config |
+| `feasibility_functions.py` | "Given multi-agent allocation across lanes (still continuous), is the buffer trajectory survivable?" Also serves as the trip-math library for the DP. | ~seconds per config |
+| `dp_schedule_optimizer.py` (the DP) | "What's the best per-round assignment of integer agents to lanes that maximizes `min(buffer)` across the entire horizon?" | ~ms to hours |
+| `verify_schedule()` (in dp_schedule_optimizer.py) | "Given a specific schedule (DP output, manual, or external), does it survive the horizon under the DP's modeling assumptions?" | tick-by-tick simulation |
+
+See [docs/feasibility_tools_overview.md](docs/feasibility_tools_overview.md) for
+the pipeline diagram, common confusions, and per-tool issues catalog. Known
+approximations and gaps are tracked as GitHub issues
+[#105–#112](https://github.com/jeffreykentjr/thaw-full/issues/105) (parents + 58
+sub-issues).
+
+### Schedule optimizer
+
+`tools/dp_schedule_optimizer.py` is the round-based DP. It is single-threaded and
+the action space grows exponentially with agents per round, so large configs
+are CPU-expensive. Optimizations available: alpha-beta pruning, round-0 ceiling
+early-termination, dynamic per-round assignment ordering, cross-horizon seeding
+via `--seed-from`, and progress checkpointing via `--progress-trace`.
+
+Local run:
+
+```
+python tools/dp_schedule_optimizer.py episodes/or_standard.toml -v
+```
+
+Verify an externally-provided schedule:
+
+```
+python tools/dp_schedule_optimizer.py episodes/or_standard.toml --verify-only schedule.json
+```
+
+### Demand configs
+
+Each existing config has a `*_demand.toml` sibling with `agents.count` reduced
+to `max(1, ceil(peak_demand))` from the analyzer. These let you ask "is the
+config still feasible at the analyzer-suggested minimum agent count?" — a useful
+cross-check between the analyzer, the DP, and the heuristic baseline. Results
+in [docs/runs/demand_test_summary.md](docs/runs/demand_test_summary.md).
+
+### Test horizon ladder
+
+`test_3000.toml` through `test_30000.toml` are clones of `or_standard` varying
+only `max_ticks`. They exist to test the DP's cross-horizon seeding and
+horizon-monotonicity property (`dp_min_longer ≤ dp_min_shorter`).
+
+### Running off-laptop on a cloud VM
+
+For heavier configs, provisioning scripts live in the neoteny repo under
+`scripts/utils/`. Each has `up` / `ssh` / `status` / `down` subcommands and
+syncs `~/thaw/tools` and `~/thaw/episodes` to the VM before returning.
+
+AWS (c7i.2xlarge in us-east-1; requires `aws sso login` first):
+
+```
+~/neoteny/scripts/utils/thaw_optimizer_ec2.sh up
+~/neoteny/scripts/utils/thaw_optimizer_ec2.sh ssh
+tmux new -s opt
+cd ~/thaw/tools
+python3.11 dp_schedule_optimizer.py ../episodes/or_standard.toml -v 2>&1 | tee run.log
+# detach: Ctrl-b d; reattach: tmux attach -t opt
+~/neoteny/scripts/utils/thaw_optimizer_ec2.sh down
+```
+
+GCP (c4-highcpu-8 in us-central1-a) is available as
+`~/neoteny/scripts/utils/thaw_optimizer_vm.sh` with the same subcommands,
+provided the active gcloud principal has `Compute Instance Admin` on the
+target project.
+
+Billing continues while the VM is up. Run `down` when the job finishes.
 
 ## Release process
 

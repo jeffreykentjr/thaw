@@ -1,0 +1,173 @@
+seed = 12345
+tick_rate = 60
+realtime_lock = false
+mode = "extraction"
+max_ticks = 600
+[[resources]]
+zone_id = 0
+resource_type = "geothermal_ore"
+quantity_max = 25.0
+quality = 0.9
+regen_rate = 0.003
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 0
+resource_type = "cryo_crystal"
+quantity_max = 40.0
+quality = 1.0
+regen_rate = 0.005
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 0
+resource_type = "xenoflora_sample"
+quantity_max = 40.0
+quality = 0.9
+regen_rate = 0.005
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[map]
+[[map.zones]]
+zone_id = 0
+radius = 100.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.8
+
+[map.zones.position]
+x = 0.0
+y = 0.0
+[[map.zones]]
+zone_id = 1
+radius = 80.0
+initial_terrain = "frozen"
+initial_thaw_level = 0.8
+
+[map.zones.position]
+x = 150.0
+y = 0.0
+[[map.zones]]
+zone_id = 2
+radius = 70.0
+initial_terrain = "frozen"
+initial_thaw_level = 1.0
+
+[map.zones.position]
+x = -150.0
+y = 100.0
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.2
+
+[thaw]
+thaw_rate = 0.00016666666666666666
+acceleration = 2.7777777777777776e-7
+[[thaw.thaw_centers]]
+intensity = 1.0
+
+[thaw.thaw_centers.position]
+x = 150.0
+y = 0.0
+
+[outpost]
+zone_id = 0
+initial_integrity = 100.0
+processing_slots = 2
+
+[extraction]
+extraction_tick = 500
+required_heat_cells = 3
+required_fuel_rods = 3
+required_filter_compound = 3
+
+[agents]
+count = 1
+spawn_zone = 0
+initial_energy = 800.0
+max_energy = 800.0
+energy_regen_rate = 0.14583333333333334
+perception_range = 200.0
+inventory_slots = 4
+
+[fauna]
+grazer_noise_threshold = 5.0
+grazer_pack_size_min = 2
+grazer_pack_size_max = 6
+stalker_stationary_threshold = 60
+stalker_biosphere_threshold = 0.6
+leviathan_biosphere_threshold = 0.9
+leviathan_spawn_chance_per_tick = 0.0001
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+[corruption]
+exposure_threshold = 0.3
+base_rate = 0.0005
+onset_threshold = 8.0
+assimilation_rate = 0.0001
+decay_rate = 0.000666666666666667
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 15
+process_duration = 30
+build_duration_field_station = 60
+build_duration_comm_relay = 30
+repair_duration = 20
+repel_duration = 30
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 0.23333333333333334
+
+[outpost.position]
+x = 0.0
+y = 0.0
+
+[outpost.thermal]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.00016666666666666666
+
+[outpost.power]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.00016666666666666666
+
+[outpost.biofilter]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.00016666666666666666
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1

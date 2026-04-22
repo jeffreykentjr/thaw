@@ -9,6 +9,7 @@ import asyncio
 import contextvars
 import inspect
 import json
+import sys
 import threading
 import time
 import uuid
@@ -550,6 +551,43 @@ class ThawEnvironment(Environment):
             metadata["synchronous"] = self._synchronous
             if self._condition_id is not None:
                 metadata["condition_id"] = self._condition_id
+        else:
+            # Sim finished without sending a proper terminal state (e.g. it
+            # died mid-cascade). Populate minimal metadata with whatever
+            # observability we have so downstream summaries aren't blank.
+            metadata = {
+                "outcome": "died_unexpectedly",
+                "config": self.task_spec.get("config", "standard"),
+                "tick_rate": self._tick_rate,
+                "prompt_variant": self._prompt_variant,
+                "synchronous": self._synchronous,
+            }
+            try:
+                all_obs = self.bridge.get_all_latest() if self.bridge else {}
+                if all_obs:
+                    max_tick = max(
+                        (obs.get("tick", 0) for obs in all_obs.values()),
+                        default=0,
+                    )
+                    metadata["survival_ticks"] = max_tick
+                    bs = next(iter(all_obs.values())).get("base_status", {})
+                    if bs:
+                        metadata["final_base_status"] = {
+                            ln: {
+                                "buffer": bs.get(ln, {}).get("buffer"),
+                                "health": bs.get(ln, {}).get("health"),
+                            }
+                            for ln in ("thermal", "power", "biofilter")
+                            if ln in bs
+                        }
+            except Exception as e:
+                # Don't let metadata synthesis take down the terminal path,
+                # but surface the failure so bridge/obs regressions don't
+                # hide behind a silently-empty terminal summary.
+                print(
+                    f"warn: terminal metadata synthesis failed: {e!r}",
+                    file=sys.stderr,
+                )
         return ToolOutput(
             blocks=[TextBlock(text=self._terminal_obs_text or "Episode ended.")],
             metadata=metadata,
