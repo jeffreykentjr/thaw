@@ -67,6 +67,7 @@ class ConfigFeasibilityTest(unittest.TestCase):
             initial_energy=initial_energy,
             max_energy=max_energy,
             energy_regen_rate=energy_regen_rate,
+            inventory_slots=4,
             params=cf.merge_params(None),
             resources=[],
             thaw_rate=thaw_rate,
@@ -140,10 +141,14 @@ class ConfigFeasibilityTest(unittest.TestCase):
 
         candidate = cf.static_candidate_analysis(episode, node, [])
 
+        # ISSUE-001 fix: agents fill all inventory_slots per round trip.
+        # With inventory_slots=4, per-trip gather and process/deposit work
+        # multiplies by 4, and so does the per-cycle yield.
+        batch_size = episode.inventory_slots  # 4 via make_episode default
         self.assertEqual(candidate.travel_ticks_round_trip, 5100)
-        self.assertEqual(candidate.service_ticks, 46)
-        self.assertEqual(candidate.cycle_ticks_nominal, 5146)
-        self.assertEqual(candidate.yield_units_per_cycle, 3)
+        self.assertEqual(candidate.service_ticks, 46 * batch_size)
+        self.assertEqual(candidate.cycle_ticks_nominal, 5100 + 46 * batch_size)
+        self.assertEqual(candidate.yield_units_per_cycle, 3 * batch_size)
 
     def test_thaw_threshold_tick_matches_direct_iteration(self) -> None:
         episode = cf.load_episode(ROOT / "episodes" / "or_standard.toml")
@@ -390,6 +395,13 @@ class ConfigFeasibilityTest(unittest.TestCase):
         zero_demand: list[str] = []
 
         for path in sorted(CANONICAL_EPISODES.glob("*.toml")):
+            # The test_*.toml horizon-ladder configs (test_3000, test_6000,
+            # ...) are clones of or_standard with shortened max_ticks used
+            # to exercise the DP's cross-horizon seeding. Short horizons
+            # intentionally don't deplete the initial subsystem buffers, so
+            # their demand really is zero. Skip them here.
+            if path.stem.startswith("test_"):
+                continue
             episode = cf.load_episode(path)
             report = cf.analyze_episode(episode)
             if report.verdict == "feasible" and not cf.has_positive_demand(report):

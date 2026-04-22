@@ -34,6 +34,51 @@ from heuristic_common import (
     maybe_send_message, planned_message, process_messages,
 )
 
+# Sim-side action types that take more than one tick to complete. Mirrors
+# openreward.server._SYNC_BLOCKING_ACTION_TYPES; duplicated locally so the
+# heuristic doesn't depend on a private server constant.
+_BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repair", "repel"})
+
+# When every agent reports "nothing to do" and nothing is in flight, advance
+# this many ticks before re-polling (~0.2 s at 60 Hz). Collapses post-cascade
+# noop loops without changing outcomes.
+NOOP_SKIP_TICKS = 12
+# Move duration is dynamic, so we poll and re-issue every ~1 s at 60 Hz.
+# Re-issue is idempotent per simulation.rs.
+MOVE_POLL_INTERVAL = 60
+# Periodic OBS snapshot cadence during long pending stretches.
+OBS_SNAPSHOT_TICK_BUCKET = 500
+# Watchdog fallback for unknown / fallback-duration action types: poll for
+# resolution after this many ticks even if the sim never reports completion.
+DEFAULT_ACTION_DURATION_TICKS = 2000
+# Energy thresholds used by pick_action's return-to-outpost / regen-at-outpost
+# policy. Fractions of max_energy.
+LOW_ENERGY_FRACTION = 0.20
+FULL_ENERGY_FRACTION = 0.90
+# Built-in defaults for per-action durations when episode_info.params omits a
+# key. Measured in ticks. Emits a one-time stderr warning on fallback.
+_FALLBACK_ACTION_DURATIONS = {
+    "gather": 5,
+    "process": 5,
+    "repel": 60,
+    "build_field_station": 120,
+    "build_comm_relay": 120,
+    "repair": 60,
+}
+
+
+def _action_request_name(payload):
+    """Map a wire-action payload to the normalized action-type name.
+
+    Mirrors openreward.server._requested_action_name / _normalize_action_name.
+    Returns None for unknown payloads.
+    """
+    if isinstance(payload, str):
+        return payload.lower()
+    if isinstance(payload, dict) and payload:
+        return next(iter(payload)).lower()
+    return None
+
 
 def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     """Priority-based decision tree.
@@ -78,14 +123,14 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     # At 60Hz: 0.5 * (1/60) = 0.0083/tick. Move cost: ~0.033/tick.
     # Agents drain while moving, even in zone 0. They must IDLE to regen.
     # With 300 max energy, one round trip to zone 1 (~80 units) costs ~80 energy.
-    if is_exhausted or energy_frac < 0.20:
+    if is_exhausted or energy_frac < LOW_ENERGY_FRACTION:
         if dist_to_outpost > 10:
             return "move_to", MoveParams(
                 agent_id=agent_id, target_x=outpost_pos[0], target_y=outpost_pos[1],
             )
 
     # Idle at outpost to regen. Observe (free call, no energy cost) until full.
-    if dist_to_outpost < 15 and energy_frac < 0.90:
+    if dist_to_outpost < 15 and energy_frac < FULL_ENERGY_FRACTION:
         return "observe", None
 
     # If a multi-tick action is in progress, decide whether to let it finish.
@@ -145,11 +190,19 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
         if not aa.get("can_deposit") and dist(ax, ay, ox, oy) > 2:
             return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
 
-    # 4b. If carrying raw resources, keep returning until the outpost processor is in range.
+    # 4b. Batched return: only head home when inventory is full OR the
+    # local node has nothing left to gather. Otherwise stay at the node
+    # and let step 5 grab another gather. This matches the DP's trip
+    # model (travel out, gather N times, travel back, process N, deposit
+    # N) and amortizes movement energy across N gathers.
     if has_raws and aa.get("can_move"):
-        ox, oy = outpost_pos
-        if not aa.get("can_process") and dist(ax, ay, ox, oy) > 2:
-            return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
+        inventory_full = not has_empty_slot(obs)
+        can_gather_here = bool(aa.get("can_gather", []))
+        should_return = inventory_full or not can_gather_here
+        if should_return:
+            ox, oy = outpost_pos
+            if not aa.get("can_process") and dist(ax, ay, ox, oy) > 2:
+                return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
 
     # 5. Gather if possible
     can_gather = aa.get("can_gather", [])
@@ -287,7 +340,8 @@ def _build_state_snapshot(all_obs, focus_agent_id=None):
 
 def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
         throttle_hz=None, synchronous=False, action_log=None, startup_advance_ticks=0,
-        normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6):
+        normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6,
+        log_all_steps=False):
     env = ThawEnvironment(
         task_spec={
             "config": config,
@@ -321,6 +375,36 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
         outpost_pos = (outpost["x"], outpost["y"])
         zone_positions = [z["position"] for z in info.get("zones", [])]
 
+        # Per-action durations pulled from episode_info.params. Used to
+        # compute expected_completion_tick for pending blocking actions so
+        # we only start polling after the action should have completed.
+        # Missing keys fall back to _FALLBACK_ACTION_DURATIONS and emit a
+        # one-time stderr warning so typos/renames don't silently force-
+        # clear a still-running action via the past-deadline path.
+        ep_params = info.get("params", {})
+
+        def _duration(ep_key: str, fallback_key: str) -> int:
+            if ep_key in ep_params:
+                return int(ep_params[ep_key])
+            fb = _FALLBACK_ACTION_DURATIONS[fallback_key]
+            print(
+                f"warn: episode_info.params missing '{ep_key}'; "
+                f"falling back to {fb} ticks",
+                file=sys.stderr,
+            )
+            return int(fb)
+
+        ACTION_DURATIONS = {
+            "gather":  _duration("gather_duration",  "gather"),
+            "process": _duration("process_duration", "process"),
+            "repel":   _duration("repel_duration",   "repel"),
+            "build":   max(
+                _duration("build_duration_field_station", "build_field_station"),
+                _duration("build_duration_comm_relay",    "build_comm_relay"),
+            ),
+            "repair":  _duration("repair_duration",  "repair"),
+        }
+
         agent_count = env._agent_count
         step = 0
         total_reward = 0.0
@@ -334,19 +418,6 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
         else:
             decision_interval = None
         last_decision_tick = {}  # agent_id -> tick of last real decision
-
-        def wait_for_tick(agent_id, min_tick, timeout_s=2.0):
-            """Wait until an agent observation reaches the requested sim tick."""
-            deadline = _time.monotonic() + timeout_s
-            latest = env.bridge.get_latest_observation(agent_id)
-            while _time.monotonic() < deadline:
-                latest = env.bridge.get_latest_observation(agent_id)
-                if latest and latest.get("tick", 0) >= min_tick:
-                    return latest
-                if env._check_finished():
-                    return latest
-                _time.sleep(0.001)
-            return latest
 
         def wait_for_exact_agent_tick(agent_id, target_tick, timeout_s=2.0):
             """Wait until the exact tick for one agent is available in history."""
@@ -582,128 +653,344 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
             execute_normalized_policy()
             return
 
+        # --- 1-action-per-tick round-robin main loop ---
+        #
+        # Real sim clients send exactly one ZMQ action per tick, and agents
+        # all share a single tick clock. The loop emulates that:
+        #   * `idle_agents` -- round-robin queue of agents ready for a new action
+        #   * `pending`     -- agents whose blocking action is still in flight
+        # Each iteration: pick at most one idle agent, compute & dispatch their
+        # action (via send_action, no tick advance), then advance exactly one
+        # tick. Agents whose action resolved rejoin idle_agents in FIFO order.
+        from collections import deque
+
+        idle_agents = deque(range(agent_count))
+        # pending[aid] = {
+        #     "requested": normalized_action_type_name,
+        #     "dispatched_tick": int, "expected_tick": int,
+        #     "payload": original wire payload (for move re-issue),
+        #     "start_pos": {"x","y"} at dispatch time,
+        # }
+        pending = {}
+        final_result_obj = None
+        last_obs_snapshot_bucket = -1
+
         while step < max_steps:
-            for agent_id in range(agent_count):
-                if step >= max_steps:
-                    break
+            if env._check_finished():
+                final_result_obj = env._make_terminal_output()
+                break
 
-                obs = env.bridge.get_latest_observation(agent_id)
-                if obs is None:
-                    result = env.observe(ObserveParams(agent_id=agent_id))
-                    if result.finished:
-                        _print_summary(config, step, result, total_reward, seed,
-                                       total_messages_sent, synchronous=synchronous)
-                        return
-                    obs = env.bridge.get_latest_observation(agent_id)
-                    if obs is None:
-                        continue
-
-                # Send messages before deciding on an action
-                if comms:
-                    msg_sent = maybe_send_message(agent_id, obs, env, sent_tracker)
-                    if msg_sent:
-                        total_messages_sent += 1
-                        step += 1
-                        if step >= max_steps:
+            all_obs = env.bridge.get_all_latest()
+            if not all_obs or len(all_obs) < agent_count:
+                # Get any missing observations; retry this iter
+                for aid in range(agent_count):
+                    if aid not in all_obs:
+                        env.observe(ObserveParams(agent_id=aid))
+                        if env._check_finished():
+                            final_result_obj = env._make_terminal_output()
                             break
-                        # Re-observe after sending (observation is stale)
-                        result = env.observe(ObserveParams(agent_id=agent_id))
-                        if result.finished:
-                            _print_summary(config, step, result, total_reward, seed,
-                                           total_messages_sent, synchronous=synchronous)
-                            return
-                        obs = env.bridge.get_latest_observation(agent_id)
-                        if obs is None:
-                            continue
+                if env._check_finished():
+                    continue
+                all_obs = env.bridge.get_all_latest()
+                if len(all_obs) < agent_count:
+                    # Still not ready; advance a tick and retry
+                    if synchronous:
+                        env.bridge.request_advance_ticks(1)
+                    continue
 
-                # Process incoming messages for decision-making
-                msg_signals = process_messages(obs) if comms else None
+            cur_tick = max((obs.get("tick", 0) for obs in all_obs.values()), default=0)
 
-                # Throttle: skip decision-making if not enough ticks elapsed
-                current_tick = obs.get("tick", 0)
+            # --- Try to dispatch at most one action from the idle queue ---
+            dispatched_aid = None
+            dispatched_action_name = None
+            dispatched_params = None
+            dispatched_obs = None
+
+            tried_aids = 0
+            queue_size = len(idle_agents)
+            while tried_aids < queue_size and dispatched_aid is None:
+                next_aid = idle_agents.popleft()
+                tried_aids += 1
+                obs = all_obs.get(next_aid)
+                if obs is None:
+                    env.observe(ObserveParams(agent_id=next_aid))
+                    obs = env.bridge.get_latest_observation(next_aid)
+                if obs is None:
+                    # Can't decide without an obs; re-enqueue and try next
+                    idle_agents.append(next_aid)
+                    continue
+
+                # Throttle: only make a "real" decision every `decision_interval`
+                # ticks. Outside that window, just noop (keeps throughput bounded).
                 if decision_interval is not None:
-                    last_tick = last_decision_tick.get(agent_id, -decision_interval)
-                    if current_tick - last_tick < decision_interval:
+                    last_tick = last_decision_tick.get(next_aid, -decision_interval)
+                    if obs.get("tick", 0) - last_tick < decision_interval:
                         action_name, params = "noop", None
                     else:
-                        action_name, params = pick_action(
-                            obs, agent_id, outpost_pos, zone_positions, msg_signals,
-                        )
-                        last_decision_tick[agent_id] = current_tick
+                        # Comms has priority: if we have a planned message,
+                        # dispatch it as this tick's action.
+                        msg_plan = planned_message(next_aid, obs, sent_tracker) if comms else None
+                        if msg_plan is not None:
+                            action_name = "send_message"
+                            params = msg_plan["params"]
+                        else:
+                            msg_signals = process_messages(obs) if comms else None
+                            action_name, params = pick_action(
+                                obs, next_aid, outpost_pos, zone_positions, msg_signals,
+                            )
+                        last_decision_tick[next_aid] = obs.get("tick", 0)
                 else:
-                    action_name, params = pick_action(
-                        obs, agent_id, outpost_pos, zone_positions, msg_signals,
+                    msg_plan = planned_message(next_aid, obs, sent_tracker) if comms else None
+                    if msg_plan is not None:
+                        action_name = "send_message"
+                        params = msg_plan["params"]
+                    else:
+                        msg_signals = process_messages(obs) if comms else None
+                        action_name, params = pick_action(
+                            obs, next_aid, outpost_pos, zone_positions, msg_signals,
+                        )
+
+                # Agent wants to wait (regen at outpost). Don't dispatch, but
+                # re-enqueue so we retry on a future tick after energy has
+                # regenerated. Skip to next idle candidate.
+                if params is None and action_name != "noop":
+                    idle_agents.append(next_aid)
+                    continue
+
+                # Build payload + dispatch
+                payload = build_action_payload(next_aid, action_name, params)
+                if payload is None:
+                    idle_agents.append(next_aid)
+                    continue
+                env.bridge.send_action(next_aid, payload)
+
+                # Track post-dispatch state
+                if action_name == "send_message":
+                    sent_tracker[msg_plan["dedup_key"]] = msg_plan["expiry_tick"]
+                    total_messages_sent += 1
+
+                req_name = _action_request_name(payload)
+                if req_name in _BLOCKING_ACTION_TYPES:
+                    if req_name == "move":
+                        expected = cur_tick + MOVE_POLL_INTERVAL
+                    else:
+                        dur = ACTION_DURATIONS.get(req_name, DEFAULT_ACTION_DURATION_TICKS)
+                        expected = cur_tick + dur
+                    start_pos = (obs.get("self_state") or {}).get("position")
+                    pending[next_aid] = {
+                        "requested": req_name,
+                        "dispatched_tick": cur_tick,
+                        "expected_tick": expected,
+                        "payload": payload,
+                        "start_pos": start_pos,
+                    }
+                    # Agent is now in-flight; don't re-enqueue.
+                else:
+                    # Non-blocking (Noop, Deposit, SendMessage): resolves this
+                    # tick. Re-enqueue for a new action next iter.
+                    idle_agents.append(next_aid)
+
+                dispatched_aid = next_aid
+                dispatched_action_name = action_name
+                dispatched_params = params
+                dispatched_obs = obs
+
+            # --- Advance ticks ---
+            # Default: 1 tick per iteration, faithful to the wire protocol.
+            # Optimization: when the whole population is effectively idle --
+            # either the dispatched action was Noop, or nothing was dispatched
+            # because every candidate re-enqueued with params=None (regen at
+            # outpost) -- and no blocking action is in flight, we'd otherwise
+            # waste thousands of polling iterations. Skip NOOP_SKIP_TICKS ticks
+            # before re-polling.
+            population_idle = (
+                dispatched_action_name == "noop" or dispatched_aid is None
+            )
+            if population_idle and not pending:
+                advance_n = min(NOOP_SKIP_TICKS, max_steps - step)
+                advance_n = max(1, advance_n)
+            else:
+                advance_n = 1
+
+            if synchronous:
+                resp = env.bridge.request_advance_ticks(advance_n)
+                if resp.get("status") != "ok":
+                    raise RuntimeError(f"advance_ticks failed: {resp}")
+
+            target_tick = cur_tick + advance_n
+            all_obs = wait_for_all_agents_tick(
+                target_tick,
+                timeout_s=max(2.0, tick_period * (advance_n + 30)),
+            )
+
+            # Compute step reward only on dispatch events. compute_step_reward
+            # (openreward/reward.py) mixes cadence-invariant components (buffer
+            # and integrity deltas) with tick-sticky components (throughput
+            # proxy and action-failure penalty that re-credit every tick the
+            # last_action_outcome shows success/failed). Calling every tick
+            # double-counts the sticky parts. Calling once per dispatch (with
+            # prev_obs from the previous dispatch, curr_obs from now) captures
+            # the full delta across the pending window AND credits each success
+            # or failure exactly once. See GH issue #115 for the root-cause
+            # fix in reward.py.
+            reward_this_tick = 0.0
+            if dispatched_aid is not None:
+                reward_this_tick = compute_step_reward(env.prev_all_obs, all_obs) if all_obs else 0.0
+                total_reward += reward_this_tick
+                env.prev_all_obs = all_obs
+
+            finished = env._check_finished()
+            if finished and final_result_obj is None:
+                final_result_obj = env._make_terminal_output()
+
+            # Periodic per-agent obs snapshot -- once per OBS_SNAPSHOT_TICK_BUCKET
+            # ticks, dump subsystem buffers + position + corruption for each agent.
+            # Uses the FRESH all_obs we just polled. Gives visibility into long
+            # pending-stretches where no action is being dispatched.
+            new_tick_for_obs = cur_tick + advance_n
+            snapshot_bucket = new_tick_for_obs // OBS_SNAPSHOT_TICK_BUCKET
+            if all_obs and snapshot_bucket != last_obs_snapshot_bucket:
+                last_obs_snapshot_bucket = snapshot_bucket
+                for aid in range(agent_count):
+                    o = all_obs.get(aid)
+                    if o is None:
+                        continue
+                    ss = o.get("self_state") or {}
+                    bs = o.get("base_status") or {}
+                    pos = ss.get("position") or {}
+                    print(
+                        f"OBS   tick={new_tick_for_obs:>6} agent={aid} "
+                        f"zone={ss.get('current_zone','?')} "
+                        f"pos=({pos.get('x',0):.0f},{pos.get('y',0):.0f}) "
+                        f"energy={ss.get('energy', 0):.0f} "
+                        f"corrupt={ss.get('corruption_phase','?')} "
+                        f"T={bs.get('thermal',{}).get('buffer',0):.0f} "
+                        f"P={bs.get('power',{}).get('buffer',0):.0f} "
+                        f"B={bs.get('biofilter',{}).get('buffer',0):.0f}",
+                        flush=True,
                     )
 
-                if action_name == "noop":
-                    # Send a real Noop to the sim (consumes one tick, lets
-                    # available_actions refresh for the new position).
-                    result = env._execute_action(agent_id, "Noop")
-                elif params is None:
-                    # Agent has a pending action or is regening.
-                    # In synchronous/manual-step mode, advance the sim
-                    # explicitly. In continuous mode, wait for sim ticks
-                    # rather than wall time so fast-forward mode remains
-                    # comparable to synchronous/manual-step execution.
-                    if synchronous:
-                        env.bridge.request_advance_ticks(idle_advance_ticks)
-                        wait_for_tick(
-                            agent_id,
-                            current_tick + idle_advance_ticks,
-                            timeout_s=max(2.0, tick_period * 30),
-                        )
-                    else:
-                        wait_for_tick(
-                            agent_id,
-                            current_tick + idle_advance_ticks,
-                            timeout_s=max(2.0, tick_period * 30),
-                        )
-                    result = env.observe(ObserveParams(agent_id=agent_id))
-                else:
-                    method = getattr(env, action_name)
-                    result = env.call_tool_sync(action_name, params)
-
-                reward = result.reward or 0.0
-                total_reward += reward
+            # --- Log the dispatched action (if any) ---
+            if dispatched_aid is not None:
                 step += 1
+                env.last_command_tick = cur_tick
 
-                is_productive = action_name in ("gather", "process", "deposit", "repel", "noop")
-                if step % 500 == 0 or step <= 5 or result.finished or is_productive:
-                    bs = obs.get("base_status", {})
+                is_productive = dispatched_action_name in (
+                    "gather", "process", "deposit", "repel", "noop", "send_message",
+                )
+                if log_all_steps or step % 500 == 0 or step <= 5 or finished or is_productive:
+                    bs = dispatched_obs.get("base_status", {})
                     critical = most_critical(bs)
                     ratio = buf_ratio(bs.get(critical, {}))
-                    ss = obs.get("self_state") or {}
+                    ss = dispatched_obs.get("self_state") or {}
                     energy = ss.get("energy", 0)
+                    corruption_phase = ss.get("corruption_phase", "clean")
                     print(
-                        f"step={step:5d} tick={obs.get('tick', '?'):>6} "
-                        f"agent={agent_id} {action_name:10s} "
+                        f"step={step:5d} tick={dispatched_obs.get('tick', '?'):>6} "
+                        f"agent={dispatched_aid} {dispatched_action_name:12s} "
                         f"critical={critical}({ratio:.0%}) "
-                        f"energy={energy:.0f} "
-                        f"reward={reward:+.4f} total={total_reward:+.4f}"
+                        f"energy={energy:.0f} corrupt={corruption_phase:11s} "
+                        f"reward={reward_this_tick:+.4f} total={total_reward:+.4f}",
+                        flush=True,
                     )
 
                 record = {
                     "step": step,
-                    "agent_id": agent_id,
-                    "tick": obs.get("tick", 0),
-                    "action_name": action_name,
+                    "agent_id": dispatched_aid,
+                    "tick": dispatched_obs.get("tick", 0),
+                    "action_name": dispatched_action_name,
                     "config": config,
                     "seed": seed,
                     "synchronous": synchronous,
                     "throttle_hz": throttle_hz,
-                    "reward": reward,
+                    "reward": reward_this_tick,
+                    "corruption_phase": (dispatched_obs.get("self_state") or {}).get("corruption_phase", "clean"),
                 }
-                if params is not None:
-                    record["params"] = params.model_dump()
+                if dispatched_aid in pending:
+                    record["expected_completion_tick"] = pending[dispatched_aid].get("expected_tick")
+                if dispatched_params is not None:
+                    record["params"] = dispatched_params.model_dump()
                 log_action(record)
 
-                if result.finished:
-                    _print_summary(config, step, result, total_reward, seed,
-                                   total_messages_sent, synchronous=synchronous)
-                    return
+            if finished:
+                _print_summary(config, step, final_result_obj, total_reward, seed,
+                               total_messages_sent, synchronous=synchronous)
+                return
+
+            # --- Scan pending for resolutions + corruption + deadlines ---
+            #
+            # Resolution is determined by one of three signals, in order:
+            #   1. agent is assimilated (corruption terminal) -> drop from pool
+            #   2. before expected_tick -> leave alone (don't waste obs)
+            #   3. past expected_tick -> check last_action_outcome. If not
+            #      resolved: for move, re-issue if making progress; otherwise
+            #      force-clear and re-enqueue (covers the stale-outcome bug
+            #      caused by biosphere-substitution of Move with Noop).
+            new_tick = cur_tick + advance_n
+            for aid in list(pending):
+                entry = pending[aid]
+                obs = all_obs.get(aid) if all_obs else None
+                if obs is None:
+                    continue
+
+                ss = obs.get("self_state") or {}
+                corruption = ss.get("corruption_phase", "clean")
+
+                # Corruption short-circuit: biosphere overrides our commands
+                # for assimilated agents; whatever we dispatch is useless.
+                # Drop them and do NOT re-enqueue (permanent removal).
+                if corruption == "assimilated":
+                    del pending[aid]
+                    continue
+
+                # Not yet past the expected completion tick -- keep waiting
+                # without wasting a poll.
+                if new_tick < entry["expected_tick"]:
+                    continue
+
+                last = obs.get("last_action_outcome") or {}
+                executed = (last.get("action_executed") or {}).get("action_type")
+                executed_norm = executed.lower() if isinstance(executed, str) else None
+                result_state = last.get("result")
+                requested = entry["requested"]
+
+                if executed_norm == requested and result_state != "pending":
+                    # Legitimate resolution
+                    del pending[aid]
+                    idle_agents.append(aid)
+                    continue
+
+                # Past deadline but action still shows pending. For move,
+                # re-issue if we're still making progress; otherwise give up
+                # and let pick_action re-plan.
+                if requested == "move":
+                    cur_pos = ss.get("position")
+                    start_pos = entry.get("start_pos")
+                    moved = (
+                        cur_pos is not None
+                        and start_pos is not None
+                        and (cur_pos.get("x") != start_pos.get("x")
+                             or cur_pos.get("y") != start_pos.get("y"))
+                    )
+                    if moved:
+                        # Still progressing -- re-issue move and extend deadline.
+                        # Re-issuing is idempotent: the sim just keeps reading
+                        # action_buffer.0 each tick (simulation.rs:398-517).
+                        env.bridge.send_action(aid, entry["payload"])
+                        entry["start_pos"] = cur_pos
+                        entry["expected_tick"] = new_tick + MOVE_POLL_INTERVAL
+                    else:
+                        del pending[aid]
+                        idle_agents.append(aid)
+                else:
+                    # Fixed-duration action ran past its deadline and still
+                    # reports pending -- almost certainly a stale outcome.
+                    # Force-clear; pick_action gets another shot.
+                    del pending[aid]
+                    idle_agents.append(aid)
 
         print(f"\nReached max steps ({max_steps})")
-        _print_summary(config, step, None, total_reward, seed, total_messages_sent,
+        _print_summary(config, step, final_result_obj, total_reward, seed, total_messages_sent,
                        synchronous=synchronous)
 
     except KeyboardInterrupt:
@@ -772,6 +1059,9 @@ if __name__ == "__main__":
                         help="First decision tick for the normalized reference policy")
     parser.add_argument("--normalized-step-ticks", type=int, default=6,
                         help="Tick spacing between successive normalized policy decisions")
+    parser.add_argument("--log-all-steps", action="store_true",
+                        help="Print every dispatched step to stdout, including movements. "
+                             "Default only prints productive actions + first 5 + every 500th.")
     args = parser.parse_args()
     run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime,
         seed=args.seed, comms=not args.no_comms, throttle_hz=args.throttle_hz,
@@ -779,4 +1069,5 @@ if __name__ == "__main__":
         startup_advance_ticks=args.startup_advance_ticks,
         normalized_policy=args.normalized_policy,
         normalized_start_tick=args.normalized_start_tick,
-        normalized_step_ticks=args.normalized_step_ticks)
+        normalized_step_ticks=args.normalized_step_ticks,
+        log_all_steps=args.log_all_steps)

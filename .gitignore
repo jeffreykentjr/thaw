@@ -15,4 +15,5 @@ wandb/
 thaw-metrics.bin
 logs/
 results/
+tools/runs/
 # Thaw OpenReward Credentials Backup

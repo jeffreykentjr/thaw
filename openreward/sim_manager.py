@@ -54,9 +54,18 @@ class SimManager:
         self._parsed_config = None
 
         project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        base_path = os.path.join(project_root, "episodes", f"{config_name}.toml")
-        if not os.path.isfile(base_path):
-            raise FileNotFoundError(f"Episode config not found: {base_path}")
+        # Search candidates in order: episodes/ then episodes/demand/.
+        # Demand configs (reduced agent count per ceil(peak_demand)) live in
+        # their own subfolder to keep the top-level episodes/ list scannable.
+        candidate_paths = [
+            os.path.join(project_root, "episodes", f"{config_name}.toml"),
+            os.path.join(project_root, "episodes", "demand", f"{config_name}.toml"),
+        ]
+        base_path = next((p for p in candidate_paths if os.path.isfile(p)), None)
+        if base_path is None:
+            raise FileNotFoundError(
+                f"Episode config not found: tried {candidate_paths}"
+            )
         with open(base_path, "r") as f:
             self._parsed_config = toml.load(f)
 
