@@ -265,8 +265,9 @@ def simulate_trip_at_tick(
     - Energy regen: energy_regen_rate per tick, only at outpost, only if thermal operational
     - Exhaustion: onset at energy <= 0, recovery at energy > max * 0.2 (strict >)
     - Exhausted agents cannot gather or process, can move at half speed and deposit
-    - Pessimistic: assume tick_base (drain) runs before tick_energy (regen),
-      so if thermal depletes on tick T the agent does NOT get regen on tick T.
+    - Ordering: tick_base (drain) runs before tick_energy (regen) per the sim's
+      `.after(tick_base)` constraint on tick_energy, so if thermal depletes on
+      tick T the agent does NOT get regen on tick T.
     """
     energy = start_energy
     exhausted = energy <= 0.0
@@ -990,7 +991,8 @@ def verify_buffer_trajectories(
     """Tick-level buffer simulation with worst-case deposit phasing.
 
     Deposit ordering matches the sim: deposits land BEFORE drain in the same tick.
-    Pessimistic assumption: tick_base (drain) runs before tick_energy (regen).
+    Ordering: tick_base (drain) runs before tick_energy (regen) per the sim's
+    `.after(tick_base)` constraint on tick_energy.
     """
     horizon = episode.horizon_ticks
     if horizon <= 0:
