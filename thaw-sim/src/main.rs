@@ -429,6 +429,7 @@ fn main() {
             .after(simulation::apply_repair)
             .after(simulation::apply_repel)
             .after(simulation::tick_fauna)
+            .after(simulation::tick_base)
             .run_if(can_run_sim_tick),
     );
 
