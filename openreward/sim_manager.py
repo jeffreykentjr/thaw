@@ -6,6 +6,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -33,6 +34,80 @@ def _find_thaw_sim_binary():
         return found
     raise FileNotFoundError(
         "thaw-sim binary not found in PATH or target/{release,debug}/"
+    )
+
+
+def _warn_if_binary_stale(binary_path: str) -> None:
+    """Warn if the thaw-sim binary is older than any tracked Rust source.
+
+    Silent migrations (e.g. the pre-#33 / post-#33 drain-rate units change) can
+    produce a sim that runs without errors but with wrong numerics. A mtime
+    check against the source tree catches the common "forgot to rebuild"
+    footgun without blocking intentional workflows.
+    """
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # If the binary lives outside the project (PATH install, container), skip
+    # the check -- we don't have a meaningful source tree to compare against.
+    try:
+        if os.path.commonpath([binary_path, project_root]) != project_root:
+            return
+    except ValueError:
+        return
+
+    try:
+        binary_mtime = os.path.getmtime(binary_path)
+    except OSError:
+        return
+
+    watched_roots = [
+        os.path.join(project_root, "thaw-sim", "src"),
+        os.path.join(project_root, "thaw-protocol", "src"),
+    ]
+    watched_files = [
+        os.path.join(project_root, "Cargo.toml"),
+        os.path.join(project_root, "Cargo.lock"),
+        os.path.join(project_root, "thaw-sim", "Cargo.toml"),
+        os.path.join(project_root, "thaw-protocol", "Cargo.toml"),
+    ]
+
+    newest_source_mtime = 0.0
+    newest_source_path = None
+    for root in watched_roots:
+        if not os.path.isdir(root):
+            continue
+        for dirpath, _dirnames, filenames in os.walk(root):
+            for name in filenames:
+                if not name.endswith(".rs"):
+                    continue
+                path = os.path.join(dirpath, name)
+                try:
+                    mt = os.path.getmtime(path)
+                except OSError:
+                    continue
+                if mt > newest_source_mtime:
+                    newest_source_mtime = mt
+                    newest_source_path = path
+    for path in watched_files:
+        if not os.path.isfile(path):
+            continue
+        try:
+            mt = os.path.getmtime(path)
+        except OSError:
+            continue
+        if mt > newest_source_mtime:
+            newest_source_mtime = mt
+            newest_source_path = path
+
+    if newest_source_path is None or newest_source_mtime <= binary_mtime:
+        return
+
+    lag = newest_source_mtime - binary_mtime
+    print(
+        f"WARNING: thaw-sim binary at {binary_path} is older than the source "
+        f"tree by {lag:.0f}s (newest: {newest_source_path}). The sim may not "
+        f"reflect recent changes. Run `cargo build --release` to rebuild.",
+        file=sys.stderr,
+        flush=True,
     )
 
 
@@ -95,6 +170,7 @@ class SimManager:
         self._tmp_toml = tmp_path
 
         binary = _find_thaw_sim_binary()
+        _warn_if_binary_stale(binary)
         cmd = [
             binary,
             "--tcp",
