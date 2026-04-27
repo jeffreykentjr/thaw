@@ -371,7 +371,6 @@ mod tests {
                     ZoneConfig {
                         zone_id: 0,
                         position: Position2D { x: 0.0, y: 0.0 },
-                        radius: 20.0,
                         initial_terrain: "frozen".to_string(),
                         initial_thaw_level: 0.0,
                     },
@@ -381,7 +380,6 @@ mod tests {
                             x: route_distance,
                             y: 0.0,
                         },
-                        radius: 20.0,
                         initial_terrain: "frozen".to_string(),
                         initial_thaw_level: 0.0,
                     },
@@ -393,6 +391,7 @@ mod tests {
                         zone_b: 1,
                         initial_traversable: true,
                         base_traversal_cost: 1.0,
+                        initial_terrain: None,
                     }]
                 } else {
                     vec![]
@@ -451,6 +450,7 @@ mod tests {
                 leviathan_departure_ticks: 300,
                 repel_threshold: 3,
                 repel_window: 120,
+                territory_radius: 30.0,
             },
             disasters: vec![],
             corruption: CorruptionConfig {
@@ -496,16 +496,8 @@ mod tests {
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(PowerStatus::default());
 
-        world.spawn((
-            ZoneId(0),
-            CommInterference { factor: 0.0 },
-            ZoneBounds { radius: 20.0 },
-        ));
-        world.spawn((
-            ZoneId(1),
-            CommInterference { factor: 0.0 },
-            ZoneBounds { radius: 20.0 },
-        ));
+        world.spawn((ZoneId(0), CommInterference { factor: 0.0 }, ZoneBounds));
+        world.spawn((ZoneId(1), CommInterference { factor: 0.0 }, ZoneBounds));
 
         world.spawn((
             AgentId(0),

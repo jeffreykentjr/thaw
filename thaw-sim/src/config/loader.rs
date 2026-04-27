@@ -60,6 +60,33 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 route.route_id, route.zone_b
             ));
         }
+        if route.zone_a == route.zone_b {
+            return Err(format!(
+                "route {} connects zone {} to itself",
+                route.route_id, route.zone_a
+            ));
+        }
+    }
+
+    // Distinct-position check: zones are points, so two zones at the same
+    // position would be degenerate (routes between them would have length 0,
+    // and the Voronoi-closest assignment used by find_zone_for_position would
+    // be undefined).
+    for i in 0..config.map.zones.len() {
+        for j in (i + 1)..config.map.zones.len() {
+            let za = &config.map.zones[i];
+            let zb = &config.map.zones[j];
+            let dx = za.position.x - zb.position.x;
+            let dy = za.position.y - zb.position.y;
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist < 1.0 {
+                return Err(format!(
+                    "zones {} and {} share a position (distance {:.2}). \
+                     Each zone must be at a distinct point.",
+                    za.zone_id, zb.zone_id, dist
+                ));
+            }
+        }
     }
 
     Ok(())
@@ -85,14 +112,12 @@ disasters = []
 [[map.zones]]
 zone_id = 0
 position = { x = 0.0, y = 0.0 }
-radius = 100.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
 [[map.zones]]
 zone_id = 1
 position = { x = 200.0, y = 0.0 }
-radius = 80.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -182,7 +207,7 @@ sabotage_ceiling = 0.8
 
     #[test]
     fn test_load_standard_toml() {
-        let path = std::path::Path::new("episodes/standard.toml");
+        let path = std::path::Path::new("episodes/old/standard.toml");
         if !path.exists() {
             return;
         }

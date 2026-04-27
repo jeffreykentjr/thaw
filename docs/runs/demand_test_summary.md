@@ -107,7 +107,7 @@ So far every long-horizon DP run that has finished says **FEASIBLE** at the anal
 A separate DP run against the **full 4-agent `or_standard.toml`** (not the demand variant) was attempted on an AWS r7iz.4xlarge (128 GB RAM, 16 vCPU) seeded from the `test_30000` schedule. It ran as:
 
 ```
-python3.11 dp_schedule_optimizer.py ../episodes/or_standard.toml \
+python3.11 dp_schedule_optimizer.py ../episodes/route_phased.toml \
     --seed-from runs/test_30000_schedule.json -v \
     --trace-out runs/or_standard_schedule.json \
     --progress-trace runs/or_standard_progress.jsonl

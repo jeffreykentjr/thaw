@@ -14,14 +14,14 @@ pub fn spawn_world(
 ) {
     let cfg = &config.0;
 
-    // Spawn zones
+    // Spawn zones. Under the point-zones model ZoneBounds is a marker;
+    // all spatial geometry is expressed through zone positions and route
+    // lengths.
     for zone_cfg in &cfg.map.zones {
         commands.spawn(ZoneBundle {
             zone_id: ZoneId(zone_cfg.zone_id),
             position: Position(zone_cfg.position),
-            bounds: ZoneBounds {
-                radius: zone_cfg.radius,
-            },
+            bounds: ZoneBounds,
             thaw_state: ThawState {
                 level: zone_cfg.initial_thaw_level,
             },
@@ -32,8 +32,31 @@ pub fn spawn_world(
         });
     }
 
-    // Spawn routes
+    // Spawn routes. Route length is the euclidean distance between zone
+    // centers under the point-zones model -- no more radii to subtract.
+    let zone_positions: std::collections::HashMap<u32, config::Position2D> = cfg
+        .map
+        .zones
+        .iter()
+        .map(|z| (z.zone_id, z.position))
+        .collect();
     for route_cfg in &cfg.map.routes {
+        let length = match (
+            zone_positions.get(&route_cfg.zone_a),
+            zone_positions.get(&route_cfg.zone_b),
+        ) {
+            (Some(pa), Some(pb)) => {
+                let dx = pa.x - pb.x;
+                let dy = pa.y - pb.y;
+                (dx * dx + dy * dy).sqrt()
+            }
+            _ => 0.0,
+        };
+        let terrain = route_cfg
+            .initial_terrain
+            .as_deref()
+            .map(Terrain::parse)
+            .unwrap_or(Terrain::Frozen);
         commands.spawn(RouteBundle {
             route_id: RouteId(route_cfg.route_id),
             endpoints: RouteEndpoints(ZoneId(route_cfg.zone_a), ZoneId(route_cfg.zone_b)),
@@ -41,6 +64,8 @@ pub fn spawn_world(
             base_traversal_cost: BaseTraversalCost(route_cfg.base_traversal_cost),
             traversal_cost: TraversalCost(route_cfg.base_traversal_cost),
             thaw_state: RouteThawState { level: 0.0 },
+            terrain,
+            length: RouteLength(length),
         });
     }
 
@@ -101,6 +126,7 @@ pub fn spawn_world(
             agent_id: AgentId(i),
             position: Position(spawn_pos),
             velocity: Velocity(Position2D::default()),
+            location: AgentLocation::InZone(spawn_zone),
             current_zone: CurrentZone(spawn_zone),
             energy: Energy {
                 current: cfg.agents.initial_energy,
@@ -272,55 +298,55 @@ pub fn advance_thaw(
 }
 
 // -- Route traversability updates --
+//
+// Under the graph-topology model (see docs/runs/route-refactor-plan), route
+// terrain is INDEPENDENT of endpoint-zone terrain: a route can be thawed
+// while its endpoint zones remain frozen, or vice versa. Endpoints no
+// longer cascade flood into the route. Route thaw progression still
+// averages endpoint thaw (cheap geographic heuristic), and per-tick cost
+// is driven by the route's own Terrain component, which is set from
+// config and mutated by route-targeted disasters.
 
 pub fn update_routes(
-    zones: Query<(&ZoneId, &ThawState, &Terrain)>,
+    zones: Query<(&ZoneId, &ThawState)>,
     mut routes: Query<(
         &RouteEndpoints,
-        &mut Traversable,
+        &Traversable,
         &BaseTraversalCost,
         &mut TraversalCost,
         &mut RouteThawState,
+        &Terrain,
     )>,
 ) {
-    // Build a map of zone states for lookup
-    let zone_states: std::collections::HashMap<u32, (f32, Terrain)> = zones
-        .iter()
-        .map(|(id, thaw, terrain)| (id.0, (thaw.level, *terrain)))
-        .collect();
+    let zone_thaw: std::collections::HashMap<u32, f32> =
+        zones.iter().map(|(id, thaw)| (id.0, thaw.level)).collect();
 
-    for (endpoints, mut traversable, base_cost, mut cost, mut route_thaw) in routes.iter_mut() {
-        let zone_a = zone_states.get(&endpoints.0.0);
-        let zone_b = zone_states.get(&endpoints.1.0);
+    for (endpoints, _traversable, base_cost, mut cost, mut route_thaw, route_terrain) in
+        routes.iter_mut()
+    {
+        let thaw_a = zone_thaw.get(&endpoints.0.0).copied();
+        let thaw_b = zone_thaw.get(&endpoints.1.0).copied();
 
-        if let (Some(&(thaw_a, terrain_a)), Some(&(thaw_b, terrain_b))) = (zone_a, zone_b) {
-            // Route thaw is the average of its endpoint zones
-            route_thaw.level = (thaw_a + thaw_b) / 2.0;
-
-            // Route becomes impassable if either endpoint is flooded
-            if terrain_a == Terrain::Flooded || terrain_b == Terrain::Flooded {
-                traversable.0 = false;
-            }
-
-            // Flooded zones: 2x cost. Overgrown zones: 1.5x cost.
-            let flood_penalty = match (terrain_a, terrain_b) {
-                (Terrain::Flooded, _) | (_, Terrain::Flooded) => 2.0,
-                _ => 1.0,
-            };
-            let overgrowth_penalty = match (terrain_a, terrain_b) {
-                (Terrain::Overgrown, _) | (_, Terrain::Overgrown) => 1.5,
-                _ => 1.0,
-            };
-
-            // Thawing terrain is slippery
-            let thaw_penalty = if route_thaw.level > 0.3 {
-                1.0 + (route_thaw.level - 0.3) * 0.5
-            } else {
-                1.0
-            };
-
-            cost.0 = base_cost.0 * thaw_penalty * flood_penalty * overgrowth_penalty;
+        if let (Some(a), Some(b)) = (thaw_a, thaw_b) {
+            // Route thaw tracks endpoint thaw average. Used for cost and
+            // may gate future route-terrain transitions (frozen -> thawing).
+            route_thaw.level = (a + b) / 2.0;
         }
+
+        // Per-tick route traversal cost multiplier. Uses the route's own
+        // terrain (not endpoint zones') times slipperiness from route thaw.
+        let terrain_mult = match *route_terrain {
+            Terrain::Flooded => 2.0,
+            Terrain::Overgrown => 1.5,
+            _ => 1.0,
+        };
+        let thaw_penalty = if route_thaw.level > 0.3 {
+            1.0 + (route_thaw.level - 0.3) * 0.5
+        } else {
+            1.0
+        };
+
+        cost.0 = base_cost.0 * thaw_penalty * terrain_mult;
     }
 }
 
@@ -336,19 +362,63 @@ pub fn decay_harvest_noise(clock: Res<SimClock>, mut zones: Query<&mut HarvestNo
 
 // -- Movement system --
 
+// Per-tick terrain multiplier for movement energy cost.
+fn terrain_multiplier(t: Terrain) -> f32 {
+    match t {
+        Terrain::Flooded => 2.0,
+        Terrain::Overgrown => 1.5,
+        _ => 1.0,
+    }
+}
+
+fn make_move_outcome(result: ActionResult, detail: Option<String>) -> ActionOutcome {
+    ActionOutcome {
+        action_submitted: ActionSummary {
+            action_type: "move".to_string(),
+            target: None,
+        },
+        action_executed: ActionSummary {
+            action_type: "move".to_string(),
+            target: None,
+        },
+        result,
+        detail,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct RouteData {
+    id: u32,
+    traversable: bool,
+    terrain: Terrain,
+    base_cost: f32,
+    length: f32,
+}
+
 #[allow(clippy::type_complexity)]
 pub fn apply_movement(
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
     mut counters: ResMut<LifetimeCounters>,
     zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>)>,
-    routes: Query<(&RouteEndpoints, &Traversable), With<RouteId>>,
+    routes: Query<
+        (
+            &RouteId,
+            &RouteEndpoints,
+            &Traversable,
+            &Terrain,
+            &BaseTraversalCost,
+            &RouteLength,
+        ),
+        (With<RouteId>, Without<AgentId>, Without<ZoneBounds>),
+    >,
     mut agents: Query<
         (
             &AgentId,
             &mut Position,
             &mut Velocity,
             &mut CurrentZone,
+            &mut AgentLocation,
             &mut Energy,
             &Exhausted,
             &ActionBuffer,
@@ -358,31 +428,44 @@ pub fn apply_movement(
         (With<AgentId>, Without<ZoneBounds>),
     >,
 ) {
-    let _ = &clock; // clock kept in signature for consistency
+    let _ = &clock; // kept in signature for consistency with other systems
     let speed = params.0.movement_speed;
 
-    // Build zone lookup for zone detection
-    let zone_list: Vec<(ZoneId, Position2D, f32)> = zones
+    // Zone lookup: zone_id -> (center, terrain)
+    let zone_info: std::collections::HashMap<u32, (Position2D, Terrain)> = zones
         .iter()
-        .map(|(id, pos, bounds, _)| (*id, pos.0, bounds.radius))
+        .map(|(id, pos, _bounds, terrain)| (id.0, (pos.0, *terrain)))
+        .collect();
+    let zone_list: Vec<(ZoneId, Position2D)> = zones
+        .iter()
+        .map(|(id, pos, _bounds, _)| (*id, pos.0))
         .collect();
 
-    // Get zone terrain for movement cost
-    let zone_terrains: std::collections::HashMap<u32, Terrain> = zones
-        .iter()
-        .map(|(id, _, _, terrain)| (id.0, *terrain))
-        .collect();
-    let traversable_routes: std::collections::HashSet<(u32, u32)> = routes
-        .iter()
-        .filter(|(_, traversable)| traversable.0)
-        .map(|(endpoints, _)| route_key(endpoints.0, endpoints.1))
-        .collect();
+    // Route lookup. Keyed by canonical (min_id, max_id) for direction-agnostic access,
+    // plus a separate by-id map for the OnRoute state path.
+    let mut route_by_endpoints: std::collections::HashMap<(u32, u32), RouteData> =
+        std::collections::HashMap::new();
+    let mut route_by_id: std::collections::HashMap<u32, RouteData> =
+        std::collections::HashMap::new();
+    for (rid, endpoints, trav, terr, base, len) in routes.iter() {
+        let data = RouteData {
+            id: rid.0,
+            traversable: trav.0,
+            terrain: *terr,
+            base_cost: base.0,
+            length: len.0,
+        };
+        let key = route_key(endpoints.0, endpoints.1);
+        route_by_endpoints.insert(key, data);
+        route_by_id.insert(rid.0, data);
+    }
 
     for (
         _agent_id,
         mut pos,
         mut vel,
         mut current_zone,
+        mut location,
         mut energy,
         exhausted,
         action_buffer,
@@ -390,138 +473,285 @@ pub fn apply_movement(
         ongoing,
     ) in agents.iter_mut()
     {
-        // If agent has an ongoing multi-tick action, don't process movement
         if ongoing.is_some() {
             continue;
         }
 
-        match &action_buffer.0 {
-            Action::Move { target } => {
-                let dx = target.x - pos.0.x;
-                let dy = target.y - pos.0.y;
-                let dist = (dx * dx + dy * dy).sqrt();
+        let target = match &action_buffer.0 {
+            Action::Move { target } => *target,
+            Action::Noop => continue,
+            _ => continue,
+        };
 
-                if dist < 1.0 {
-                    // Arrived at target
-                    vel.0 = Position2D { x: 0.0, y: 0.0 };
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "move".to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "move".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::Success,
-                        detail: None,
-                    };
-                    continue;
-                }
+        let effective_speed = if exhausted.0 { speed * 0.5 } else { speed };
 
-                // Compute movement cost based on current zone terrain
-                let terrain_cost = match zone_terrains.get(&current_zone.0.0) {
-                    Some(Terrain::Flooded) => 2.0,
-                    Some(Terrain::Overgrown) => 1.5,
-                    _ => 1.0,
-                };
-
-                let effective_speed = if exhausted.0 { speed * 0.5 } else { speed };
-                let move_dist = effective_speed.min(dist);
-
-                // Normalize direction
-                let nx = dx / dist;
-                let ny = dy / dist;
-                let next_pos = Position2D {
-                    x: pos.0.x + nx * move_dist,
-                    y: pos.0.y + ny * move_dist,
-                };
-                let next_zone = find_zone_for_position(&next_pos, &zone_list);
-                let target_zone = find_zone_for_position(target, &zone_list);
-                let leaving_current_zone = zone_list
-                    .iter()
-                    .find(|(zone_id, _, _)| *zone_id == current_zone.0)
-                    .is_some_and(|(_, center, radius)| distance(&next_pos, center) > *radius);
-
-                if let Some(destination_zone) = target_zone
-                    && destination_zone != current_zone.0
-                    && !has_traversable_route(current_zone.0, destination_zone, &traversable_routes)
-                {
-                    vel.0 = Position2D::default();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "move".to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "move".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::FailedPrecondition,
-                        detail: Some(format!(
-                            "route from zone {} to zone {} is not traversable",
-                            current_zone.0.0, destination_zone.0
-                        )),
-                    };
-                    continue;
-                }
-                if target_zone.is_none() && leaving_current_zone {
-                    vel.0 = Position2D::default();
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: "move".to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "move".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::FailedPrecondition,
-                        detail: Some(
-                            "movement cannot leave the current zone without a traversable destination"
-                                .to_string(),
-                        ),
-                    };
-                    continue;
-                }
-
-                // Update velocity and position
-                vel.0 = Position2D {
-                    x: nx * effective_speed,
-                    y: ny * effective_speed,
-                };
-                pos.0 = next_pos;
-
-                // Energy drain
-                let energy_cost = params.0.base_move_cost * move_dist * terrain_cost;
-                energy.current = (energy.current - energy_cost).max(0.0);
-                counters.total_energy_spent += energy_cost;
-
-                // Update zone
-                if let Some(new_zone) = next_zone {
-                    current_zone.0 = new_zone;
-                }
-
-                *outcome = ActionOutcome {
-                    action_submitted: ActionSummary {
-                        action_type: "move".to_string(),
-                        target: None,
-                    },
-                    action_executed: ActionSummary {
-                        action_type: "move".to_string(),
-                        target: None,
-                    },
-                    result: ActionResult::Pending,
-                    detail: None,
-                };
+        match *location {
+            AgentLocation::InZone(z) => {
+                apply_movement_in_zone(
+                    z,
+                    target,
+                    effective_speed,
+                    &zone_info,
+                    &zone_list,
+                    &route_by_endpoints,
+                    &params,
+                    &mut pos,
+                    &mut vel,
+                    &mut current_zone,
+                    &mut location,
+                    &mut energy,
+                    &mut counters,
+                    &mut outcome,
+                );
             }
-            Action::Noop => {
-                // Spec: agent does nothing, previous velocity maintained.
-            }
-            _ => {
-                // Other actions handled by their respective systems
+            AgentLocation::OnRoute {
+                route,
+                from_zone,
+                to_zone,
+                progress,
+            } => {
+                apply_movement_on_route(
+                    route,
+                    from_zone,
+                    to_zone,
+                    progress,
+                    effective_speed,
+                    &zone_info,
+                    &route_by_id,
+                    &params,
+                    &mut pos,
+                    &mut vel,
+                    &mut current_zone,
+                    &mut location,
+                    &mut energy,
+                    &mut counters,
+                    &mut outcome,
+                );
             }
         }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_movement_in_zone(
+    z: ZoneId,
+    target: Position2D,
+    effective_speed: f32,
+    zone_info: &std::collections::HashMap<u32, (Position2D, Terrain)>,
+    zone_list: &[(ZoneId, Position2D)],
+    route_by_endpoints: &std::collections::HashMap<(u32, u32), RouteData>,
+    params: &Res<GameParamsRes>,
+    pos: &mut Position,
+    vel: &mut Velocity,
+    current_zone: &mut CurrentZone,
+    location: &mut AgentLocation,
+    energy: &mut Energy,
+    counters: &mut ResMut<LifetimeCounters>,
+    outcome: &mut ActionOutcome,
+) {
+    let (z_center, _z_terrain) = match zone_info.get(&z.0) {
+        Some(info) => *info,
+        None => {
+            *outcome = make_move_outcome(
+                ActionResult::FailedPrecondition,
+                Some(format!("current zone {} not found", z.0)),
+            );
+            return;
+        }
+    };
+
+    // Under point zones the agent's InZone position is always the zone's
+    // center; snap it explicitly in case anything drifted it off (e.g. a
+    // tick of intra-zone motion from a previous version of the sim).
+    pos.0 = z_center;
+
+    let target_zone = find_zone_for_position(&target, zone_list);
+
+    // Same zone as target: agent is already at the zone's center point.
+    // Nothing to do; report Success so downstream policies can dispatch
+    // the next action.
+    if target_zone == Some(z) {
+        vel.0 = Position2D::default();
+        *outcome = make_move_outcome(ActionResult::Success, None);
+        return;
+    }
+
+    // Target resolves to None only if there are zero zones (degenerate).
+    let other_zone = match target_zone {
+        Some(z) => z,
+        None => {
+            vel.0 = Position2D::default();
+            *outcome = make_move_outcome(
+                ActionResult::FailedPrecondition,
+                Some("target position resolves to no zone".to_string()),
+            );
+            return;
+        }
+    };
+
+    // Target is in a different zone. If there's a direct traversable route,
+    // take it. Otherwise Dijkstra-pathfind over traversable routes to find
+    // the next-hop zone; this lets Move span 2+ hops without the agent needing
+    // to issue per-hop commands. If even a multi-hop path doesn't exist, fail.
+    let (next_hop_zone, route) = match route_by_endpoints.get(&route_key(z, other_zone)).copied() {
+        Some(r) if r.traversable => (other_zone, r),
+        _ => {
+            // Pathfind for the next-hop zone on the shortest traversable path.
+            match find_next_hop(z, other_zone, route_by_endpoints) {
+                Some(hop) => {
+                    // Look up the direct route from z to hop (guaranteed by pathfinder).
+                    let r = route_by_endpoints
+                        .get(&route_key(z, hop))
+                        .copied()
+                        .expect("pathfinder returned a hop with no direct route");
+                    (hop, r)
+                }
+                None => {
+                    *outcome = make_move_outcome(
+                        ActionResult::FailedPrecondition,
+                        Some(format!(
+                            "no traversable path from zone {} to zone {}",
+                            z.0, other_zone.0
+                        )),
+                    );
+                    vel.0 = Position2D::default();
+                    return;
+                }
+            }
+        }
+    };
+
+    let (to_center, _) = match zone_info.get(&next_hop_zone.0) {
+        Some(info) => *info,
+        None => return,
+    };
+
+    // Transition immediately onto the route and advance one tick's worth
+    // of progress. Position begins interpolating from from_center to
+    // to_center as progress grows.
+    let dx = to_center.x - z_center.x;
+    let dy = to_center.y - z_center.y;
+    let d_centers = (dx * dx + dy * dy).sqrt().max(1e-6);
+    let ux = dx / d_centers;
+    let uy = dy / d_centers;
+    let route_length = route.length.max(1e-6);
+
+    let new_progress = (effective_speed / route_length).min(1.0);
+    let new_pos = Position2D {
+        x: z_center.x + (to_center.x - z_center.x) * new_progress,
+        y: z_center.y + (to_center.y - z_center.y) * new_progress,
+    };
+    let actual_move_dist = distance(&pos.0, &new_pos);
+
+    pos.0 = new_pos;
+    vel.0 = Position2D {
+        x: ux * effective_speed,
+        y: uy * effective_speed,
+    };
+
+    let terrain_cost = terrain_multiplier(route.terrain) * route.base_cost;
+    let energy_cost = params.0.base_move_cost * actual_move_dist * terrain_cost;
+    energy.current = (energy.current - energy_cost).max(0.0);
+    counters.total_energy_spent += energy_cost;
+
+    if new_progress >= 1.0 {
+        // Arrived at the next-hop zone. If it's the final target, agent is
+        // done; otherwise next tick's Move will pathfind again from here.
+        *location = AgentLocation::InZone(next_hop_zone);
+        current_zone.0 = next_hop_zone;
+    } else {
+        *location = AgentLocation::OnRoute {
+            route: RouteId(route.id),
+            from_zone: z,
+            to_zone: next_hop_zone,
+            progress: new_progress,
+        };
+    }
+
+    *outcome = make_move_outcome(ActionResult::Pending, None);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_movement_on_route(
+    route: RouteId,
+    from_zone: ZoneId,
+    to_zone: ZoneId,
+    progress: f32,
+    effective_speed: f32,
+    zone_info: &std::collections::HashMap<u32, (Position2D, Terrain)>,
+    route_by_id: &std::collections::HashMap<u32, RouteData>,
+    params: &Res<GameParamsRes>,
+    pos: &mut Position,
+    vel: &mut Velocity,
+    current_zone: &mut CurrentZone,
+    location: &mut AgentLocation,
+    energy: &mut Energy,
+    counters: &mut ResMut<LifetimeCounters>,
+    outcome: &mut ActionOutcome,
+) {
+    let r = match route_by_id.get(&route.0) {
+        Some(r) => *r,
+        None => return, // route vanished; shouldn't happen
+    };
+    if !r.traversable {
+        vel.0 = Position2D::default();
+        *outcome = make_move_outcome(
+            ActionResult::FailedPrecondition,
+            Some(format!("route {} became impassable during transit", r.id)),
+        );
+        return;
+    }
+
+    let (from_center, _) = match zone_info.get(&from_zone.0) {
+        Some(info) => *info,
+        None => return,
+    };
+    let (to_center, _) = match zone_info.get(&to_zone.0) {
+        Some(info) => *info,
+        None => return,
+    };
+
+    let dx = to_center.x - from_center.x;
+    let dy = to_center.y - from_center.y;
+    let d_centers = (dx * dx + dy * dy).sqrt().max(1e-6);
+    let ux = dx / d_centers;
+    let uy = dy / d_centers;
+    let route_length = r.length.max(1e-6);
+
+    let progress_delta = effective_speed / route_length;
+    let new_progress = (progress + progress_delta).min(1.0);
+    // Under point zones the route spans from_center to to_center directly.
+    let new_pos = Position2D {
+        x: from_center.x + (to_center.x - from_center.x) * new_progress,
+        y: from_center.y + (to_center.y - from_center.y) * new_progress,
+    };
+    let actual_move_dist = distance(&pos.0, &new_pos);
+
+    vel.0 = Position2D {
+        x: ux * effective_speed,
+        y: uy * effective_speed,
+    };
+    pos.0 = new_pos;
+
+    let terrain_cost = terrain_multiplier(r.terrain) * r.base_cost;
+    let energy_cost = params.0.base_move_cost * actual_move_dist * terrain_cost;
+    energy.current = (energy.current - energy_cost).max(0.0);
+    counters.total_energy_spent += energy_cost;
+
+    if new_progress >= 1.0 {
+        // Arrived at the to_zone's center point.
+        *location = AgentLocation::InZone(to_zone);
+        current_zone.0 = to_zone;
+        pos.0 = to_center;
+        *outcome = make_move_outcome(ActionResult::Pending, None);
+    } else {
+        *location = AgentLocation::OnRoute {
+            route,
+            from_zone,
+            to_zone,
+            progress: new_progress,
+        };
+        *outcome = make_move_outcome(ActionResult::Pending, None);
     }
 }
 
@@ -916,6 +1146,7 @@ pub fn apply_gather(
             Entity,
             &AgentId,
             &Position,
+            Option<&AgentLocation>,
             &mut Energy,
             &Exhausted,
             &mut ActionBuffer,
@@ -956,6 +1187,7 @@ pub fn apply_gather(
         agent_entity,
         _agent_id,
         agent_pos,
+        location,
         mut energy,
         exhausted,
         mut action_buffer,
@@ -988,6 +1220,26 @@ pub fn apply_gather(
                 continue;
             }
         };
+
+        // Precondition: agent must be InZone to gather. Agents mid-route are
+        // physically between zones and cannot interact with resources.
+        // (Legacy tests spawn agents without AgentLocation; treat missing as InZone.)
+        if location.and_then(|l| l.route()).is_some() {
+            action_buffer.0 = Action::Noop;
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "gather".to_string(),
+                    target: Some(target_node_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "gather".to_string(),
+                    target: Some(target_node_id),
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("agent is on a route; must be in a zone to gather".to_string()),
+            };
+            continue;
+        }
 
         // Check if we already have an ongoing gather
         if let Some(mut ongoing) = ongoing_opt
@@ -1394,12 +1646,13 @@ mod tests {
         ZoneConfig,
     };
     use crate::ecs::components::{
-        Accessible, Action, ActionBuffer, ActionOutcome, AgentId, BiosphereActivity,
-        BiosphereExposure, CorruptionState, CurrentZone, DegradeAtThawLevel, Energy, Exhausted,
-        FaunaBehavior, FaunaId, FaunaType, HarvestNoise, Integrity, Inventory, NodeHarvestNoise,
-        OngoingAction, Outpost, PerceptionRange, Position, RequiresThawLevel, ResourceNodeId,
-        ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType, RouteEndpoints, RouteId,
-        StationaryTicks, Terrain, ThawState, Traversable, Velocity, ZoneBounds, ZoneId,
+        Accessible, Action, ActionBuffer, ActionOutcome, AgentId, AgentLocation, BaseTraversalCost,
+        BiosphereActivity, BiosphereExposure, CorruptionState, CurrentZone, DegradeAtThawLevel,
+        Energy, Exhausted, FaunaBehavior, FaunaId, FaunaType, HarvestNoise, Integrity, Inventory,
+        NodeHarvestNoise, OngoingAction, Outpost, PerceptionRange, Position, RequiresThawLevel,
+        ResourceNodeId, ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType,
+        RouteEndpoints, RouteId, RouteLength, StationaryTicks, Terrain, ThawState, Traversable,
+        TraversalCost, Velocity, ZoneBounds, ZoneId,
     };
     use crate::ecs::resources::{
         AdaptationTrackers, DisasterEvents, DisasterTracker, EpisodeConfigRes, EventLog,
@@ -1419,7 +1672,6 @@ mod tests {
                 zones: vec![ZoneConfig {
                     zone_id: 2,
                     position: Position2D { x: -30.0, y: 35.0 },
-                    radius: 35.0,
                     initial_terrain: "thawed".to_string(),
                     initial_thaw_level: 1.0,
                 }],
@@ -1478,6 +1730,7 @@ mod tests {
                 leviathan_departure_ticks: 300,
                 repel_threshold: 3,
                 repel_window: 120,
+                territory_radius: 30.0,
             },
             disasters: vec![DisasterSchedule {
                 id: 1,
@@ -1520,11 +1773,28 @@ mod tests {
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60, false));
 
+        // Two zones + a traversable route between them. Exhausted agents
+        // should advance progress at half the normal speed.
         world.spawn((
             ZoneId(1),
             Position(Position2D { x: 0.0, y: 0.0 }),
-            ZoneBounds { radius: 50.0 },
+            ZoneBounds,
             Terrain::Thawed,
+        ));
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: 100.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            RouteId(1),
+            RouteEndpoints(ZoneId(1), ZoneId(2)),
+            Traversable(true),
+            Terrain::Thawed,
+            BaseTraversalCost(1.0),
+            TraversalCost(1.0),
+            RouteLength(100.0),
         ));
 
         let agent = world
@@ -1533,6 +1803,7 @@ mod tests {
                 Position(Position2D { x: 0.0, y: 0.0 }),
                 Velocity(Position2D::default()),
                 CurrentZone(ZoneId(1)),
+                AgentLocation::InZone(ZoneId(1)),
                 Energy {
                     current: 0.0,
                     max: 100.0,
@@ -1540,7 +1811,7 @@ mod tests {
                 },
                 Exhausted(true),
                 ActionBuffer(Action::Move {
-                    target: Position2D { x: 10.0, y: 0.0 },
+                    target: Position2D { x: 100.0, y: 0.0 },
                 }),
                 ActionOutcome::default(),
             ))
@@ -1549,15 +1820,25 @@ mod tests {
         schedule.run(&mut world);
         world.flush();
 
+        // Effective speed = 2.0 * 0.5 = 1.0. route_length = 100.
+        // progress_delta = 1.0 / 100.0 = 0.01. Position lerps from (0,0)
+        // toward (100,0) by 1% -> (1.0, 0.0).
         let position = world.get::<Position>(agent).unwrap().0;
         let velocity = world.get::<Velocity>(agent).unwrap().0;
-        let energy = world.get::<Energy>(agent).unwrap();
         let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        let location = *world.get::<AgentLocation>(agent).unwrap();
 
         assert!((position.x - 1.0).abs() < 1e-6);
         assert_eq!(position.y, 0.0);
         assert!((velocity.x - 1.0).abs() < 1e-6);
-        assert_eq!(energy.current, 0.0);
+        assert!(matches!(
+            location,
+            AgentLocation::OnRoute {
+                from_zone: ZoneId(1),
+                to_zone: ZoneId(2),
+                ..
+            }
+        ));
         assert!(matches!(
             outcome.result,
             crate::ecs::components::ActionResult::Pending
@@ -1576,32 +1857,39 @@ mod tests {
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60, false));
 
+        // Point zones at (0,0) and (30,0). Route length = 30 (euclidean).
         world.spawn((
             ZoneId(1),
             Position(Position2D { x: 0.0, y: 0.0 }),
-            ZoneBounds { radius: 5.0 },
+            ZoneBounds,
             Terrain::Thawed,
         ));
         world.spawn((
             ZoneId(2),
-            Position(Position2D { x: 20.0, y: 0.0 }),
-            ZoneBounds { radius: 5.0 },
+            Position(Position2D { x: 30.0, y: 0.0 }),
+            ZoneBounds,
             Terrain::Thawed,
         ));
+        let route_length = 30.0;
         let route = world
             .spawn((
                 RouteId(1),
                 RouteEndpoints(ZoneId(1), ZoneId(2)),
                 Traversable(false),
+                Terrain::Thawed,
+                BaseTraversalCost(1.0),
+                TraversalCost(1.0),
+                RouteLength(route_length),
             ))
             .id();
 
         let agent = world
             .spawn((
                 AgentId(0),
-                Position(Position2D { x: 4.0, y: 0.0 }),
+                Position(Position2D { x: 0.0, y: 0.0 }),
                 Velocity(Position2D::default()),
                 CurrentZone(ZoneId(1)),
+                AgentLocation::InZone(ZoneId(1)),
                 Energy {
                     current: 100.0,
                     max: 100.0,
@@ -1609,7 +1897,224 @@ mod tests {
                 },
                 Exhausted(false),
                 ActionBuffer(Action::Move {
-                    target: Position2D { x: 20.0, y: 0.0 },
+                    target: Position2D { x: 30.0, y: 0.0 },
+                }),
+                ActionOutcome::default(),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        // Route not traversable -> immediate FailedPrecondition, agent
+        // stays at the zone 1 center point.
+        let position = world.get::<Position>(agent).unwrap().0;
+        let zone = world.get::<CurrentZone>(agent).unwrap().0;
+        let location = *world.get::<AgentLocation>(agent).unwrap();
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+
+        assert_eq!(position.x, 0.0);
+        assert_eq!(position.y, 0.0);
+        assert_eq!(zone, ZoneId(1));
+        assert!(matches!(location, AgentLocation::InZone(ZoneId(1))));
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::FailedPrecondition
+        ));
+
+        // Make the route traversable and run again.
+        world.get_mut::<Traversable>(route).unwrap().0 = true;
+
+        // Tick N+1: route open -> agent transitions to OnRoute and advances
+        // effective_speed/route_length = 10/30 ~= 0.333 progress.
+        schedule.run(&mut world);
+        world.flush();
+
+        let position = world.get::<Position>(agent).unwrap().0;
+        let location = *world.get::<AgentLocation>(agent).unwrap();
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        // Position at (0 + 30 * 1/3, 0) = (10, 0).
+        assert!((position.x - 10.0).abs() < 1e-4);
+        assert!(matches!(
+            location,
+            AgentLocation::OnRoute {
+                from_zone: ZoneId(1),
+                to_zone: ZoneId(2),
+                ..
+            }
+        ));
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::Pending
+        ));
+
+        // Tick N+2: progress ~ 2/3, position at (20, 0).
+        schedule.run(&mut world);
+        world.flush();
+        let position = world.get::<Position>(agent).unwrap().0;
+        assert!((position.x - 20.0).abs() < 1e-4);
+
+        // Tick N+3: progress hits 1.0, agent arrives at zone 2 center.
+        schedule.run(&mut world);
+        world.flush();
+        let position = world.get::<Position>(agent).unwrap().0;
+        let zone = world.get::<CurrentZone>(agent).unwrap().0;
+        let location = *world.get::<AgentLocation>(agent).unwrap();
+        assert!((position.x - 30.0).abs() < 1e-4);
+        assert_eq!(zone, ZoneId(2));
+        assert!(matches!(location, AgentLocation::InZone(ZoneId(2))));
+    }
+
+    /// Agent mid-route when route floods should freeze and fail; re-issuing
+    /// Move after traversability restores should resume from current progress.
+    #[test]
+    fn route_flood_mid_transit_freezes_agent_until_restored() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_movement);
+
+        let mut params = GameParams::default();
+        params.movement_speed = 10.0;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(SimClock::new(60, false));
+
+        world.spawn((
+            ZoneId(1),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: 30.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        let route = world
+            .spawn((
+                RouteId(1),
+                RouteEndpoints(ZoneId(1), ZoneId(2)),
+                Traversable(true),
+                Terrain::Thawed,
+                BaseTraversalCost(1.0),
+                TraversalCost(1.0),
+                RouteLength(30.0),
+            ))
+            .id();
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                // Start at zone 1's center (point-zones model).
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Velocity(Position2D::default()),
+                CurrentZone(ZoneId(1)),
+                AgentLocation::OnRoute {
+                    route: RouteId(1),
+                    from_zone: ZoneId(1),
+                    to_zone: ZoneId(2),
+                    progress: 0.0,
+                },
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Move {
+                    target: Position2D { x: 30.0, y: 0.0 },
+                }),
+                ActionOutcome::default(),
+            ))
+            .id();
+
+        // Tick 1: advance once along the route. progress 10/30 = 1/3.
+        // Position lerps from (0,0) -> (30,0) by 1/3 -> (10, 0).
+        schedule.run(&mut world);
+        world.flush();
+        let pos_before_flood = world.get::<Position>(agent).unwrap().0;
+        assert!((pos_before_flood.x - 10.0).abs() < 1e-4);
+
+        // Route floods.
+        world.get_mut::<Traversable>(route).unwrap().0 = false;
+        world
+            .get_mut::<Terrain>(route)
+            .unwrap()
+            .clone_from(&Terrain::Flooded);
+
+        // Tick 2: attempt to advance -- frozen, FailedPrecondition, position unchanged.
+        schedule.run(&mut world);
+        world.flush();
+        let pos_during_flood = world.get::<Position>(agent).unwrap().0;
+        let location_during_flood = *world.get::<AgentLocation>(agent).unwrap();
+        let outcome = world.get::<ActionOutcome>(agent).unwrap().clone();
+        assert!((pos_during_flood.x - pos_before_flood.x).abs() < 1e-9);
+        assert!(matches!(
+            location_during_flood,
+            AgentLocation::OnRoute { .. }
+        ));
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::FailedPrecondition
+        ));
+
+        // Route restored.
+        world.get_mut::<Traversable>(route).unwrap().0 = true;
+        world
+            .get_mut::<Terrain>(route)
+            .unwrap()
+            .clone_from(&Terrain::Thawed);
+
+        // Tick 3: advance resumes from saved progress. Another 1/3 -> (20, 0).
+        schedule.run(&mut world);
+        world.flush();
+        let pos_after_restore = world.get::<Position>(agent).unwrap().0;
+        assert!((pos_after_restore.x - 20.0).abs() < 1e-4);
+    }
+
+    /// Agent trying to move to a zone without a route fails immediately.
+    #[test]
+    fn move_to_unconnected_zone_fails_precondition() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_movement);
+
+        let mut params = GameParams::default();
+        params.movement_speed = 5.0;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(SimClock::new(60, false));
+
+        world.spawn((
+            ZoneId(1),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: 40.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        // No route between zones.
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Velocity(Position2D::default()),
+                CurrentZone(ZoneId(1)),
+                AgentLocation::InZone(ZoneId(1)),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Move {
+                    target: Position2D { x: 40.0, y: 0.0 },
                 }),
                 ActionOutcome::default(),
             ))
@@ -1619,31 +2124,111 @@ mod tests {
         world.flush();
 
         let position = world.get::<Position>(agent).unwrap().0;
-        let zone = world.get::<CurrentZone>(agent).unwrap().0;
+        let location = *world.get::<AgentLocation>(agent).unwrap();
         let outcome = world.get::<ActionOutcome>(agent).unwrap();
-
-        assert_eq!(position.x, 4.0);
-        assert_eq!(zone, ZoneId(1));
+        assert_eq!(position.x, 0.0);
+        assert!(matches!(location, AgentLocation::InZone(ZoneId(1))));
         assert!(matches!(
             outcome.result,
             crate::ecs::components::ActionResult::FailedPrecondition
         ));
+    }
 
-        world.get_mut::<Traversable>(route).unwrap().0 = true;
+    /// Multi-hop Move: target is 2 zones away with no direct route. The sim
+    /// should pathfind and move the agent toward the first hop, then (next
+    /// tick) continue toward the final target.
+    #[test]
+    fn move_multi_hop_pathfinds_through_intermediate_zone() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_movement);
 
+        let mut params = GameParams::default();
+        params.movement_speed = 30.0;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(SimClock::new(60, false));
+
+        // 3 zones in a line: 0 -- 1 -- 2. Direct routes 0<->1 and 1<->2, but
+        // no 0<->2. Agent at zone 0 wants to reach zone 2.
+        world.spawn((
+            ZoneId(0),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            ZoneId(1),
+            Position(Position2D { x: 30.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: 60.0, y: 0.0 }),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            RouteId(0),
+            RouteEndpoints(ZoneId(0), ZoneId(1)),
+            Traversable(true),
+            Terrain::Thawed,
+            BaseTraversalCost(1.0),
+            TraversalCost(1.0),
+            RouteLength(30.0),
+        ));
+        world.spawn((
+            RouteId(1),
+            RouteEndpoints(ZoneId(1), ZoneId(2)),
+            Traversable(true),
+            Terrain::Thawed,
+            BaseTraversalCost(1.0),
+            TraversalCost(1.0),
+            RouteLength(30.0),
+        ));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Velocity(Position2D::default()),
+                CurrentZone(ZoneId(0)),
+                AgentLocation::InZone(ZoneId(0)),
+                Energy {
+                    current: 1000.0,
+                    max: 1000.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                // Target is at zone 2's center (60, 0). No direct 0<->2 route.
+                ActionBuffer(Action::Move {
+                    target: Position2D { x: 60.0, y: 0.0 },
+                }),
+                ActionOutcome::default(),
+            ))
+            .id();
+
+        // Tick 1: sim pathfinds, picks zone 1 as next hop, advances along
+        // route 0. effective_speed=30, route_length=30 -> progress=1.0 ->
+        // arrives at zone 1 center (30, 0) this tick.
         schedule.run(&mut world);
         world.flush();
-
         let position = world.get::<Position>(agent).unwrap().0;
-        let zone = world.get::<CurrentZone>(agent).unwrap().0;
-        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        let location = *world.get::<AgentLocation>(agent).unwrap();
+        assert!((position.x - 30.0).abs() < 1e-4);
+        assert!(matches!(location, AgentLocation::InZone(ZoneId(1))));
 
-        assert_eq!(position.x, 14.0);
-        assert_eq!(zone, ZoneId(1));
-        assert!(matches!(
-            outcome.result,
-            crate::ecs::components::ActionResult::Pending
-        ));
+        // Tick 2: now at zone 1, agent's Move still targets (60, 0) -> zone 2.
+        // Sim finds direct route 1<->2 (no pathfinding needed this time),
+        // transitions to OnRoute and advances full route length -> arrives
+        // at zone 2 center (60, 0).
+        schedule.run(&mut world);
+        world.flush();
+        let position = world.get::<Position>(agent).unwrap().0;
+        let location = *world.get::<AgentLocation>(agent).unwrap();
+        assert!((position.x - 60.0).abs() < 1e-4);
+        assert!(matches!(location, AgentLocation::InZone(ZoneId(2))));
     }
 
     #[test]
@@ -1666,7 +2251,7 @@ mod tests {
         world.spawn((
             ZoneId(2),
             Position(Position2D { x: -30.0, y: 35.0 }),
-            ZoneBounds { radius: 35.0 },
+            ZoneBounds,
             BiosphereActivity { level: 200.0 },
             HarvestNoise { level: 0.0 },
         ));
@@ -1742,7 +2327,7 @@ mod tests {
         world.spawn((
             ZoneId(2),
             Position(Position2D { x: -30.0, y: 35.0 }),
-            ZoneBounds { radius: 35.0 },
+            ZoneBounds,
             BiosphereActivity { level: 1.0 },
             HarvestNoise { level: 0.0 },
         ));
@@ -1798,7 +2383,7 @@ mod tests {
         let zone = world
             .spawn((
                 ZoneId(2),
-                ZoneBounds { radius: 35.0 },
+                ZoneBounds,
                 Terrain::Thawed,
                 BiosphereActivity { level: 0.2 },
             ))
@@ -1840,11 +2425,7 @@ mod tests {
         params.gather_range = 20.0;
         world.insert_resource(GameParamsRes(params));
 
-        world.spawn((
-            ZoneId(1),
-            ZoneBounds { radius: 50.0 },
-            HarvestNoise { level: 0.0 },
-        ));
+        world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
 
         let agent = world
             .spawn((
@@ -1909,11 +2490,7 @@ mod tests {
         params.gather_range = 20.0;
         world.insert_resource(GameParamsRes(params));
 
-        world.spawn((
-            ZoneId(1),
-            ZoneBounds { radius: 50.0 },
-            HarvestNoise { level: 0.0 },
-        ));
+        world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
 
         let agent = world
             .spawn((
@@ -2014,11 +2591,7 @@ mod tests {
         params.gather_range = 20.0;
         world.insert_resource(GameParamsRes(params));
 
-        world.spawn((
-            ZoneId(1),
-            ZoneBounds { radius: 50.0 },
-            HarvestNoise { level: 0.0 },
-        ));
+        world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
 
         let agent = world
             .spawn((
@@ -2117,7 +2690,7 @@ mod tests {
         world.spawn((
             ZoneId(2),
             Position(Position2D { x: -30.0, y: 35.0 }),
-            ZoneBounds { radius: 35.0 },
+            ZoneBounds,
             ThawState { level: 1.0 },
             BiosphereActivity { level: 0.0 },
             Terrain::Thawed,
@@ -2171,7 +2744,7 @@ mod tests {
 
     #[test]
     fn or_standard_plague_conversion_regen_matches_legacy_60hz() {
-        let path = std::path::Path::new("episodes/or_standard.toml");
+        let path = std::path::Path::new("episodes/old/or_standard.toml");
         if !path.exists() {
             return;
         }
@@ -2334,12 +2907,15 @@ pub fn tick_resources(
 
         accessible.0 = is_accessible;
 
-        // Regeneration: only if node has some quantity and is below max
-        if quantity.current > 0.0 && quantity.current < quantity.max {
+        // Regeneration: any node below max regenerates each tick. The
+        // previous `> 0.0` guard turned routine over-extraction into
+        // permanent node death, which the DP scheduler's continuous-
+        // regen supply model has no way to anticipate and which doesn't
+        // match the ecological priors of the rest of the sim. Clamping
+        // to `>= 0.0` afterwards keeps any negative outliers safe.
+        if quantity.current < quantity.max {
             quantity.current = (quantity.current + quantity.regen_rate).min(quantity.max);
         }
-
-        // Depleted nodes stay at 0
         if quantity.current < 0.0 {
             quantity.current = 0.0;
         }
@@ -2729,6 +3305,7 @@ pub fn apply_deposit(
         (
             &AgentId,
             &Position,
+            Option<&AgentLocation>,
             &Exhausted,
             &ActionBuffer,
             &mut ActionOutcome,
@@ -2758,13 +3335,38 @@ pub fn apply_deposit(
     let (outpost_pos, mut thermal, mut power, mut biofilter, mut depot) = outpost_data.unwrap();
     let outpost_pos = outpost_pos.0;
 
-    for (_agent_id, agent_pos, _exhausted, action_buffer, mut outcome, mut inventory, ongoing) in
-        agents.iter_mut()
+    for (
+        _agent_id,
+        agent_pos,
+        location,
+        _exhausted,
+        action_buffer,
+        mut outcome,
+        mut inventory,
+        ongoing,
+    ) in agents.iter_mut()
     {
         let (target_id, slot_idx) = match &action_buffer.0 {
             Action::Deposit { target, slot } => (*target, *slot),
             _ => continue,
         };
+
+        // Precondition: agent must be in a zone to deposit.
+        if location.and_then(|l| l.route()).is_some() {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "deposit".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "deposit".to_string(),
+                    target: Some(target_id),
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("agent is on a route; must be in a zone to deposit".to_string()),
+            };
+            continue;
+        }
 
         // If agent has an ongoing multi-tick action, don't process deposit
         if ongoing.is_some() {
@@ -3112,10 +3714,15 @@ pub fn tick_fauna(
     let fauna_cfg = &config.0.fauna;
     let base_speed = params.0.movement_speed;
 
-    // Build zone lookup (BTreeMap for deterministic iteration with RNG)
+    // Build zone lookup (BTreeMap for deterministic iteration with RNG).
+    // Under point zones all fauna share a global `territory_radius` instead
+    // of a per-zone radius.
+    let territory_radius = fauna_cfg.territory_radius;
     let zone_map: std::collections::BTreeMap<u32, (Position2D, f32, f32, f32)> = zones
         .iter()
-        .map(|(id, pos, bounds, bio, noise)| (id.0, (pos.0, bounds.radius, bio.level, noise.level)))
+        .map(|(id, pos, _bounds, bio, noise)| {
+            (id.0, (pos.0, territory_radius, bio.level, noise.level))
+        })
         .collect();
 
     // Count existing leviathans
@@ -4156,28 +4763,99 @@ fn route_key(a: ZoneId, b: ZoneId) -> (u32, u32) {
     if a.0 <= b.0 { (a.0, b.0) } else { (b.0, a.0) }
 }
 
-fn has_traversable_route(
-    current_zone: ZoneId,
-    next_zone: ZoneId,
-    traversable_routes: &std::collections::HashSet<(u32, u32)>,
-) -> bool {
-    traversable_routes.contains(&route_key(current_zone, next_zone))
-}
-
-// Helper: find which zone a position is in
-pub fn find_zone_for_position(
-    pos: &Position2D,
-    zones: &[(ZoneId, Position2D, f32)], // (id, center, radius)
-) -> Option<ZoneId> {
+// Helper: find the zone whose center is closest to a position.
+// Under point zones there is no radius containment check -- every position
+// resolves to its nearest zone. Returns None only if zones is empty.
+pub fn find_zone_for_position(pos: &Position2D, zones: &[(ZoneId, Position2D)]) -> Option<ZoneId> {
     zones
         .iter()
-        .filter(|(_, center, radius)| distance(pos, center) <= *radius)
-        .min_by(|(_, ca, _), (_, cb, _)| {
+        .min_by(|(_, ca), (_, cb)| {
             let da = distance(pos, ca);
             let db = distance(pos, cb);
             da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
         })
-        .map(|(id, _, _)| *id)
+        .map(|(id, _)| *id)
+}
+
+/// Dijkstra over the traversable-routes graph. Returns the next-hop zone on
+/// the shortest path from `start` to `target`, or None if no path exists.
+/// Weights are pure `route.length` -- movement speed is constant regardless
+/// of terrain, so the physically shortest path is the time-optimal one.
+fn find_next_hop(
+    start: ZoneId,
+    target: ZoneId,
+    route_by_endpoints: &std::collections::HashMap<(u32, u32), RouteData>,
+) -> Option<ZoneId> {
+    use std::cmp::Ordering;
+    use std::collections::{BinaryHeap, HashMap};
+
+    if start == target {
+        return None;
+    }
+
+    let mut adj: HashMap<u32, Vec<(u32, f32)>> = HashMap::new();
+    for ((a, b), data) in route_by_endpoints.iter() {
+        if !data.traversable {
+            continue;
+        }
+        adj.entry(*a).or_default().push((*b, data.length));
+        adj.entry(*b).or_default().push((*a, data.length));
+    }
+
+    #[derive(PartialEq)]
+    struct Node(f32, u32);
+    impl Eq for Node {}
+    impl Ord for Node {
+        fn cmp(&self, other: &Self) -> Ordering {
+            other
+                .0
+                .partial_cmp(&self.0)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| self.1.cmp(&other.1))
+        }
+    }
+    impl PartialOrd for Node {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+
+    let mut best: HashMap<u32, f32> = HashMap::new();
+    let mut prev: HashMap<u32, u32> = HashMap::new();
+    let mut heap: BinaryHeap<Node> = BinaryHeap::new();
+    best.insert(start.0, 0.0);
+    heap.push(Node(0.0, start.0));
+
+    while let Some(Node(cost, zid)) = heap.pop() {
+        if zid == target.0 {
+            break;
+        }
+        if cost > best.get(&zid).copied().unwrap_or(f32::INFINITY) + 1e-6 {
+            continue;
+        }
+        if let Some(neighbors) = adj.get(&zid) {
+            for (next, edge_len) in neighbors {
+                let ncost = cost + edge_len;
+                if ncost + 1e-6 < best.get(next).copied().unwrap_or(f32::INFINITY) {
+                    best.insert(*next, ncost);
+                    prev.insert(*next, zid);
+                    heap.push(Node(ncost, *next));
+                }
+            }
+        }
+    }
+
+    if !prev.contains_key(&target.0) {
+        return None;
+    }
+    let mut current = target.0;
+    while let Some(&p) = prev.get(&current) {
+        if p == start.0 {
+            return Some(ZoneId(current));
+        }
+        current = p;
+    }
+    None
 }
 
 // -- Disaster system (Phase 10) --
@@ -4214,7 +4892,10 @@ pub fn tick_disasters(
         ),
         With<ResourceNodeId>,
     >,
-    mut routes: Query<(&RouteId, &RouteEndpoints, &mut Traversable), With<RouteId>>,
+    mut routes: Query<
+        (&RouteId, &RouteEndpoints, &mut Traversable, &mut Terrain),
+        (With<RouteId>, Without<ZoneBounds>),
+    >,
     structure_entities: Query<
         (Entity, &CurrentZone),
         (
@@ -4427,10 +5108,13 @@ pub fn tick_disasters(
                     }
                 }
 
-                // Block affected routes
-                for (rid, _endpoints, mut trav) in routes.iter_mut() {
+                // Block affected routes and set their terrain to Flooded.
+                // Routes flood independently of their endpoint zones under the
+                // graph-topology model; this is the authoritative effect.
+                for (rid, _endpoints, mut trav, mut rterrain) in routes.iter_mut() {
                     if affected_routes.contains(&rid.0) {
                         trav.0 = false;
+                        *rterrain = Terrain::Flooded;
                     }
                 }
 
@@ -4474,15 +5158,17 @@ pub fn tick_disasters(
                 zones: affected_zones,
                 duration_ticks,
             } => {
-                // Spawn extra fauna in affected zones
+                // Spawn extra fauna in affected zones. Under point zones
+                // we scatter them within the fauna territory_radius.
+                let fauna_territory = config.0.fauna.territory_radius;
                 for zone_id in affected_zones {
                     let zone_info = zones.iter().find(|(zid, _, _, _, _, _)| zid.0 == *zone_id);
-                    if let Some((_, zpos, zbounds, _, _, _)) = zone_info {
+                    if let Some((_, zpos, _zbounds, _, _, _)) = zone_info {
                         let pack_size = rng.0.random_range(3u32..=6);
                         for _ in 0..pack_size {
                             let fid = next_id.allocate();
                             let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
-                            let dist: f32 = rng.0.random_range(0.0..zbounds.radius * 0.8);
+                            let dist: f32 = rng.0.random_range(0.0..fauna_territory * 0.8);
                             let spawn_pos = Position2D {
                                 x: zpos.0.x + angle.cos() * dist,
                                 y: zpos.0.y + angle.sin() * dist,
@@ -4682,6 +5368,7 @@ pub fn update_throughput_tracker(
 }
 
 /// Revert temporary disaster effects when they expire.
+#[allow(clippy::type_complexity)]
 pub fn revert_temporary_disasters(
     clock: Res<SimClock>,
     mut tracker: ResMut<DisasterTracker>,
@@ -4689,7 +5376,10 @@ pub fn revert_temporary_disasters(
         (&ZoneId, &ThawState, &mut Terrain, &mut BiosphereActivity),
         With<ZoneBounds>,
     >,
-    mut routes: Query<(&RouteId, &mut Traversable), With<RouteId>>,
+    mut routes: Query<
+        (&RouteId, &mut Traversable, &mut Terrain, &RouteThawState),
+        (With<RouteId>, Without<ZoneBounds>),
+    >,
 ) {
     let mut expired_indices: Vec<usize> = Vec::new();
 
@@ -4717,10 +5407,19 @@ pub fn revert_temporary_disasters(
                         };
                     }
                 }
-                // Restore routes
-                for (rid, mut trav) in routes.iter_mut() {
+                // Restore routes: traversable + terrain based on route thaw
+                for (rid, mut trav, mut rterrain, rthaw) in routes.iter_mut() {
                     if temp.routes.contains(&rid.0) {
                         trav.0 = true;
+                        if *rterrain == Terrain::Flooded {
+                            *rterrain = if rthaw.level >= 0.7 {
+                                Terrain::Thawed
+                            } else if rthaw.level >= 0.3 {
+                                Terrain::Thawing
+                            } else {
+                                Terrain::Frozen
+                            };
+                        }
                     }
                 }
                 println!("thaw: temporary flood expired for zones {:?}", temp.zones);
@@ -4771,6 +5470,7 @@ pub fn apply_build(
             Entity,
             &AgentId,
             &Position,
+            Option<&AgentLocation>,
             &mut Energy,
             &Exhausted,
             &ActionBuffer,
@@ -4787,16 +5487,18 @@ pub fn apply_build(
     // Collect structure positions for spacing checks
     let existing_structures: Vec<Position2D> = structures.iter().map(|(_, pos)| pos.0).collect();
 
-    // Build zone lookup for position->zone mapping
-    let zone_list: Vec<(ZoneId, Position2D, f32, Terrain)> = zones
+    // Build zone lookup for position->zone mapping (under point zones we
+    // pick the closest zone center).
+    let zone_list: Vec<(ZoneId, Position2D, Terrain)> = zones
         .iter()
-        .map(|(id, pos, bounds, terrain)| (*id, pos.0, bounds.radius, *terrain))
+        .map(|(id, pos, _bounds, terrain)| (*id, pos.0, *terrain))
         .collect();
 
     for (
         agent_entity,
         _agent_id,
         agent_pos,
+        location,
         mut energy,
         exhausted,
         action_buffer,
@@ -4832,6 +5534,23 @@ pub fn apply_build(
                 continue;
             }
         };
+
+        // Precondition: agent must be in a zone to build.
+        if location.and_then(|l| l.route()).is_some() {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                action_executed: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("agent is on a route; must be in a zone to build".to_string()),
+            };
+            continue;
+        }
 
         // Check ongoing build
         if let Some(mut ongoing) = ongoing_opt
@@ -4900,15 +5619,15 @@ pub fn apply_build(
             // Completion: spawn the structure
             commands.entity(agent_entity).remove::<OngoingAction>();
 
+            // Pick the zone whose center is closest to build_pos (point zones).
             let build_zone = zone_list
                 .iter()
-                .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
-                .min_by(|(_, ca, _, _), (_, cb, _, _)| {
+                .min_by(|(_, ca, _), (_, cb, _)| {
                     let da = distance(&build_pos, ca);
                     let db = distance(&build_pos, cb);
                     da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
                 })
-                .map(|(id, _, _, _)| *id)
+                .map(|(id, _, _)| *id)
                 .unwrap_or(ZoneId(0));
 
             let sid = next_id.allocate();
@@ -5006,16 +5725,16 @@ pub fn apply_build(
             continue;
         }
 
-        // Terrain check: cannot build on flooded terrain
+        // Terrain check: cannot build on flooded terrain. Picks the closest
+        // zone's terrain under point-zones.
         let build_terrain = zone_list
             .iter()
-            .filter(|(_, center, radius, _)| distance(&build_pos, center) <= *radius)
-            .min_by(|(_, ca, _, _), (_, cb, _, _)| {
+            .min_by(|(_, ca, _), (_, cb, _)| {
                 let da = distance(&build_pos, ca);
                 let db = distance(&build_pos, cb);
                 da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
             })
-            .map(|(_, _, _, terrain)| *terrain);
+            .map(|(_, _, terrain)| *terrain);
 
         match build_terrain {
             Some(Terrain::Flooded) | None => {
@@ -5157,6 +5876,7 @@ pub fn apply_repair(
             Entity,
             &AgentId,
             &Position,
+            Option<&AgentLocation>,
             &mut Energy,
             &Exhausted,
             &ActionBuffer,
@@ -5185,6 +5905,7 @@ pub fn apply_repair(
         agent_entity,
         _agent_id,
         agent_pos,
+        location,
         mut energy,
         exhausted,
         action_buffer,
@@ -5216,6 +5937,23 @@ pub fn apply_repair(
                 continue;
             }
         };
+
+        // Precondition: agent must be in a zone to repair.
+        if location.and_then(|l| l.route()).is_some() {
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "repair".to_string(),
+                    target: Some(target_id),
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("agent is on a route; must be in a zone to repair".to_string()),
+            };
+            continue;
+        }
 
         // Check ongoing repair
         if let Some(mut ongoing) = ongoing_opt
@@ -5585,7 +6323,6 @@ mod regression_tests {
                 zones: vec![ZoneConfig {
                     zone_id: 2,
                     position: Position2D { x: 0.0, y: 0.0 },
-                    radius: 80.0,
                     initial_terrain: "thawed".to_string(),
                     initial_thaw_level: 1.0,
                 }],
@@ -5644,6 +6381,7 @@ mod regression_tests {
                 leviathan_departure_ticks: 300,
                 repel_threshold: 3,
                 repel_window: 120,
+                territory_radius: 30.0,
             },
             disasters: vec![],
             corruption: CorruptionConfig {
@@ -5950,7 +6688,7 @@ mod regression_tests {
         world.spawn((
             zone,
             Position(Position2D { x: 0.0, y: 0.0 }),
-            ZoneBounds { radius: 80.0 },
+            ZoneBounds,
             BiosphereActivity { level: 1.0 },
             HarvestNoise { level: 0.0 },
         ));
@@ -6032,7 +6770,7 @@ mod regression_tests {
         world.spawn((
             zone,
             Position(Position2D { x: 0.0, y: 0.0 }),
-            ZoneBounds { radius: 80.0 },
+            ZoneBounds,
             BiosphereActivity { level: 1.0 },
             HarvestNoise { level: 0.0 },
         ));

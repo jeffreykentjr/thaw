@@ -22,6 +22,12 @@ pub struct RouteBundle {
     pub base_traversal_cost: BaseTraversalCost,
     pub traversal_cost: TraversalCost,
     pub thaw_state: RouteThawState,
+    /// Route terrain (frozen/thawing/thawed/flooded/overgrown). Independent
+    /// of endpoint-zone terrain; disasters can flood a route directly.
+    pub terrain: Terrain,
+    /// Straight-line travel distance on this route.
+    /// Set at spawn from distance(zone_a, zone_b) (zones are points).
+    pub length: RouteLength,
 }
 
 #[derive(Bundle)]
@@ -29,6 +35,12 @@ pub struct AgentBundle {
     pub agent_id: AgentId,
     pub position: Position,
     pub velocity: Velocity,
+    /// Graph-topology authoritative location (InZone or OnRoute).
+    pub location: AgentLocation,
+    /// Legacy zone tracker kept in sync with `location`. When `location` is
+    /// `InZone(z)`, this is `z`. When `location` is `OnRoute { ... }`, this
+    /// retains the zone the agent most recently left (so downstream code that
+    /// only cares about "nearest zone" keeps working).
     pub current_zone: CurrentZone,
     pub energy: Energy,
     pub exhausted: Exhausted,

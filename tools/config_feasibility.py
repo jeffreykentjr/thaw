@@ -77,7 +77,6 @@ class Point:
 class Zone:
     zone_id: int
     position: Point
-    radius: float
     initial_terrain: str
     initial_thaw_level: float
 
@@ -89,6 +88,11 @@ class Route:
     zone_b: int
     initial_traversable: bool
     base_traversal_cost: float
+    # Route geometry. Under the point-zones model `length` is the euclidean
+    # distance between zone centers (set at load time). `initial_terrain`
+    # defaults to "frozen" if omitted in the TOML.
+    length: float = 0.0
+    initial_terrain: str = "frozen"
 
 
 @dataclass(frozen=True)
@@ -347,7 +351,6 @@ def load_episode(path: Path) -> Episode:
         int(zone["zone_id"]): Zone(
             zone_id=int(zone["zone_id"]),
             position=parse_point(zone["position"]),
-            radius=float(zone["radius"]),
             initial_terrain=str(zone["initial_terrain"]),
             initial_thaw_level=float(zone["initial_thaw_level"]),
         )
@@ -371,16 +374,31 @@ def load_episode(path: Path) -> Episode:
         )
         for index, resource in enumerate(raw.get("resources", []))
     ]
-    routes = [
-        Route(
-            route_id=int(route["route_id"]),
-            zone_a=int(route["zone_a"]),
-            zone_b=int(route["zone_b"]),
-            initial_traversable=bool(route.get("initial_traversable", True)),
-            base_traversal_cost=float(route.get("base_traversal_cost", 1.0)),
+    def _build_route(r: dict[str, Any]) -> Route:
+        zone_a_id = int(r["zone_a"])
+        zone_b_id = int(r["zone_b"])
+        za = zones.get(zone_a_id)
+        zb = zones.get(zone_b_id)
+        if za is not None and zb is not None:
+            # Point-zones model: route length is the euclidean distance
+            # between zone centers (no radius subtraction).
+            length = math.sqrt(
+                (za.position.x - zb.position.x) ** 2
+                + (za.position.y - zb.position.y) ** 2
+            )
+        else:
+            length = 0.0
+        return Route(
+            route_id=int(r["route_id"]),
+            zone_a=zone_a_id,
+            zone_b=zone_b_id,
+            initial_traversable=bool(r.get("initial_traversable", True)),
+            base_traversal_cost=float(r.get("base_traversal_cost", 1.0)),
+            length=length,
+            initial_terrain=str(r.get("initial_terrain", "frozen")),
         )
-        for route in raw["map"].get("routes", [])
-    ]
+
+    routes = [_build_route(r) for r in raw["map"].get("routes", [])]
     disasters = [
         Disaster(
             disaster_id=int(disaster["id"]),
@@ -710,6 +728,40 @@ def terrain_at_tick(
     return terrain
 
 
+def route_terrain_at_tick(
+    episode: Episode,
+    route_id: int,
+    tick: int,
+    resolved_disasters: list[ResolvedDisaster],
+) -> str:
+    """Route terrain under the graph-topology refactor.
+
+    Starts from the route's `initial_terrain`. A flood disaster that lists
+    this route in `effect.routes` flips terrain to "flooded" for the duration
+    (or permanently if `temporary: false`).
+    """
+    route = next(
+        (candidate for candidate in episode.routes if candidate.route_id == route_id),
+        None,
+    )
+    if route is None:
+        return "frozen"
+    terrain = route.initial_terrain
+    for disaster in resolved_disasters:
+        if disaster.effect_type != "flood":
+            continue
+        if route_id not in disaster.effect.get("routes", []):
+            continue
+        temporary = bool(disaster.effect.get("temporary", False))
+        if temporary:
+            duration = int(disaster.effect.get("duration_ticks") or 600)
+            if disaster.tick <= tick < disaster.tick + duration:
+                return "flooded"
+        elif disaster.tick <= tick:
+            return "flooded"
+    return terrain
+
+
 def bio_activity_at_tick(
     episode: Episode,
     zone_id: int,
@@ -777,39 +829,127 @@ def route_traversable_at_tick(
     return traversable
 
 
+def _route_terrain_multiplier_value(terrain: str) -> float:
+    """Per-unit-distance energy multiplier for a route's current terrain."""
+    if terrain == "flooded":
+        return 2.0
+    if terrain == "overgrown":
+        return 1.5
+    return 1.0
+
+
+def _shortest_path_dijkstra(
+    episode: Episode,
+    destination_zone_id: int,
+    tick: int,
+    resolved_disasters: list[ResolvedDisaster],
+) -> tuple[float, float, list[int], list[int]] | None:
+    """Core pathfinder. Selects the energy-optimal path and reports BOTH its
+    physical length (for time calcs) and its energy-weighted length (for
+    selection/reference), plus the zones and routes traversed.
+
+    Path selection is optimized by energy-weighted edge cost:
+        edge_energy = route.length * base_traversal_cost * terrain_mult(tick)
+
+    Returned tuple: (physical_length, energy_length, zones_on_path, routes_on_path).
+    """
+    if destination_zone_id == episode.outpost_zone_id:
+        return (0.0, 0.0, [episode.outpost_zone_id], [])
+
+    # adjacency: zone -> [(neighbor, route_id, physical_length, energy_weight)]
+    adjacency: dict[int, list[tuple[int, int, float, float]]] = {
+        zone_id: [] for zone_id in episode.zones
+    }
+    for route in episode.routes:
+        if not route_traversable_at_tick(episode, route.route_id, tick, resolved_disasters):
+            continue
+        terrain = route_terrain_at_tick(episode, route.route_id, tick, resolved_disasters)
+        terrain_mult = _route_terrain_multiplier_value(terrain)
+        energy_w = route.length * route.base_traversal_cost * terrain_mult
+        adjacency[route.zone_a].append(
+            (route.zone_b, route.route_id, route.length, energy_w)
+        )
+        adjacency[route.zone_b].append(
+            (route.zone_a, route.route_id, route.length, energy_w)
+        )
+
+    # Dijkstra priority is energy_weight; physical length is tracked alongside.
+    best_energy: dict[int, float] = {episode.outpost_zone_id: 0.0}
+    best_physical: dict[int, float] = {episode.outpost_zone_id: 0.0}
+    prev: dict[int, tuple[int, int]] = {}  # zone -> (prev_zone, route_id)
+    # Heap entries: (energy_cost, physical_dist, zone_id)
+    frontier: list[tuple[float, float, int]] = [(0.0, 0.0, episode.outpost_zone_id)]
+    while frontier:
+        ec, pd, zone_id = heapq.heappop(frontier)
+        if zone_id == destination_zone_id:
+            # Walk back to collect zones and routes.
+            zones_path: list[int] = [destination_zone_id]
+            routes_path: list[int] = []
+            cursor = destination_zone_id
+            while cursor in prev:
+                pz, rid = prev[cursor]
+                routes_path.append(rid)
+                zones_path.append(pz)
+                cursor = pz
+            zones_path.reverse()
+            routes_path.reverse()
+            return (pd, ec, zones_path, routes_path)
+        if ec > best_energy.get(zone_id, math.inf) + 1e-9:
+            continue
+        for neighbor, route_id, phys, energy_w in adjacency.get(zone_id, []):
+            next_ec = ec + energy_w
+            if next_ec + 1e-9 < best_energy.get(neighbor, math.inf):
+                best_energy[neighbor] = next_ec
+                best_physical[neighbor] = pd + phys
+                prev[neighbor] = (zone_id, route_id)
+                heapq.heappush(frontier, (next_ec, pd + phys, neighbor))
+    return None
+
+
 def shortest_path_distance(
     episode: Episode,
     destination_zone_id: int,
     tick: int,
     resolved_disasters: list[ResolvedDisaster],
 ) -> float | None:
-    if destination_zone_id == episode.outpost_zone_id:
-        return 0.0
+    """Physical length (sum of route.length) along the energy-optimal path.
 
-    adjacency: dict[int, list[tuple[int, float]]] = {zone_id: [] for zone_id in episode.zones}
-    for route in episode.routes:
-        if not route_traversable_at_tick(episode, route.route_id, tick, resolved_disasters):
-            continue
-        zone_a = episode.zones[route.zone_a]
-        zone_b = episode.zones[route.zone_b]
-        edge_distance = distance(zone_a.position, zone_b.position) * route.base_traversal_cost
-        adjacency[route.zone_a].append((route.zone_b, edge_distance))
-        adjacency[route.zone_b].append((route.zone_a, edge_distance))
+    Path SELECTION is terrain-aware (Dijkstra weighted by
+    length * base_cost * terrain_mult(tick)), so the analyzer auto-reroutes
+    around overgrown/flooded routes. The RETURNED value is the pure geometric
+    length of the chosen path -- divide by movement_speed for trip duration;
+    multiply by base_move_cost * terrain_cost for energy.
 
-    frontier: list[tuple[float, int]] = [(0.0, episode.outpost_zone_id)]
-    best: dict[int, float] = {episode.outpost_zone_id: 0.0}
-    while frontier:
-        current_cost, zone_id = heapq.heappop(frontier)
-        if zone_id == destination_zone_id:
-            return current_cost
-        if current_cost > best.get(zone_id, math.inf) + 1e-9:
-            continue
-        for neighbor, edge_cost in adjacency.get(zone_id, []):
-            next_cost = current_cost + edge_cost
-            if next_cost + 1e-9 < best.get(neighbor, math.inf):
-                best[neighbor] = next_cost
-                heapq.heappush(frontier, (next_cost, neighbor))
-    return None
+    Fully impassable routes are excluded by route_traversable_at_tick.
+    """
+    result = _shortest_path_dijkstra(
+        episode, destination_zone_id, tick, resolved_disasters
+    )
+    if result is None:
+        return None
+    physical_length, _energy_length, _zones, _routes = result
+    return physical_length
+
+
+def shortest_path_energy_weight(
+    episode: Episode,
+    destination_zone_id: int,
+    tick: int,
+    resolved_disasters: list[ResolvedDisaster],
+) -> float | None:
+    """Energy-weighted path cost along the energy-optimal path.
+
+    Equals sum over the path of (route.length * base_traversal_cost *
+    terrain_mult(tick)). Useful for "how bad is the detour?" metrics.
+    Returns None if no path exists.
+    """
+    result = _shortest_path_dijkstra(
+        episode, destination_zone_id, tick, resolved_disasters
+    )
+    if result is None:
+        return None
+    _physical_length, energy_length, _zones, _routes = result
+    return energy_length
 
 
 def travel_distance_one_way(
@@ -818,11 +958,18 @@ def travel_distance_one_way(
     tick: int,
     resolved_disasters: list[ResolvedDisaster],
 ) -> float | None:
-    zone = episode.zones[node.zone_id]
+    """One-way travel distance from outpost to a resource node.
+
+    Under the point-zones model the Dijkstra sum over route lengths equals the
+    agent's actual center-to-center travel distance. The resource node lives
+    at its home zone's center, so the agent stops exactly at the zone's
+    point -- no additional interior travel, and gather_range slack is
+    absorbed in the gather action itself (not in the travel budget).
+    """
     path_distance = shortest_path_distance(episode, node.zone_id, tick, resolved_disasters)
     if path_distance is None:
         return None
-    return max(0.0, path_distance - episode.params["gather_range"])
+    return path_distance
 
 
 def extraction_required_for_lane(episode: Episode, lane: str) -> int:

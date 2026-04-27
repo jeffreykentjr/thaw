@@ -68,7 +68,6 @@ pub struct ExtractionInfo {
 pub struct ZoneInfo {
     pub zone_id: u32,
     pub position: Position2D,
-    pub radius: f32,
     pub initial_terrain: String,
     pub initial_thaw_level: f32,
 }
@@ -80,6 +79,22 @@ pub struct RouteInfo {
     pub zone_b: u32,
     pub initial_traversable: bool,
     pub base_traversal_cost: f32,
+    /// Straight-line travel distance on this route. Equals
+    /// `distance(zone_a.position, zone_b.position)` since zones are points.
+    /// Computed at spawn.
+    pub length: f32,
+    pub initial_terrain: String,
+}
+
+/// Dynamic route status in the wire observation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VisibleRoute {
+    pub route_id: u32,
+    pub zone_a: u32,
+    pub zone_b: u32,
+    pub traversable: bool,
+    pub terrain: String,
+    pub thaw_level: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -167,6 +182,8 @@ pub struct Observation {
     pub available_actions: AvailableActions,
     pub visible_agents: Vec<VisibleAgent>,
     pub visible_zones: Vec<VisibleZone>,
+    #[serde(default)]
+    pub visible_routes: Vec<VisibleRoute>,
     pub visible_resources: Vec<VisibleResource>,
     #[serde(default)]
     pub visible_fauna: Vec<VisibleFauna>,
@@ -222,6 +239,12 @@ pub struct SelfState {
     pub energy: f32,
     pub max_energy: f32,
     pub is_exhausted: bool,
+    /// Agent's location in the graph topology. Tagged enum: kind = "in_zone" or "on_route".
+    pub location: AgentLocationInfo,
+    /// Zone-scoped environment fields. When `location.kind == "on_route"` these reflect
+    /// the zone the agent most recently left (same-zone and leaving-zone cases both
+    /// populate these from that zone's state). For route traversal, consumers should
+    /// inspect `location` to know the agent is between zones.
     pub current_zone: u32,
     pub zone_terrain: String,
     pub zone_thaw_level: f32,
@@ -230,6 +253,40 @@ pub struct SelfState {
     pub biosphere_exposure: f32,
     pub corruption_phase: String,
     pub inventory: Vec<InventorySlotWire>,
+}
+
+/// Tagged-union wire representation of AgentLocation. `kind` determines which
+/// optional fields are populated. For `kind == "in_zone"`, `zone_id` is set.
+/// For `kind == "on_route"`, `route_id` and `progress` (in [0.0, 1.0]) are set.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentLocationInfo {
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zone_id: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub route_id: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<f32>,
+}
+
+impl AgentLocationInfo {
+    pub fn in_zone(zone_id: u32) -> Self {
+        Self {
+            kind: "in_zone".to_string(),
+            zone_id: Some(zone_id),
+            route_id: None,
+            progress: None,
+        }
+    }
+
+    pub fn on_route(route_id: u32, progress: f32) -> Self {
+        Self {
+            kind: "on_route".to_string(),
+            zone_id: None,
+            route_id: Some(route_id),
+            progress: Some(progress),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -11,7 +11,7 @@ feasibility analysis:
   Layer 3: Buffer trajectory verification with worst-case deposit phasing
 
 Usage:
-    python tools/feasibility_functions.py analyze episodes/or_standard.toml
+    python tools/feasibility_functions.py analyze episodes/route_phased.toml
     python tools/feasibility_functions.py analyze episodes/ --json-out report.json
 """
 from __future__ import annotations
@@ -59,9 +59,13 @@ from config_feasibility import (
 __all__ = [
     "TripParams",
     "TripResult",
+    "ComboTripParams",
+    "ComboTripResult",
     "compute_event_ticks",
     "compute_trip_params_at_tick",
+    "compute_combo_trip_params_at_tick",
     "simulate_trip_at_tick",
+    "simulate_combo_trip_at_tick",
     "analyze_episode_dp",
     "DPFeasibilityReport",
     "LaneDetail",
@@ -130,62 +134,44 @@ def worst_case_terrain_cost(
     tick: int,
     resolved_disasters: list[ResolvedDisaster],
 ) -> float:
-    """Compute the worst-case terrain energy multiplier across all zones on the
-    shortest path from the outpost to the destination.
-
-    ISSUE-014: The sim charges terrain cost based on the agent's current zone
-    each tick. If the agent traverses a flooded intermediate zone, the energy
-    cost is higher than just checking the destination zone.
+    """Worst-case terrain energy multiplier along the energy-optimal
+    outpost-to-destination path, sampling both zones visited AND routes
+    traversed. Path selection is shared with shortest_path_distance so
+    both functions agree on which route the agent takes.
     """
     if destination_zone_id == episode.outpost_zone_id:
         return terrain_energy_multiplier(
             terrain_at_tick(episode, episode.outpost_zone_id, tick, resolved_disasters)
         )
 
-    # Reconstruct the shortest path via Dijkstra with predecessor tracking
-    import heapq as _heapq
-    from config_feasibility import distance as _dist, route_traversable_at_tick
+    # Use the same Dijkstra that shortest_path_distance uses so both functions
+    # agree on the chosen path. Report the worst terrain multiplier on that path.
+    from config_feasibility import _shortest_path_dijkstra, route_terrain_at_tick
 
-    adjacency: dict[int, list[tuple[int, float]]] = {zid: [] for zid in episode.zones}
-    for route in episode.routes:
-        if not route_traversable_at_tick(episode, route.route_id, tick, resolved_disasters):
-            continue
-        za = episode.zones[route.zone_a]
-        zb = episode.zones[route.zone_b]
-        edge_dist = _dist(za.position, zb.position) * route.base_traversal_cost
-        adjacency[route.zone_a].append((route.zone_b, edge_dist))
-        adjacency[route.zone_b].append((route.zone_a, edge_dist))
+    result = _shortest_path_dijkstra(
+        episode, destination_zone_id, tick, resolved_disasters
+    )
+    if result is None:
+        # Path doesn't exist; return a baseline multiplier so callers that
+        # check reachability elsewhere don't misinterpret.
+        return 1.0
+    _physical, _energy, path_zones, path_routes = result
 
-    frontier: list[tuple[float, int]] = [(0.0, episode.outpost_zone_id)]
-    best: dict[int, float] = {episode.outpost_zone_id: 0.0}
-    prev: dict[int, int] = {}
-
-    while frontier:
-        cost, zid = _heapq.heappop(frontier)
-        if zid == destination_zone_id:
-            break
-        if cost > best.get(zid, math.inf) + 1e-9:
-            continue
-        for neighbor, edge_cost in adjacency.get(zid, []):
-            next_cost = cost + edge_cost
-            if next_cost + 1e-9 < best.get(neighbor, math.inf):
-                best[neighbor] = next_cost
-                prev[neighbor] = zid
-                _heapq.heappush(frontier, (next_cost, neighbor))
-
-    # Walk back to get all zones on the path
-    path_zones = []
-    current = destination_zone_id
-    while current in prev:
-        path_zones.append(current)
-        current = prev[current]
-    path_zones.append(episode.outpost_zone_id)
-
-    # Worst-case terrain multiplier across all zones on the path
     worst = 1.0
     for zid in path_zones:
-        t = terrain_at_tick(episode, zid, tick, resolved_disasters)
-        worst = max(worst, terrain_energy_multiplier(t))
+        worst = max(
+            worst,
+            terrain_energy_multiplier(
+                terrain_at_tick(episode, zid, tick, resolved_disasters)
+            ),
+        )
+    for rid in path_routes:
+        worst = max(
+            worst,
+            terrain_energy_multiplier(
+                route_terrain_at_tick(episode, rid, tick, resolved_disasters)
+            ),
+        )
     return worst
 
 
@@ -210,13 +196,12 @@ def compute_trip_params_at_tick(
     if path_dist is None:
         return None
 
-    gather_range = episode.params["gather_range"]
-    one_way = max(0.0, path_dist - gather_range)
-    # ISSUE-019: conservatively model the agent as returning to the outpost
-    # center each trip. Don't subtract interact_range on the return leg.
-    # This accounts for the position penalty when switching lanes to a
-    # resource in a different direction.
-    return_dist = max(0.0, path_dist)
+    # Under the point-zones model: agent travels outpost-center -> target-center,
+    # arrives exactly at the resource node (all resources are at zone centers),
+    # so there's no gather_range "slack" on the outbound leg. Return leg is
+    # the same distance back to outpost center.
+    one_way = path_dist
+    return_dist = path_dist
 
     # ISSUE-014: Use worst-case terrain cost across all zones on the route,
     # not just the destination zone.
@@ -395,6 +380,304 @@ def simulate_trip_at_tick(
         ),
         deposit_ticks=deposit_ticks,
         deposit_amount_per=params.yield_per_gather,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Layer 1.5: Combo trips (single dispatch, multiple resource types in one zone)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ComboTripParams:
+    """Single dispatch to one zone, gathering K different resource types.
+
+    Travel/terrain/movement are shared across the resources (same zone). The
+    per-resource fields are parallel tuples ordered the same way the agent
+    will gather them: index i refers to the i-th resource in the combo.
+    """
+    one_way_distance: float
+    return_distance: float
+    movement_speed: float
+    base_move_cost: float
+    terrain_cost: float
+    energy_regen_rate: float
+    max_energy: float
+    recovery_threshold: float
+    inventory_slots: int
+    # Combo runs only as long as ALL constituent nodes remain accessible.
+    access_end_tick: int | None
+    # Per-resource parallel tuples (length K = number of resources):
+    lanes: tuple[str, ...]
+    node_ids: tuple[str, ...]
+    gather_durations: tuple[int, ...]
+    gather_energy_costs: tuple[float, ...]
+    process_durations: tuple[int, ...]
+    process_energy_costs: tuple[float, ...]
+    yields_per_gather: tuple[int, ...]
+    raws_per_gather: tuple[float, ...]
+
+
+@dataclass
+class ComboTripResult:
+    batches: tuple[int, ...]                     # batch_size per resource
+    recharge_ticks: int
+    total_ticks: int
+    units_deposited_per_lane: dict[str, int]     # lane -> units
+    raw_consumed_per_node: dict[str, float]      # node_id -> raw consumed
+    energy_start: float
+    energy_end: float
+    aborted: bool
+    abort_reason: str | None
+    # Absolute deposit ticks per lane, in dispatch order. List of (lane, tick).
+    deposit_events: list[tuple[str, int]]
+
+
+def compute_combo_trip_params_at_tick(
+    episode: Episode,
+    nodes_in_zone: list[ResourceNode],
+    departure_tick: int,
+    resolved_disasters: list[ResolvedDisaster],
+) -> ComboTripParams | None:
+    """Build a ComboTripParams for a list of resource nodes that all live in
+    the same zone (one node per lane). Returns None if any node is inaccessible
+    or the zone has no traversable path from outpost.
+    """
+    if len(nodes_in_zone) < 2:
+        return None
+    zone_ids = {n.zone_id for n in nodes_in_zone}
+    if len(zone_ids) != 1:
+        # Multi-zone combos are out of scope.
+        return None
+
+    target_zone_id = next(iter(zone_ids))
+
+    # All nodes must have an open access window covering departure_tick.
+    access_ends: list[int | None] = []
+    for node in nodes_in_zone:
+        access_start, access_end = resource_access_window(
+            episode, node, resolved_disasters
+        )
+        if access_start is None:
+            return None
+        if departure_tick < access_start:
+            return None
+        if access_end is not None and departure_tick >= access_end:
+            return None
+        access_ends.append(access_end)
+    # Combo's access window closes at the first node to close.
+    finite_ends = [e for e in access_ends if e is not None]
+    combo_access_end: int | None = min(finite_ends) if finite_ends else None
+
+    path_dist = shortest_path_distance(
+        episode, target_zone_id, departure_tick, resolved_disasters,
+    )
+    if path_dist is None:
+        return None
+
+    t_cost = worst_case_terrain_cost(
+        episode, target_zone_id, departure_tick, resolved_disasters,
+    )
+
+    base_gather_cost = float(episode.params["base_gather_cost"])
+    gather_duration = int(episode.params["gather_duration"])
+    process_duration = int(episode.params["process_duration"])
+    process_energy_cost = float(episode.params["base_process_cost"])
+
+    lanes: list[str] = []
+    node_ids: list[str] = []
+    gather_durations: list[int] = []
+    gather_energy_costs: list[float] = []
+    process_durations: list[int] = []
+    process_energy_costs: list[float] = []
+    yields_per_gather: list[int] = []
+    raws_per_gather: list[float] = []
+
+    for node in nodes_in_zone:
+        lane = str(LANE_MAP.get(node.resource_type, {}).get("lane", ""))
+        if not lane:
+            return None
+        yield_factor = float(LANE_MAP[node.resource_type]["yield_factor"])
+        raw_gather = min(GATHER_AMOUNT, max(node.quantity_max, 0.0))
+        yield_per_gather = max(1, rust_round(raw_gather * node.quality * yield_factor))
+        lanes.append(lane)
+        node_ids.append(node.node_id)
+        gather_durations.append(gather_duration)
+        gather_energy_costs.append(base_gather_cost * node.harvest_noise)
+        process_durations.append(process_duration)
+        process_energy_costs.append(process_energy_cost)
+        yields_per_gather.append(yield_per_gather)
+        raws_per_gather.append(raw_gather)
+
+    return ComboTripParams(
+        one_way_distance=path_dist,
+        return_distance=path_dist,
+        movement_speed=float(episode.params["movement_speed"]),
+        base_move_cost=float(episode.params["base_move_cost"]),
+        terrain_cost=t_cost,
+        energy_regen_rate=episode.energy_regen_rate,
+        max_energy=episode.max_energy,
+        recovery_threshold=episode.max_energy * EXHAUSTION_RECOVERY_FRACTION,
+        inventory_slots=episode.inventory_slots,
+        access_end_tick=combo_access_end,
+        lanes=tuple(lanes),
+        node_ids=tuple(node_ids),
+        gather_durations=tuple(gather_durations),
+        gather_energy_costs=tuple(gather_energy_costs),
+        process_durations=tuple(process_durations),
+        process_energy_costs=tuple(process_energy_costs),
+        yields_per_gather=tuple(yields_per_gather),
+        raws_per_gather=tuple(raws_per_gather),
+    )
+
+
+def simulate_combo_trip_at_tick(
+    params: ComboTripParams,
+    batches: tuple[int, ...],
+    start_energy: float,
+    recharge_ticks: int,
+    departure_tick: int,
+    thermal_depletion_tick: float | None,
+) -> ComboTripResult:
+    """Tick-level simulation of a combo trip. Mirrors simulate_trip_at_tick but
+    iterates per-resource gather and process phases in declared order.
+
+    `batches[i]` is the number of times the agent gathers resource i. The total
+    must satisfy sum(batches) <= params.inventory_slots (caller's responsibility).
+    """
+    assert len(batches) == len(params.lanes)
+    energy = start_energy
+    exhausted = energy <= 0.0
+    tick = 0
+    units_deposited_per_lane: dict[str, int] = {ln: 0 for ln in params.lanes}
+    raw_consumed_per_node: dict[str, float] = {nid: 0.0 for nid in params.node_ids}
+    gathers_completed = [0 for _ in params.lanes]
+    deposit_events: list[tuple[str, int]] = []
+
+    def abs_tick() -> int:
+        return departure_tick + tick
+
+    def thermal_ok() -> bool:
+        if thermal_depletion_tick is None:
+            return True
+        return float(abs_tick()) < thermal_depletion_tick - 1e-9
+
+    def try_regen() -> None:
+        nonlocal energy, exhausted
+        if thermal_ok():
+            energy = min(params.max_energy, energy + params.energy_regen_rate)
+        if exhausted and energy > params.recovery_threshold:
+            exhausted = False
+
+    def traverse(distance: float) -> None:
+        nonlocal energy, exhausted, tick
+        remaining = distance
+        while remaining > 1e-9:
+            speed = params.movement_speed * (0.5 if exhausted else 1.0)
+            move_dist = min(speed, remaining)
+            cost = params.base_move_cost * move_dist * params.terrain_cost
+            energy = max(0.0, energy - cost)
+            if energy <= 0.0:
+                exhausted = True
+            remaining -= move_dist
+            tick += 1
+
+    # Phase 1: Recharge at outpost
+    for _ in range(recharge_ticks):
+        try_regen()
+        tick += 1
+
+    # Phase 2: Travel to the zone
+    traverse(params.one_way_distance)
+
+    # Phase 3: Gather each resource in declared order. The combo aborts early
+    # if exhausted or if the access window closes before a gather completes.
+    aborted = False
+    abort_reason: str | None = None
+    for i, batch in enumerate(batches):
+        if exhausted or aborted:
+            break
+        for _ in range(batch):
+            if exhausted:
+                break
+            gather_completion_tick = abs_tick() + params.gather_durations[i]
+            if (
+                params.access_end_tick is not None
+                and gather_completion_tick > params.access_end_tick
+            ):
+                aborted = True
+                abort_reason = f"access window closed during {params.lanes[i]} gather"
+                break
+            for _ in range(params.gather_durations[i]):
+                tick += 1
+            energy = max(0.0, energy - params.gather_energy_costs[i])
+            if energy <= 0.0:
+                exhausted = True
+            gathers_completed[i] += 1
+            raw_consumed_per_node[params.node_ids[i]] += params.raws_per_gather[i]
+
+    if all(g == 0 for g in gathers_completed):
+        # Empty-handed return.
+        traverse(params.return_distance)
+        return ComboTripResult(
+            batches=batches,
+            recharge_ticks=recharge_ticks,
+            total_ticks=tick,
+            units_deposited_per_lane=units_deposited_per_lane,
+            raw_consumed_per_node=raw_consumed_per_node,
+            energy_start=start_energy,
+            energy_end=energy,
+            aborted=True,
+            abort_reason=abort_reason or "no gathers completed",
+            deposit_events=[],
+        )
+
+    # Phase 4: Travel back to outpost
+    traverse(params.return_distance)
+
+    # Phase 5: Process and deposit each gathered resource in declared order.
+    for i, completed in enumerate(gathers_completed):
+        if completed <= 0:
+            continue
+        for _ in range(completed):
+            while exhausted:
+                try_regen()
+                tick += 1
+            for _ in range(params.process_durations[i]):
+                try_regen()
+                tick += 1
+            energy = max(0.0, energy - params.process_energy_costs[i])
+            if energy <= 0.0:
+                exhausted = True
+            for _ in range(DEPOSIT_DURATION_TICKS):
+                try_regen()
+                tick += 1
+            units_deposited_per_lane[params.lanes[i]] += params.yields_per_gather[i]
+            deposit_events.append((params.lanes[i], abs_tick()))
+
+    aborted_overall = aborted or any(
+        gathers_completed[i] < batches[i] for i in range(len(batches))
+    )
+
+    return ComboTripResult(
+        batches=batches,
+        recharge_ticks=recharge_ticks,
+        total_ticks=tick,
+        units_deposited_per_lane=units_deposited_per_lane,
+        raw_consumed_per_node=raw_consumed_per_node,
+        energy_start=start_energy,
+        energy_end=energy,
+        aborted=aborted_overall,
+        abort_reason=(
+            abort_reason
+            if abort_reason
+            else (
+                "partial gathers"
+                if aborted_overall
+                else None
+            )
+        ),
+        deposit_events=deposit_events,
     )
 
 

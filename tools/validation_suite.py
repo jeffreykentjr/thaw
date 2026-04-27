@@ -1225,7 +1225,7 @@ def check_17_episode_termination(sim: SimProcess) -> CheckResult:
     sub_results = []
 
     # --- Sub-test A: Endurance timeout ---
-    sim_a = SimProcess("episodes/validation.toml", json_mode=True,
+    sim_a = SimProcess("episodes/old/validation.toml", json_mode=True,
                        startup_wait=1.5)
     try:
         sim_a.start()
@@ -1258,7 +1258,7 @@ def check_17_episode_termination(sim: SimProcess) -> CheckResult:
         sim_a.stop()
 
     # --- Sub-test B: Extraction mode ---
-    sim_b = SimProcess("episodes/validation_extraction.toml", json_mode=True,
+    sim_b = SimProcess("episodes/old/validation_extraction.toml", json_mode=True,
                        startup_wait=1.5)
     try:
         sim_b.start()
@@ -1292,7 +1292,7 @@ def check_17_episode_termination(sim: SimProcess) -> CheckResult:
         sim_b.stop()
 
     # --- Sub-test C: Endurance base death ---
-    sim_c = SimProcess("episodes/validation_drain.toml", json_mode=True,
+    sim_c = SimProcess("episodes/old/validation_drain.toml", json_mode=True,
                        startup_wait=1.5)
     try:
         sim_c.start()
@@ -1835,21 +1835,21 @@ def check_21_inventory_full(sim: SimProcess) -> CheckResult:
 # Config paths are relative to the project root.
 
 RUNTIME_CHECKS = [
-    (check_01_no_pause_property, "episodes/baseline.toml"),
-    (check_02_corruption_blending, "episodes/validation_corruption.toml"),
-    (check_03_available_actions_authoritative, "episodes/baseline.toml"),
-    (check_05_gather_process_deposit, "episodes/validation.toml"),
-    (check_08_subsystem_failure_cascades, "episodes/validation_drain.toml"),
-    (check_09_communication_range, "episodes/baseline.toml"),
-    (check_11_action_validation, "episodes/baseline.toml"),
-    (check_12_wire_format, "episodes/baseline.toml"),
-    (check_13_registration_handshake, "episodes/baseline.toml"),
-    (check_14_global_state_pub, "episodes/baseline.toml"),
-    (check_17_episode_termination, "episodes/validation.toml"),
-    (check_18_multiple_agents_resource, "episodes/validation.toml"),
-    (check_19_mid_episode_connect, "episodes/validation.toml"),
-    (check_20_energy_exhaustion, "episodes/validation_energy.toml"),
-    (check_21_inventory_full, "episodes/validation.toml"),
+    (check_01_no_pause_property, "episodes/old/baseline.toml"),
+    (check_02_corruption_blending, "episodes/old/validation_corruption.toml"),
+    (check_03_available_actions_authoritative, "episodes/old/baseline.toml"),
+    (check_05_gather_process_deposit, "episodes/old/validation.toml"),
+    (check_08_subsystem_failure_cascades, "episodes/old/validation_drain.toml"),
+    (check_09_communication_range, "episodes/old/baseline.toml"),
+    (check_11_action_validation, "episodes/old/baseline.toml"),
+    (check_12_wire_format, "episodes/old/baseline.toml"),
+    (check_13_registration_handshake, "episodes/old/baseline.toml"),
+    (check_14_global_state_pub, "episodes/old/baseline.toml"),
+    (check_17_episode_termination, "episodes/old/validation.toml"),
+    (check_18_multiple_agents_resource, "episodes/old/validation.toml"),
+    (check_19_mid_episode_connect, "episodes/old/validation.toml"),
+    (check_20_energy_exhaustion, "episodes/old/validation_energy.toml"),
+    (check_21_inventory_full, "episodes/old/validation.toml"),
 ]
 
 
