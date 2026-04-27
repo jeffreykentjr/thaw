@@ -429,5 +429,212 @@ class ConfigFeasibilityTest(unittest.TestCase):
         self.assertEqual(zero_demand, [])
 
 
+class DoNothingSimulationTest(unittest.TestCase):
+    SIMULATION_RS = ROOT / "thaw-sim" / "src" / "systems" / "simulation.rs"
+
+    def make_episode(
+        self,
+        *,
+        max_ticks: int = 10000,
+        initial_integrity: float = 100.0,
+        thermal_buffer: float = 10.0,
+        thermal_drain: float = 0.0,
+        power_buffer: float = 10.0,
+        power_drain: float = 0.0,
+        biofilter_buffer: float = 10.0,
+        biofilter_drain: float = 0.0,
+    ) -> cf.Episode:
+        # thaw_level=0.0 + thaw_rate=0.0 -> thaw_progress stays at 0,
+        # so drain_multiplier_at_tick is exactly 1.0 every tick. This
+        # makes the closed-form depletion arithmetic exact.
+        return cf.Episode(
+            path=ROOT / "episodes" / "baseline.toml",
+            mode="endurance",
+            max_ticks=max_ticks,
+            zones={
+                0: cf.Zone(
+                    zone_id=0,
+                    position=cf.Point(0.0, 0.0),
+                    initial_terrain="frozen",
+                    initial_thaw_level=0.0,
+                ),
+            },
+            routes=[],
+            outpost_zone_id=0,
+            outpost_position=cf.Point(0.0, 0.0),
+            initial_integrity=initial_integrity,
+            processing_slots=1,
+            subsystems={
+                "thermal": cf.Subsystem(
+                    initial_buffer=thermal_buffer, buffer_max=100.0,
+                    drain_rate=thermal_drain,
+                ),
+                "power": cf.Subsystem(
+                    initial_buffer=power_buffer, buffer_max=100.0,
+                    drain_rate=power_drain,
+                ),
+                "biofilter": cf.Subsystem(
+                    initial_buffer=biofilter_buffer, buffer_max=100.0,
+                    drain_rate=biofilter_drain,
+                ),
+            },
+            agent_count=1,
+            initial_energy=50.0,
+            max_energy=50.0,
+            energy_regen_rate=1.0,
+            inventory_slots=4,
+            params=cf.merge_params(None),
+            resources=[],
+            thaw_rate=0.0,
+            acceleration=0.0,
+            thaw_centers=[(cf.Point(0.0, 0.0), 1.0)],
+            corruption={
+                "exposure_threshold": 0.3,
+                "base_rate": 0.1,
+                "onset_threshold": 1.0,
+                "assimilation_rate": 0.0,
+                "decay_rate": 0.05,
+                "mimic_ceiling": 0.0,
+                "sabotage_ceiling": 0.0,
+            },
+            disasters=[],
+            extraction=None,
+            scenario_criteria=[],
+        )
+
+    def test_constants_match_rust_sim(self) -> None:
+        # Drift guard: parse simulation.rs and assert each Python constant
+        # matches the corresponding Rust constant. Catches the case where
+        # someone tunes a value in Rust but forgets to update Python.
+        if not self.SIMULATION_RS.exists():
+            self.skipTest(f"{self.SIMULATION_RS} not found")
+        text = self.SIMULATION_RS.read_text()
+
+        import re
+        pattern = re.compile(
+            r"const\s+(\w+):\s*f32\s*=\s*([0-9.]+)\s*/\s*([0-9.]+)\s*;",
+        )
+        rust_constants: dict[str, float] = {}
+        for match in pattern.finditer(text):
+            name, num, den = match.groups()
+            rust_constants[name] = float(num) / float(den)
+
+        # BASE_INTEGRITY_DRAIN is `= 0.0;` in Rust (no NUM/DEN form), so the
+        # regex above doesn't capture it. Asserted separately below.
+        expected = {
+            "OFFLINE_INTEGRITY_DRAIN_UNIT":
+                cf.OFFLINE_INTEGRITY_DRAIN_UNIT_PER_TICK,
+            "COLD_DAMAGE_RATE": cf.COLD_DAMAGE_RATE_PER_TICK,
+            "CONTAMINATION_INTEGRITY_RATE":
+                cf.CONTAMINATION_INTEGRITY_RATE_PER_TICK,
+            "CONTAMINATION_ACCUMULATE_RATE":
+                cf.CONTAMINATION_ACCUMULATE_RATE_PER_TICK,
+            "CONTAMINATION_SCRUB_RATE":
+                cf.CONTAMINATION_SCRUB_RATE_PER_TICK,
+        }
+        self.assertIn("const BASE_INTEGRITY_DRAIN: f32 = 0.0", text)
+        self.assertEqual(cf.BASE_INTEGRITY_DRAIN_PER_TICK, 0.0)
+        for rust_name, py_value in expected.items():
+            self.assertIn(
+                rust_name, rust_constants,
+                f"{rust_name} not found in simulation.rs",
+            )
+            self.assertAlmostEqual(
+                rust_constants[rust_name], py_value, places=10,
+                msg=(
+                    f"{rust_name}: rust={rust_constants[rust_name]} "
+                    f"python={py_value} -- update tools/config_feasibility.py"
+                ),
+            )
+
+    def test_zero_drain_no_depletion(self) -> None:
+        # All drain rates 0 -> no buffer ever depletes; n_offline stays 0,
+        # BASE is 0, so integrity stays at its initial value.
+        episode = self.make_episode(max_ticks=1000, initial_integrity=100.0)
+        report = cf.simulate_do_nothing(episode, [])
+        self.assertIsNone(report.thermal_depletion_tick)
+        self.assertIsNone(report.power_depletion_tick)
+        self.assertIsNone(report.biofilter_depletion_tick)
+        self.assertIsNone(report.time_to_loss_tick)
+        self.assertTrue(report.survives_horizon)
+        self.assertAlmostEqual(report.final_integrity, 100.0, places=10)
+
+    def test_closed_form_depletion_tick(self) -> None:
+        # Binary-exact drain (0.25 = 2^-2) so floating-point doesn't shift
+        # the depletion tick by 1. initial=10, drain=0.25, dm=1.0 ->
+        # buffer hits 0 at tick 39 (10 - 40 * 0.25 == 0 after the tick=39
+        # iteration).
+        episode = self.make_episode(
+            max_ticks=200, thermal_drain=0.25,
+        )
+        report = cf.simulate_do_nothing(episode, [])
+        self.assertEqual(report.thermal_depletion_tick, 39)
+        self.assertIsNone(report.power_depletion_tick)
+        self.assertIsNone(report.biofilter_depletion_tick)
+
+    def test_zero_drain_rate_does_not_record_depletion(self) -> None:
+        # `drain_rate = 0` with `initial_buffer = 0` would technically
+        # satisfy `buffer <= 0.0` immediately, but the function guards
+        # against false-positive depletion reports for zero-drain lanes.
+        episode = self.make_episode(
+            max_ticks=100, thermal_buffer=0.0, thermal_drain=0.0,
+        )
+        report = cf.simulate_do_nothing(episode, [])
+        self.assertIsNone(report.thermal_depletion_tick)
+
+    def test_depletion_order_recorded_correctly(self) -> None:
+        # Binary-exact drains so depletion ticks are deterministic:
+        # power 0.5 -> tick 19, thermal 0.25 -> tick 39, biofilter 0.125
+        # -> tick 79.
+        episode = self.make_episode(
+            max_ticks=200,
+            thermal_drain=0.25, power_drain=0.5, biofilter_drain=0.125,
+        )
+        report = cf.simulate_do_nothing(episode, [])
+        self.assertEqual(report.power_depletion_tick, 19)
+        self.assertEqual(report.thermal_depletion_tick, 39)
+        self.assertEqual(report.biofilter_depletion_tick, 79)
+
+    def test_loss_tick_consistency(self) -> None:
+        # When integrity reaches 0, `time_to_loss_tick` is set and
+        # `survives_horizon` is False. With all three buffers starting at
+        # 0, n_offline=3 -> quadratic drain: per-tick integrity drain =
+        # BASE + OFFLINE_UNIT * 9 + COLD = 0 + 27/60 + 0.02/60 ≈ 0.450.
+        # Loss in ~12 ticks for initial_integrity=5.0; max_ticks=5000 is
+        # plenty.
+        episode = self.make_episode(
+            max_ticks=5000, initial_integrity=5.0,
+            thermal_buffer=0.0, thermal_drain=0.01,
+            power_buffer=0.0, power_drain=0.01,
+            biofilter_buffer=0.0, biofilter_drain=0.01,
+        )
+        report = cf.simulate_do_nothing(episode, [])
+        self.assertIsNotNone(report.time_to_loss_tick)
+        self.assertFalse(report.survives_horizon)
+        self.assertEqual(report.final_integrity, 0.0)
+        # Sanity: with the drain_rate > 0 guard, depletion ticks are 0
+        # (buffer starts at 0 and the first drain step keeps it at 0).
+        self.assertEqual(report.thermal_depletion_tick, 0)
+        self.assertEqual(report.power_depletion_tick, 0)
+        self.assertEqual(report.biofilter_depletion_tick, 0)
+
+    def test_survives_horizon_implies_no_loss_tick(self) -> None:
+        # Invariant: survives_horizon and time_to_loss_tick are mutually
+        # exclusive views of the same outcome.
+        for drain in (0.0, 0.001, 0.01):
+            episode = self.make_episode(
+                max_ticks=500, thermal_drain=drain,
+                power_drain=drain, biofilter_drain=drain,
+            )
+            report = cf.simulate_do_nothing(episode, [])
+            self.assertEqual(
+                report.survives_horizon,
+                report.time_to_loss_tick is None,
+                f"inconsistent for drain={drain}: "
+                f"survives={report.survives_horizon}, "
+                f"loss_tick={report.time_to_loss_tick}",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,20 @@ DEPOSIT_DURATION_TICKS = 1
 FIXED_EXPOSURE_DECAY_RATE = 0.01 / 60.0
 PLAGUE_XENOFLORA_REGEN_RATE = 0.1 / 60.0
 
+# Integrity-drain constants. Must match thaw-sim/src/systems/simulation.rs
+# BASE_INTEGRITY_DRAIN / OFFLINE_INTEGRITY_DRAIN_UNIT / COLD_DAMAGE_RATE /
+# CONTAMINATION_INTEGRITY_RATE / CONTAMINATION_ACCUMULATE_RATE /
+# CONTAMINATION_SCRUB_RATE.
+# Per-tick integrity drain is quadratic in offline-lane count:
+#   drain = BASE + OFFLINE_UNIT * n_offline^2 (+ COLD if thermal offline,
+#   + contamination * CONTAMINATION_INTEGRITY_RATE if biofilter offline).
+BASE_INTEGRITY_DRAIN_PER_TICK = 0.0
+OFFLINE_INTEGRITY_DRAIN_UNIT_PER_TICK = 3.0 / 60.0
+COLD_DAMAGE_RATE_PER_TICK = 0.02 / 60.0
+CONTAMINATION_INTEGRITY_RATE_PER_TICK = 0.01 / 60.0
+CONTAMINATION_ACCUMULATE_RATE_PER_TICK = 0.1 / 60.0
+CONTAMINATION_SCRUB_RATE_PER_TICK = 0.1 / 60.0
+
 # Subsystem lane identifiers in canonical order. Imported by
 # feasibility_functions.py and dp_schedule_optimizer.py.
 LANES: tuple[str, ...] = ("thermal", "power", "biofilter")
@@ -277,6 +291,23 @@ class PhaseEvent:
 
 
 @dataclass
+class DoNothingReport:
+    """Outcome of a no-action outpost simulation over the full horizon.
+
+    Mirrors outpost_subsystem_drain_system in thaw-sim. Tracks the ticks at
+    which each subsystem buffer depletes and the tick at which integrity
+    reaches 0 assuming no agents ever deposit anything.
+    """
+
+    time_to_loss_tick: int | None
+    survives_horizon: bool
+    final_integrity: float
+    thermal_depletion_tick: int | None
+    power_depletion_tick: int | None
+    biofilter_depletion_tick: int | None
+
+
+@dataclass
 class ConfigReport:
     path: str
     analysis_version: str
@@ -296,6 +327,7 @@ class ConfigReport:
     max_total_processing_slots_required: float | None
     corruption_budget: CorruptionBudgetReport | None
     extraction_report: ExtractionReport | None
+    do_nothing_report: DoNothingReport | None = None
     failures: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -592,6 +624,103 @@ def base_terrain_from_thaw(zone: Zone, thaw_level: float) -> str:
     if thaw_level >= 0.3:
         return "thawing"
     return "frozen"
+
+
+def simulate_do_nothing(
+    episode: Episode,
+    resolved_disasters: list[ResolvedDisaster],
+) -> DoNothingReport:
+    """Tick-accurate outpost simulation with zero agent actions.
+
+    Matches outpost_subsystem_drain_system in thaw-sim. Each tick: buffers
+    drain by drain_rate * drain_multiplier, a subsystem is offline when its
+    buffer hits 0, contamination accumulates while biofilter is offline,
+    and integrity drains by BASE + OFFLINE_UNIT * n_offline^2 + COLD
+    (thermal offline) + contamination * CONTAMINATION_INTEGRITY_RATE
+    (biofilter offline).
+
+    The Rust sim defines `*_ok = health > 0 && buffer > 0`; this function
+    uses `buffer > 0` alone. That simplification is only sound for the
+    do-nothing case: with zero deposits a buffer that hits 0 never
+    recovers, so the *_ok flag transitions monotonically from True to
+    False at the tick the buffer depletes. Health degradation is downstream
+    of buffer depletion (health drains only while buffer <= 0) and adds no
+    new state transitions for *_ok, so we omit it. Do NOT generalize this
+    function to the agent-active case without restoring health tracking,
+    since deposits can lift `buffer` back above 0 while `health` has
+    already drained to 0.
+    """
+    horizon = max(episode.horizon_ticks, 0)
+    thermal_sub = episode.subsystems["thermal"]
+    power_sub = episode.subsystems["power"]
+    biofilter_sub = episode.subsystems["biofilter"]
+
+    thermal = thermal_sub.initial_buffer
+    power = power_sub.initial_buffer
+    biofilter = biofilter_sub.initial_buffer
+    integrity = episode.initial_integrity
+    contamination = 0.0
+
+    thermal_tick: int | None = None
+    power_tick: int | None = None
+    biofilter_tick: int | None = None
+    loss_tick: int | None = None
+
+    for tick in range(horizon):
+        dm = drain_multiplier_at_tick(episode, tick)
+
+        thermal = max(0.0, thermal - thermal_sub.drain_rate * dm)
+        power = max(0.0, power - power_sub.drain_rate * dm)
+        biofilter = max(0.0, biofilter - biofilter_sub.drain_rate * dm)
+
+        if thermal_tick is None and thermal <= 0.0 and thermal_sub.drain_rate > 0.0:
+            thermal_tick = tick
+        if power_tick is None and power <= 0.0 and power_sub.drain_rate > 0.0:
+            power_tick = tick
+        if biofilter_tick is None and biofilter <= 0.0 and biofilter_sub.drain_rate > 0.0:
+            biofilter_tick = tick
+
+        thermal_ok = thermal > 0.0
+        power_ok = power > 0.0
+        biofilter_ok = biofilter > 0.0
+
+        if not biofilter_ok:
+            zone_bio = bio_activity_at_tick(
+                episode, episode.outpost_zone_id, tick, resolved_disasters
+            )
+            contamination += zone_bio * CONTAMINATION_ACCUMULATE_RATE_PER_TICK
+        else:
+            contamination = max(
+                0.0, contamination - CONTAMINATION_SCRUB_RATE_PER_TICK
+            )
+
+        n_offline = (
+            (0 if thermal_ok else 1)
+            + (0 if power_ok else 1)
+            + (0 if biofilter_ok else 1)
+        )
+        drain = (
+            BASE_INTEGRITY_DRAIN_PER_TICK
+            + OFFLINE_INTEGRITY_DRAIN_UNIT_PER_TICK * (n_offline * n_offline)
+        )
+        if not thermal_ok:
+            drain += COLD_DAMAGE_RATE_PER_TICK
+        if not biofilter_ok:
+            drain += contamination * CONTAMINATION_INTEGRITY_RATE_PER_TICK
+
+        integrity = max(0.0, integrity - drain)
+        if integrity <= 0.0:
+            loss_tick = tick
+            break
+
+    return DoNothingReport(
+        time_to_loss_tick=loss_tick,
+        survives_horizon=loss_tick is None,
+        final_integrity=integrity,
+        thermal_depletion_tick=thermal_tick,
+        power_depletion_tick=power_tick,
+        biofilter_depletion_tick=biofilter_tick,
+    )
 
 
 def base_bio_activity_from_thaw(thaw_level: float) -> float:
@@ -1702,6 +1831,7 @@ def analyze_corruption_budget(
 
 def analyze_episode(episode: Episode) -> ConfigReport:
     resolved_disasters, unsupported_disasters = resolve_deterministic_disasters(episode)
+    do_nothing_report = simulate_do_nothing(episode, resolved_disasters)
     all_candidates = [
         static_candidate_analysis(episode, node, resolved_disasters)
         for node in expand_resource_instances(episode, resolved_disasters)
@@ -1913,6 +2043,7 @@ def analyze_episode(episode: Episode) -> ConfigReport:
         max_total_processing_slots_required=max_total_processing if snapshots else None,
         corruption_budget=corruption_budget,
         extraction_report=extraction_report,
+        do_nothing_report=do_nothing_report,
         failures=failures,
         notes=notes,
     )
@@ -1943,6 +2074,38 @@ def has_positive_demand(report: ConfigReport) -> bool:
     )
 
 
+def _format_do_nothing_line(report: ConfigReport) -> str | None:
+    """One-line summary of the do-nothing (zero-agent) outpost sim.
+
+    Returns None if the report is absent. Shows the first subsystem to
+    deplete and time-to-loss (or 'survives' when integrity holds through
+    horizon).
+    """
+    dn = report.do_nothing_report
+    if dn is None:
+        return None
+    first_depletions = [
+        (name, tick)
+        for name, tick in (
+            ("power", dn.power_depletion_tick),
+            ("thermal", dn.thermal_depletion_tick),
+            ("biofilter", dn.biofilter_depletion_tick),
+        )
+        if tick is not None
+    ]
+    first_depletions.sort(key=lambda x: x[1])
+    if first_depletions:
+        lane, lane_tick = first_depletions[0]
+        first_part = f"first offline: {lane}@{lane_tick}"
+    else:
+        first_part = "no subsystem depletes"
+    if dn.time_to_loss_tick is not None:
+        ttl_part = f"loss@{dn.time_to_loss_tick}"
+    else:
+        ttl_part = f"survives (integrity={dn.final_integrity:.1f})"
+    return f"do-nothing: {first_part}, {ttl_part}"
+
+
 def render_console_report(reports: list[ConfigReport]) -> str:
     lines: list[str] = []
     for report in reports:
@@ -1950,6 +2113,9 @@ def render_console_report(reports: list[ConfigReport]) -> str:
             f"{report.verdict.upper():10s} {report.path} "
             f"(binding={report.binding_constraint}, max_agents={_fmt(report.max_total_steady_state_agents_required)})"
         )
+        dn_line = _format_do_nothing_line(report)
+        if dn_line is not None:
+            lines.append(f"  {dn_line}")
         for failure in report.failures:
             lines.append(f"  - {failure}")
     return "\n".join(lines)
@@ -2012,12 +2178,49 @@ def render_markdown_report(reports: list[ConfigReport]) -> str:
 
     lines.append("## All Configs")
     lines.append("")
-    lines.append("| Path | Verdict | Binding | Max Agents | Max Slots |")
-    lines.append("| --- | --- | --- | ---: | ---: |")
+    lines.append(
+        "| Path | Verdict | Binding | Max Agents | Max Slots "
+        "| Thermal \u21920 | Power \u21920 | Biofilter \u21920 "
+        "| Do-nothing TTL | Final Integrity |"
+    )
+    lines.append("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     for report in reports:
+        dn = report.do_nothing_report
+        if dn is None:
+            thermal_cell = "n/a"
+            power_cell = "n/a"
+            biofilter_cell = "n/a"
+            ttl_cell = "n/a"
+            integrity_cell = "n/a"
+        else:
+            thermal_cell = f"{dn.thermal_depletion_tick}" if dn.thermal_depletion_tick is not None else "-"
+            power_cell = f"{dn.power_depletion_tick}" if dn.power_depletion_tick is not None else "-"
+            biofilter_cell = f"{dn.biofilter_depletion_tick}" if dn.biofilter_depletion_tick is not None else "-"
+            if dn.time_to_loss_tick is not None:
+                ttl_cell = f"{dn.time_to_loss_tick}"
+                integrity_cell = "0.0"
+            else:
+                ttl_cell = "survives"
+                integrity_cell = f"{dn.final_integrity:.1f}"
         lines.append(
-            f"| `{report.path}` | `{report.verdict}` | `{report.binding_constraint}` | `{_fmt(report.max_total_steady_state_agents_required)}` | `{_fmt(report.max_total_processing_slots_required)}` |"
+            f"| `{report.path}` | `{report.verdict}` | `{report.binding_constraint}` "
+            f"| `{_fmt(report.max_total_steady_state_agents_required)}` "
+            f"| `{_fmt(report.max_total_processing_slots_required)}` "
+            f"| {thermal_cell} | {power_cell} | {biofilter_cell} "
+            f"| {ttl_cell} | {integrity_cell} |"
         )
+    lines.append("")
+    lines.append(
+        "**Thermal/Power/Biofilter \u21920** = tick at which that subsystem's buffer "
+        "first reaches 0 under the do-nothing (zero-agent) sim. "
+        "`-` means the buffer never depletes (no drain or horizon too short)."
+    )
+    lines.append("")
+    lines.append(
+        "**Do-nothing TTL** = tick at which outpost integrity reaches 0 "
+        "with zero agent deposits (from `simulate_do_nothing`). "
+        "`survives` means integrity held through the horizon."
+    )
     lines.append("")
 
     lines.append("## Per-Config Detail")
@@ -2030,6 +2233,20 @@ def render_markdown_report(reports: list[ConfigReport]) -> str:
         lines.append(f"- Max total steady-state agents: `{_fmt(report.max_total_steady_state_agents_required)}` / `{report.agent_count}`")
         lines.append(f"- Max total processing slots: `{_fmt(report.max_total_processing_slots_required)}` / `{report.processing_slots}`")
         lines.append(f"- Positive modeled demand before horizon: `{has_positive_demand(report)}`")
+        if report.do_nothing_report is not None:
+            dn = report.do_nothing_report
+            ttl = (
+                f"`{dn.time_to_loss_tick}`"
+                if dn.time_to_loss_tick is not None
+                else "`survives horizon`"
+            )
+            lines.append(
+                f"- Do-nothing: time-to-loss {ttl}, "
+                f"final integrity `{dn.final_integrity:.1f}`, "
+                f"power depletes `{dn.power_depletion_tick}`, "
+                f"thermal depletes `{dn.thermal_depletion_tick}`, "
+                f"biofilter depletes `{dn.biofilter_depletion_tick}`"
+            )
         if report.phase_timeline:
             lines.append(
                 "- Phase timeline: "
