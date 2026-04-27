@@ -217,10 +217,18 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
             t = can_gather[0]
         return "gather", GatherParams(agent_id=agent_id, resource_node=t["node_id"])
 
-    # 6. Move toward visible accessible resources (avoid threat areas)
+    # 6. Move toward visible accessible resources (avoid threat areas).
+    # `accessible` in the sim tracks thaw-gating only, not depletion, so we
+    # additionally require positive estimated_quantity and a non-zero distance
+    # to avoid locking on empty nodes at the agent's own position.
     if aa.get("can_move") and has_empty_slot(obs):
         visible = obs.get("visible_resources", [])
-        accessible = [r for r in visible if r.get("accessible", False)]
+        accessible = [
+            r for r in visible
+            if r.get("accessible", False)
+            and r.get("estimated_quantity", 0.0) > 0.0
+            and dist(ax, ay, r["position"]["x"], r["position"]["y"]) > 1.0
+        ]
         # Filter out resources near reported threats
         if threat_positions:
             safe = [r for r in accessible
