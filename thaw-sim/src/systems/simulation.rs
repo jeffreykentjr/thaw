@@ -1127,6 +1127,14 @@ const MAX_STACK_SIZE: u32 = 20;
 
 // Per-tick rate constants (derived from legacy 60Hz reference values).
 // These replace hard-coded values that were previously multiplied by dt.
+//
+// The integrity/contamination constants below (BASE_INTEGRITY_DRAIN,
+// SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN, COLD_DAMAGE_RATE,
+// CONTAMINATION_INTEGRITY_RATE, CONTAMINATION_ACCUMULATE_RATE,
+// CONTAMINATION_SCRUB_RATE) are mirrored in tools/config_feasibility.py
+// for the do-nothing TTL analyzer. If you change a value here, update
+// the Python copy too. tools/test_config_feasibility.py has a drift
+// guard that parses this file and fails CI if the two diverge.
 const NOISE_DECAY_RATE: f32 = 1.0 / 60.0;
 const CONTAMINATION_EXPOSURE_RATE: f32 = 0.05 / 60.0;
 const SUBSYSTEM_HEALTH_DEGRADE_RATE: f32 = 1.0 / 60.0;
