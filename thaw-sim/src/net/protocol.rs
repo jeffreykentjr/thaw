@@ -1,14 +1,14 @@
 // Re-export all wire types from thaw-protocol so the rest of the sim
 // can continue to use `use crate::net::protocol::*`.
 pub use thaw_protocol::{
-    ActionOutcomeWire, ActionSummaryWire, AvailableActions, BandwidthInfo, BaseStatus, BuildInfo,
-    BuildableInfo, ControlRequest, DepositTarget, EpisodeInfo, ErrorResponse,
-    ExtractionDepotStatus, ExtractionInfo, GatherTarget, GlobalState, InventorySlotWire,
-    MessageWire, Observation, OutpostInfo, ParamsInfo, ProcessTarget, ProcessingStationStatus,
-    RegistrationResponse, RepairTarget, RepelInfo, RouteInfo, SelfState, SendMessageInfo,
-    SpectateResponse, StatusResponse, StoredVsRequired, SubsystemInfo, SubsystemStatus,
-    ThawCenterInfo, VisibleAgent, VisibleFauna, VisibleResource, VisibleStructure, VisibleZone,
-    ZoneInfo,
+    ActionOutcomeWire, ActionSummaryWire, AgentLocationInfo, AvailableActions, BandwidthInfo,
+    BaseStatus, BuildInfo, BuildableInfo, ControlRequest, DepositTarget, EpisodeInfo,
+    ErrorResponse, ExtractionDepotStatus, ExtractionInfo, GatherTarget, GlobalState,
+    InventorySlotWire, MessageWire, Observation, OutpostInfo, ParamsInfo, ProcessTarget,
+    ProcessingStationStatus, RegistrationResponse, RepairTarget, RepelInfo, RouteInfo, SelfState,
+    SendMessageInfo, SpectateResponse, StatusResponse, StoredVsRequired, SubsystemInfo,
+    SubsystemStatus, ThawCenterInfo, VisibleAgent, VisibleFauna, VisibleResource, VisibleRoute,
+    VisibleStructure, VisibleZone, ZoneInfo,
 };
 
 // -- Helper: build RegistrationResponse from EpisodeConfig --
@@ -39,22 +39,43 @@ pub fn registration_response_from_config(
         .map(|z| ZoneInfo {
             zone_id: z.zone_id,
             position: z.position,
-            radius: z.radius,
             initial_terrain: z.initial_terrain.clone(),
             initial_thaw_level: z.initial_thaw_level,
         })
+        .collect();
+
+    let zone_positions: std::collections::HashMap<u32, crate::config::Position2D> = config
+        .map
+        .zones
+        .iter()
+        .map(|z| (z.zone_id, z.position))
         .collect();
 
     let routes = config
         .map
         .routes
         .iter()
-        .map(|r| RouteInfo {
-            route_id: r.route_id,
-            zone_a: r.zone_a,
-            zone_b: r.zone_b,
-            initial_traversable: r.initial_traversable,
-            base_traversal_cost: r.base_traversal_cost,
+        .map(|r| {
+            let length = match (zone_positions.get(&r.zone_a), zone_positions.get(&r.zone_b)) {
+                (Some(pa), Some(pb)) => {
+                    let dx = pa.x - pb.x;
+                    let dy = pa.y - pb.y;
+                    (dx * dx + dy * dy).sqrt()
+                }
+                _ => 0.0,
+            };
+            RouteInfo {
+                route_id: r.route_id,
+                zone_a: r.zone_a,
+                zone_b: r.zone_b,
+                initial_traversable: r.initial_traversable,
+                base_traversal_cost: r.base_traversal_cost,
+                length,
+                initial_terrain: r
+                    .initial_terrain
+                    .clone()
+                    .unwrap_or_else(|| "frozen".to_string()),
+            }
         })
         .collect();
 

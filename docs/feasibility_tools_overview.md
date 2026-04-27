@@ -44,7 +44,7 @@ dp_schedule_optimizer.verify_schedule()                     [tick-by-tick simula
   - **L2**: interval-based agent allocation across lanes (still fractional but interval-aware)
   - **L3**: buffer trajectory verification with worst-case deposit phasing
 - Used as a **library** by `dp_schedule_optimizer.py` (imports `compute_trip_params_at_tick`, `simulate_trip_at_tick`, `worst_case_terrain_cost`, etc.)
-- Used as a **standalone CLI**: `python tools/feasibility_functions.py analyze episodes/or_standard.toml`
+- Used as a **standalone CLI**: `python tools/feasibility_functions.py analyze episodes/route_phased.toml`
 
 **Strengths:** considers buffer trajectory, supply across intervals, energy. Layer 1 (`compute_trip_params_at_tick` / `simulate_trip_at_tick`) is the focused per-trip inspection unit.
 

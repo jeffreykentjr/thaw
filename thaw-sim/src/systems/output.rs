@@ -7,6 +7,57 @@ use crate::net::protocol::*;
 use crate::net::{self, ZmqSockets};
 use crate::systems::simulation::distance;
 
+/// Snapshotted route state for a single tick, indexed by position for
+/// proximity-based visibility filtering. Populated by `snapshot_routes`
+/// and read by `export_observations`. Lives as a resource so the two
+/// systems don't need to share a query.
+#[derive(Resource, Default)]
+pub struct RouteSnapshotCache {
+    /// (zone_a_center, zone_b_center, VisibleRoute) tuples.
+    pub entries: Vec<(Position2D, Position2D, VisibleRoute)>,
+}
+
+/// Rebuild the route snapshot cache once per tick.
+#[allow(clippy::type_complexity)]
+pub fn snapshot_routes(
+    mut cache: ResMut<RouteSnapshotCache>,
+    zones: Query<(&ZoneId, &Position), With<ZoneBounds>>,
+    routes: Query<
+        (
+            &RouteId,
+            &RouteEndpoints,
+            &Traversable,
+            &Terrain,
+            &RouteThawState,
+        ),
+        (With<RouteId>, Without<ZoneBounds>),
+    >,
+) {
+    let zone_center_by_id: std::collections::HashMap<u32, Position2D> =
+        zones.iter().map(|(id, pos)| (id.0, pos.0)).collect();
+    cache.entries.clear();
+    for (rid, endpoints, trav, terrain, rthaw) in routes.iter() {
+        let Some(pa) = zone_center_by_id.get(&endpoints.0.0).copied() else {
+            continue;
+        };
+        let Some(pb) = zone_center_by_id.get(&endpoints.1.0).copied() else {
+            continue;
+        };
+        cache.entries.push((
+            pa,
+            pb,
+            VisibleRoute {
+                route_id: rid.0,
+                zone_a: endpoints.0.0,
+                zone_b: endpoints.1.0,
+                traversable: trav.0,
+                terrain: terrain.as_str().to_string(),
+                thaw_level: rthaw.level,
+            },
+        ));
+    }
+}
+
 /// Publish per-agent observations to the ZMQ PUB socket.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn export_observations(
@@ -23,6 +74,7 @@ pub fn export_observations(
             &Position,
             &Velocity,
             &CurrentZone,
+            &AgentLocation,
             &Energy,
             &Exhausted,
             &PerceptionRange,
@@ -87,11 +139,15 @@ pub fn export_observations(
         (&StructureId, &Position, &Structure),
         (With<StructureId>, Without<AgentId>, Without<FaunaId>),
     >,
-    disaster_events: Res<DisasterEvents>,
-    mut event_log: ResMut<EventLog>,
+    event_resources: (
+        Res<RouteSnapshotCache>,
+        Res<DisasterEvents>,
+        ResMut<EventLog>,
+    ),
     mut inboxes: Query<(&AgentId, &mut MessageInbox), With<AgentId>>,
 ) {
     use rand::Rng;
+    let (route_snapshot, disaster_events, mut event_log) = event_resources;
 
     // Build set of zones containing a leviathan
     let leviathan_zones: std::collections::HashSet<u32> = fauna_query
@@ -103,7 +159,7 @@ pub fn export_observations(
     // Build Entity -> AgentId lookup for fauna target resolution
     let entity_to_agent: std::collections::HashMap<Entity, u32> = agents
         .iter()
-        .map(|(entity, aid, _, _, _, _, _, _, _, _, _, _, _, _)| (entity, aid.0))
+        .map(|(entity, aid, _, _, _, _, _, _, _, _, _, _, _, _, _)| (entity, aid.0))
         .collect();
 
     // Collect all fauna data for visibility checks
@@ -199,6 +255,10 @@ pub fn export_observations(
         })
         .collect();
 
+    // Route snapshot is built each tick by snapshot_routes (runs before this
+    // system); read the cached list directly for per-agent perception filtering.
+    let all_route_data: &[(Position2D, Position2D, VisibleRoute)] = &route_snapshot.entries;
+
     // Collect outpost info for can_process / can_deposit checks
     let outpost_info: Option<(Position2D, u32, u32, bool, bool)> =
         outpost
@@ -220,7 +280,7 @@ pub fn export_observations(
     let all_agents: Vec<(u32, Position2D, String, bool)> = agents
         .iter()
         .map(
-            |(_, id, pos, _, _, _, exhausted, _, action, _, _, _, _, _)| {
+            |(_, id, pos, _, _, _, _, exhausted, _, action, _, _, _, _, _)| {
                 let action_str = match &action.0 {
                     Action::Noop => "idle",
                     Action::Move { .. } => "moving",
@@ -293,6 +353,7 @@ pub fn export_observations(
         pos,
         vel,
         zone,
+        location,
         energy,
         exhausted,
         perception,
@@ -328,12 +389,19 @@ pub fn export_observations(
             .collect();
 
         // Self state
+        let location_info = match location {
+            AgentLocation::InZone(z) => AgentLocationInfo::in_zone(z.0),
+            AgentLocation::OnRoute {
+                route, progress, ..
+            } => AgentLocationInfo::on_route(route.0, *progress),
+        };
         let self_state = SelfState {
             position: pos.0,
             velocity: vel.0,
             energy: energy.current,
             max_energy: energy.max,
             is_exhausted: exhausted.0,
+            location: location_info,
             current_zone: zone.0.0,
             bandwidth_remaining: bandwidth.remaining,
             biosphere_exposure: exposure.level,
@@ -361,6 +429,17 @@ pub fn export_observations(
             .iter()
             .filter(|(_, zcenter, _)| distance(&pos.0, zcenter) <= effective_perception)
             .map(|(_, _, vz)| vz.clone())
+            .collect();
+
+        // Visible routes: routes where either endpoint zone's center is within
+        // perception range. Agents on a route are close to their route's endpoints.
+        let visible_routes: Vec<VisibleRoute> = all_route_data
+            .iter()
+            .filter(|(pa, pb, _)| {
+                distance(&pos.0, pa) <= effective_perception
+                    || distance(&pos.0, pb) <= effective_perception
+            })
+            .map(|(_, _, vr)| vr.clone())
             .collect();
 
         // Visible agents: other agents within perception range
@@ -819,6 +898,7 @@ pub fn export_observations(
             },
             visible_agents,
             visible_zones,
+            visible_routes,
             visible_resources,
             visible_fauna,
             visible_structures,

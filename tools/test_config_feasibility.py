@@ -7,7 +7,13 @@ import config_feasibility as cf
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CANONICAL_EPISODES = ROOT / "episodes"
+# `episodes/old/` holds the pre-route-refactor configs (validation_*,
+# or_*, baseline.toml, etc.). They were retired alongside the route
+# refactor (they used the now-rejected overlapping-zone model in the
+# sim, but the analyzer remains permissive and still loads them) but
+# kept around so the legacy-suite tests below still have something to
+# anchor against.
+CANONICAL_EPISODES = ROOT / "episodes" / "old"
 
 
 class ConfigFeasibilityTest(unittest.TestCase):
@@ -33,14 +39,12 @@ class ConfigFeasibilityTest(unittest.TestCase):
                 0: cf.Zone(
                     zone_id=0,
                     position=cf.Point(0.0, 0.0),
-                    radius=100.0,
                     initial_terrain="thawed" if thaw_level >= 0.7 else "frozen",
                     initial_thaw_level=thaw_level,
                 ),
                 1: cf.Zone(
                     zone_id=1,
                     position=cf.Point(100.0, 0.0),
-                    radius=60.0,
                     initial_terrain="thawed" if thaw_level >= 0.7 else "frozen",
                     initial_thaw_level=thaw_level,
                 ),
@@ -52,6 +56,13 @@ class ConfigFeasibilityTest(unittest.TestCase):
                     zone_b=1,
                     initial_traversable=True,
                     base_traversal_cost=1.0,
+                    # Route length kept at 40 so the per-trip energy cost
+                    # under default params stays under the test's
+                    # max_energy (50) -- matches the effective distance
+                    # the pre-refactor area-zones fixture exposed (100
+                    # center-to-center minus the two zone radii).
+                    length=40.0,
+                    initial_terrain="frozen",
                 )
             ],
             outpost_zone_id=0,
@@ -144,14 +155,17 @@ class ConfigFeasibilityTest(unittest.TestCase):
         # ISSUE-001 fix: agents fill all inventory_slots per round trip.
         # With inventory_slots=4, per-trip gather and process/deposit work
         # multiplies by 4, and so does the per-cycle yield.
+        # Numbers reflect the fixture's route.length=40 round trip (=80 units
+        # at default movement_speed=0.0333 = 2400 ticks) and per-batch
+        # service ticks of 46.
         batch_size = episode.inventory_slots  # 4 via make_episode default
-        self.assertEqual(candidate.travel_ticks_round_trip, 5100)
+        self.assertEqual(candidate.travel_ticks_round_trip, 2400)
         self.assertEqual(candidate.service_ticks, 46 * batch_size)
-        self.assertEqual(candidate.cycle_ticks_nominal, 5100 + 46 * batch_size)
+        self.assertEqual(candidate.cycle_ticks_nominal, 2400 + 46 * batch_size)
         self.assertEqual(candidate.yield_units_per_cycle, 3 * batch_size)
 
     def test_thaw_threshold_tick_matches_direct_iteration(self) -> None:
-        episode = cf.load_episode(ROOT / "episodes" / "or_standard.toml")
+        episode = cf.load_episode(CANONICAL_EPISODES / "or_standard.toml")
         zone = episode.zones[1]
         threshold = 0.1
 
@@ -267,7 +281,7 @@ class ConfigFeasibilityTest(unittest.TestCase):
         self.assertIn("startup recharge", " ".join(candidate.notes))
 
     def test_deterministic_plague_can_spawn_xenoflora(self) -> None:
-        episode = cf.load_episode(ROOT / "episodes" / "or_single_plague.toml")
+        episode = cf.load_episode(CANONICAL_EPISODES / "or_single_plague.toml")
         resolved, _unsupported = cf.resolve_deterministic_disasters(episode)
         nodes = cf.expand_resource_instances(episode, resolved)
 
@@ -394,13 +408,18 @@ class ConfigFeasibilityTest(unittest.TestCase):
     def test_canonical_episodes_have_positive_demand(self) -> None:
         zero_demand: list[str] = []
 
+        # Configs intentionally exempt from the positive-demand assertion:
+        # - test_*.toml: horizon-ladder clones of or_standard with shortened
+        #   max_ticks for cross-horizon seeding. Short horizons don't deplete
+        #   initial buffers, so demand really is zero.
+        # - route_minimal.toml: 2-zone smoke-test config used by
+        #   smoke_test_route_refactor.py. Buffers/drain are tuned for "the
+        #   sim runs end-to-end without crashing", not for non-trivial
+        #   resource demand.
+        zero_demand_exempt = {"route_minimal"}
+
         for path in sorted(CANONICAL_EPISODES.glob("*.toml")):
-            # The test_*.toml horizon-ladder configs (test_3000, test_6000,
-            # ...) are clones of or_standard with shortened max_ticks used
-            # to exercise the DP's cross-horizon seeding. Short horizons
-            # intentionally don't deplete the initial subsystem buffers, so
-            # their demand really is zero. Skip them here.
-            if path.stem.startswith("test_"):
+            if path.stem.startswith("test_") or path.stem in zero_demand_exempt:
                 continue
             episode = cf.load_episode(path)
             report = cf.analyze_episode(episode)

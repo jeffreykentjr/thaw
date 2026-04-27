@@ -77,10 +77,13 @@ impl Terrain {
 
 // -- Zone components --
 
+/// Marker component for zone entities. Under the point-zones model zones
+/// have no spatial extent; this struct exists solely as a `With<ZoneBounds>`
+/// query filter so zone entities are identifiable without ambiguity with
+/// other entities that also carry `ZoneId` (e.g. route endpoints — if any
+/// future subsystem needs that).
 #[derive(Debug, Clone, Copy, Component)]
-pub struct ZoneBounds {
-    pub radius: f32,
-}
+pub struct ZoneBounds;
 
 #[derive(Debug, Clone, Copy, Component)]
 pub struct ThawState {
@@ -121,7 +124,51 @@ pub struct RouteThawState {
     pub level: f32,
 }
 
+/// Straight-line travel distance along a route, set at spawn.
+/// Equals `distance(zone_a.position, zone_b.position)` since zones are points.
+#[derive(Debug, Clone, Copy, Component)]
+pub struct RouteLength(pub f32);
+
 // -- Agent components --
+
+/// Agent location in the graph-style topology. An agent is either inside a zone
+/// (and can gather/deposit/build) or in transit on a route (and can only move).
+///
+/// For `OnRoute`, `progress` advances from 0.0 (at `from_zone` center) to 1.0
+/// (at `to_zone` center). At progress >= 1.0 the movement system transitions
+/// the agent to `InZone(to_zone)`. The `from`/`to` pair is always a subset of
+/// the route's endpoints, but the direction depends on which zone the agent
+/// was in when the traversal started.
+#[derive(Debug, Clone, Copy, Component)]
+pub enum AgentLocation {
+    InZone(ZoneId),
+    OnRoute {
+        route: RouteId,
+        from_zone: ZoneId,
+        to_zone: ZoneId,
+        progress: f32,
+    },
+}
+
+impl AgentLocation {
+    pub fn in_zone(&self) -> Option<ZoneId> {
+        match self {
+            AgentLocation::InZone(z) => Some(*z),
+            _ => None,
+        }
+    }
+
+    pub fn route(&self) -> Option<RouteId> {
+        match self {
+            AgentLocation::OnRoute { route, .. } => Some(*route),
+            _ => None,
+        }
+    }
+
+    pub fn is_in_zone(&self, zone: ZoneId) -> bool {
+        matches!(self, AgentLocation::InZone(z) if *z == zone)
+    }
+}
 
 #[derive(Debug, Clone, Copy, Component)]
 pub struct Energy {

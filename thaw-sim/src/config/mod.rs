@@ -36,7 +36,6 @@ pub struct ScenarioConfig {
 pub struct ZoneConfig {
     pub zone_id: u32,
     pub position: Position2D,
-    pub radius: f32,
     pub initial_terrain: String, // "frozen", "thawing", "thawed", "flooded", "overgrown"
     pub initial_thaw_level: f32,
 }
@@ -48,6 +47,10 @@ pub struct RouteConfig {
     pub zone_b: u32,
     pub initial_traversable: bool,
     pub base_traversal_cost: f32,
+    /// Route terrain at spawn. Defaults to "frozen" if omitted.
+    /// Disasters can later change this to "flooded" / "overgrown".
+    #[serde(default)]
+    pub initial_terrain: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +146,11 @@ pub struct FaunaConfig {
     pub leviathan_departure_ticks: u64,
     pub repel_threshold: u32,
     pub repel_window: u64,
+    /// How far fauna wander from their home zone's center. Under the
+    /// point-zones model this replaces the old "zone radius" scatter bound.
+    /// Defaults to 30.0 for parity with the old 30-unit zone-radius configs.
+    #[serde(default = "default_territory_radius")]
+    pub territory_radius: f32,
 }
 
 fn default_stalker_speed_multiplier() -> f32 {
@@ -151,6 +159,10 @@ fn default_stalker_speed_multiplier() -> f32 {
 
 fn default_stalker_pursuit_grace_ticks() -> u64 {
     15
+}
+
+fn default_territory_radius() -> f32 {
+    30.0
 }
 
 // -- Corruption config --

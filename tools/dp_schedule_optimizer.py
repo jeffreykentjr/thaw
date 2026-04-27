@@ -31,8 +31,8 @@ fidelity gap and the plan to thread real per-trip deposit ticks through
 LaneTrip.
 
 Usage:
-    python tools/dp_schedule_optimizer.py episodes/or_standard.toml
-    python tools/dp_schedule_optimizer.py episodes/or_standard.toml -v
+    python tools/dp_schedule_optimizer.py episodes/route_phased.toml
+    python tools/dp_schedule_optimizer.py episodes/route_phased.toml -v
 """
 from __future__ import annotations
 
@@ -62,11 +62,28 @@ from config_feasibility import (
     shortest_path_distance,
 )
 from feasibility_functions import (
+    ComboTripParams,
+    compute_combo_trip_params_at_tick,
     compute_event_ticks,
     compute_trip_params_at_tick,
+    simulate_combo_trip_at_tick,
     simulate_trip_at_tick,
     TripParams,
 )
+
+
+# Prefix used to distinguish combo-trip keys from single-lane keys in
+# round assignments. A combo trip key looks like "combo:biofilter+thermal"
+# (alphabetized lane names) so that two combos covering the same lane set
+# always hash to the same string.
+COMBO_KEY_PREFIX = "combo:"
+
+
+def make_combo_key(lanes: tuple[str, ...]) -> str:
+    """Canonical combo key: alphabetized lane names joined with '+',
+    prefixed with 'combo:'.
+    """
+    return COMBO_KEY_PREFIX + "+".join(sorted(set(lanes)))
 
 
 BUF_STEP = 5.0
@@ -280,66 +297,376 @@ def compute_lane_trips(
 
 
 # ---------------------------------------------------------------------------
+# Combo trips: single dispatch, multiple resource types in one zone
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ComboTrip:
+    """A combo trip is one agent dispatching to a single zone, gathering
+    K different resource types in declared order, returning, and depositing
+    all of them. Tied to specific node_ids so the DP can subtract supply
+    from each node and add deposits to each lane independently.
+    """
+    key: str                                 # canonical combo key
+    lanes: tuple[str, ...]                   # parallel to node_ids
+    node_ids: tuple[str, ...]
+    batches: tuple[int, ...]                 # batch_size per resource
+    duration: int
+    units_deposited: dict[str, int]          # lane -> units this trip yields
+    raws_per_agent: dict[str, float]         # node_id -> raw consumed per agent
+    energy_delta: float                      # regen - cost over the trip
+
+
+def _enumerate_batch_splits(
+    num_resources: int,
+    inventory_slots: int,
+) -> list[tuple[int, ...]]:
+    """All (b_0, b_1, ..., b_{K-1}) with b_i >= 1 and sum(b_i) <= inventory_slots."""
+    splits: list[tuple[int, ...]] = []
+    # Each batch must be at least 1 (otherwise the resource isn't gathered;
+    # use a single-lane trip for that case).
+    if num_resources < 2 or inventory_slots < num_resources:
+        return splits
+    for combo in itertools.product(
+        *[range(1, inventory_slots - num_resources + 2) for _ in range(num_resources)]
+    ):
+        if sum(combo) <= inventory_slots:
+            splits.append(combo)
+    return splits
+
+
+def compute_combo_trips(
+    episode: Episode,
+    all_nodes: list[ResourceNode],
+    tick: int,
+    resolved_disasters: list[ResolvedDisaster],
+) -> dict[str, list[ComboTrip]]:
+    """Build combo trip candidates per (alphabetized) combo key at a given tick.
+
+    Process:
+      1. Group resource nodes by zone_id.
+      2. For each zone with >= 2 distinct lanes represented, enumerate
+         non-empty subsets of lanes (size >= 2) and for each subset enumerate
+         valid batch splits.
+      3. For each (zone, lane subset, batch split), build ComboTripParams and
+         simulate the trip. Skip if energy-infeasible or zero deposits.
+      4. Sort candidates per combo key by total-units-per-tick.
+    """
+    candidates: dict[str, list[ComboTrip]] = {}
+
+    # Group nodes by zone.
+    nodes_by_zone: dict[int, list[ResourceNode]] = {}
+    for node in all_nodes:
+        lane = str(LANE_MAP.get(node.resource_type, {}).get("lane", ""))
+        if not lane:
+            continue
+        nodes_by_zone.setdefault(node.zone_id, []).append(node)
+
+    for zone_id, zone_nodes in nodes_by_zone.items():
+        # Pick the best (highest yield) node per lane in this zone so combo
+        # candidates only consider the strongest representative per lane.
+        # Multiple nodes of the same lane in one zone become parallel
+        # single-lane candidates upstream; the combo concept is "do K lanes
+        # in one trip", not "drain two thermal nodes in one trip".
+        best_per_lane: dict[str, ResourceNode] = {}
+        for n in zone_nodes:
+            lane = str(LANE_MAP[n.resource_type]["lane"])
+            cur = best_per_lane.get(lane)
+            if cur is None:
+                best_per_lane[lane] = n
+                continue
+            # Prefer higher quality * yield_factor; fall back to higher
+            # quantity_max as a tiebreaker.
+            yf = float(LANE_MAP[n.resource_type]["yield_factor"])
+            cur_yf = float(LANE_MAP[cur.resource_type]["yield_factor"])
+            score_n = n.quality * yf
+            score_c = cur.quality * cur_yf
+            if score_n > score_c or (
+                abs(score_n - score_c) < 1e-9 and n.quantity_max > cur.quantity_max
+            ):
+                best_per_lane[lane] = n
+
+        if len(best_per_lane) < 2:
+            continue
+
+        # Enumerate lane subsets of size >= 2 in canonical (alphabetized) order.
+        sorted_lanes = sorted(best_per_lane.keys())
+        for subset_size in range(2, len(sorted_lanes) + 1):
+            for subset in itertools.combinations(sorted_lanes, subset_size):
+                subset_nodes = [best_per_lane[ln] for ln in subset]
+                params = compute_combo_trip_params_at_tick(
+                    episode, subset_nodes, tick, resolved_disasters,
+                )
+                if params is None:
+                    continue
+                key = make_combo_key(params.lanes)
+
+                # Enumerate batch splits.
+                splits = _enumerate_batch_splits(
+                    len(subset_nodes), episode.inventory_slots,
+                )
+                for batches in splits:
+                    # Energy check: travel + sum(gather + process) costs.
+                    travel_cost = (
+                        params.base_move_cost
+                        * (params.one_way_distance + params.return_distance)
+                        * params.terrain_cost
+                    )
+                    gather_cost_total = sum(
+                        params.gather_energy_costs[i] * batches[i]
+                        for i in range(len(batches))
+                    )
+                    process_cost_total = sum(
+                        params.process_energy_costs[i] * batches[i]
+                        for i in range(len(batches))
+                    )
+                    total_use = travel_cost + gather_cost_total + process_cost_total
+                    if total_use > params.max_energy:
+                        continue
+
+                    # Regen during process+deposit phases (sim regens at outpost).
+                    regen_ticks = sum(
+                        (params.process_durations[i] + DEPOSIT_DURATION_TICKS)
+                        * batches[i]
+                        for i in range(len(batches))
+                    )
+                    total_regen = params.energy_regen_rate * regen_ticks
+                    energy_delta = total_regen - total_use
+
+                    result = simulate_combo_trip_at_tick(
+                        params, batches, episode.max_energy, 0, tick, None,
+                    )
+                    total_units = sum(result.units_deposited_per_lane.values())
+                    if total_units == 0:
+                        continue
+
+                    duration = result.total_ticks
+                    if energy_delta < 0 and params.energy_regen_rate > 0:
+                        idle_ticks = math.ceil(
+                            abs(energy_delta) / params.energy_regen_rate
+                        )
+                        duration += idle_ticks
+
+                    raws_per_agent = {
+                        params.node_ids[i]: params.raws_per_gather[i] * batches[i]
+                        for i in range(len(batches))
+                    }
+
+                    trip = ComboTrip(
+                        key=key,
+                        lanes=params.lanes,
+                        node_ids=params.node_ids,
+                        batches=batches,
+                        duration=duration,
+                        units_deposited=dict(result.units_deposited_per_lane),
+                        raws_per_agent=raws_per_agent,
+                        energy_delta=energy_delta,
+                    )
+                    candidates.setdefault(key, []).append(trip)
+
+    # Sort each combo key's candidates by total-units / duration (best first).
+    for key in candidates:
+        candidates[key].sort(
+            key=lambda t: sum(t.units_deposited.values()) / t.duration,
+            reverse=True,
+        )
+
+    return candidates
+
+
+# ---------------------------------------------------------------------------
 # Round construction
 # ---------------------------------------------------------------------------
 
 
 @dataclass
 class RoundInfo:
+    """A specific round instance with its timing and drain accounting.
+
+    Unlike the pre-Option-2 model where rounds were precomputed once at
+    fixed cadence by `build_rounds()`, RoundInfos are now constructed
+    dynamically inside `solve()`/`verify_dp_model()` once an assignment
+    has been chosen: `end_tick = start_tick + actual_duration_of_longest_assigned_trip`.
+    Short-trip rounds stay short, long-trip rounds extend just for that
+    one round, so DP drain accounting matches the trips actually executed.
+    """
     start_tick: int
     end_tick: int
     duration: int
     lane_trips: dict[str, list[LaneTrip]]  # lane -> sorted candidates (best first)
+    combo_trips: dict[str, list[ComboTrip]]  # combo_key -> sorted candidates
     total_drain: dict[str, float]
     min_drain_drop: dict[str, float]
+    # Maximum trip duration the DP allowed for this round. Trips longer
+    # than this were excluded from spillover, so actual_dur <= tier_cap.
+    # `None` means unbounded (Option-2 behavior — equivalent to picking
+    # the largest tier the candidates expose).
+    tier_cap: int | None = None
+
+    def assignment_options(self) -> list[str]:
+        """Available assignment keys for this round (lane keys + combo keys + idle).
+        Stable order so the DP traverses combinations deterministically.
+        """
+        opts = sorted(self.lane_trips.keys()) + sorted(self.combo_trips.keys())
+        return opts + ["idle"]
 
 
-def build_rounds(
+@dataclass
+class RoundCandidates:
+    """Trip candidates available at a given start tick.
+
+    A pure function of (episode, tick, thaw state). The DP visits the
+    same start-tick from many paths during search, so callers memoize
+    these lookups.
+    """
+    lane_trips: dict[str, list[LaneTrip]]
+    combo_trips: dict[str, list[ComboTrip]]
+    tick: int
+
+
+# Default round duration when an assignment routes no agents to any lane.
+# Matches the pre-Option-2 fallback in `build_rounds` for ticks that had
+# no candidates available.
+IDLE_ROUND_DURATION = 500
+
+
+def compute_candidates_at_tick(
     episode: Episode,
     all_nodes: list[ResourceNode],
+    tick: int,
     resolved_disasters: list[ResolvedDisaster],
-) -> list[RoundInfo]:
-    """Build rounds from tick 0 to horizon.
+) -> RoundCandidates:
+    """Build the per-tick lane and combo trip candidate lists.
 
-    Each round's duration = max trip duration at that tick.
-    Trips recomputed each round for time-varying conditions.
+    Used by `solve()` and `verify_dp_model()` once per visited start
+    tick. The returned object is safe to share across DP paths since
+    candidates depend only on tick + thaw state, not on the path taken.
     """
-    horizon = episode.horizon_ticks
-    rounds: list[RoundInfo] = []
-    tick = 0
+    lane_trips = compute_lane_trips(episode, all_nodes, tick, resolved_disasters)
+    combos = compute_combo_trips(episode, all_nodes, tick, resolved_disasters)
+    return RoundCandidates(lane_trips=lane_trips, combo_trips=combos, tick=tick)
 
-    while tick < horizon:
-        trips = compute_lane_trips(episode, all_nodes, tick, resolved_disasters)
-        if not trips:
-            end_tick = min(tick + 500, horizon)
+
+def compute_round_drain(
+    episode: Episode,
+    start_tick: int,
+    duration: int,
+    horizon: int,
+) -> tuple[dict[str, float], dict[str, float]]:
+    """Total drain and min-drain-drop over [start_tick, start_tick+duration).
+
+    Honors `drain_multiplier_at_tick` so disaster surges and drain
+    schedules are reflected. Returns (total_drain, min_drain_drop) per
+    lane. min_drain_drop is the worst (most negative) cumulative drain
+    seen during the interval; since drain is non-negative every tick,
+    that point is the end of the window, so min_drain_drop = -total_drain.
+
+    `solve()` precomputes a cumulative-drain table for the whole horizon
+    so its inner loop avoids O(duration) work per call. This standalone
+    function is for callers that don't have that table (e.g.
+    `verify_dp_model`, `load_schedule_from_json`).
+    """
+    total_drain: dict[str, float] = {ln: 0.0 for ln in LANES}
+    end_tick = min(start_tick + duration, horizon)
+    for t in range(start_tick, end_tick):
+        dm = drain_multiplier_at_tick(episode, t)
+        for ln in LANES:
+            total_drain[ln] += episode.subsystems[ln].drain_rate * dm
+    min_drop: dict[str, float] = {ln: -total_drain[ln] for ln in LANES}
+    return total_drain, min_drop
+
+
+def estimate_round_duration(
+    assignment: dict[str, int],
+    lane_trips: dict[str, list[LaneTrip]],
+    combo_trips: dict[str, list[ComboTrip]],
+) -> int:
+    """Best-trip-based pre-estimate of round duration.
+
+    Used to size regen for spillover supply. Spillover may push the
+    actually-used trip durations longer than this estimate; the spillover
+    walk reports the true `actual_dur` afterwards.
+    """
+    durs: list[int] = []
+    for ln in LANES:
+        if assignment.get(ln, 0) > 0 and ln in lane_trips and lane_trips[ln]:
+            durs.append(lane_trips[ln][0].duration)
+    for k, c in assignment.items():
+        if not k.startswith(COMBO_KEY_PREFIX) or c <= 0:
+            continue
+        if k in combo_trips and combo_trips[k]:
+            durs.append(combo_trips[k][0].duration)
+    if not durs:
+        return IDLE_ROUND_DURATION
+    return max(durs)
+
+
+def compute_tier_caps(
+    cands: RoundCandidates,
+    max_tiers: int = 4,
+    bucket_tolerance: int = 50,
+) -> list[int]:
+    """Distinct trip-duration tiers available at this tick.
+
+    Sorts unique trip durations across all lane and combo candidates,
+    collapses clusters within `bucket_tolerance` ticks (each cluster is
+    represented by its largest member, so all trips in the cluster
+    satisfy `duration <= cap`), and sub-samples evenly if more than
+    `max_tiers` survive. Returns the sorted ascending list of caps the
+    DP should consider this round.
+
+    Empty candidates -> `[IDLE_ROUND_DURATION]` so an all-idle round can
+    still be enumerated with a sensible duration.
+    """
+    durs: set[int] = set()
+    for trips in cands.lane_trips.values():
+        for t in trips:
+            durs.add(t.duration)
+    for trips in cands.combo_trips.values():
+        for t in trips:
+            durs.add(t.duration)
+    if not durs:
+        return [IDLE_ROUND_DURATION]
+
+    sorted_durs = sorted(durs)
+    # Cluster within tolerance: each cluster is represented by its max
+    # duration, so trips at any duration in the cluster are <= cap.
+    deduped: list[int] = []
+    for d in sorted_durs:
+        if not deduped or d - deduped[-1] >= bucket_tolerance:
+            deduped.append(d)
         else:
-            max_dur = max(t[0].duration for t in trips.values() if t)
-            end_tick = min(tick + max_dur, horizon)
+            deduped[-1] = d
+    if len(deduped) <= max_tiers:
+        return deduped
+    # Sub-sample evenly to keep search space bounded.
+    step = (len(deduped) - 1) / (max_tiers - 1)
+    return [deduped[round(i * step)] for i in range(max_tiers)]
 
-        total_drain: dict[str, float] = {ln: 0.0 for ln in LANES}
-        min_drop: dict[str, float] = {ln: 0.0 for ln in LANES}
-        cumulative: dict[str, float] = {ln: 0.0 for ln in LANES}
 
-        for t in range(tick, min(end_tick, horizon)):
-            dm = drain_multiplier_at_tick(episode, t)
-            for ln in LANES:
-                drain = episode.subsystems[ln].drain_rate * dm
-                total_drain[ln] += drain
-                cumulative[ln] -= drain
-                if cumulative[ln] < min_drop[ln]:
-                    min_drop[ln] = cumulative[ln]
+def filter_candidates_by_cap(
+    cands: RoundCandidates, tier_cap: int,
+) -> RoundCandidates:
+    """Tier-filtered candidates: only trips with duration <= tier_cap.
 
-        rounds.append(RoundInfo(
-            start_tick=tick,
-            end_tick=end_tick,
-            duration=end_tick - tick,
-            lane_trips=trips,
-            total_drain=total_drain,
-            min_drain_drop=min_drop,
-        ))
-        tick = end_tick
-
-    return rounds
+    Empty lane/combo entries are dropped so `get_assignments_raw` doesn't
+    generate impossible assignments at this tier (and so `assignment_cache`
+    in `solve()` keys on the actually-available lanes).
+    """
+    lane_trips = {
+        ln: [t for t in trips if t.duration <= tier_cap]
+        for ln, trips in cands.lane_trips.items()
+    }
+    lane_trips = {ln: trips for ln, trips in lane_trips.items() if trips}
+    combo_trips = {
+        ck: [t for t in trips if t.duration <= tier_cap]
+        for ck, trips in cands.combo_trips.items()
+    }
+    combo_trips = {ck: trips for ck, trips in combo_trips.items() if trips}
+    return RoundCandidates(
+        lane_trips=lane_trips, combo_trips=combo_trips, tick=cands.tick,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -472,17 +799,74 @@ def solve(
     resolved_disasters, _ = resolve_deterministic_disasters(episode)
     all_nodes = expand_resource_instances(episode, resolved_disasters)
     buf_max = {ln: episode.subsystems[ln].buffer_max for ln in LANES}
+    horizon = episode.horizon_ticks
 
-    rounds = build_rounds(episode, all_nodes, resolved_disasters)
+    # Per-tick candidate cache: same start tick is visited from many DP
+    # paths during search; lane/combo candidates are a deterministic
+    # function of (episode, tick), so we cache them.
+    candidates_cache: dict[int, RoundCandidates] = {}
 
-    # Compute round 0 ceiling: the minimum buffer is bounded above by
-    # initial[ln] - drain_during_round_0[ln] for each lane. The DP can
-    # never produce dp_min higher than this. If we find a path matching
-    # this ceiling, we can terminate immediately.
-    if rounds:
-        rd0 = rounds[0]
+    def get_candidates(t: int) -> RoundCandidates:
+        if t not in candidates_cache:
+            candidates_cache[t] = compute_candidates_at_tick(
+                episode, all_nodes, t, resolved_disasters,
+            )
+        return candidates_cache[t]
+
+    # Precompute cumulative drain per lane per tick so any window
+    # [start, start+dur) is an O(1) prefix-sum lookup. Memoizing
+    # `compute_round_drain(start, dur)` is too coarse: with variable
+    # durations the DP visits many distinct (start, dur) pairs and
+    # each cache miss is O(dur) ticks. Prefix sums make the inner
+    # loop O(LANES) per call.
+    cum_drain: dict[str, list[float]] = {ln: [0.0] * (horizon + 1) for ln in LANES}
+    cum_min_drop: dict[str, list[float]] = {ln: [0.0] * (horizon + 1) for ln in LANES}
+    # Worst (most negative) cumulative position per lane over [0, t].
+    # The min-drop over [start, start+dur) is computed below as
+    # min_over_window - cum_drain_at_start, since cum_min_drop[t]
+    # tracks the worst point on the path from tick 0.
+    for t in range(horizon):
+        dm = drain_multiplier_at_tick(episode, t)
+        for ln in LANES:
+            drain = episode.subsystems[ln].drain_rate * dm
+            cum_drain[ln][t + 1] = cum_drain[ln][t] + drain
+            cum_min_drop[ln][t + 1] = min(
+                cum_min_drop[ln][t], -cum_drain[ln][t + 1],
+            )
+
+    drain_cache: dict[
+        tuple[int, int], tuple[dict[str, float], dict[str, float]]
+    ] = {}
+
+    def get_drain(start_t: int, dur: int) -> tuple[dict[str, float], dict[str, float]]:
+        end_t = min(start_t + dur, horizon)
+        cache_key = (start_t, end_t)
+        cached = drain_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        total_drain: dict[str, float] = {}
+        for ln in LANES:
+            total_drain[ln] = cum_drain[ln][end_t] - cum_drain[ln][start_t]
+        # cum_drain is monotonically non-decreasing (drain >= 0), so the
+        # min cumulative position during the window is at end_t and equals
+        # -total_drain.
+        min_drop: dict[str, float] = {ln: -total_drain[ln] for ln in LANES}
+        drain_cache[cache_key] = (total_drain, min_drop)
+        return total_drain, min_drop
+
+    # Round 0 ceiling: minimum buffer is bounded above by
+    # initial[ln] - drain_during_round_0[ln]. Round 0 ceiling assumes the
+    # round size matches the longest BEST-trip duration available at
+    # tick 0 (consistent with the no-spillover common case the DP will
+    # ultimately pick at tick 0).
+    cands0 = get_candidates(0)
+    rd0_durs = [t[0].duration for t in cands0.lane_trips.values() if t]
+    rd0_durs += [c[0].duration for c in cands0.combo_trips.values() if c]
+    if rd0_durs:
+        rd0_dur = min(max(rd0_durs), horizon)
+        rd0_total_drain, _ = get_drain(0, rd0_dur)
         ceiling = min(
-            episode.subsystems[ln].initial_buffer - rd0.total_drain[ln]
+            episode.subsystems[ln].initial_buffer - rd0_total_drain[ln]
             for ln in LANES
         )
     else:
@@ -501,16 +885,20 @@ def solve(
         effective_ceiling = prior_dp_min
 
     if verbose:
-        print(f"Rounds: {len(rounds)}")
-        for i, r in enumerate(rounds[:5]):
-            parts = []
-            for ln, trips in r.lane_trips.items():
-                t = trips[0] if trips else None
-                if t:
-                    parts.append(f"{ln}:{t.duration}t/{t.units_deposited}u(e={t.energy_delta:+.1f},nodes={len(trips)})")
-            print(f"  Round {i}: [{r.start_tick}, {r.end_tick}) {', '.join(parts)}")
-        if len(rounds) > 5:
-            print(f"  ... and {len(rounds) - 5} more")
+        parts = []
+        for ln, trips in cands0.lane_trips.items():
+            t = trips[0] if trips else None
+            if t:
+                parts.append(f"{ln}:{t.duration}t/{t.units_deposited}u(e={t.energy_delta:+.1f},nodes={len(trips)})")
+        for ck, ctrips in cands0.combo_trips.items():
+            ct = ctrips[0] if ctrips else None
+            if ct:
+                units_total = sum(ct.units_deposited.values())
+                parts.append(
+                    f"{ck}:{ct.duration}t/{units_total}u(e={ct.energy_delta:+.1f},candidates={len(ctrips)})"
+                )
+        print(f"Tick 0 candidates: {', '.join(parts)}")
+        print(f"Horizon: {horizon} ticks (variable round duration)")
         if effective_ceiling < ceiling:
             print(
                 f"Round 0 ceiling: {ceiling:.2f}; tightened to {effective_ceiling:.2f} "
@@ -575,7 +963,12 @@ def solve(
 
     # Cache the raw set of assignments per available-lane set. Sort order
     # is dynamic (depends on current bufs), so we re-sort per dp() call.
-    assignment_cache: dict[tuple[str, ...], list[dict[str, int]]] = {}
+    # Cache key is (lane_keys_tuple, combo_keys_tuple) so rounds with
+    # different combo availability don't share assignment lists.
+    assignment_cache: dict[
+        tuple[tuple[str, ...], tuple[str, ...]],
+        list[dict[str, int]],
+    ] = {}
 
     buf_max_vec = [buf_max[ln] for ln in LANES]
     seed0 = seed_candidates[0] if seed_candidates else {}
@@ -608,24 +1001,84 @@ def solve(
         overlap = sum(min(a.get(ln, 0), seed0.get(ln, 0)) for ln in LANES)
         return (prior_rank, -relief, -active, -overlap, a.get("idle", 0))
 
-    def get_assignments_raw(rd: RoundInfo) -> list[dict[str, int]]:
-        key = tuple(sorted(ln for ln, trips in rd.lane_trips.items() if trips))
-        if key not in assignment_cache:
-            available = [ln for ln, trips in rd.lane_trips.items() if trips]
-            assignment_cache[key] = generate_assignments(episode.agent_count, available)
-        return assignment_cache[key]
+    def get_assignments_raw(cands: RoundCandidates) -> list[dict[str, int]]:
+        # Cache key includes both lane and combo options so ticks with
+        # different available combos don't share assignment lists.
+        lane_key = tuple(sorted(ln for ln, trips in cands.lane_trips.items() if trips))
+        combo_key = tuple(sorted(ck for ck, ts in cands.combo_trips.items() if ts))
+        cache_key = (lane_key, combo_key)
+        if cache_key not in assignment_cache:
+            available = [
+                ln for ln, trips in cands.lane_trips.items() if trips
+            ] + [
+                ck for ck, ts in cands.combo_trips.items() if ts
+            ]
+            assignment_cache[cache_key] = generate_assignments(
+                episode.agent_count, available,
+            )
+        return assignment_cache[cache_key]
+
+    def _supply_caps(
+        cands: RoundCandidates, round_start_supply: dict[str, float]
+    ) -> dict[str, int]:
+        """Per-assignment-key max agent count given current supply.
+
+        For a single-lane key: greedy spillover sum over node candidates.
+        For a combo key: sum over combo-trip candidates of min(per-node cap).
+        Conservative against shared-node interference (e.g. zone 1 xeno used
+        by both `biofilter` single-trip and `combo:biofilter+thermal` in the
+        same round): each key's cap is computed as if it owned the node's
+        supply, so the filter never wrongly excludes a viable assignment;
+        consumption-time falloff still handles cross-key starvation.
+        """
+        caps: dict[str, int] = {}
+        for ln, trips in cands.lane_trips.items():
+            total = 0
+            for trip in trips:
+                raw_per_agent = trip.batch_size * trip.raw_per_gather
+                if raw_per_agent <= 0:
+                    continue
+                total += int(round_start_supply.get(trip.node_id, 0.0) // raw_per_agent)
+            caps[ln] = total
+        for combo_key, ctrips in cands.combo_trips.items():
+            total = 0
+            for combo_trip in ctrips:
+                per_node: list[int] = []
+                for nid in combo_trip.node_ids:
+                    raw = combo_trip.raws_per_agent[nid]
+                    if raw <= 0:
+                        continue
+                    per_node.append(int(round_start_supply.get(nid, 0.0) // raw))
+                if per_node:
+                    total += min(per_node)
+            caps[combo_key] = total
+        return caps
 
     def get_assignments(
-        rd: RoundInfo, bufs: tuple[float, float, float], round_idx: int
+        cands: RoundCandidates,
+        bufs: tuple[float, float, float],
+        round_idx: int,
+        round_start_supply: dict[str, float] | None = None,
     ) -> list[dict[str, int]]:
-        options = get_assignments_raw(rd)
+        options = get_assignments_raw(cands)
+        if round_start_supply is not None:
+            caps = _supply_caps(cands, round_start_supply)
+            # Drop assignments routing more agents to a key than supply supports.
+            # Idle is unbounded.
+            options = [
+                a for a in options
+                if all(
+                    a.get(k, 0) <= caps.get(k, 0)
+                    for k in caps
+                )
+            ]
         return sorted(options, key=lambda a: _assign_sort_key(a, bufs, round_idx))
 
-    memo: dict[DPKey, tuple[float, list[RoundAction]]] = {}
+    memo: dict[DPKey, tuple[float, list[tuple[RoundInfo, RoundAction]]]] = {}
     states_visited = 0
     # Track best complete-path result found so far (for live progress)
     best_overall_min: float = -1e9
-    best_overall_actions: list[RoundAction] = []
+    best_overall_actions: list[tuple[RoundInfo, RoundAction]] = []
 
     # Optional: append a JSONL record every time best_overall_min improves.
     # Keeps prior records intact so a long DP run that dies partway still
@@ -635,10 +1088,12 @@ def solve(
     if progress_trace_path is not None:
         progress_trace_fh = progress_trace_path.open("a")
 
-    def _summarize_actions(actions: list[RoundAction], n: int = 3) -> str:
+    def _summarize_actions(
+        actions: list[tuple[RoundInfo, RoundAction]], n: int = 3,
+    ) -> str:
         recent = actions[-n:]
         parts = []
-        for a in recent:
+        for _rd, a in recent:
             tokens = []
             for ln in LANES:
                 c = a.assignment.get(ln, 0)
@@ -651,12 +1106,13 @@ def solve(
         return ",".join(parts)
 
     def dp(
-        round_idx: int,
+        tick: int,
         bufs: tuple[float, float, float],
         supply: dict[str, float],
+        round_idx: int = 0,
         path_min_per_lane: tuple[float, float, float] = (1e9, 1e9, 1e9),
-        path_actions: list[RoundAction] | None = None,
-    ) -> tuple[float, list[RoundAction]]:
+        path_actions: list[tuple[RoundInfo, RoundAction]] | None = None,
+    ) -> tuple[float, list[tuple[RoundInfo, RoundAction]]]:
         nonlocal states_visited, best_overall_min, best_overall_actions
 
         if path_actions is None:
@@ -677,16 +1133,19 @@ def solve(
         if current_path_min <= best_overall_min:
             return (-1e9, [])
 
+        key = None
         if not brute_force:
-            # Include per-node supply buckets in memo key for correctness.
-            # Without this, different supply trajectories collide and produce
-            # wrong results.
+            # Memo keyed on EXACT tick (not bucketed): the cached suffix
+            # contains RoundInfos with absolute start_ticks, so a hit at
+            # a different tick would return a schedule whose timing is
+            # inconsistent with the current state. Buf and supply are
+            # still bucketed (approximate) like the pre-Option-2 model.
             supply_keys = tuple(
                 int(supply.get(node.node_id, 0.0) / 10.0)
                 for node in sorted_nodes
             )
             key = (
-                round_idx,
+                tick,
                 buf_bucket(bufs[0]),
                 buf_bucket(bufs[1]),
                 buf_bucket(bufs[2]),
@@ -702,13 +1161,14 @@ def solve(
             )
             recent = _summarize_actions(path_actions)
             pm = current_path_min_per_lane
-            print(f"    states: {states_visited}, round={round_idx}/{len(rounds)}, "
+            pct = int(100 * tick / horizon) if horizon > 0 else 0
+            print(f"    states: {states_visited}, tick={tick}/{horizon} ({pct}%), "
                   f"bufs=({bufs[0]:.0f},{bufs[1]:.0f},{bufs[2]:.0f}), "
                   f"path_min=T:{pm[0]:.0f}/P:{pm[1]:.0f}/B:{pm[2]:.0f}, "
                   f"recent=[{recent}], "
                   f"best={best_str}", flush=True)
 
-        if round_idx >= len(rounds):
+        if tick >= horizon:
             result_min = min(bufs)
             # The path's full min is the min along the path including final bufs
             full_path_min = min(current_path_min, result_min)
@@ -723,15 +1183,16 @@ def solve(
                         "timestamp": time.time(),
                         "wall_elapsed_s": time.time() - _dp_start_time,
                         "states_visited": states_visited,
-                        "round_reached": round_idx,
+                        "round_reached": len(best_overall_actions),
                         "best_overall_min": best_overall_min,
                         "rounds": [
                             {
-                                "start_tick": rounds[i].start_tick,
-                                "end_tick": rounds[i].end_tick,
+                                "start_tick": rd.start_tick,
+                                "end_tick": rd.end_tick,
+                                "tier_cap": rd.tier_cap,
                                 "assignment": dict(act.assignment),
                             }
-                            for i, act in enumerate(best_overall_actions)
+                            for rd, act in best_overall_actions
                         ],
                     }
                     progress_trace_fh.write(json.dumps(record) + "\n")
@@ -747,99 +1208,189 @@ def solve(
                 # that works?" queries without paying for tightening.
                 if stop_on_first_feasible:
                     raise OptimumFound(best_overall_min, best_overall_actions)
-            result = (result_min, [])
-            if not brute_force:
+            result: tuple[float, list[tuple[RoundInfo, RoundAction]]] = (result_min, [])
+            if not brute_force and key is not None:
                 memo[key] = result
             return result
 
-        rd = rounds[round_idx]
-        assignments = get_assignments(rd, bufs, round_idx)
+        cands = get_candidates(tick)
+        tier_caps = compute_tier_caps(cands)
 
         best_min = -1e9
-        best_actions: list[RoundAction] = []
+        best_actions: list[tuple[RoundInfo, RoundAction]] = []
 
-        for assignment in assignments:
-            # --- Change 3: Supply-aware deposit calculation ---
-            # Spread agents across multiple nodes per lane when supply is limited.
-            deposits = {ln: 0.0 for ln in LANES}
-            # Apply passive regen to every node for the round, capped at
-            # quantity_max. This matches the real sim, where nodes regen
-            # every tick whether or not an agent is gathering. Gathering
-            # then subtracts from the already-regen'd supply.
-            new_supply = {
-                node_id: min(qmax, supply.get(node_id, 0.0) + regen * rd.duration)
+        # Iterate tiers shortest first: short, predictable rounds get
+        # explored before long high-yield ones, so a feasible
+        # tier-bounded path can be found quickly and alpha-beta pruning
+        # can cut later (longer-tier) branches that can't beat it.
+        for tier_cap in tier_caps:
+            tier_cap_clipped = min(tier_cap, horizon - tick)
+            if tier_cap_clipped <= 0:
+                continue
+            tier_cands = filter_candidates_by_cap(cands, tier_cap)
+            # Pre-regen supply for this tier. `regen_est_dur` is the max
+            # of best-trip durations across active lanes/combos in this
+            # tier, clipped at the tier cap. KNOWN OPTIMISTIC BIAS: the
+            # eventual `actual_dur` (max of trips spillover actually
+            # picks) can be shorter than `regen_est_dur` when the chosen
+            # assignment doesn't activate the longest-best-trip lane,
+            # which credits supply for ticks the round didn't occupy.
+            # For typical regen rates (~0.001-0.005/tick) and tier
+            # spreads (~500 ticks), the over-credit is well under one
+            # raw_per_agent so the supply-cap filter rarely lets a
+            # bogus assignment through. `verify_dp_model` uses the same
+            # formula so dp_min and verified_min agree internally.
+            # A clean fix would be a two-pass spillover (estimate ->
+            # actual_dur -> recompute supply -> redo spillover); the
+            # extra walk per assignment branch isn't justified by the
+            # measured fidelity gap (route_interconnected: sim min 47.4
+            # vs DP plan 46.39, within 1 unit). Tracked as a follow-up.
+            regen_est_dur = IDLE_ROUND_DURATION
+            tier_durs: list[int] = [
+                t[0].duration for t in tier_cands.lane_trips.values() if t
+            ]
+            tier_durs += [
+                c[0].duration for c in tier_cands.combo_trips.values() if c
+            ]
+            if tier_durs:
+                regen_est_dur = max(tier_durs)
+            regen_est_dur = min(regen_est_dur, tier_cap_clipped)
+            round_start_supply = {
+                node_id: min(qmax, supply.get(node_id, 0.0) + regen * regen_est_dur)
                 for node_id, (regen, qmax) in node_regen_info.items()
             }
+            assignments = get_assignments(
+                tier_cands, bufs, round_idx, round_start_supply,
+            )
 
-            for ln in LANES:
-                count = assignment.get(ln, 0)
-                if count <= 0 or ln not in rd.lane_trips or not rd.lane_trips[ln]:
+            for assignment in assignments:
+                # Supply-aware deposit calculation, restricted to this
+                # tier's trip pool.
+                deposits = {ln: 0.0 for ln in LANES}
+                new_supply = dict(round_start_supply)
+                durs_used: list[int] = []
+
+                for ln in LANES:
+                    count = assignment.get(ln, 0)
+                    if count <= 0 or ln not in tier_cands.lane_trips or not tier_cands.lane_trips[ln]:
+                        continue
+
+                    remaining_agents = count
+                    for trip in tier_cands.lane_trips[ln]:
+                        if remaining_agents <= 0:
+                            break
+
+                        raw_per_agent = trip.batch_size * trip.raw_per_gather
+                        if raw_per_agent <= 0:
+                            continue
+
+                        available_raw = new_supply.get(trip.node_id, 0.0)
+                        max_supported = int(available_raw / raw_per_agent) if raw_per_agent > 0 else 0
+                        actual = min(remaining_agents, max_supported)
+                        if actual <= 0:
+                            continue
+
+                        deposits[ln] += actual * trip.units_deposited
+                        consumed = actual * raw_per_agent
+                        new_supply[trip.node_id] = max(0.0, available_raw - consumed)
+                        remaining_agents -= actual
+                        durs_used.append(trip.duration)
+
+                # Combo trips: agent must find supply at all source nodes,
+                # consumes from each, and deposits to each lane.
+                for combo_key, count in assignment.items():
+                    if not combo_key.startswith(COMBO_KEY_PREFIX) or count <= 0:
+                        continue
+                    if combo_key not in tier_cands.combo_trips or not tier_cands.combo_trips[combo_key]:
+                        continue
+
+                    remaining_agents = count
+                    for combo_trip in tier_cands.combo_trips[combo_key]:
+                        if remaining_agents <= 0:
+                            break
+                        per_node_caps: list[int] = []
+                        for nid in combo_trip.node_ids:
+                            raw = combo_trip.raws_per_agent[nid]
+                            if raw <= 0:
+                                continue
+                            avail = new_supply.get(nid, 0.0)
+                            per_node_caps.append(int(avail // raw))
+                        if not per_node_caps:
+                            continue
+                        max_supported = min(per_node_caps)
+                        actual = min(remaining_agents, max_supported)
+                        if actual <= 0:
+                            continue
+                        for ln, units in combo_trip.units_deposited.items():
+                            deposits[ln] += actual * units
+                        for nid in combo_trip.node_ids:
+                            raw = combo_trip.raws_per_agent[nid]
+                            avail = new_supply.get(nid, 0.0)
+                            new_supply[nid] = max(0.0, avail - actual * raw)
+                        remaining_agents -= actual
+                        durs_used.append(combo_trip.duration)
+
+                # Round duration = longest trip actually picked by
+                # spillover, bounded by the tier cap.
+                actual_dur = max(durs_used) if durs_used else IDLE_ROUND_DURATION
+                actual_dur = min(actual_dur, tier_cap_clipped)
+                if actual_dur <= 0:
                     continue
 
-                remaining_agents = count
-                for trip in rd.lane_trips[ln]:
-                    if remaining_agents <= 0:
-                        break
+                total_drain, min_drain_drop = get_drain(tick, actual_dur)
 
-                    raw_per_agent = trip.batch_size * trip.raw_per_gather
-                    if raw_per_agent <= 0:
-                        continue
+                new_bufs = [0.0, 0.0, 0.0]
+                for i, ln in enumerate(LANES):
+                    new_bufs[i] = max(0.0, min(
+                        buf_max[ln],
+                        bufs[i] + deposits[ln] - total_drain[ln],
+                    ))
 
-                    available_raw = new_supply.get(trip.node_id, 0.0)
-                    max_supported = int(available_raw / raw_per_agent) if raw_per_agent > 0 else 0
-                    actual = min(remaining_agents, max_supported)
-                    if actual <= 0:
-                        continue
+                round_min_per_lane = [
+                    bufs[i] + min_drain_drop[LANES[i]] for i in range(3)
+                ]
+                round_min = min(round_min_per_lane)
 
-                    deposits[ln] += actual * trip.units_deposited
-                    consumed = actual * raw_per_agent
-                    new_supply[trip.node_id] = max(0.0, available_raw - consumed)
-                    remaining_agents -= actual
+                if round_min <= 0.0 or any(b <= 0.0 for b in new_bufs):
+                    continue
 
-            # Buffer at end of round
-            new_bufs = [0.0, 0.0, 0.0]
-            for i, ln in enumerate(LANES):
-                new_bufs[i] = max(0.0, min(
-                    buf_max[ln],
-                    bufs[i] + deposits[ln] - rd.total_drain[ln],
-                ))
+                # Build a RoundInfo for path tracking. Use the tier-filtered
+                # candidate dicts so verify_dp_model and the replay agent
+                # see exactly the trips this round was allowed to dispatch.
+                rd = RoundInfo(
+                    start_tick=tick,
+                    end_tick=tick + actual_dur,
+                    duration=actual_dur,
+                    lane_trips=tier_cands.lane_trips,
+                    combo_trips=tier_cands.combo_trips,
+                    total_drain=total_drain,
+                    min_drain_drop=min_drain_drop,
+                    tier_cap=tier_cap,
+                )
 
-            # Min buffer during round per lane (drain before deposits)
-            round_min_per_lane = [
-                bufs[i] + rd.min_drain_drop[LANES[i]] for i in range(3)
-            ]
-            round_min = min(round_min_per_lane)
+                new_path_min_per_lane = (
+                    min(current_path_min_per_lane[0], round_min_per_lane[0]),
+                    min(current_path_min_per_lane[1], round_min_per_lane[1]),
+                    min(current_path_min_per_lane[2], round_min_per_lane[2]),
+                )
+                action = RoundAction(assignment)
+                path_actions.append((rd, action))
+                sub_min, sub_actions = dp(
+                    tick + actual_dur,
+                    (new_bufs[0], new_bufs[1], new_bufs[2]),
+                    new_supply,
+                    round_idx + 1,
+                    new_path_min_per_lane,
+                    path_actions,
+                )
+                path_actions.pop()
+                overall_min = min(round_min, sub_min)
 
-            # Prune: if any buffer hits 0 during or at end of round, this
-            # assignment leads to cascading failure (thermal death kills regen,
-            # power death is permanent). Skip it.
-            if round_min <= 0.0 or any(b <= 0.0 for b in new_bufs):
-                continue
+                if overall_min > best_min:
+                    best_min = overall_min
+                    best_actions = [(rd, action)] + sub_actions
 
-            # Recurse — extend path tracking with this round's action and
-            # the worst buffer observed during this round (per lane).
-            # Append/pop in place to avoid O(n) list copies per recursion.
-            new_path_min_per_lane = (
-                min(current_path_min_per_lane[0], round_min_per_lane[0]),
-                min(current_path_min_per_lane[1], round_min_per_lane[1]),
-                min(current_path_min_per_lane[2], round_min_per_lane[2]),
-            )
-            path_actions.append(RoundAction(assignment))
-            sub_min, sub_actions = dp(
-                round_idx + 1,
-                (new_bufs[0], new_bufs[1], new_bufs[2]),
-                new_supply,
-                new_path_min_per_lane,
-                path_actions,
-            )
-            path_actions.pop()
-            overall_min = min(round_min, sub_min)
-
-            if overall_min > best_min:
-                best_min = overall_min
-                best_actions = [RoundAction(assignment)] + sub_actions
-
-        if not brute_force:
+        if not brute_force and key is not None:
             memo[key] = (best_min, best_actions)
         return best_min, best_actions
 
@@ -868,7 +1419,7 @@ def solve(
         print(f"DP complete: {states_visited} states, {dp_time:.1f}s")
         print()
 
-    return best_min, list(zip(rounds, actions))
+    return best_min, actions
 
 
 # ---------------------------------------------------------------------------
@@ -890,6 +1441,12 @@ def verify_dp_model(
     disaster mid-round effects. Useful for catching DP transition bugs where
     the memoized value disagrees with a direct simulation under the same
     model. It is NOT ground truth for what thaw-sim will do.
+
+    Round durations are variable: each `RoundInfo`'s start_tick/end_tick
+    span the longest trip the assignment actually picks (Option 2 from
+    issue #136). So drain over [start_tick, end_tick) and the regen bump
+    `regen * rd.duration` reflect the chosen trip rather than a fixed
+    cadence.
 
     See issues #49/#82 for the fidelity gap and the plan to thread real
     per-trip deposit ticks through LaneTrip.
@@ -922,8 +1479,35 @@ def verify_dp_model(
         # quantity_max. The real sim regens unconditionally per tick;
         # we model it as a whole-round bump so the per-round gather
         # accounting can subtract from already-regen'd supply.
+        #
+        # Match `solve()`: bump by `regen * regen_est_dur` where
+        # `regen_est_dur = min(max(tier_best_trip_durations), tier_cap)`.
+        # `rd.lane_trips`/`rd.combo_trips` are already tier-filtered (solve
+        # stores the tier-filtered candidates on the RoundInfo), so the
+        # `all_best_durs` max is the in-tier maximum. Clamp to `rd.tier_cap`
+        # if set, else `rd.duration` (Option-2 fallback for legacy
+        # schedules without a recorded tier_cap).
+        all_best_durs: list[int] = [
+            t[0].duration for t in rd.lane_trips.values() if t
+        ] + [
+            c[0].duration for c in rd.combo_trips.values() if c
+        ]
+        regen_est_dur = max(all_best_durs) if all_best_durs else IDLE_ROUND_DURATION
+        cap_for_regen = rd.tier_cap if rd.tier_cap is not None else rd.duration
+        regen_est_dur = min(regen_est_dur, cap_for_regen)
         for node_id, (regen, qmax) in node_regen_info.items():
-            supply[node_id] = min(qmax, supply.get(node_id, 0.0) + regen * rd.duration)
+            supply[node_id] = min(
+                qmax, supply.get(node_id, 0.0) + regen * regen_est_dur,
+            )
+
+        # Track per-trip node assignments (one row per (lane/combo key,
+        # node_id(s), agent_count) spill). Recorded here so per_round_trace
+        # can expose exactly which nodes each agent targets -- the DP's
+        # assignment dict alone (e.g. "thermal": 2) doesn't specify whether
+        # both agents go to zone 2 or one spills to zone 1 when zone 2 is
+        # short on supply. Consumers like dp_replay_agent read this to
+        # skip re-deriving the greedy locally.
+        trip_dispatches: list[dict] = []
 
         # Supply-aware deposits, spread across nodes
         deposits = {ln: 0.0 for ln in LANES}
@@ -948,8 +1532,61 @@ def verify_dp_model(
                 deposits[ln] += actual * trip.units_deposited
                 total_deposits[ln] += actual * trip.units_deposited
 
+                trip_dispatches.append({
+                    "kind": "lane",
+                    "lane": ln,
+                    "node_id": trip.node_id,
+                    "batch_size": trip.batch_size,
+                    "agents": actual,
+                    "units_deposited_per_agent": trip.units_deposited,
+                    "raw_per_agent": raw_per_agent,
+                })
+
                 consumed = actual * raw_per_agent
                 supply[trip.node_id] = max(0.0, available_raw - consumed)
+                remaining -= actual
+
+        # Combo trips: same greedy semantics as solve(). Agents must find
+        # supply at all source nodes; deposits flow to each lane.
+        for combo_key, count in action.assignment.items():
+            if not combo_key.startswith(COMBO_KEY_PREFIX) or count <= 0:
+                continue
+            if combo_key not in rd.combo_trips or not rd.combo_trips[combo_key]:
+                continue
+            remaining = count
+            for combo_trip in rd.combo_trips[combo_key]:
+                if remaining <= 0:
+                    break
+                per_node_caps: list[int] = []
+                for nid in combo_trip.node_ids:
+                    raw = combo_trip.raws_per_agent[nid]
+                    if raw <= 0:
+                        continue
+                    avail = supply.get(nid, 0.0)
+                    per_node_caps.append(int(avail // raw))
+                if not per_node_caps:
+                    continue
+                max_supported = min(per_node_caps)
+                actual = min(remaining, max_supported)
+                if actual <= 0:
+                    continue
+                for ln, units in combo_trip.units_deposited.items():
+                    deposits[ln] += actual * units
+                    total_deposits[ln] += actual * units
+                trip_dispatches.append({
+                    "kind": "combo",
+                    "combo_key": combo_key,
+                    "lanes": list(combo_trip.lanes),
+                    "node_ids": list(combo_trip.node_ids),
+                    "batches": list(combo_trip.batches),
+                    "agents": actual,
+                    "units_deposited_per_agent": dict(combo_trip.units_deposited),
+                    "raws_per_agent": dict(combo_trip.raws_per_agent),
+                })
+                for nid in combo_trip.node_ids:
+                    raw = combo_trip.raws_per_agent[nid]
+                    avail = supply.get(nid, 0.0)
+                    supply[nid] = max(0.0, avail - actual * raw)
                 remaining -= actual
 
         round_min_buf = min(buffers.values())
@@ -978,7 +1615,9 @@ def verify_dp_model(
             per_round_trace.append({
                 "start_tick": rd.start_tick,
                 "end_tick": rd.end_tick,
+                "tier_cap": rd.tier_cap,
                 "assignment": dict(action.assignment),
+                "trip_dispatches": trip_dispatches,
                 "deposits": dict(deposits),
                 "post_round_buffers": dict(buffers),
                 "round_min_buffer": round_min_buf,
@@ -1103,20 +1742,39 @@ def main(argv: list[str] | None = None) -> int:
     if args.verify_only is not None:
         schedule_payload = _load_schedule_json(args.verify_only, "--verify-only")
         schedule_rounds = schedule_payload["rounds"]
-        # Rebuild RoundInfos from the episode so per-round trips/drain
-        # are consistent with what verify_dp_model expects.
-        rounds = build_rounds(episode, all_nodes, resolved_disasters)
-        if len(schedule_rounds) != len(rounds):
-            print(
-                f"warning: schedule has {len(schedule_rounds)} rounds but "
-                f"episode resolves to {len(rounds)} rounds; will pair by index"
-            )
+        # With variable per-round durations (Option 2), each JSON round's
+        # start_tick/end_tick is authoritative. Walk the JSON in order,
+        # compute candidates at each start_tick, and rebuild the
+        # RoundInfo with the JSON's end_tick and tier_cap (if recorded).
+        # Tier-bounded candidates ensure verify spillover matches whatever
+        # cap the DP committed to.
+        horizon = episode.horizon_ticks
         round_actions: list[tuple[RoundInfo, RoundAction]] = []
-        for i, rd in enumerate(rounds):
-            if i < len(schedule_rounds):
-                assignment = dict(schedule_rounds[i].get("assignment", {}))
-            else:
-                assignment = {"idle": episode.agent_count}
+        for i, entry in enumerate(schedule_rounds):
+            start_tick = int(entry.get("start_tick", 0))
+            end_tick = int(entry.get("end_tick", start_tick))
+            duration = max(0, end_tick - start_tick)
+            assignment = dict(entry.get("assignment", {}))
+            tier_cap_raw = entry.get("tier_cap")
+            tier_cap = int(tier_cap_raw) if tier_cap_raw is not None else None
+            cands = compute_candidates_at_tick(
+                episode, all_nodes, start_tick, resolved_disasters,
+            )
+            if tier_cap is not None:
+                cands = filter_candidates_by_cap(cands, tier_cap)
+            total_drain, min_drain_drop = compute_round_drain(
+                episode, start_tick, duration, horizon,
+            )
+            rd = RoundInfo(
+                start_tick=start_tick,
+                end_tick=end_tick,
+                duration=duration,
+                lane_trips=cands.lane_trips,
+                combo_trips=cands.combo_trips,
+                total_drain=total_drain,
+                min_drain_drop=min_drain_drop,
+                tier_cap=tier_cap,
+            )
             round_actions.append((rd, RoundAction(assignment)))
         dp_min = 0.0  # no DP value when verifying
         print(f"Verify-only mode: loaded {len(schedule_rounds)} rounds from {args.verify_only}")
@@ -1184,6 +1842,17 @@ def main(argv: list[str] | None = None) -> int:
                 c = a.get(ln, 0)
                 if c > 0:
                     parts.append(f"{c}x{ln[0].upper()}")
+            # Combo trips: render as "{count}xC[T+B]" (initials of constituent lanes).
+            for key in sorted(a.keys()):
+                if not key.startswith(COMBO_KEY_PREFIX):
+                    continue
+                c = a.get(key, 0)
+                if c <= 0:
+                    continue
+                lane_initials = "+".join(
+                    ln[0].upper() for ln in key[len(COMBO_KEY_PREFIX):].split("+")
+                )
+                parts.append(f"{c}xC[{lane_initials}]")
             idle = a.get("idle", 0)
             if idle > 0:
                 parts.append(f"{idle}xI")

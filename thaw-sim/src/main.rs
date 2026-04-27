@@ -17,7 +17,7 @@ use thaw_sim::systems::{communication, input, output, simulation};
 )]
 struct Cli {
     /// Path to episode config file (TOML)
-    #[arg(short, long, default_value = "episodes/standard.toml")]
+    #[arg(short, long, default_value = "episodes/route_phased.toml")]
     config: PathBuf,
 
     /// Lock simulation to real-time (default: run as fast as possible)
@@ -487,6 +487,13 @@ fn main() {
     );
 
     // Stage: output
+    app.insert_resource(output::RouteSnapshotCache::default());
+    app.add_systems(
+        FixedUpdate,
+        output::snapshot_routes
+            .after(simulation::update_routes)
+            .run_if(can_run_sim_tick),
+    );
     app.add_systems(
         FixedUpdate,
         output::export_observations
@@ -495,6 +502,7 @@ fn main() {
             .after(simulation::tick_base)
             .after(simulation::check_episode_end)
             .after(simulation::resolve_constraints)
+            .after(output::snapshot_routes)
             .run_if(can_run_sim_tick),
     );
     app.add_systems(

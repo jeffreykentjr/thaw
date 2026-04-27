@@ -99,7 +99,7 @@ See [openreward/README.md](openreward/README.md) for full docs, baselines, and T
 
 ```
 cargo build --release
-cargo run --bin thaw-sim -- --config episodes/standard.toml
+cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 cargo test --workspace
 ```
 
@@ -109,7 +109,7 @@ Requirements: Rust stable (1.94+), cmake. ZMQ vendors libzmq from source -- no s
 
 | Flag | Effect |
 |------|--------|
-| `--config <path>` | Episode config file (default: `episodes/standard.toml`) |
+| `--config <path>` | Episode config file (default: `episodes/route_phased.toml`) |
 | `--tcp` | Use TCP transport instead of IPC |
 | `--json-mode` | JSON serialization instead of MessagePack |
 | `--realtime` | Lock sim to real-time tick rate |
@@ -219,13 +219,13 @@ via `--seed-from`, and progress checkpointing via `--progress-trace`.
 Local run:
 
 ```
-python tools/dp_schedule_optimizer.py episodes/or_standard.toml -v
+python tools/dp_schedule_optimizer.py episodes/route_phased.toml -v
 ```
 
 Verify an externally-provided schedule:
 
 ```
-python tools/dp_schedule_optimizer.py episodes/or_standard.toml --verify-only schedule.json
+python tools/dp_schedule_optimizer.py episodes/route_phased.toml --verify-only schedule.json
 ```
 
 ### Demand configs
@@ -255,7 +255,7 @@ AWS (c7i.2xlarge in us-east-1; requires `aws sso login` first):
 ~/neoteny/scripts/utils/thaw_optimizer_ec2.sh ssh
 tmux new -s opt
 cd ~/thaw/tools
-python3.11 dp_schedule_optimizer.py ../episodes/or_standard.toml -v 2>&1 | tee run.log
+python3.11 dp_schedule_optimizer.py ../episodes/route_phased.toml -v 2>&1 | tee run.log
 # detach: Ctrl-b d; reattach: tmux attach -t opt
 ~/neoteny/scripts/utils/thaw_optimizer_ec2.sh down
 ```

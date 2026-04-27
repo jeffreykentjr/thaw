@@ -1,0 +1,543 @@
+# 4-agent, 36k-tick config with an 11-zone interconnected topology.
+#
+# Map layout (not to scale; see tools/plot_episode_map.py for the actual plot):
+#
+#                            Z10 Power (thaw>=0.7, rich)
+#                              |
+#                     Z5 ----- Z1 ----- Z6
+#                  (P+B, 0.3) (T)   (P+B, 0.3)
+#                    \   \  /   \  /   /
+#                     \   Z4-- Z0 --Z2  /       <- inner cross
+#                      \ (B)   |    (P+B)/
+#                       \      |        /
+#                        \    Z3 (B+T) /
+#                         \   /  \   /
+#                     (T+B,0.3) (P+B,0.3)
+#                          Z7      Z8
+#                           \     /
+#                            Z9 (Thermal rich, thaw>=0.5)
+#
+# Zones: 11 (1 base + 4 inner + 4 mid + 2 far rich)
+# Routes: 20 (4 spokes + 4 inner ring + 8 inner-to-mid + 2 far spokes + 2 far backups)
+# - Multi-type zones (half the map): Z2 (P+B), Z3 (B+T), Z5/Z6/Z8 (P+B), Z7 (T+B)
+# - Always-accessible combos: Z2 east, Z3 south
+# - Mid combos unlock at thaw 0.3 (tick ~4-5k under this thaw curve)
+# - Far rich single-types unlock at thaw 0.5 (Z9) and 0.7 (Z10) for late game
+#
+# Agents: 4. Fauna: moderate (grazers on busy zones, stalkers after camping,
+# leviathan plumbing enabled but spawn chance 0 for v1).
+
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 36000
+
+# -- Map: 11 zones (point zones; no radius under the current sim model). --
+
+[map]
+
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 1
+position = { x = 0.0, y = 85.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 2
+position = { x = 85.0, y = -5.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 3
+position = { x = -5.0, y = -85.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 4
+position = { x = -85.0, y = 10.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 5
+position = { x = -140.0, y = 115.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 6
+position = { x = 135.0, y = 120.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 7
+position = { x = -150.0, y = -100.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 8
+position = { x = 145.0, y = -105.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 9
+position = { x = 15.0, y = -225.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 10
+position = { x = -10.0, y = 220.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+# Routes: euclidean lengths are computed by the sim at spawn.
+# Approximate lengths shown in comments for reference.
+
+# Spokes from Base (len 85-86)
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 2
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+# Inner ring (len 113-124)
+[[map.routes]]
+route_id = 4
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 5
+zone_a = 2
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 6
+zone_a = 3
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 7
+zone_a = 4
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+# Inner-to-mid direct (len 135-151)
+[[map.routes]]
+route_id = 8
+zone_a = 1
+zone_b = 5
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 9
+zone_a = 2
+zone_b = 6
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 10
+zone_a = 4
+zone_b = 7
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 11
+zone_a = 3
+zone_b = 8
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+# Inner-to-mid diagonal (len 117-146) -- gives Dijkstra alternative paths
+[[map.routes]]
+route_id = 12
+zone_a = 4
+zone_b = 5
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 13
+zone_a = 1
+zone_b = 6
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 14
+zone_a = 3
+zone_b = 7
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 15
+zone_a = 2
+zone_b = 8
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+# Far spokes (len 135-141)
+[[map.routes]]
+route_id = 16
+zone_a = 3
+zone_b = 9
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 17
+zone_a = 1
+zone_b = 10
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+# Far backups (len 167-207) -- rarely optimal but survive flooding of far spokes
+[[map.routes]]
+route_id = 18
+zone_a = 7
+zone_b = 9
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 19
+zone_a = 5
+zone_b = 10
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+# -- Thaw: single center at outpost, slower curve than route_phased so
+# mid zones (thaw >= 0.3) unlock around tick ~4-5k and far zones unlock
+# between tick ~12k (0.5) and ~22k (0.7).
+
+[thaw]
+thaw_rate = 5.555555555555556e-06
+acceleration = 6.944444444444445e-09
+
+[[thaw.thaw_centers]]
+position = { x = 0.0, y = 0.0 }
+intensity = 1.0
+
+# -- Outpost: 4 processing slots (one per agent), drain sized for 4 agents.
+# Drains are ~1.5x route_phased on thermal/power and ~2.0x on biofilter to
+# account for the larger agent count + more bio-producing zones.
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 4
+
+[outpost.thermal]
+initial_buffer = 70.0
+buffer_max = 100.0
+drain_rate = 0.006
+
+[outpost.power]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.006
+
+[outpost.biofilter]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.006
+
+# -- Agents --
+
+[agents]
+count = 4
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.14583333333333334
+perception_range = 150.0
+inventory_slots = 4
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+# -- Resources.
+# Multi-type zones get one [[resources]] entry per type at the same zone_id.
+#
+# Lane mapping: geothermal_ore -> thermal, cryo_crystal -> power, xenoflora_sample -> biofilter.
+#
+# Inner (always accessible): Z1 thermal, Z2 combo P+B, Z3 combo B+T, Z4 bio.
+# Mid (thaw >= 0.3):         Z5 combo P+B, Z6 combo P+B, Z7 combo T+B, Z8 combo P+B.
+# Far (thaw >= 0.5 / 0.7):   Z9 thermal rich, Z10 power rich.
+
+# Z1: Thermal single (always)
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 100.0
+quality = 0.8
+regen_rate = 0.0032
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+# Z2: combo Power + Bio (always, primary power supply)
+[[resources]]
+zone_id = 2
+resource_type = "cryo_crystal"
+quantity_max = 140.0
+quality = 0.9
+regen_rate = 0.0050
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 2
+resource_type = "xenoflora_sample"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.0030
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+# Z3: combo Bio + Thermal (always)
+[[resources]]
+zone_id = 3
+resource_type = "xenoflora_sample"
+quantity_max = 90.0
+quality = 0.7
+regen_rate = 0.0036
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 3
+resource_type = "geothermal_ore"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.003
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+# Z4: Bio single (always)
+[[resources]]
+zone_id = 4
+resource_type = "xenoflora_sample"
+quantity_max = 100.0
+quality = 0.8
+regen_rate = 0.0036
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+# Z5: combo Power + Bio (thaw >= 0.3)
+[[resources]]
+zone_id = 5
+resource_type = "cryo_crystal"
+quantity_max = 80.0
+quality = 0.8
+regen_rate = 0.0028
+requires_thaw_level = 0.3
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 5
+resource_type = "xenoflora_sample"
+quantity_max = 70.0
+quality = 0.8
+regen_rate = 0.0024
+requires_thaw_level = 0.3
+harvest_noise = 1.5
+
+# Z6: combo Power + Bio (power always-accessible, bio thaw-gated).
+# Z6's cryo_crystal is a secondary always-on power supply so agents have
+# two distinct always-accessible power sources; its xenoflora unlocks
+# at thaw 0.3 to make Z6 a combo zone mid-episode.
+[[resources]]
+zone_id = 6
+resource_type = "cryo_crystal"
+quantity_max = 90.0
+quality = 0.9
+regen_rate = 0.0032
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 6
+resource_type = "xenoflora_sample"
+quantity_max = 70.0
+quality = 0.8
+regen_rate = 0.0024
+requires_thaw_level = 0.3
+harvest_noise = 1.5
+
+# Z7: combo Thermal + Bio (thaw >= 0.3)
+[[resources]]
+zone_id = 7
+resource_type = "geothermal_ore"
+quantity_max = 110.0
+quality = 0.8
+regen_rate = 0.003
+requires_thaw_level = 0.3
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 7
+resource_type = "xenoflora_sample"
+quantity_max = 70.0
+quality = 0.8
+regen_rate = 0.0024
+requires_thaw_level = 0.3
+harvest_noise = 1.5
+
+# Z8: combo Power + Bio (thaw >= 0.3)
+[[resources]]
+zone_id = 8
+resource_type = "cryo_crystal"
+quantity_max = 110.0
+quality = 0.9
+regen_rate = 0.0036
+requires_thaw_level = 0.3
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 8
+resource_type = "xenoflora_sample"
+quantity_max = 90.0
+quality = 0.8
+regen_rate = 0.0024
+requires_thaw_level = 0.3
+harvest_noise = 1.5
+
+# Z9: far Thermal rich (thaw >= 0.5)
+[[resources]]
+zone_id = 9
+resource_type = "geothermal_ore"
+quantity_max = 200.0
+quality = 1.0
+regen_rate = 0.0060
+requires_thaw_level = 0.5
+harvest_noise = 2.5
+
+# Z10: far Power rich (thaw >= 0.7)
+[[resources]]
+zone_id = 10
+resource_type = "cryo_crystal"
+quantity_max = 150.0
+quality = 1.0
+regen_rate = 0.0044
+requires_thaw_level = 0.7
+harvest_noise = 1.0
+
+# -- Fauna: moderate. Grazers trigger at noise 8 (routine mining spurs them
+# occasionally but not constantly). Stalkers appear after 120 ticks of
+# camping, which at this movement_speed means roughly 2 full trip cycles.
+# Leviathan plumbing enabled but spawn disabled (set spawn_chance > 0 later
+# to turn on zone-denial events).
+
+[fauna]
+# Fauna disabled by setting all spawn conditions impossibly high. Combined
+# with leviathan_spawn_chance_per_tick=0, no fauna can spawn during the run.
+# This isolates the DP/sim feasibility analysis from predator pressure
+# (issue #134's stalker damage was masking DP-vs-sim drift comparisons).
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 2
+grazer_pack_size_max = 4
+stalker_stationary_threshold = 999999999
+stalker_biosphere_threshold = 999.0
+leviathan_biosphere_threshold = 999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+# -- Corruption: off. Keeps focus on movement + fauna + thaw.
+
+[corruption]
+exposure_threshold = 0.9
+base_rate = 0.0
+onset_threshold = 999.0
+assimilation_rate = 0.0
+decay_rate = 0.001
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 15
+process_duration = 30
+build_duration_field_station = 60
+build_duration_comm_relay = 30
+repair_duration = 20
+repel_duration = 30
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 0.5

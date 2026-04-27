@@ -58,9 +58,9 @@ def test_phase3_connect_register_observe(use_json=True):
     ctrl.setsockopt(zmq.RCVTIMEO, 5000)
     ctrl.setsockopt(zmq.SNDTIMEO, 5000)
 
-    # Register all 4 agents (sim blocks until all are ready)
+    # Register all agents (sim blocks until all are ready)
     import json
-    for aid in range(4):
+    for aid in range(2):
         if use_json:
             ctrl.send(json.dumps({"type": "register", "agent_id": aid}).encode())
             resp_raw = ctrl.recv()
@@ -74,13 +74,13 @@ def test_phase3_connect_register_observe(use_json=True):
             assert "episode" in resp, "no episode info in response"
             ep = resp["episode"]
             assert ep["tick_rate"] == 60, f"wrong tick_rate: {ep['tick_rate']}"
-            assert ep["agent_count"] == 4, f"wrong agent_count: {ep['agent_count']}"
-            assert len(ep["zones"]) == 5, f"wrong zone count: {len(ep['zones'])}"
-            assert len(ep["routes"]) == 6, f"wrong route count: {len(ep['routes'])}"
+            assert ep["agent_count"] == 2, f"wrong agent_count: {ep['agent_count']}"
+            assert len(ep["zones"]) == 7, f"wrong zone count: {len(ep['zones'])}"
+            assert len(ep["routes"]) == 7, f"wrong route count: {len(ep['routes'])}"
     print("register OK", end=" ", flush=True)
 
-    # Ready all 4 agents
-    for aid in range(4):
+    # Ready all agents
+    for aid in range(2):
         if use_json:
             ctrl.send(json.dumps({"type": "ready", "agent_id": aid}).encode())
             resp = json.loads(ctrl.recv())
@@ -199,10 +199,15 @@ def test_phase4_movement(use_json=True):
     start_energy = obs["self_state"]["energy"]
     print(f"start=({start_pos['x']:.1f},{start_pos['y']:.1f})", end=" ", flush=True)
 
-    # Send Move action to a different position
+    # Send Move action to a different zone's center. Under point-zones
+    # semantics (routes are edges between zone centers, zones are points),
+    # the sim treats same-zone Move as a no-op success. route_phased.toml
+    # has zone 3 at (90, 30) connected to zone 0 at (0, 0) via route 3,
+    # so targeting (90, 30) from the outpost triggers an OnRoute transition
+    # and per-tick position advancement.
     act_sock = ctx.socket(zmq.PUSH)
     act_sock.connect("ipc:///tmp/thaw-act")
-    move_action = {"Move": {"target": {"x": start_pos["x"] + 50.0, "y": start_pos["y"] + 50.0}}}
+    move_action = {"Move": {"target": {"x": 90.0, "y": 30.0}}}
     act_msg = (1).to_bytes(4, "little") + json_mod.dumps(move_action).encode()
     act_sock.send(act_msg)
 
