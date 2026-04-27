@@ -787,10 +787,15 @@ pub fn tick_energy(
         })
         .unwrap_or((ZoneId(0), false, 0.0));
 
+    let regen_mult = if thermal_ok {
+        1.0
+    } else {
+        THERMAL_OFFLINE_REGEN_MULT
+    };
     for (_agent_id, zone, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
-        // Regen energy at outpost if thermal is operational
-        if zone.0 == outpost_zone && thermal_ok {
-            energy.current = (energy.current + energy.regen_rate).min(energy.max);
+        // Regen energy at outpost. Thermal offline throttles regen to a fraction of full rate.
+        if zone.0 == outpost_zone {
+            energy.current = (energy.current + energy.regen_rate * regen_mult).min(energy.max);
         }
 
         // Fix 10: Contamination causes corruption exposure for agents in the outpost zone
@@ -1127,10 +1132,12 @@ const CONTAMINATION_EXPOSURE_RATE: f32 = 0.05 / 60.0;
 const SUBSYSTEM_HEALTH_DEGRADE_RATE: f32 = 1.0 / 60.0;
 const CONTAMINATION_ACCUMULATE_RATE: f32 = 0.1 / 60.0;
 const CONTAMINATION_SCRUB_RATE: f32 = 0.1 / 60.0;
-const BASE_INTEGRITY_DRAIN: f32 = 0.01 / 60.0;
-const SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN: f32 = 0.05 / 60.0;
+const BASE_INTEGRITY_DRAIN: f32 = 0.0;
+const OFFLINE_INTEGRITY_DRAIN_UNIT: f32 = 3.0 / 60.0;
 const COLD_DAMAGE_RATE: f32 = 0.02 / 60.0;
 const CONTAMINATION_INTEGRITY_RATE: f32 = 0.01 / 60.0;
+const THERMAL_OFFLINE_REGEN_MULT: f32 = 0.25;
+const POWER_OFFLINE_PROCESS_MULT: u32 = 2;
 const LEVIATHAN_DAMAGE_FRACTION: f32 = 0.10 / 60.0;
 const GRAZER_STRUCT_DAMAGE: f32 = 1.0 / 60.0;
 const STALKER_STRUCT_DAMAGE: f32 = 5.0 / 60.0;
@@ -2928,6 +2935,8 @@ pub fn tick_resources(
 pub fn apply_process(
     mut commands: Commands,
     params: Res<GameParamsRes>,
+    power_status: Res<PowerStatus>,
+    clock: Res<SimClock>,
     mut agents: Query<
         (
             Entity,
@@ -3043,9 +3052,14 @@ pub fn apply_process(
                 continue;
             }
 
-            // Tick down
+            // Tick down. When outpost power is offline, processing runs at half speed:
+            // we only decrement on even clock ticks so a mid-process power failure slows the
+            // remaining work as well.
             if ongoing.ticks_remaining > 1 {
-                ongoing.ticks_remaining -= 1;
+                let should_decrement = power_status.operational || clock.tick.is_multiple_of(2);
+                if should_decrement {
+                    ongoing.ticks_remaining -= 1;
+                }
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "process".to_string(),
@@ -3270,14 +3284,20 @@ pub fn apply_process(
             }
         }
 
-        // All preconditions met. Start ongoing process.
+        // All preconditions met. Start ongoing process. When outpost power is offline,
+        // the total duration doubles.
+        let effective_duration = if power_status.operational {
+            process_duration
+        } else {
+            process_duration.saturating_mul(POWER_OFFLINE_PROCESS_MULT)
+        };
         commands.entity(agent_entity).insert(OngoingAction {
             action: Action::Process {
                 input_slot: target_slot,
                 station: target_station,
                 building_material: want_building_material,
             },
-            ticks_remaining: process_duration,
+            ticks_remaining: effective_duration,
             target_entity: None,
         });
 
@@ -3291,7 +3311,7 @@ pub fn apply_process(
                 target: Some(target_station),
             },
             result: ActionResult::Pending,
-            detail: Some(format!("started, ticks_remaining={}", process_duration)),
+            detail: Some(format!("started, ticks_remaining={}", effective_duration)),
         };
     }
 }
@@ -3577,12 +3597,12 @@ pub fn tick_base(
             });
         }
 
-        // If buffer hits 0, subsystem health decreases. Power collapse is immediate and permanent.
+        // If buffer hits 0, subsystem health decreases slowly for all three subsystems.
         if thermal.buffer <= 0.0 {
             thermal.health = (thermal.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
         }
         if power.buffer <= 0.0 {
-            power.health = 0.0;
+            power.health = (power.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
         }
         if biofilter.buffer <= 0.0 {
             biofilter.health = (biofilter.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
@@ -3614,22 +3634,17 @@ pub fn tick_base(
             contamination.0 = (contamination.0 - CONTAMINATION_SCRUB_RATE).max(0.0);
         }
 
-        // Base integrity drain
-        let mut integrity_drain = BASE_INTEGRITY_DRAIN;
-
-        // Accelerated drain when subsystems offline
+        // Integrity is stable when all subsystems are healthy. Each additional offline
+        // subsystem accelerates drain quadratically in the count of offline subsystems.
         let thermal_ok = thermal.health > 0.0 && thermal.buffer > 0.0;
+        let n_offline = (!thermal_ok as u32) + (!power_ok as u32) + (!biofilter_ok as u32);
+        let mut integrity_drain =
+            BASE_INTEGRITY_DRAIN + OFFLINE_INTEGRITY_DRAIN_UNIT * (n_offline * n_offline) as f32;
+
         if !thermal_ok {
-            integrity_drain += SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN;
-            // Fix 12: Cold damage to integrity
             integrity_drain += COLD_DAMAGE_RATE;
         }
-        if !power_ok {
-            integrity_drain += SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN;
-        }
         if !biofilter_ok {
-            integrity_drain += SUBSYSTEM_OFFLINE_INTEGRITY_DRAIN;
-            // Fix 12: Contamination damage to integrity
             integrity_drain += contamination.0 * CONTAMINATION_INTEGRITY_RATE;
         }
 
@@ -6290,7 +6305,11 @@ pub fn track_adaptation(
 
 #[cfg(test)]
 mod regression_tests {
-    use super::{apply_deposit, apply_process, check_episode_end, tick_base, tick_fauna};
+    use super::{
+        OFFLINE_INTEGRITY_DRAIN_UNIT, POWER_OFFLINE_PROCESS_MULT, SUBSYSTEM_HEALTH_DEGRADE_RATE,
+        THERMAL_OFFLINE_REGEN_MULT, apply_deposit, apply_process, check_episode_end, tick_base,
+        tick_fauna,
+    };
     use crate::config::{
         AgentConfig, BandwidthConfig, CorruptionConfig, EpisodeConfig, FaunaConfig, GameMode,
         GameParams, MapConfig, OutpostConfig, Position2D, ResourceSpawnConfig, RouteConfig,
@@ -6398,7 +6417,7 @@ mod regression_tests {
     }
 
     #[test]
-    fn power_collapse_keeps_outpost_processing_online() {
+    fn power_buffer_zero_degrades_health_slowly_and_keeps_processing_online() {
         let mut world = World::new();
         let mut schedule = Schedule::default();
         schedule.add_systems(tick_base);
@@ -6451,19 +6470,31 @@ mod regression_tests {
         let station = world.get::<ProcessingStation>(outpost).unwrap();
         let power_status = world.resource::<PowerStatus>();
 
-        assert_eq!(power.health, 0.0);
         assert_eq!(power.buffer, 0.0);
+        // Power health degrades by SUBSYSTEM_HEALTH_DEGRADE_RATE = 1/60 per tick now,
+        // not instantly to 0. After one tick of empty buffer, health should be near 100 - 1/60.
+        let expected_health = 100.0 - SUBSYSTEM_HEALTH_DEGRADE_RATE;
+        assert!((power.health - expected_health).abs() < 1e-5);
+        assert!(power.health > 0.0);
         assert!(station.operational);
         assert!(!power_status.operational);
     }
 
     #[test]
-    fn collapsed_power_still_allows_processing() {
+    fn power_offline_still_allows_processing_but_doubles_duration() {
         let mut world = World::new();
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_process);
 
-        world.insert_resource(GameParamsRes(GameParams::default()));
+        let params = GameParams::default();
+        let base_duration = params.process_duration;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(PowerStatus {
+            operational: false,
+            comm_range_factor: 0.5,
+            perception_factor: 0.75,
+        });
 
         let mut inventory = Inventory::new(4);
         inventory.slots[0] = Some(InventorySlot {
@@ -6505,9 +6536,12 @@ mod regression_tests {
         schedule.run(&mut world);
         world.flush();
 
-        let ongoing = world.get::<OngoingAction>(agent);
+        let ongoing = world.get::<OngoingAction>(agent).unwrap();
         let outcome = world.get::<ActionOutcome>(agent).unwrap();
-        assert!(ongoing.is_some());
+        assert_eq!(
+            ongoing.ticks_remaining,
+            base_duration * POWER_OFFLINE_PROCESS_MULT
+        );
         assert!(matches!(
             outcome.result,
             crate::ecs::components::ActionResult::Pending
@@ -6814,5 +6848,356 @@ mod regression_tests {
 
         let energy = world.get::<Energy>(agent).unwrap();
         assert!(energy.current < energy.max);
+    }
+
+    fn spawn_outpost_with_buffers(
+        world: &mut World,
+        thermal_buffer: f32,
+        power_buffer: f32,
+        biofilter_buffer: f32,
+    ) -> Entity {
+        world.spawn((
+            ZoneId(0),
+            ThawState { level: 0.0 },
+            BiosphereActivity { level: 0.0 },
+        ));
+        world
+            .spawn((
+                Outpost,
+                CurrentZone(ZoneId(0)),
+                ThermalRegulator {
+                    health: 100.0,
+                    drain_rate: 0.0,
+                    buffer: thermal_buffer,
+                    buffer_max: 100.0,
+                },
+                PowerGenerator {
+                    health: 100.0,
+                    drain_rate: 0.0,
+                    buffer: power_buffer,
+                    buffer_max: 100.0,
+                },
+                Biofilter {
+                    health: 100.0,
+                    drain_rate: 0.0,
+                    buffer: biofilter_buffer,
+                    buffer_max: 100.0,
+                },
+                ProcessingStation {
+                    slots: 2,
+                    occupied: 0,
+                    operational: true,
+                },
+                Integrity(100.0),
+                ContaminationLevel(0.0),
+            ))
+            .id()
+    }
+
+    #[test]
+    fn integrity_stable_when_all_subsystems_healthy() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_base);
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(PowerStatus::default());
+        world.insert_resource(EventLog::default());
+        let outpost = spawn_outpost_with_buffers(&mut world, 100.0, 100.0, 100.0);
+
+        for _ in 0..100 {
+            schedule.run(&mut world);
+            world.flush();
+        }
+
+        let integrity = world.get::<Integrity>(outpost).unwrap();
+        assert!((integrity.0 - 100.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn integrity_drain_is_quadratic_in_offline_count() {
+        use crate::systems::simulation::{COLD_DAMAGE_RATE, OFFLINE_INTEGRITY_DRAIN_UNIT};
+
+        // Each configuration: (thermal_buffer, power_buffer, biofilter_buffer, expected_drain_per_tick).
+        // COLD_DAMAGE_RATE is added on top when thermal is offline. Contamination feedback is 0
+        // on the first tick because contamination starts at 0.
+        let cases = [
+            (
+                0.0,
+                100.0,
+                100.0,
+                OFFLINE_INTEGRITY_DRAIN_UNIT + COLD_DAMAGE_RATE,
+            ),
+            (100.0, 0.0, 100.0, OFFLINE_INTEGRITY_DRAIN_UNIT),
+            (100.0, 100.0, 0.0, OFFLINE_INTEGRITY_DRAIN_UNIT),
+            (
+                0.0,
+                0.0,
+                100.0,
+                4.0 * OFFLINE_INTEGRITY_DRAIN_UNIT + COLD_DAMAGE_RATE,
+            ),
+            (
+                0.0,
+                100.0,
+                0.0,
+                4.0 * OFFLINE_INTEGRITY_DRAIN_UNIT + COLD_DAMAGE_RATE,
+            ),
+            (100.0, 0.0, 0.0, 4.0 * OFFLINE_INTEGRITY_DRAIN_UNIT),
+            (
+                0.0,
+                0.0,
+                0.0,
+                9.0 * OFFLINE_INTEGRITY_DRAIN_UNIT + COLD_DAMAGE_RATE,
+            ),
+        ];
+
+        for (thermal_buf, power_buf, biofilter_buf, expected_drain) in cases {
+            let mut world = World::new();
+            let mut schedule = Schedule::default();
+            schedule.add_systems(tick_base);
+            world.insert_resource(SimClock::new(60, false));
+            world.insert_resource(PowerStatus::default());
+            world.insert_resource(EventLog::default());
+            let outpost =
+                spawn_outpost_with_buffers(&mut world, thermal_buf, power_buf, biofilter_buf);
+
+            schedule.run(&mut world);
+            world.flush();
+
+            let integrity = world.get::<Integrity>(outpost).unwrap();
+            let actual_drain = 100.0 - integrity.0;
+            assert!(
+                (actual_drain - expected_drain).abs() < 1e-5,
+                "buffers=({thermal_buf},{power_buf},{biofilter_buf}) expected drain {expected_drain} got {actual_drain}"
+            );
+        }
+    }
+
+    #[test]
+    fn fuelrod_deposit_succeeds_while_power_health_is_recovering() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_deposit);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+
+        let mut inventory = Inventory::new(2);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::FuelRod,
+            quantity: 4,
+            quality: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Exhausted(false),
+                ActionBuffer(Action::Deposit { target: 0, slot: 0 }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+
+        let outpost = world
+            .spawn((
+                Outpost,
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                ThermalRegulator {
+                    health: 100.0,
+                    drain_rate: 0.0,
+                    buffer: 100.0,
+                    buffer_max: 100.0,
+                },
+                PowerGenerator {
+                    health: 50.0,
+                    drain_rate: 0.0,
+                    buffer: 0.0,
+                    buffer_max: 100.0,
+                },
+                Biofilter {
+                    health: 100.0,
+                    drain_rate: 0.0,
+                    buffer: 100.0,
+                    buffer_max: 100.0,
+                },
+                ExtractionDepot {
+                    heat_cells: 0,
+                    fuel_rods: 0,
+                    filter_compound: 0,
+                },
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::Success
+        ));
+        let power = world.get::<PowerGenerator>(outpost).unwrap();
+        assert!(power.buffer > 0.0);
+        let inventory = world.get::<Inventory>(agent).unwrap();
+        assert!(inventory.slots[0].is_none());
+    }
+
+    #[test]
+    fn energy_regen_runs_at_quarter_rate_when_thermal_offline() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(crate::systems::simulation::tick_energy);
+        world.insert_resource(SimClock::new(60, false));
+
+        let zone = ZoneId(0);
+        world.spawn((
+            Outpost,
+            CurrentZone(zone),
+            ThermalRegulator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 0.0,
+                buffer_max: 100.0,
+            },
+            ContaminationLevel(0.0),
+        ));
+        let regen_rate = 10.0;
+        let agent = world
+            .spawn((
+                AgentId(0),
+                CurrentZone(zone),
+                Energy {
+                    current: 50.0,
+                    max: 100.0,
+                    regen_rate,
+                },
+                Exhausted(false),
+                BiosphereExposure::default(),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let energy = world.get::<Energy>(agent).unwrap();
+        let expected = 50.0 + regen_rate * THERMAL_OFFLINE_REGEN_MULT;
+        assert!((energy.current - expected).abs() < 1e-5);
+    }
+
+    #[test]
+    fn energy_regen_runs_at_full_rate_when_thermal_ok() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(crate::systems::simulation::tick_energy);
+        world.insert_resource(SimClock::new(60, false));
+
+        let zone = ZoneId(0);
+        world.spawn((
+            Outpost,
+            CurrentZone(zone),
+            ThermalRegulator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            ContaminationLevel(0.0),
+        ));
+        let regen_rate = 10.0;
+        let agent = world
+            .spawn((
+                AgentId(0),
+                CurrentZone(zone),
+                Energy {
+                    current: 50.0,
+                    max: 100.0,
+                    regen_rate,
+                },
+                Exhausted(false),
+                BiosphereExposure::default(),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let energy = world.get::<Energy>(agent).unwrap();
+        let expected = 50.0 + regen_rate;
+        assert!((energy.current - expected).abs() < 1e-5);
+    }
+
+    #[test]
+    fn process_tick_down_halves_when_power_offline_mid_action() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_process);
+
+        let params = GameParams::default();
+        let base_duration = params.process_duration;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(PowerStatus::default());
+
+        let mut inventory = Inventory::new(4);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::CryoCrystal,
+            quantity: 2,
+            quality: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Process {
+                    input_slot: 0,
+                    station: 0,
+                    building_material: false,
+                }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ProcessingStation {
+                slots: 2,
+                occupied: 0,
+                operational: true,
+            },
+        ));
+
+        // Tick 0: start the process with power operational. Start uses the base duration.
+        schedule.run(&mut world);
+        world.flush();
+        let ongoing = world.get::<OngoingAction>(agent).unwrap();
+        assert_eq!(ongoing.ticks_remaining, base_duration);
+
+        // Flip power to offline mid-process. Subsequent ticks should only decrement every
+        // other tick (when clock.tick is even).
+        world.resource_mut::<PowerStatus>().operational = false;
+
+        for _ in 0..4 {
+            let ticks_before = world.get::<OngoingAction>(agent).unwrap().ticks_remaining;
+            let clock_tick = world.resource::<SimClock>().tick;
+            schedule.run(&mut world);
+            world.flush();
+            world.resource_mut::<SimClock>().tick += 1;
+            let ticks_after = world.get::<OngoingAction>(agent).unwrap().ticks_remaining;
+            let expected_delta = if clock_tick.is_multiple_of(2) { 1 } else { 0 };
+            assert_eq!(
+                ticks_before - ticks_after,
+                expected_delta,
+                "at clock.tick={clock_tick}, ticks_remaining decrement should be {expected_delta}"
+            );
+        }
     }
 }
