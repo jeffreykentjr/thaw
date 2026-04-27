@@ -2952,7 +2952,7 @@ pub fn apply_process(
             &Position,
             &mut Energy,
             &Exhausted,
-            &ActionBuffer,
+            &mut ActionBuffer,
             &mut ActionOutcome,
             &mut Inventory,
             Option<&mut OngoingAction>,
@@ -2999,7 +2999,7 @@ pub fn apply_process(
         agent_pos,
         mut energy,
         exhausted,
-        action_buffer,
+        mut action_buffer,
         mut outcome,
         mut inventory,
         ongoing_opt,
@@ -3172,6 +3172,13 @@ pub fn apply_process(
                     yield_amount, processed_type
                 )),
             };
+            // Consume the command after one completed process cycle so a
+            // single submitted process cannot silently re-fire next tick
+            // against the now-empty (or now-processed) input slot. Mirrors
+            // apply_gather. Only safe at this completion path: the
+            // start-new-process branch below intentionally relies on
+            // ActionBuffer persisting across ticks of an OngoingAction.
+            action_buffer.0 = Action::Noop;
             continue;
         }
 
@@ -3329,13 +3336,15 @@ pub fn apply_process(
 #[allow(clippy::type_complexity)]
 pub fn apply_deposit(
     params: Res<GameParamsRes>,
+    clock: Res<SimClock>,
+    mut tracker: ResMut<ThroughputTracker>,
     mut agents: Query<
         (
             &AgentId,
             &Position,
             Option<&AgentLocation>,
             &Exhausted,
-            &ActionBuffer,
+            &mut ActionBuffer,
             &mut ActionOutcome,
             &mut Inventory,
             Option<&OngoingAction>,
@@ -3368,7 +3377,7 @@ pub fn apply_deposit(
         agent_pos,
         location,
         _exhausted,
-        action_buffer,
+        mut action_buffer,
         mut outcome,
         mut inventory,
         ongoing,
@@ -3492,6 +3501,19 @@ pub fn apply_deposit(
 
         if deposited {
             inventory.slots[slot_idx] = None;
+            // Throughput accounting: only outpost-buffer deposits (target=0)
+            // count toward delivery throughput. Done here, atomically with
+            // the success outcome, so the next-tick clear of ActionBuffer
+            // doesn't hide the delivery from update_throughput_tracker.
+            if target_id == 0 {
+                tracker.recent_deliveries.push_back((clock.tick, 1.0));
+                tracker.total_lifetime_deliveries += 1.0;
+            }
+            // Consume the command after one completed deposit so a single
+            // submitted deposit cannot silently re-fire next tick against
+            // the now-empty slot (which would write a stale 'slot is empty'
+            // failed_precondition outcome). Mirrors apply_gather.
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "deposit".to_string(),
@@ -5315,23 +5337,14 @@ pub fn tick_disasters(
     }
 }
 
-/// Track deposits to outpost for WhenThroughput triggers.
+/// Update throughput rate, peak, and history. Deposits are recorded into
+/// `tracker.recent_deliveries` directly by `apply_deposit` on success
+/// (atomic with ActionBuffer being consumed), so no agent scan here.
 pub fn update_throughput_tracker(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     mut tracker: ResMut<ThroughputTracker>,
-    agents: Query<(&ActionBuffer, &ActionOutcome), With<AgentId>>,
 ) {
-    // Record deposits that just succeeded
-    for (action_buf, outcome) in agents.iter() {
-        if let Action::Deposit { target: 0, .. } = &action_buf.0
-            && matches!(outcome.result, ActionResult::Success)
-        {
-            tracker.recent_deliveries.push_back((clock.tick, 1.0));
-            tracker.total_lifetime_deliveries += 1.0;
-        }
-    }
-
     // Prune old entries (keep last 120 ticks worth)
     let cutoff = clock.tick.saturating_sub(120);
     while let Some(&(tick, _)) = tracker.recent_deliveries.front() {
@@ -6563,6 +6576,8 @@ mod regression_tests {
         schedule.add_systems(apply_deposit);
 
         world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(ThroughputTracker::default());
 
         let mut inventory = Inventory::new(2);
         inventory.slots[0] = Some(InventorySlot {
@@ -6987,6 +7002,8 @@ mod regression_tests {
         schedule.add_systems(apply_deposit);
 
         world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(ThroughputTracker::default());
 
         let mut inventory = Inventory::new(2);
         inventory.slots[0] = Some(InventorySlot {
