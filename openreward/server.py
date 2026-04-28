@@ -273,9 +273,36 @@ class MoveParams(BaseModel):
 
 
 class GatherParams(BaseModel):
-    """Command an agent to gather from a resource node."""
+    """Command an agent to gather from a resource node.
+
+    Provide exactly one of resource_node (the integer node_id from the
+    available_actions block) or resource_type (one of GeothermalOre,
+    CryoCrystal, XenofloraSample). Resource_type resolves against the nodes
+    in the agent's current zone -- handy when the model wants to say
+    "gather Cryo here" without first calling observe to learn the node_id.
+    """
     agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
-    resource_node: int = Field(description="Resource node ID to gather from")
+    resource_node: int | None = Field(
+        default=None,
+        description="Resource node ID to gather from",
+    )
+    resource_type: str | None = Field(
+        default=None,
+        description=(
+            "Resource type name (GeothermalOre, CryoCrystal, or "
+            "XenofloraSample). Resolves to a matching node in the agent's "
+            "current zone."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _exactly_one(self):
+        provided = [v for v in (self.resource_node, self.resource_type) if v is not None]
+        if len(provided) != 1:
+            raise ValueError(
+                "Gather requires exactly one of resource_node or resource_type"
+            )
+        return self
 
 
 class ProcessParams(BaseModel):
@@ -283,16 +310,12 @@ class ProcessParams(BaseModel):
     agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
     input_slot: int = Field(description="Inventory slot index containing raw resource")
     station: int = Field(description="Processing station ID")
-    building_material: bool = Field(
-        default=False,
-        description="If true, produce BuildingMaterial instead of the normal processed good",
-    )
 
 
 class DepositParams(BaseModel):
     """Command an agent to deposit goods from inventory."""
     agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
-    target: int = Field(description="Target entity ID (outpost or extraction depot)")
+    target: int = Field(description="Target entity ID (outpost)")
     slot: int = Field(description="Inventory slot index to deposit from")
 
 
@@ -363,6 +386,14 @@ class ThawEnvironment(Environment):
         self._grounded_observation = True
         self._legacy_early_game_hint = False
         self._timeout_is_win_reward = None
+        # Per-agent last-commanded target zone, used by observation rendering
+        # to surface "originally commanded toward Z<X>" when an on-route
+        # agent's heading no longer matches the original destination.
+        self._commanded_target_zones: dict[int, int] = {}
+        # Rolling history of recent commands for the RECENT COMMANDS
+        # observation block. Each entry is (tick, agent_id, summary).
+        self._command_history: list[tuple[int, int, str]] = []
+        self._command_history_limit = 20
 
     def setup(self):
         """Start thaw-sim and register all agents."""
@@ -377,7 +408,12 @@ class ThawEnvironment(Environment):
         grounded_observation = self.task_spec.get("grounded_observation", True)
         legacy_early_game_hint = self.task_spec.get("legacy_early_game_hint", False)
         timeout_is_win_reward = self.task_spec.get("timeout_is_win_reward")
+        recent_commands_limit = self.task_spec.get("recent_commands_limit", 20)
         seed = self.task_spec.get("seed")
+        try:
+            self._command_history_limit = max(0, int(recent_commands_limit))
+        except (TypeError, ValueError):
+            self._command_history_limit = 20
         self._tick_rate = tick_rate
         self._synchronous = synchronous
         self._prompt_variant = prompt_variant
@@ -508,6 +544,8 @@ class ThawEnvironment(Environment):
                 self.episode_info,
                 self.last_command_tick,
                 grounded=self._grounded_observation,
+                commanded_targets=dict(self._commanded_target_zones),
+                recent_commands=list(self._command_history),
                 )
             outcome = terminal_data.get("outcome", "unknown") if terminal_data else "unknown"
             self._terminal_obs_text = (
@@ -579,6 +617,22 @@ class ThawEnvironment(Environment):
             raise ValueError(
                 f"agent_id {agent_id} out of range [0, {self._agent_count})"
             )
+
+    def _record_command(self, agent_id: int, summary: str) -> None:
+        """Append a command summary to the rolling history, capped at limit.
+
+        Tick is read from the latest observation we have for the agent so
+        the entry timestamps the command rather than the action's eventual
+        completion tick.
+        """
+        if self._command_history_limit <= 0:
+            return
+        latest = self.bridge.get_latest_observation(agent_id) if self.bridge else None
+        tick = (latest or {}).get("tick", 0)
+        self._command_history.append((int(tick), int(agent_id), summary))
+        overflow = len(self._command_history) - self._command_history_limit
+        if overflow > 0:
+            del self._command_history[:overflow]
 
     def _execute_action(self, agent_id, action):
         return self._execute_action_sync(agent_id, action)
@@ -674,11 +728,25 @@ class ThawEnvironment(Environment):
                 return self._make_terminal_output()
 
             agent_obs = all_obs.get(agent_id, {})
+            # Drop the commanded-target entry once the agent reaches it.
+            # Otherwise a stale value would surface as "originally commanded
+            # toward Z<X>" the next time something else (e.g. a future
+            # non-move_to dispatch) puts the agent on a route.
+            agent_ss = agent_obs.get("self_state") or {}
+            if agent_ss.get("location", {}).get("kind") == "in_zone":
+                arrived_zone = agent_ss.get("location", {}).get("zone_id")
+                if (
+                    arrived_zone is not None
+                    and self._commanded_target_zones.get(int(agent_id)) == arrived_zone
+                ):
+                    self._commanded_target_zones.pop(int(agent_id), None)
             obs_text = format_observation(
                 agent_id, agent_obs, all_obs,
                 self.episode_info,
                 self.last_command_tick,
                 grounded=self._grounded_observation,
+                commanded_targets=dict(self._commanded_target_zones),
+                recent_commands=list(self._command_history),
                 )
 
             reward = compute_step_reward(self.prev_all_obs, all_obs)
@@ -723,6 +791,8 @@ class ThawEnvironment(Environment):
             self.episode_info,
             self.last_command_tick,
             grounded=self._grounded_observation,
+            commanded_targets=dict(self._commanded_target_zones),
+            recent_commands=list(self._command_history),
         )
 
         # Observation-only: no reward delta, just return current state
@@ -734,47 +804,173 @@ class ThawEnvironment(Environment):
 
     @tool
     async def move_to(self, params: MoveParams) -> ToolOutput:
-        """Command an agent to move across the zone graph. Provide either target_zone (auto-pathfinds across the graph) or target_route (travels along that specific route to the other endpoint). In continuous mode this may return a pending in-progress state; in synchronous mode it blocks until the move resolves."""
+        """Command an agent to move across the zone graph.
+
+        Provide either target_zone (preferred -- the sim auto-pathfinds across
+        the graph one route at a time until the agent arrives) or target_route
+        (travels along that specific route to its other endpoint from the
+        agent's current zone). Once issued, the agent continues moving every
+        tick until the destination is reached -- you do NOT need to reissue
+        Move. To change direction or destination, issue a new Move; it
+        overrides the previous command.
+        """
         try:
             if params.target_zone is not None:
                 target_x, target_y = _zone_center(self.episode_info, params.target_zone)
+                final_target_zone = params.target_zone
             else:
                 latest = self.bridge.get_latest_observation(params.agent_id) or {}
                 ss = latest.get("self_state") or {}
                 current_zone = ss.get("current_zone")
                 other = _route_other_endpoint(self.episode_info, params.target_route, current_zone)
                 target_x, target_y = _zone_center(self.episode_info, other)
+                final_target_zone = other
         except ValueError as exc:
+            # Record the attempted command so the RECENT COMMANDS history
+            # captures what the model tried even when the target was invalid;
+            # symmetric with gather()'s no_match recording.
+            if params.target_zone is not None:
+                self._record_command(
+                    params.agent_id,
+                    f"move_to(target_zone={params.target_zone}) -> invalid",
+                )
+            else:
+                self._record_command(
+                    params.agent_id,
+                    f"move_to(target_route={params.target_route}) -> invalid",
+                )
             return ToolOutput(
                 blocks=[TextBlock(text=f"Invalid move target: {exc}")],
                 reward=-0.01,
                 finished=False,
             )
-        return await self._execute_action_async(params.agent_id, {
+
+        # Header advertising the resolved destination. ETA is left to the
+        # model: Euclidean-over-move_speed underestimates multi-hop graph
+        # paths by 2-3x and the model sees the route lengths in the prompt.
+        if params.target_route is not None:
+            header = (
+                f"Move dispatched: agent {params.agent_id} along R{params.target_route} "
+                f"-> Z{final_target_zone}."
+            )
+        else:
+            header = (
+                f"Move dispatched: agent {params.agent_id} -> Z{final_target_zone} "
+                f"(auto-pathfinding across the graph)."
+            )
+
+        # Track the commanded final destination so the on-route note can flag
+        # when the agent's heading no longer matches the original command.
+        # Stale entries are cleared by _execute_action_sync once the agent
+        # arrives in the commanded zone (see "clear commanded_target on
+        # arrival" below).
+        self._commanded_target_zones[int(params.agent_id)] = int(final_target_zone)
+        if params.target_route is not None:
+            self._record_command(
+                params.agent_id,
+                f"move_to(target_route={params.target_route} -> Z{final_target_zone})",
+            )
+        else:
+            self._record_command(
+                params.agent_id,
+                f"move_to(target_zone={final_target_zone})",
+            )
+
+        result = await self._execute_action_async(params.agent_id, {
             "Move": {"target": {"x": target_x, "y": target_y}}
         })
+        # Prepend the header so the model sees the resolved target before the
+        # full observation block.
+        if result.blocks:
+            existing = result.blocks[0].text or ""
+            result.blocks[0] = TextBlock(text=header + "\n\n" + existing)
+        return result
 
     @tool
     async def gather(self, params: GatherParams) -> ToolOutput:
-        """Command an agent to gather from a resource node. Takes 15 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the gather resolves. The agent must be within gather range of the node."""
-        return await self._execute_action_async(params.agent_id, {
-            "Gather": {"resource_node": params.resource_node}
+        """Command an agent to gather from a resource node.
+
+        Provide either resource_node (the integer node_id from the
+        available_actions block) or resource_type (one of GeothermalOre,
+        CryoCrystal, XenofloraSample). Resource_type resolves against nodes
+        in the agent's current zone. Takes 15 ticks. The agent must be IN
+        the resource node's zone (Location: IN ZONE Z<k>); on-route agents
+        get FailedPrecondition.
+        """
+        resolved_node = params.resource_node
+        chosen_label = None
+        if resolved_node is None:
+            resource_type = (params.resource_type or "").strip()
+            latest = self.bridge.get_latest_observation(params.agent_id) or {}
+            available = (latest.get("available_actions") or {}).get("can_gather") or []
+            matches = [
+                g for g in available
+                if str(g.get("resource_type", "")).lower() == resource_type.lower()
+            ]
+            if not matches:
+                self._record_command(
+                    params.agent_id,
+                    f"gather({resource_type}) -> no_match",
+                )
+                return ToolOutput(
+                    blocks=[TextBlock(
+                        text=(
+                            f"No {resource_type} node available to agent "
+                            f"{params.agent_id} from its current zone. Move "
+                            f"into a zone with that resource type first, "
+                            f"or specify resource_node directly."
+                        )
+                    )],
+                    reward=-0.01,
+                    finished=False,
+                )
+            matches.sort(key=lambda g: g.get("node_id", 0))
+            resolved_node = matches[0].get("node_id")
+            chosen_label = (
+                f"node_{resolved_node} ({resource_type}, picked from "
+                f"{len(matches)} candidate{'s' if len(matches) != 1 else ''})"
+            )
+            self._record_command(
+                params.agent_id,
+                f"gather({resource_type} -> node_{resolved_node})",
+            )
+        else:
+            self._record_command(
+                params.agent_id,
+                f"gather(node_{resolved_node})",
+            )
+
+        result = await self._execute_action_async(params.agent_id, {
+            "Gather": {"resource_node": resolved_node}
         })
+        if chosen_label and result.blocks:
+            existing = result.blocks[0].text or ""
+            header = f"Gather dispatched: agent {params.agent_id} on {chosen_label}."
+            result.blocks[0] = TextBlock(text=header + "\n\n" + existing)
+        return result
 
     @tool
     async def process(self, params: ProcessParams) -> ToolOutput:
-        """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound. Set building_material=true to produce BuildingMaterial instead."""
+        """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound."""
+        self._record_command(
+            params.agent_id,
+            f"process(slot={params.input_slot}, station={params.station})",
+        )
         return await self._execute_action_async(params.agent_id, {
             "Process": {
                 "input_slot": params.input_slot,
                 "station": params.station,
-                "building_material": params.building_material,
+                "building_material": False,
             }
         })
 
     @tool
     async def deposit(self, params: DepositParams) -> ToolOutput:
-        """Command an agent to deposit goods from inventory into the outpost or extraction depot. Instant action. Depositing refills the corresponding subsystem buffer."""
+        """Command an agent to deposit goods from inventory into the outpost. Instant action. Depositing refills the corresponding subsystem buffer."""
+        self._record_command(
+            params.agent_id,
+            f"deposit(target={params.target}, slot={params.slot})",
+        )
         return await self._execute_action_async(params.agent_id, {
             "Deposit": {"target": params.target, "slot": params.slot}
         })
@@ -782,6 +978,10 @@ class ThawEnvironment(Environment):
     @tool
     async def repel(self, params: RepelParams) -> ToolOutput:
         """Command an agent to contribute to repelling a leviathan in a zone. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires 3 agents contributing within a time window to succeed."""
+        self._record_command(
+            params.agent_id,
+            f"repel(zone={params.zone})",
+        )
         return await self._execute_action_async(params.agent_id, {
             "Repel": {"zone": params.zone}
         })
