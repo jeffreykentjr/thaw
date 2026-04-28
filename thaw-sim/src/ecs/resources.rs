@@ -16,7 +16,7 @@ pub struct SimClock {
 }
 
 impl SimClock {
-    pub fn new(tick_rate: u32, realtime_lock: bool) -> Self {
+    pub fn new(tick_rate: f32, realtime_lock: bool) -> Self {
         Self {
             tick: 0,
             sim_time: 0.0,

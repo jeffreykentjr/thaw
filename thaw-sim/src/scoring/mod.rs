@@ -157,7 +157,7 @@ pub fn percentile(sorted: &[f32], p: f64) -> f64 {
 pub fn build_episode_score(
     outcome: &str,
     tick: u64,
-    tick_rate: u32,
+    tick_rate: f32,
     game_mode: &crate::config::GameMode,
     tracker: &crate::ecs::resources::ThroughputTracker,
     counters: &crate::ecs::resources::LifetimeCounters,
@@ -169,7 +169,7 @@ pub fn build_episode_score(
 ) -> EpisodeScore {
     let peak_throughput = tracker.peak_throughput;
     let mean_throughput = if tick > 0 {
-        tracker.total_lifetime_deliveries / (tick as f32 / tick_rate as f32)
+        tracker.total_lifetime_deliveries / (tick as f32 / tick_rate)
     } else {
         0.0
     };

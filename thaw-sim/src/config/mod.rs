@@ -308,7 +308,11 @@ impl Default for GameParams {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawEpisodeConfig {
     pub seed: u64,
-    pub tick_rate: u32,
+    /// Sim clock rate in ticks per real-time second. Float to allow sub-Hz
+    /// (e.g. 0.5, 0.25) for experiments that want many model decisions per
+    /// episode. Integer literals in existing TOML configs (60, 2, 1) coerce
+    /// cleanly -- no config rewrites needed.
+    pub tick_rate: f32,
     pub realtime_lock: bool,
     pub max_ticks: Option<u64>,
     pub mode: GameModeType,
@@ -331,7 +335,7 @@ pub struct RawEpisodeConfig {
 #[derive(Debug, Clone)]
 pub struct EpisodeConfig {
     pub seed: u64,
-    pub tick_rate: u32,
+    pub tick_rate: f32,
     pub realtime_lock: bool,
     pub max_ticks: Option<u64>,
     pub game_mode: GameMode,

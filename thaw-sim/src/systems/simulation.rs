@@ -1686,7 +1686,7 @@ mod tests {
     fn plague_conversion_test_config() -> EpisodeConfig {
         EpisodeConfig {
             seed: 42,
-            tick_rate: 60,
+            tick_rate: 60.0,
             realtime_lock: false,
             max_ticks: None,
             game_mode: GameMode::Endurance,
@@ -1793,7 +1793,7 @@ mod tests {
         params.movement_speed = 2.0;
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
 
         // Two zones + a traversable route between them. Exhausted agents
         // should advance progress at half the normal speed.
@@ -1877,7 +1877,7 @@ mod tests {
         params.movement_speed = 10.0;
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
 
         // Point zones at (0,0) and (30,0). Route length = 30 (euclidean).
         world.spawn((
@@ -1999,7 +1999,7 @@ mod tests {
         params.movement_speed = 10.0;
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
 
         world.spawn((
             ZoneId(1),
@@ -2106,7 +2106,7 @@ mod tests {
         params.movement_speed = 5.0;
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
 
         world.spawn((
             ZoneId(1),
@@ -2169,7 +2169,7 @@ mod tests {
         params.movement_speed = 30.0;
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
 
         // 3 zones in a line: 0 -- 1 -- 2. Direct routes 0<->1 and 1<->2, but
         // no 0<->2. Agent at zone 0 wants to reach zone 2.
@@ -2264,7 +2264,7 @@ mod tests {
         config.fauna.stalker_stationary_threshold = 3;
         world.insert_resource(EpisodeConfigRes(config.clone()));
         world.insert_resource(GameParamsRes(config.params.clone()));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(SimRng::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
@@ -2340,7 +2340,7 @@ mod tests {
         config.fauna.leviathan_spawn_chance_per_tick = 1.0;
         world.insert_resource(EpisodeConfigRes(config.clone()));
         world.insert_resource(GameParamsRes(config.params.clone()));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(SimRng::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
@@ -2399,7 +2399,7 @@ mod tests {
         config.corruption.exposure_threshold = 0.3;
         config.corruption.base_rate = 0.4;
         world.insert_resource(EpisodeConfigRes(config));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(crate::ecs::resources::CorruptionTracker::default());
 
         let zone = world
@@ -2698,7 +2698,7 @@ mod tests {
         disaster_schedule.add_systems(tick_disasters);
         resource_schedule.add_systems(tick_resources);
 
-        let mut clock = SimClock::new(60, false);
+        let mut clock = SimClock::new(60.0, false);
         clock.tick = 1;
         world.insert_resource(clock);
         world.insert_resource(EpisodeConfigRes(plague_conversion_test_config()));
@@ -2773,7 +2773,7 @@ mod tests {
         }
 
         let config = load_episode_config(path).expect("or_standard.toml should load");
-        assert_eq!(config.tick_rate, 60);
+        assert_eq!(config.tick_rate, 60.0);
 
         let mut world = World::new();
         world.insert_resource(EpisodeConfigRes(config.clone()));
@@ -4993,7 +4993,7 @@ pub fn tick_disasters(
             .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
             .map(|(_, amt)| *amt)
             .sum();
-        recent_sum / (window as f32 / config.0.tick_rate as f32)
+        recent_sum / (window as f32 / config.0.tick_rate)
     };
 
     // Build zone thaw lookup
@@ -5065,7 +5065,7 @@ pub fn tick_disasters(
                     .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
                     .map(|(_, amt)| *amt)
                     .sum();
-                let rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+                let rate = recent_sum / (window as f32 / config.0.tick_rate);
                 !tracker.fired.contains_key(&schedule.id) && rate > *above && consec >= *for_ticks
             }
         };
@@ -5378,7 +5378,7 @@ pub fn update_throughput_tracker(
         .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
         .map(|(_, amt)| *amt)
         .sum();
-    let rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+    let rate = recent_sum / (window as f32 / config.0.tick_rate);
 
     // Track peak throughput across the episode
     if rate > tracker.peak_throughput {
@@ -6253,7 +6253,7 @@ pub fn collect_staleness_samples(
 ) {
     const MAX_STALENESS_SAMPLES: usize = 10_000;
 
-    let us_per_tick = 1_000_000.0 / config.0.tick_rate as f32;
+    let us_per_tick = 1_000_000.0 / config.0.tick_rate;
     for ts in agents.iter() {
         let staleness = clock.tick.saturating_sub(ts.0) as f32;
         let value = staleness * us_per_tick;
@@ -6283,7 +6283,7 @@ pub fn track_adaptation(
         .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
         .map(|(_, amt)| *amt)
         .sum();
-    let current_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+    let current_rate = recent_sum / (window as f32 / config.0.tick_rate);
 
     // Start tracking new disasters that just fired
     for (disaster_id, fired_tick) in &disaster_tracker.fired {
@@ -6370,7 +6370,7 @@ mod regression_tests {
     fn regression_config() -> EpisodeConfig {
         EpisodeConfig {
             seed: 42,
-            tick_rate: 60,
+            tick_rate: 60.0,
             realtime_lock: false,
             max_ticks: Some(3600),
             game_mode: GameMode::Endurance,
@@ -6458,7 +6458,7 @@ mod regression_tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(tick_base);
 
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(GameParamsRes(GameParams::default()));
         world.insert_resource(PowerStatus::default());
         world.insert_resource(EventLog::default());
@@ -6526,7 +6526,7 @@ mod regression_tests {
         let params = GameParams::default();
         let base_duration = params.process_duration;
         world.insert_resource(GameParamsRes(params));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(PowerStatus {
             operational: false,
             comm_range_factor: 0.5,
@@ -6592,7 +6592,7 @@ mod regression_tests {
         schedule.add_systems(apply_deposit);
 
         world.insert_resource(GameParamsRes(GameParams::default()));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(ThroughputTracker::default());
 
         let mut inventory = Inventory::new(2);
@@ -6688,7 +6688,7 @@ mod regression_tests {
 
         let config = regression_config();
         world.insert_resource(EpisodeConfigRes(config));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(ThroughputTracker::default());
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(CorruptionTracker::default());
@@ -6751,7 +6751,7 @@ mod regression_tests {
 
         world.insert_resource(EpisodeConfigRes(config));
         world.insert_resource(GameParamsRes(params));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(SimRng::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
@@ -6833,7 +6833,7 @@ mod regression_tests {
 
         world.insert_resource(EpisodeConfigRes(config));
         world.insert_resource(GameParamsRes(params));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(SimRng::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
@@ -6938,7 +6938,7 @@ mod regression_tests {
         let mut world = World::new();
         let mut schedule = Schedule::default();
         schedule.add_systems(tick_base);
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(GameParamsRes(GameParams::default()));
         world.insert_resource(PowerStatus::default());
         world.insert_resource(EventLog::default());
@@ -6994,7 +6994,7 @@ mod regression_tests {
             let mut world = World::new();
             let mut schedule = Schedule::default();
             schedule.add_systems(tick_base);
-            world.insert_resource(SimClock::new(60, false));
+            world.insert_resource(SimClock::new(60.0, false));
             world.insert_resource(GameParamsRes(GameParams::default()));
             world.insert_resource(PowerStatus::default());
             world.insert_resource(EventLog::default());
@@ -7020,7 +7020,7 @@ mod regression_tests {
         schedule.add_systems(apply_deposit);
 
         world.insert_resource(GameParamsRes(GameParams::default()));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(ThroughputTracker::default());
 
         let mut inventory = Inventory::new(2);
@@ -7090,7 +7090,7 @@ mod regression_tests {
         let mut world = World::new();
         let mut schedule = Schedule::default();
         schedule.add_systems(crate::systems::simulation::tick_energy);
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(GameParamsRes(GameParams::default()));
 
         let zone = ZoneId(0);
@@ -7133,7 +7133,7 @@ mod regression_tests {
         let mut world = World::new();
         let mut schedule = Schedule::default();
         schedule.add_systems(crate::systems::simulation::tick_energy);
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(GameParamsRes(GameParams::default()));
 
         let zone = ZoneId(0);
@@ -7180,7 +7180,7 @@ mod regression_tests {
         let params = GameParams::default();
         let base_duration = params.process_duration;
         world.insert_resource(GameParamsRes(params));
-        world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(PowerStatus::default());
 
         let mut inventory = Inventory::new(4);

@@ -114,11 +114,13 @@ def _warn_if_binary_stale(binary_path: str) -> None:
 class SimManager:
     """Start, configure, and stop a thaw-sim subprocess."""
 
-    def __init__(self, config_name: str, tick_rate: int = 2, realtime: bool = True,
+    def __init__(self, config_name: str, tick_rate: float = 2.0, realtime: bool = True,
                  seed: int | None = None, metrics_path: str | None = None,
                  synchronous: bool = False):
         self._config_name = config_name
-        self._tick_rate = tick_rate
+        # Cast to float so an int passed by older callers gets promoted; the
+        # sim's wire schema is f32, integer literals coerce cleanly.
+        self._tick_rate = float(tick_rate)
         self._realtime = realtime
         self._synchronous = synchronous
         self._seed = seed

@@ -1069,6 +1069,18 @@ fn build_base_status(
 
 // -- Metrics recording system --
 
+/// Microseconds per simulated tick at a given tick rate.
+///
+/// `tick_rate` is f32 since the sub-Hz migration; an inline integer cast
+/// (`tick_rate as u64`) truncates fractional rates (e.g. 0.5 -> 0) and
+/// panics on the divide. We compute in f64 and cast once: the result fits
+/// u64 for any tick rate the sim accepts (validation rejects <= 0 and
+/// non-finite, so the smallest rate in practice is the smallest positive
+/// f32, well above the u64::MAX boundary).
+fn us_per_tick_from_rate(tick_rate: f32) -> u64 {
+    (1_000_000.0 / f64::from(tick_rate)) as u64
+}
+
 /// Each tick, write a TickMetrics struct to the binary metrics log.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn record_metrics(
@@ -1123,7 +1135,7 @@ pub fn record_metrics(
         .filter(|(tick, _)| clock.tick.saturating_sub(*tick) < window)
         .map(|(_, amt)| *amt)
         .sum();
-    let throughput_rate = recent_sum / (window as f32 / config.0.tick_rate as f32);
+    let throughput_rate = recent_sum / (window as f32 / config.0.tick_rate);
 
     // Count goods delivered this tick
     let goods_delivered_this_tick = tracker
@@ -1132,7 +1144,7 @@ pub fn record_metrics(
         .filter(|(tick, _)| *tick == clock.tick)
         .count() as u32;
 
-    let us_per_tick = 1_000_000u64 / config.0.tick_rate as u64;
+    let us_per_tick = us_per_tick_from_rate(config.0.tick_rate);
 
     // Compute mean decision latency proxy across agents
     let mut total_latency_us = 0u64;
@@ -1256,4 +1268,25 @@ pub fn handle_control_messages(
         &endpoints,
         Some(&mut manual_step),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::us_per_tick_from_rate;
+
+    /// Regression: pre-fix this used `tick_rate as u64`, which truncated
+    /// fractional rates to 0 and panicked on the subsequent division.
+    /// The current formula must produce a sane microseconds/tick value
+    /// for every tick rate the sim is configured to accept.
+    #[test]
+    fn us_per_tick_handles_sub_hz_without_panicking() {
+        // Standard sim clock: 60 ticks per second.
+        assert_eq!(us_per_tick_from_rate(60.0), 16_666);
+        // 1 Hz: one second per tick.
+        assert_eq!(us_per_tick_from_rate(1.0), 1_000_000);
+        // 0.5 Hz: pre-fix this panicked because 0.5_f32 as u64 == 0.
+        assert_eq!(us_per_tick_from_rate(0.5), 2_000_000);
+        // 0.25 Hz: same regression class.
+        assert_eq!(us_per_tick_from_rate(0.25), 4_000_000);
+    }
 }
