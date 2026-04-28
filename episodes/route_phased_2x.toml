@@ -1,0 +1,311 @@
+# Phased route config (2x): 2x time-compressed variant of route_phased.
+# 9000-tick horizon (vs 18000 in route_phased.toml). Per-tick rates are
+# multiplied by 2, tick-count durations divided by 2, and thaw acceleration
+# multiplied by 4 (it is a per-tick^2 coefficient). Outcomes should track
+# route_phased on a 1:2 tick scale.
+#
+# Map (matches docs/diagrams/thaw_validation_map):
+#
+#                                  Power(4)
+#                                    |
+#   Thermal/Bio(1)                 Power(3)
+#        |  \                       /
+#   Thermal(2) --- Base(0) --------+
+#                    |
+#              Bio/Power(5) --- Thermal(6)
+#
+# Zone 5 (Bio, Power) and zone 6 (Thermal) resources require thaw >= 0.5,
+# so the early game relies on zones 1-4 (thermal, bio, and power from the
+# north side), and the south branch opens up after mid-game.
+#
+# Power drain is tuned so that roughly one agent must be dedicated to
+# power hauling throughout the episode. Fauna and corruption are disabled
+# (thresholds cranked up / rates zeroed out) so the only dynamics are
+# movement, thaw progression, resource gathering, and subsystem drain.
+
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 9000
+
+# -- Map: 7 zones, treated as points (no radius under the point-zones model). --
+
+[map]
+
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 1
+position = { x = -120.0, y = 60.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 2
+position = { x = -80.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 3
+position = { x = 90.0, y = 30.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 4
+position = { x = 180.0, y = 30.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 5
+position = { x = 0.0, y = -90.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 6
+position = { x = 70.0, y = -140.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+# Route lengths (euclidean center-to-center under point-zones):
+#  R0: Base<->Thermal/Bio     length=134.2
+#  R1: Base<->Thermal         length= 80.0
+#  R2: Thermal/Bio<->Thermal  length= 72.1  (chord)
+#  R3: Base<->Power-near      length= 94.9
+#  R4: Power-near<->Power-far length= 90.0
+#  R5: Base<->Bio/Power       length= 90.0
+#  R6: Bio/Power<->Thermal-far length= 86.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 2
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 4
+zone_a = 3
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 5
+zone_a = 0
+zone_b = 5
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 6
+zone_a = 5
+zone_b = 6
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+# -- Thaw: single center near zone 1, moderate acceleration.
+# Rate 1.667e-5 and accel 5.556e-8: zone thaw crosses 0.5 around tick ~3750
+# and saturates near tick ~4500 (1:2 scale of route_phased).
+
+[thaw]
+thaw_rate = 1.6666666666666668e-05
+acceleration = 5.555555555555556e-08
+
+[[thaw.thaw_centers]]
+position = { x = 0.0, y = 0.0 }
+intensity = 1.0
+
+# -- Outpost in zone 0. Power drain is the focus.
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 2
+
+[outpost.thermal]
+initial_buffer = 20.0
+buffer_max = 100.0
+drain_rate = 0.010
+
+[outpost.power]
+initial_buffer = 25.0
+buffer_max = 100.0
+drain_rate = 0.0164
+
+[outpost.biofilter]
+initial_buffer = 20.0
+buffer_max = 100.0
+drain_rate = 0.0046
+
+# -- Agents --
+
+[agents]
+count = 2
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.2916666666666667
+perception_range = 10000.0
+inventory_slots = 4
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 2
+
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.006
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 1
+resource_type = "xenoflora_sample"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.0072
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 2
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 0.5
+regen_rate = 0.003
+requires_thaw_level = 0.0
+harvest_noise = 2.5
+
+[[resources]]
+zone_id = 3
+resource_type = "cryo_crystal"
+quantity_max = 80.0
+quality = 0.9
+regen_rate = 0.0072
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 4
+resource_type = "cryo_crystal"
+quantity_max = 120.0
+quality = 0.8
+regen_rate = 0.008
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 5
+resource_type = "xenoflora_sample"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.003
+requires_thaw_level = 0.5
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 5
+resource_type = "cryo_crystal"
+quantity_max = 50.0
+quality = 0.9
+regen_rate = 0.004
+requires_thaw_level = 0.5
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 6
+resource_type = "geothermal_ore"
+quantity_max = 70.0
+quality = 1.0
+regen_rate = 0.005
+requires_thaw_level = 0.5
+harvest_noise = 2.5
+
+# -- Fauna: disabled-ish (thresholds cranked). --
+
+[fauna]
+grazer_noise_threshold = 999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999
+stalker_biosphere_threshold = 0.99
+leviathan_biosphere_threshold = 0.99
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 150
+repel_threshold = 3
+repel_window = 60
+
+# -- Corruption: disabled-ish. --
+
+[corruption]
+exposure_threshold = 0.9
+base_rate = 0.0
+onset_threshold = 999.0
+assimilation_rate = 0.0
+decay_rate = 0.002
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 8
+process_duration = 15
+build_duration_field_station = 30
+build_duration_comm_relay = 15
+repair_duration = 10
+repel_duration = 15
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+# 2x movement_speed: 0.5 -> 1.0 in line with the time compression.
+movement_speed = 1.0
+# 9k horizon = 36k / 4, so the failure cascade runs 4x faster than the
+# canonical 36k tuning. See thaw-sim params.tick_compression.
+tick_compression = 4.0

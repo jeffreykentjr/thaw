@@ -352,11 +352,16 @@ pub fn update_routes(
 
 // -- Harvest noise decay --
 
-pub fn decay_harvest_noise(clock: Res<SimClock>, mut zones: Query<&mut HarvestNoise>) {
+pub fn decay_harvest_noise(
+    clock: Res<SimClock>,
+    params: Res<GameParamsRes>,
+    mut zones: Query<&mut HarvestNoise>,
+) {
     let _ = &clock; // clock kept in signature for consistency
+    let tc = params.0.tick_compression;
     for mut noise in zones.iter_mut() {
         // Noise decays over time
-        noise.level = (noise.level - NOISE_DECAY_RATE).max(0.0);
+        noise.level = (noise.level - NOISE_DECAY_RATE * tc).max(0.0);
     }
 }
 
@@ -759,6 +764,7 @@ fn apply_movement_on_route(
 
 pub fn tick_energy(
     clock: Res<SimClock>,
+    params: Res<GameParamsRes>,
     outpost_query: Query<(
         &Outpost,
         &CurrentZone,
@@ -777,6 +783,7 @@ pub fn tick_energy(
     >,
 ) {
     let _ = &clock; // clock kept in signature for consistency
+    let tc = params.0.tick_compression;
 
     // Check if outpost thermal is operational, and get contamination
     let (outpost_zone, thermal_ok, contamination) = outpost_query
@@ -800,7 +807,7 @@ pub fn tick_energy(
 
         // Fix 10: Contamination causes corruption exposure for agents in the outpost zone
         if zone.0 == outpost_zone && contamination > 0.0 {
-            exposure.level += contamination * CONTAMINATION_EXPOSURE_RATE;
+            exposure.level += contamination * CONTAMINATION_EXPOSURE_RATE * tc;
         }
 
         // Update exhaustion state
@@ -2695,6 +2702,7 @@ mod tests {
         clock.tick = 1;
         world.insert_resource(clock);
         world.insert_resource(EpisodeConfigRes(plague_conversion_test_config()));
+        world.insert_resource(GameParamsRes(GameParams::default()));
         world.insert_resource(SimRng::new(42));
         world.insert_resource(NextEntityId(100));
         world.insert_resource(DisasterTracker::default());
@@ -3554,6 +3562,7 @@ pub fn apply_deposit(
 #[allow(clippy::type_complexity)]
 pub fn tick_base(
     clock: Res<SimClock>,
+    params: Res<GameParamsRes>,
     zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
     mut power_status: ResMut<PowerStatus>,
     mut event_log: ResMut<EventLog>,
@@ -3571,6 +3580,7 @@ pub fn tick_base(
     >,
 ) {
     let _ = &clock; // clock kept in signature for consistency
+    let tc = params.0.tick_compression;
 
     // Compute global thaw progress for drain scaling
     let zone_count = zones.iter().count() as f32;
@@ -3629,13 +3639,13 @@ pub fn tick_base(
 
         // If buffer hits 0, subsystem health decreases slowly for all three subsystems.
         if thermal.buffer <= 0.0 {
-            thermal.health = (thermal.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
+            thermal.health = (thermal.health - SUBSYSTEM_HEALTH_DEGRADE_RATE * tc).max(0.0);
         }
         if power.buffer <= 0.0 {
-            power.health = (power.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
+            power.health = (power.health - SUBSYSTEM_HEALTH_DEGRADE_RATE * tc).max(0.0);
         }
         if biofilter.buffer <= 0.0 {
-            biofilter.health = (biofilter.health - SUBSYSTEM_HEALTH_DEGRADE_RATE).max(0.0);
+            biofilter.health = (biofilter.health - SUBSYSTEM_HEALTH_DEGRADE_RATE * tc).max(0.0);
         }
 
         // Power failure no longer hard-locks processing; the outpost can still process
@@ -3658,24 +3668,24 @@ pub fn tick_base(
         let biofilter_ok = biofilter.health > 0.0 && biofilter.buffer > 0.0;
         let zone_bio_activity = zone_bio.get(&outpost_zone.0.0).copied().unwrap_or(0.0);
         if !biofilter_ok {
-            contamination.0 += zone_bio_activity * CONTAMINATION_ACCUMULATE_RATE;
+            contamination.0 += zone_bio_activity * CONTAMINATION_ACCUMULATE_RATE * tc;
         } else {
             // Scrub contamination when biofilter is operational
-            contamination.0 = (contamination.0 - CONTAMINATION_SCRUB_RATE).max(0.0);
+            contamination.0 = (contamination.0 - CONTAMINATION_SCRUB_RATE * tc).max(0.0);
         }
 
         // Integrity is stable when all subsystems are healthy. Each additional offline
         // subsystem accelerates drain quadratically in the count of offline subsystems.
         let thermal_ok = thermal.health > 0.0 && thermal.buffer > 0.0;
         let n_offline = (!thermal_ok as u32) + (!power_ok as u32) + (!biofilter_ok as u32);
-        let mut integrity_drain =
-            BASE_INTEGRITY_DRAIN + OFFLINE_INTEGRITY_DRAIN_UNIT * (n_offline * n_offline) as f32;
+        let mut integrity_drain = BASE_INTEGRITY_DRAIN * tc
+            + OFFLINE_INTEGRITY_DRAIN_UNIT * tc * (n_offline * n_offline) as f32;
 
         if !thermal_ok {
-            integrity_drain += COLD_DAMAGE_RATE;
+            integrity_drain += COLD_DAMAGE_RATE * tc;
         }
         if !biofilter_ok {
-            integrity_drain += contamination.0 * CONTAMINATION_INTEGRITY_RATE;
+            integrity_drain += contamination.0 * CONTAMINATION_INTEGRITY_RATE * tc;
         }
 
         integrity.0 = (integrity.0 - integrity_drain).max(0.0);
@@ -4238,7 +4248,10 @@ pub fn tick_fauna(
                 for (agent_entity, _, _, azone, energy, _, _, _, _) in agents.iter() {
                     if azone.0.0 == fzone.0.0 {
                         // 10% of max energy per tick
-                        damage_events.push((agent_entity, energy.max * LEVIATHAN_DAMAGE_FRACTION));
+                        damage_events.push((
+                            agent_entity,
+                            energy.max * LEVIATHAN_DAMAGE_FRACTION * params.0.tick_compression,
+                        ));
                     }
                 }
             }
@@ -4910,6 +4923,7 @@ pub fn tick_disasters(
     mut commands: Commands,
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
+    params: Res<GameParamsRes>,
     mut rng: ResMut<SimRng>,
     mut next_id: ResMut<NextEntityId>,
     mut tracker: ResMut<DisasterTracker>,
@@ -5117,7 +5131,8 @@ pub fn tick_disasters(
                                 quantity: ResourceQuantity {
                                     current: 20.0,
                                     max: 20.0,
-                                    regen_rate: PLAGUE_XENOFLORA_REGEN_RATE,
+                                    regen_rate: PLAGUE_XENOFLORA_REGEN_RATE
+                                        * params.0.tick_compression,
                                 },
                                 quality: ResourceQuality(0.5),
                                 accessible: Accessible(true),
@@ -6444,6 +6459,7 @@ mod regression_tests {
         schedule.add_systems(tick_base);
 
         world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(GameParamsRes(GameParams::default()));
         world.insert_resource(PowerStatus::default());
         world.insert_resource(EventLog::default());
 
@@ -6923,6 +6939,7 @@ mod regression_tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(tick_base);
         world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(GameParamsRes(GameParams::default()));
         world.insert_resource(PowerStatus::default());
         world.insert_resource(EventLog::default());
         let outpost = spawn_outpost_with_buffers(&mut world, 100.0, 100.0, 100.0);
@@ -6978,6 +6995,7 @@ mod regression_tests {
             let mut schedule = Schedule::default();
             schedule.add_systems(tick_base);
             world.insert_resource(SimClock::new(60, false));
+            world.insert_resource(GameParamsRes(GameParams::default()));
             world.insert_resource(PowerStatus::default());
             world.insert_resource(EventLog::default());
             let outpost =
@@ -7073,6 +7091,7 @@ mod regression_tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(crate::systems::simulation::tick_energy);
         world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(GameParamsRes(GameParams::default()));
 
         let zone = ZoneId(0);
         world.spawn((
@@ -7115,6 +7134,7 @@ mod regression_tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(crate::systems::simulation::tick_energy);
         world.insert_resource(SimClock::new(60, false));
+        world.insert_resource(GameParamsRes(GameParams::default()));
 
         let zone = ZoneId(0);
         world.spawn((
