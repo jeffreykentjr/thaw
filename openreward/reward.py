@@ -112,18 +112,34 @@ def compute_step_reward(prev_all_obs, curr_all_obs):
     return reward
 
 
-def compute_terminal_reward(episode_score):
+def compute_terminal_reward(episode_score, *, timeout_is_win_reward=None):
     """Compute terminal reward from the EpisodeScore dict.
 
     Args:
         episode_score: Dict with fields from EpisodeScore (outcome,
                        extraction_completion, communication_efficiency,
                        energy_efficiency, etc.)
+        timeout_is_win_reward: When not None, an episode whose outcome is
+                       "timeout" returns this value directly (no efficiency
+                       multiplier, no [0, 1] clamp). Use to incentivize
+                       endurance-mode survival to max_ticks: in those configs
+                       reaching max_ticks without integrity collapse is
+                       semantically a win, but the sim labels it "timeout"
+                       because there is no explicit win trigger. Set this
+                       large (e.g. 10.0) for training so PPO sees a clear
+                       terminal signal for full-duration survival; leave None
+                       for paper-faithful evaluation.
 
     Returns:
-        Float reward clamped to [0.0, 1.0].
+        Float reward. Normally clamped to [0.0, 1.0]; when
+        timeout_is_win_reward fires, the unclamped override value is
+        returned instead.
     """
     outcome = episode_score.get("outcome", "loss")
+
+    if outcome == "timeout" and timeout_is_win_reward is not None:
+        return float(timeout_is_win_reward)
+
     outcome_base = {
         "win": 1.0,
         "loss": 0.0,

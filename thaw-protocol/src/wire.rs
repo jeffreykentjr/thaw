@@ -152,6 +152,18 @@ pub struct ParamsInfo {
     pub exposure_decay_rate: f32,
     pub repel_threshold: u32,
     pub repel_window: u64,
+    /// Multiplier on the 11 hardcoded per-tick rate constants in the sim
+    /// (subsystem health degrade, integrity drain, contamination, cold
+    /// damage, leviathan damage, plague xenoflora regen, harvest noise
+    /// decay, exposure). Mirrors GameParams.tick_compression. Default 1.0.
+    /// Surfaced on the wire so observation rendering can scale numerics
+    /// in the GAME_SUMMARY prompt to match the running config.
+    #[serde(default = "default_tick_compression")]
+    pub tick_compression: f32,
+}
+
+fn default_tick_compression() -> f32 {
+    1.0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -362,6 +362,7 @@ class ThawEnvironment(Environment):
         self._condition_id = None
         self._grounded_observation = True
         self._legacy_early_game_hint = False
+        self._timeout_is_win_reward = None
 
     def setup(self):
         """Start thaw-sim and register all agents."""
@@ -373,6 +374,7 @@ class ThawEnvironment(Environment):
         condition_id = self.task_spec.get("condition_id")
         grounded_observation = self.task_spec.get("grounded_observation", True)
         legacy_early_game_hint = self.task_spec.get("legacy_early_game_hint", False)
+        timeout_is_win_reward = self.task_spec.get("timeout_is_win_reward")
         seed = self.task_spec.get("seed")
         self._tick_rate = tick_rate
         self._synchronous = synchronous
@@ -380,6 +382,9 @@ class ThawEnvironment(Environment):
         self._condition_id = condition_id
         self._grounded_observation = bool(grounded_observation)
         self._legacy_early_game_hint = bool(legacy_early_game_hint)
+        self._timeout_is_win_reward = (
+            float(timeout_is_win_reward) if timeout_is_win_reward is not None else None
+        )
 
         self.sim = SimManager(
             config_name,
@@ -427,6 +432,7 @@ class ThawEnvironment(Environment):
             self.episode_info,
             grounded=self._grounded_observation,
             legacy_early_game_hint=self._legacy_early_game_hint,
+            tick_rate=self._tick_rate,
         )
         header_lines = []
         if self._condition_id:
@@ -485,7 +491,10 @@ class ThawEnvironment(Environment):
         self._finished = True
         terminal_data = self.bridge.terminal_data
         if terminal_data:
-            self._terminal_reward = compute_terminal_reward(terminal_data)
+            self._terminal_reward = compute_terminal_reward(
+                terminal_data,
+                timeout_is_win_reward=self._timeout_is_win_reward,
+            )
         else:
             self._terminal_reward = 0.0
 
