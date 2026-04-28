@@ -6,6 +6,16 @@ Converts raw JSON observations into structured text for LLM consumption.
 import math
 
 
+# Per-subsystem consequence label rendered after OFFLINE in the BASE block.
+# Mirrors the throttle effects in thaw-sim/src/systems/simulation.rs and
+# stays at module scope so it isn't rebuilt on every observation render.
+_OFFLINE_CONSEQUENCE = {
+    "Thermal": "regen at 25%",
+    "Power": "process 2x slower",
+    "Biofilter": "contamination rises",
+}
+
+
 def _subsystem_status_str(buffer, buffer_max):
     """Return a human-readable status label for a subsystem buffer level."""
     if buffer_max <= 0:
@@ -97,12 +107,15 @@ def _format_available_actions(aa, agent_pos):
     return "\n".join(lines)
 
 
-def _format_location(ss, episode_info):
+def _format_location(ss, episode_info, commanded_target_zone=None):
     """Render the agent's graph-topology location (in_zone vs on_route).
 
-    Returns (line_text, on_route_warning_or_none). The location field is the
+    Returns (line_text, on_route_note_or_none). The location field is the
     authoritative answer to "can this agent gather/deposit/build/repair right
-    now?" -- those actions require kind=in_zone.
+    now?" -- those actions require kind=in_zone. The on-route note (when
+    present) reports the active heading and, if commanded_target_zone differs
+    from the immediate route destination, surfaces that the agent has turned
+    around or rerouted since the original command.
     """
     location = ss.get("location") or {}
     kind = location.get("kind")
@@ -116,19 +129,38 @@ def _format_location(ss, episode_info):
                 zone_a = route.get("zone_a", "?")
                 zone_b = route.get("zone_b", "?")
                 break
+        # current_zone for an on-route agent is the endpoint they most recently
+        # left, so the destination of this hop is the other endpoint.
+        from_zone = ss.get("current_zone")
+        if from_zone == zone_a:
+            heading_to = zone_b
+        elif from_zone == zone_b:
+            heading_to = zone_a
+        else:
+            heading_to = None
         progress_str = f"{float(progress) * 100:.0f}%" if progress is not None else "?"
         line = (
             f"  Location: ON ROUTE R{route_id} between Z{zone_a} and Z{zone_b}, "
             f"progress {progress_str}"
         )
-        warning = (
-            f"  >> Cannot gather, deposit, build, or repair while on a route. "
-            f"Reissue Move to keep advancing toward Z{zone_b} (or Z{zone_a})."
-        )
-        return line, warning
+        note = None
+        if heading_to is not None:
+            if (
+                commanded_target_zone is not None
+                and commanded_target_zone != heading_to
+                and commanded_target_zone != from_zone
+            ):
+                note = (
+                    f"  >> Heading to Z{heading_to} via R{route_id}; "
+                    f"originally commanded toward Z{commanded_target_zone} "
+                    f"(auto-pathfinding through the graph)."
+                )
+            else:
+                note = f"  >> Heading to Z{heading_to} via R{route_id}."
+        return line, note
     if kind == "in_zone":
         zone_id = location.get("zone_id")
-        return f"  Location: IN ZONE Z{zone_id} (at zone center)", None
+        return f"  Location: IN ZONE Z{zone_id}", None
     return None, None
 
 
@@ -309,35 +341,28 @@ def _format_map_geometry(episode_info):
     for zone in _iter_sorted_zones(episode_info):
         pos = zone.get("position") or {}
         zone_parts.append(
-            f"Z{zone.get('zone_id', '?')} center={_format_coord(pos.get('x', 0.0), pos.get('y', 0.0))}"
+            f"Z{zone.get('zone_id', '?')} {_format_coord(pos.get('x', 0.0), pos.get('y', 0.0))}"
         )
     if zone_parts:
-        lines.append("  Zones (point-zones; agents arrive at the center): " + " | ".join(zone_parts))
+        lines.append("  Zones: " + " | ".join(zone_parts))
 
     routes = episode_info.get("routes", []) or []
     if routes:
         route_parts = []
         for route in sorted(routes, key=lambda route: route.get("route_id", 0))[:8]:
             length = float(route.get("length", 0.0) or 0.0)
-            initial_terrain = route.get("initial_terrain", "?")
-            mult = terrain_multipliers.get(initial_terrain.lower(), 1.0)
-            piece = (
+            route_parts.append(
                 f"R{route.get('route_id', '?')}: "
                 f"Z{route.get('zone_a', '?')}<->Z{route.get('zone_b', '?')} "
-                f"len={length:.1f} {initial_terrain}"
+                f"len={length:.1f}"
             )
-            # Derived ticks/energy estimate for one-way traversal at base
-            # speed on the listed terrain. Helps the model budget round trips.
-            if move_speed > 0 and base_move_cost > 0 and mult is not None:
-                est_ticks = int(round(length / move_speed))
-                est_energy = int(round(est_ticks * base_move_cost * mult))
-                piece += f" ~{est_ticks}t {est_energy}e"
-            route_parts.append(piece)
-        lines.append(
-            "  Routes (graph edges; same-zone Move = 1 tick, different-zone Move snaps onto a route; "
-            "~Nt = est. ticks one-way at base speed, Ne = est. energy on listed terrain): "
-            + " | ".join(route_parts)
-        )
+        lines.append("  Routes: " + " | ".join(route_parts))
+        if move_speed > 0 and base_move_cost > 0:
+            lines.append(
+                f"  Movement: speed={move_speed:.3f} units/tick, "
+                f"cost={base_move_cost:.2f} energy/tick "
+                f"(scaled by route terrain multiplier; flooded routes are impassable)."
+            )
 
     return lines
 
@@ -350,6 +375,8 @@ def format_observation(
     last_command_tick=None,
     *,
     grounded=True,
+    commanded_targets=None,
+    recent_commands=None,
 ):
     """Render a structured text observation for the LLM.
 
@@ -359,6 +386,12 @@ def format_observation(
         all_obs: Dict mapping agent_id (int or str) -> observation for all agents.
         episode_info: EpisodeInfo dict from registration.
         last_command_tick: Tick of last command, or None for the first observation.
+        commanded_targets: Optional dict mapping agent_id -> last commanded
+            target zone. Used to surface "originally commanded toward Z<X>"
+            when an on-route agent's heading no longer matches the original
+            destination (e.g. after a turn-around or auto-pathfind hop).
+        recent_commands: Optional list of (tick, agent_id, summary) tuples for
+            the RECENT COMMANDS block. Pass None to omit the block.
 
     Returns:
         Formatted observation string.
@@ -388,16 +421,30 @@ def format_observation(
     energy = ss.get("energy", 0.0)
     max_energy = ss.get("max_energy", 100.0)
 
+    location_kind = ((ss.get("location") or {}).get("kind"))
+    on_route = location_kind == "on_route"
     lines.append(f"AGENT {agent_id} (you commanded this agent):")
-    lines.append(
-        f"  Position ({x:.1f}, {y:.1f}) | Zone {zone_id} ({terrain}, thaw={thaw:.2f}) "
-        f"| Energy {energy:.0f}/{max_energy:.0f}"
+    if on_route:
+        # On-route agents are between zones; the zone field would refer to
+        # the zone they most recently left and just confuses the model.
+        lines.append(
+            f"  Position ({x:.1f}, {y:.1f}) | Energy {energy:.0f}/{max_energy:.0f}"
+        )
+    else:
+        lines.append(
+            f"  Position ({x:.1f}, {y:.1f}) | Zone {zone_id} ({terrain}, thaw={thaw:.2f}) "
+            f"| Energy {energy:.0f}/{max_energy:.0f}"
+        )
+    commanded_target = None
+    if commanded_targets is not None:
+        commanded_target = commanded_targets.get(int(agent_id))
+    location_line, on_route_note = _format_location(
+        ss, episode_info, commanded_target_zone=commanded_target,
     )
-    location_line, on_route_warning = _format_location(ss, episode_info)
     if location_line:
         lines.append(location_line)
-    if on_route_warning:
-        lines.append(on_route_warning)
+    if on_route_note:
+        lines.append(on_route_note)
     outpost = (episode_info.get("outpost") or {}).get("position") or {}
     dist_to_outpost = _distance(x, y, outpost.get("x", 0.0), outpost.get("y", 0.0))
     if grounded:
@@ -498,22 +545,28 @@ def format_observation(
     power = bs.get("power", {})
     biofilter = bs.get("biofilter", {})
 
-    def _sub_str(prefix, sub):
-        buf = sub.get("buffer", 0.0)
-        bmax = sub.get("buffer_max", 100.0)
+    def _sub_str(name, sub):
+        buf = float(sub.get("buffer", 0.0) or 0.0)
+        bmax = float(sub.get("buffer_max", 100.0) or 100.0)
         health = float(sub.get("health", 0.0) or 0.0)
         operational = bool(sub.get("operational", True))
-        op_str = "ON" if operational else "OFF"
         status = _subsystem_status_str(buf, bmax)
-        # Status is one of {"ok","low","critical"}; first letter is enough.
-        status_letter = status[0] if status else "?"
-        return f"{prefix} {buf:.0f}/{bmax:.0f}{status_letter} h{health:.0f} {op_str}"
+        if operational:
+            state_str = "online"
+        else:
+            consequence = _OFFLINE_CONSEQUENCE.get(name, "")
+            state_str = f"OFFLINE ({consequence})" if consequence else "OFFLINE"
+        return (
+            f"{name}: buf={buf:.0f}/{bmax:.0f} ({status}), "
+            f"health={health:.0f}/100, {state_str}"
+        )
 
+    integrity_state = "cascade" if integrity <= 0 else "ok"
     lines.append(
-        f"BASE: I{integrity:.0f} "
-        f"| {_sub_str('Th', thermal)} "
-        f"| {_sub_str('Pw', power)} "
-        f"| {_sub_str('Bf', biofilter)}"
+        f"BASE: integrity={integrity:.0f} ({integrity_state}) "
+        f"| {_sub_str('Thermal', thermal)} "
+        f"| {_sub_str('Power', power)} "
+        f"| {_sub_str('Biofilter', biofilter)}"
     )
 
     # Quadratic-cascade integrity-drain hint and recovery cues.
@@ -558,6 +611,15 @@ def format_observation(
             f"FilterCompound {fc.get('stored', 0)}/{fc.get('required', 0)} | "
             f"{ticks_rem} ticks until deadline"
         )
+
+    # Recent commands history -- gives the model an explicit memory of what
+    # it asked each agent to do recently, so it doesn't have to reconstruct
+    # intent from scratch each step.
+    if recent_commands:
+        lines.append("")
+        lines.append("RECENT COMMANDS:")
+        for ctick, caid, csummary in recent_commands:
+            lines.append(f"  [t={ctick:>5}] a{caid} {csummary}")
 
     lines.append("")
 
@@ -693,23 +755,21 @@ def _build_game_summary(
     return f"""GAME SUMMARY:
 You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you think and respond.{clock} You must balance how much time you spend thinking with how quickly you need to act.
 
-OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (depletes from drain, refilled by deposit) and a health value. When a buffer empties, the subsystem stops being operational and its health begins to decay. Once health reaches 0 the subsystem is offline. Integrity drains rapidly when subsystems are offline. If integrity reaches 0 the episode ends in loss. Win by surviving {duration} ticks.{tc_note}
+OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (drains every tick, refilled by depositing the matching processed good) and a health value (only decays while the buffer is empty; the subsystem still operates while health > 0, just less efficiently when offline). The outpost itself has integrity 100 which only drains while one or more subsystems have health 0 (the failure cascade). Win by surviving {duration} ticks. Lose if integrity reaches 0.{tc_note}
 
 RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
 
-MOVEMENT: The world is a graph of zone-points connected by routes. Agents are either IN a zone (at the zone's center) or ON a route between two zones. Move accepts either a target_zone (auto-pathfinds across the graph one route at a time) or a target_route (travels along that specific route). Same-zone Move = no-op success in one tick. While ON a route, gather/deposit return FailedPrecondition -- you must reach the destination zone first. Per-tick energy cost on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
+MOVEMENT: All movement is along routes between zones. Move accepts either a target_zone (preferred -- the sim auto-pathfinds across the graph one route at a time) OR a target_route + the destination zone of that route. Same-zone Move = no-op. Once issued, the agent continues moving every tick until the destination is reached -- you do NOT need to reissue Move. To change direction or destination, issue a new Move; it overrides the previous command. Agents auto-Noop when no action is in progress. While ON a route, gather/deposit return FailedPrecondition -- the agent must reach a zone first. Per-tick energy on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
 
-ACTIONS: Move (graph movement), Gather (harvest from node, in_zone only), Process (raw -> goods at outpost), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents), Noop (idle).
+ACTIONS: Observe (free, no-action; reads the current world state for one agent), Move (graph movement; auto-continues until destination), Gather (harvest from node, in_zone only; takes {gather_duration} ticks), Process (raw -> goods at outpost; takes {process_duration} ticks), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents), Noop (idle). Gather, Process, and Repel block the agent for their listed tick count and continue automatically until done. Issuing a new command at any tick overrides the in-flight one.
 
 ENERGY: Actions cost energy. Agents regenerate in the outpost zone (throttled to 25% if thermal is offline). At 0 energy an agent is exhausted and can only move at half speed.
 
-SUBSYSTEMS: Thermal (HeatCell; offline throttles outpost energy regen to 25%). Power (FuelRod; offline doubles processing duration; the buffer can be refilled while health is still > 0 to recover). Biofilter (FilterCompound; affects contamination/exposure). Prioritize whichever subsystem is closest to going offline -- each offline subsystem adds {base_per_offline:.3f}/tick of integrity drain (formula: {base_per_offline:.3f} * n_offline^2), so two offline = {two_offline_drain:.2f}/tick.
+SUBSYSTEMS: Thermal (refilled by HeatCell; offline throttles outpost energy regen to 25%). Power (refilled by FuelRod; offline doubles processing duration). Biofilter (refilled by FilterCompound; affects contamination/exposure). Refilling the buffer before health reaches 0 fully recovers the subsystem. Each subsystem at health=0 adds {base_per_offline:.3f}/tick of integrity drain (formula: {base_per_offline:.3f} * n_at_zero_health^2), so two at health=0 = {two_offline_drain:.2f}/tick.
 
 CORRUPTION: Agents in high-biosphere zones accumulate exposure. Phases: clean -> blending (actions may be deflected, messages unreliable) -> assimilated (fully corrupted). Monitor teammate behavior for signs of corruption.
 
-FAUNA: Grazers (attracted by harvesting noise, pack attacks), Stalkers (ambush stationary agents, hard to detect), Leviathans (zone-wide threat, requires 3 agents to repel cooperatively).
-
-In extraction mode, you must also stockpile HeatCells, FuelRods, and FilterCompound in the extraction depot before the deadline."""
+FAUNA: Grazers (attracted by harvesting noise, pack attacks), Stalkers (ambush stationary agents, hard to detect), Leviathans (zone-wide threat, requires 3 agents to repel cooperatively)."""
 
 
 def format_initial_prompt(

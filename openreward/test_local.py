@@ -5,6 +5,7 @@ Tests the full pipeline: SimManager -> ZmqBridge -> observation formatting -> re
 Does not require the openreward package to be installed.
 """
 
+import asyncio
 import sys
 import time
 from pathlib import Path
@@ -230,19 +231,47 @@ def test_geometry_grounding_in_prompt_and_observation():
         # ranges are no longer surfaced in the prompt.
         assert "move_speed=0.500 units/tick" in prompt, prompt
         assert "gather_range" not in prompt, prompt
-        # Point-zone rendering: zone center, no radius.
-        assert "Z0 center=(0.0, 0.0)" in prompt, prompt
-        assert " r=" not in prompt.split("Z0 center=")[1].splitlines()[0], (
-            "zone radius should not be rendered under point-zones",
-            prompt,
-        )
-        # Routes carry length and initial terrain in the static map block.
+        # Point-zone rendering: zones are points, no `center=` framing and
+        # no radius. The position IS the zone.
+        assert "Z0 (0.0, 0.0)" in prompt, prompt
+        assert "Z0 center=" not in prompt, prompt
+        assert "(point-zones; agents arrive at the center)" not in prompt, prompt
+        # Routes carry length only; ticks/energy estimates moved to the
+        # separate Movement: line and the per-route block omits terrain to
+        # avoid noise (terrain shifts surface in the per-step deltas block).
         assert "R0: Z0<->Z1" in prompt, prompt
         assert "len=" in prompt, prompt
+        assert "~Nt" not in prompt, prompt
+        assert "Movement: speed=" in prompt, prompt
+        # route_phased uses tick_compression=2.0, so the per-tick scaling
+        # callout fires; the suppression-when-tc=1.0 path is exercised by
+        # test_observation_suppresses_tick_compression_callout_when_tc1.
+        assert "Per-tick rates are scaled by tick_compression=2.0" in prompt, prompt
+        assert "Tick compression: 2.0x" in prompt, prompt
+        # Extraction-mode trailer is gone (only relevant in extraction
+        # configs, which we don't use for endurance training).
+        assert "extraction depot before the deadline" not in prompt, prompt
+        # ACTIONS list now mentions Observe explicitly.
+        assert "Observe (free, no-action" in prompt, prompt
+        # MOVEMENT paragraph clarifies auto-continue + override.
+        assert "you do NOT need to reissue Move" in prompt, prompt
+        assert "overrides the previous command" in prompt, prompt
+        # OBJECTIVE clarifies integrity-vs-buffer-vs-health hierarchy.
+        assert "buffer is empty" in prompt, prompt
+        assert "while health > 0" in prompt, prompt
 
-        # The per-step observation should expose the agent's graph location.
+        # The per-step observation should expose the agent's graph location
+        # without the legacy "(at zone center)" parenthetical.
         assert "Location: IN ZONE Z0" in obs_text, obs_text
+        assert "(at zone center)" not in obs_text, obs_text
         assert "Relative to outpost:" in obs_text, obs_text
+        # Verbose BASE form: integrity=, buf=, health=, online/OFFLINE labels.
+        assert "BASE: integrity=" in obs_text, obs_text
+        assert "Thermal: buf=" in obs_text, obs_text
+        assert "health=" in obs_text, obs_text
+        # The legacy "Reissue Move" warning must be gone (item B); on-route
+        # agents are auto-advanced by the sim.
+        assert "Reissue Move" not in obs_text, obs_text
         print("grounded", end=" ", flush=True)
         print("PASS")
         return True
@@ -616,18 +645,365 @@ def test_visible_routes_renders_terrain_deltas():
     return True
 
 
+def test_format_location_on_route_drops_reissue_warning():
+    """On-route _format_location should not emit the legacy 'Reissue Move' warning."""
+    print("test_format_location_on_route_drops_reissue_warning ... ", end="", flush=True)
+
+    from observation import _format_location
+
+    episode_info = {
+        "routes": [
+            {"route_id": 0, "zone_a": 0, "zone_b": 1, "initial_terrain": "frozen"},
+            {"route_id": 1, "zone_a": 1, "zone_b": 2, "initial_terrain": "frozen"},
+        ],
+    }
+    # Agent on R0 heading from Z0 toward Z1 -- current_zone is the most
+    # recently-left endpoint.
+    ss = {
+        "current_zone": 0,
+        "location": {"kind": "on_route", "route_id": 0, "progress": 0.4},
+    }
+    line, note = _format_location(ss, episode_info)
+    assert "ON ROUTE R0" in line, line
+    assert "progress 40%" in line, line
+    assert "Heading to Z1" in (note or ""), note
+    assert "Reissue Move" not in (note or ""), note
+    assert "(or Z0)" not in (note or ""), note
+
+    # When commanded_target_zone differs from heading, surface the original.
+    line, note = _format_location(ss, episode_info, commanded_target_zone=2)
+    assert "originally commanded toward Z2" in (note or ""), note
+    assert "auto-pathfinding" in (note or ""), note
+
+    # When commanded_target_zone matches, no original-toward annotation.
+    line, note = _format_location(ss, episode_info, commanded_target_zone=1)
+    assert "originally commanded toward" not in (note or ""), note
+
+    # In-zone agent: no parenthetical, no note.
+    ss_inzone = {"location": {"kind": "in_zone", "zone_id": 3}}
+    line, note = _format_location(ss_inzone, episode_info)
+    assert line == "  Location: IN ZONE Z3", line
+    assert note is None
+    print("PASS")
+    return True
+
+
+def test_format_observation_on_route_drops_zone_field():
+    """An on-route agent's Position line should not show a (stale) Zone field."""
+    print("test_format_observation_on_route_drops_zone_field ... ", end="", flush=True)
+
+    from observation import format_observation
+
+    episode_info = {
+        "agent_count": 1,
+        "outpost": {"position": {"x": 0.0, "y": 0.0}},
+        "routes": [
+            {"route_id": 0, "zone_a": 0, "zone_b": 1, "initial_terrain": "frozen"},
+        ],
+        "zones": [
+            {"zone_id": 0, "position": {"x": 0.0, "y": 0.0}},
+            {"zone_id": 1, "position": {"x": 100.0, "y": 0.0}},
+        ],
+    }
+    obs = {
+        "tick": 42,
+        "sim_time": 21.0,
+        "self_state": {
+            "position": {"x": 30.0, "y": 0.0},
+            "energy": 80.0,
+            "max_energy": 100.0,
+            "current_zone": 0,
+            "zone_terrain": "frozen",
+            "zone_thaw_level": 0.1,
+            "location": {"kind": "on_route", "route_id": 0, "progress": 0.3},
+            "inventory": [],
+            "corruption_phase": "clean",
+            "biosphere_exposure": 0.0,
+        },
+        "available_actions": {"can_move": True},
+        "base_status": {
+            "integrity": 100,
+            "thermal": {"buffer": 50, "buffer_max": 100, "health": 100, "operational": True},
+            "power": {"buffer": 50, "buffer_max": 100, "health": 100, "operational": True},
+            "biofilter": {"buffer": 50, "buffer_max": 100, "health": 100, "operational": True},
+        },
+    }
+    text = format_observation(0, obs, {0: obs}, episode_info)
+    # Position line for on-route agents drops the Zone (terrain, thaw=...) chunk.
+    pos_line = next(line for line in text.splitlines() if line.strip().startswith("Position ("))
+    assert "Zone" not in pos_line, pos_line
+    assert "Energy 80/100" in pos_line, pos_line
+    # LOCATION still rendered with Heading note.
+    assert "ON ROUTE R0" in text, text
+    assert "Heading to Z1" in text, text
+    print("PASS")
+    return True
+
+
+def test_initial_prompt_suppresses_tick_compression_callout_when_tc1():
+    """When tick_compression == 1.0, per-tick scaling callouts must be omitted."""
+    print("test_initial_prompt_suppresses_tick_compression_callout_when_tc1 ... ", end="", flush=True)
+
+    from observation import format_initial_prompt
+
+    episode_info = {
+        "mode": "endurance",
+        "agent_count": 1,
+        "max_ticks": 1000,
+        "outpost": {"position": {"x": 0.0, "y": 0.0}},
+        "zones": [{"zone_id": 0, "position": {"x": 0.0, "y": 0.0}}],
+        "routes": [],
+        "params": {
+            "movement_speed": 0.5,
+            "base_move_cost": 0.1,
+            "tick_compression": 1.0,
+            "gather_duration": 15,
+            "process_duration": 30,
+        },
+    }
+    obs = {
+        "tick": 0, "sim_time": 0.0,
+        "self_state": {
+            "position": {"x": 0.0, "y": 0.0}, "energy": 100.0, "max_energy": 100.0,
+            "current_zone": 0, "zone_terrain": "frozen", "zone_thaw_level": 0.0,
+            "location": {"kind": "in_zone", "zone_id": 0}, "inventory": [],
+            "corruption_phase": "clean", "biosphere_exposure": 0.0,
+        },
+        "available_actions": {"can_move": True},
+        "base_status": {
+            "integrity": 100,
+            "thermal": {"buffer": 100, "buffer_max": 100, "health": 100, "operational": True},
+            "power": {"buffer": 100, "buffer_max": 100, "health": 100, "operational": True},
+            "biofilter": {"buffer": 100, "buffer_max": 100, "health": 100, "operational": True},
+        },
+    }
+    prompt = format_initial_prompt({0: obs}, episode_info)
+    assert "Per-tick rates are scaled by tick_compression" not in prompt, prompt
+    assert "Tick compression:" not in prompt, prompt
+    # Extraction-mode trailer is gone universally.
+    assert "extraction depot before the deadline" not in prompt, prompt
+    print("PASS")
+    return True
+
+
+def test_format_observation_renders_recent_commands_and_verbose_base():
+    """RECENT COMMANDS block + verbose BASE format should be present."""
+    print("test_format_observation_renders_recent_commands_and_verbose_base ... ", end="", flush=True)
+
+    from observation import format_observation
+
+    episode_info = {
+        "agent_count": 1,
+        "outpost": {"position": {"x": 0.0, "y": 0.0}},
+        "zones": [{"zone_id": 0, "position": {"x": 0.0, "y": 0.0}}],
+        "routes": [],
+    }
+    obs = {
+        "tick": 100,
+        "sim_time": 50.0,
+        "self_state": {
+            "position": {"x": 0.0, "y": 0.0},
+            "energy": 75.0,
+            "max_energy": 100.0,
+            "current_zone": 0,
+            "zone_terrain": "frozen",
+            "zone_thaw_level": 0.0,
+            "location": {"kind": "in_zone", "zone_id": 0},
+            "inventory": [],
+            "corruption_phase": "clean",
+            "biosphere_exposure": 0.0,
+        },
+        "available_actions": {"can_move": True},
+        "base_status": {
+            "integrity": 0,
+            "thermal": {"buffer": 0, "buffer_max": 100, "health": 99, "operational": False},
+            "power": {"buffer": 0, "buffer_max": 100, "health": 69, "operational": False},
+            "biofilter": {"buffer": 11, "buffer_max": 100, "health": 100, "operational": True},
+        },
+    }
+    recent = [
+        (95, 0, "move_to(target_zone=1)"),
+        (97, 1, "gather(GeothermalOre)"),
+        (99, 0, "deposit(target=0, slot=2)"),
+    ]
+    text = format_observation(
+        0, obs, {0: obs}, episode_info,
+        recent_commands=recent,
+    )
+    # Verbose BASE: integrity= with cascade label, per-subsystem buf=/health=
+    # and OFFLINE consequence text.
+    assert "BASE: integrity=0 (cascade)" in text, text
+    assert "Thermal: buf=0/100 (critical), health=99/100, OFFLINE (regen at 25%)" in text, text
+    assert "Power: buf=0/100 (critical), health=69/100, OFFLINE (process 2x slower)" in text, text
+    assert "Biofilter: buf=11/100 (critical), health=100/100, online" in text, text
+    # RECENT COMMANDS block in tick-prefixed compact form.
+    assert "RECENT COMMANDS:" in text, text
+    assert "[t=   95] a0 move_to(target_zone=1)" in text, text
+    assert "[t=   97] a1 gather(GeothermalOre)" in text, text
+    assert "[t=   99] a0 deposit(target=0, slot=2)" in text, text
+    # Empty recent_commands -> no block.
+    text_empty = format_observation(0, obs, {0: obs}, episode_info)
+    assert "RECENT COMMANDS:" not in text_empty, text_empty
+    print("PASS")
+    return True
+
+
+def test_gather_by_resource_type_resolves_or_rejects():
+    """gather() should accept resource_type as an alias and resolve from current zone's nodes."""
+    print("test_gather_by_resource_type_resolves_or_rejects ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "route_interconnected",
+        "tick_rate": 10,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        # Drive agent 0 to a zone with a gatherable node -- reuse the helper
+        # from the existing synchronous test.
+        target_x, target_y = _first_zone_target(env)
+        env._execute_action_sync(0, {"Move": {"target": {"x": target_x, "y": target_y}}})
+
+        latest = env.bridge.get_latest_observation(0) or {}
+        targets = ((latest.get("available_actions") or {}).get("can_gather") or [])
+        assert targets, f"expected gather targets after move: {latest}"
+        rtype = targets[0]["resource_type"]
+        expected_node = min(
+            t["node_id"] for t in targets
+            if str(t.get("resource_type", "")).lower() == rtype.lower()
+        )
+
+        # resource_type alias resolves to the lowest matching node_id.
+        result = asyncio.run(env.gather(GatherParams(agent_id=0, resource_type=rtype)))
+        text = result.blocks[0].text
+        assert "Gather dispatched" in text, text
+        assert f"node_{expected_node}" in text, text
+        assert (result.metadata or {}).get("action_type") == "gather", result.metadata
+
+        # XOR validator: must provide exactly one of node or type.
+        try:
+            GatherParams(agent_id=0)
+        except Exception as exc:
+            assert "exactly one" in str(exc), exc
+        else:
+            raise AssertionError("GatherParams accepted neither field")
+        try:
+            GatherParams(agent_id=0, resource_node=1, resource_type="GeothermalOre")
+        except Exception as exc:
+            assert "exactly one" in str(exc), exc
+        else:
+            raise AssertionError("GatherParams accepted both fields")
+
+        # Asking for a type that isn't in the current zone should produce a
+        # clean rejection without dispatching to the sim.
+        result = asyncio.run(env.gather(GatherParams(agent_id=0, resource_type="NotARealType")))
+        text = result.blocks[0].text
+        assert "No NotARealType node" in text, text
+        assert (result.reward or 0) < 0, result.reward
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
+def test_move_to_dispatched_target_header():
+    """move_to should prepend a 'Move dispatched: ...' header revealing target zone."""
+    print("test_move_to_dispatched_target_header ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 10,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        zones = env.episode_info.get("zones", [])
+        spawn = (env.bridge.get_latest_observation(0) or {}).get("self_state", {}).get("current_zone", 0)
+        target = next((z for z in zones if z.get("zone_id") != spawn), None)
+        assert target is not None, "expected at least one non-spawn zone"
+        target_zone = target["zone_id"]
+
+        from openreward.server import MoveParams
+        result = asyncio.run(env.move_to(MoveParams(agent_id=0, target_zone=target_zone)))
+        text = result.blocks[0].text
+        first_line = text.splitlines()[0]
+        assert first_line.startswith(f"Move dispatched: agent 0 -> Z{target_zone}"), first_line
+        assert "auto-pathfinding" in first_line, first_line
+        # ETA is intentionally NOT included -- Euclidean / move_speed
+        # underestimates multi-hop graph paths and the model can derive a
+        # better bound from the route lengths in the prompt.
+        assert "ETA" not in first_line, first_line
+        # Command history records the dispatched target.
+        assert any(
+            entry[1] == 0 and f"target_zone={target_zone}" in entry[2]
+            for entry in env._command_history
+        ), env._command_history
+        # In synchronous mode the move resolves before we return, and the
+        # commanded-target state is cleared on arrival. (No stale "originally
+        # commanded toward Z<X>" surfaces on subsequent observations.)
+        assert env._commanded_target_zones.get(0) is None, env._commanded_target_zones
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
+def test_move_to_invalid_target_records_history():
+    """move_to with a bogus target should still record what the model tried."""
+    print("test_move_to_invalid_target_records_history ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 10,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        from openreward.server import MoveParams
+        # 99999 is well outside the configured zone IDs.
+        result = asyncio.run(env.move_to(MoveParams(agent_id=0, target_zone=99999)))
+        assert "Invalid move target" in result.blocks[0].text, result.blocks[0].text
+        assert (result.reward or 0) < 0, result.reward
+        # The attempted command appears in history with an "invalid" suffix.
+        assert any(
+            entry[1] == 0
+            and "target_zone=99999" in entry[2]
+            and "invalid" in entry[2]
+            for entry in env._command_history
+        ), env._command_history
+        # And no stale commanded-target was recorded for the failed dispatch.
+        assert env._commanded_target_zones.get(0) is None, env._commanded_target_zones
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
 def main():
     passed = 0
     failed = 0
 
     for test_fn in [
         test_terminal_reward,
+        test_format_location_on_route_drops_reissue_warning,
+        test_format_observation_on_route_drops_zone_field,
+        test_initial_prompt_suppresses_tick_compression_callout_when_tc1,
+        test_format_observation_renders_recent_commands_and_verbose_base,
         test_bridge_lifecycle,
         test_manual_step_bridge,
         test_geometry_grounding_in_prompt_and_observation,
         test_synchronous_observe_is_free,
         test_synchronous_long_actions_block,
         test_continuous_long_actions_return_pending,
+        test_gather_by_resource_type_resolves_or_rejects,
+        test_move_to_dispatched_target_header,
+        test_move_to_invalid_target_records_history,
         test_synthetic_splits_and_tasks,
         test_visible_routes_renders_terrain_deltas,
     ]:

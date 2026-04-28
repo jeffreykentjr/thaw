@@ -103,10 +103,12 @@ TOOLS = [
         "function": {
             "name": "gather",
             "description": (
-                "Command an agent to gather from a resource node. "
-                "Takes 15 ticks. In continuous mode this may return pending; "
-                "in synchronous mode the tool blocks until the gather resolves. "
-                "Agent must be IN the node's zone (kind=in_zone)."
+                "Command an agent to gather from a resource node. Provide "
+                "either resource_node (the node_id from the available_actions "
+                "block) or resource_type (GeothermalOre/CryoCrystal/"
+                "XenofloraSample). Takes 15 ticks. The agent must be IN the "
+                "resource node's zone (Location: IN ZONE Z<k>); on-route "
+                "agents get FailedPrecondition."
             ),
             "parameters": {
                 "type": "object",
@@ -119,8 +121,16 @@ TOOLS = [
                         "type": "integer",
                         "description": "Resource node ID to gather from",
                     },
+                    "resource_type": {
+                        "type": "string",
+                        "description": (
+                            "Resource type name (GeothermalOre, CryoCrystal, "
+                            "or XenofloraSample). Resolves to a matching node "
+                            "in the agent's current zone."
+                        ),
+                    },
                 },
-                "required": ["agent_id", "resource_node"],
+                "required": ["agent_id"],
             },
         },
     },
@@ -133,8 +143,7 @@ TOOLS = [
                 "In continuous mode this may return pending; in synchronous mode the tool "
                 "blocks until the action resolves. "
                 "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
-                "XenofloraSample -> FilterCompound. "
-                "Set building_material=true to produce BuildingMaterial instead."
+                "XenofloraSample -> FilterCompound."
             ),
             "parameters": {
                 "type": "object",
@@ -151,13 +160,6 @@ TOOLS = [
                         "type": "integer",
                         "description": "Processing station ID",
                     },
-                    "building_material": {
-                        "type": "boolean",
-                        "description": (
-                            "If true, produce BuildingMaterial instead of the "
-                            "normal processed good"
-                        ),
-                    },
                 },
                 "required": ["agent_id", "input_slot", "station"],
             },
@@ -168,7 +170,7 @@ TOOLS = [
         "function": {
             "name": "deposit",
             "description": (
-                "Deposit goods from inventory into the outpost or extraction depot. "
+                "Deposit goods from inventory into the outpost. "
                 "Instant action. Depositing refills the corresponding subsystem buffer."
             ),
             "parameters": {
@@ -278,10 +280,13 @@ def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
         f"{long_action_note}"
     )
     tool_by_name["gather"]["function"]["description"] = (
-        "Command an agent to gather from a resource node. Takes 15 ticks. "
+        "Command an agent to gather from a resource node. Provide either "
+        "resource_node (node_id from available_actions) or resource_type "
+        "(GeothermalOre/CryoCrystal/XenofloraSample, resolves to a node in "
+        "the agent's current zone). Takes 15 ticks. "
         f"{long_action_note}"
-        "Agent must be IN the node's zone (kind=in_zone). An agent on a route "
-        "cannot gather; reach the destination zone first."
+        "Agent must be IN the resource node's zone (Location: IN ZONE Z<k>); "
+        "on-route agents get FailedPrecondition."
     )
     tool_by_name["process"]["function"]["description"] = (
         "Process a raw resource into goods at the outpost. Takes 30 ticks normally, "
@@ -289,6 +294,10 @@ def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
         f"{long_action_note}"
         "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
         "XenofloraSample -> FilterCompound."
+    )
+    tool_by_name["deposit"]["function"]["description"] = (
+        "Deposit goods from inventory into the outpost. Instant action. "
+        "Depositing refills the corresponding subsystem buffer."
     )
     tool_by_name["repel"]["function"]["description"] = (
         "Contribute to repelling a leviathan in a zone. "
@@ -584,12 +593,12 @@ def build_system_message(initial_prompt):
     """Build the system message from the initial prompt."""
     strategy = (
         "\n\nSTRATEGY HINTS:\n"
-        "- First observe all agents to understand the current state.\n"
+        "- Use observe (free, no-action) to inspect any agent's current state without consuming a tick. Survey your team before deciding what to do.\n"
         "- Prioritize keeping subsystem buffers from emptying. "
         "Check which buffer is lowest and gather/process/deposit that resource first.\n"
         "- Subsystem failure is graceful: when a buffer empties, the subsystem stops being operational and health begins to decay; refilling the buffer before health hits 0 recovers it. Power buffer empty does NOT instantly fail the subsystem.\n"
         "- Integrity drains 0 when all subsystems are operational and 0.05 * n_offline^2 per tick otherwise; one offline subsystem is survivable for many ticks, two offline cascades fast.\n"
-        "- Movement is graph-constrained: each agent is either IN a zone or ON a route. While ON a route, gather/deposit will fail -- watch the LOCATION line. Plan around route traversal time when dispatching to far zones.\n"
+        "- Movement is graph-constrained: each agent is either IN a zone or ON a route. While ON a route, gather/deposit will fail -- watch the LOCATION line. Once Move is dispatched the agent auto-continues every tick until it arrives; you do NOT need to reissue Move. Issuing a new command overrides the previous one.\n"
         "- Assign agents to different resource types for parallelism.\n"
         "- The resource chain is: gather raw -> process at station -> deposit at outpost.\n"
         "- Keep agents near the outpost zone for energy regeneration. Thermal offline throttles regen to 25%, so prioritize thermal recovery if energy is bottlenecking the team.\n"
