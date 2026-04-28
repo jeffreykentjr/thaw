@@ -26,8 +26,8 @@ def test_bridge_lifecycle():
     """Start sim, register agents, send actions, verify observations."""
     print("test_bridge_lifecycle ... ", end="", flush=True)
 
-    # Start sim with baseline config at 10Hz (fast enough for testing)
-    sim = SimManager("baseline", tick_rate=10)
+    # Start sim with route_phased config at 10Hz (fast enough for testing)
+    sim = SimManager("route_phased", tick_rate=10)
     sim.start()
 
     try:
@@ -83,26 +83,44 @@ def test_bridge_lifecycle():
         assert isinstance(reward, float), f"reward not float: {type(reward)}"
         print(f"reward={reward:.4f}", end=" ", flush=True)
 
-        # Send Move for agent 1
+        # Send Move for agent 1 -- pick a non-spawn zone so the agent actually
+        # transitions onto a route. Under the route refactor (commit 1179b80),
+        # same-zone Move is a no-op success; physical motion only happens for
+        # different-zone Moves that snap onto a route.
         start_pos = new_obs[1].get("self_state", {}).get("position", {})
+        spawn_zone = (new_obs[1].get("self_state") or {}).get("current_zone", 0)
+        target_zone = next(
+            (z for z in episode_info.get("zones", []) if z.get("zone_id") != spawn_zone),
+            None,
+        )
+        assert target_zone is not None, "expected at least one non-spawn zone"
+        target_pos = target_zone.get("position") or {}
         move_action = {
             "Move": {
                 "target": {
-                    "x": start_pos.get("x", 0) + 20.0,
-                    "y": start_pos.get("y", 0) + 20.0,
+                    "x": float(target_pos.get("x", 0.0)),
+                    "y": float(target_pos.get("y", 0.0)),
                 }
             }
         }
         bridge.send_action(1, move_action)
-        time.sleep(0.5)
+        # Two ticks: one for the in-zone -> on-route snap, one to advance progress.
+        time.sleep(1.0)
 
         moved_obs = bridge.get_all_latest()
-        new_pos = moved_obs[1].get("self_state", {}).get("position", {})
+        ss1 = moved_obs[1].get("self_state", {}) or {}
+        new_pos = ss1.get("position", {})
         dx = new_pos.get("x", 0) - start_pos.get("x", 0)
         dy = new_pos.get("y", 0) - start_pos.get("y", 0)
         moved = (dx * dx + dy * dy) ** 0.5
-        assert moved > 0.01, f"agent 1 did not move: dx={dx:.3f} dy={dy:.3f}"
-        print(f"move={moved:.1f}u", end=" ", flush=True)
+        location = ss1.get("location") or {}
+        # Either the agent snapped onto a route (kind=on_route) or it has
+        # already physically advanced; both prove the move took effect.
+        progressed = location.get("kind") == "on_route" or moved > 0.01
+        assert progressed, (
+            f"agent 1 neither moved nor entered a route: dx={dx:.3f} dy={dy:.3f} location={location}"
+        )
+        print(f"move={moved:.1f}u location={location.get('kind')}", end=" ", flush=True)
 
         # Format observation with elapsed ticks
         obs_with_elapsed = format_observation(
@@ -139,7 +157,7 @@ def test_manual_step_bridge():
     """Manual-step mode should advance only when explicitly requested."""
     print("test_manual_step_bridge ... ", end="", flush=True)
 
-    sim = SimManager("baseline", tick_rate=10, synchronous=True)
+    sim = SimManager("route_phased", tick_rate=10, synchronous=True)
     sim.start()
 
     try:
@@ -190,7 +208,7 @@ def test_geometry_grounding_in_prompt_and_observation():
     print("test_geometry_grounding_in_prompt_and_observation ... ", end="", flush=True)
 
     env = ThawEnvironment(task_spec={
-        "config": "or_standard",
+        "config": "route_phased",
         "tick_rate": 2,
         "realtime": False,
         "seed": 42,
@@ -202,14 +220,28 @@ def test_geometry_grounding_in_prompt_and_observation():
         prompt = format_initial_prompt(all_obs, env.episode_info)
         obs_text = format_observation(0, all_obs[0], all_obs, env.episode_info)
 
-        for text in (prompt, obs_text):
-            assert "MAP GEOMETRY:" in text, text
-            assert "Coordinates are world units" in text, text
-            assert "Action scale: move_speed=0.233 units/tick | gather_range=15.0 | interact_range=10.0 | perception_range=120.0" in text, text
-            assert "Z0 center=(0.0, 0.0) r=60.0" in text, text
-            assert "Z1 center=(40.0, 0.0) r=40.0" in text, text
-            assert "R0: Z0<->Z1" in text, text
+        # MAP GEOMETRY is rendered exactly once -- in the initial prompt.
+        # Per-step observations skip it to save tokens (it's static across the
+        # episode).
+        assert "MAP GEOMETRY:" in prompt, prompt
+        assert "MAP GEOMETRY:" not in obs_text, obs_text
+        assert "Coordinates are world units" in prompt, prompt
+        # route_phased uses movement_speed=0.5. Gather/interact/perception
+        # ranges are no longer surfaced in the prompt.
+        assert "move_speed=0.500 units/tick" in prompt, prompt
+        assert "gather_range" not in prompt, prompt
+        # Point-zone rendering: zone center, no radius.
+        assert "Z0 center=(0.0, 0.0)" in prompt, prompt
+        assert " r=" not in prompt.split("Z0 center=")[1].splitlines()[0], (
+            "zone radius should not be rendered under point-zones",
+            prompt,
+        )
+        # Routes carry length and initial terrain in the static map block.
+        assert "R0: Z0<->Z1" in prompt, prompt
+        assert "len=" in prompt, prompt
 
+        # The per-step observation should expose the agent's graph location.
+        assert "Location: IN ZONE Z0" in obs_text, obs_text
         assert "Relative to outpost:" in obs_text, obs_text
         print("grounded", end=" ", flush=True)
         print("PASS")
@@ -246,7 +278,7 @@ def _snapshot_env_state(env):
 
 def _run_observe_then_noop(observe_count: int) -> dict:
     env = ThawEnvironment(task_spec={
-        "config": "baseline",
+        "config": "route_phased",
         "tick_rate": 10,
         "realtime": False,
         "seed": 42,
@@ -269,7 +301,7 @@ def _run_observe_then_noop(observe_count: int) -> dict:
 
 def _make_action_env(*, synchronous: bool) -> ThawEnvironment:
     env = ThawEnvironment(task_spec={
-        "config": "or_standard",
+        "config": "route_interconnected",
         "tick_rate": 10,
         "realtime": not synchronous,
         "seed": 42,
@@ -280,12 +312,29 @@ def _make_action_env(*, synchronous: bool) -> ThawEnvironment:
 
 
 def _first_zone_target(env: ThawEnvironment) -> tuple[float, float]:
+    """Pick a non-spawn zone whose resources do not require thaw gating.
+
+    Under the route refactor, picking the farthest zone is no longer a safe
+    default -- on configs like route_interconnected the far zones are
+    intentionally thaw-gated and have no immediately-gatherable resources at
+    tick 0. We prefer the closest non-spawn zone with a thaw-0.0 resource so
+    the gather assertions downstream have something to bind to.
+    """
     zones = env.episode_info.get("zones", [])
+    resources = env.episode_info.get("resources", []) or []
     latest = env.bridge.get_latest_observation(0) or {}
-    position = (latest.get("self_state") or {}).get("position") or {}
+    self_state = latest.get("self_state") or {}
+    position = self_state.get("position") or {}
     px = float(position.get("x", 0.0))
     py = float(position.get("y", 0.0))
+    spawn_zone_id = self_state.get("current_zone")
     assert zones, "episode missing zones"
+
+    ungated_zone_ids = {
+        r.get("zone_id")
+        for r in resources
+        if float(r.get("requires_thaw_level", 0.0) or 0.0) <= 0.0
+    }
 
     def dist_sq(zone):
         pos = zone.get("position") or {}
@@ -293,7 +342,15 @@ def _first_zone_target(env: ThawEnvironment) -> tuple[float, float]:
         dy = float(pos.get("y", 0.0)) - py
         return dx * dx + dy * dy
 
-    pos = max(zones, key=dist_sq).get("position") or {}
+    candidates = [
+        z for z in zones
+        if z.get("zone_id") != spawn_zone_id
+        and (not ungated_zone_ids or z.get("zone_id") in ungated_zone_ids)
+    ]
+    if not candidates:
+        candidates = [z for z in zones if z.get("zone_id") != spawn_zone_id]
+    target = min(candidates, key=dist_sq)
+    pos = target.get("position") or {}
     return float(pos.get("x", 0.0)), float(pos.get("y", 0.0))
 
 
@@ -406,7 +463,7 @@ def test_synthetic_splits_and_tasks():
     assert [task["seed"] for task in validation_sync_tasks] == [42, 123, 456], validation_sync_tasks
     validation_sync_task = validation_sync_tasks[0]
     assert validation_sync_task["condition_id"] == "validation_sync_sop", f"wrong validation sync condition id: {validation_sync_task}"
-    assert validation_sync_task["config"] == "validation", f"wrong validation sync config: {validation_sync_task}"
+    assert validation_sync_task["config"] == "route_phased", f"wrong validation sync config: {validation_sync_task}"
     assert validation_sync_task["prompt_variant"] == "sop", f"wrong validation sync prompt variant: {validation_sync_task}"
     assert validation_sync_task["synchronous"] is True, f"wrong validation sync mode: {validation_sync_task}"
     assert validation_sync_task["tick_rate"] == 2, f"wrong validation sync tick rate: {validation_sync_task}"
@@ -417,19 +474,19 @@ def test_synthetic_splits_and_tasks():
     assert fast_clock_task["synchronous"] is False, f"wrong fast-clock mode: {fast_clock_task}"
 
     rl_task = task_module.list_tasks_for_split("rl_validation_no_sop")[0]
-    assert rl_task["config"] == "validation", f"wrong RL config: {rl_task}"
+    assert rl_task["config"] == "route_phased", f"wrong RL config: {rl_task}"
     assert rl_task["condition_id"] == "rl_vanilla", f"wrong RL condition: {rl_task}"
     assert rl_task["tick_rate"] == 2, f"wrong RL tick rate: {rl_task}"
 
     validation_eval_tasks = task_module.list_tasks_for_split("eval_validation_no_sop")
     assert len(validation_eval_tasks) == 5, f"expected 5 validation eval tasks: {validation_eval_tasks}"
     assert [task["seed"] for task in validation_eval_tasks] == [42, 123, 456, 789, 1337], validation_eval_tasks
-    assert validation_eval_tasks[0]["config"] == "validation", f"wrong validation eval config: {validation_eval_tasks[0]}"
+    assert validation_eval_tasks[0]["config"] == "route_phased", f"wrong validation eval config: {validation_eval_tasks[0]}"
 
     transfer_tasks = task_module.list_tasks_for_split("eval_transfer_or_standard_sop")
     assert len(transfer_tasks) == 3, f"expected 3 transfer tasks: {transfer_tasks}"
     assert transfer_tasks[0]["prompt_variant"] == "sop", f"wrong transfer prompt: {transfer_tasks[0]}"
-    assert transfer_tasks[0]["config"] == "or_standard", f"wrong transfer config: {transfer_tasks[0]}"
+    assert transfer_tasks[0]["config"] == "route_interconnected", f"wrong transfer config: {transfer_tasks[0]}"
     print("PASS")
     return True
 
@@ -469,6 +526,76 @@ def test_terminal_reward():
     return True
 
 
+def test_visible_routes_renders_terrain_deltas():
+    """_format_visible_routes surfaces only blocked routes and terrain shifts."""
+    print("test_visible_routes_renders_terrain_deltas ... ", end="", flush=True)
+
+    from observation import _format_visible_routes
+
+    episode_info = {
+        "routes": [
+            {"route_id": 0, "zone_a": 0, "zone_b": 1, "initial_terrain": "frozen"},
+            {"route_id": 1, "zone_a": 0, "zone_b": 2, "initial_terrain": "frozen"},
+            {"route_id": 2, "zone_a": 1, "zone_b": 2, "initial_terrain": "frozen"},
+            {"route_id": 3, "zone_a": 0, "zone_b": 3, "initial_terrain": "frozen"},
+        ],
+    }
+
+    def vr(rid, terrain="frozen", traversable=True):
+        return {"route_id": rid, "terrain": terrain, "traversable": traversable}
+
+    # 1. Empty visible_routes -> None.
+    assert _format_visible_routes([], episode_info) is None
+
+    # 2. All passable, terrain matches baseline -> None (block omitted).
+    assert _format_visible_routes(
+        [vr(0), vr(1), vr(2), vr(3)], episode_info,
+    ) is None
+
+    # 3. One BLOCKED, terrain unchanged.
+    out = _format_visible_routes(
+        [vr(0), vr(1), vr(2, traversable=False), vr(3)], episode_info,
+    )
+    assert out == "  Routes: R2=BLOCKED", repr(out)
+
+    # 4. One BLOCKED with terrain shift (e.g. flooded).
+    out = _format_visible_routes(
+        [vr(0), vr(1), vr(2, terrain="flooded", traversable=False), vr(3)],
+        episode_info,
+    )
+    assert out == "  Routes: R2=BLOCKED(flooded)", repr(out)
+
+    # 5. Passable route with terrain shift (e.g. thaw event without blocking).
+    out = _format_visible_routes(
+        [vr(0), vr(1), vr(2), vr(3, terrain="thawed")], episode_info,
+    )
+    assert out == "  Routes: R3=thawed(was frozen)", repr(out)
+
+    # 6. Multiple deltas of mixed kinds, sorted by route_id.
+    out = _format_visible_routes(
+        [
+            vr(0),
+            vr(1, terrain="thawed"),                       # passable terrain shift
+            vr(2, terrain="flooded", traversable=False),   # blocked + shift
+            vr(3, traversable=False),                      # blocked, no shift
+        ],
+        episode_info,
+    )
+    assert out == "  Routes: R1=thawed(was frozen) R2=BLOCKED(flooded) R3=BLOCKED", repr(out)
+
+    # 7. Missing initial_terrain in episode_info baseline -> no shift surfaced
+    #    even when current terrain differs (we can't know what the baseline was).
+    sparse_episode_info = {
+        "routes": [{"route_id": 0, "zone_a": 0, "zone_b": 1}],  # no initial_terrain
+    }
+    assert _format_visible_routes(
+        [vr(0, terrain="thawed")], sparse_episode_info,
+    ) is None
+
+    print("PASS")
+    return True
+
+
 def main():
     passed = 0
     failed = 0
@@ -482,6 +609,7 @@ def main():
         test_synchronous_long_actions_block,
         test_continuous_long_actions_return_pending,
         test_synthetic_splits_and_tasks,
+        test_visible_routes_renders_terrain_deltas,
     ]:
         try:
             if test_fn():

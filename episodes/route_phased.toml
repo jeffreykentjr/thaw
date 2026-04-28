@@ -181,7 +181,7 @@ spawn_zone = 0
 initial_energy = 100.0
 max_energy = 100.0
 energy_regen_rate = 0.14583333333333334
-perception_range = 150.0
+perception_range = 10000.0
 inventory_slots = 4
 
 [agents.bandwidth]

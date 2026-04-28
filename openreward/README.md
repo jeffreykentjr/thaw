@@ -235,7 +235,7 @@ On `corruption_onset`, the heuristic wins trivially by surviving the 3000-tick s
 
 ## RL Training (Tinker)
 
-Thaw has been validated with [Tinker](https://tinker.thinkingmachines.ai/) for RL fine-tuning via the [openreward-cookbook](https://github.com/OpenRewardAI/openreward-cookbook/tree/main/training/tinker).
+Thaw has been validated with [Tinker](https://tinker.thinkingmachines.ai/) for RL fine-tuning via the [openreward-cookbook](https://github.com/OpenRewardAI/openreward-cookbook/tree/main/training/tinker). A local fork lives at `tools/tinker/` (see `tools/tinker/NOTICE.md` for upstream attribution and the list of in-tree modifications, which currently include a sliding-window context manager).
 
 ### Validated configuration
 

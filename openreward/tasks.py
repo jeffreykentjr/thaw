@@ -15,229 +15,157 @@ _EPISODES_DIR = os.path.join(
     "episodes",
 )
 
-# Split assignments: config name -> split name
+# Split assignments: config name -> split name.
+# Only route_phased and route_interconnected are exposed; legacy configs
+# (or_standard, validation, baseline, ...) live under episodes/old/ and are
+# intentionally unreachable from the loader.
 _SPLIT_MAP = {
-    "or_standard": "train",
-    "standard": "train",
-    "baseline": "train",
-    "validation": "train",
-    "corruption_onset": "test",
-    "flood_cascade": "test",
-    "full_gauntlet": "test",
-    "single_plague": "test",
-    "late_game_crisis": "test",
-    "trust_inference": "test",
-    "or_flood_cascade": "test",
-    "or_single_plague": "test",
-    "or_trust_inference": "test",
-    "validation_corruption": "validation",
-    "validation_drain": "validation",
-    "validation_energy": "validation",
-    "validation_extraction": "validation",
+    "route_interconnected": "train",
+    "route_phased": "validation",
 }
 
 _TASK_DESCRIPTIONS = {
-    "baseline": (
-        "No disasters, no corruption. Controlled large-map logistics "
-        "baseline with real sustainment pressure. If your agent scores "
-        "poorly here, the architecture has fundamental coordination problems."
+    "route_interconnected": (
+        "11-zone interconnected graph with multi-type zones, mid combos that "
+        "unlock at thaw 0.3, and far rich resources that unlock at thaw 0.5/0.7. "
+        "4 agents, 36k ticks. The canonical compact tool-calling benchmark "
+        "under the route-graph topology."
     ),
-    "or_standard": (
-        "Compact map designed for tool-calling agents. The canonical OR "
-        "benchmark config, tuned to require sustained thermal, power, and biofilter work."
-    ),
-    "standard": (
-        "Original large-map endurance config with scheduled disasters and "
-        "forced sustainment. Designed for ZMQ agents that command every tick."
-    ),
-    "single_plague": (
-        "Tests adaptation to resource loss under real sustainment pressure. "
-        "A cryo-crystal plague forces a post-plague power pivot."
-    ),
-    "flood_cascade": (
-        "Tests spatial reasoning under route disruption. Progressive floods "
-        "cut routes and force the supply chain to consolidate onto surviving lanes."
-    ),
-    "corruption_onset": (
-        "Tests trust inference under active sustainment pressure. Agents start "
-        "getting corrupted while still needing to keep core subsystems supplied."
-    ),
-    "late_game_crisis": (
-        "Compound late-game pressure: scarce crystals, active biosphere, "
-        "corruption risk on xenoflora gathering."
-    ),
-    "full_gauntlet": (
-        "Everything at once. The stress test. Multiple disaster types, "
-        "high corruption pressure, route disruption."
-    ),
-    "trust_inference": (
-        "Corruption detection under sustained logistics pressure. Guaranteed "
-        "corruption events while the team still has to keep the outpost running."
-    ),
-    "or_flood_cascade": (
-        "Compact map with progressive route severance. Three floods cut routes "
-        "at ticks 500, 1000, 1500. Tests spatial adaptation on a small map."
-    ),
-    "or_single_plague": (
-        "Compact map with a cryo crystal plague at tick 500. Tests supply chain "
-        "pivoting when a key resource is destroyed on a small map."
-    ),
-    "or_trust_inference": (
-        "Compact map with aggressive corruption onset. Zone 1 starts thawed "
-        "with a biosphere surge. Tests corruption detection on a small map."
-    ),
-    "validation": (
-        "Held-out compact endurance sanity check for generalization testing. "
-        "Still requires real gather/process/deposit work."
-    ),
-    "validation_corruption": (
-        "Held-out corruption scenario for generalization testing, with "
-        "corruption pressure happening during active sustainment."
-    ),
-    "validation_drain": (
-        "Held-out subsystem sustainment boundary. Still exercises drain pressure, "
-        "but is tuned to remain statically feasible."
-    ),
-    "validation_energy": (
-        "Held-out energy management scenario for generalization testing. "
-        "Agents can exhaust themselves while thermal hauling is still required."
-    ),
-    "validation_extraction": (
-        "Held-out extraction-mode coupling check. Deadline and quotas are small "
-        "enough to stay feasible while still exercising joint scheduling."
+    "route_phased": (
+        "7-zone Y-shaped graph with thaw-gated lower zones. 2 agents over "
+        "18k ticks. Power is the binding lane and one agent is usually "
+        "dedicated to power hauling. Held-out for generalization checks."
     ),
 }
 
 _CONDITION_SPECS = {
     "eval_continuous_no_sop": {
         "condition_id": "A",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "default",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
-        "description": "Continuous 2Hz evaluation on or_standard with the default prompt.",
+        "description": "Continuous 2Hz evaluation on route_interconnected with the default prompt.",
     },
     "eval_continuous_no_sop_legacy_surface": {
         "condition_id": "A_LEGACY",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "default",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
         "grounded_observation": False,
-        "include_send_message_in_observation": True,
         "legacy_early_game_hint": True,
-        "description": "Continuous 2Hz evaluation on or_standard with the legacy lean observation surface used by earlier successful A/B runs.",
+        "description": "Continuous 2Hz evaluation on route_interconnected with the legacy lean observation surface used by earlier successful A/B runs.",
     },
     "eval_continuous_no_sop_grounded_messaging": {
         "condition_id": "A_GROUNDED_MSG",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "default",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
         "grounded_observation": True,
-        "include_send_message_in_observation": True,
         "legacy_early_game_hint": True,
-        "description": "Continuous 2Hz evaluation on or_standard with grounded observations plus restored messaging cues.",
+        "description": "Continuous 2Hz evaluation on route_interconnected with grounded observations plus restored messaging cues.",
     },
     "eval_continuous_sop": {
         "condition_id": "B",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "sop",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
-        "description": "Continuous 2Hz evaluation on or_standard with the SOP rulebook prompt.",
+        "description": "Continuous 2Hz evaluation on route_interconnected with the SOP rulebook prompt.",
     },
     "eval_synchronous_no_sop": {
         "condition_id": "C",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "default",
         "synchronous": True,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
-        "description": "Manual-step synchronous evaluation on or_standard with the default prompt.",
+        "description": "Manual-step synchronous evaluation on route_interconnected with the default prompt.",
     },
     "eval_synchronous_sop": {
         "condition_id": "D",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "sop",
         "synchronous": True,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
-        "description": "Manual-step synchronous evaluation on or_standard with the SOP rulebook prompt.",
+        "description": "Manual-step synchronous evaluation on route_interconnected with the SOP rulebook prompt.",
     },
     "eval_validation_synchronous_sop": {
         "condition_id": "validation_sync_sop",
-        "config": "validation",
+        "config": "route_phased",
         "prompt_variant": "sop",
         "synchronous": True,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
-        "description": "Manual-step synchronous evaluation on validation with the SOP rulebook prompt.",
+        "description": "Manual-step synchronous evaluation on route_phased with the SOP rulebook prompt.",
     },
     "eval_continuous_no_sop_60hz": {
         "condition_id": "A60",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "default",
         "synchronous": False,
         "tick_rate": 60,
         "task_seeds": [42, 123, 456],
-        "description": "Continuous 60Hz fast-clock evaluation on or_standard with the default prompt.",
+        "description": "Continuous 60Hz fast-clock evaluation on route_interconnected with the default prompt.",
     },
     "rl_validation_no_sop": {
         "condition_id": "rl_vanilla",
-        "config": "validation",
+        "config": "route_phased",
         "prompt_variant": "default",
         "synchronous": False,
         "tick_rate": 2,
-        "description": "Validation-only PPO training without the SOP rulebook.",
+        "description": "PPO training on route_phased without the SOP rulebook.",
     },
     "rl_validation_sop": {
         "condition_id": "rl_sop",
-        "config": "validation",
+        "config": "route_phased",
         "prompt_variant": "sop",
         "synchronous": False,
         "tick_rate": 2,
-        "description": "Validation-only PPO training with the SOP rulebook in context.",
+        "description": "PPO training on route_phased with the SOP rulebook in context.",
     },
     "eval_validation_no_sop": {
         "condition_id": "validation_eval_default",
-        "config": "validation",
+        "config": "route_phased",
         "prompt_variant": "default",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456, 789, 1337],
-        "description": "Deterministic zero-shot or checkpoint evaluation on validation with the default prompt.",
+        "description": "Deterministic zero-shot or checkpoint evaluation on route_phased with the default prompt.",
     },
     "eval_validation_sop": {
         "condition_id": "validation_eval_sop",
-        "config": "validation",
+        "config": "route_phased",
         "prompt_variant": "sop",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456, 789, 1337],
-        "description": "Deterministic zero-shot or checkpoint evaluation on validation with the SOP prompt.",
+        "description": "Deterministic zero-shot or checkpoint evaluation on route_phased with the SOP prompt.",
     },
     "eval_transfer_or_standard_no_sop": {
         "condition_id": "transfer_or_standard_default",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "default",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
-        "description": "Deterministic transfer evaluation on or_standard with the default prompt.",
+        "description": "Deterministic transfer evaluation on route_interconnected with the default prompt.",
     },
     "eval_transfer_or_standard_sop": {
         "condition_id": "transfer_or_standard_sop",
-        "config": "or_standard",
+        "config": "route_interconnected",
         "prompt_variant": "sop",
         "synchronous": False,
         "tick_rate": 2,
         "task_seeds": [42, 123, 456],
-        "description": "Deterministic transfer evaluation on or_standard with the SOP prompt.",
+        "description": "Deterministic transfer evaluation on route_interconnected with the SOP prompt.",
     },
 }
 
@@ -294,7 +222,6 @@ def _synthetic_task(split_name, seed=None):
     }
     for key in (
         "grounded_observation",
-        "include_send_message_in_observation",
         "legacy_early_game_hint",
     ):
         if key in spec:

@@ -16,7 +16,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # These imports work when the installed openreward package is available.
 # During local development without the package, tests can mock these.
@@ -76,7 +76,7 @@ from . import tasks as task_module
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _RULEBOOK_PATH = _PROJECT_ROOT / "rulebook.txt"
-_SYNC_BLOCKING_ACTION_TYPES = {"move", "gather", "process", "build", "repair", "repel"}
+_SYNC_BLOCKING_ACTION_TYPES = {"move", "gather", "process", "repel"}
 _CURRENT_STREAM_TASK_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "thaw_current_stream_task_id",
     default=None,
@@ -99,11 +99,7 @@ def _normalize_action_name(name: str | None) -> str | None:
         "gather": "gather",
         "process": "process",
         "deposit": "deposit",
-        "build": "build",
-        "repair": "repair",
         "repel": "repel",
-        "sendmessage": "send_message",
-        "send_message": "send_message",
         "noop": "noop",
     }.get(normalized, normalized)
 
@@ -247,10 +243,33 @@ class ObserveParams(BaseModel):
 
 
 class MoveParams(BaseModel):
-    """Move an agent toward a target position."""
+    """Move an agent across the zone graph.
+
+    Provide exactly one of target_zone (auto-pathfind across the graph one
+    route at a time) or target_route (travel along that specific route from
+    the current position to the route's other endpoint).
+    """
     agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
-    target_x: float = Field(description="Target X coordinate")
-    target_y: float = Field(description="Target Y coordinate")
+    target_zone: int | None = Field(
+        default=None,
+        description="Destination zone ID. Auto-pathfinds across the graph.",
+    )
+    target_route: int | None = Field(
+        default=None,
+        description=(
+            "Route ID to travel along. Sends the agent to the route's other "
+            "endpoint from its current zone."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _exactly_one(self):
+        provided = [v for v in (self.target_zone, self.target_route) if v is not None]
+        if len(provided) != 1:
+            raise ValueError(
+                "Move requires exactly one of target_zone or target_route"
+            )
+        return self
 
 
 class GatherParams(BaseModel):
@@ -277,42 +296,10 @@ class DepositParams(BaseModel):
     slot: int = Field(description="Inventory slot index to deposit from")
 
 
-class BuildParams(BaseModel):
-    """Command an agent to build a structure."""
-    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
-    structure_type: str = Field(description="'FieldStation' or 'CommRelay'")
-    position_x: float = Field(description="Build position X coordinate")
-    position_y: float = Field(description="Build position Y coordinate")
-
-
-class RepairParams(BaseModel):
-    """Command an agent to repair a damaged structure."""
-    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
-    target: int = Field(description="Structure entity ID to repair")
-
-
 class RepelParams(BaseModel):
     """Command an agent to contribute to repelling a leviathan."""
     agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
     zone: int = Field(description="Zone ID where the leviathan is")
-
-
-class SendMessageParams(BaseModel):
-    """Command an agent to send a message to teammates."""
-    agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
-    message_type: str = Field(
-        description=(
-            "One of: resource_sighting, threat_alert, position_report, "
-            "role_declaration, coordination_request, coordination_ack, "
-            "inventory_report, warning"
-        )
-    )
-    target: str = Field(
-        description="'broadcast' to send to all, or 'agent:N' to send to agent N"
-    )
-    payload: dict = Field(
-        description="Message payload fields (depend on message_type)"
-    )
 
 
 class GetRulesParams(BaseModel):
@@ -320,52 +307,37 @@ class GetRulesParams(BaseModel):
     pass
 
 
-# -- Message type translation --
-
-_MESSAGE_TYPE_MAP = {
-    "resource_sighting": "ResourceSighting",
-    "threat_alert": "ThreatAlert",
-    "position_report": "PositionReport",
-    "role_declaration": "RoleDeclaration",
-    "coordination_request": "CoordinationRequest",
-    "coordination_ack": "CoordinationAck",
-    "inventory_report": "InventoryReport",
-    "warning": "Warning",
-}
+def _zone_center(episode_info: dict, zone_id: int) -> tuple[float, float]:
+    for zone in episode_info.get("zones") or []:
+        if zone.get("zone_id") == zone_id:
+            pos = zone.get("position") or {}
+            return float(pos.get("x", 0.0)), float(pos.get("y", 0.0))
+    raise ValueError(f"Unknown zone_id={zone_id}")
 
 
-def _build_message_action(agent_id, message_type, target_str, payload):
-    """Build a SendMessage Action dict from tool params."""
-    # Parse target
-    if target_str == "broadcast":
-        target = "Broadcast"
-    elif target_str.startswith("agent:"):
-        target_agent = int(target_str.split(":")[1])
-        target = {"Agent": target_agent}
-    else:
-        raise ValueError(f"Invalid target: {target_str}. Use 'broadcast' or 'agent:N'.")
-
-    # Map message_type to serde variant name
-    variant = _MESSAGE_TYPE_MAP.get(message_type)
-    if variant is None:
+def _route_other_endpoint(
+    episode_info: dict, route_id: int, current_zone: int | None,
+) -> int:
+    for route in episode_info.get("routes") or []:
+        if route.get("route_id") != route_id:
+            continue
+        za = route.get("zone_a")
+        zb = route.get("zone_b")
+        if current_zone == za:
+            return zb
+        if current_zone == zb:
+            return za
+        if current_zone is None:
+            raise ValueError(
+                f"Cannot resolve target_route=R{route_id}: agent is on a "
+                f"route, not in a zone. Issue target_zone=Z{za} or "
+                f"Z{zb} once the current move resolves."
+            )
         raise ValueError(
-            f"Invalid message_type: {message_type}. "
-            f"Must be one of: {', '.join(_MESSAGE_TYPE_MAP.keys())}"
+            f"Agent is in Z{current_zone}, which is not an endpoint of "
+            f"R{route_id} (Z{za}<->Z{zb}). Use target_zone instead."
         )
-
-    # Build the message payload in the format the sim expects
-    message = {
-        "sender": agent_id,
-        "tick": 0,  # sim fills this in
-        "payload": {variant: payload},
-    }
-
-    return {
-        "SendMessage": {
-            "message": message,
-            "target": target,
-        }
-    }
+    raise ValueError(f"Unknown route_id={route_id}")
 
 
 # -- Environment --
@@ -389,7 +361,6 @@ class ThawEnvironment(Environment):
         self._prompt_variant = "default"
         self._condition_id = None
         self._grounded_observation = True
-        self._include_send_message_in_observation = False
         self._legacy_early_game_hint = False
 
     def setup(self):
@@ -401,7 +372,6 @@ class ThawEnvironment(Environment):
         prompt_variant = self.task_spec.get("prompt_variant", "default")
         condition_id = self.task_spec.get("condition_id")
         grounded_observation = self.task_spec.get("grounded_observation", True)
-        include_send_message_in_observation = self.task_spec.get("include_send_message_in_observation", False)
         legacy_early_game_hint = self.task_spec.get("legacy_early_game_hint", False)
         seed = self.task_spec.get("seed")
         self._tick_rate = tick_rate
@@ -409,7 +379,6 @@ class ThawEnvironment(Environment):
         self._prompt_variant = prompt_variant
         self._condition_id = condition_id
         self._grounded_observation = bool(grounded_observation)
-        self._include_send_message_in_observation = bool(include_send_message_in_observation)
         self._legacy_early_game_hint = bool(legacy_early_game_hint)
 
         self.sim = SimManager(
@@ -457,7 +426,6 @@ class ThawEnvironment(Environment):
             all_obs,
             self.episode_info,
             grounded=self._grounded_observation,
-            include_send_message=self._include_send_message_in_observation,
             legacy_early_game_hint=self._legacy_early_game_hint,
         )
         header_lines = []
@@ -529,8 +497,7 @@ class ThawEnvironment(Environment):
                 self.episode_info,
                 self.last_command_tick,
                 grounded=self._grounded_observation,
-                include_send_message=self._include_send_message_in_observation,
-            )
+                )
             outcome = terminal_data.get("outcome", "unknown") if terminal_data else "unknown"
             self._terminal_obs_text = (
                 f"{obs_text}\n\n"
@@ -701,8 +668,7 @@ class ThawEnvironment(Environment):
                 self.episode_info,
                 self.last_command_tick,
                 grounded=self._grounded_observation,
-                include_send_message=self._include_send_message_in_observation,
-            )
+                )
 
             reward = compute_step_reward(self.prev_all_obs, all_obs)
 
@@ -746,7 +712,6 @@ class ThawEnvironment(Environment):
             self.episode_info,
             self.last_command_tick,
             grounded=self._grounded_observation,
-            include_send_message=self._include_send_message_in_observation,
         )
 
         # Observation-only: no reward delta, just return current state
@@ -758,9 +723,24 @@ class ThawEnvironment(Environment):
 
     @tool
     async def move_to(self, params: MoveParams) -> ToolOutput:
-        """Command an agent to move toward a target position. In continuous mode this may return a pending in-progress state; in synchronous mode it blocks until the move resolves. Movement costs energy and terrain affects movement speed."""
+        """Command an agent to move across the zone graph. Provide either target_zone (auto-pathfinds across the graph) or target_route (travels along that specific route to the other endpoint). In continuous mode this may return a pending in-progress state; in synchronous mode it blocks until the move resolves."""
+        try:
+            if params.target_zone is not None:
+                target_x, target_y = _zone_center(self.episode_info, params.target_zone)
+            else:
+                latest = self.bridge.get_latest_observation(params.agent_id) or {}
+                ss = latest.get("self_state") or {}
+                current_zone = ss.get("current_zone")
+                other = _route_other_endpoint(self.episode_info, params.target_route, current_zone)
+                target_x, target_y = _zone_center(self.episode_info, other)
+        except ValueError as exc:
+            return ToolOutput(
+                blocks=[TextBlock(text=f"Invalid move target: {exc}")],
+                reward=-0.01,
+                finished=False,
+            )
         return await self._execute_action_async(params.agent_id, {
-            "Move": {"target": {"x": params.target_x, "y": params.target_y}}
+            "Move": {"target": {"x": target_x, "y": target_y}}
         })
 
     @tool
@@ -789,44 +769,11 @@ class ThawEnvironment(Environment):
         })
 
     @tool
-    async def build(self, params: BuildParams) -> ToolOutput:
-        """Command an agent to build a structure. FieldStation (60 ticks, 1 remote processing slot) or CommRelay (30 ticks, extends communication range). In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires BuildingMaterial in inventory."""
-        return await self._execute_action_async(params.agent_id, {
-            "Build": {
-                "structure_type": params.structure_type,
-                "position": {"x": params.position_x, "y": params.position_y},
-            }
-        })
-
-    @tool
-    async def repair(self, params: RepairParams) -> ToolOutput:
-        """Command an agent to repair a damaged structure. In continuous mode this may return pending; in synchronous mode it blocks until the repair resolves. Consumes BuildingMaterial from inventory."""
-        return await self._execute_action_async(params.agent_id, {
-            "Repair": {"target": params.target}
-        })
-
-    @tool
     async def repel(self, params: RepelParams) -> ToolOutput:
         """Command an agent to contribute to repelling a leviathan in a zone. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires 3 agents contributing within a time window to succeed."""
         return await self._execute_action_async(params.agent_id, {
             "Repel": {"zone": params.zone}
         })
-
-    @tool(shared=False)
-    async def send_message(self, params: SendMessageParams) -> ToolOutput:
-        """Command an agent to send a message to teammates. Costs bandwidth. Message types: resource_sighting, threat_alert, position_report, role_declaration, coordination_request, coordination_ack, inventory_report, warning. Target: 'broadcast' or 'agent:N'."""
-        try:
-            action = _build_message_action(
-                params.agent_id, params.message_type,
-                params.target, params.payload,
-            )
-        except ValueError as e:
-            return ToolOutput(
-                blocks=[TextBlock(text=f"Invalid message parameters: {e}")],
-                reward=-0.01,
-                finished=False,
-            )
-        return await self._execute_action_async(params.agent_id, action)
 
     @tool
     def get_rules(self, params: GetRulesParams) -> ToolOutput:
