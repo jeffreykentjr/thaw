@@ -1,28 +1,57 @@
 """Reward computation for Thaw OpenReward environment.
 
-Computes team-level per-step dense rewards and terminal rewards from
-episode scores.
+The reward function rewards the gather -> process -> deposit value chain
+plus a small action-failure penalty. The terminal reward is linear in
+survival fraction (negative below 1/4 of max_ticks).
+
+Detection is done via inventory + buffer diffs against the previous
+observation, not via last_action_outcome. Diff-based detection counts each
+completion exactly once and works correctly when several ticks elapse
+between observations (continuous mode).
 """
 
 
-def _get_base_status(obs):
-    """Extract base_status from an observation dict."""
-    return obs.get("base_status", {})
+# -- Step reward magnitudes ---------------------------------------------------
+
+GATHER_REWARD = 0.05
+"""Reward for an inventory slot transitioning empty -> raw item."""
+
+PROCESS_REWARD = 0.10
+"""Reward for an inventory slot transitioning raw -> processed item."""
+
+DEPOSIT_REWARD = 0.30
+"""Maximum reward per successful deposit, scaled by the fraction of the
+deposit that actually landed in the buffer (zero if the buffer was full)."""
+
+ACTION_FAILURE_PENALTY = -0.01
+"""Per-agent penalty when last_action_outcome.result is neither success
+nor pending."""
 
 
-def _buffer_frac(subsystem):
-    """Return buffer fraction for a subsystem status dict."""
-    buf = subsystem.get("buffer", 0.0)
-    bmax = subsystem.get("buffer_max", 100.0)
-    if bmax <= 0:
-        return 0.0
-    return buf / bmax
+# -- Terminal reward shape ----------------------------------------------------
+
+TERMINAL_SURVIVAL_THRESHOLD = 0.25
+"""survival_frac at which the terminal reward crosses zero."""
+
+TERMINAL_SCALE = 10.0
+"""Linear scale applied to (survival_frac - threshold)."""
 
 
-def _agent_is_exhausted(obs):
-    """Check if the agent in this observation is exhausted."""
-    ss = obs.get("self_state") or {}
-    return ss.get("is_exhausted", False)
+# -- Item / subsystem mapping (matches thaw-protocol/src/types.rs:49-60) ------
+
+_RAW_ITEM_TYPES = frozenset(
+    {"GeothermalOre", "CryoCrystal", "XenofloraSample"}
+)
+
+_BUFFER_FIELD_FOR_ITEM = {
+    "HeatCell": "thermal",       # GeothermalOre processes into HeatCell
+    "FuelRod": "power",          # CryoCrystal processes into FuelRod
+    "FilterCompound": "biofilter",  # XenofloraSample processes into FilterCompound
+}
+
+
+def _is_raw(item_type):
+    return item_type in _RAW_ITEM_TYPES
 
 
 def _last_action_result(obs):
@@ -32,6 +61,25 @@ def _last_action_result(obs):
         return None, None
     executed = lao.get("action_executed", {})
     return executed.get("action_type"), lao.get("result")
+
+
+def _slot_item_type(slot):
+    if not slot:
+        return None
+    return slot.get("item_type")
+
+
+def _slot_quantity(slot):
+    if not slot:
+        return 0
+    return slot.get("quantity", 0)
+
+
+def _subsystem_buffer(obs, field):
+    """Return the buffer value for a subsystem field name (thermal / power / biofilter)."""
+    bs = obs.get("base_status") or {}
+    sub = bs.get(field) or {}
+    return sub.get("buffer", 0.0)
 
 
 def compute_step_reward(prev_all_obs, curr_all_obs):
@@ -44,127 +92,128 @@ def compute_step_reward(prev_all_obs, curr_all_obs):
 
     Returns:
         Float reward (not clamped).
+
+    Detection runs in two passes. The first pass walks each agent's inventory
+    diff to credit gather and process completions and to collect deposit
+    intents. The second pass attributes deposit credit per subsystem:
+    each agent contributing an outpost deposit earns DEPOSIT_REWARD * (D/I)
+    where D = curr_buf - prev_buf (clamped at zero) and I = sum of intended
+    quantities into that subsystem across all contributing agents in this
+    observation window.
+
+    The sim allows only one action to complete per tick, so two agents
+    can never deposit on the *same* tick. But an OR observation window
+    typically spans many ticks (especially in continuous mode), so two
+    deposits completing on consecutive ticks land in the same window. The
+    cross-agent attribution above shares the buffer-delta evidence across
+    those serial deposits so two agents depositing 10 each on consecutive
+    ticks into a near-full buffer (95 -> 100, 5 actually landed) don't
+    each claim full overflow-corrected reward.
+
+    Limitations:
+    - Extraction-mode depot deposits (extraction_depot.heat_cells.stored
+      etc.) are not rewarded -- only outpost-buffer deposits feed the
+      thermal/power/biofilter subsystems used here. Endurance is the
+      target mode; if extraction is reintroduced, add a depot-delta
+      branch on the appropriate item types.
+    - Subsystem drain happens between observations. A long-window
+      observation where drain offsets a deposit (e.g. 10 ticks at 1/tick
+      drain after a 10-unit deposit) sees D == 0 and credits nothing.
+      Acceptable trade-off since false-zero is safer than false-positive.
+    - If the same inventory slot is reused mid-window (gather -> process
+      -> gather a different raw between two observations) the intermediate
+      transitions are dropped. Rare in practice with 4-slot inventory and
+      hundreds of ticks per cycle.
     """
     if prev_all_obs is None or not prev_all_obs or not curr_all_obs:
         return 0.0
 
     reward = 0.0
 
-    # Pick any agent's obs for base status (same for all agents).
-    prev_any = next(iter(prev_all_obs.values()))
-    curr_any = next(iter(curr_all_obs.values()))
-    prev_bs = _get_base_status(prev_any)
-    curr_bs = _get_base_status(curr_any)
+    # Per-subsystem aggregator for the deposit second pass.
+    deposit_intent_by_field: dict[str, list[int]] = {}
 
-    # 1. Base integrity delta
-    prev_integrity = prev_bs.get("integrity", 100.0)
-    curr_integrity = curr_bs.get("integrity", 100.0)
-    reward += 0.1 * (curr_integrity - prev_integrity) / 100.0
-
-    # 2. Deposit reward (criticality-weighted, proportional to delta)
-    # Reward scales with both how much buffer increased AND how critical
-    # the buffer was. Prevents micro-deposit farming.
-    for sub_name in ("thermal", "power", "biofilter"):
-        prev_sub = prev_bs.get(sub_name, {})
-        curr_sub = curr_bs.get(sub_name, {})
-        prev_buf = prev_sub.get("buffer", 0.0)
-        curr_buf = curr_sub.get("buffer", 0.0)
-        bmax = curr_sub.get("buffer_max", 0.0)
-        if curr_buf > prev_buf and bmax > 0:
-            delta_frac = (curr_buf - prev_buf) / bmax
-            prev_frac = prev_buf / bmax
-            reward += 0.2 * delta_frac * (1.0 - prev_frac)
-
-    # Extraction depot: reward for stored goods increasing
-    prev_depot = prev_bs.get("extraction_depot")
-    curr_depot = curr_bs.get("extraction_depot")
-    if prev_depot and curr_depot:
-        for resource_key in ("heat_cells", "fuel_rods", "filter_compound"):
-            prev_stored = prev_depot.get(resource_key, {}).get("stored", 0)
-            curr_stored = curr_depot.get(resource_key, {}).get("stored", 0)
-            if curr_stored > prev_stored:
-                required = curr_depot.get(resource_key, {}).get("required", 1)
-                if required > 0:
-                    prev_frac = prev_stored / required
-                    reward += 0.2 * (1.0 - prev_frac)
-
-    # Per-agent components
-    for aid in curr_all_obs:
-        curr_obs = curr_all_obs[aid]
+    for aid, curr_obs in curr_all_obs.items():
         prev_obs = prev_all_obs.get(aid)
+        if prev_obs is None:
+            continue
 
-        # 3. Team exhaustion penalty
-        if prev_obs is not None:
-            was_exhausted = _agent_is_exhausted(prev_obs)
-            is_exhausted = _agent_is_exhausted(curr_obs)
-            if is_exhausted and not was_exhausted:
-                reward -= 0.02
+        prev_inv = (prev_obs.get("self_state") or {}).get("inventory") or []
+        curr_inv = (curr_obs.get("self_state") or {}).get("inventory") or []
 
-        # 4. Action failure penalty
-        action_type, result = _last_action_result(curr_obs)
+        for p, c in zip(prev_inv, curr_inv):
+            p_type = _slot_item_type(p)
+            c_type = _slot_item_type(c)
+
+            if p_type is None and c_type is not None and _is_raw(c_type):
+                # Gather: empty -> raw
+                reward += GATHER_REWARD
+
+            elif (
+                p_type is not None
+                and c_type is not None
+                and _is_raw(p_type)
+                and not _is_raw(c_type)
+            ):
+                # Process: raw -> processed
+                reward += PROCESS_REWARD
+
+            elif p_type is not None and c_type is None:
+                # Deposit: non-empty -> empty. Defer crediting until the
+                # second pass below where we can share the buffer-delta
+                # evidence across simultaneous depositors. Items that don't
+                # map to a subsystem (e.g. BuildingMaterial dropped at a
+                # depot) are skipped silently.
+                buf_field = _BUFFER_FIELD_FOR_ITEM.get(p_type)
+                intended = _slot_quantity(p)
+                if buf_field and intended > 0:
+                    deposit_intent_by_field.setdefault(buf_field, []).append(intended)
+
+        # Action failure penalty -- failures don't show in inventory/buffer
+        # diffs, so we still need to inspect last_action_outcome.
+        _, result = _last_action_result(curr_obs)
         if result is not None and result not in ("success", "pending"):
-            reward -= 0.01
+            reward += ACTION_FAILURE_PENALTY
 
-        # 5. Throughput proxy
-        if result == "success" and action_type in ("gather", "process"):
-            reward += 0.01
+    # Second pass: per-subsystem deposit attribution.
+    if deposit_intent_by_field:
+        prev_obs_any = next(iter(prev_all_obs.values()))
+        curr_obs_any = next(iter(curr_all_obs.values()))
+        for buf_field, intended_list in deposit_intent_by_field.items():
+            total_intended = sum(intended_list)
+            if total_intended <= 0:
+                continue
+            prev_buf = _subsystem_buffer(prev_obs_any, buf_field)
+            curr_buf = _subsystem_buffer(curr_obs_any, buf_field)
+            team_landed = max(0.0, curr_buf - prev_buf)
+            fraction = min(1.0, team_landed / total_intended)
+            # Each contributing agent earns DEPOSIT_REWARD * fraction.
+            # Sum scales linearly with the number of contributing deposits.
+            reward += DEPOSIT_REWARD * fraction * len(intended_list)
 
     return reward
 
 
-def compute_terminal_reward(
-    episode_score,
-    *,
-    max_ticks=None,
-    completion_bonus=0.5,
-):
-    """Terminal reward graded by outcome and survival fraction.
+def compute_terminal_reward(episode_score, *, max_ticks=None, **_):
+    """Linear in survival fraction, negative below TERMINAL_SURVIVAL_THRESHOLD.
 
-    win     -> survival_frac (1.0 by construction) + completion_bonus, then * efficiency
-    loss    -> survival_frac * efficiency  (graded; dying late > dying early)
-    partial -> (0.3 + 0.4 * extraction_completion) * efficiency  (extraction mode)
-    timeout -> survival_frac * efficiency  (extraction/scenario only after the
-               sim labels endurance max_ticks as "win")
+    survival_frac == 0.00 -> -2.5
+    survival_frac == 0.25 ->  0.0
+    survival_frac == 0.50 -> +2.5
+    survival_frac == 1.00 -> +7.5  (full endurance survival)
 
-    Args:
-        episode_score: Dict with EpisodeScore fields (outcome, survival_ticks,
-                       extraction_completion, communication_efficiency,
-                       energy_efficiency).
-        max_ticks: Episode max_ticks from EpisodeInfo, used to compute
-                   survival_frac. None disables survival shaping (returns 0
-                   for win/loss/timeout outcomes).
-        completion_bonus: Added to the win base when survival_frac reaches 1.0.
+    When max_ticks is missing or non-positive we return 0.0 -- there is no
+    survival_frac to anchor against, so neither the negative nor the positive
+    branch is meaningful. Callers that want a hard "no information" floor can
+    apply tinker's min_reward env knob.
 
-    Returns:
-        Float reward. Not clamped; callers can apply tinker's
-        min_reward/max_reward env knobs if a hard ceiling is needed.
+    The **_ kwargs swallow lets older callers passing completion_bonus= keep
+    working without raising. This is a transitional shim; once no in-tree
+    caller passes the old kwarg, drop the swallow so unknown kwargs surface
+    as TypeError instead of silently being ignored.
     """
-    outcome = episode_score.get("outcome", "loss")
+    if not max_ticks or max_ticks <= 0:
+        return 0.0
     survival_ticks = episode_score.get("survival_ticks", 0)
-    survival_frac = (
-        min(1.0, survival_ticks / max_ticks)
-        if max_ticks and max_ticks > 0
-        else 0.0
-    )
-
-    if outcome == "win":
-        base = survival_frac + completion_bonus
-    elif outcome == "loss":
-        base = survival_frac
-    elif outcome == "partial":
-        ext = episode_score.get("extraction_completion") or 0.0
-        base = 0.3 + 0.4 * ext
-    elif outcome == "timeout":
-        base = survival_frac
-    else:
-        base = 0.0
-
-    comm_eff_raw = episode_score.get("communication_efficiency")
-    comm_eff = min(1.0, comm_eff_raw / 0.5) if comm_eff_raw is not None else 0.5
-
-    energy_eff_raw = episode_score.get("energy_efficiency")
-    energy_eff = min(1.0, energy_eff_raw / 0.1) if energy_eff_raw is not None else 0.5
-
-    multiplier = 0.5 + 0.25 * comm_eff + 0.25 * energy_eff
-
-    return base * multiplier
+    survival_frac = min(1.0, survival_ticks / max_ticks)
+    return (survival_frac - TERMINAL_SURVIVAL_THRESHOLD) * TERMINAL_SCALE
