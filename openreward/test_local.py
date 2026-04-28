@@ -521,55 +521,75 @@ def test_synthetic_splits_and_tasks():
 
 
 def test_terminal_reward():
-    """Test terminal reward computation with synthetic data."""
+    """Test terminal reward computation with synthetic data.
+
+    The new formula (after the timeout_is_win_reward removal):
+      base = match outcome:
+        win     -> survival_frac + completion_bonus
+        loss    -> survival_frac
+        partial -> 0.3 + 0.4 * extraction_completion
+        timeout -> survival_frac
+      multiplier = 0.5 + 0.25 * comm_eff_norm + 0.25 * energy_eff_norm
+      reward = base * multiplier
+    """
     print("test_terminal_reward ... ", end="", flush=True)
 
-    # Win scenario
-    score = {
-        "outcome": "win",
-        "communication_efficiency": 0.3,
-        "energy_efficiency": 0.05,
-    }
-    r = compute_terminal_reward(score)
-    assert 0.5 < r <= 1.0, f"win reward out of range: {r}"
-    print(f"win={r:.3f}", end=" ", flush=True)
+    # Average efficiency: comm=0.3 -> 0.6 normalized, energy=0.05 -> 0.5 normalized.
+    # multiplier = 0.5 + 0.15 + 0.125 = 0.775
+    avg_eff = {"communication_efficiency": 0.3, "energy_efficiency": 0.05}
+    avg_mult = 0.775
 
-    # Loss scenario
-    score = {"outcome": "loss"}
-    r = compute_terminal_reward(score)
-    assert r == 0.0, f"loss reward not 0: {r}"
-    print(f"loss={r:.3f}", end=" ", flush=True)
+    # Win at full survival (the new endurance success path): base = 1.0 + 0.5 = 1.5
+    score = {"outcome": "win", "survival_ticks": 1000, **avg_eff}
+    r = compute_terminal_reward(score, max_ticks=1000, completion_bonus=0.5)
+    assert abs(r - 1.5 * avg_mult) < 1e-6, f"win@full reward: {r}"
+    print(f"win@full={r:.3f}", end=" ", flush=True)
 
-    # Partial with extraction
-    score = {
-        "outcome": "partial",
-        "extraction_completion": 0.7,
-        "communication_efficiency": 0.25,
-        "energy_efficiency": 0.05,
-    }
-    r = compute_terminal_reward(score)
-    assert 0.2 < r < 0.8, f"partial reward out of range: {r}"
+    # Win with no max_ticks: survival_frac=0, base = 0.0 + 0.5 = 0.5
+    r = compute_terminal_reward({"outcome": "win", **avg_eff})
+    assert abs(r - 0.5 * avg_mult) < 1e-6, f"win@nomax reward: {r}"
+    print(f"win@nomax={r:.3f}", end=" ", flush=True)
+
+    # Loss at zero survival: base=0.0
+    r = compute_terminal_reward({"outcome": "loss", "survival_ticks": 0}, max_ticks=1000)
+    assert r == 0.0, f"loss@0 reward: {r}"
+    print(f"loss@0={r:.3f}", end=" ", flush=True)
+
+    # Loss at 50% survival: base=0.5, with default 0.5/0.5 efficiencies mult=0.75
+    r = compute_terminal_reward({"outcome": "loss", "survival_ticks": 500}, max_ticks=1000)
+    assert abs(r - 0.5 * 0.75) < 1e-6, f"loss@50%: {r}"
+    print(f"loss@50%={r:.3f}", end=" ", flush=True)
+
+    # Partial extraction 70%: base = 0.3 + 0.4*0.7 = 0.58; default eff -> mult=0.75
+    r = compute_terminal_reward({"outcome": "partial", "extraction_completion": 0.7})
+    assert abs(r - 0.58 * 0.75) < 1e-6, f"partial reward: {r}"
     print(f"partial={r:.3f}", end=" ", flush=True)
 
-    # Timeout default behavior: clamped to outcome_base["timeout"] = 0.2,
-    # then multiplied by efficiency, so somewhere in [0.1, 0.2].
-    timeout_score = {"outcome": "timeout", "communication_efficiency": 0.3, "energy_efficiency": 0.05}
-    r = compute_terminal_reward(timeout_score)
-    assert 0.05 < r <= 0.2, f"timeout default reward out of range: {r}"
-    print(f"timeout={r:.3f}", end=" ", flush=True)
+    # Timeout at 50% survival (extraction/scenario only after the sim change):
+    # base = 0.5, default eff -> mult=0.75
+    r = compute_terminal_reward({"outcome": "timeout", "survival_ticks": 500}, max_ticks=1000)
+    assert abs(r - 0.5 * 0.75) < 1e-6, f"timeout@50%: {r}"
+    print(f"timeout@50%={r:.3f}", end=" ", flush=True)
 
-    # Timeout with override: returns the override value verbatim, no
-    # efficiency multiplier, no [0,1] clamp. Lets us treat timeout as a win
-    # for endurance training (max_ticks survival = success).
-    r = compute_terminal_reward(timeout_score, timeout_is_win_reward=10.0)
-    assert r == 10.0, f"timeout override should be exactly 10.0: {r}"
-    print(f"timeout_override={r:.1f}", end=" ", flush=True)
+    # Win at full survival with max efficiency: comm=1.0/0.5=2.0->clamp 1.0,
+    # energy=0.5/0.1=5.0->clamp 1.0; mult=1.0; reward=1.5
+    r = compute_terminal_reward(
+        {"outcome": "win", "survival_ticks": 100,
+         "communication_efficiency": 1.0, "energy_efficiency": 0.5},
+        max_ticks=100,
+        completion_bonus=0.5,
+    )
+    assert abs(r - 1.5) < 1e-6, f"win@maxeff: {r}"
+    print(f"win@maxeff={r:.3f}", end=" ", flush=True)
 
-    # Override does NOT affect non-timeout outcomes.
-    r_win = compute_terminal_reward({"outcome": "win"}, timeout_is_win_reward=10.0)
-    assert 0.0 < r_win <= 1.0, f"override leaked into win path: {r_win}"
-    r_loss = compute_terminal_reward({"outcome": "loss"}, timeout_is_win_reward=10.0)
-    assert r_loss == 0.0, f"override leaked into loss path: {r_loss}"
+    # Completion bonus override: bumping it should scale wins
+    r = compute_terminal_reward(
+        {"outcome": "win", "survival_ticks": 100, **avg_eff},
+        max_ticks=100,
+        completion_bonus=1.0,
+    )
+    assert abs(r - 2.0 * avg_mult) < 1e-6, f"win@bonus=1.0: {r}"
+    print(f"win@bonus={r:.3f}", end=" ", flush=True)
 
     print("PASS")
     return True

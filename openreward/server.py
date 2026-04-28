@@ -385,7 +385,7 @@ class ThawEnvironment(Environment):
         self._condition_id = None
         self._grounded_observation = True
         self._legacy_early_game_hint = False
-        self._timeout_is_win_reward = None
+        self._completion_bonus = 0.5
         # Per-agent last-commanded target zone, used by observation rendering
         # to surface "originally commanded toward Z<X>" when an on-route
         # agent's heading no longer matches the original destination.
@@ -407,7 +407,7 @@ class ThawEnvironment(Environment):
         condition_id = self.task_spec.get("condition_id")
         grounded_observation = self.task_spec.get("grounded_observation", True)
         legacy_early_game_hint = self.task_spec.get("legacy_early_game_hint", False)
-        timeout_is_win_reward = self.task_spec.get("timeout_is_win_reward")
+        completion_bonus = self.task_spec.get("completion_bonus", 0.5)
         recent_commands_limit = self.task_spec.get("recent_commands_limit", 20)
         seed = self.task_spec.get("seed")
         try:
@@ -420,9 +420,7 @@ class ThawEnvironment(Environment):
         self._condition_id = condition_id
         self._grounded_observation = bool(grounded_observation)
         self._legacy_early_game_hint = bool(legacy_early_game_hint)
-        self._timeout_is_win_reward = (
-            float(timeout_is_win_reward) if timeout_is_win_reward is not None else None
-        )
+        self._completion_bonus = float(completion_bonus)
 
         self.sim = SimManager(
             config_name,
@@ -531,7 +529,8 @@ class ThawEnvironment(Environment):
         if terminal_data:
             self._terminal_reward = compute_terminal_reward(
                 terminal_data,
-                timeout_is_win_reward=self._timeout_is_win_reward,
+                max_ticks=(self.episode_info or {}).get("max_ticks"),
+                completion_bonus=self._completion_bonus,
             )
         else:
             self._terminal_reward = 0.0

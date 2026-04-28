@@ -112,60 +112,59 @@ def compute_step_reward(prev_all_obs, curr_all_obs):
     return reward
 
 
-def compute_terminal_reward(episode_score, *, timeout_is_win_reward=None):
-    """Compute terminal reward from the EpisodeScore dict.
+def compute_terminal_reward(
+    episode_score,
+    *,
+    max_ticks=None,
+    completion_bonus=0.5,
+):
+    """Terminal reward graded by outcome and survival fraction.
+
+    win     -> survival_frac (1.0 by construction) + completion_bonus, then * efficiency
+    loss    -> survival_frac * efficiency  (graded; dying late > dying early)
+    partial -> (0.3 + 0.4 * extraction_completion) * efficiency  (extraction mode)
+    timeout -> survival_frac * efficiency  (extraction/scenario only after the
+               sim labels endurance max_ticks as "win")
 
     Args:
-        episode_score: Dict with fields from EpisodeScore (outcome,
+        episode_score: Dict with EpisodeScore fields (outcome, survival_ticks,
                        extraction_completion, communication_efficiency,
-                       energy_efficiency, etc.)
-        timeout_is_win_reward: When not None, an episode whose outcome is
-                       "timeout" returns this value directly (no efficiency
-                       multiplier, no [0, 1] clamp). Use to incentivize
-                       endurance-mode survival to max_ticks: in those configs
-                       reaching max_ticks without integrity collapse is
-                       semantically a win, but the sim labels it "timeout"
-                       because there is no explicit win trigger. Set this
-                       large (e.g. 10.0) for training so PPO sees a clear
-                       terminal signal for full-duration survival; leave None
-                       for paper-faithful evaluation.
+                       energy_efficiency).
+        max_ticks: Episode max_ticks from EpisodeInfo, used to compute
+                   survival_frac. None disables survival shaping (returns 0
+                   for win/loss/timeout outcomes).
+        completion_bonus: Added to the win base when survival_frac reaches 1.0.
 
     Returns:
-        Float reward. Normally clamped to [0.0, 1.0]; when
-        timeout_is_win_reward fires, the unclamped override value is
-        returned instead.
+        Float reward. Not clamped; callers can apply tinker's
+        min_reward/max_reward env knobs if a hard ceiling is needed.
     """
     outcome = episode_score.get("outcome", "loss")
+    survival_ticks = episode_score.get("survival_ticks", 0)
+    survival_frac = (
+        min(1.0, survival_ticks / max_ticks)
+        if max_ticks and max_ticks > 0
+        else 0.0
+    )
 
-    if outcome == "timeout" and timeout_is_win_reward is not None:
-        return float(timeout_is_win_reward)
-
-    outcome_base = {
-        "win": 1.0,
-        "loss": 0.0,
-        "timeout": 0.2,
-        "partial": 0.3,
-    }
-    base = outcome_base.get(outcome, 0.0)
-
-    if outcome == "partial":
-        extraction_completion = episode_score.get("extraction_completion")
-        if extraction_completion is not None:
-            base = 0.3 + 0.4 * extraction_completion
-
-    # Efficiency multiplier (0.5-1.0 range)
-    comm_eff_raw = episode_score.get("communication_efficiency")
-    if comm_eff_raw is not None:
-        comm_eff = min(1.0, comm_eff_raw / 0.5)
+    if outcome == "win":
+        base = survival_frac + completion_bonus
+    elif outcome == "loss":
+        base = survival_frac
+    elif outcome == "partial":
+        ext = episode_score.get("extraction_completion") or 0.0
+        base = 0.3 + 0.4 * ext
+    elif outcome == "timeout":
+        base = survival_frac
     else:
-        comm_eff = 0.5
+        base = 0.0
+
+    comm_eff_raw = episode_score.get("communication_efficiency")
+    comm_eff = min(1.0, comm_eff_raw / 0.5) if comm_eff_raw is not None else 0.5
 
     energy_eff_raw = episode_score.get("energy_efficiency")
-    if energy_eff_raw is not None:
-        energy_eff = min(1.0, energy_eff_raw / 0.1)
-    else:
-        energy_eff = 0.5
+    energy_eff = min(1.0, energy_eff_raw / 0.1) if energy_eff_raw is not None else 0.5
 
     multiplier = 0.5 + 0.25 * comm_eff + 0.25 * energy_eff
 
-    return max(0.0, min(1.0, base * multiplier))
+    return base * multiplier

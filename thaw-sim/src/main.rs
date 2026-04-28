@@ -108,9 +108,16 @@ fn check_max_ticks(
         running.0 = false;
         // Only insert outcome if not already set
         if existing_outcome.is_none() {
-            println!("thaw: episode ended -- max_ticks reached (timeout)");
+            // Endurance: reaching max_ticks without an integrity collapse is a win.
+            // Extraction/Scenario have their own win paths in check_episode_end;
+            // hitting max_ticks there means the deadline passed without success.
+            let outcome = match config.0.game_mode {
+                thaw_sim::config::GameMode::Endurance => "win",
+                _ => "timeout",
+            };
+            println!("thaw: episode ended -- max_ticks reached ({})", outcome);
             let score = thaw_sim::scoring::build_episode_score(
-                "timeout",
+                outcome,
                 clock.tick,
                 config.0.tick_rate,
                 &config.0.game_mode,
