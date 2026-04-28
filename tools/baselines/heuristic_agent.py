@@ -8,6 +8,7 @@ gather-process-deposit pipeline with energy management.
 
 import argparse
 import json
+from dataclasses import dataclass
 from pathlib import Path
 import sys
 import os
@@ -19,19 +20,36 @@ sys.path.insert(0, _PROJECT_ROOT)
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
-    MoveParams,
     GatherParams,
     ProcessParams,
     DepositParams,
     RepelParams,
-    _build_message_action,
 )
+
+
+# Graph-topology MoveParams. After the route refactor (#130, #146) the
+# sim's wire-level Action::Move still takes Position2D, but planning is
+# zone-graph-shaped: agents pick a destination zone, the sim resolves the
+# next-hop route via Dijkstra. We mirror openreward.server.MoveParams
+# (target_zone) but skip the Pydantic XOR validator since the heuristic
+# never calls the OR action interface -- it dispatches via the raw ZMQ
+# bridge. Wire conversion (zone_id -> Position2D) happens in
+# build_action_payload via the run-scoped zones_by_id map.
+@dataclass
+class MoveParams:
+    agent_id: int
+    target_zone: int
+
+    def model_dump(self) -> dict:
+        return {"agent_id": self.agent_id, "target_zone": self.target_zone}
+
+
 from openreward.reward import compute_step_reward
 
 from heuristic_common import (
     SUBSYSTEM_TO_RAW, RAW_TYPES, GOOD_TYPES, THREAT_AVOIDANCE_RADIUS,
     dist, buf_ratio, most_critical, inv_items, has_empty_slot,
-    maybe_send_message, planned_message, process_messages,
+    nearest_zone_id,
 )
 
 # Sim-side action types that take more than one tick to complete. Mirrors
@@ -80,8 +98,12 @@ def _action_request_name(payload):
     return None
 
 
-def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
-    """Priority-based decision tree.
+def pick_action(obs, agent_id, outpost_zone_id, zones_by_id):
+    """Priority-based decision tree (graph-topology aware).
+
+    Movement returns a MoveParams with a target_zone; the wire payload
+    layer translates that to the sim's Position2D Move target via the
+    run-scoped zones_by_id map.
 
     Priority order:
     0. If exhausted or low energy -> return to outpost
@@ -90,14 +112,9 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     3. Process raw resources (if near station and have raws)
     4. If inventory has processed goods -> move to outpost to deposit
     5. Gather resources (if nearby)
-    6. Move toward visible resources (avoid threat areas from messages)
-    6b. Move toward resource tips from teammate messages
-    7. Move toward a resource zone (avoid threat areas from messages)
+    6. Move toward visible resources
+    7. Move toward a resource zone
     """
-    if msg_signals is None:
-        msg_signals = {"threat_positions": [], "resource_tips": []}
-    threat_positions = msg_signals["threat_positions"]
-
     aa = obs.get("available_actions", {})
     bs = obs.get("base_status", {})
     ss = obs.get("self_state") or {}
@@ -111,23 +128,20 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     has_raws = bool(inv_types & RAW_TYPES)
     has_goods = bool(inv_types & GOOD_TYPES)
 
+    outpost_pos = zones_by_id[outpost_zone_id]
+    ox, oy = outpost_pos["x"], outpost_pos["y"]
+
     # 0. Energy management -- checked BEFORE the pending-action gate.
     # This lets the agent interrupt an outbound move to return for regen.
     energy = ss.get("energy", 100)
     max_energy = ss.get("max_energy", 100)
     is_exhausted = ss.get("is_exhausted", False)
     energy_frac = energy / max_energy if max_energy > 0 else 0
-    dist_to_outpost = dist(ax, ay, outpost_pos[0], outpost_pos[1])
+    dist_to_outpost = dist(ax, ay, ox, oy)
 
-    # Energy regen is per-second (regen_rate * dt), not per-tick.
-    # At 60Hz: 0.5 * (1/60) = 0.0083/tick. Move cost: ~0.033/tick.
-    # Agents drain while moving, even in zone 0. They must IDLE to regen.
-    # With 300 max energy, one round trip to zone 1 (~80 units) costs ~80 energy.
     if is_exhausted or energy_frac < LOW_ENERGY_FRACTION:
         if dist_to_outpost > 10:
-            return "move_to", MoveParams(
-                agent_id=agent_id, target_x=outpost_pos[0], target_y=outpost_pos[1],
-            )
+            return "move_to", MoveParams(agent_id=agent_id, target_zone=outpost_zone_id)
 
     # Idle at outpost to regen. Observe (free call, no energy cost) until full.
     if dist_to_outpost < 15 and energy_frac < FULL_ENERGY_FRACTION:
@@ -141,10 +155,7 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
             return "observe", None
         # Move pending: fall through so we can interrupt with productive actions
 
-    # Grace period after a move or process completes: the sim updates
-    # available_actions based on position at the START of the tick. After a
-    # move completes, the next observation may not yet have gather targets.
-    # Send a Noop (consumes one tick) to let the sim refresh available_actions.
+    # Grace period after a move or process completes.
     if lao and lao.get("result") == "success":
         completed_type = lao.get("action_executed", {}).get("action_type", "")
         if completed_type in ("move", "process") and not aa.get("can_gather") and not aa.get("can_deposit"):
@@ -169,7 +180,6 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
     # 3. Process raw resources at a station
     for pt in aa.get("can_process", []):
         proc_slots = pt.get("processable_inventory_slots", [])
-        # Prefer critical raw
         for slot_idx in proc_slots:
             for si, it, _ in inv:
                 if si == slot_idx and it == critical_raw:
@@ -177,7 +187,6 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
                         agent_id=agent_id, input_slot=slot_idx,
                         station=pt["station_id"],
                     )
-        # Any raw
         if proc_slots:
             return "process", ProcessParams(
                 agent_id=agent_id, input_slot=proc_slots[0],
@@ -186,28 +195,22 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
 
     # 4. If carrying processed goods, keep returning until deposit is actually available.
     if has_goods and aa.get("can_move"):
-        ox, oy = outpost_pos
         if not aa.get("can_deposit") and dist(ax, ay, ox, oy) > 2:
-            return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
+            return "move_to", MoveParams(agent_id=agent_id, target_zone=outpost_zone_id)
 
     # 4b. Batched return: only head home when inventory is full OR the
-    # local node has nothing left to gather. Otherwise stay at the node
-    # and let step 5 grab another gather. This matches the DP's trip
-    # model (travel out, gather N times, travel back, process N, deposit
-    # N) and amortizes movement energy across N gathers.
+    # local node has nothing left to gather.
     if has_raws and aa.get("can_move"):
         inventory_full = not has_empty_slot(obs)
         can_gather_here = bool(aa.get("can_gather", []))
         should_return = inventory_full or not can_gather_here
         if should_return:
-            ox, oy = outpost_pos
             if not aa.get("can_process") and dist(ax, ay, ox, oy) > 2:
-                return "move_to", MoveParams(agent_id=agent_id, target_x=ox, target_y=oy)
+                return "move_to", MoveParams(agent_id=agent_id, target_zone=outpost_zone_id)
 
     # 5. Gather if possible
     can_gather = aa.get("can_gather", [])
     if can_gather and has_empty_slot(obs):
-        # Prefer critical raw
         preferred = [g for g in can_gather if g["resource_type"] == critical_raw]
         if preferred:
             preferred.sort(key=lambda g: dist(ax, ay, g["position"]["x"], g["position"]["y"]))
@@ -217,10 +220,7 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
             t = can_gather[0]
         return "gather", GatherParams(agent_id=agent_id, resource_node=t["node_id"])
 
-    # 6. Move toward visible accessible resources (avoid threat areas).
-    # `accessible` in the sim tracks thaw-gating only, not depletion, so we
-    # additionally require positive estimated_quantity and a non-zero distance
-    # to avoid locking on empty nodes at the agent's own position.
+    # 6. Move toward visible accessible resources.
     if aa.get("can_move") and has_empty_slot(obs):
         visible = obs.get("visible_resources", [])
         accessible = [
@@ -229,59 +229,26 @@ def pick_action(obs, agent_id, outpost_pos, zone_positions, msg_signals=None):
             and r.get("estimated_quantity", 0.0) > 0.0
             and dist(ax, ay, r["position"]["x"], r["position"]["y"]) > 1.0
         ]
-        # Filter out resources near reported threats
-        if threat_positions:
-            safe = [r for r in accessible
-                    if not any(dist(r["position"]["x"], r["position"]["y"], tx, ty)
-                               < THREAT_AVOIDANCE_RADIUS for tx, ty in threat_positions)]
-            accessible = safe if safe else accessible
         if accessible:
-            # Prefer critical raw type
             preferred = [r for r in accessible if r.get("resource_type") == critical_raw]
             targets = preferred if preferred else accessible
             targets.sort(key=lambda r: dist(ax, ay, r["position"]["x"], r["position"]["y"]))
             rp = targets[0]["position"]
-            return "move_to", MoveParams(agent_id=agent_id, target_x=rp["x"], target_y=rp["y"])
-
-    # 6b. Check resource tips from teammates (prefer critical raw, sort by distance)
-    if aa.get("can_move") and has_empty_slot(obs) and msg_signals.get("resource_tips"):
-        tips = msg_signals["resource_tips"]
-        # Filter out tips near threats
-        if threat_positions:
-            tips = [(tx, ty, rt) for tx, ty, rt in tips
-                    if not any(dist(tx, ty, thx, thy) < THREAT_AVOIDANCE_RADIUS
-                               for thx, thy in threat_positions)]
-        if tips:
-            # Prefer critical raw type, then sort by distance
-            preferred = [(tx, ty, rt) for tx, ty, rt in tips if rt == critical_raw]
-            candidates = preferred if preferred else tips
-            candidates.sort(key=lambda t: dist(ax, ay, t[0], t[1]))
-            tip_x, tip_y, _ = candidates[0]
-            if dist(ax, ay, tip_x, tip_y) > 20:
-                return "move_to", MoveParams(
-                    agent_id=agent_id, target_x=tip_x, target_y=tip_y,
-                )
+            zid = nearest_zone_id(rp["x"], rp["y"], zones_by_id)
+            return "move_to", MoveParams(agent_id=agent_id, target_zone=zid)
 
     # 7. Move toward a resource zone
-    # Assign each agent to a different zone, sorted by distance from outpost
-    if aa.get("can_move") and zone_positions:
-        ox, oy = outpost_pos
-        non_outpost = [(i, z) for i, z in enumerate(zone_positions)
-                       if dist(z["x"], z["y"], ox, oy) > 50]
-        # Filter out zones near reported threats
-        if threat_positions:
-            safe = [(i, z) for i, z in non_outpost
-                    if not any(dist(z["x"], z["y"], tx, ty) < THREAT_AVOIDANCE_RADIUS
-                               for tx, ty in threat_positions)]
-            non_outpost = safe if safe else non_outpost
-        non_outpost.sort(key=lambda iz: dist(iz[1]["x"], iz[1]["y"], ox, oy))
+    if aa.get("can_move") and zones_by_id:
+        non_outpost = [
+            (zid, zpos) for zid, zpos in zones_by_id.items()
+            if zid != outpost_zone_id and dist(zpos["x"], zpos["y"], ox, oy) > 50
+        ]
+        non_outpost.sort(key=lambda zp: dist(zp[1]["x"], zp[1]["y"], ox, oy))
         if non_outpost:
             idx = agent_id % len(non_outpost)
-            _, target_zone = non_outpost[idx]
-            if dist(ax, ay, target_zone["x"], target_zone["y"]) > 20:
-                return "move_to", MoveParams(
-                    agent_id=agent_id, target_x=target_zone["x"], target_y=target_zone["y"],
-                )
+            target_zid, target_zpos = non_outpost[idx]
+            if dist(ax, ay, target_zpos["x"], target_zpos["y"]) > 20:
+                return "move_to", MoveParams(agent_id=agent_id, target_zone=target_zid)
 
     return "observe", None
 
@@ -346,7 +313,7 @@ def _build_state_snapshot(all_obs, focus_agent_id=None):
     return snapshot
 
 
-def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
+def run(config, tick_rate, max_steps, realtime=True, seed=None,
         throttle_hz=None, synchronous=False, action_log=None, startup_advance_ticks=0,
         normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6,
         log_all_steps=False):
@@ -379,9 +346,17 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
         print(prompt[0].text[:200] + "...\n")
 
         info = env.episode_info
-        outpost = info.get("outpost", {}).get("position", {"x": 0, "y": 0})
-        outpost_pos = (outpost["x"], outpost["y"])
-        zone_positions = [z["position"] for z in info.get("zones", [])]
+        outpost_info = info.get("outpost", {})
+        outpost_zone_id = int(outpost_info.get("zone_id", 0))
+        zones_by_id = {
+            int(z["zone_id"]): {"x": z["position"]["x"], "y": z["position"]["y"]}
+            for z in info.get("zones", [])
+        }
+        # Outpost lives at its zone's center under the point-zones model;
+        # fall back to the outpost.position field if zones_by_id missed it.
+        if outpost_zone_id not in zones_by_id:
+            outpost_pos = outpost_info.get("position", {"x": 0, "y": 0})
+            zones_by_id[outpost_zone_id] = {"x": outpost_pos["x"], "y": outpost_pos["y"]}
 
         # Per-action durations pulled from episode_info.params. Used to
         # compute expected_completion_tick for pending blocking actions so
@@ -416,8 +391,6 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
         agent_count = env._agent_count
         step = 0
         total_reward = 0.0
-        total_messages_sent = 0
-        sent_tracker = {}  # key -> expiry_tick for dedup with TTL
         action_fh = open(action_log, "w") if action_log else None
 
         # Throttle support: reduce decision frequency to simulate slower agents
@@ -472,7 +445,11 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
             if action_name == "noop":
                 return "Noop"
             if action_name == "move_to":
-                return {"Move": {"target": {"x": params.target_x, "y": params.target_y}}}
+                # MoveParams now carries a target_zone (graph-topology). The
+                # sim's Action::Move still takes Position2D; resolve from
+                # the run-scoped zones_by_id map.
+                zpos = zones_by_id[params.target_zone]
+                return {"Move": {"target": {"x": zpos["x"], "y": zpos["y"]}}}
             if action_name == "gather":
                 return {"Gather": {"resource_node": params.resource_node}}
             if action_name == "process":
@@ -487,13 +464,6 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                 return {"Deposit": {"target": params.target, "slot": params.slot}}
             if action_name == "repel":
                 return {"Repel": {"zone": params.zone}}
-            if action_name == "send_message":
-                return _build_message_action(
-                    agent_id,
-                    params.message_type,
-                    params.target,
-                    params.payload,
-                )
             raise ValueError(f"Unsupported normalized action: {action_name}")
 
         def execute_exact_action(agent_id, action_name, params, current_tick):
@@ -537,7 +507,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
             action_fh.flush()
 
         def execute_normalized_policy():
-            nonlocal step, total_reward, total_messages_sent
+            nonlocal step, total_reward
 
             while step < max_steps:
                 agent_id = step % agent_count
@@ -561,7 +531,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                     result = env.observe(ObserveParams(agent_id=agent_id))
                     if result.finished:
                         _print_summary(config, step, result, total_reward, seed,
-                                       total_messages_sent, synchronous=synchronous)
+                                       synchronous=synchronous)
                         return
                     all_obs = env.bridge.get_all_latest()
                     if len(all_obs) != agent_count:
@@ -577,22 +547,12 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                 if obs is None:
                     continue
 
-                message_plan = planned_message(agent_id, obs, sent_tracker) if comms else None
-                msg_signals = process_messages(obs) if comms else None
-                if message_plan is not None:
-                    action_name = "send_message"
-                    params = message_plan["params"]
-                else:
-                    action_name, params = pick_action(
-                        obs, agent_id, outpost_pos, zone_positions, msg_signals,
-                    )
+                action_name, params = pick_action(
+                    obs, agent_id, outpost_zone_id, zones_by_id,
+                )
 
                 pre_snapshot = _build_state_snapshot({agent_id: obs}, focus_agent_id=agent_id)
-                if action_name == "send_message":
-                    result = execute_exact_action(agent_id, action_name, params, obs.get("tick", 0))
-                    sent_tracker[message_plan["dedup_key"]] = message_plan["expiry_tick"]
-                    total_messages_sent += 1
-                elif action_name == "noop":
+                if action_name == "noop":
                     result = execute_exact_action(agent_id, action_name, None, obs.get("tick", 0))
                 elif params is None:
                     result = env.observe(ObserveParams(agent_id=agent_id))
@@ -650,11 +610,11 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
 
                 if result.finished:
                     _print_summary(config, step, result, total_reward, seed,
-                                   total_messages_sent, synchronous=synchronous)
+                                   synchronous=synchronous)
                     return
 
             print(f"\nReached max steps ({max_steps})")
-            _print_summary(config, step, None, total_reward, seed, total_messages_sent,
+            _print_summary(config, step, None, total_reward, seed,
                            synchronous=synchronous)
 
         if normalized_policy:
@@ -735,28 +695,14 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                     if obs.get("tick", 0) - last_tick < decision_interval:
                         action_name, params = "noop", None
                     else:
-                        # Comms has priority: if we have a planned message,
-                        # dispatch it as this tick's action.
-                        msg_plan = planned_message(next_aid, obs, sent_tracker) if comms else None
-                        if msg_plan is not None:
-                            action_name = "send_message"
-                            params = msg_plan["params"]
-                        else:
-                            msg_signals = process_messages(obs) if comms else None
-                            action_name, params = pick_action(
-                                obs, next_aid, outpost_pos, zone_positions, msg_signals,
-                            )
+                        action_name, params = pick_action(
+                            obs, next_aid, outpost_zone_id, zones_by_id,
+                        )
                         last_decision_tick[next_aid] = obs.get("tick", 0)
                 else:
-                    msg_plan = planned_message(next_aid, obs, sent_tracker) if comms else None
-                    if msg_plan is not None:
-                        action_name = "send_message"
-                        params = msg_plan["params"]
-                    else:
-                        msg_signals = process_messages(obs) if comms else None
-                        action_name, params = pick_action(
-                            obs, next_aid, outpost_pos, zone_positions, msg_signals,
-                        )
+                    action_name, params = pick_action(
+                        obs, next_aid, outpost_zone_id, zones_by_id,
+                    )
 
                 # Agent wants to wait (regen at outpost). Don't dispatch, but
                 # re-enqueue so we retry on a future tick after energy has
@@ -771,11 +717,6 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                     idle_agents.append(next_aid)
                     continue
                 env.bridge.send_action(next_aid, payload)
-
-                # Track post-dispatch state
-                if action_name == "send_message":
-                    sent_tracker[msg_plan["dedup_key"]] = msg_plan["expiry_tick"]
-                    total_messages_sent += 1
 
                 req_name = _action_request_name(payload)
                 if req_name in _BLOCKING_ACTION_TYPES:
@@ -884,7 +825,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                 env.last_command_tick = cur_tick
 
                 is_productive = dispatched_action_name in (
-                    "gather", "process", "deposit", "repel", "noop", "send_message",
+                    "gather", "process", "deposit", "repel", "noop",
                 )
                 if log_all_steps or step % 500 == 0 or step <= 5 or finished or is_productive:
                     bs = dispatched_obs.get("base_status", {})
@@ -922,7 +863,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
 
             if finished:
                 _print_summary(config, step, final_result_obj, total_reward, seed,
-                               total_messages_sent, synchronous=synchronous)
+                               synchronous=synchronous)
                 return
 
             # --- Scan pending for resolutions + corruption + deadlines ---
@@ -998,7 +939,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
                     idle_agents.append(aid)
 
         print(f"\nReached max steps ({max_steps})")
-        _print_summary(config, step, final_result_obj, total_reward, seed, total_messages_sent,
+        _print_summary(config, step, final_result_obj, total_reward, seed,
                        synchronous=synchronous)
 
     except KeyboardInterrupt:
@@ -1010,12 +951,11 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None, comms=True,
 
 
 def _print_summary(config, steps, final_result, total_reward, seed=None,
-                    total_messages_sent=0, synchronous=False):
+                    synchronous=False):
     print("\n--- Summary ---")
     print(f"Config: {config}")
     print(f"Steps: {steps}")
     print(f"Total reward: {total_reward:+.3f}")
-    print(f"Messages sent: {total_messages_sent}")
 
     terminal_data = None
     if final_result and final_result.metadata:
@@ -1032,7 +972,6 @@ def _print_summary(config, steps, final_result, total_reward, seed=None,
         "seed": seed,
         "steps": steps,
         "total_reward": round(total_reward, 4),
-        "total_messages_sent": total_messages_sent,
         "synchronous": synchronous,
     }
     if terminal_data:
@@ -1051,7 +990,6 @@ if __name__ == "__main__":
     parser.add_argument("--tick-rate", type=int, default=60, help="Sim tick rate")
     parser.add_argument("--max-steps", type=int, default=40000, help="Max action steps")
     parser.add_argument("--no-realtime", action="store_true", help="Run sim in fast-forward mode")
-    parser.add_argument("--no-comms", action="store_true", help="Disable message sending/reading")
     parser.add_argument("--seed", type=int, default=None, help="RNG seed for deterministic episodes")
     parser.add_argument("--throttle-hz", type=float, default=None,
                         help="Limit decision frequency (Hz). None = full speed.")
@@ -1072,7 +1010,7 @@ if __name__ == "__main__":
                              "Default only prints productive actions + first 5 + every 500th.")
     args = parser.parse_args()
     run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime,
-        seed=args.seed, comms=not args.no_comms, throttle_hz=args.throttle_hz,
+        seed=args.seed, throttle_hz=args.throttle_hz,
         synchronous=args.synchronous, action_log=args.action_log,
         startup_advance_ticks=args.startup_advance_ticks,
         normalized_policy=args.normalized_policy,

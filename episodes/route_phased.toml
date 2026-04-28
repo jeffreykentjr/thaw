@@ -313,3 +313,7 @@ comm_base_range = 200.0
 # Bumped from 0.233 (14/sec) to 0.5 (30/sec) so trips take less of the
 # horizon and the "combo trip" optimization matters more than raw speed.
 movement_speed = 0.5
+# 18k horizon = 36k / 2, so the failure cascade (subsystem health degrade,
+# integrity drain, contamination accumulate/scrub) runs 2x faster than the
+# canonical 36k tuning. See thaw-sim params.tick_compression.
+tick_compression = 2.0

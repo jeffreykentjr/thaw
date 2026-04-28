@@ -35,7 +35,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
-    MoveParams,
     GatherParams,
     ProcessParams,
     DepositParams,
@@ -491,9 +490,13 @@ def resolve_next_action(
         return ("noop", None)
 
     if spec.kind == "move":
-        return ("move_to", MoveParams(
-            agent_id=agent_id, target_x=spec.target_x, target_y=spec.target_y,
-        ))
+        # OpenReward's MoveParams now requires target_zone/target_route, but
+        # the sim's wire-level Action::Move still takes a raw Position2D and
+        # resolves the destination zone from coordinates. We dispatch via the
+        # ZmqBridge directly (not the OR action interface), so return the
+        # ActionSpec itself as the params object -- build_action_payload only
+        # reads target_x/target_y, which the spec already carries.
+        return ("move_to", spec)
 
     if spec.kind == "gather_dp_node":
         sim_id = dp_to_sim_node.get(spec.dp_node_id)

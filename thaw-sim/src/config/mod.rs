@@ -243,6 +243,10 @@ pub enum DisasterEffect {
 
 // -- Game parameters --
 
+fn default_tick_compression() -> f32 {
+    1.0
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GameParams {
     pub gather_range: f32,
@@ -262,6 +266,15 @@ pub struct GameParams {
     pub base_repel_cost: f32,
     pub comm_base_range: f32,
     pub movement_speed: f32,
+    /// Multiplier applied to every hardcoded per-tick rate (subsystem
+    /// health degrade, integrity drain, contamination accumulate/scrub,
+    /// fauna structural damage, plague regen, harvest-noise decay,
+    /// contamination exposure). Lets a time-compressed episode keep the
+    /// failure cascade proportional to its horizon: a 6x-shorter run
+    /// sets `tick_compression = 6.0` so health/integrity collapse 6x
+    /// faster too. Defaults to 1.0 (canonical 36k tuning).
+    #[serde(default = "default_tick_compression")]
+    pub tick_compression: f32,
 }
 
 impl Default for GameParams {
@@ -284,6 +297,7 @@ impl Default for GameParams {
             base_repel_cost: 5.0 / 60.0,
             comm_base_range: 200.0,
             movement_speed: 2.0 / 60.0,
+            tick_compression: 1.0,
         }
     }
 }

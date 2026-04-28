@@ -53,6 +53,7 @@ DEFAULT_PARAMS: dict[str, float] = {
     "base_repel_cost": 5.0 / 60.0,
     "comm_base_range": 200.0,
     "movement_speed": 2.0 / 60.0,
+    "tick_compression": 1.0,
 }
 
 LANE_MAP: dict[str, dict[str, Any]] = {
@@ -655,6 +656,12 @@ def simulate_do_nothing(
     power_sub = episode.subsystems["power"]
     biofilter_sub = episode.subsystems["biofilter"]
 
+    # tick_compression scales all per-tick integrity / contamination rates
+    # so a time-compressed config (rates already 6x for 6x-shorter horizon)
+    # also has its failure cascade compressed proportionally. Mirrors
+    # `params.tick_compression` in thaw-sim/src/config/mod.rs (default 1.0).
+    tc = float(episode.params.get("tick_compression", 1.0))
+
     thermal = thermal_sub.initial_buffer
     power = power_sub.initial_buffer
     biofilter = biofilter_sub.initial_buffer
@@ -688,10 +695,10 @@ def simulate_do_nothing(
             zone_bio = bio_activity_at_tick(
                 episode, episode.outpost_zone_id, tick, resolved_disasters
             )
-            contamination += zone_bio * CONTAMINATION_ACCUMULATE_RATE_PER_TICK
+            contamination += zone_bio * CONTAMINATION_ACCUMULATE_RATE_PER_TICK * tc
         else:
             contamination = max(
-                0.0, contamination - CONTAMINATION_SCRUB_RATE_PER_TICK
+                0.0, contamination - CONTAMINATION_SCRUB_RATE_PER_TICK * tc
             )
 
         n_offline = (
@@ -700,13 +707,13 @@ def simulate_do_nothing(
             + (0 if biofilter_ok else 1)
         )
         drain = (
-            BASE_INTEGRITY_DRAIN_PER_TICK
-            + OFFLINE_INTEGRITY_DRAIN_UNIT_PER_TICK * (n_offline * n_offline)
+            BASE_INTEGRITY_DRAIN_PER_TICK * tc
+            + OFFLINE_INTEGRITY_DRAIN_UNIT_PER_TICK * tc * (n_offline * n_offline)
         )
         if not thermal_ok:
-            drain += COLD_DAMAGE_RATE_PER_TICK
+            drain += COLD_DAMAGE_RATE_PER_TICK * tc
         if not biofilter_ok:
-            drain += contamination * CONTAMINATION_INTEGRITY_RATE_PER_TICK
+            drain += contamination * CONTAMINATION_INTEGRITY_RATE_PER_TICK * tc
 
         integrity = max(0.0, integrity - drain)
         if integrity <= 0.0:
