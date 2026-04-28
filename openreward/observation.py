@@ -249,20 +249,61 @@ def _iter_sorted_zones(episode_info):
 
 
 def _format_map_geometry(episode_info):
-    """Summarize global map geometry and action scale for grounding."""
-    outpost = (episode_info.get("outpost") or {}).get("position") or {}
+    """Summarize global map geometry and operational constants for grounding."""
+    outpost_data = episode_info.get("outpost") or {}
+    outpost = outpost_data.get("position") or {}
     params = episode_info.get("params") or {}
-    perception_range = float(episode_info.get("perception_range", 0.0) or 0.0)
     move_speed = float(params.get("movement_speed", 0.0) or 0.0)
-    gather_range = float(params.get("gather_range", 0.0) or 0.0)
-    interact_range = float(params.get("interact_range", 0.0) or 0.0)
+    base_move_cost = float(params.get("base_move_cost", 0.0) or 0.0)
+    base_gather_cost = float(params.get("base_gather_cost", 0.0) or 0.0)
+    base_process_cost = float(params.get("base_process_cost", 0.0) or 0.0)
+    gather_duration = int(params.get("gather_duration", 0) or 0)
+    process_duration = int(params.get("process_duration", 0) or 0)
+    energy_regen_rate = float(episode_info.get("energy_regen_rate", 0.0) or 0.0)
+    max_energy = float(episode_info.get("max_energy", 0.0) or 0.0)
+
+    # Terrain multipliers are hardcoded in the Rust sim:
+    # thaw-sim/src/systems/simulation.rs::terrain_multiplier()
+    # Mirrored here so the model can compute traversal energy cost.
+    terrain_multipliers = {
+        "frozen": 1.0,
+        "thaw_boundary": 1.0,
+        "thawed": 1.0,
+        "overgrown": 1.5,
+        "flooded": None,  # impassable
+    }
 
     lines = ["MAP GEOMETRY:"]
     lines.append(
         "  Coordinates are world units on a compact map. "
         f"Outpost is at {_format_coord(outpost.get('x', 0.0), outpost.get('y', 0.0))}."
     )
-    lines.append(f"  Action scale: move_speed={move_speed:.3f} units/tick")
+    lines.append(
+        f"  Action scale: move_speed={move_speed:.3f} units/tick "
+        f"| gather={gather_duration} ticks "
+        f"| process={process_duration} ticks (60 if power offline)"
+    )
+    if max_energy or energy_regen_rate or base_move_cost:
+        lines.append(
+            f"  Energy: max={max_energy:.0f} "
+            f"| regen={energy_regen_rate:.3f}/tick in outpost (x0.25 if thermal offline) "
+            f"| base_move_cost={base_move_cost:.2f}/tick "
+            f"| gather_cost={base_gather_cost:.1f} "
+            f"| process_cost={base_process_cost:.1f}"
+        )
+    lines.append(
+        "  Terrain multipliers (movement cost): frozen=1.0 "
+        "| thaw_boundary=1.0 | thawed=1.0 | overgrown=1.5 | flooded=impassable"
+    )
+    thermal_drain = float((outpost_data.get("thermal") or {}).get("drain_rate", 0.0) or 0.0)
+    power_drain = float((outpost_data.get("power") or {}).get("drain_rate", 0.0) or 0.0)
+    biofilter_drain = float((outpost_data.get("biofilter") or {}).get("drain_rate", 0.0) or 0.0)
+    if thermal_drain or power_drain or biofilter_drain:
+        lines.append(
+            f"  Subsystem drain: thermal={thermal_drain:.4f}/tick "
+            f"| power={power_drain:.4f}/tick "
+            f"| biofilter={biofilter_drain:.4f}/tick"
+        )
 
     zone_parts = []
     for zone in _iter_sorted_zones(episode_info):
@@ -279,12 +320,22 @@ def _format_map_geometry(episode_info):
         for route in sorted(routes, key=lambda route: route.get("route_id", 0))[:8]:
             length = float(route.get("length", 0.0) or 0.0)
             initial_terrain = route.get("initial_terrain", "?")
-            route_parts.append(
-                f"R{route.get('route_id', '?')}: Z{route.get('zone_a', '?')}<->Z{route.get('zone_b', '?')} "
+            mult = terrain_multipliers.get(initial_terrain.lower(), 1.0)
+            piece = (
+                f"R{route.get('route_id', '?')}: "
+                f"Z{route.get('zone_a', '?')}<->Z{route.get('zone_b', '?')} "
                 f"len={length:.1f} {initial_terrain}"
             )
+            # Derived ticks/energy estimate for one-way traversal at base
+            # speed on the listed terrain. Helps the model budget round trips.
+            if move_speed > 0 and base_move_cost > 0 and mult is not None:
+                est_ticks = int(round(length / move_speed))
+                est_energy = int(round(est_ticks * base_move_cost * mult))
+                piece += f" ~{est_ticks}t {est_energy}e"
+            route_parts.append(piece)
         lines.append(
-            "  Routes (graph edges; same-zone Move = 1 tick, different-zone Move snaps onto a route): "
+            "  Routes (graph edges; same-zone Move = 1 tick, different-zone Move snaps onto a route; "
+            "~Nt = est. ticks one-way at base speed, Ne = est. energy on listed terrain): "
             + " | ".join(route_parts)
         )
 
@@ -600,14 +651,51 @@ _LEGACY_EARLY_GAME_HINT = (
 )
 
 
-def _build_game_summary(max_ticks):
+def _build_game_summary(
+    max_ticks,
+    tick_rate=None,
+    *,
+    gather_duration=15,
+    process_duration=30,
+    tick_compression=1.0,
+):
+    """Build the GAME SUMMARY block with config-derived numerics.
+
+    gather_duration / process_duration come from episode_info.params and
+    differ across configs (e.g. mini variants divide them by 6 or 12).
+    tick_compression scales the 11 hardcoded per-tick rate constants in
+    the sim (subsystem health degrade, integrity drain per offline^2,
+    contamination, etc.) -- mini configs use values up to 12 to make
+    the failure cascade reachable inside a shorter horizon. The
+    integrity-drain numerics in this prompt are scaled accordingly so
+    the model isn't told one rate while observing another.
+    """
     duration = f"{max_ticks}" if max_ticks else "the configured number of"
+    if tick_rate:
+        clock = (
+            f" The sim clock is {tick_rate} ticks/second, so a tick is "
+            f"{1.0 / tick_rate:.3f}s of wall time -- inference latency directly "
+            f"costs ticks where your agents are idle."
+        )
+    else:
+        clock = ""
+    process_offline = process_duration * 2
+    base_per_offline = 0.05 * tick_compression
+    two_offline_drain = base_per_offline * 4  # 0.05 * 2^2 = 0.20 (× tc)
+    if abs(tick_compression - 1.0) > 1e-6:
+        tc_note = (
+            f" Per-tick rates are scaled by tick_compression={tick_compression:.1f} "
+            f"in this config so the failure cascade is reachable inside the "
+            f"shorter horizon."
+        )
+    else:
+        tc_note = ""
     return f"""GAME SUMMARY:
-You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you think and respond. You must balance how much time you spend thinking with how quickly you need to act.
+You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you think and respond.{clock} You must balance how much time you spend thinking with how quickly you need to act.
 
-OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (depletes from drain, refilled by deposit) and a health value. When a buffer empties, the subsystem stops being operational and its health begins to decay. Once health reaches 0 the subsystem is offline. Integrity drains rapidly when subsystems are offline. If integrity reaches 0 the episode ends in loss. Win by surviving {duration} ticks.
+OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (depletes from drain, refilled by deposit) and a health value. When a buffer empties, the subsystem stops being operational and its health begins to decay. Once health reaches 0 the subsystem is offline. Integrity drains rapidly when subsystems are offline. If integrity reaches 0 the episode ends in loss. Win by surviving {duration} ticks.{tc_note}
 
-RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes 30 ticks (doubles to 60 if power is offline). Gathering takes 15 ticks.
+RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
 
 MOVEMENT: The world is a graph of zone-points connected by routes. Agents are either IN a zone (at the zone's center) or ON a route between two zones. Move accepts either a target_zone (auto-pathfinds across the graph one route at a time) or a target_route (travels along that specific route). Same-zone Move = no-op success in one tick. While ON a route, gather/deposit return FailedPrecondition -- you must reach the destination zone first. Per-tick energy cost on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
 
@@ -615,7 +703,7 @@ ACTIONS: Move (graph movement), Gather (harvest from node, in_zone only), Proces
 
 ENERGY: Actions cost energy. Agents regenerate in the outpost zone (throttled to 25% if thermal is offline). At 0 energy an agent is exhausted and can only move at half speed.
 
-SUBSYSTEMS: Thermal (HeatCell; offline throttles outpost energy regen to 25%). Power (FuelRod; offline doubles processing duration; the buffer can be refilled while health is still > 0 to recover). Biofilter (FilterCompound; affects contamination/exposure). Prioritize whichever subsystem is closest to going offline -- once two are offline, integrity drains at 0.20/tick.
+SUBSYSTEMS: Thermal (HeatCell; offline throttles outpost energy regen to 25%). Power (FuelRod; offline doubles processing duration; the buffer can be refilled while health is still > 0 to recover). Biofilter (FilterCompound; affects contamination/exposure). Prioritize whichever subsystem is closest to going offline -- each offline subsystem adds {base_per_offline:.3f}/tick of integrity drain (formula: {base_per_offline:.3f} * n_offline^2), so two offline = {two_offline_drain:.2f}/tick.
 
 CORRUPTION: Agents in high-biosphere zones accumulate exposure. Phases: clean -> blending (actions may be deflected, messages unreliable) -> assimilated (fully corrupted). Monitor teammate behavior for signs of corruption.
 
@@ -630,12 +718,15 @@ def format_initial_prompt(
     *,
     grounded=True,
     legacy_early_game_hint=False,
+    tick_rate=None,
 ):
     """Format the initial prompt including game summary and first observations.
 
     Args:
         all_obs: Dict mapping agent_id -> observation for all agents.
         episode_info: EpisodeInfo dict from registration.
+        tick_rate: Sim clock rate in ticks/second; surfaced in GAME_SUMMARY
+            and EPISODE CONFIG so the model can reason about wall-clock cost.
 
     Returns:
         Initial prompt string.
@@ -644,11 +735,29 @@ def format_initial_prompt(
     agent_count = episode_info.get("agent_count", 0)
     max_ticks = episode_info.get("max_ticks")
     zones = episode_info.get("zones", [])
+    params = episode_info.get("params") or {}
+    gather_duration = int(params.get("gather_duration", 15) or 15)
+    process_duration = int(params.get("process_duration", 30) or 30)
+    tick_compression = float(params.get("tick_compression", 1.0) or 1.0)
 
-    lines = [_build_game_summary(max_ticks), ""]
+    lines = [
+        _build_game_summary(
+            max_ticks,
+            tick_rate=tick_rate,
+            gather_duration=gather_duration,
+            process_duration=process_duration,
+            tick_compression=tick_compression,
+        ),
+        "",
+    ]
 
     lines.append("EPISODE CONFIG:")
-    lines.append(f"  Mode: {mode} | Agents: {agent_count} | Zones: {len(zones)} | Max ticks: {max_ticks or 'unlimited'}")
+    tick_rate_str = f" | Tick rate: {tick_rate} Hz" if tick_rate else ""
+    tc_str = f" | Tick compression: {tick_compression:.1f}x" if abs(tick_compression - 1.0) > 1e-6 else ""
+    lines.append(
+        f"  Mode: {mode} | Agents: {agent_count} | Zones: {len(zones)} "
+        f"| Max ticks: {max_ticks or 'unlimited'}{tick_rate_str}{tc_str}"
+    )
 
     extraction = episode_info.get("extraction")
     if extraction:

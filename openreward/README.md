@@ -331,6 +331,114 @@ docker build -f openreward/Dockerfile --platform linux/amd64 -t thaw-or .
 docker run -p 8080:8080 thaw-or
 ```
 
+## Deploying to OpenReward
+
+OR has a GitHub App connected to this repo that builds and promotes
+deployments automatically. The mechanism is split into two events:
+
+1. **Build** -- fires on every commit pushed to any branch in the repo.
+   The build produces a deployment record reachable via
+   `orwd deployments neoteny-ai/thaw` with `status=building` then
+   `status=completed, isActive=true`. Active here only means "build
+   succeeded and the runtime is healthy" -- it does NOT mean the build
+   is being served on the live route.
+
+2. **Promotion to the live `neoteny-ai/thaw` route** -- fires only when
+   a `sim-*` git tag is pushed at a commit that is reachable from the
+   env's `default_branch` (`main`). PR-branch tags will build but will
+   NOT promote (verified empirically; see #148 for the experiment).
+   Promotion typically completes within ~10 min of the tag push.
+
+### Standard release flow
+
+```
+# 1. Merge the PR to main
+gh pr merge <N> --repo jeffreykentjr/thaw --squash --delete-branch
+
+# 2. Pull main and tag the merge commit
+git checkout main && git pull --ff-only
+git tag sim-X.Y.Z
+git push origin sim-X.Y.Z
+
+# 3. Wait ~10 min, then verify
+orwd deployments neoteny-ai/thaw -o jsonl | head -3
+# Look for the merge commit's deployment as the top entry, status=completed.
+
+# Probe the live prompt for the surface change you expect to see:
+python tools/validation/probe_or_session.py --split train --index 0
+```
+
+### Tag versioning convention
+
+- `sim-X.Y.Z` for the binary + OR wrapper combined surface (CLI, ZMQ
+  protocol, OR observation/tool surface).
+- `protocol-X.Y.Z` for the `thaw-protocol` library crate consumed by
+  external Rust callers.
+- `sim-X.Y.Z.K` for incremental work within a release line that we want
+  to keep tied to a specific main-merged sequence (e.g. `sim-0.1.4.1`,
+  `sim-0.1.4.2` for follow-on work after `sim-0.1.4`).
+
+Tags are immutable references to commits. If a tag was cut at a
+PR-branch commit and the eventual merge produced a different commit
+hash, the tag stays on the PR commit (no promotion happens). Delete
+the floating tag and recut at the merge commit:
+
+```
+git push origin :refs/tags/sim-X.Y.Z
+git tag -d sim-X.Y.Z
+# (after merge to main)
+git tag sim-X.Y.Z <merge-commit-sha>
+git push origin sim-X.Y.Z
+```
+
+### Operational knobs
+
+`orwd update-link <env>` exposes per-env scaling without a redeploy:
+
+| Flag | Default platform-wide | Our env | Note |
+|---|---|---|---|
+| `--concurrency` | 500 | 4 | sessions per server instance |
+| `--max-scale` | 10 | 4 | max concurrent server instances |
+
+Effective concurrent OR sessions = `concurrency * max-scale`. Both can
+be raised via `orwd update-link` without coordinating with OR support;
+the underlying ceiling is your Tinker plan's sampling throughput (the
+model serves N tokens/sec total, so K concurrent rollouts each get
+1/K of throughput).
+
+`orwd update --help` covers env metadata fields that don't require a
+redeploy (description, privacy, harbor flag, external URLs).
+
+### What requires a deploy vs what doesn't
+
+| Change | Needs merge + tag + promote |
+|---|---|
+| `openreward/observation.py`, `openreward/server.py`, `openreward/tasks.py`, `openreward/reward.py` | Yes |
+| `episodes/*.toml` (adding/editing episode configs) | Yes |
+| `rulebook.txt` | Yes |
+| `thaw-sim` Rust binary (sim mechanics) | Yes |
+| `_CONDITION_SPECS` / `_SPLIT_MAP` changes in `openreward/tasks.py` | Yes |
+| Cookbook YAML knobs (`num_epochs`, `batch_size`, `max_active_tasks`, `rollout_timeout`, sliding-window settings, model/lora_rank/temperature, etc.) | No -- read locally by the cookbook runner |
+| `task_spec` values (`tick_rate`, `prompt_variant`, `synchronous`, `condition_id`, `seed`, `timeout_is_win_reward`) passed via `task_spec_overrides` | No -- merged into each session at create time |
+| `--concurrency` / `--max-scale` (`orwd update-link`) | No -- runtime config |
+| Multiple OR env aliases pointing at the same image | Yes (each alias is a separate deployment) |
+
+### Troubleshooting promotion
+
+If the live route doesn't flip to your expected commit within ~15 min
+of a `sim-*` tag push:
+
+1. Confirm the tag points at a commit on `main`:
+   `git branch --contains <sim-tag>` should include `main`.
+2. Check the deployment record:
+   `orwd deployments neoteny-ai/thaw -o jsonl | head -5`. The build
+   for your tag's commit should be `status=completed`. If it's
+   `status=building` after 15 min, build is the bottleneck.
+3. Re-probe the live prompt for surface markers from your PR. If the
+   build is completed but the markers aren't live, the routing
+   didn't pick up the tag -- escalate to OR support with the
+   deployment id and tag SHA.
+
 ## License
 
 MIT

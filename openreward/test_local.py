@@ -522,6 +522,26 @@ def test_terminal_reward():
     assert 0.2 < r < 0.8, f"partial reward out of range: {r}"
     print(f"partial={r:.3f}", end=" ", flush=True)
 
+    # Timeout default behavior: clamped to outcome_base["timeout"] = 0.2,
+    # then multiplied by efficiency, so somewhere in [0.1, 0.2].
+    timeout_score = {"outcome": "timeout", "communication_efficiency": 0.3, "energy_efficiency": 0.05}
+    r = compute_terminal_reward(timeout_score)
+    assert 0.05 < r <= 0.2, f"timeout default reward out of range: {r}"
+    print(f"timeout={r:.3f}", end=" ", flush=True)
+
+    # Timeout with override: returns the override value verbatim, no
+    # efficiency multiplier, no [0,1] clamp. Lets us treat timeout as a win
+    # for endurance training (max_ticks survival = success).
+    r = compute_terminal_reward(timeout_score, timeout_is_win_reward=10.0)
+    assert r == 10.0, f"timeout override should be exactly 10.0: {r}"
+    print(f"timeout_override={r:.1f}", end=" ", flush=True)
+
+    # Override does NOT affect non-timeout outcomes.
+    r_win = compute_terminal_reward({"outcome": "win"}, timeout_is_win_reward=10.0)
+    assert 0.0 < r_win <= 1.0, f"override leaked into win path: {r_win}"
+    r_loss = compute_terminal_reward({"outcome": "loss"}, timeout_is_win_reward=10.0)
+    assert r_loss == 0.0, f"override leaked into loss path: {r_loss}"
+
     print("PASS")
     return True
 

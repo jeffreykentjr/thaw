@@ -169,6 +169,7 @@ pub fn registration_response_from_config(
                 exposure_decay_rate: config.corruption.decay_rate,
                 repel_threshold: config.fauna.repel_threshold,
                 repel_window: config.fauna.repel_window,
+                tick_compression: p.tick_compression,
             },
         },
     }
