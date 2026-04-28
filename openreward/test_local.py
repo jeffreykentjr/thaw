@@ -521,77 +521,221 @@ def test_synthetic_splits_and_tasks():
 
 
 def test_terminal_reward():
-    """Test terminal reward computation with synthetic data.
+    """Linear in survival fraction, negative below 1/4 of max_ticks.
 
-    The new formula (after the timeout_is_win_reward removal):
-      base = match outcome:
-        win     -> survival_frac + completion_bonus
-        loss    -> survival_frac
-        partial -> 0.3 + 0.4 * extraction_completion
-        timeout -> survival_frac
-      multiplier = 0.5 + 0.25 * comm_eff_norm + 0.25 * energy_eff_norm
-      reward = base * multiplier
+    formula: (survival_frac - 0.25) * 10
+    Outcome label, efficiencies, and extraction_completion are ignored.
     """
     print("test_terminal_reward ... ", end="", flush=True)
 
-    # Average efficiency: comm=0.3 -> 0.6 normalized, energy=0.05 -> 0.5 normalized.
-    # multiplier = 0.5 + 0.15 + 0.125 = 0.775
-    avg_eff = {"communication_efficiency": 0.3, "energy_efficiency": 0.05}
-    avg_mult = 0.775
+    cases = [
+        # (description, score, max_ticks, expected)
+        ("win@full",    {"outcome": "win",  "survival_ticks": 1000}, 1000,  7.5),
+        ("loss@50%",    {"outcome": "loss", "survival_ticks":  500}, 1000,  2.5),
+        ("loss@25%",    {"outcome": "loss", "survival_ticks":  250}, 1000,  0.0),
+        ("loss@10%",    {"outcome": "loss", "survival_ticks":  100}, 1000, -1.5),
+        ("loss@0%",     {"outcome": "loss", "survival_ticks":    0}, 1000, -2.5),
+        ("timeout@50%", {"outcome": "timeout", "survival_ticks": 500}, 1000, 2.5),
+        # No max_ticks: defensive zero (no shaping signal available)
+        ("nomax",       {"outcome": "win", "survival_ticks": 100},   None,  0.0),
+        # Extra kwargs (e.g. completion_bonus from older callers) are ignored
+        # via **_; ensure the function still accepts them without raising.
+    ]
+    for label, score, max_ticks, expected in cases:
+        kwargs = {} if max_ticks is None else {"max_ticks": max_ticks}
+        r = compute_terminal_reward(score, **kwargs)
+        assert abs(r - expected) < 1e-6, f"{label} -> {r}, want {expected}"
+        print(f"{label}={r:+.2f}", end=" ", flush=True)
 
-    # Win at full survival (the new endurance success path): base = 1.0 + 0.5 = 1.5
-    score = {"outcome": "win", "survival_ticks": 1000, **avg_eff}
-    r = compute_terminal_reward(score, max_ticks=1000, completion_bonus=0.5)
-    assert abs(r - 1.5 * avg_mult) < 1e-6, f"win@full reward: {r}"
-    print(f"win@full={r:.3f}", end=" ", flush=True)
-
-    # Win with no max_ticks: survival_frac=0, base = 0.0 + 0.5 = 0.5
-    r = compute_terminal_reward({"outcome": "win", **avg_eff})
-    assert abs(r - 0.5 * avg_mult) < 1e-6, f"win@nomax reward: {r}"
-    print(f"win@nomax={r:.3f}", end=" ", flush=True)
-
-    # Loss at zero survival: base=0.0
-    r = compute_terminal_reward({"outcome": "loss", "survival_ticks": 0}, max_ticks=1000)
-    assert r == 0.0, f"loss@0 reward: {r}"
-    print(f"loss@0={r:.3f}", end=" ", flush=True)
-
-    # Loss at 50% survival: base=0.5, with default 0.5/0.5 efficiencies mult=0.75
-    r = compute_terminal_reward({"outcome": "loss", "survival_ticks": 500}, max_ticks=1000)
-    assert abs(r - 0.5 * 0.75) < 1e-6, f"loss@50%: {r}"
-    print(f"loss@50%={r:.3f}", end=" ", flush=True)
-
-    # Partial extraction 70%: base = 0.3 + 0.4*0.7 = 0.58; default eff -> mult=0.75
-    r = compute_terminal_reward({"outcome": "partial", "extraction_completion": 0.7})
-    assert abs(r - 0.58 * 0.75) < 1e-6, f"partial reward: {r}"
-    print(f"partial={r:.3f}", end=" ", flush=True)
-
-    # Timeout at 50% survival (extraction/scenario only after the sim change):
-    # base = 0.5, default eff -> mult=0.75
-    r = compute_terminal_reward({"outcome": "timeout", "survival_ticks": 500}, max_ticks=1000)
-    assert abs(r - 0.5 * 0.75) < 1e-6, f"timeout@50%: {r}"
-    print(f"timeout@50%={r:.3f}", end=" ", flush=True)
-
-    # Win at full survival with max efficiency: comm=1.0/0.5=2.0->clamp 1.0,
-    # energy=0.5/0.1=5.0->clamp 1.0; mult=1.0; reward=1.5
-    r = compute_terminal_reward(
-        {"outcome": "win", "survival_ticks": 100,
-         "communication_efficiency": 1.0, "energy_efficiency": 0.5},
-        max_ticks=100,
-        completion_bonus=0.5,
-    )
-    assert abs(r - 1.5) < 1e-6, f"win@maxeff: {r}"
-    print(f"win@maxeff={r:.3f}", end=" ", flush=True)
-
-    # Completion bonus override: bumping it should scale wins
-    r = compute_terminal_reward(
-        {"outcome": "win", "survival_ticks": 100, **avg_eff},
-        max_ticks=100,
-        completion_bonus=1.0,
-    )
-    assert abs(r - 2.0 * avg_mult) < 1e-6, f"win@bonus=1.0: {r}"
-    print(f"win@bonus={r:.3f}", end=" ", flush=True)
+    # Backward-compat: completion_bonus kwarg from older callers must be silently ignored.
+    r = compute_terminal_reward({"survival_ticks": 1000}, max_ticks=1000, completion_bonus=99.0)
+    assert abs(r - 7.5) < 1e-6, f"completion_bonus should be ignored: {r}"
+    print("compat_kwarg_ignored", end=" ", flush=True)
 
     print("PASS")
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Step reward tests (inventory + buffer diff detection)
+# ---------------------------------------------------------------------------
+
+def _agent_obs(inventory, base_status=None, last_action_outcome=None):
+    """Build a minimal observation dict for one agent."""
+    return {
+        "self_state": {"inventory": inventory},
+        "base_status": base_status or {},
+        "last_action_outcome": last_action_outcome,
+    }
+
+
+def _slot(item_type, quantity=10, quality=1.0):
+    return {"item_type": item_type, "quantity": quantity, "quality": quality}
+
+
+def _bs(thermal=0.0, power=0.0, biofilter=0.0, max_buf=100.0):
+    return {
+        "thermal":   {"buffer": thermal,   "buffer_max": max_buf},
+        "power":     {"buffer": power,     "buffer_max": max_buf},
+        "biofilter": {"buffer": biofilter, "buffer_max": max_buf},
+    }
+
+
+def test_step_reward_gather_credits_GATHER_REWARD():
+    print("test_step_reward_gather ... ", end="", flush=True)
+    from reward import GATHER_REWARD
+    prev = {0: _agent_obs([None, None, None, None])}
+    curr = {0: _agent_obs([_slot("GeothermalOre", 10), None, None, None])}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - GATHER_REWARD) < 1e-9, f"gather reward: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_process_credits_PROCESS_REWARD():
+    print("test_step_reward_process ... ", end="", flush=True)
+    from reward import PROCESS_REWARD
+    prev = {0: _agent_obs([_slot("GeothermalOre", 10), None, None, None])}
+    curr = {0: _agent_obs([_slot("HeatCell", 8), None, None, None])}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - PROCESS_REWARD) < 1e-9, f"process reward: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_deposit_full_credits_DEPOSIT_REWARD():
+    print("test_step_reward_deposit_full ... ", end="", flush=True)
+    from reward import DEPOSIT_REWARD
+    # Buffer goes 50 -> 60, intended quantity 10. Fully landed.
+    prev = {0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=50.0))}
+    curr = {0: _agent_obs([None, None, None, None],                    _bs(thermal=60.0))}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - DEPOSIT_REWARD) < 1e-9, f"deposit full reward: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_deposit_partial_overflow_credits_proportional():
+    print("test_step_reward_deposit_partial_overflow ... ", end="", flush=True)
+    from reward import DEPOSIT_REWARD
+    # Buffer 95 -> 100 (capped). Intended 10, landed 5 -> 50% reward.
+    prev = {0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=95.0))}
+    curr = {0: _agent_obs([None, None, None, None],                    _bs(thermal=100.0))}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - DEPOSIT_REWARD * 0.5) < 1e-9, f"deposit partial: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_deposit_into_full_buffer_credits_zero():
+    print("test_step_reward_deposit_into_full ... ", end="", flush=True)
+    # Buffer 100 -> 100 (already full). Inventory still cleared by sim.
+    prev = {0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=100.0))}
+    curr = {0: _agent_obs([None, None, None, None],                    _bs(thermal=100.0))}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - 0.0) < 1e-9, f"full-buffer deposit: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_action_failure_credits_negative():
+    print("test_step_reward_action_failure ... ", end="", flush=True)
+    from reward import ACTION_FAILURE_PENALTY
+    fail_lao = {"action_executed": {"action_type": "gather"}, "result": "failed_precondition"}
+    prev = {0: _agent_obs([None, None, None, None])}
+    curr = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao)}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - ACTION_FAILURE_PENALTY) < 1e-9, f"failure penalty: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_observe_only_credits_zero():
+    print("test_step_reward_observe_only ... ", end="", flush=True)
+    # No inventory change, no failed action -> zero reward.
+    obs_lao = {"action_executed": {"action_type": "noop"}, "result": "success"}
+    prev = {0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=50.0))}
+    curr = {0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=50.0),
+                          last_action_outcome=obs_lao)}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - 0.0) < 1e-9, f"observe-only: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_first_step_no_prev_credits_zero():
+    print("test_step_reward_first_step ... ", end="", flush=True)
+    curr = {0: _agent_obs([_slot("GeothermalOre", 10), None, None, None])}
+    r = compute_step_reward(None, curr)
+    assert r == 0.0, f"first step: {r}"
+    print("PASS")
+    return True
+
+
+def test_step_reward_full_cycle_sums_correctly():
+    print("test_step_reward_full_cycle ... ", end="", flush=True)
+    from reward import GATHER_REWARD, DEPOSIT_REWARD
+    # Two agents in the same window: agent 0 gathers, agent 1 deposits.
+    # base_status is the global outpost state, shared across agents in
+    # production -- mirror that here on both agents.
+    prev = {
+        0: _agent_obs([None, None, None, None],                    _bs(thermal=50.0)),
+        1: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=50.0)),
+    }
+    curr = {
+        0: _agent_obs([_slot("CryoCrystal", 10), None, None, None], _bs(thermal=60.0)),
+        1: _agent_obs([None, None, None, None],                      _bs(thermal=60.0)),
+    }
+    r = compute_step_reward(prev, curr)
+    expected = GATHER_REWARD + DEPOSIT_REWARD
+    assert abs(r - expected) < 1e-9, f"full cycle: {r}, want {expected}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_multi_agent_deposit_overflow_distributes_credit():
+    """Two agents depositing into the same near-full buffer (across consecutive
+    ticks within one observation window) split the credit so the team total
+    matches the actual buffer contribution, not 2x of it."""
+    print("test_step_reward_multi_agent_deposit_overflow ... ", end="", flush=True)
+    from reward import DEPOSIT_REWARD
+    # Both agents deposit 10 HeatCell. Buffer 95 -> 100 (5 landed, 15 wasted).
+    # Total intended = 20, team_landed = 5, fraction = 0.25.
+    # Each contributing deposit earns DEPOSIT_REWARD * 0.25 = 0.075.
+    # Total = 0.15 (matches a solo deposit of 10 into 95 -> 100).
+    prev = {
+        0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=95.0)),
+        1: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=95.0)),
+    }
+    curr = {
+        0: _agent_obs([None, None, None, None], _bs(thermal=100.0)),
+        1: _agent_obs([None, None, None, None], _bs(thermal=100.0)),
+    }
+    r = compute_step_reward(prev, curr)
+    expected = DEPOSIT_REWARD * 0.25 * 2
+    assert abs(r - expected) < 1e-9, f"multi-agent overflow: {r} want {expected}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_multi_agent_deposit_no_overflow_credits_full_for_each():
+    """Two agents both depositing fully into a not-near-full buffer each get
+    their own full DEPOSIT_REWARD."""
+    print("test_step_reward_multi_agent_deposit_no_overflow ... ", end="", flush=True)
+    from reward import DEPOSIT_REWARD
+    # Both deposit 10. Buffer 50 -> 70 (no overflow).
+    prev = {
+        0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=50.0)),
+        1: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=50.0)),
+    }
+    curr = {
+        0: _agent_obs([None, None, None, None], _bs(thermal=70.0)),
+        1: _agent_obs([None, None, None, None], _bs(thermal=70.0)),
+    }
+    r = compute_step_reward(prev, curr)
+    expected = DEPOSIT_REWARD * 2
+    assert abs(r - expected) < 1e-9, f"multi-agent no-overflow: {r} want {expected}"
+    print(f"r={r:.3f} PASS")
     return True
 
 
@@ -1011,6 +1155,17 @@ def main():
 
     for test_fn in [
         test_terminal_reward,
+        test_step_reward_gather_credits_GATHER_REWARD,
+        test_step_reward_process_credits_PROCESS_REWARD,
+        test_step_reward_deposit_full_credits_DEPOSIT_REWARD,
+        test_step_reward_deposit_partial_overflow_credits_proportional,
+        test_step_reward_deposit_into_full_buffer_credits_zero,
+        test_step_reward_action_failure_credits_negative,
+        test_step_reward_observe_only_credits_zero,
+        test_step_reward_first_step_no_prev_credits_zero,
+        test_step_reward_full_cycle_sums_correctly,
+        test_step_reward_multi_agent_deposit_overflow_distributes_credit,
+        test_step_reward_multi_agent_deposit_no_overflow_credits_full_for_each,
         test_format_location_on_route_drops_reissue_warning,
         test_format_observation_on_route_drops_zone_field,
         test_initial_prompt_suppresses_tick_compression_callout_when_tc1,

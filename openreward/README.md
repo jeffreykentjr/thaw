@@ -419,7 +419,7 @@ redeploy (description, privacy, harbor flag, external URLs).
 | `thaw-sim` Rust binary (sim mechanics) | Yes |
 | `_CONDITION_SPECS` / `_SPLIT_MAP` changes in `openreward/tasks.py` | Yes |
 | Cookbook YAML knobs (`num_epochs`, `batch_size`, `max_active_tasks`, `rollout_timeout`, sliding-window settings, model/lora_rank/temperature, etc.) | No -- read locally by the cookbook runner |
-| `task_spec` values (`tick_rate`, `prompt_variant`, `synchronous`, `condition_id`, `seed`, `completion_bonus`) passed via `task_spec_overrides` | No -- merged into each session at create time |
+| `task_spec` values (`tick_rate`, `prompt_variant`, `synchronous`, `condition_id`, `seed`) passed via `task_spec_overrides` | No -- merged into each session at create time |
 | `--concurrency` / `--max-scale` (`orwd update-link`) | No -- runtime config |
 | Multiple OR env aliases pointing at the same image | Yes (each alias is a separate deployment) |
 
