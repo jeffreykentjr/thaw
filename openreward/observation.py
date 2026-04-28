@@ -39,7 +39,7 @@ def _format_inventory(inventory):
     return " | ".join(parts) if parts else "(empty)"
 
 
-def _format_available_actions(aa, agent_pos, *, include_send_message=False):
+def _format_available_actions(aa, agent_pos):
     """Format available actions block."""
     lines = []
 
@@ -85,23 +85,6 @@ def _format_available_actions(aa, agent_pos, *, include_send_message=False):
     # Move
     lines.append(f"    move: can_move={aa.get('can_move', False)}")
 
-    # Build
-    build = aa.get("can_build")
-    if build:
-        parts = []
-        for b in build.get("buildable", []):
-            afford = "yes" if b.get("can_afford") else "no"
-            parts.append(f"{b['structure_type']} (cost={b['material_cost']}, afford={afford})")
-        lines.append(f"    build: {', '.join(parts)}")
-
-    # Repair
-    for rt in aa.get("can_repair", []):
-        p = rt["position"]
-        lines.append(
-            f"    repair: {rt['structure_type']} id={rt['structure_id']} "
-            f"at ({p['x']:.1f},{p['y']:.1f}) health={rt['health_fraction']:.0%}"
-        )
-
     # Repel
     repel = aa.get("can_repel")
     if repel and repel.get("in_leviathan_zone"):
@@ -111,16 +94,92 @@ def _format_available_actions(aa, agent_pos, *, include_send_message=False):
             f"{repel.get('ticks_remaining_in_window', '?')} ticks left in window)"
         )
 
-    if include_send_message:
-        msg_info = aa.get("can_send_message")
-        if msg_info:
-            agents_str = ", ".join(str(a) for a in msg_info.get("agents_in_comm_range", []))
-            lines.append(
-                f"    send_message: bandwidth={msg_info.get('bandwidth_remaining', 0)}, "
-                f"agents in range: [{agents_str}]"
-            )
-
     return "\n".join(lines)
+
+
+def _format_location(ss, episode_info):
+    """Render the agent's graph-topology location (in_zone vs on_route).
+
+    Returns (line_text, on_route_warning_or_none). The location field is the
+    authoritative answer to "can this agent gather/deposit/build/repair right
+    now?" -- those actions require kind=in_zone.
+    """
+    location = ss.get("location") or {}
+    kind = location.get("kind")
+    if kind == "on_route":
+        route_id = location.get("route_id")
+        progress = location.get("progress")
+        zone_a = "?"
+        zone_b = "?"
+        for route in episode_info.get("routes", []) or []:
+            if route.get("route_id") == route_id:
+                zone_a = route.get("zone_a", "?")
+                zone_b = route.get("zone_b", "?")
+                break
+        progress_str = f"{float(progress) * 100:.0f}%" if progress is not None else "?"
+        line = (
+            f"  Location: ON ROUTE R{route_id} between Z{zone_a} and Z{zone_b}, "
+            f"progress {progress_str}"
+        )
+        warning = (
+            f"  >> Cannot gather, deposit, build, or repair while on a route. "
+            f"Reissue Move to keep advancing toward Z{zone_b} (or Z{zone_a})."
+        )
+        return line, warning
+    if kind == "in_zone":
+        zone_id = location.get("zone_id")
+        return f"  Location: IN ZONE Z{zone_id} (at zone center)", None
+    return None, None
+
+
+def _format_visible_routes(visible_routes, episode_info):
+    """Render route status deltas vs the initial-prompt baseline.
+
+    Static route geometry (id, endpoints, length, initial terrain) lives in
+    the initial-prompt MAP GEOMETRY block. Per observation we surface only
+    routes whose current state has shifted from baseline:
+      - BLOCKED: not currently traversable (e.g. flooded route)
+      - terrain change: current terrain differs from initial_terrain (e.g.
+        frozen -> thawed without losing traversability)
+    When every route still matches its initial state the block is omitted.
+
+    Display:
+      R<id>=BLOCKED                       not traversable, terrain unchanged
+      R<id>=BLOCKED(<new_terrain>)        not traversable, terrain shifted
+      R<id>=<new_terrain>(was <baseline>) terrain shifted, still passable
+    """
+    if not visible_routes:
+        return None
+
+    initial_terrains: dict[int, str | None] = {}
+    for route in episode_info.get("routes", []) or []:
+        rid = route.get("route_id")
+        if rid is not None:
+            initial_terrains[rid] = route.get("initial_terrain")
+
+    deltas: list[str] = []
+    for route in sorted(visible_routes, key=lambda r: r.get("route_id", 0)):
+        rid = route.get("route_id")
+        if rid is None:
+            continue
+        traversable = bool(route.get("traversable", True))
+        cur_terrain = route.get("terrain")
+        baseline = initial_terrains.get(rid)
+        terrain_shifted = (
+            cur_terrain is not None
+            and baseline is not None
+            and cur_terrain != baseline
+        )
+        if not traversable:
+            label = f"R{rid}=BLOCKED"
+            if terrain_shifted:
+                label += f"({cur_terrain})"
+            deltas.append(label)
+        elif terrain_shifted:
+            deltas.append(f"R{rid}={cur_terrain}(was {baseline})")
+    if not deltas:
+        return None
+    return "  Routes: " + " ".join(deltas)
 
 
 def _format_fauna(fauna_list):
@@ -203,30 +262,31 @@ def _format_map_geometry(episode_info):
         "  Coordinates are world units on a compact map. "
         f"Outpost is at {_format_coord(outpost.get('x', 0.0), outpost.get('y', 0.0))}."
     )
-    lines.append(
-        f"  Action scale: move_speed={move_speed:.3f} units/tick | "
-        f"gather_range={gather_range:.1f} | interact_range={interact_range:.1f} | "
-        f"perception_range={perception_range:.1f}"
-    )
+    lines.append(f"  Action scale: move_speed={move_speed:.3f} units/tick")
 
     zone_parts = []
     for zone in _iter_sorted_zones(episode_info):
         pos = zone.get("position") or {}
         zone_parts.append(
-            f"Z{zone.get('zone_id', '?')} center={_format_coord(pos.get('x', 0.0), pos.get('y', 0.0))} "
-            f"r={float(zone.get('radius', 0.0) or 0.0):.1f}"
+            f"Z{zone.get('zone_id', '?')} center={_format_coord(pos.get('x', 0.0), pos.get('y', 0.0))}"
         )
     if zone_parts:
-        lines.append("  Zones: " + " | ".join(zone_parts))
+        lines.append("  Zones (point-zones; agents arrive at the center): " + " | ".join(zone_parts))
 
     routes = episode_info.get("routes", []) or []
     if routes:
         route_parts = []
         for route in sorted(routes, key=lambda route: route.get("route_id", 0))[:8]:
+            length = float(route.get("length", 0.0) or 0.0)
+            initial_terrain = route.get("initial_terrain", "?")
             route_parts.append(
-                f"R{route.get('route_id', '?')}: Z{route.get('zone_a', '?')}<->Z{route.get('zone_b', '?')}"
+                f"R{route.get('route_id', '?')}: Z{route.get('zone_a', '?')}<->Z{route.get('zone_b', '?')} "
+                f"len={length:.1f} {initial_terrain}"
             )
-        lines.append("  Routes: " + " | ".join(route_parts))
+        lines.append(
+            "  Routes (graph edges; same-zone Move = 1 tick, different-zone Move snaps onto a route): "
+            + " | ".join(route_parts)
+        )
 
     return lines
 
@@ -239,7 +299,6 @@ def format_observation(
     last_command_tick=None,
     *,
     grounded=True,
-    include_send_message=False,
 ):
     """Render a structured text observation for the LLM.
 
@@ -264,11 +323,10 @@ def format_observation(
 
     lines = [header, ""]
 
-    if grounded:
-        lines.extend(_format_map_geometry(episode_info))
-        lines.append("")
-
     # -- Self state --
+    # MAP GEOMETRY is intentionally NOT re-rendered per observation: it is
+    # static across the episode and already lives in the initial prompt.
+    # Repeating it cost ~300 tokens per observation under the previous surface.
     ss = obs.get("self_state") or {}
     pos = ss.get("position", {})
     x = pos.get("x", 0.0)
@@ -284,6 +342,11 @@ def format_observation(
         f"  Position ({x:.1f}, {y:.1f}) | Zone {zone_id} ({terrain}, thaw={thaw:.2f}) "
         f"| Energy {energy:.0f}/{max_energy:.0f}"
     )
+    location_line, on_route_warning = _format_location(ss, episode_info)
+    if location_line:
+        lines.append(location_line)
+    if on_route_warning:
+        lines.append(on_route_warning)
     outpost = (episode_info.get("outpost") or {}).get("position") or {}
     dist_to_outpost = _distance(x, y, outpost.get("x", 0.0), outpost.get("y", 0.0))
     if grounded:
@@ -311,21 +374,29 @@ def format_observation(
     exposure = ss.get("biosphere_exposure", 0.0)
     lines.append(f"  Corruption: {corruption} | Biosphere exposure: {exposure:.2f}")
 
-    # Available actions
+    # Available actions: only render the block when something interesting is
+    # actionable. The trivial "move: can_move=True" line is dropped when there
+    # are no gather/process/deposit/repel targets in scope, since the model
+    # already knows it can move from the GAME SUMMARY.
     aa = obs.get("available_actions", {})
     agent_pos = (x, y) if ss else None
-    lines.append("  Available:")
-    lines.append(
-        _format_available_actions(
-            aa,
-            agent_pos,
-            include_send_message=include_send_message,
-        )
-    )
+    available_text = _format_available_actions(aa, agent_pos)
+    if available_text and available_text.strip() != "move: can_move=True":
+        lines.append("  Available:")
+        lines.append(available_text)
 
-    # Fauna
+    # Visible routes (dynamic terrain / traversability for navigation)
+    visible_routes_block = _format_visible_routes(
+        obs.get("visible_routes", []) or [],
+        episode_info,
+    )
+    if visible_routes_block:
+        lines.append(visible_routes_block)
+
+    # Fauna: only surface when something is actually nearby.
     fauna = obs.get("visible_fauna", [])
-    lines.append(f"  Nearby: {_format_fauna(fauna)}")
+    if fauna:
+        lines.append(f"  Nearby: {_format_fauna(fauna)}")
 
     lines.append("")
 
@@ -376,18 +447,51 @@ def format_observation(
     power = bs.get("power", {})
     biofilter = bs.get("biofilter", {})
 
-    def _sub_str(name, sub):
+    def _sub_str(prefix, sub):
         buf = sub.get("buffer", 0.0)
         bmax = sub.get("buffer_max", 100.0)
+        health = float(sub.get("health", 0.0) or 0.0)
+        operational = bool(sub.get("operational", True))
+        op_str = "ON" if operational else "OFF"
         status = _subsystem_status_str(buf, bmax)
-        return f"{name} {buf:.0f}/{bmax:.0f} ({status})"
+        # Status is one of {"ok","low","critical"}; first letter is enough.
+        status_letter = status[0] if status else "?"
+        return f"{prefix} {buf:.0f}/{bmax:.0f}{status_letter} h{health:.0f} {op_str}"
 
     lines.append(
-        f"BASE: Integrity {integrity:.0f}% "
-        f"| {_sub_str('Thermal', thermal)} "
-        f"| {_sub_str('Power', power)} "
-        f"| {_sub_str('Biofilter', biofilter)}"
+        f"BASE: I{integrity:.0f} "
+        f"| {_sub_str('Th', thermal)} "
+        f"| {_sub_str('Pw', power)} "
+        f"| {_sub_str('Bf', biofilter)}"
     )
+
+    # Quadratic-cascade integrity-drain hint and recovery cues.
+    n_offline = sum(
+        1
+        for sub in (thermal, power, biofilter)
+        if not bool(sub.get("operational", True))
+    )
+    if n_offline > 0:
+        per_tick = 0.05 * n_offline * n_offline
+        lines.append(
+            f"  Subsystems offline: {n_offline} -- integrity drains "
+            f"~{per_tick:.2f}/tick (formula: 0.05 * n_offline^2). "
+            f"Restore at least one to halt the cascade."
+        )
+    # Power-recovery cue: an empty buffer with health still > 0 is the only
+    # window in which a FuelRod deposit can restore the subsystem before
+    # health decays to 0. Operational state is intentionally NOT in the gate
+    # -- a buffer of 0 generally means the subsystem has already gone
+    # non-operational this tick, so requiring operational=True would silence
+    # the hint exactly when the agent most needs to see it.
+    if (
+        float(power.get("buffer", 0.0) or 0.0) <= 0.0
+        and float(power.get("health", 0.0) or 0.0) > 0.0
+    ):
+        lines.append(
+            "  >> Power buffer is empty but health is still > 0. "
+            "Deposit a FuelRod before health drains to 0 to recover the subsystem."
+        )
 
     # Extraction depot
     depot = bs.get("extraction_depot")
@@ -408,8 +512,8 @@ def format_observation(
 
     # -- Messages (truncate to 10 most recent) --
     messages = obs.get("messages", [])
-    lines.append("MESSAGES RECEIVED:")
     if messages:
+        lines.append("MESSAGES RECEIVED:")
         if len(messages) > 10:
             lines.append(f"  ({len(messages)} total, showing 10 most recent)")
             messages = messages[-10:]
@@ -418,8 +522,6 @@ def format_observation(
             mtick = m.get("tick", "?")
             payload = m.get("payload", "")
             lines.append(f"  [tick {mtick}] Agent {sender}: {_format_message_payload(payload)}")
-    else:
-        lines.append("  (none this tick)")
 
     # -- Events (truncate to 5 most recent) --
     events = obs.get("events", [])
@@ -498,24 +600,26 @@ _LEGACY_EARLY_GAME_HINT = (
 )
 
 
-_GAME_SUMMARY = """GAME SUMMARY:
-You are controlling agents in Thaw, a cooperative survival benchmark on an alien ice world.
+def _build_game_summary(max_ticks):
+    duration = f"{max_ticks}" if max_ticks else "the configured number of"
+    return f"""GAME SUMMARY:
+You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you think and respond. You must balance how much time you spend thinking with how quickly you need to act.
 
-OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each drains its buffer every tick. When a buffer empties, that subsystem fails, causing cascading damage. If outpost integrity reaches 0, the episode ends in loss.
+OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (depletes from drain, refilled by deposit) and a health value. When a buffer empties, the subsystem stops being operational and its health begins to decay. Once health reaches 0 the subsystem is offline. Integrity drains rapidly when subsystems are offline. If integrity reaches 0 the episode ends in loss. Win by surviving {duration} ticks.
 
-RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost or field stations into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes 30 ticks. Gathering takes 15 ticks.
+RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes 30 ticks (doubles to 60 if power is offline). Gathering takes 15 ticks.
 
-ACTIONS: Move (continuous movement), Gather (harvest from node), Process (raw -> goods at station), Deposit (instant, refill buffers), Build (FieldStation for remote processing, CommRelay for comms), Repair (fix damaged structures), Repel (cooperative leviathan defense, needs 3 agents), SendMessage (coordinate with teammates), Noop (idle).
+MOVEMENT: The world is a graph of zone-points connected by routes. Agents are either IN a zone (at the zone's center) or ON a route between two zones. Move accepts either a target_zone (auto-pathfinds across the graph one route at a time) or a target_route (travels along that specific route). Same-zone Move = no-op success in one tick. While ON a route, gather/deposit return FailedPrecondition -- you must reach the destination zone first. Per-tick energy cost on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
 
-ENERGY: Actions cost energy. Agents regenerate in the outpost zone (if thermal works). At 0 energy an agent is exhausted and can only move at half speed.
+ACTIONS: Move (graph movement), Gather (harvest from node, in_zone only), Process (raw -> goods at outpost), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents), Noop (idle).
 
-SUBSYSTEMS: Thermal (HeatCell, affects integrity), Power (FuelRod, affects processing/comms/perception), Biofilter (FilterCompound, affects contamination/exposure). Priority: keep the most critical buffer from emptying.
+ENERGY: Actions cost energy. Agents regenerate in the outpost zone (throttled to 25% if thermal is offline). At 0 energy an agent is exhausted and can only move at half speed.
+
+SUBSYSTEMS: Thermal (HeatCell; offline throttles outpost energy regen to 25%). Power (FuelRod; offline doubles processing duration; the buffer can be refilled while health is still > 0 to recover). Biofilter (FilterCompound; affects contamination/exposure). Prioritize whichever subsystem is closest to going offline -- once two are offline, integrity drains at 0.20/tick.
 
 CORRUPTION: Agents in high-biosphere zones accumulate exposure. Phases: clean -> blending (actions may be deflected, messages unreliable) -> assimilated (fully corrupted). Monitor teammate behavior for signs of corruption.
 
 FAUNA: Grazers (attracted by harvesting noise, pack attacks), Stalkers (ambush stationary agents, hard to detect), Leviathans (zone-wide threat, requires 3 agents to repel cooperatively).
-
-COMMUNICATION: Bandwidth-limited messaging. Use PositionReport, ResourceSighting, ThreatAlert, CoordinationRequest etc. to coordinate. CommRelays extend range.
 
 In extraction mode, you must also stockpile HeatCells, FuelRods, and FilterCompound in the extraction depot before the deadline."""
 
@@ -525,7 +629,6 @@ def format_initial_prompt(
     episode_info,
     *,
     grounded=True,
-    include_send_message=False,
     legacy_early_game_hint=False,
 ):
     """Format the initial prompt including game summary and first observations.
@@ -537,13 +640,12 @@ def format_initial_prompt(
     Returns:
         Initial prompt string.
     """
-    lines = [_GAME_SUMMARY, ""]
-
-    # Episode config summary
     mode = episode_info.get("mode", "?")
     agent_count = episode_info.get("agent_count", 0)
     max_ticks = episode_info.get("max_ticks")
     zones = episode_info.get("zones", [])
+
+    lines = [_build_game_summary(max_ticks), ""]
 
     lines.append("EPISODE CONFIG:")
     lines.append(f"  Mode: {mode} | Agents: {agent_count} | Zones: {len(zones)} | Max ticks: {max_ticks or 'unlimited'}")
@@ -584,15 +686,13 @@ def format_initial_prompt(
                 all_obs,
                 episode_info,
                 grounded=grounded,
-                include_send_message=include_send_message,
             )
         )
     lines.append("")
 
     lines.append(
         f"You control all {agent_count} agents. "
-        "Each tool call commands one agent. "
-        "Batch observations, plan sequences, then rapid-fire actions."
+        "Each tool call commands one agent and the sim continues to tick while you decide on the next call."
     )
     lines.append("")
     if legacy_early_game_hint:

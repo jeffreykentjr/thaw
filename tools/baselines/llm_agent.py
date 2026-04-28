@@ -28,8 +28,6 @@ from openreward.server import (
     GatherParams,
     ProcessParams,
     DepositParams,
-    BuildParams,
-    RepairParams,
     RepelParams,
     GetRulesParams,
 )
@@ -64,10 +62,16 @@ TOOLS = [
         "function": {
             "name": "move_to",
             "description": (
-                "Move an agent toward a target position. "
-                "In continuous mode this may return pending while the agent is still traveling; "
-                "in synchronous mode the tool blocks until the move resolves. "
-                "Movement costs energy. Terrain affects speed."
+                "Move an agent across the zone graph. Provide exactly one of "
+                "target_zone (auto-pathfinds across the graph one route at a time) "
+                "or target_route (travels along that specific route from the agent's "
+                "current zone to the route's other endpoint). Same-zone Move = no-op "
+                "success in one tick. While ON a route, gather/deposit return "
+                "FailedPrecondition -- reach the destination zone first. Per-tick "
+                "energy on a route scales with route terrain; flooded routes are "
+                "impassable. In continuous mode this may return pending while the "
+                "agent is still traveling; in synchronous mode the tool blocks "
+                "until the move resolves."
             ),
             "parameters": {
                 "type": "object",
@@ -76,16 +80,21 @@ TOOLS = [
                         "type": "integer",
                         "description": "Agent to command (0-3)",
                     },
-                    "target_x": {
-                        "type": "number",
-                        "description": "Target X coordinate",
+                    "target_zone": {
+                        "type": "integer",
+                        "description": (
+                            "Destination zone ID. Auto-pathfinds across the graph."
+                        ),
                     },
-                    "target_y": {
-                        "type": "number",
-                        "description": "Target Y coordinate",
+                    "target_route": {
+                        "type": "integer",
+                        "description": (
+                            "Route ID to travel along. Sends the agent to the "
+                            "route's other endpoint from its current zone."
+                        ),
                     },
                 },
-                "required": ["agent_id", "target_x", "target_y"],
+                "required": ["agent_id"],
             },
         },
     },
@@ -97,7 +106,7 @@ TOOLS = [
                 "Command an agent to gather from a resource node. "
                 "Takes 15 ticks. In continuous mode this may return pending; "
                 "in synchronous mode the tool blocks until the gather resolves. "
-                "Agent must be within gather range of the node."
+                "Agent must be IN the node's zone (kind=in_zone)."
             ),
             "parameters": {
                 "type": "object",
@@ -185,66 +194,6 @@ TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": "build",
-            "description": (
-                "Build a structure. FieldStation (60 ticks, 1 remote processing slot) "
-                "or CommRelay (30 ticks, extends communication range). "
-                "In continuous mode this may return pending; in synchronous mode the tool "
-                "blocks until the build resolves. Requires BuildingMaterial in inventory."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "agent_id": {
-                        "type": "integer",
-                        "description": "Agent to command (0-3)",
-                    },
-                    "structure_type": {
-                        "type": "string",
-                        "enum": ["FieldStation", "CommRelay"],
-                        "description": "'FieldStation' or 'CommRelay'",
-                    },
-                    "position_x": {
-                        "type": "number",
-                        "description": "Build position X coordinate",
-                    },
-                    "position_y": {
-                        "type": "number",
-                        "description": "Build position Y coordinate",
-                    },
-                },
-                "required": ["agent_id", "structure_type", "position_x", "position_y"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "repair",
-            "description": (
-                "Repair a damaged structure. In continuous mode this may return pending; "
-                "in synchronous mode the tool blocks until the repair resolves. "
-                "Consumes BuildingMaterial from inventory."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "agent_id": {
-                        "type": "integer",
-                        "description": "Agent to command (0-3)",
-                    },
-                    "target": {
-                        "type": "integer",
-                        "description": "Structure entity ID to repair",
-                    },
-                },
-                "required": ["agent_id", "target"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "repel",
             "description": (
                 "Contribute to repelling a leviathan in a zone. In continuous mode this may "
@@ -321,33 +270,25 @@ def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
 
     tool_by_name = {tool["function"]["name"]: tool for tool in tools}
     tool_by_name["move_to"]["function"]["description"] = (
-        "Move an agent toward a target position. "
+        "Move an agent across the zone graph. Provide exactly one of target_zone "
+        "(auto-pathfinds across the graph) or target_route (travels along that "
+        "specific route to its other endpoint). Same-zone Move = no-op success in "
+        "one tick. While ON a route, gather/deposit return FailedPrecondition. "
+        "Per-tick energy on a route scales with route terrain. "
         f"{long_action_note}"
-        "Movement costs energy. Terrain affects speed."
     )
     tool_by_name["gather"]["function"]["description"] = (
-        "Command an agent to gather from a resource node. "
-        "Takes 15 ticks. "
+        "Command an agent to gather from a resource node. Takes 15 ticks. "
         f"{long_action_note}"
-        "Agent must be within gather range of the node."
+        "Agent must be IN the node's zone (kind=in_zone). An agent on a route "
+        "cannot gather; reach the destination zone first."
     )
     tool_by_name["process"]["function"]["description"] = (
-        "Process a raw resource into goods at a station. Takes 30 ticks. "
+        "Process a raw resource into goods at the outpost. Takes 30 ticks normally, "
+        "doubled to 60 ticks while the Power subsystem is offline. "
         f"{long_action_note}"
         "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
-        "XenofloraSample -> FilterCompound. "
-        "Set building_material=true to produce BuildingMaterial instead."
-    )
-    tool_by_name["build"]["function"]["description"] = (
-        "Build a structure. FieldStation (60 ticks, 1 remote processing slot) "
-        "or CommRelay (30 ticks, extends communication range). "
-        f"{long_action_note}"
-        "Requires BuildingMaterial in inventory."
-    )
-    tool_by_name["repair"]["function"]["description"] = (
-        "Repair a damaged structure. "
-        f"{long_action_note}"
-        "Consumes BuildingMaterial from inventory."
+        "XenofloraSample -> FilterCompound."
     )
     tool_by_name["repel"]["function"]["description"] = (
         "Contribute to repelling a leviathan in a zone. "
@@ -365,8 +306,6 @@ _DISPATCH = {
     "gather": lambda env, args: env.gather(GatherParams(**args)),
     "process": lambda env, args: env.process(ProcessParams(**args)),
     "deposit": lambda env, args: env.deposit(DepositParams(**args)),
-    "build": lambda env, args: env.build(BuildParams(**args)),
-    "repair": lambda env, args: env.repair(RepairParams(**args)),
     "repel": lambda env, args: env.repel(RepelParams(**args)),
     "get_rules": lambda env, args: env.get_rules(GetRulesParams()),
 }
@@ -648,9 +587,13 @@ def build_system_message(initial_prompt):
         "- First observe all agents to understand the current state.\n"
         "- Prioritize keeping subsystem buffers from emptying. "
         "Check which buffer is lowest and gather/process/deposit that resource first.\n"
+        "- Subsystem failure is graceful: when a buffer empties, the subsystem stops being operational and health begins to decay; refilling the buffer before health hits 0 recovers it. Power buffer empty does NOT instantly fail the subsystem.\n"
+        "- Integrity drains 0 when all subsystems are operational and 0.05 * n_offline^2 per tick otherwise; one offline subsystem is survivable for many ticks, two offline cascades fast.\n"
+        "- Movement is graph-constrained: each agent is either IN a zone or ON a route. While ON a route, gather/deposit will fail -- watch the LOCATION line. Plan around route traversal time when dispatching to far zones.\n"
         "- Assign agents to different resource types for parallelism.\n"
         "- The resource chain is: gather raw -> process at station -> deposit at outpost.\n"
-        "- Keep agents near the outpost zone for energy regeneration.\n"
+        "- Keep agents near the outpost zone for energy regeneration. Thermal offline throttles regen to 25%, so prioritize thermal recovery if energy is bottlenecking the team.\n"
+        "- Power offline doubles processing duration; if power is offline, expect process tools to take ~60 ticks instead of 30.\n"
         "- Watch for fauna threats and low energy.\n"
         "- Call one tool at a time. Each tool call commands one agent.\n"
         "- Focus on observe, move_to, gather, process, deposit, and get_rules.\n"
@@ -1045,8 +988,8 @@ def main():
         description="Vanilla LLM baseline agent for Thaw"
     )
     parser.add_argument(
-        "--config", default="baseline",
-        help="Episode config name (default: baseline)",
+        "--config", default="route_phased",
+        help="Episode config name (default: route_phased)",
     )
     parser.add_argument(
         "--tick-rate", type=int, default=2,
