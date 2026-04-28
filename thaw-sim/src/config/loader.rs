@@ -17,8 +17,11 @@ pub fn load_episode_config(path: &Path) -> Result<EpisodeConfig, String> {
 }
 
 fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
-    if config.tick_rate == 0 {
-        return Err("tick_rate must be > 0".to_string());
+    if !config.tick_rate.is_finite() || config.tick_rate <= 0.0 {
+        return Err(format!(
+            "tick_rate must be > 0 (got {}); NaN and non-positive values are invalid",
+            config.tick_rate,
+        ));
     }
 
     if config.agents.count == 0 {
@@ -196,7 +199,7 @@ sabotage_ceiling = 0.8
         let config = load_episode_config(tmpfile.path());
         assert!(config.is_ok(), "config load failed: {:?}", config.err());
         let config = config.unwrap();
-        assert_eq!(config.tick_rate, 60);
+        assert_eq!(config.tick_rate, 60.0);
         assert_eq!(config.seed, 42);
         assert_eq!(config.agents.count, 4);
         assert_eq!(config.map.zones.len(), 2);

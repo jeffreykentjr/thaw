@@ -367,7 +367,9 @@ class ThawEnvironment(Environment):
     def setup(self):
         """Start thaw-sim and register all agents."""
         config_name = self.task_spec.get("config", "standard")
-        tick_rate = self.task_spec.get("tick_rate", 2)
+        # Float cast so sub-Hz rates (e.g. 0.5, 0.25) survive the trip into
+        # the sim's TOML config -- the sim wire schema is now f32.
+        tick_rate = float(self.task_spec.get("tick_rate", 2))
         realtime = self.task_spec.get("realtime", True)
         synchronous = self.task_spec.get("synchronous", False)
         prompt_variant = self.task_spec.get("prompt_variant", "default")
@@ -641,7 +643,7 @@ class ThawEnvironment(Environment):
                         })
                         progress_last_emitted = now
 
-                poll_timeout = max(2.0, 3.0 / max(self._tick_rate, 1))
+                poll_timeout = max(2.0, 3.0 / max(self._tick_rate, 1.0))
                 deadline = time.monotonic() + poll_timeout
                 while time.monotonic() < deadline:
                     curr_obs = self.bridge.get_latest_observation(agent_id)

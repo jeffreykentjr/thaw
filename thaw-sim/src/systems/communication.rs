@@ -362,7 +362,7 @@ mod tests {
     fn comm_test_config(route_distance: f32) -> EpisodeConfig {
         EpisodeConfig {
             seed: 1,
-            tick_rate: 60,
+            tick_rate: 60.0,
             realtime_lock: false,
             max_ticks: Some(60),
             game_mode: GameMode::Endurance,

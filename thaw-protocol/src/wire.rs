@@ -29,7 +29,12 @@ pub struct RegistrationResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EpisodeInfo {
-    pub tick_rate: u32,
+    /// Sim clock rate in ticks per real-time second. Float so configs can
+    /// run sub-Hz (e.g. 0.5 or 0.25) without protocol changes -- useful for
+    /// experiments that want to give a slow LLM many decisions per episode.
+    /// Integer rates (60, 2, 1) still work; existing TOML configs that
+    /// declared tick_rate as an integer literal coerce cleanly.
+    pub tick_rate: f32,
     pub realtime_lock: bool,
     pub max_ticks: Option<u64>,
 
