@@ -182,7 +182,7 @@ TOOLS = [
                     },
                     "target": {
                         "type": "integer",
-                        "description": "Target entity ID (outpost or extraction depot)",
+                        "description": "Target entity ID (outpost)",
                     },
                     "slot": {
                         "type": "integer",
@@ -594,6 +594,8 @@ def build_system_message(initial_prompt):
     strategy = (
         "\n\nSTRATEGY HINTS:\n"
         "- Use observe (free, no-action) to inspect any agent's current state without consuming a tick. Survey your team before deciding what to do.\n"
+        "- When in a zone with unknown nodes, call observe first -- it lists every gatherable node with its resource_type, node_id, and current quantity/quality. Don't guess names or IDs.\n"
+        "- Watch zone thaw_level. Some resources are thaw-gated (see the NODE DIRECTORY in the initial prompt for thresholds); attempting to gather a node in a zone whose thaw_level is below the gate just fails. Move agents to higher-thaw zones first when waiting for early-game lanes to unlock.\n"
         "- Prioritize keeping subsystem buffers from emptying. "
         "Check which buffer is lowest and gather/process/deposit that resource first.\n"
         "- Subsystem failure is graceful: when a buffer empties, the subsystem stops being operational and health begins to decay; refilling the buffer before health hits 0 recovers it. Power buffer empty does NOT instantly fail the subsystem.\n"

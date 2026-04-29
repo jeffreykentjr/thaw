@@ -49,46 +49,39 @@ def _format_inventory(inventory):
     return " | ".join(parts) if parts else "(empty)"
 
 
-def _format_available_actions(aa, agent_pos):
+def _format_available_actions(aa):
     """Format available actions block."""
     lines = []
 
-    # Gather targets -- truncate to 5 nearest
-    gather_targets = aa.get("can_gather", [])
-    if gather_targets and agent_pos:
-        ax, ay = agent_pos
-        gather_targets = sorted(
-            gather_targets,
-            key=lambda g: _distance(ax, ay, g["position"]["x"], g["position"]["y"]),
-        )
-        gather_targets = gather_targets[:5]
+    # Gather targets -- truncate to 5 entries. Under the route refactor an
+    # in-zone agent is at the zone center, so all gatherable nodes in the
+    # zone are equivalently reachable -- no XY-distance sort needed. Keep
+    # node_id stable order for predictable rendering.
+    gather_targets = sorted(
+        aa.get("can_gather", []) or [],
+        key=lambda g: g.get("node_id", 0),
+    )[:5]
     for g in gather_targets:
-        p = g["position"]
         lines.append(
-            f"    gather: node_{g['node_id']} {g['resource_type']} "
-            f"at ({p['x']:.1f},{p['y']:.1f}) "
+            f"    gather: {g['resource_type']} (node_{g['node_id']}) "
             f"qty={g['estimated_quantity']:.0f} q={g['estimated_quality']:.1f}"
         )
 
     # Process targets
     for pt in aa.get("can_process", []):
-        p = pt["position"]
         slots_str = ", ".join(str(s) for s in pt.get("processable_inventory_slots", []))
         lines.append(
             f"    process: station_{pt['station_id']} "
-            f"at ({p['x']:.1f},{p['y']:.1f}) "
             f"slots={pt.get('open_slots', 0)} open, "
             f"can process slots [{slots_str}]"
         )
 
     # Deposit targets
     for dt in aa.get("can_deposit", []):
-        p = dt["position"]
         accepts = ", ".join(dt.get("accepts", []))
         slots_str = ", ".join(str(s) for s in dt.get("depositable_inventory_slots", []))
         lines.append(
             f"    deposit: {dt['target_type']} "
-            f"at ({p['x']:.1f},{p['y']:.1f}) "
             f"accepts {accepts} -- depositable slots [{slots_str}]"
         )
 
@@ -283,7 +276,7 @@ def _iter_sorted_zones(episode_info):
 def _format_map_geometry(episode_info):
     """Summarize global map geometry and operational constants for grounding."""
     outpost_data = episode_info.get("outpost") or {}
-    outpost = outpost_data.get("position") or {}
+    outpost_zone_id = outpost_data.get("zone_id")
     params = episode_info.get("params") or {}
     move_speed = float(params.get("movement_speed", 0.0) or 0.0)
     base_move_cost = float(params.get("base_move_cost", 0.0) or 0.0)
@@ -294,22 +287,9 @@ def _format_map_geometry(episode_info):
     energy_regen_rate = float(episode_info.get("energy_regen_rate", 0.0) or 0.0)
     max_energy = float(episode_info.get("max_energy", 0.0) or 0.0)
 
-    # Terrain multipliers are hardcoded in the Rust sim:
-    # thaw-sim/src/systems/simulation.rs::terrain_multiplier()
-    # Mirrored here so the model can compute traversal energy cost.
-    terrain_multipliers = {
-        "frozen": 1.0,
-        "thaw_boundary": 1.0,
-        "thawed": 1.0,
-        "overgrown": 1.5,
-        "flooded": None,  # impassable
-    }
-
     lines = ["MAP GEOMETRY:"]
-    lines.append(
-        "  Coordinates are world units on a compact map. "
-        f"Outpost is at {_format_coord(outpost.get('x', 0.0), outpost.get('y', 0.0))}."
-    )
+    if outpost_zone_id is not None:
+        lines.append(f"  Outpost is in Zone {outpost_zone_id}.")
     lines.append(
         f"  Action scale: move_speed={move_speed:.3f} units/tick "
         f"| gather={gather_duration} ticks "
@@ -337,12 +317,10 @@ def _format_map_geometry(episode_info):
             f"| biofilter={biofilter_drain:.4f}/tick"
         )
 
-    zone_parts = []
-    for zone in _iter_sorted_zones(episode_info):
-        pos = zone.get("position") or {}
-        zone_parts.append(
-            f"Z{zone.get('zone_id', '?')} {_format_coord(pos.get('x', 0.0), pos.get('y', 0.0))}"
-        )
+    zone_parts = [
+        f"Z{zone.get('zone_id', '?')}"
+        for zone in _iter_sorted_zones(episode_info)
+    ]
     if zone_parts:
         lines.append("  Zones: " + " | ".join(zone_parts))
 
@@ -424,15 +402,14 @@ def format_observation(
     location_kind = ((ss.get("location") or {}).get("kind"))
     on_route = location_kind == "on_route"
     lines.append(f"AGENT {agent_id} (you commanded this agent):")
+    # XY is sim-internal under the route refactor (PR #146): the model
+    # interacts via zone IDs and route IDs only. Surface the zone-scoped
+    # state instead and let the LOCATION line below carry route progress.
     if on_route:
-        # On-route agents are between zones; the zone field would refer to
-        # the zone they most recently left and just confuses the model.
-        lines.append(
-            f"  Position ({x:.1f}, {y:.1f}) | Energy {energy:.0f}/{max_energy:.0f}"
-        )
+        lines.append(f"  Energy {energy:.0f}/{max_energy:.0f}")
     else:
         lines.append(
-            f"  Position ({x:.1f}, {y:.1f}) | Zone {zone_id} ({terrain}, thaw={thaw:.2f}) "
+            f"  Zone {zone_id} ({terrain}, thaw={thaw:.2f}) "
             f"| Energy {energy:.0f}/{max_energy:.0f}"
         )
     commanded_target = None
@@ -445,13 +422,6 @@ def format_observation(
         lines.append(location_line)
     if on_route_note:
         lines.append(on_route_note)
-    outpost = (episode_info.get("outpost") or {}).get("position") or {}
-    dist_to_outpost = _distance(x, y, outpost.get("x", 0.0), outpost.get("y", 0.0))
-    if grounded:
-        lines.append(
-            f"  Relative to outpost: {_format_coord(x - outpost.get('x', 0.0), y - outpost.get('y', 0.0))} "
-            f"| Distance to outpost {dist_to_outpost:.1f}"
-        )
 
     inventory = ss.get("inventory", [])
     lines.append(f"  Inventory: {_format_inventory(inventory)}")
@@ -477,8 +447,7 @@ def format_observation(
     # are no gather/process/deposit/repel targets in scope, since the model
     # already knows it can move from the GAME SUMMARY.
     aa = obs.get("available_actions", {})
-    agent_pos = (x, y) if ss else None
-    available_text = _format_available_actions(aa, agent_pos)
+    available_text = _format_available_actions(aa)
     if available_text and available_text.strip() != "move: can_move=True":
         lines.append("  Available:")
         lines.append(available_text)
@@ -506,10 +475,11 @@ def format_observation(
             continue
         other = all_obs.get(aid, all_obs.get(str(aid), {}))
         oss = other.get("self_state") or {}
-        opos = oss.get("position", {})
-        ox = opos.get("x", 0.0)
-        oy = opos.get("y", 0.0)
-        oz = oss.get("current_zone", "?")
+        oloc = (oss.get("location") or {})
+        if oloc.get("kind") == "on_route":
+            ozone_str = f"on R{oloc.get('route_id', '?')}"
+        else:
+            ozone_str = f"Zone {oss.get('current_zone', '?')}"
         oe = oss.get("energy", 0.0)
         ome = oss.get("max_energy", 100.0)
         ocorr = oss.get("corruption_phase", "?")
@@ -519,7 +489,7 @@ def format_observation(
             oa_exec = olao.get("action_executed", {})
             oaction = oa_exec.get("action_type", "idle")
         lines.append(
-            f"  Agent {aid}: ({ox:.1f}, {oy:.1f}) Zone {oz} "
+            f"  Agent {aid}: {ozone_str} "
             f"| Energy {oe:.0f}/{ome:.0f} | {oaction} | {ocorr}"
         )
 
@@ -527,12 +497,10 @@ def format_observation(
     if len(all_agent_ids) <= 1:
         for va in obs.get("visible_agents", []):
             aid = va.get("agent_id", "?")
-            vp = va.get("position", {})
             action = va.get("apparent_action", "?")
             exhausted = " (exhausted)" if va.get("is_exhausted") else ""
             lines.append(
-                f"  Agent {aid}: ({vp.get('x', 0):.1f}, {vp.get('y', 0):.1f}) "
-                f"| {action}{exhausted}"
+                f"  Agent {aid}: {action}{exhausted}"
             )
 
     lines.append("")
@@ -759,9 +727,11 @@ OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, 
 
 RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
 
+THAW: Zones start frozen and thaw over time. Each tick a zone's thaw_level rises based on its distance to the configured thaw centers, and the base rate accelerates linearly across the episode. thaw_level rises from 0.0 toward 1.0. Some resources are gated by thaw level: a node only becomes gatherable once its zone's thaw_level meets the resource's requires_thaw_level. Some resources also degrade above an upper thaw threshold. The NODE DIRECTORY (in the initial prompt) lists thaw thresholds per resource so you can plan which lanes unlock when. Per-zone thaw is shown live on each agent's observation as `thaw=N.NN`.
+
 MOVEMENT: All movement is along routes between zones. Move accepts either a target_zone (preferred -- the sim auto-pathfinds across the graph one route at a time) OR a target_route + the destination zone of that route. Same-zone Move = no-op. Once issued, the agent continues moving every tick until the destination is reached -- you do NOT need to reissue Move. To change direction or destination, issue a new Move; it overrides the previous command. Agents auto-Noop when no action is in progress. While ON a route, gather/deposit return FailedPrecondition -- the agent must reach a zone first. Per-tick energy on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
 
-ACTIONS: Observe (free, no-action; reads the current world state for one agent), Move (graph movement; auto-continues until destination), Gather (harvest from node, in_zone only; takes {gather_duration} ticks), Process (raw -> goods at outpost; takes {process_duration} ticks), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents), Noop (idle). Gather, Process, and Repel block the agent for their listed tick count and continue automatically until done. Issuing a new command at any tick overrides the in-flight one.
+ACTIONS: Observe (free, no-action; lists every gatherable node in the agent's current zone with its resource_type, node_id, and current quantity/quality -- no need to guess names or IDs), Move (graph movement; auto-continues until destination), Gather (harvest from node, in_zone only; takes {gather_duration} ticks), Process (raw -> goods at outpost; takes {process_duration} ticks), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents), Noop (idle). Gather, Process, and Repel block the agent for their listed tick count and continue automatically until done. Issuing a new command at any tick overrides the in-flight one.
 
 ENERGY: Actions cost energy. Agents regenerate in the outpost zone (throttled to 25% if thermal is offline). At 0 energy an agent is exhausted and can only move at half speed.
 
@@ -772,6 +742,51 @@ CORRUPTION: Agents in high-biosphere zones accumulate exposure. Phases: clean ->
 FAUNA: Grazers (attracted by harvesting noise, pack attacks), Stalkers (ambush stationary agents, hard to detect), Leviathans (zone-wide threat, requires 3 agents to repel cooperatively)."""
 
 
+_RESOURCE_LABEL = {
+    "geothermal_ore": "GeothermalOre",
+    "cryo_crystal": "CryoCrystal",
+    "xenoflora_sample": "XenofloraSample",
+}
+
+
+def _node_directory_lines(parsed_resources):
+    """Render the NODE DIRECTORY section from parsed [[resources]] entries.
+
+    Each entry carries zone_id, resource_type, requires_thaw_level, and
+    optionally degrade_at_thaw_level. We group by zone and render one line
+    per zone, listing resources with thaw gates inline. Resources with
+    requires_thaw_level <= 0 are tagged "always".
+    """
+    if not parsed_resources:
+        return []
+    by_zone: dict[int, list[str]] = {}
+    for r in parsed_resources:
+        try:
+            zone_id = int(r.get("zone_id"))
+        except (TypeError, ValueError):
+            continue
+        rtype = r.get("resource_type") or "?"
+        label = _RESOURCE_LABEL.get(str(rtype).lower(), rtype)
+        try:
+            req = float(r.get("requires_thaw_level", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            req = 0.0
+        gate = "always" if req <= 0.0 else f"thaw>={req:.2f}"
+        degrade = r.get("degrade_at_thaw_level")
+        if degrade is not None:
+            try:
+                gate += f", degrades>{float(degrade):.2f}"
+            except (TypeError, ValueError):
+                pass
+        by_zone.setdefault(zone_id, []).append(f"{label} ({gate})")
+    if not by_zone:
+        return []
+    lines = ["NODE DIRECTORY (initial nodes per zone; thaw gates apply):"]
+    for zone_id in sorted(by_zone.keys()):
+        lines.append(f"  Z{zone_id}: " + ", ".join(by_zone[zone_id]))
+    return lines
+
+
 def format_initial_prompt(
     all_obs,
     episode_info,
@@ -779,6 +794,7 @@ def format_initial_prompt(
     grounded=True,
     legacy_early_game_hint=False,
     tick_rate=None,
+    parsed_resources=None,
 ):
     """Format the initial prompt including game summary and first observations.
 
@@ -787,6 +803,11 @@ def format_initial_prompt(
         episode_info: EpisodeInfo dict from registration.
         tick_rate: Sim clock rate in ticks/second; surfaced in GAME_SUMMARY
             and EPISODE CONFIG so the model can reason about wall-clock cost.
+        parsed_resources: Optional list of [[resources]] dicts from the
+            episode TOML (passed by ThawEnvironment from SimManager). When
+            present, a NODE DIRECTORY block is rendered after MAP GEOMETRY
+            so the model sees which zones contain which resource types and
+            their thaw gates without having to scout via observe.
 
     Returns:
         Initial prompt string.
@@ -839,6 +860,11 @@ def format_initial_prompt(
     if grounded:
         lines.append("")
         lines.extend(_format_map_geometry(episode_info))
+        lines.append("")
+
+    directory_lines = _node_directory_lines(parsed_resources)
+    if directory_lines:
+        lines.extend(directory_lines)
         lines.append("")
 
     # Initial observations -- full for agent 0, compact for others

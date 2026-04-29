@@ -218,7 +218,10 @@ def test_geometry_grounding_in_prompt_and_observation():
     env.setup()
     try:
         all_obs = env.bridge.get_all_latest()
-        prompt = format_initial_prompt(all_obs, env.episode_info)
+        prompt = format_initial_prompt(
+            all_obs, env.episode_info,
+            parsed_resources=env.sim.parsed_resources,
+        )
         obs_text = format_observation(0, all_obs[0], all_obs, env.episode_info)
 
         # MAP GEOMETRY is rendered exactly once -- in the initial prompt.
@@ -226,16 +229,17 @@ def test_geometry_grounding_in_prompt_and_observation():
         # episode).
         assert "MAP GEOMETRY:" in prompt, prompt
         assert "MAP GEOMETRY:" not in obs_text, obs_text
-        assert "Coordinates are world units" in prompt, prompt
         # route_phased uses movement_speed=0.5. Gather/interact/perception
         # ranges are no longer surfaced in the prompt.
         assert "move_speed=0.500 units/tick" in prompt, prompt
         assert "gather_range" not in prompt, prompt
-        # Point-zone rendering: zones are points, no `center=` framing and
-        # no radius. The position IS the zone.
-        assert "Z0 (0.0, 0.0)" in prompt, prompt
+        # Zones are now rendered as a bare ID roster -- XY removed everywhere
+        # because the model interacts via zone IDs and route IDs only under
+        # the route refactor.
+        assert "Zones: Z0" in prompt, prompt
+        assert "Z0 (" not in prompt, prompt
         assert "Z0 center=" not in prompt, prompt
-        assert "(point-zones; agents arrive at the center)" not in prompt, prompt
+        assert "Coordinates are world units" not in prompt, prompt
         # Routes carry length only; ticks/energy estimates moved to the
         # separate Movement: line and the per-route block omits terrain to
         # avoid noise (terrain shifts surface in the per-step deltas block).
@@ -259,12 +263,18 @@ def test_geometry_grounding_in_prompt_and_observation():
         # OBJECTIVE clarifies integrity-vs-buffer-vs-health hierarchy.
         assert "buffer is empty" in prompt, prompt
         assert "while health > 0" in prompt, prompt
+        # THAW MECHANICS paragraph + NODE DIRECTORY are present.
+        assert "THAW: Zones start frozen" in prompt, prompt
+        assert "requires_thaw_level" in prompt, prompt
+        assert "NODE DIRECTORY" in prompt, prompt
 
         # The per-step observation should expose the agent's graph location
         # without the legacy "(at zone center)" parenthetical.
         assert "Location: IN ZONE Z0" in obs_text, obs_text
         assert "(at zone center)" not in obs_text, obs_text
-        assert "Relative to outpost:" in obs_text, obs_text
+        # XY-derived navigation cues are gone everywhere LLM-facing.
+        assert "Relative to outpost:" not in obs_text, obs_text
+        assert "Position (" not in obs_text, obs_text
         # Verbose BASE form: integrity=, buf=, health=, online/OFFLINE labels.
         assert "BASE: integrity=" in obs_text, obs_text
         assert "Thermal: buf=" in obs_text, obs_text
@@ -893,10 +903,13 @@ def test_format_observation_on_route_drops_zone_field():
         },
     }
     text = format_observation(0, obs, {0: obs}, episode_info)
-    # Position line for on-route agents drops the Zone (terrain, thaw=...) chunk.
-    pos_line = next(line for line in text.splitlines() if line.strip().startswith("Position ("))
-    assert "Zone" not in pos_line, pos_line
-    assert "Energy 80/100" in pos_line, pos_line
+    # XY removal: no Position (x, y) line for on-route OR in-zone agents.
+    assert "Position (" not in text, text
+    # On-route agents get an Energy-only line (no stale Zone field, no XY).
+    energy_line = next(
+        line for line in text.splitlines() if line.strip().startswith("Energy ")
+    )
+    assert energy_line.strip() == "Energy 80/100", energy_line
     # LOCATION still rendered with Heading note.
     assert "ON ROUTE R0" in text, text
     assert "Heading to Z1" in text, text
@@ -1116,6 +1129,113 @@ def test_move_to_dispatched_target_header():
         env.teardown()
 
 
+def test_record_command_annotates_location_at_dispatch():
+    """RECENT COMMANDS entries should show where the agent was when commanded."""
+    print("test_record_command_annotates_location_at_dispatch ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 10,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        from openreward.server import MoveParams
+        # Spawn zone is Z0; first move_to should record "@ Z0".
+        zones = env.episode_info.get("zones", [])
+        spawn = (env.bridge.get_latest_observation(0) or {}).get("self_state", {}).get("current_zone", 0)
+        target = next((z for z in zones if z.get("zone_id") != spawn), None)
+        target_zone = target["zone_id"]
+        asyncio.run(env.move_to(MoveParams(agent_id=0, target_zone=target_zone)))
+        # First move_to was issued from the spawn zone.
+        entries = [e for e in env._command_history if e[1] == 0]
+        assert entries, env._command_history
+        first = entries[0][2]
+        assert first.endswith(f" @ Z{spawn}"), first
+        assert f"target_zone={target_zone}" in first, first
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
+def test_record_command_uses_route_label_when_on_route():
+    """A command issued while the agent is on a route should record '@ R<id>'."""
+    print("test_record_command_uses_route_label_when_on_route ... ", end="", flush=True)
+
+    # Synthetic check: invoke _record_command directly with an on-route
+    # observation. End-to-end is timing-sensitive (the model can race past
+    # the route at fast tick rates) so we test the labelling logic in
+    # isolation -- the surrounding move_to flow is covered by other tests.
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 60,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        # Stub the bridge response so _record_command sees an on-route loc.
+        class _StubBridge:
+            def get_latest_observation(self, _aid):
+                return {
+                    "tick": 42,
+                    "self_state": {
+                        "location": {
+                            "kind": "on_route", "route_id": 3, "progress": 0.4,
+                        },
+                    },
+                }
+        original = env.bridge
+        env.bridge = _StubBridge()
+        try:
+            env._record_command(0, "move_to(target_zone=2)")
+        finally:
+            env.bridge = original
+        last = env._command_history[-1]
+        assert last[1] == 0, last
+        assert last[2].endswith(" @ R3"), last
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
+def test_deposit_tool_schema_drops_extraction_depot():
+    """build_tools()'s deposit param description must not reference extraction depot."""
+    print("test_deposit_tool_schema_drops_extraction_depot ... ", end="", flush=True)
+
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "baselines"))
+    try:
+        from llm_agent import build_tools, TOOLS
+    finally:
+        # Don't pollute path for other tests.
+        try:
+            sys.path.remove(str(PROJECT_ROOT / "tools" / "baselines"))
+        except ValueError:
+            pass
+
+    # Static TOOLS: deposit target description should be outpost-only.
+    deposit_static = next(t for t in TOOLS if t["function"]["name"] == "deposit")
+    target_desc = deposit_static["function"]["parameters"]["properties"]["target"]["description"]
+    assert "extraction depot" not in target_desc, target_desc
+    assert "outpost" in target_desc, target_desc
+
+    # build_tools applies runtime overrides too -- confirm that path is also
+    # clean (the description override doesn't reintroduce the old phrasing).
+    rendered = build_tools(2, synchronous=True, sync_tool_mode="blocking")
+    deposit_rendered = next(t for t in rendered if t["function"]["name"] == "deposit")
+    rendered_target_desc = deposit_rendered["function"]["parameters"]["properties"]["target"]["description"]
+    assert "extraction depot" not in rendered_target_desc, rendered_target_desc
+    rendered_function_desc = deposit_rendered["function"]["description"]
+    assert "extraction depot" not in rendered_function_desc, rendered_function_desc
+    print("PASS")
+    return True
+
+
 def test_move_to_invalid_target_records_history():
     """move_to with a bogus target should still record what the model tried."""
     print("test_move_to_invalid_target_records_history ... ", end="", flush=True)
@@ -1149,6 +1269,256 @@ def test_move_to_invalid_target_records_history():
         env.teardown()
 
 
+def test_node_directory_renders_grouped_by_zone_with_thaw_gates():
+    """NODE DIRECTORY collapses parsed_resources into Z<id>: <Type> (gate) lines."""
+    print("test_node_directory_renders_grouped_by_zone_with_thaw_gates ... ", end="", flush=True)
+
+    from observation import _node_directory_lines
+
+    parsed_resources = [
+        {"zone_id": 1, "resource_type": "geothermal_ore", "requires_thaw_level": 0.0},
+        {"zone_id": 1, "resource_type": "cryo_crystal",
+         "requires_thaw_level": 0.3, "degrade_at_thaw_level": 0.6},
+        {"zone_id": 3, "resource_type": "xenoflora_sample", "requires_thaw_level": 0.5},
+        {"zone_id": 5, "resource_type": "cryo_crystal", "requires_thaw_level": 0.5},
+    ]
+    lines = _node_directory_lines(parsed_resources)
+    assert lines, "expected NODE DIRECTORY lines"
+    text = "\n".join(lines)
+    assert "NODE DIRECTORY" in text, text
+    # Z1: GeothermalOre always + CryoCrystal with both gates.
+    assert "Z1: GeothermalOre (always), CryoCrystal (thaw>=0.30, degrades>0.60)" in text, text
+    assert "Z3: XenofloraSample (thaw>=0.50)" in text, text
+    assert "Z5: CryoCrystal (thaw>=0.50)" in text, text
+    # No XY in the directory.
+    assert "(0.0" not in text, text
+    # Empty input -> empty list (caller skips the section).
+    assert _node_directory_lines([]) == []
+    assert _node_directory_lines(None) == []
+    print("PASS")
+    return True
+
+
+def test_initial_prompt_renders_thaw_mechanics_paragraph():
+    """The GAME SUMMARY must include a THAW: paragraph explaining the mechanic."""
+    print("test_initial_prompt_renders_thaw_mechanics_paragraph ... ", end="", flush=True)
+
+    from observation import format_initial_prompt
+
+    episode_info = {
+        "mode": "endurance",
+        "agent_count": 1,
+        "max_ticks": 1000,
+        "outpost": {"zone_id": 0},
+        "zones": [{"zone_id": 0, "position": {"x": 0.0, "y": 0.0}}],
+        "routes": [],
+        "params": {
+            "movement_speed": 0.5,
+            "base_move_cost": 0.1,
+            "tick_compression": 1.0,
+            "gather_duration": 15,
+            "process_duration": 30,
+        },
+    }
+    obs = {
+        "tick": 0, "sim_time": 0.0,
+        "self_state": {
+            "position": {"x": 0.0, "y": 0.0}, "energy": 100.0, "max_energy": 100.0,
+            "current_zone": 0, "zone_terrain": "frozen", "zone_thaw_level": 0.0,
+            "location": {"kind": "in_zone", "zone_id": 0}, "inventory": [],
+            "corruption_phase": "clean", "biosphere_exposure": 0.0,
+        },
+        "available_actions": {"can_move": True},
+        "base_status": {
+            "integrity": 100,
+            "thermal": {"buffer": 100, "buffer_max": 100, "health": 100, "operational": True},
+            "power": {"buffer": 100, "buffer_max": 100, "health": 100, "operational": True},
+            "biofilter": {"buffer": 100, "buffer_max": 100, "health": 100, "operational": True},
+        },
+    }
+    prompt = format_initial_prompt({0: obs}, episode_info)
+    # THAW paragraph keywords -- this test only checks the paragraph; the
+    # NODE DIRECTORY block is exercised separately by
+    # test_node_directory_renders_grouped_by_zone_with_thaw_gates so we
+    # don't assert against the THAW paragraph's forward-reference here.
+    assert "THAW: Zones start frozen" in prompt, prompt
+    assert "thaw_level rises from 0.0 toward 1.0" in prompt, prompt
+    assert "requires_thaw_level" in prompt, prompt
+    assert "degrade above an upper thaw threshold" in prompt, prompt
+    print("PASS")
+    return True
+
+
+def test_format_map_geometry_drops_zone_xy_and_outpost_xy():
+    """Zones list is now a bare ID roster; outpost is identified by zone, not coords."""
+    print("test_format_map_geometry_drops_zone_xy_and_outpost_xy ... ", end="", flush=True)
+
+    from observation import _format_map_geometry
+
+    episode_info = {
+        "outpost": {"zone_id": 0, "position": {"x": 5.0, "y": -3.0}},
+        "zones": [
+            {"zone_id": 0, "position": {"x": 5.0, "y": -3.0}},
+            {"zone_id": 1, "position": {"x": -120.0, "y": 60.0}},
+            {"zone_id": 2, "position": {"x": -80.0, "y": 0.0}},
+        ],
+        "routes": [],
+        "params": {"movement_speed": 0.5, "base_move_cost": 0.1, "gather_duration": 15, "process_duration": 30},
+    }
+    text = "\n".join(_format_map_geometry(episode_info))
+    # Bare ID roster, no coords.
+    assert "Zones: Z0 | Z1 | Z2" in text, text
+    assert "(5.0" not in text, text
+    assert "(-120.0" not in text, text
+    # Outpost line surfaces zone, not coords.
+    assert "Outpost is in Zone 0." in text, text
+    assert "(0.0, 0.0)" not in text, text
+    assert "Coordinates are world units" not in text, text
+    print("PASS")
+    return True
+
+
+def test_format_available_actions_drops_node_xy():
+    """gather lines now read 'gather: <Type> (node_<id>) qty=N q=Q' with no XY."""
+    print("test_format_available_actions_drops_node_xy ... ", end="", flush=True)
+
+    from observation import _format_available_actions
+
+    aa = {
+        "can_gather": [
+            {
+                "node_id": 7, "resource_type": "GeothermalOre",
+                "position": {"x": -120.0, "y": 60.0},
+                "estimated_quantity": 80, "estimated_quality": 0.7,
+            },
+            {
+                "node_id": 11, "resource_type": "CryoCrystal",
+                "position": {"x": 90.0, "y": 30.0},
+                "estimated_quantity": 50, "estimated_quality": 0.9,
+            },
+        ],
+        "can_process": [
+            {
+                "station_id": 0, "position": {"x": 0.0, "y": 0.0},
+                "open_slots": 2, "processable_inventory_slots": [0, 1],
+            },
+        ],
+        "can_deposit": [
+            {
+                "target_type": "outpost", "position": {"x": 0.0, "y": 0.0},
+                "accepts": ["HeatCell", "FuelRod"],
+                "depositable_inventory_slots": [2],
+            },
+        ],
+        "can_move": True,
+    }
+    text = _format_available_actions(aa)
+    assert "gather: GeothermalOre (node_7) qty=80 q=0.7" in text, text
+    assert "gather: CryoCrystal (node_11) qty=50 q=0.9" in text, text
+    assert "process: station_0 slots=2 open" in text, text
+    assert "deposit: outpost accepts HeatCell, FuelRod" in text, text
+    # No XY anywhere.
+    assert " at (" not in text, text
+    assert "(-120.0," not in text, text
+    print("PASS")
+    return True
+
+
+def test_team_status_drops_xy_uses_zone_or_route_label():
+    """TEAM STATUS lines drop the (x, y) tuple in favor of Zone N / on R<id>."""
+    print("test_team_status_drops_xy_uses_zone_or_route_label ... ", end="", flush=True)
+
+    from observation import format_observation
+
+    episode_info = {
+        "agent_count": 2,
+        "outpost": {"zone_id": 0},
+        "zones": [
+            {"zone_id": 0, "position": {"x": 0.0, "y": 0.0}},
+            {"zone_id": 1, "position": {"x": 100.0, "y": 0.0}},
+        ],
+        "routes": [{"route_id": 0, "zone_a": 0, "zone_b": 1, "initial_terrain": "frozen"}],
+    }
+
+    def _agent_obs(zone_id, on_route=False):
+        loc = (
+            {"kind": "on_route", "route_id": 0, "progress": 0.4}
+            if on_route
+            else {"kind": "in_zone", "zone_id": zone_id}
+        )
+        return {
+            "tick": 1, "sim_time": 0.5,
+            "self_state": {
+                "position": {"x": 0.0, "y": 0.0}, "energy": 80.0, "max_energy": 100.0,
+                "current_zone": zone_id, "zone_terrain": "frozen", "zone_thaw_level": 0.0,
+                "location": loc, "inventory": [],
+                "corruption_phase": "clean", "biosphere_exposure": 0.0,
+            },
+            "available_actions": {"can_move": True},
+            "base_status": {
+                "integrity": 100,
+                "thermal": {"buffer": 50, "buffer_max": 100, "health": 100, "operational": True},
+                "power": {"buffer": 50, "buffer_max": 100, "health": 100, "operational": True},
+                "biofilter": {"buffer": 50, "buffer_max": 100, "health": 100, "operational": True},
+            },
+        }
+    obs0 = _agent_obs(0, on_route=False)
+    obs1 = _agent_obs(0, on_route=True)
+    text = format_observation(0, obs0, {0: obs0, 1: obs1}, episode_info)
+    # Other agent is on a route -> labeled "on R0", no (x, y).
+    assert "Agent 1: on R0" in text, text
+    assert "Agent 1: (" not in text, text
+    print("PASS")
+    return True
+
+
+def test_gather_handler_returns_zone_aware_error_for_other_zone_node():
+    """gather() against a node in a different zone surfaces the new sim
+    message naming both zones + the recovery hint, not the legacy
+    'out of range: 85.0 > 15.0' bare-distance compare."""
+    print("test_gather_handler_returns_zone_aware_error_for_other_zone_node ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 60,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        from openreward.server import GatherParams, MoveParams
+        # Drive agent 1 into a non-spawn zone (Z1 in route_phased) so we can
+        # read a cross-zone node_id from its can_gather block. Agent 0 stays
+        # in the spawn zone (Z0) -- gather targeting a Z1 node is the
+        # cross-zone case the new sim message addresses.
+        asyncio.run(env.move_to(MoveParams(agent_id=1, target_zone=1)))
+        z1_obs = env.bridge.get_latest_observation(1) or {}
+        z1_nodes = (z1_obs.get("available_actions") or {}).get("can_gather") or []
+        assert z1_nodes, f"expected can_gather in Z1: {z1_obs}"
+        cross_zone_node_id = z1_nodes[0]["node_id"]
+
+        # Agent 0 is in the spawn zone (Z0). Targeting a Z1 node should fail
+        # cleanly with the rewritten zone-aware message.
+        result = asyncio.run(
+            env.gather(GatherParams(agent_id=0, resource_node=cross_zone_node_id))
+        )
+        text = result.blocks[0].text
+
+        # The legacy form must be gone.
+        assert "out of range:" not in text, text
+        # New message: names BOTH zones, instructs the model to move into
+        # the node's zone, and points at observe as the discovery tool.
+        assert f"node {cross_zone_node_id} is in zone 1" in text, text
+        assert "agent is in zone 0" in text, text
+        assert "move into the node's zone before gathering" in text, text
+        assert "use observe to see nodes in your current zone" in text, text
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
 def main():
     passed = 0
     failed = 0
@@ -1170,6 +1540,12 @@ def main():
         test_format_observation_on_route_drops_zone_field,
         test_initial_prompt_suppresses_tick_compression_callout_when_tc1,
         test_format_observation_renders_recent_commands_and_verbose_base,
+        test_node_directory_renders_grouped_by_zone_with_thaw_gates,
+        test_initial_prompt_renders_thaw_mechanics_paragraph,
+        test_format_map_geometry_drops_zone_xy_and_outpost_xy,
+        test_format_available_actions_drops_node_xy,
+        test_team_status_drops_xy_uses_zone_or_route_label,
+        test_gather_handler_returns_zone_aware_error_for_other_zone_node,
         test_bridge_lifecycle,
         test_manual_step_bridge,
         test_geometry_grounding_in_prompt_and_observation,
@@ -1178,6 +1554,9 @@ def main():
         test_continuous_long_actions_return_pending,
         test_gather_by_resource_type_resolves_or_rejects,
         test_move_to_dispatched_target_header,
+        test_record_command_annotates_location_at_dispatch,
+        test_record_command_uses_route_label_when_on_route,
+        test_deposit_tool_schema_drops_extraction_depot,
         test_move_to_invalid_target_records_history,
         test_synthetic_splits_and_tasks,
         test_visible_routes_renders_terrain_deltas,

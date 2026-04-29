@@ -460,12 +460,17 @@ class ThawEnvironment(Environment):
         """Return initial observations and game summary."""
         all_obs = self.bridge.get_all_latest()
         self.prev_all_obs = all_obs
+        # parsed_resources comes from SimManager's already-loaded TOML; the
+        # NODE DIRECTORY block needs requires_thaw_level / degrade_at_thaw_level
+        # which are not on the wire schema (only resource_types as flat names).
+        parsed_resources = self.sim.parsed_resources if self.sim else []
         prompt_text = format_initial_prompt(
             all_obs,
             self.episode_info,
             grounded=self._grounded_observation,
             legacy_early_game_hint=self._legacy_early_game_hint,
             tick_rate=self._tick_rate,
+            parsed_resources=parsed_resources,
         )
         header_lines = []
         if self._condition_id:
@@ -616,15 +621,27 @@ class ThawEnvironment(Environment):
     def _record_command(self, agent_id: int, summary: str) -> None:
         """Append a command summary to the rolling history, capped at limit.
 
-        Tick is read from the latest observation we have for the agent so
-        the entry timestamps the command rather than the action's eventual
-        completion tick.
+        Tick + the agent's location at dispatch time are read from the
+        latest observation, so each entry timestamps where the agent was
+        when it received the command (not where it ends up later).
         """
         if self._command_history_limit <= 0:
             return
         latest = self.bridge.get_latest_observation(agent_id) if self.bridge else None
         tick = (latest or {}).get("tick", 0)
-        self._command_history.append((int(tick), int(agent_id), summary))
+        loc_str = "?"
+        loc = ((latest or {}).get("self_state") or {}).get("location") or {}
+        kind = loc.get("kind")
+        if kind == "in_zone":
+            zid = loc.get("zone_id")
+            if zid is not None:
+                loc_str = f"Z{zid}"
+        elif kind == "on_route":
+            rid = loc.get("route_id")
+            if rid is not None:
+                loc_str = f"R{rid}"
+        annotated = f"{summary} @ {loc_str}"
+        self._command_history.append((int(tick), int(agent_id), annotated))
         overflow = len(self._command_history) - self._command_history_limit
         if overflow > 0:
             del self._command_history[:overflow]
