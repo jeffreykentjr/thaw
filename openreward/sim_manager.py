@@ -245,5 +245,18 @@ class SimManager:
         return self._parsed_config["agents"]["count"]
 
     @property
+    def parsed_resources(self) -> list[dict]:
+        """Return the parsed [[resources]] entries from the TOML config.
+
+        Each entry carries the fields needed by the LLM-facing NODE DIRECTORY
+        (zone_id, resource_type, requires_thaw_level, optional
+        degrade_at_thaw_level). The wire EpisodeInfo only carries
+        resource_types as a flat string list, so reading the parsed TOML
+        server-side is the cheapest way to expose thaw thresholds without
+        a wire-schema extension.
+        """
+        return list(self._parsed_config.get("resources") or [])
+
+    @property
     def process(self) -> subprocess.Popen | None:
         return self._proc

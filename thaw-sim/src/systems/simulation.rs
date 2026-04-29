@@ -1545,7 +1545,24 @@ pub fn apply_gather(
 
             let dist = distance(&agent_pos.0, &node_pos.0);
             if dist > gather_range {
+                // Under the route refactor (PR #146), an in-zone agent is at
+                // the zone center, so this only fires when the targeted node
+                // is in a different zone. Surface that explicitly instead of
+                // the bare distance compare, which earlier rollouts misread
+                // as "distance from outpost vs gather range from outpost."
+                // The OnRoute branch is gated upstream at line 1249, so by
+                // here `location` is either None (legacy tests with no
+                // AgentLocation component) or InZone -- "agent zone unknown"
+                // is the safe label for the None case.
+                let agent_zone_str = location
+                    .and_then(|l| l.in_zone())
+                    .map(|z| format!("zone {}", z.0))
+                    .unwrap_or_else(|| "unknown zone".to_string());
                 action_buffer.0 = Action::Noop;
+                let detail = format!(
+                    "node {} is in zone {} but agent is in {}; move into the node's zone before gathering (use observe to see nodes in your current zone)",
+                    target_node_id, node_zone.0.0, agent_zone_str,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1556,7 +1573,7 @@ pub fn apply_gather(
                         target: None,
                     },
                     result: ActionResult::FailedPrecondition,
-                    detail: Some(format!("out of range: {:.1} > {:.1}", dist, gather_range)),
+                    detail: Some(detail),
                 };
                 break;
             }
@@ -1573,7 +1590,10 @@ pub fn apply_gather(
                         target: None,
                     },
                     result: ActionResult::FailedPrecondition,
-                    detail: Some("node not accessible".to_string()),
+                    detail: Some(format!(
+                        "node {} not currently accessible (likely thaw-gated; check the NODE DIRECTORY for the resource's requires_thaw_level)",
+                        target_node_id,
+                    )),
                 };
                 break;
             }
