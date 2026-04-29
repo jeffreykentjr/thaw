@@ -885,6 +885,7 @@ pub fn export_observations(
                 },
                 result: action_outcome.result.as_str().to_string(),
                 detail: action_outcome.detail.clone(),
+                outcome_tick: action_outcome.outcome_tick,
             }),
             available_actions: AvailableActions {
                 can_move: true,

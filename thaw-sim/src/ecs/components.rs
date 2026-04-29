@@ -236,6 +236,15 @@ pub struct ActionOutcome {
     pub action_executed: ActionSummary,
     pub result: ActionResult,
     pub detail: Option<String>,
+    /// Tick at which this outcome was last set. Distinguishes byte-identical
+    /// retries -- prior to this field, an agent re-submitting the same action
+    /// with the same params and same failure produced an indistinguishable
+    /// outcome on the wire, and the Python reward layer's dict-equality stale
+    /// gate would silently drop the second failure. Setting this to the
+    /// current sim tick whenever the outcome is updated gives a reliable
+    /// monotonic differentiator. Default 0 only matters for Default::default()
+    /// callers (tests etc.); production code paths set this from clock.tick.
+    pub outcome_tick: u64,
 }
 
 impl Default for ActionOutcome {
@@ -249,6 +258,7 @@ impl Default for ActionOutcome {
             action_executed: noop_summary,
             result: ActionResult::Success,
             detail: None,
+            outcome_tick: 0,
         }
     }
 }

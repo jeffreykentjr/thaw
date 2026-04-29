@@ -336,6 +336,7 @@ pub fn handle_send_message(
                 action_executed: summary,
                 result: ActionResult::Success,
                 detail: None,
+                outcome_tick: clock.tick,
             };
 
             // Reset buffer to Noop so it doesn't re-trigger

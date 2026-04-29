@@ -376,7 +376,7 @@ fn terrain_multiplier(t: Terrain) -> f32 {
     }
 }
 
-fn make_move_outcome(result: ActionResult, detail: Option<String>) -> ActionOutcome {
+fn make_move_outcome(tick: u64, result: ActionResult, detail: Option<String>) -> ActionOutcome {
     ActionOutcome {
         action_submitted: ActionSummary {
             action_type: "move".to_string(),
@@ -388,6 +388,7 @@ fn make_move_outcome(result: ActionResult, detail: Option<String>) -> ActionOutc
         },
         result,
         detail,
+        outcome_tick: tick,
     }
 }
 
@@ -507,6 +508,7 @@ pub fn apply_movement(
                     &mut energy,
                     &mut counters,
                     &mut outcome,
+                    clock.tick,
                 );
             }
             AgentLocation::OnRoute {
@@ -531,6 +533,7 @@ pub fn apply_movement(
                     &mut energy,
                     &mut counters,
                     &mut outcome,
+                    clock.tick,
                 );
             }
         }
@@ -553,12 +556,12 @@ fn apply_movement_in_zone(
     energy: &mut Energy,
     counters: &mut ResMut<LifetimeCounters>,
     outcome: &mut ActionOutcome,
+    clock_tick: u64,
 ) {
     let (z_center, _z_terrain) = match zone_info.get(&z.0) {
         Some(info) => *info,
         None => {
-            *outcome = make_move_outcome(
-                ActionResult::FailedPrecondition,
+            *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
                 Some(format!("current zone {} not found", z.0)),
             );
             return;
@@ -577,7 +580,7 @@ fn apply_movement_in_zone(
     // the next action.
     if target_zone == Some(z) {
         vel.0 = Position2D::default();
-        *outcome = make_move_outcome(ActionResult::Success, None);
+        *outcome = make_move_outcome(clock_tick, ActionResult::Success, None);
         return;
     }
 
@@ -586,8 +589,7 @@ fn apply_movement_in_zone(
         Some(z) => z,
         None => {
             vel.0 = Position2D::default();
-            *outcome = make_move_outcome(
-                ActionResult::FailedPrecondition,
+            *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
                 Some("target position resolves to no zone".to_string()),
             );
             return;
@@ -612,8 +614,7 @@ fn apply_movement_in_zone(
                     (hop, r)
                 }
                 None => {
-                    *outcome = make_move_outcome(
-                        ActionResult::FailedPrecondition,
+                    *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
                         Some(format!(
                             "no traversable path from zone {} to zone {}",
                             z.0, other_zone.0
@@ -673,7 +674,7 @@ fn apply_movement_in_zone(
         };
     }
 
-    *outcome = make_move_outcome(ActionResult::Pending, None);
+    *outcome = make_move_outcome(clock_tick, ActionResult::Pending, None);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -693,6 +694,7 @@ fn apply_movement_on_route(
     energy: &mut Energy,
     counters: &mut ResMut<LifetimeCounters>,
     outcome: &mut ActionOutcome,
+    clock_tick: u64,
 ) {
     let r = match route_by_id.get(&route.0) {
         Some(r) => *r,
@@ -700,8 +702,7 @@ fn apply_movement_on_route(
     };
     if !r.traversable {
         vel.0 = Position2D::default();
-        *outcome = make_move_outcome(
-            ActionResult::FailedPrecondition,
+        *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
             Some(format!("route {} became impassable during transit", r.id)),
         );
         return;
@@ -748,7 +749,7 @@ fn apply_movement_on_route(
         *location = AgentLocation::InZone(to_zone);
         current_zone.0 = to_zone;
         pos.0 = to_center;
-        *outcome = make_move_outcome(ActionResult::Pending, None);
+        *outcome = make_move_outcome(clock_tick, ActionResult::Pending, None);
     } else {
         *location = AgentLocation::OnRoute {
             route,
@@ -756,7 +757,7 @@ fn apply_movement_on_route(
             to_zone,
             progress: new_progress,
         };
-        *outcome = make_move_outcome(ActionResult::Pending, None);
+        *outcome = make_move_outcome(clock_tick, ActionResult::Pending, None);
     }
 }
 
@@ -1162,6 +1163,7 @@ const PLAGUE_XENOFLORA_REGEN_RATE: f32 = 0.1 / 60.0;
 pub fn apply_gather(
     mut commands: Commands,
     params: Res<GameParamsRes>,
+    clock: Res<SimClock>,
     fauna: Query<(&CurrentZone, &FaunaType), With<FaunaId>>,
     mut agents: Query<
         (
@@ -1237,6 +1239,7 @@ pub fn apply_gather(
                         },
                         result: ActionResult::Interrupted,
                         detail: Some("action changed".to_string()),
+                        outcome_tick: clock.tick,
                     };
                 }
                 continue;
@@ -1259,6 +1262,7 @@ pub fn apply_gather(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("agent is on a route; must be in a zone to gather".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -1283,6 +1287,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("target changed".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -1314,6 +1319,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("moved out of gather range".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -1331,6 +1337,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("resource access blocked by leviathan".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -1349,6 +1356,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::Pending,
                     detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -1387,6 +1395,7 @@ pub fn apply_gather(
                         },
                         result: ActionResult::FailedPrecondition,
                         detail: Some("resource access blocked by leviathan".to_string()),
+                        outcome_tick: clock.tick,
                     };
                     completed = true;
                     break;
@@ -1405,6 +1414,7 @@ pub fn apply_gather(
                         },
                         result: ActionResult::FailedPrecondition,
                         detail: Some("node no longer accessible or depleted".to_string()),
+                        outcome_tick: clock.tick,
                     };
                     completed = true;
                     break;
@@ -1425,6 +1435,7 @@ pub fn apply_gather(
                             },
                             result: ActionResult::FailedPrecondition,
                             detail: Some("no empty inventory slot".to_string()),
+                            outcome_tick: clock.tick,
                         };
                         completed = true;
                         break;
@@ -1468,6 +1479,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::Success,
                     detail: Some(format!("gathered {} units", take_units)),
+                    outcome_tick: clock.tick,
                 };
                 completed = true;
                 break;
@@ -1486,6 +1498,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("resource node not found".to_string()),
+                    outcome_tick: clock.tick,
                 };
             }
             continue;
@@ -1505,6 +1518,7 @@ pub fn apply_gather(
                 },
                 result: ActionResult::Exhausted,
                 detail: Some("agent is exhausted".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -1539,6 +1553,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("resource access blocked by leviathan".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 break;
             }
@@ -1574,6 +1589,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some(detail),
+                    outcome_tick: clock.tick,
                 };
                 break;
             }
@@ -1594,6 +1610,7 @@ pub fn apply_gather(
                         "node {} not currently accessible (likely thaw-gated; check the NODE DIRECTORY for the resource's requires_thaw_level)",
                         target_node_id,
                     )),
+                    outcome_tick: clock.tick,
                 };
                 break;
             }
@@ -1611,6 +1628,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("node depleted".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 break;
             }
@@ -1628,6 +1646,7 @@ pub fn apply_gather(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("inventory full".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 break;
             }
@@ -1652,6 +1671,7 @@ pub fn apply_gather(
                 },
                 result: ActionResult::Pending,
                 detail: Some(format!("started, ticks_remaining={}", gather_duration)),
+                outcome_tick: clock.tick,
             };
             break;
         }
@@ -1669,6 +1689,7 @@ pub fn apply_gather(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("resource node not found".to_string()),
+                outcome_tick: clock.tick,
             };
         }
     }
@@ -2466,6 +2487,7 @@ mod tests {
         params.gather_duration = 2;
         params.gather_range = 20.0;
         world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60.0, false));
 
         world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
 
@@ -2531,6 +2553,7 @@ mod tests {
         params.gather_duration = 2;
         params.gather_range = 20.0;
         world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60.0, false));
 
         world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
 
@@ -2619,7 +2642,78 @@ mod tests {
                 crate::ecs::components::ActionResult::Success
             ));
             assert_eq!(node_quantity.current, 15.0);
+            // outcome_tick should reflect the sim's current tick when the
+            // outcome resolved, not the default 0. SimClock starts at 0 and
+            // is never advanced in this test, so we assert >= 0 (any value
+            // matching clock.tick works); use the live clock for equality.
+            let live_tick = world.resource::<SimClock>().tick;
+            assert_eq!(
+                outcome.outcome_tick, live_tick,
+                "outcome_tick should match the sim tick at resolution",
+            );
         }
+    }
+
+    #[test]
+    fn outcome_tick_is_populated_from_clock_for_apply_gather() {
+        // Drive the clock forward to a non-zero, non-default value before
+        // dispatching gather. This catches the regression where outcome_tick
+        // was hard-coded to 0 instead of clock.tick.
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_gather);
+
+        let mut params = GameParams::default();
+        params.gather_duration = 1; // resolve in a single tick
+        params.gather_range = 20.0;
+        world.insert_resource(GameParamsRes(params));
+        let mut clock = SimClock::new(60.0, false);
+        clock.tick = 42; // distinctive non-zero, non-default
+        world.insert_resource(clock);
+
+        world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy { current: 100.0, max: 100.0, regen_rate: 0.0 },
+                Exhausted(false),
+                ActionBuffer(Action::Gather { resource_node: 10 }),
+                ActionOutcome::default(),
+                Inventory::new(4),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+        world.spawn((
+            ResourceNodeId(10),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ResourceNodeType(ResourceType::GeothermalOre),
+            ResourceQuantity { current: 20.0, max: 20.0, regen_rate: 0.0 },
+            ResourceQuality(0.8),
+            Accessible(true),
+            NodeHarvestNoise(1.0),
+            CurrentZone(ZoneId(1)),
+        ));
+
+        // First run starts the gather (sets pending). Outcome_tick should
+        // already reflect clock.tick=42 here -- the sim sets it whenever it
+        // updates the outcome, including on dispatch.
+        schedule.run(&mut world);
+        world.flush();
+        let outcome_after_dispatch = world.get::<ActionOutcome>(agent).unwrap().clone();
+        assert_eq!(outcome_after_dispatch.outcome_tick, 42);
+
+        // Advance clock and run again to complete (gather_duration=1).
+        world.resource_mut::<SimClock>().tick = 43;
+        schedule.run(&mut world);
+        world.flush();
+        let outcome_after_complete = world.get::<ActionOutcome>(agent).unwrap();
+        assert_eq!(outcome_after_complete.outcome_tick, 43);
+        assert!(matches!(
+            outcome_after_complete.result,
+            crate::ecs::components::ActionResult::Success
+        ));
     }
 
     #[test]
@@ -2632,6 +2726,7 @@ mod tests {
         params.gather_duration = 2;
         params.gather_range = 20.0;
         world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60.0, false));
 
         world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
 
@@ -3056,6 +3151,7 @@ pub fn apply_process(
                         },
                         result: ActionResult::Interrupted,
                         detail: Some("action changed".to_string()),
+                        outcome_tick: clock.tick,
                     };
                 }
                 continue;
@@ -3084,6 +3180,7 @@ pub fn apply_process(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("target changed".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -3107,6 +3204,7 @@ pub fn apply_process(
                     },
                     result: ActionResult::Pending,
                     detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -3130,6 +3228,7 @@ pub fn apply_process(
                         },
                         result: ActionResult::FailedPrecondition,
                         detail: Some("input slot no longer contains raw resource".to_string()),
+                        outcome_tick: clock.tick,
                     };
                     continue;
                 }
@@ -3161,6 +3260,7 @@ pub fn apply_process(
                             },
                             result: ActionResult::FailedPrecondition,
                             detail: Some("no processing recipe for this item".to_string()),
+                            outcome_tick: clock.tick,
                         };
                         continue;
                     }
@@ -3199,6 +3299,7 @@ pub fn apply_process(
                     "produced {} units of {:?}",
                     yield_amount, processed_type
                 )),
+                outcome_tick: clock.tick,
             };
             // Consume the command after one completed process cycle so a
             // single submitted process cannot silently re-fire next tick
@@ -3223,6 +3324,7 @@ pub fn apply_process(
                 },
                 result: ActionResult::Exhausted,
                 detail: Some("agent is exhausted".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -3251,6 +3353,7 @@ pub fn apply_process(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("no processing station found".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -3270,6 +3373,7 @@ pub fn apply_process(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some(format!("out of range: {:.1} > {:.1}", dist, interact_range)),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -3286,6 +3390,7 @@ pub fn apply_process(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("station not operational".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -3302,6 +3407,7 @@ pub fn apply_process(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("all processing slots occupied".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -3322,6 +3428,7 @@ pub fn apply_process(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("input slot does not contain a raw resource".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -3355,6 +3462,7 @@ pub fn apply_process(
             },
             result: ActionResult::Pending,
             detail: Some(format!("started, ticks_remaining={}", effective_duration)),
+            outcome_tick: clock.tick,
         };
     }
 }
@@ -3429,6 +3537,7 @@ pub fn apply_deposit(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("agent is on a route; must be in a zone to deposit".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -3452,6 +3561,7 @@ pub fn apply_deposit(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some(format!("out of range: {:.1} > {:.1}", dist, interact_range)),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -3472,6 +3582,7 @@ pub fn apply_deposit(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("slot is empty".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -3553,6 +3664,7 @@ pub fn apply_deposit(
                 },
                 result: ActionResult::Success,
                 detail: Some(format!("deposited {} {:?}", item.quantity, item.item_type)),
+                outcome_tick: clock.tick,
             };
         } else {
             let detail =
@@ -3572,6 +3684,7 @@ pub fn apply_deposit(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some(detail),
+                outcome_tick: clock.tick,
             };
         }
     }
@@ -4434,6 +4547,7 @@ pub fn apply_repel(
                         },
                         result: ActionResult::Interrupted,
                         detail: Some("action changed".to_string()),
+                        outcome_tick: clock.tick,
                     };
                 }
                 continue;
@@ -4457,6 +4571,7 @@ pub fn apply_repel(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("target changed".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -4480,6 +4595,7 @@ pub fn apply_repel(
                     },
                     result: ActionResult::Pending,
                     detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -4539,6 +4655,7 @@ pub fn apply_repel(
                 },
                 result: ActionResult::Success,
                 detail: Some(detail),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -4556,6 +4673,7 @@ pub fn apply_repel(
                 },
                 result: ActionResult::Exhausted,
                 detail: Some("agent is exhausted".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -4573,6 +4691,7 @@ pub fn apply_repel(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("agent not in target zone".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -4593,6 +4712,7 @@ pub fn apply_repel(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("no leviathan in zone".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -4610,6 +4730,7 @@ pub fn apply_repel(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("no energy".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -4632,6 +4753,7 @@ pub fn apply_repel(
             },
             result: ActionResult::Pending,
             detail: Some(format!("started, ticks_remaining={}", repel_duration)),
+            outcome_tick: clock.tick,
         };
     }
 }
@@ -5527,6 +5649,7 @@ const STRUCTURE_MIN_SPACING: f32 = 20.0;
 pub fn apply_build(
     mut commands: Commands,
     params: Res<GameParamsRes>,
+    clock: Res<SimClock>,
     mut next_id: ResMut<NextEntityId>,
     zones: Query<
         (&ZoneId, &Position, &ZoneBounds, &Terrain),
@@ -5600,6 +5723,7 @@ pub fn apply_build(
                         },
                         result: ActionResult::Interrupted,
                         detail: Some("action changed".to_string()),
+                        outcome_tick: clock.tick,
                     };
                 }
                 continue;
@@ -5619,6 +5743,7 @@ pub fn apply_build(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("agent is on a route; must be in a zone to build".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -5646,6 +5771,7 @@ pub fn apply_build(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("build target changed".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -5665,6 +5791,7 @@ pub fn apply_build(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("moved too far from build site".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -5683,6 +5810,7 @@ pub fn apply_build(
                     },
                     result: ActionResult::Pending,
                     detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -5754,6 +5882,7 @@ pub fn apply_build(
                 },
                 result: ActionResult::Success,
                 detail: Some(format!("built {:?} (id={})", structure_type, sid)),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -5771,6 +5900,7 @@ pub fn apply_build(
                 },
                 result: ActionResult::Exhausted,
                 detail: Some("agent is exhausted".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -5792,6 +5922,7 @@ pub fn apply_build(
                     "out of build range: {:.1} > {:.1}",
                     dist, build_range
                 )),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -5820,6 +5951,7 @@ pub fn apply_build(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("cannot build on flooded terrain".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -5845,6 +5977,7 @@ pub fn apply_build(
                     "too close to existing structure (min {})",
                     STRUCTURE_MIN_SPACING
                 )),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -5879,6 +6012,7 @@ pub fn apply_build(
                     "need {} BuildingMaterial, have {}",
                     material_cost, total_materials
                 )),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -5932,6 +6066,7 @@ pub fn apply_build(
                 "started {:?}, ticks_remaining={}",
                 structure_type, build_duration
             )),
+            outcome_tick: clock.tick,
         };
     }
 }
@@ -5942,6 +6077,7 @@ pub fn apply_build(
 pub fn apply_repair(
     mut commands: Commands,
     params: Res<GameParamsRes>,
+    clock: Res<SimClock>,
     mut agents: Query<
         (
             Entity,
@@ -6003,6 +6139,7 @@ pub fn apply_repair(
                         },
                         result: ActionResult::Interrupted,
                         detail: Some("action changed".to_string()),
+                        outcome_tick: clock.tick,
                     };
                 }
                 continue;
@@ -6022,6 +6159,7 @@ pub fn apply_repair(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("agent is on a route; must be in a zone to repair".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -6045,6 +6183,7 @@ pub fn apply_repair(
                     },
                     result: ActionResult::Interrupted,
                     detail: Some("repair target changed".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -6063,6 +6202,7 @@ pub fn apply_repair(
                     },
                     result: ActionResult::Pending,
                     detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -6106,6 +6246,7 @@ pub fn apply_repair(
                 } else {
                     Some("structure not found".to_string())
                 },
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -6123,6 +6264,7 @@ pub fn apply_repair(
                 },
                 result: ActionResult::Exhausted,
                 detail: Some("agent is exhausted".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -6145,6 +6287,7 @@ pub fn apply_repair(
                     },
                     result: ActionResult::FailedPrecondition,
                     detail: Some("structure not found".to_string()),
+                    outcome_tick: clock.tick,
                 };
                 continue;
             }
@@ -6164,6 +6307,7 @@ pub fn apply_repair(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some(format!("out of range: {:.1} > {:.1}", dist, interact_range)),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -6181,6 +6325,7 @@ pub fn apply_repair(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("structure already at full health".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -6203,6 +6348,7 @@ pub fn apply_repair(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some("need 1 BuildingMaterial for repair".to_string()),
+                outcome_tick: clock.tick,
             };
             continue;
         }
@@ -6239,6 +6385,7 @@ pub fn apply_repair(
             },
             result: ActionResult::Pending,
             detail: Some(format!("started, ticks_remaining={}", repair_duration)),
+            outcome_tick: clock.tick,
         };
     }
 }
@@ -6603,6 +6750,63 @@ mod regression_tests {
             outcome.result,
             crate::ecs::components::ActionResult::Pending
         ));
+    }
+
+    #[test]
+    fn outcome_tick_is_populated_from_clock_for_apply_process() {
+        // apply_process is one of the systems where outcome_tick was
+        // previously hard-coded to 0 (reviewer flagged this on PR #159).
+        // Drive the clock forward and assert outcome_tick reflects it.
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_process);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        let mut clock = SimClock::new(60.0, false);
+        clock.tick = 99;
+        world.insert_resource(clock);
+        world.insert_resource(PowerStatus {
+            operational: true,
+            comm_range_factor: 1.0,
+            perception_factor: 1.0,
+        });
+
+        let mut inventory = Inventory::new(4);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::CryoCrystal,
+            quantity: 2,
+            quality: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy { current: 100.0, max: 100.0, regen_rate: 0.0 },
+                Exhausted(false),
+                ActionBuffer(Action::Process {
+                    input_slot: 0,
+                    station: 0,
+                    building_material: false,
+                }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ProcessingStation { slots: 2, occupied: 0, operational: true },
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert_eq!(
+            outcome.outcome_tick, 99,
+            "apply_process should set outcome_tick from clock.tick (was 0 before fix)",
+        );
     }
 
     #[test]
@@ -7103,6 +7307,62 @@ mod regression_tests {
         assert!(power.buffer > 0.0);
         let inventory = world.get::<Inventory>(agent).unwrap();
         assert!(inventory.slots[0].is_none());
+    }
+
+    #[test]
+    fn outcome_tick_is_populated_from_clock_for_apply_deposit() {
+        // Drive clock forward to a distinctive non-zero value before
+        // dispatching deposit. apply_deposit reads clock.tick when
+        // setting outcome_tick; a regression to outcome_tick: 0 would
+        // fail this assertion.
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_deposit);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        let mut clock = SimClock::new(60.0, false);
+        clock.tick = 137;
+        world.insert_resource(clock);
+        world.insert_resource(ThroughputTracker::default());
+
+        let mut inventory = Inventory::new(2);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::FuelRod,
+            quantity: 4,
+            quality: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Exhausted(false),
+                ActionBuffer(Action::Deposit { target: 0, slot: 0 }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ThermalRegulator { health: 100.0, drain_rate: 0.0, buffer: 100.0, buffer_max: 100.0 },
+            PowerGenerator { health: 100.0, drain_rate: 0.0, buffer: 0.0, buffer_max: 100.0 },
+            Biofilter { health: 100.0, drain_rate: 0.0, buffer: 100.0, buffer_max: 100.0 },
+            ExtractionDepot { heat_cells: 0, fuel_rods: 0, filter_compound: 0 },
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert!(matches!(
+            outcome.result,
+            crate::ecs::components::ActionResult::Success
+        ));
+        assert_eq!(
+            outcome.outcome_tick, 137,
+            "apply_deposit should set outcome_tick from clock.tick (was 0 before fix)",
+        );
     }
 
     #[test]

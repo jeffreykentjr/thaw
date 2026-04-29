@@ -890,6 +890,206 @@ def test_step_reward_first_step_no_prev_credits_zero():
     return True
 
 
+def test_step_reward_events_out_records_per_event_breakdown():
+    """events_out records one entry per detected gather/process/deposit/failure
+    event with the agent_id who triggered it. The total return value equals
+    the sum of event values."""
+    print("test_step_reward_events_out_breakdown ... ", end="", flush=True)
+    from reward import GATHER_REWARD, PROCESS_REWARD, DEPOSIT_REWARD, ACTION_FAILURE_PENALTY
+    fail_lao = {"action_executed": {"action_type": "gather"}, "result": "failed_precondition"}
+    success_lao = {"action_executed": {"action_type": "noop"}, "result": "success"}
+    # agent 0 gathers; agent 1 processes; agent 2 deposits (full); agent 3 fails.
+    prev = {
+        0: _agent_obs([None, None, None, None],                       _bs(thermal=50.0)),
+        1: _agent_obs([_slot("GeothermalOre", 10), None, None, None], _bs(thermal=50.0)),
+        2: _agent_obs([_slot("HeatCell", 10), None, None, None],      _bs(thermal=50.0)),
+        3: _agent_obs([None, None, None, None], _bs(thermal=50.0), last_action_outcome=success_lao),
+    }
+    curr = {
+        0: _agent_obs([_slot("CryoCrystal", 10), None, None, None],   _bs(thermal=60.0)),
+        1: _agent_obs([_slot("HeatCell", 8), None, None, None],       _bs(thermal=60.0)),
+        2: _agent_obs([None, None, None, None],                        _bs(thermal=60.0)),
+        3: _agent_obs([None, None, None, None], _bs(thermal=60.0), last_action_outcome=fail_lao),
+    }
+    events = []
+    r = compute_step_reward(prev, curr, events_out=events)
+
+    # Events should sum to the scalar return.
+    assert abs(r - sum(e["value"] for e in events)) < 1e-9, (
+        f"events sum {sum(e['value'] for e in events)} != return {r}"
+    )
+
+    # Find each by (agent_id, kind).
+    by_key = {(e["agent_id"], e["kind"]): e["value"] for e in events}
+    assert (0, "gather") in by_key, by_key
+    assert abs(by_key[(0, "gather")] - GATHER_REWARD) < 1e-9
+    assert (1, "process") in by_key, by_key
+    assert abs(by_key[(1, "process")] - PROCESS_REWARD) < 1e-9
+    assert (2, "deposit") in by_key, by_key
+    assert abs(by_key[(2, "deposit")] - DEPOSIT_REWARD) < 1e-9
+    assert (3, "action_failure") in by_key, by_key
+    assert abs(by_key[(3, "action_failure")] - ACTION_FAILURE_PENALTY) < 1e-9
+    print(f"events={len(events)} r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_events_out_default_none_skips_recording():
+    """Passing no events_out (the default) is the original API: scalar only,
+    no allocation overhead."""
+    print("test_step_reward_events_out_default_none ... ", end="", flush=True)
+    from reward import GATHER_REWARD
+    prev = {0: _agent_obs([None, None, None, None])}
+    curr = {0: _agent_obs([_slot("GeothermalOre", 10), None, None, None])}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - GATHER_REWARD) < 1e-9
+    # Re-call with events_out=None explicitly; should match.
+    r2 = compute_step_reward(prev, curr, events_out=None)
+    assert abs(r2 - GATHER_REWARD) < 1e-9
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_format_observation_renders_reward_breakdown_when_provided():
+    """When reward_breakdown is non-empty, format_observation appends a
+    REWARDS THIS WINDOW block with one line per event. Off by default."""
+    print("test_format_observation_renders_reward_breakdown ... ", end="", flush=True)
+    obs = {
+        "tick": 100, "sim_time": 5.0,
+        "self_state": {
+            "position": {"x": 0.0, "y": 0.0}, "energy": 80.0, "max_energy": 100.0,
+            "current_zone": 0, "zone_terrain": "frozen", "zone_thaw_level": 0.0,
+            "location": {"kind": "in_zone", "zone_id": 0}, "inventory": [],
+            "corruption_phase": "clean", "biosphere_exposure": 0.0,
+        },
+        "base_status": {
+            "integrity": 100.0,
+            "thermal":   {"buffer": 50.0, "buffer_max": 100.0, "health": 100.0, "online": True},
+            "power":     {"buffer": 50.0, "buffer_max": 100.0, "health": 100.0, "online": True},
+            "biofilter": {"buffer": 50.0, "buffer_max": 100.0, "health": 100.0, "online": True},
+        },
+        "available_actions": {"can_move": True},
+    }
+    episode_info = {"agent_count": 1, "max_ticks": 1000, "tick_rate": 60,
+                    "zones": [{"zone_id": 0, "position": {"x": 0.0, "y": 0.0}}],
+                    "routes": []}
+    breakdown = [
+        {"agent_id": 0, "kind": "gather", "value": 0.05},
+        {"agent_id": 1, "kind": "deposit", "value": 0.075},
+        {"agent_id": 2, "kind": "action_failure", "value": -0.01},
+    ]
+    # Default off: no breakdown block.
+    text_off = format_observation(0, obs, {0: obs}, episode_info)
+    assert "REWARDS THIS WINDOW" not in text_off, text_off
+    # Opt-in: block appears with one line per event.
+    text_on = format_observation(
+        0, obs, {0: obs}, episode_info,
+        reward_breakdown=breakdown,
+    )
+    assert "REWARDS THIS WINDOW:" in text_on, text_on
+    assert "agent 0 gather +0.050" in text_on, text_on
+    assert "agent 1 deposit +0.075" in text_on, text_on
+    assert "agent 2 action_failure -0.010" in text_on, text_on
+    print("PASS")
+    return True
+
+
+def test_format_observation_omits_breakdown_block_when_empty():
+    """An empty breakdown list (no events this window) renders no block."""
+    print("test_format_observation_omits_breakdown_when_empty ... ", end="", flush=True)
+    obs = {
+        "tick": 50, "sim_time": 1.0,
+        "self_state": {
+            "position": {"x": 0.0, "y": 0.0}, "energy": 80.0, "max_energy": 100.0,
+            "current_zone": 0, "zone_terrain": "frozen", "zone_thaw_level": 0.0,
+            "location": {"kind": "in_zone", "zone_id": 0}, "inventory": [],
+            "corruption_phase": "clean", "biosphere_exposure": 0.0,
+        },
+        "base_status": {
+            "integrity": 100.0,
+            "thermal":   {"buffer": 50.0, "buffer_max": 100.0, "health": 100.0, "online": True},
+            "power":     {"buffer": 50.0, "buffer_max": 100.0, "health": 100.0, "online": True},
+            "biofilter": {"buffer": 50.0, "buffer_max": 100.0, "health": 100.0, "online": True},
+        },
+        "available_actions": {"can_move": True},
+    }
+    episode_info = {"agent_count": 1, "max_ticks": 1000, "tick_rate": 60,
+                    "zones": [{"zone_id": 0, "position": {"x": 0.0, "y": 0.0}}],
+                    "routes": []}
+    text = format_observation(
+        0, obs, {0: obs}, episode_info,
+        reward_breakdown=[],
+    )
+    assert "REWARDS THIS WINDOW" not in text, text
+    print("PASS")
+    return True
+
+
+def test_step_reward_events_out_multi_agent_deposit_emits_per_agent():
+    """Two agents depositing into the same buffer get one event each. The
+    sum of event values equals the team-level scalar."""
+    print("test_step_reward_events_out_multi_agent_deposit ... ", end="", flush=True)
+    from reward import DEPOSIT_REWARD
+    prev = {
+        0: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=95.0)),
+        1: _agent_obs([_slot("HeatCell", 10), None, None, None], _bs(thermal=95.0)),
+    }
+    curr = {
+        0: _agent_obs([None, None, None, None], _bs(thermal=100.0)),
+        1: _agent_obs([None, None, None, None], _bs(thermal=100.0)),
+    }
+    events = []
+    r = compute_step_reward(prev, curr, events_out=events)
+
+    deposit_events = [e for e in events if e["kind"] == "deposit"]
+    assert len(deposit_events) == 2, f"expected 2 deposit events, got {len(deposit_events)}"
+    assert {e["agent_id"] for e in deposit_events} == {0, 1}
+    # Each event = DEPOSIT_REWARD * 0.25 = 0.075. Sum = 0.15.
+    for e in deposit_events:
+        assert abs(e["value"] - DEPOSIT_REWARD * 0.25) < 1e-9, e
+    assert abs(r - sum(e["value"] for e in deposit_events)) < 1e-9
+    print(f"events={len(deposit_events)} r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_interrupted_gather_no_reward():
+    """If a gather is dispatched but interrupted before completion, the slot
+    never transitions empty -> raw, so no gather event should fire. Only
+    completed events (visible via inventory diff) generate rewards.
+
+    The sim's apply_gather updates inventory only on successful completion;
+    an interrupted gather abandons its progress without modifying inventory.
+    Mirroring that here: prev and curr both show empty inventory.
+    """
+    print("test_step_reward_interrupted_gather_no_reward ... ", end="", flush=True)
+    # Agent dispatched a gather (lao goes pending -> some new action). Slot
+    # never transitions because the gather was interrupted before completing.
+    prev_lao = {"action_executed": {"action_type": "gather"}, "result": "pending"}
+    curr_lao = {"action_executed": {"action_type": "move"}, "result": "pending"}
+    prev = {0: _agent_obs([None, None, None, None], last_action_outcome=prev_lao)}
+    curr = {0: _agent_obs([None, None, None, None], last_action_outcome=curr_lao)}
+    events = []
+    r = compute_step_reward(prev, curr, events_out=events)
+    # No gather event (inventory unchanged), no failure (pending->pending is
+    # a transition but result is not a failure).
+    assert abs(r - 0.0) < 1e-9, f"interrupted gather should not credit: {r}"
+    assert events == [], f"events should be empty: {events}"
+    print("PASS")
+    return True
+
+
+def test_step_reward_interrupted_process_no_reward():
+    """Process interrupted before completion: slot stays raw, no event."""
+    print("test_step_reward_interrupted_process_no_reward ... ", end="", flush=True)
+    prev = {0: _agent_obs([_slot("GeothermalOre", 10), None, None, None])}
+    curr = {0: _agent_obs([_slot("GeothermalOre", 10), None, None, None])}
+    events = []
+    r = compute_step_reward(prev, curr, events_out=events)
+    assert abs(r - 0.0) < 1e-9, f"interrupted process should not credit: {r}"
+    assert events == [], f"events should be empty: {events}"
+    print("PASS")
+    return True
+
+
 def test_step_reward_full_cycle_sums_correctly():
     print("test_step_reward_full_cycle ... ", end="", flush=True)
     from reward import GATHER_REWARD, DEPOSIT_REWARD
@@ -1743,6 +1943,13 @@ def main():
         test_step_reward_pending_action_does_not_penalize,
         test_step_reward_failure_after_pending_credits_once,
         test_step_reward_two_simultaneous_failures_credit_each,
+        test_step_reward_events_out_records_per_event_breakdown,
+        test_step_reward_events_out_default_none_skips_recording,
+        test_step_reward_events_out_multi_agent_deposit_emits_per_agent,
+        test_format_observation_renders_reward_breakdown_when_provided,
+        test_format_observation_omits_breakdown_block_when_empty,
+        test_step_reward_interrupted_gather_no_reward,
+        test_step_reward_interrupted_process_no_reward,
         test_step_reward_calling_agent_retry_same_failing_action_credits_each_attempt,
         test_step_reward_acting_agent_does_not_re_credit_other_agents_stale_failures,
         test_step_reward_stale_failure_does_not_repeat_across_tool_calls_integration,
