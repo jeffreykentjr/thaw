@@ -355,6 +355,7 @@ def format_observation(
     grounded=True,
     commanded_targets=None,
     recent_commands=None,
+    reward_breakdown=None,
 ):
     """Render a structured text observation for the LLM.
 
@@ -370,6 +371,13 @@ def format_observation(
             destination (e.g. after a turn-around or auto-pathfind hop).
         recent_commands: Optional list of (tick, agent_id, summary) tuples for
             the RECENT COMMANDS block. Pass None to omit the block.
+        reward_breakdown: Optional list of per-event reward records produced
+            by openreward.reward.compute_step_reward. When non-empty, appends
+            a REWARDS THIS WINDOW block at the end of the observation that
+            attributes each event to the agent who triggered it. Off by
+            default so production training runs are unchanged; opt in via
+            the task_spec.debug_show_reward_breakdown flag for debugging or
+            human inspection of rollouts.
 
     Returns:
         Formatted observation string.
@@ -612,6 +620,21 @@ def format_observation(
             events = events[-5:]
         event_strs = [str(e) for e in events]
         lines.append(f"EVENTS: {'; '.join(event_strs)}")
+
+    # -- Per-event reward breakdown (opt-in via task_spec.debug_show_reward_breakdown)
+    # Helps humans inspecting rollouts see what each reward was for, since the
+    # bundled scalar (Reward: 0.05) is otherwise opaque about which agent's
+    # action earned it. Off in production training so the LLM doesn't condition
+    # on its own reward signal.
+    if reward_breakdown:
+        lines.append("")
+        lines.append("REWARDS THIS WINDOW:")
+        for event in reward_breakdown:
+            aid = event.get("agent_id", "?")
+            kind = event.get("kind", "?")
+            value = event.get("value", 0.0)
+            sign = "+" if value >= 0 else ""
+            lines.append(f"  agent {aid} {kind} {sign}{value:.3f}")
 
     return "\n".join(lines)
 

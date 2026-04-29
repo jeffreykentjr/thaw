@@ -407,6 +407,13 @@ class ThawEnvironment(Environment):
         grounded_observation = self.task_spec.get("grounded_observation", True)
         legacy_early_game_hint = self.task_spec.get("legacy_early_game_hint", False)
         recent_commands_limit = self.task_spec.get("recent_commands_limit", 20)
+        # `debug_show_reward_breakdown` (intentionally verbose / `debug_`-
+        # prefixed): when True, format_observation appends a REWARDS THIS
+        # WINDOW block to the LLM-visible obs text. Off in production
+        # training so the policy doesn't condition on its own reward signal.
+        debug_show_reward_breakdown = self.task_spec.get(
+            "debug_show_reward_breakdown", False
+        )
         seed = self.task_spec.get("seed")
         try:
             self._command_history_limit = max(0, int(recent_commands_limit))
@@ -418,6 +425,7 @@ class ThawEnvironment(Environment):
         self._condition_id = condition_id
         self._grounded_observation = bool(grounded_observation)
         self._legacy_early_game_hint = bool(legacy_early_game_hint)
+        self._debug_show_reward_breakdown = bool(debug_show_reward_breakdown)
 
         self.sim = SimManager(
             config_name,
@@ -752,6 +760,15 @@ class ThawEnvironment(Environment):
                     and self._commanded_target_zones.get(int(agent_id)) == arrived_zone
                 ):
                     self._commanded_target_zones.pop(int(agent_id), None)
+            # Compute reward first so the per-event breakdown is available
+            # for format_observation when debug_show_reward_breakdown is set.
+            reward_events: list[dict] = []
+            reward = compute_step_reward(
+                self.prev_all_obs, all_obs,
+                acting_agent_id=agent_id,
+                events_out=reward_events,
+            )
+
             obs_text = format_observation(
                 agent_id, agent_obs, all_obs,
                 self.episode_info,
@@ -759,11 +776,8 @@ class ThawEnvironment(Environment):
                 grounded=self._grounded_observation,
                 commanded_targets=dict(self._commanded_target_zones),
                 recent_commands=list(self._command_history),
+                reward_breakdown=reward_events if self._debug_show_reward_breakdown else None,
                 )
-
-            reward = compute_step_reward(
-                self.prev_all_obs, all_obs, acting_agent_id=agent_id
-            )
 
             self.prev_all_obs = all_obs
             self.last_command_tick = agent_obs.get("tick", self.last_command_tick)
@@ -777,6 +791,13 @@ class ThawEnvironment(Environment):
                     (last_action.get("action_executed") or {}).get("action_type")
                 ),
                 "blocking_synchronous_action": block_until_complete,
+                # Per-event reward breakdown -- lets trainers re-route credit
+                # to the dispatching agent's last turn instead of the unrelated
+                # tool call that happened to observe the completion. See
+                # openreward/reward.py compute_step_reward and
+                # tools/tinker/main.py complete_rollout.
+                "acting_agent_id": int(agent_id),
+                "reward_breakdown": reward_events,
             }
 
         return ToolOutput(

@@ -320,6 +320,16 @@ pub struct ActionOutcomeWire {
     pub action_executed: ActionSummaryWire,
     pub result: String,
     pub detail: Option<String>,
+    /// Tick at which this outcome was last updated. Distinguishes byte-
+    /// identical retries -- when an agent re-submits the same action with the
+    /// same params and gets the same failure, prior outcome dicts were
+    /// indistinguishable on the wire (no monotonic differentiator), so
+    /// dict-equality stale-detection downstream silently dropped the second
+    /// failure. Setting this to clock.tick whenever the outcome resolves
+    /// gives consumers a reliable transition signal. Defaults to 0 for
+    /// backward compatibility with rollouts predating this field.
+    #[serde(default)]
+    pub outcome_tick: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

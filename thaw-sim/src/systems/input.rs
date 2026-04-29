@@ -69,6 +69,7 @@ pub fn consume_actions(
                             },
                             result: ActionResult::Invalid,
                             detail: Some(format!("parse error: {}", e)),
+                            outcome_tick: clock.tick,
                         };
                     }
                 }
@@ -106,6 +107,7 @@ pub fn consume_actions(
                         action_executed: action_to_summary(&buffer.0),
                         result: ActionResult::Deflected,
                         detail: Some("action overridden by biosphere".to_string()),
+                        outcome_tick: clock.tick,
                     };
                 } else {
                     *outcome = ActionOutcome {
@@ -113,6 +115,7 @@ pub fn consume_actions(
                         action_executed: executed,
                         result,
                         detail,
+                        outcome_tick: clock.tick,
                     };
                 }
 

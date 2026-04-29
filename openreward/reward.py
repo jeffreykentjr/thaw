@@ -73,7 +73,32 @@ def _subsystem_buffer(obs, field):
     return sub.get("buffer", 0.0)
 
 
-def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
+_LAO_STALE_GATE_FIELDS = ("action_submitted", "action_executed", "result", "detail")
+
+
+def _lao_changed_ignoring_tick(prev_lao, curr_lao):
+    """Compare two last_action_outcome dicts on the fields that matter for
+    stale detection. Excludes outcome_tick because the sim re-stamps it on
+    every tick a failed action is in the buffer (apply_* failure paths
+    don't consume the action_buffer; only success paths do). With
+    outcome_tick included, two consecutive observations of the same failure
+    would compare unequal and the failure would be re-credited every tick.
+    With outcome_tick excluded, the comparison only fires on genuine
+    action / result / detail changes.
+    """
+    return any(
+        prev_lao.get(field) != curr_lao.get(field)
+        for field in _LAO_STALE_GATE_FIELDS
+    )
+
+
+def compute_step_reward(
+    prev_all_obs,
+    curr_all_obs,
+    *,
+    acting_agent_id=None,
+    events_out=None,
+):
     """Compute team-level dense reward for one step.
 
     Args:
@@ -89,9 +114,28 @@ def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
                       that should be credited. Other agents continue to use
                       dict equality (their lao only changes when their queued
                       action resolves between observations).
+        events_out: Optional list to append per-event reward records to.
+                      Each entry is a dict:
+                          {"agent_id": int,
+                           "kind": "gather"|"process"|"deposit"|"action_failure",
+                           "value": float}
+                      The total return value equals sum(e["value"] for e in
+                      events_out). Used downstream by trainers (see
+                      tools/tinker/main.py) to re-route per-event credit to
+                      the turn that dispatched the agent's action, rather
+                      than the turn that happened to observe it -- a long-
+                      running gather completes many tool calls after it was
+                      dispatched, and per-turn return-to-go credit assignment
+                      should attribute the reward to the dispatching turn's
+                      assistant tokens, not the unrelated tool call that
+                      observed the completion. Pass None to skip recording.
 
-    Returns:
-        Float reward (not clamped).
+    Detection is completion-only: gather/process/deposit events only fire
+    when their inventory transition is observable (empty -> raw, raw ->
+    processed, non-empty -> empty). The sim updates inventory only on
+    successful action completion; interrupted actions (e.g. a gather that
+    was overridden by a new move_to before it finished) abandon their
+    progress without modifying state, so no event fires for them.
 
     Detection runs in two passes. The first pass walks each agent's inventory
     diff to credit gather and process completions and to collect deposit
@@ -124,14 +168,27 @@ def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
       -> gather a different raw between two observations) the intermediate
       transitions are dropped. Rare in practice with 4-slot inventory and
       hundreds of ticks per cycle.
+
+    Returns:
+        Float reward (not clamped).
     """
     if prev_all_obs is None or not prev_all_obs or not curr_all_obs:
         return 0.0
 
     reward = 0.0
 
-    # Per-subsystem aggregator for the deposit second pass.
-    deposit_intent_by_field: dict[str, list[int]] = {}
+    def _emit(agent_id, kind, value):
+        nonlocal reward
+        reward += value
+        if events_out is not None:
+            events_out.append({
+                "agent_id": int(agent_id),
+                "kind": kind,
+                "value": float(value),
+            })
+
+    # Per-subsystem aggregator for the deposit second pass: (agent_id, intended).
+    deposit_intents_by_field: dict[str, list[tuple[int, int]]] = {}
 
     for aid, curr_obs in curr_all_obs.items():
         prev_obs = prev_all_obs.get(aid)
@@ -147,7 +204,7 @@ def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
 
             if p_type is None and c_type is not None and _is_raw(c_type):
                 # Gather: empty -> raw
-                reward += GATHER_REWARD
+                _emit(aid, "gather", GATHER_REWARD)
 
             elif (
                 p_type is not None
@@ -156,7 +213,7 @@ def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
                 and not _is_raw(c_type)
             ):
                 # Process: raw -> processed
-                reward += PROCESS_REWARD
+                _emit(aid, "process", PROCESS_REWARD)
 
             elif p_type is not None and c_type is None:
                 # Deposit: non-empty -> empty. Defer crediting until the
@@ -167,35 +224,48 @@ def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
                 buf_field = _BUFFER_FIELD_FOR_ITEM.get(p_type)
                 intended = _slot_quantity(p)
                 if buf_field and intended > 0:
-                    deposit_intent_by_field.setdefault(buf_field, []).append(intended)
+                    deposit_intents_by_field.setdefault(buf_field, []).append(
+                        (aid, intended)
+                    )
 
         # Action failure penalty. last_action_outcome is sticky -- once an
         # agent's action resolves (success or failure), the field stays set
         # until that agent issues a new action. Checking the current state
         # alone would re-credit the same failure on every subsequent step
         # (potentially hundreds of ticks of stale -0.01 signal). Detect a
-        # genuine state change instead by comparing prev/curr lao dicts.
+        # genuine state change instead by comparing prev/curr lao while
+        # ignoring outcome_tick.
+        #
+        # Why exclude outcome_tick from the equality check: the sim re-fires
+        # a failed action's outcome every tick (the action_buffer is only
+        # consumed on success), so outcome_tick advances each tick even when
+        # the agent didn't dispatch anything new. We want stale detection
+        # to be based on whether action / result / detail actually changed,
+        # not on whether the sim re-stamped the tick. outcome_tick is still
+        # useful as a wire-level monotonic differentiator (any downstream
+        # consumer that wants to detect distinct retries can read it
+        # directly), but the dict-equality gate here ignores it.
+        #
         # Exception: the calling agent (acting_agent_id) just dispatched a
-        # new action -- treat their lao as fresh even if the dict is
-        # byte-identical to prev (an agent retrying the same failing action
-        # with identical params produces an identical lao with no monotonic
-        # differentiator on the wire; without this carve-out, the second
+        # new action -- treat their lao as fresh even if action/result/detail
+        # are byte-identical to prev (an agent retrying the same failing
+        # action with identical params; without this carve-out, the second
         # failure would be silently dropped).
         prev_lao = (prev_obs.get("last_action_outcome") if prev_obs else None) or {}
         curr_lao = curr_obs.get("last_action_outcome") or {}
         if curr_lao:
             is_calling_agent = acting_agent_id is not None and aid == acting_agent_id
-            if is_calling_agent or curr_lao != prev_lao:
+            if is_calling_agent or _lao_changed_ignoring_tick(prev_lao, curr_lao):
                 curr_result = curr_lao.get("result")
                 if curr_result and curr_result not in ("success", "pending"):
-                    reward += ACTION_FAILURE_PENALTY
+                    _emit(aid, "action_failure", ACTION_FAILURE_PENALTY)
 
     # Second pass: per-subsystem deposit attribution.
-    if deposit_intent_by_field:
+    if deposit_intents_by_field:
         prev_obs_any = next(iter(prev_all_obs.values()))
         curr_obs_any = next(iter(curr_all_obs.values()))
-        for buf_field, intended_list in deposit_intent_by_field.items():
-            total_intended = sum(intended_list)
+        for buf_field, intents in deposit_intents_by_field.items():
+            total_intended = sum(qty for _, qty in intents)
             if total_intended <= 0:
                 continue
             prev_buf = _subsystem_buffer(prev_obs_any, buf_field)
@@ -204,7 +274,8 @@ def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
             fraction = min(1.0, team_landed / total_intended)
             # Each contributing agent earns DEPOSIT_REWARD * fraction.
             # Sum scales linearly with the number of contributing deposits.
-            reward += DEPOSIT_REWARD * fraction * len(intended_list)
+            for agent_id, _ in intents:
+                _emit(agent_id, "deposit", DEPOSIT_REWARD * fraction)
 
     return reward
 
