@@ -561,7 +561,9 @@ fn apply_movement_in_zone(
     let (z_center, _z_terrain) = match zone_info.get(&z.0) {
         Some(info) => *info,
         None => {
-            *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
+            *outcome = make_move_outcome(
+                clock_tick,
+                ActionResult::FailedPrecondition,
                 Some(format!("current zone {} not found", z.0)),
             );
             return;
@@ -589,7 +591,9 @@ fn apply_movement_in_zone(
         Some(z) => z,
         None => {
             vel.0 = Position2D::default();
-            *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
+            *outcome = make_move_outcome(
+                clock_tick,
+                ActionResult::FailedPrecondition,
                 Some("target position resolves to no zone".to_string()),
             );
             return;
@@ -614,7 +618,9 @@ fn apply_movement_in_zone(
                     (hop, r)
                 }
                 None => {
-                    *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
+                    *outcome = make_move_outcome(
+                        clock_tick,
+                        ActionResult::FailedPrecondition,
                         Some(format!(
                             "no traversable path from zone {} to zone {}",
                             z.0, other_zone.0
@@ -702,7 +708,9 @@ fn apply_movement_on_route(
     };
     if !r.traversable {
         vel.0 = Position2D::default();
-        *outcome = make_move_outcome(clock_tick, ActionResult::FailedPrecondition,
+        *outcome = make_move_outcome(
+            clock_tick,
+            ActionResult::FailedPrecondition,
             Some(format!("route {} became impassable during transit", r.id)),
         );
         return;
@@ -2677,7 +2685,11 @@ mod tests {
             .spawn((
                 AgentId(0),
                 Position(Position2D { x: 0.0, y: 0.0 }),
-                Energy { current: 100.0, max: 100.0, regen_rate: 0.0 },
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
                 Exhausted(false),
                 ActionBuffer(Action::Gather { resource_node: 10 }),
                 ActionOutcome::default(),
@@ -2689,7 +2701,11 @@ mod tests {
             ResourceNodeId(10),
             Position(Position2D { x: 0.0, y: 0.0 }),
             ResourceNodeType(ResourceType::GeothermalOre),
-            ResourceQuantity { current: 20.0, max: 20.0, regen_rate: 0.0 },
+            ResourceQuantity {
+                current: 20.0,
+                max: 20.0,
+                regen_rate: 0.0,
+            },
             ResourceQuality(0.8),
             Accessible(true),
             NodeHarvestNoise(1.0),
@@ -6782,7 +6798,11 @@ mod regression_tests {
             .spawn((
                 AgentId(0),
                 Position(Position2D { x: 0.0, y: 0.0 }),
-                Energy { current: 100.0, max: 100.0, regen_rate: 0.0 },
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
                 Exhausted(false),
                 ActionBuffer(Action::Process {
                     input_slot: 0,
@@ -6796,7 +6816,11 @@ mod regression_tests {
         world.spawn((
             Outpost,
             Position(Position2D { x: 0.0, y: 0.0 }),
-            ProcessingStation { slots: 2, occupied: 0, operational: true },
+            ProcessingStation {
+                slots: 2,
+                occupied: 0,
+                operational: true,
+            },
         ));
 
         schedule.run(&mut world);
@@ -7345,10 +7369,29 @@ mod regression_tests {
         world.spawn((
             Outpost,
             Position(Position2D { x: 0.0, y: 0.0 }),
-            ThermalRegulator { health: 100.0, drain_rate: 0.0, buffer: 100.0, buffer_max: 100.0 },
-            PowerGenerator { health: 100.0, drain_rate: 0.0, buffer: 0.0, buffer_max: 100.0 },
-            Biofilter { health: 100.0, drain_rate: 0.0, buffer: 100.0, buffer_max: 100.0 },
-            ExtractionDepot { heat_cells: 0, fuel_rods: 0, filter_compound: 0 },
+            ThermalRegulator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            PowerGenerator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 0.0,
+                buffer_max: 100.0,
+            },
+            Biofilter {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            ExtractionDepot {
+                heat_cells: 0,
+                fuel_rods: 0,
+                filter_compound: 0,
+            },
         ));
 
         schedule.run(&mut world);
