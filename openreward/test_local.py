@@ -660,6 +660,214 @@ def test_step_reward_action_failure_credits_negative():
     return True
 
 
+def test_step_reward_stale_failure_does_not_repeat_penalty():
+    """A failure that already showed in prev_obs must not be credited again
+    in curr_obs. last_action_outcome is sticky -- agents keep that field
+    set until they issue a new action. The penalty should fire once on
+    the transition, then not again until a new outcome lands."""
+    print("test_step_reward_stale_failure_no_repeat ... ", end="", flush=True)
+    fail_lao = {"action_executed": {"action_type": "gather"}, "result": "failed_precondition"}
+    prev = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao)}
+    curr = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao)}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - 0.0) < 1e-9, f"stale failure must not re-credit: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_pending_action_does_not_penalize():
+    """Dispatching a long-running action sets last_action_outcome to a new
+    action with result='pending'. That's a transition (different action),
+    but pending is not a failure -- no penalty."""
+    print("test_step_reward_pending_no_penalty ... ", end="", flush=True)
+    prev_lao = {"action_executed": {"action_type": "gather"}, "result": "success"}
+    curr_lao = {"action_executed": {"action_type": "process"}, "result": "pending"}
+    prev = {0: _agent_obs([_slot("XenofloraSample", 5), None, None, None],
+                          last_action_outcome=prev_lao)}
+    curr = {0: _agent_obs([_slot("XenofloraSample", 5), None, None, None],
+                          last_action_outcome=curr_lao)}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - 0.0) < 1e-9, f"pending should not penalize: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_failure_after_pending_credits_once():
+    """Pending action that resolves to a failure: penalty fires on the
+    pending->failure transition."""
+    print("test_step_reward_pending_to_failure ... ", end="", flush=True)
+    from reward import ACTION_FAILURE_PENALTY
+    prev_lao = {"action_executed": {"action_type": "gather"}, "result": "pending"}
+    curr_lao = {"action_executed": {"action_type": "gather"}, "result": "failed_precondition"}
+    prev = {0: _agent_obs([None, None, None, None], last_action_outcome=prev_lao)}
+    curr = {0: _agent_obs([None, None, None, None], last_action_outcome=curr_lao)}
+    r = compute_step_reward(prev, curr)
+    assert abs(r - ACTION_FAILURE_PENALTY) < 1e-9, f"pending->failure: {r}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_calling_agent_retry_same_failing_action_credits_each_attempt():
+    """Edge case: a single agent retrying the same failing action with the
+    same params produces a byte-identical last_action_outcome (the wire
+    format carries no monotonic sequence/tick differentiator). With the
+    bare dict-equality stale gate, the second attempt would be silently
+    dropped. Passing acting_agent_id lets the reward function know "this
+    agent just dispatched, so treat curr_lao as fresh even if it matches
+    prev exactly."
+    """
+    print("test_step_reward_calling_agent_retry ... ", end="", flush=True)
+    from reward import ACTION_FAILURE_PENALTY
+    fail_lao = {
+        "action_executed": {"action_type": "process", "input_slot": 0, "station": 0},
+        "result": "failed_precondition",
+        "detail": "no item to process",
+    }
+    # Both prev and curr have agent 0's lao set to the SAME failure dict.
+    prev = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao)}
+    curr = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao)}
+    # Without acting_agent_id: dict-equal, no credit (the stale-detection
+    # path -- correct for non-acting agents).
+    r_idle = compute_step_reward(prev, curr)
+    assert abs(r_idle - 0.0) < 1e-9, f"idle (no acting agent): {r_idle}"
+    # With acting_agent_id=0: the calling agent just dispatched, treat as fresh.
+    r_acting = compute_step_reward(prev, curr, acting_agent_id=0)
+    assert abs(r_acting - ACTION_FAILURE_PENALTY) < 1e-9, (
+        f"calling agent retry should credit: {r_acting}"
+    )
+    print(f"r_idle={r_idle:.3f} r_acting={r_acting:.3f} PASS")
+    return True
+
+
+def test_step_reward_acting_agent_does_not_re_credit_other_agents_stale_failures():
+    """acting_agent_id only carves out the calling agent. Other agents'
+    stale failures must still be filtered by dict-equality."""
+    print("test_step_reward_acting_agent_does_not_releak_others ... ", end="", flush=True)
+    from reward import ACTION_FAILURE_PENALTY
+    other_fail = {
+        "action_executed": {"action_type": "gather", "node": 25},
+        "result": "failed_precondition",
+    }
+    # Agent 1 has the same stale failure in prev and curr (didn't act).
+    # Agent 0 (acting) has a new failure.
+    prev_a0_lao = {"action_executed": {"action_type": "noop"}, "result": "success"}
+    curr_a0_lao = {"action_executed": {"action_type": "process"},
+                   "result": "failed_precondition"}
+    prev = {
+        0: _agent_obs([None, None, None, None], last_action_outcome=prev_a0_lao),
+        1: _agent_obs([None, None, None, None], last_action_outcome=other_fail),
+    }
+    curr = {
+        0: _agent_obs([None, None, None, None], last_action_outcome=curr_a0_lao),
+        1: _agent_obs([None, None, None, None], last_action_outcome=other_fail),
+    }
+    r = compute_step_reward(prev, curr, acting_agent_id=0)
+    # Agent 0: new failure transition, credit -0.01.
+    # Agent 1: stale failure (same dict), not acting, no credit.
+    expected = ACTION_FAILURE_PENALTY
+    assert abs(r - expected) < 1e-9, (
+        f"reward should be -0.01 (only agent 0's new failure): {r}"
+    )
+    print(f"r={r:.3f} PASS")
+    return True
+
+
+def test_step_reward_stale_failure_does_not_repeat_across_tool_calls_integration():
+    """End-to-end regression for the stale last_action_outcome bug. A sim-side
+    failure on agent A is credited once on agent A's call (the transition);
+    a subsequent tool call by agent B does NOT re-credit agent A's now-stale
+    last_action_outcome.
+
+    Reproduces the user-reported scenario where agent A's gather failed at
+    one tool call (-0.01) and a later tool call by agent B was charged -0.02
+    -- agent B's own new failure (-0.01) plus a re-credit of agent A's
+    stale failed lao (-0.01).
+
+    Provokes a sim-side failure with `process` against an empty inventory
+    slot: sim returns FailedPrecondition and updates last_action_outcome.
+    """
+    print("test_step_reward_stale_failure_integration ... ", end="", flush=True)
+    from openreward.server import ProcessParams
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 60,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        # Mirror a real rollout: the model first calls get_prompt() which
+        # captures the initial observation set as prev_all_obs. Without
+        # this prime, the first tool call would have prev_all_obs=None and
+        # compute_step_reward would short-circuit to 0.
+        env.get_prompt()
+
+        # Agent 0 process with empty inventory -> sim FailedPrecondition.
+        # compute_step_reward credits ACTION_FAILURE_PENALTY for the transition.
+        result0 = asyncio.run(env.process(ProcessParams(agent_id=0, input_slot=0, station=0)))
+        assert result0.reward is not None, "agent 0 reward missing"
+        assert -0.011 < result0.reward < -0.009, (
+            f"agent 0 first failure should credit ~-0.01: got {result0.reward}"
+        )
+
+        # Agent 1 process with empty inventory -> sim FailedPrecondition.
+        # POST-FIX: -0.01 (only agent 1's new transition).
+        # PRE-FIX bug: -0.02 (agent 1 new + agent 0 stale re-credit).
+        result1 = asyncio.run(env.process(ProcessParams(agent_id=1, input_slot=0, station=0)))
+        assert result1.reward is not None, "agent 1 reward missing"
+        assert -0.011 < result1.reward < -0.009, (
+            f"agent 1 reward should not re-credit agent 0's stale failure: "
+            f"got {result1.reward}, expected ~-0.01 (pre-fix bug would give -0.02)"
+        )
+
+        # Agent 0 retries the same failing action with the same params. The
+        # sim's last_action_outcome may end up byte-identical to its post-call-1
+        # state (action_executed and result both unchanged; the wire format
+        # carries no monotonic differentiator). The acting_agent_id carve-out
+        # makes sure the second failure still credits -0.01 even when
+        # dict-equality would have masked it.
+        result0b = asyncio.run(env.process(ProcessParams(agent_id=0, input_slot=0, station=0)))
+        assert result0b.reward is not None, "agent 0 retry reward missing"
+        assert -0.011 < result0b.reward < -0.009, (
+            f"agent 0 retry should credit -0.01 even on byte-identical lao: "
+            f"got {result0b.reward}"
+        )
+        print(
+            f"r0={result0.reward:.3f} r1={result1.reward:.3f} "
+            f"r0_retry={result0b.reward:.3f} PASS"
+        )
+        return True
+    finally:
+        env.teardown()
+
+
+def test_step_reward_two_simultaneous_failures_credit_each():
+    """Two agents both have NEW failures in the same window: each gets -0.01
+    (total -0.02). Confirms multi-agent-failure attribution still works
+    after the transition fix."""
+    print("test_step_reward_two_simultaneous_failures ... ", end="", flush=True)
+    from reward import ACTION_FAILURE_PENALTY
+    success_lao = {"action_executed": {"action_type": "deposit"}, "result": "success"}
+    fail0_lao = {"action_executed": {"action_type": "gather", "node": "A"},
+                 "result": "no_match"}
+    fail1_lao = {"action_executed": {"action_type": "gather", "node": "B"},
+                 "result": "failed_precondition"}
+    prev = {
+        0: _agent_obs([None, None, None, None], last_action_outcome=success_lao),
+        1: _agent_obs([None, None, None, None], last_action_outcome=success_lao),
+    }
+    curr = {
+        0: _agent_obs([None, None, None, None], last_action_outcome=fail0_lao),
+        1: _agent_obs([None, None, None, None], last_action_outcome=fail1_lao),
+    }
+    r = compute_step_reward(prev, curr)
+    expected = ACTION_FAILURE_PENALTY * 2
+    assert abs(r - expected) < 1e-9, f"two failures: {r} want {expected}"
+    print(f"r={r:.3f} PASS")
+    return True
+
+
 def test_step_reward_observe_only_credits_zero():
     print("test_step_reward_observe_only ... ", end="", flush=True)
     # No inventory change, no failed action -> zero reward.
@@ -1531,6 +1739,13 @@ def main():
         test_step_reward_deposit_partial_overflow_credits_proportional,
         test_step_reward_deposit_into_full_buffer_credits_zero,
         test_step_reward_action_failure_credits_negative,
+        test_step_reward_stale_failure_does_not_repeat_penalty,
+        test_step_reward_pending_action_does_not_penalize,
+        test_step_reward_failure_after_pending_credits_once,
+        test_step_reward_two_simultaneous_failures_credit_each,
+        test_step_reward_calling_agent_retry_same_failing_action_credits_each_attempt,
+        test_step_reward_acting_agent_does_not_re_credit_other_agents_stale_failures,
+        test_step_reward_stale_failure_does_not_repeat_across_tool_calls_integration,
         test_step_reward_observe_only_credits_zero,
         test_step_reward_first_step_no_prev_credits_zero,
         test_step_reward_full_cycle_sums_correctly,
