@@ -1,6 +1,6 @@
 use bevy_app::{App, AppExit, FixedUpdate, ScheduleRunnerPlugin, Startup, Update};
 use bevy_ecs::prelude::*;
-use bevy_time::{Fixed, Time, TimePlugin};
+use bevy_time::{Fixed, Time, TimePlugin, Virtual};
 use clap::Parser;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -231,6 +231,14 @@ fn main() {
         // Realtime: main loop paces at tick rate, FixedUpdate runs 1 tick per frame
         app.add_plugins(ScheduleRunnerPlugin::run_loop(tick_duration));
         app.insert_resource(Time::<Fixed>::from_duration(tick_duration));
+        // Bump Time<Virtual>::max_delta so slow tick rates aren't truncated.
+        // Bevy's default cap is 250 ms; below 4 Hz our per-frame delta exceeds
+        // that and the FixedUpdate accumulator only grows by max_delta per
+        // frame, which makes FixedUpdate fire once every (tick_duration /
+        // 250 ms) frames -- e.g. 1 Hz fires once every 4 frames = 0.25 Hz
+        // effective.
+        let virtual_max_delta = compute_realtime_virtual_max_delta(tick_duration);
+        app.insert_resource(Time::<Virtual>::from_max_delta(virtual_max_delta));
     } else if cli.manual_step {
         // Manual-step mode still needs Update to stay responsive so the control
         // socket can accept the next AdvanceTicks request. Use one FixedUpdate
@@ -546,4 +554,105 @@ fn main() {
     app.add_systems(Update, (output::handle_control_messages, exit_when_done));
 
     app.run();
+}
+
+/// Compute the `Time<Virtual>::max_delta` cap to use in realtime mode.
+///
+/// Bevy's default cap is 250 ms. Anything below 4 Hz has a per-frame delta
+/// larger than that, so the FixedUpdate accumulator grows by max_delta per
+/// frame instead of frame_duration -- starving the schedule. We pick a cap
+/// that's a generous multiple of the frame duration so the sim always has
+/// headroom for transient frame stalls without blowing up the
+/// "death-spiral protection" the cap was originally there to provide.
+///
+/// The invariant `result >= tick_duration` is asserted via debug_assert
+/// (defense in depth: if anyone tweaks the formula and accidentally drops
+/// below the tick duration, dev builds catch it immediately).
+fn compute_realtime_virtual_max_delta(tick_duration: Duration) -> Duration {
+    let cap = std::cmp::max(tick_duration.saturating_mul(4), Duration::from_millis(250));
+    debug_assert!(
+        cap >= tick_duration,
+        "compute_realtime_virtual_max_delta produced cap={:?} < tick_duration={:?}",
+        cap,
+        tick_duration,
+    );
+    cap
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The cap must be >= tick_duration across every tick rate we expect to
+    /// support, including the sub-Hz regime that prompted this fix and an
+    /// extra-low rate to future-proof. If any of these regress to truncation
+    /// the sim runs slower than nominal in realtime mode (closes #162).
+    #[test]
+    fn virtual_max_delta_covers_tick_duration_at_all_supported_rates() {
+        let rates = [
+            // Standard / fast
+            60.0_f64,
+            30.0,
+            10.0,
+            4.0,
+            // Sub-4Hz: where the bug originally bit
+            2.0,
+            1.0,
+            0.5,
+            0.25,
+            0.125,
+            0.0625,
+            // Extreme: 1 tick per minute
+            1.0 / 60.0,
+        ];
+        for rate in rates {
+            let tick_duration = Duration::from_secs_f64(1.0 / rate);
+            let cap = compute_realtime_virtual_max_delta(tick_duration);
+            assert!(
+                cap >= tick_duration,
+                "rate={} Hz: cap {:?} < tick_duration {:?}",
+                rate,
+                cap,
+                tick_duration,
+            );
+        }
+    }
+
+    /// The 4x slack and the 250 ms floor cross over at 16 Hz
+    /// (4 * 1/16 s = 250 ms). At rates >= 16 Hz the floor wins, so the cap
+    /// matches Bevy's default and we don't accidentally relax the
+    /// death-spiral protection for normal-speed gameplay.
+    #[test]
+    fn virtual_max_delta_preserves_default_at_high_rates() {
+        for rate in [60.0_f64, 30.0, 16.0] {
+            let tick_duration = Duration::from_secs_f64(1.0 / rate);
+            let cap = compute_realtime_virtual_max_delta(tick_duration);
+            assert_eq!(
+                cap,
+                Duration::from_millis(250),
+                "rate={} Hz: cap should be 250 ms (Bevy default) but got {:?}",
+                rate,
+                cap,
+            );
+        }
+    }
+
+    /// At rates < 16 Hz the cap should grow with tick_duration, with at
+    /// least 4x slack so transient frame stalls don't drop below the
+    /// fixed-step interval. This pins the 4x factor explicitly so a future
+    /// reduction is a deliberate decision, not silent drift.
+    #[test]
+    fn virtual_max_delta_grows_with_tick_duration_below_16hz() {
+        for rate in [10.0_f64, 4.0, 2.0, 1.0, 0.5, 0.25, 0.125] {
+            let tick_duration = Duration::from_secs_f64(1.0 / rate);
+            let cap = compute_realtime_virtual_max_delta(tick_duration);
+            assert_eq!(
+                cap,
+                tick_duration * 4,
+                "rate={} Hz: expected 4x tick_duration, got {:?}",
+                rate,
+                cap,
+            );
+        }
+    }
 }
