@@ -54,15 +54,6 @@ def _is_raw(item_type):
     return item_type in _RAW_ITEM_TYPES
 
 
-def _last_action_result(obs):
-    """Return (action_type, result) from last_action_outcome, or (None, None)."""
-    lao = obs.get("last_action_outcome")
-    if not lao:
-        return None, None
-    executed = lao.get("action_executed", {})
-    return executed.get("action_type"), lao.get("result")
-
-
 def _slot_item_type(slot):
     if not slot:
         return None
@@ -82,13 +73,22 @@ def _subsystem_buffer(obs, field):
     return sub.get("buffer", 0.0)
 
 
-def compute_step_reward(prev_all_obs, curr_all_obs):
+def compute_step_reward(prev_all_obs, curr_all_obs, *, acting_agent_id=None):
     """Compute team-level dense reward for one step.
 
     Args:
         prev_all_obs: Dict mapping agent_id -> observation from previous step,
                       or None for the first step.
         curr_all_obs: Dict mapping agent_id -> observation for current step.
+        acting_agent_id: Optional id of the agent whose tool call triggered
+                      this reward computation. For that agent, the action-
+                      failure check skips the prev/curr lao dict-equality
+                      stale gate -- we know that agent just dispatched, so
+                      a byte-identical lao (e.g. retrying the same failing
+                      action with the same params) is still a fresh failure
+                      that should be credited. Other agents continue to use
+                      dict equality (their lao only changes when their queued
+                      action resolves between observations).
 
     Returns:
         Float reward (not clamped).
@@ -169,11 +169,26 @@ def compute_step_reward(prev_all_obs, curr_all_obs):
                 if buf_field and intended > 0:
                     deposit_intent_by_field.setdefault(buf_field, []).append(intended)
 
-        # Action failure penalty -- failures don't show in inventory/buffer
-        # diffs, so we still need to inspect last_action_outcome.
-        _, result = _last_action_result(curr_obs)
-        if result is not None and result not in ("success", "pending"):
-            reward += ACTION_FAILURE_PENALTY
+        # Action failure penalty. last_action_outcome is sticky -- once an
+        # agent's action resolves (success or failure), the field stays set
+        # until that agent issues a new action. Checking the current state
+        # alone would re-credit the same failure on every subsequent step
+        # (potentially hundreds of ticks of stale -0.01 signal). Detect a
+        # genuine state change instead by comparing prev/curr lao dicts.
+        # Exception: the calling agent (acting_agent_id) just dispatched a
+        # new action -- treat their lao as fresh even if the dict is
+        # byte-identical to prev (an agent retrying the same failing action
+        # with identical params produces an identical lao with no monotonic
+        # differentiator on the wire; without this carve-out, the second
+        # failure would be silently dropped).
+        prev_lao = (prev_obs.get("last_action_outcome") if prev_obs else None) or {}
+        curr_lao = curr_obs.get("last_action_outcome") or {}
+        if curr_lao:
+            is_calling_agent = acting_agent_id is not None and aid == acting_agent_id
+            if is_calling_agent or curr_lao != prev_lao:
+                curr_result = curr_lao.get("result")
+                if curr_result and curr_result not in ("success", "pending"):
+                    reward += ACTION_FAILURE_PENALTY
 
     # Second pass: per-subsystem deposit attribution.
     if deposit_intent_by_field:

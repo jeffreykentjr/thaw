@@ -761,7 +761,9 @@ class ThawEnvironment(Environment):
                 recent_commands=list(self._command_history),
                 )
 
-            reward = compute_step_reward(self.prev_all_obs, all_obs)
+            reward = compute_step_reward(
+                self.prev_all_obs, all_obs, acting_agent_id=agent_id
+            )
 
             self.prev_all_obs = all_obs
             self.last_command_tick = agent_obs.get("tick", self.last_command_tick)
