@@ -70,7 +70,13 @@ except ImportError:
 from .sim_manager import SimManager
 from .zmq_bridge import ZmqBridge
 from .observation import format_observation, format_initial_prompt
-from .reward import compute_step_reward, compute_terminal_reward
+from .reward import (
+    compute_terminal_reward,
+    emit_deposit_reward,
+    emit_dispatch_reward,
+    emit_interrupt_penalty,
+    should_emit_interrupt,
+)
 from . import tasks as task_module
 
 
@@ -739,7 +745,11 @@ class ThawEnvironment(Environment):
                 executed = _normalize_action_name(
                     (last_action.get("action_executed") or {}).get("action_type")
                 )
-                if result != "pending" or executed != requested_action:
+                # Both "started" (dispatch tick) and "pending" (continuation
+                # tick) indicate the action is still in progress in
+                # synchronous mode; keep polling until Success/Interrupted/
+                # FailedPrecondition or the agent's action_executed changes.
+                if result not in ("started", "pending") or executed != requested_action:
                     break
 
             all_obs = self.bridge.get_all_latest()
@@ -760,14 +770,108 @@ class ThawEnvironment(Environment):
                     and self._commanded_target_zones.get(int(agent_id)) == arrived_zone
                 ):
                     self._commanded_target_zones.pop(int(agent_id), None)
-            # Compute reward first so the per-event breakdown is available
-            # for format_observation when debug_show_reward_breakdown is set.
+            # Dispatch-time reward emission (PR adding ActionResult::Started).
+            # The sim now signals "first tick of multi-tick action" with
+            # result=="started" (vs "pending" for continuation ticks). This
+            # lets us credit gather/process exactly once per dispatch instead
+            # of relying on inventory-delta detection -- the latter loses
+            # process events when raw->processed->empty collapses between
+            # observations at LLM cadence (~5Hz, 30-tick process).
             reward_events: list[dict] = []
-            reward = compute_step_reward(
-                self.prev_all_obs, all_obs,
-                acting_agent_id=agent_id,
-                events_out=reward_events,
+            new_lao = (agent_obs.get("last_action_outcome") or {})
+            new_result = new_lao.get("result")
+            # Interrupt detection: if the agent had a productive (gather/
+            # process) action started/pending in its prior observation and
+            # this new dispatch actually started a different productive
+            # action, credit INTERRUPT_PENALTY. should_emit_interrupt
+            # excludes the same-kind continuation case (sim returns
+            # "pending" for re-dispatch of the same action) so a model that
+            # spams gather doesn't accumulate false-interrupt penalties.
+            #
+            # KNOWN LIMITATIONS handled by a future sim-authoritative
+            # `interrupted_prior` wire field (the sim is the only authority
+            # on same-tick ordering and same-kind cross-target dispatch):
+            #   1. Off-by-one at the natural-completion tick: a gather
+            #      that completed on the same tick a new dispatch arrives
+            #      may briefly false-positive as Pending in the OR's
+            #      prior-obs snapshot. Currently mitigated by gating on
+            #      new_result == "started" only.
+            #   2. Same-kind cross-target dispatch (gather A -> gather B
+            #      with different node_id) is a real interrupt at the sim
+            #      level but should_emit_interrupt skips it because the
+            #      kind matches. Without sim-authoritative target info we
+            #      under-count rather than risk false positives on
+            #      same-target re-dispatch (the more common case).
+            #   3. Sim-induced interruption (gather aborted by leviathan,
+            #      out-of-range, target depleted): the dispatch was
+            #      already credited at Started, but the sim later resolves
+            #      to Interrupted with no resource produced. The agent
+            #      keeps the +0.05/+0.10 dispatch reward unjustly. A
+            #      clawback could fire on the next dispatch where prev_lao
+            #      shows result=="interrupted", but is not implemented in
+            #      this PR (deferred with the wire-field plumbing).
+            prev_agent_obs = (
+                self.prev_all_obs.get(agent_id) if self.prev_all_obs else None
             )
+            prev_lao = (prev_agent_obs or {}).get("last_action_outcome") or {}
+            prev_result = prev_lao.get("result")
+            prev_kind = _normalize_action_name(
+                (prev_lao.get("action_executed") or {}).get("action_type")
+            )
+            if should_emit_interrupt(
+                prev_result, prev_kind, new_result, requested_action,
+            ):
+                emit_interrupt_penalty(agent_id, prev_kind, reward_events)
+            # Per-action dispatch reward / failure penalty.
+            # Deposit's success path is intentionally a no-op here: deposit
+            # has no entry in _DISPATCH_REWARD_BY_KIND because its value
+            # depends on a per-subsystem buffer-delta fraction. We fall
+            # through to emit_deposit_reward below for the deposit success
+            # case. A failed deposit IS credited here (penalty path is
+            # kind-agnostic).
+            emit_dispatch_reward(
+                requested_action, new_result, agent_id, reward_events,
+            )
+            # Deposit (instant) needs buffer-delta math for split credit.
+            if requested_action == "deposit" and new_result == "success":
+                # Reconstruct the intended deposit from the agent's prior
+                # inventory snapshot vs current.
+                # INVARIANT: a successful deposit fully clears the slot
+                # (sim/systems/simulation.rs deposit handler atomically
+                # consumes the entire stack on Success). If partial-deposit
+                # semantics are ever introduced, this prev-slot vs curr-slot
+                # diff under-counts the actual transferred quantity and the
+                # buffer-fraction math below would silently mis-attribute.
+                deposit_intents = []
+                prev_inv = (
+                    (prev_agent_obs or {}).get("self_state", {}) or {}
+                ).get("inventory") or []
+                curr_inv = (
+                    agent_obs.get("self_state", {}) or {}
+                ).get("inventory") or []
+                for p, c in zip(prev_inv, curr_inv):
+                    p_type = p.get("item_type") if p else None
+                    c_type = c.get("item_type") if c else None
+                    if p_type and not c_type:
+                        deposit_intents.append(
+                            (agent_id, p_type, p.get("quantity", 0))
+                        )
+                if deposit_intents:
+                    prev_obs_any = next(iter(self.prev_all_obs.values())) \
+                        if self.prev_all_obs else {}
+                    curr_obs_any = next(iter(all_obs.values())) if all_obs else {}
+                    emit_deposit_reward(
+                        deposit_intents, prev_obs_any, curr_obs_any, reward_events,
+                    )
+            # Total reward is the sum of dispatch-time events. The legacy
+            # inventory-delta path (compute_step_reward) is intentionally not
+            # called here -- every productive event for the acting agent is
+            # emitted at dispatch above. A teammate's pending gather/process
+            # that completes-with-failure during this OR step would have been
+            # emitted at the teammate's earlier dispatch (precondition
+            # failures) or won't be credited at all (rare completion-time
+            # failures); accepted trade-off for clean single-source attribution.
+            reward = sum(e["value"] for e in reward_events)
 
             obs_text = format_observation(
                 agent_id, agent_obs, all_obs,
