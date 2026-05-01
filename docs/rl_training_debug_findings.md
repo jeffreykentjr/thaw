@@ -178,6 +178,79 @@ The off-by-one fix MASKED this residual drift earlier by adding a much larger
 alignment error on top. Once the alignment is correct, the underlying
 precision drift is what's left.
 
+### Final 5x5 @ 5Hz comparison (parallel runs)
+
+After the off-by-one fix + new diagnostics + sim-0.1.4.7 redeploy, two
+parallel 5x5 runs ran to completion:
+
+| step | IS (OLD cookbook, sim-0.1.4.6) | PPO (NEW cookbook, sim-0.1.4.7) |
+|---|---|---|
+| 0 | +1.319 | +0.587 |
+| 1 | +0.562 | +0.862 |
+| 2 | -0.145 | +0.898 |
+| 3 | +1.680 | +0.907 |
+| 4 | +1.045 | **+1.129** |
+| mean | **+0.892** | **+0.877** |
+| total wallclock | 7284s | 5385s |
+| checkpoint | saved | saved |
+
+Both reach similar mean reward (~+0.88) but very different shapes:
+- **IS: high-variance** -- step 2 regressed to -0.145 (advantage range
+  [-4.53, +1.80] suggesting one outlier rollout swung the gradient).
+- **PPO: monotonic improvement** -- clip saturation (kl≈17, clip≈0.96)
+  acts as a variance dampener; updates are heavily attenuated but
+  consistently in the right direction.
+
+For PPO, all 25 rollouts (5 steps x 5 each) terminated with
+`integrity=0 (cascade)` between tick 3964 and 5227 -- losses but with
+better partial credit at later steps. No `max_ticks` wins yet, but the
+model survives 30% longer in step 4 than step 0.
+
+### Per-turn sim-state diagnostics confirm normal drain (post-merge run, sim-0.1.4.7)
+
+The new `log_sim_state_per_turn` diagnostic in PR #168 emits a one-line
+sim-state summary after every tool call, extracted from the OR observation's
+`== Tick X | Sim Time Y ==` header and the `BASE: ...` status line. First
+real-world use on the post-merge PPO 5x5 @ 5Hz run (session
+20260430T063918Z), step0-r0:
+
+| Turn | Tick | Integrity | Power buf | Thermal buf | Biofilter buf |
+|---|---|---|---|---|---|
+| 0 | 75 | 100 | 24 | 20 | 20 |
+| 15 | ~750 | 100 | 20 | 17 | 19 |
+| 30 | ~1500 | 100 | 14 | 13 | 17 |
+| 45 | ~2250 | 100 | 8 | 13 | 15 |
+| 60 | ~3000 | 100 | 1 | 9 | 13 |
+| 72 | 3812 | 21 | 0 OFFLINE | 4 | 11 |
+| 73 | 3876 | 15 | 0 OFFLINE | 3 | 11 |
+| 74 | 4022 | **0 cascade** | 0 OFFLINE | 3 | 11 |
+
+Drain rates match `tick_base` in `simulation.rs:3763-3765` exactly:
+power.drain_rate=0.0082/tick * drain_multiplier (1.0 + thaw_progress*0.5).
+Once power.buffer hits 0 around tick 3000, integrity drops via the quadratic
+`OFFLINE_INTEGRITY_DRAIN_UNIT * tc * n_offline^2` formula at line 3830-3831
+and the rollout terminates around tick 4000.
+
+**No stuck rollouts in the post-merge PPO run** -- all 5 step-0 rollouts
+reached `terminal_state` at 817-916s wall-clock. Per-step trajectory:
+
+| step | loss | reward | kl_div | clipped | mean_ratio |
+|---|---|---|---|---|---|
+| 0 | 76914 | +0.587 | 17.72 | 0.96 | 0.039 |
+| 1 | 55291 | **+0.862** | 17.31 | 0.95 | 0.049 |
+
+PPO ratio drift (kl=17, clip=95%) unchanged from prior runs -- the
+SamplingClient/TrainingClient precision mismatch is intrinsic to Tinker
+and not affected by the off-by-one fix. But the model still trains:
+reward improving step-over-step despite saturated clipping.
+
+For comparison, the parallel IS 5x5 @ 5Hz on the OLD cookbook
+(20260430T063033Z, no per-turn sim-state log so we can't see internal
+state) achieved reward +1.32 step 0, +0.56 step 1, mean +0.99 step 2
+(4/5 done). One step-2 rollout running long (>1635s wall-clock); could
+be heading to max_ticks (a WIN per the user's correction) or noop-stuck
+-- can't tell without sim-state diagnostics on the OLD cookbook.
+
 ### Tick-rate observation: 5Hz dramatically changes step-0 baseline
 
 At `tick_rate=5` (vs 20), each sim tick is 4x slower in wall-clock. The model
@@ -230,8 +303,10 @@ a single update can collapse part of the policy into a degenerate strategy
 | 20260430T032406Z | rl_test_route_phased_20hz_is_centered_6ep | 20 | importance_sampling | 4 | 5/6 steps before wedge; killed |
 | 20260430T041900Z | rl_test_route_phased_20hz_postfix | 20 | importance_sampling | 4 | OFF-BY-ONE FIXED; reward -0.004 -> +0.027; chkpt saved |
 | 20260430T044344Z | rl_test_route_phased_20hz_ppo_postfix | 20 | ppo | 4 | OFF-BY-ONE FIXED; PPO still clip-saturated, kl=16.5 |
-| 20260430T050310Z | rl_test_route_phased_5hz_ppo_5x5 | 5 | ppo | 5 | KILLED step 0 not done; 1/5 rollouts noop-spammed for 1370 turns |
-| 20260430T050737Z | rl_test_route_phased_5hz_is_5x5 | 5 | importance_sampling | 5 | KILLED on step 1; **step 0 reward +1.12** then 1/5 rollouts collapsed |
+| 20260430T050310Z | rl_test_route_phased_5hz_ppo_5x5 | 5 | ppo | 5 | KILLED step 0 not done; 1/5 rollouts noop-spammed for 1370 turns (sim-0.1.4.6) |
+| 20260430T050737Z | rl_test_route_phased_5hz_is_5x5 | 5 | importance_sampling | 5 | KILLED on step 1; step 0 reward +1.12 then 1/5 rollouts collapsed (sim-0.1.4.6) |
+| 20260430T063033Z | rl_test_route_phased_5hz_is_5x5 | 5 | importance_sampling | 5 | OLD cookbook (pre-merge), sim-0.1.4.6. **All 5 steps completed in 7284s.** Reward trajectory: +1.32 -> +0.56 -> -0.15 -> +1.68 -> +1.05 (mean +0.89). Step 2 had advantage range [-4.53,+1.80] (much wider than typical [-0.7,+0.5]) suggesting one outlier rollout dominated -- could be the slow r4 we saw mid-run. checkpoint_000005 saved. **Confirms IS works at 5Hz across the full run despite early run sometimes appearing degenerate.** |
+| 20260430T063918Z | rl_test_route_phased_5hz_ppo_5x5 | 5 | ppo | 5 | NEW cookbook + sim-0.1.4.7. **All 5 steps completed in 5385s.** Reward monotonically improved: +0.59 -> +0.86 -> +0.90 -> +0.91 -> **+1.13**. All 25 rollouts `reached_terminal_state`. PPO ratio drift saturated (kl≈17, clip≈0.96) -- precision mismatch unaffected by off-by-one fix, but PPO trains anyway. checkpoint_000005 saved. **First successful PPO RL run on this codebase.** |
 
 All runs preserved under `experiments/<session>/` with run.log, metrics.jsonl,
 config.yaml, and (for the first two) `traces/*.json` pulled from OR.
