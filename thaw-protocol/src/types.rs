@@ -243,24 +243,26 @@ impl MessagePayload {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum ActionResult {
     Success,
+    Started, // multi-tick action accepted on the dispatch tick
+    Pending, // multi-tick action continuing past its dispatch tick
     FailedPrecondition,
     Interrupted,
     Deflected,
     Invalid,
     Exhausted,
-    Pending, // multi-tick action in progress
 }
 
 impl ActionResult {
     pub fn as_str(&self) -> &'static str {
         match self {
             ActionResult::Success => "success",
+            ActionResult::Started => "started",
+            ActionResult::Pending => "pending",
             ActionResult::FailedPrecondition => "failed_precondition",
             ActionResult::Interrupted => "interrupted",
             ActionResult::Deflected => "deflected",
             ActionResult::Invalid => "invalid",
             ActionResult::Exhausted => "exhausted",
-            ActionResult::Pending => "pending",
         }
     }
 }

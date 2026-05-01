@@ -1927,11 +1927,224 @@ def test_gather_handler_returns_zone_aware_error_for_other_zone_node():
         env.teardown()
 
 
+def test_emit_dispatch_reward_gather_started_credits_GATHER_REWARD():
+    print("test_emit_dispatch_reward_gather_started ... ", end="", flush=True)
+    from openreward.reward import emit_dispatch_reward, GATHER_REWARD
+    events = []
+    r = emit_dispatch_reward("gather", "started", agent_id=0, events_out=events)
+    assert r == GATHER_REWARD, r
+    assert len(events) == 1, events
+    assert events[0] == {"agent_id": 0, "kind": "gather", "value": GATHER_REWARD}, events[0]
+    print("PASS")
+    return True
+
+
+def test_emit_dispatch_reward_process_started_credits_PROCESS_REWARD():
+    print("test_emit_dispatch_reward_process_started ... ", end="", flush=True)
+    from openreward.reward import emit_dispatch_reward, PROCESS_REWARD
+    events = []
+    r = emit_dispatch_reward("process", "started", agent_id=1, events_out=events)
+    assert r == PROCESS_REWARD, r
+    assert len(events) == 1, events
+    assert events[0] == {"agent_id": 1, "kind": "process", "value": PROCESS_REWARD}, events[0]
+    print("PASS")
+    return True
+
+
+def test_emit_dispatch_reward_failed_precondition_credits_ACTION_FAILURE_PENALTY():
+    print("test_emit_dispatch_reward_failed_precondition ... ", end="", flush=True)
+    from openreward.reward import emit_dispatch_reward, ACTION_FAILURE_PENALTY
+    events = []
+    r = emit_dispatch_reward("gather", "failed_precondition", agent_id=2, events_out=events)
+    assert r == ACTION_FAILURE_PENALTY, r
+    assert events == [{"agent_id": 2, "kind": "action_failure", "value": ACTION_FAILURE_PENALTY}], events
+    print("PASS")
+    return True
+
+
+def test_emit_dispatch_reward_pending_continuation_credits_zero():
+    print("test_emit_dispatch_reward_pending_credits_zero ... ", end="", flush=True)
+    from openreward.reward import emit_dispatch_reward
+    events = []
+    r = emit_dispatch_reward("gather", "pending", agent_id=0, events_out=events)
+    assert r == 0.0, r
+    assert events == [], events
+    print("PASS")
+    return True
+
+
+def test_should_emit_interrupt_same_kind_continuation_no_false_positive():
+    """Re-dispatching the same gather (target same or different) while it
+    is mid-flight returns 'pending' from the sim (continuation), NOT
+    'started'. should_emit_interrupt must treat that as no-interrupt --
+    otherwise a model that re-fires gather on the same agent accumulates
+    spurious -0.20 penalties every poll. This is the exact failure mode
+    flagged by the PR #174 review (concern #1)."""
+    print("test_should_emit_interrupt_same_kind_continuation ... ", end="", flush=True)
+    from openreward.reward import should_emit_interrupt
+    # Async re-dispatch of same gather: prev=started gather, sim returns
+    # pending (continuation), requested=gather.
+    assert not should_emit_interrupt("started", "gather", "pending", "gather")
+    assert not should_emit_interrupt("pending", "gather", "pending", "gather")
+    # Same for process.
+    assert not should_emit_interrupt("started", "process", "pending", "process")
+    assert not should_emit_interrupt("pending", "process", "pending", "process")
+    print("PASS")
+    return True
+
+
+def test_should_emit_interrupt_different_kind_fires():
+    """Dispatching a different productive action while one is in flight
+    DOES fire interrupt: the sim cancels the prior OngoingAction and
+    starts the new one, returning 'started' for the new dispatch."""
+    print("test_should_emit_interrupt_different_kind ... ", end="", flush=True)
+    from openreward.reward import should_emit_interrupt
+    # gather -> process: prev=pending gather, new=started process.
+    assert should_emit_interrupt("pending", "gather", "started", "process")
+    # process -> gather: prev=pending process, new=started gather.
+    assert should_emit_interrupt("started", "process", "started", "gather")
+    print("PASS")
+    return True
+
+
+def test_should_emit_interrupt_completion_does_not_fire():
+    """Sync-mode completion: the prior gather completed naturally and
+    the dispatch's poll loop returns 'success'. Even though prev_lao
+    showed pending, we must not fire interrupt -- this is a fresh
+    dispatch + completion cycle, not an interruption."""
+    print("test_should_emit_interrupt_completion ... ", end="", flush=True)
+    from openreward.reward import should_emit_interrupt
+    # Sync re-dispatch of same gather after completion: prev=success or
+    # the completion-tick observation shows success, new=success.
+    assert not should_emit_interrupt("success", "gather", "success", "gather")
+    # The off-by-one case: prev observation captured pending, dispatch
+    # arrives, sim completes naturally and returns success. Without
+    # interrupted_prior we still rely on new_result; success != "started"
+    # so no false interrupt.
+    assert not should_emit_interrupt("pending", "gather", "success", "gather")
+    print("PASS")
+    return True
+
+
+def test_should_emit_interrupt_failure_does_not_fire():
+    """A dispatch that fails (failed_precondition / invalid / exhausted)
+    does not also fire interrupt -- emit_dispatch_reward already credits
+    ACTION_FAILURE_PENALTY for it. Avoids stacking -0.01 + -0.20 for the
+    same dispatch."""
+    print("test_should_emit_interrupt_failure ... ", end="", flush=True)
+    from openreward.reward import should_emit_interrupt
+    for failure_result in ("failed_precondition", "invalid", "exhausted", "deflected"):
+        assert not should_emit_interrupt("pending", "gather", failure_result, "process"), failure_result
+    print("PASS")
+    return True
+
+
+def test_emit_dispatch_reward_repel_failure_credits_penalty():
+    """A failed repel must still credit ACTION_FAILURE_PENALTY even though
+    successful repel has no positive reward (zero-value entry in
+    _DISPATCH_REWARD_BY_KIND). The penalty path bypasses the kind table."""
+    print("test_emit_dispatch_reward_repel_failure ... ", end="", flush=True)
+    from openreward.reward import emit_dispatch_reward, ACTION_FAILURE_PENALTY
+    events = []
+    r = emit_dispatch_reward("repel", "failed_precondition", agent_id=0, events_out=events)
+    assert r == ACTION_FAILURE_PENALTY, r
+    assert events == [{"agent_id": 0, "kind": "action_failure", "value": ACTION_FAILURE_PENALTY}], events
+    print("PASS")
+    return True
+
+
+def test_emit_dispatch_reward_canonicalises_move_to_to_move():
+    """The wire kind for a move dispatch is 'move' regardless of whether
+    the tool name is 'move' or 'move_to'. Currently the value is 0.0 so
+    no event fires, but if move ever gets a non-zero reward the wire kind
+    must stay consistent. Verify the canonicalisation lookup works."""
+    print("test_emit_dispatch_reward_move_canonicalisation ... ", end="", flush=True)
+    from openreward.reward import emit_dispatch_reward, _DISPATCH_REWARD_BY_KIND
+    # Both tool-call surfaces present in the dispatch table.
+    assert "move" in _DISPATCH_REWARD_BY_KIND
+    assert "move_to" in _DISPATCH_REWARD_BY_KIND
+    assert _DISPATCH_REWARD_BY_KIND["move"] == 0.0
+    assert _DISPATCH_REWARD_BY_KIND["move_to"] == 0.0
+    # Calling with either kind on success emits no event (zero value).
+    events = []
+    assert emit_dispatch_reward("move_to", "started", 0, events) == 0.0
+    assert events == []
+    print("PASS")
+    return True
+
+
+def test_emit_interrupt_penalty_only_for_gather_or_process():
+    print("test_emit_interrupt_penalty_only_for_productive ... ", end="", flush=True)
+    from openreward.reward import emit_interrupt_penalty, INTERRUPT_PENALTY
+    # gather and process trigger penalty
+    for kind in ("gather", "process"):
+        events = []
+        r = emit_interrupt_penalty(0, kind, events)
+        assert r == INTERRUPT_PENALTY, (kind, r)
+        assert len(events) == 1 and events[0]["kind"] == "interrupt", (kind, events)
+        assert events[0]["interrupted"] == kind, (kind, events)
+    # move and repel do NOT trigger penalty
+    for kind in ("move", "move_to", "repel", None, ""):
+        events = []
+        r = emit_interrupt_penalty(0, kind, events)
+        assert r == 0.0, (kind, r)
+        assert events == [], (kind, events)
+    print("PASS")
+    return True
+
+
+def test_compute_step_reward_total_equals_event_sum():
+    print("test_compute_step_reward_total_equals_sum ... ", end="", flush=True)
+    # Multi-event scenario: gather + deposit + action_failure for different
+    # agents in the same step. Scalar return must equal sum of events.
+    prev = {
+        0: {
+            "self_state": {"inventory": [{"item_type": None}, {"item_type": "HeatCell", "quantity": 5}]},
+            "base_status": {"thermal": {"buffer": 50.0}},
+            "last_action_outcome": {"result": "success", "action_executed": {"action_type": "noop"}},
+        },
+        1: {
+            "self_state": {"inventory": [{"item_type": None}]},
+            "base_status": {"thermal": {"buffer": 50.0}},
+            "last_action_outcome": {"result": "success", "action_executed": {"action_type": "noop"}},
+        },
+    }
+    curr = {
+        0: {
+            "self_state": {"inventory": [{"item_type": "GeothermalOre", "quantity": 5}, {"item_type": None}]},
+            "base_status": {"thermal": {"buffer": 55.0}},
+            "last_action_outcome": {"result": "success", "action_executed": {"action_type": "deposit"}},
+        },
+        1: {
+            "self_state": {"inventory": [{"item_type": None}]},
+            "base_status": {"thermal": {"buffer": 55.0}},
+            "last_action_outcome": {"result": "failed_precondition", "action_executed": {"action_type": "gather"}},
+        },
+    }
+    events = []
+    r = compute_step_reward(prev, curr, events_out=events)
+    assert abs(r - sum(e["value"] for e in events)) < 1e-9, (r, events)
+    print("PASS")
+    return True
+
+
 def main():
     passed = 0
     failed = 0
 
     for test_fn in [
+        test_emit_dispatch_reward_gather_started_credits_GATHER_REWARD,
+        test_emit_dispatch_reward_process_started_credits_PROCESS_REWARD,
+        test_emit_dispatch_reward_failed_precondition_credits_ACTION_FAILURE_PENALTY,
+        test_emit_dispatch_reward_pending_continuation_credits_zero,
+        test_emit_dispatch_reward_repel_failure_credits_penalty,
+        test_emit_dispatch_reward_canonicalises_move_to_to_move,
+        test_should_emit_interrupt_same_kind_continuation_no_false_positive,
+        test_should_emit_interrupt_different_kind_fires,
+        test_should_emit_interrupt_completion_does_not_fire,
+        test_should_emit_interrupt_failure_does_not_fire,
+        test_emit_interrupt_penalty_only_for_gather_or_process,
+        test_compute_step_reward_total_equals_event_sum,
         test_terminal_reward,
         test_step_reward_gather_credits_GATHER_REWARD,
         test_step_reward_process_credits_PROCESS_REWARD,

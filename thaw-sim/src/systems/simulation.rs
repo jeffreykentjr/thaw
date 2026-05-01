@@ -1677,7 +1677,10 @@ pub fn apply_gather(
                     action_type: "gather".to_string(),
                     target: Some(target_node_id),
                 },
-                result: ActionResult::Pending,
+                // Started = first tick the multi-tick action is accepted.
+                // Subsequent ticks set Pending (line ~1371). OR uses this to
+                // emit per-event reward exactly once at dispatch time.
+                result: ActionResult::Started,
                 detail: Some(format!("started, ticks_remaining={}", gather_duration)),
                 outcome_tick: clock.tick,
             };
@@ -2712,14 +2715,23 @@ mod tests {
             CurrentZone(ZoneId(1)),
         ));
 
-        // First run starts the gather (sets pending). Outcome_tick should
+        // First run starts the gather (sets Started). Outcome_tick should
         // already reflect clock.tick=42 here -- the sim sets it whenever it
-        // updates the outcome, including on dispatch.
+        // updates the outcome, including on dispatch. Started (not Pending)
+        // signals the dispatch tick so OR can credit GATHER_REWARD exactly
+        // once.
         schedule.run(&mut world);
         world.flush();
         let outcome_after_dispatch = world.get::<ActionOutcome>(agent).unwrap().clone();
         assert_eq!(outcome_after_dispatch.outcome_tick, 42);
-
+        assert!(
+            matches!(
+                outcome_after_dispatch.result,
+                crate::ecs::components::ActionResult::Started
+            ),
+            "gather dispatch tick should set Started, got {:?}",
+            outcome_after_dispatch.result,
+        );
         // Advance clock and run again to complete (gather_duration=1).
         world.resource_mut::<SimClock>().tick = 43;
         schedule.run(&mut world);
@@ -3476,7 +3488,10 @@ pub fn apply_process(
                 action_type: "process".to_string(),
                 target: Some(target_station),
             },
-            result: ActionResult::Pending,
+            // Started = first tick the multi-tick process is accepted.
+            // Subsequent ticks set Pending (line ~3243). OR uses this to
+            // emit PROCESS_REWARD exactly once at dispatch time.
+            result: ActionResult::Started,
             detail: Some(format!("started, ticks_remaining={}", effective_duration)),
             outcome_tick: clock.tick,
         };
@@ -6762,9 +6777,12 @@ mod regression_tests {
             ongoing.ticks_remaining,
             base_duration * POWER_OFFLINE_PROCESS_MULT
         );
+        // Process dispatch tick now sets Started (was Pending pre-PR); the
+        // remaining-ticks assertion above is the substantive check that the
+        // power-offline duration multiplier is applied on dispatch.
         assert!(matches!(
             outcome.result,
-            crate::ecs::components::ActionResult::Pending
+            crate::ecs::components::ActionResult::Started
         ));
     }
 
