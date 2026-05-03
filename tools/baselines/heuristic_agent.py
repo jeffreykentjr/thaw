@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, _PROJECT_ROOT)
+sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 from openreward.server import (
     ThawEnvironment,
@@ -25,6 +26,10 @@ from openreward.server import (
     DepositParams,
     RepelParams,
 )
+# Shared helpers (single source of truth for the K-gate and the
+# dispatch-time per-event reward block; mirrored by dp_replay_agent.py).
+from _latency_gate import LatencyGate
+from _dispatch_reward import emit_dispatch_events
 
 
 # Graph-topology MoveParams. After the route refactor (#130, #146) the
@@ -44,7 +49,11 @@ class MoveParams:
         return {"agent_id": self.agent_id, "target_zone": self.target_zone}
 
 
-from openreward.reward import compute_step_reward
+# Legacy compute_step_reward import kept for the unused normalized_policy
+# code path which still uses inventory-delta detection. Main round-robin
+# loop below uses tools/baselines/_dispatch_reward.emit_dispatch_events
+# (dispatch-time emission, mirrors openreward.server.step post-PR-174).
+from openreward.reward import compute_step_reward as _compute_step_reward_legacy
 
 from heuristic_common import (
     SUBSYSTEM_TO_RAW, RAW_TYPES, GOOD_TYPES, THREAT_AVOIDANCE_RADIUS,
@@ -316,7 +325,8 @@ def _build_state_snapshot(all_obs, focus_agent_id=None):
 def run(config, tick_rate, max_steps, realtime=True, seed=None,
         throttle_hz=None, synchronous=False, action_log=None, startup_advance_ticks=0,
         normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6,
-        log_all_steps=False):
+        log_all_steps=False, action_interval_ticks=None,
+        action_interval_jitter_cv=0.0):
     env = ThawEnvironment(
         task_spec={
             "config": config,
@@ -400,6 +410,24 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             decision_interval = None
         last_decision_tick = {}  # agent_id -> tick of last real decision
 
+        # Latency ablation: GLOBAL K-tick rate limit. Across the whole
+        # population, at most one dispatch every K ticks. Between dispatches
+        # we send NOTHING (silent gap) so the sim's ActionBuffer holds
+        # whatever action was last issued for each agent. Sending Noop in
+        # the gap would overwrite an in-flight Gather/Move/Process and cancel
+        # it -- the sim only resets ActionBuffer to Noop on action termination.
+        # Boundaries: first dispatch allowed at any tick; thereafter, next
+        # allowed at last_dispatch_tick + K. K=1 reproduces baseline (one
+        # dispatch per tick).
+        # Global K-tick latency gate (see tools/baselines/_latency_gate.py).
+        # The gate owns the canonical interval_K / jitter_cv; read them via
+        # gate.interval_K / gate.jitter_cv where needed.
+        gate = LatencyGate(
+            interval_K=action_interval_ticks,
+            jitter_cv=action_interval_jitter_cv,
+            seed=seed,
+        )
+
         def wait_for_exact_agent_tick(agent_id, target_tick, timeout_s=2.0):
             """Wait until the exact tick for one agent is available in history."""
             deadline = _time.monotonic() + timeout_s
@@ -453,11 +481,13 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             if action_name == "gather":
                 return {"Gather": {"resource_node": params.resource_node}}
             if action_name == "process":
+                # building_material has #[serde(default)] in
+                # thaw-protocol/src/types.rs (defaults to false). Heuristic
+                # never wants to build materials -- omit the field entirely.
                 return {
                     "Process": {
                         "input_slot": params.input_slot,
                         "station": params.station,
-                        "building_material": params.building_material,
                     }
                 }
             if action_name == "deposit":
@@ -494,7 +524,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 if env._check_finished():
                     return env._make_terminal_output()
 
-                reward = compute_step_reward(env.prev_all_obs, all_obs)
+                reward = _compute_step_reward_legacy(env.prev_all_obs, all_obs)
                 agent_obs = all_obs.get(agent_id, {})
                 env.prev_all_obs = all_obs
                 env.last_command_tick = agent_obs.get("tick", env.last_command_tick)
@@ -531,7 +561,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     result = env.observe(ObserveParams(agent_id=agent_id))
                     if result.finished:
                         _print_summary(config, step, result, total_reward, seed,
-                                       synchronous=synchronous)
+                                       synchronous=synchronous,
+                                       action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv)
                         return
                     all_obs = env.bridge.get_all_latest()
                     if len(all_obs) != agent_count:
@@ -610,14 +641,26 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
 
                 if result.finished:
                     _print_summary(config, step, result, total_reward, seed,
-                                   synchronous=synchronous)
+                                   synchronous=synchronous,
+                                   action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv)
                     return
 
             print(f"\nReached max steps ({max_steps})")
             _print_summary(config, step, None, total_reward, seed,
-                           synchronous=synchronous)
+                           synchronous=synchronous,
+                           action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv)
 
         if normalized_policy:
+            # The normalized-policy code path predates the K-gate and does
+            # not honor it. Refuse the combination outright rather than
+            # silently ignoring the latency settings.
+            if gate.is_active() or gate.jitter_cv > 0:
+                raise ValueError(
+                    "--normalized-policy is not compatible with "
+                    "--action-interval-ticks / --action-interval-jitter-cv "
+                    "(the normalized-policy code path does not consult the "
+                    "K-gate). Drop one of the flags."
+                )
             execute_normalized_policy()
             return
 
@@ -673,12 +716,24 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             dispatched_action_name = None
             dispatched_params = None
             dispatched_obs = None
+            dispatched_payload = None
+
+            # Global latency K-gate: across the whole population, at most one
+            # dispatch every K ticks. If we're inside the silent-gap window,
+            # don't even enter the candidate loop -- just advance to the next
+            # dispatch boundary.
+            if gate.is_gated(cur_tick):
+                gated_globally = True
+                gate.note_skip()
+            else:
+                gated_globally = False
 
             tried_aids = 0
-            queue_size = len(idle_agents)
+            queue_size = len(idle_agents) if not gated_globally else 0
             while tried_aids < queue_size and dispatched_aid is None:
                 next_aid = idle_agents.popleft()
                 tried_aids += 1
+
                 obs = all_obs.get(next_aid)
                 if obs is None:
                     env.observe(ObserveParams(agent_id=next_aid))
@@ -717,6 +772,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     idle_agents.append(next_aid)
                     continue
                 env.bridge.send_action(next_aid, payload)
+                gate.on_dispatch(cur_tick)
 
                 req_name = _action_request_name(payload)
                 if req_name in _BLOCKING_ACTION_TYPES:
@@ -743,6 +799,13 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 dispatched_action_name = action_name
                 dispatched_params = params
                 dispatched_obs = obs
+                dispatched_payload = payload
+
+            # If the K-boundary passed without a dispatch (no idle agent
+            # could act this slot), draw the next gap so we don't spin on
+            # the same boundary forever.
+            if dispatched_aid is None:
+                gate.on_missed_boundary(cur_tick)
 
             # --- Advance ticks ---
             # Default: 1 tick per iteration, faithful to the wire protocol.
@@ -755,9 +818,15 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             population_idle = (
                 dispatched_action_name == "noop" or dispatched_aid is None
             )
-            if population_idle and not pending:
-                advance_n = min(NOOP_SKIP_TICKS, max_steps - step)
-                advance_n = max(1, advance_n)
+            if gated_globally:
+                # Skip straight to the next K-boundary; no point polling on
+                # intermediate ticks since the global gate blocks everything.
+                advance_n = max(1, min(
+                    gate.advance_n_for_skip(cur_tick),
+                    max_steps - step,
+                ))
+            elif population_idle and not pending:
+                advance_n = max(1, min(NOOP_SKIP_TICKS, max_steps - step))
             else:
                 advance_n = 1
 
@@ -772,21 +841,19 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 timeout_s=max(2.0, tick_period * (advance_n + 30)),
             )
 
-            # Compute step reward only on dispatch events. compute_step_reward
-            # (openreward/reward.py) mixes cadence-invariant components (buffer
-            # and integrity deltas) with tick-sticky components (throughput
-            # proxy and action-failure penalty that re-credit every tick the
-            # last_action_outcome shows success/failed). Calling every tick
-            # double-counts the sticky parts. Calling once per dispatch (with
-            # prev_obs from the previous dispatch, curr_obs from now) captures
-            # the full delta across the pending window AND credits each success
-            # or failure exactly once. See GH issue #115 for the root-cause
-            # fix in reward.py.
+            # Dispatch-time reward emission. See
+            # tools/baselines/_dispatch_reward.py for the rationale for
+            # using dispatched_obs as the "prev" reference rather than a
+            # post-advance per-agent tracker (multi-tick action mid-state).
             reward_this_tick = 0.0
-            if dispatched_aid is not None:
-                reward_this_tick = compute_step_reward(env.prev_all_obs, all_obs) if all_obs else 0.0
+            if dispatched_aid is not None and all_obs is not None:
+                reward_this_tick, _ = emit_dispatch_events(
+                    requested=_action_request_name(dispatched_payload) or "",
+                    agent_id=dispatched_aid,
+                    agent_prev_obs=dispatched_obs,
+                    agent_curr_obs=all_obs.get(dispatched_aid),
+                )
                 total_reward += reward_this_tick
-                env.prev_all_obs = all_obs
 
             finished = env._check_finished()
             if finished and final_result_obj is None:
@@ -852,6 +919,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     "seed": seed,
                     "synchronous": synchronous,
                     "throttle_hz": throttle_hz,
+                    "action_interval_ticks": gate.interval_K,
+                    "action_interval_jitter_cv": gate.jitter_cv,
                     "reward": reward_this_tick,
                     "corruption_phase": (dispatched_obs.get("self_state") or {}).get("corruption_phase", "clean"),
                 }
@@ -863,7 +932,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
 
             if finished:
                 _print_summary(config, step, final_result_obj, total_reward, seed,
-                               synchronous=synchronous)
+                               synchronous=synchronous,
+                               action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv)
                 return
 
             # --- Scan pending for resolutions + corruption + deadlines ---
@@ -940,7 +1010,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
 
         print(f"\nReached max steps ({max_steps})")
         _print_summary(config, step, final_result_obj, total_reward, seed,
-                       synchronous=synchronous)
+                       synchronous=synchronous,
+                       action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv)
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
@@ -951,11 +1022,15 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
 
 
 def _print_summary(config, steps, final_result, total_reward, seed=None,
-                    synchronous=False):
+                    synchronous=False, action_interval_ticks=None,
+                    action_interval_jitter_cv=0.0):
     print("\n--- Summary ---")
     print(f"Config: {config}")
     print(f"Steps: {steps}")
     print(f"Total reward: {total_reward:+.3f}")
+    if action_interval_ticks is not None:
+        print(f"Action interval (K ticks): {action_interval_ticks}")
+        print(f"Action interval jitter CoV: {action_interval_jitter_cv}")
 
     terminal_data = None
     if final_result and final_result.metadata:
@@ -973,6 +1048,16 @@ def _print_summary(config, steps, final_result, total_reward, seed=None,
         "steps": steps,
         "total_reward": round(total_reward, 4),
         "synchronous": synchronous,
+        "action_interval_ticks": action_interval_ticks,
+        "action_interval_jitter_cv": action_interval_jitter_cv,
+        # Schema hint: which reward attribution path produced total_reward.
+        # "dispatch_time_v1" = openreward.reward.emit_dispatch_reward /
+        # emit_deposit_reward / emit_interrupt_penalty (mirrors
+        # openreward.server.step post-PR-174). Pre-migration runs that
+        # used the legacy compute_step_reward inventory-delta path lack
+        # this field; downstream readers can use absence as a signal that
+        # total_reward is biased low for low-K runs.
+        "reward_attribution": "dispatch_time_v1",
     }
     if terminal_data:
         result_obj["outcome"] = terminal_data.get("outcome", "unknown")
@@ -1008,6 +1093,22 @@ if __name__ == "__main__":
     parser.add_argument("--log-all-steps", action="store_true",
                         help="Print every dispatched step to stdout, including movements. "
                              "Default only prints productive actions + first 5 + every 500th.")
+    parser.add_argument("--action-interval-ticks", type=int, default=None,
+                        help="Latency ablation: agent may emit a real action only "
+                             "once every K ticks (global rate limit). Between "
+                             "dispatches the agent stays silent (sim auto-noops "
+                             "via ActionBuffer). Default: no rate limiting (act "
+                             "every tick). Distinct from --throttle-hz, which "
+                             "sends explicit Noop fillers and would cancel any "
+                             "in-flight gather/move/process.")
+    parser.add_argument("--action-interval-jitter-cv", type=float, default=0.0,
+                        help="Coefficient of variation (std/K) for per-slot "
+                             "Gaussian jitter on the K gap. 0 = deterministic. "
+                             "0.1 = tight LLM. 0.25 = typical. 0.5 = noisy. "
+                             "Each slot draws gap ~ N(K, (cv*K)^2), clamped "
+                             ">= 1. Both faster and slower draws are sampled. "
+                             "Jitter RNG is seeded from --seed (default 0 if "
+                             "--seed is unset), so reruns are reproducible.")
     args = parser.parse_args()
     run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime,
         seed=args.seed, throttle_hz=args.throttle_hz,
@@ -1016,4 +1117,6 @@ if __name__ == "__main__":
         normalized_policy=args.normalized_policy,
         normalized_start_tick=args.normalized_start_tick,
         normalized_step_ticks=args.normalized_step_ticks,
-        log_all_steps=args.log_all_steps)
+        log_all_steps=args.log_all_steps,
+        action_interval_ticks=args.action_interval_ticks,
+        action_interval_jitter_cv=args.action_interval_jitter_cv)
