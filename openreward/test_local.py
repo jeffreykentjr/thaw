@@ -1927,6 +1927,87 @@ def test_gather_handler_returns_zone_aware_error_for_other_zone_node():
         env.teardown()
 
 
+def test_observe_with_out_of_range_agent_id_returns_tool_error():
+    """Regression test for the 2026-05-03 4B run failure mode: an LLM
+    that dispatches observe(agent_id=N) with N outside [0, agent_count)
+    must receive a clean ToolOutput error response, NOT trigger an
+    unhandled ValueError that crashes the OR session and forces the
+    cookbook to retry the entire rollout from turn 0.
+
+    Pre-fix behavior: _validate_agent_id raised ValueError, which
+    propagated through OR's SSE/HTTP layer and killed the session.
+    Post-fix: each tool method wraps the validation and returns a
+    ToolOutput error so the model sees the bounds and can recover.
+    """
+    print("test_observe_with_out_of_range_agent_id_returns_tool_error ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 60,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        from openreward.server import ObserveParams
+        result = env.observe(ObserveParams(agent_id=999))  # observe is sync
+        # Must be a normal ToolOutput, NOT a raised exception.
+        assert result is not None
+        text = result.blocks[0].text
+        # The wrapped ValueError already names the bounds as
+        # "[0, M)", so the model has the recovery info from a single
+        # phrasing.
+        assert text.startswith("Error: agent_id 999 out of range [0, "), text
+        # finished=False keeps the rollout alive; metadata error key
+        # lets offline analysis distinguish validation errors from
+        # real tool responses.
+        assert result.finished is False
+        assert (result.metadata or {}).get("error") == "agent_id_out_of_range"
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
+def test_move_to_with_out_of_range_agent_id_returns_tool_error():
+    """Same regression as the observe variant, but exercises the action-
+    tool path (move_to / gather / process / deposit / repel all funnel
+    through _execute_action_async after their per-tool validation).
+    Confirms the validation wrap is in the tool method itself, not
+    inside _execute_action_sync where it would garble post-processing
+    headers like 'Move dispatched: agent N -> Z<X>'."""
+    print("test_move_to_with_out_of_range_agent_id_returns_tool_error ... ", end="", flush=True)
+
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased",
+        "tick_rate": 60,
+        "realtime": False,
+        "seed": 42,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        from openreward.server import MoveParams
+        result = asyncio.run(
+            env.move_to(MoveParams(agent_id=999, target_zone=1))
+        )
+        text = result.blocks[0].text
+        # Specifically check the message is NOT prepended with
+        # "Move dispatched: ..." -- if validation were inside
+        # _execute_action_sync, the post-processing in move_to would
+        # garble the error message.
+        assert text.startswith("Error: agent_id 999 out of range [0, "), (
+            f"expected pure error message; got: {text!r}"
+        )
+        assert result.finished is False
+        assert (result.metadata or {}).get("error") == "agent_id_out_of_range"
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
 def test_emit_dispatch_reward_gather_started_credits_GATHER_REWARD():
     print("test_emit_dispatch_reward_gather_started ... ", end="", flush=True)
     from openreward.reward import emit_dispatch_reward, GATHER_REWARD
@@ -2181,6 +2262,8 @@ def main():
         test_format_available_actions_drops_node_xy,
         test_team_status_drops_xy_uses_zone_or_route_label,
         test_gather_handler_returns_zone_aware_error_for_other_zone_node,
+        test_observe_with_out_of_range_agent_id_returns_tool_error,
+        test_move_to_with_out_of_range_agent_id_returns_tool_error,
         test_bridge_lifecycle,
         test_manual_step_bridge,
         test_geometry_grounding_in_prompt_and_observation,
