@@ -632,6 +632,23 @@ class ThawEnvironment(Environment):
                 f"agent_id {agent_id} out of range [0, {self._agent_count})"
             )
 
+    def _agent_id_error_tool_out(self, exc: ValueError) -> ToolOutput:
+        """Convert an out-of-range agent_id ValueError into a tool-error
+        response. Without this, the unhandled ValueError propagates
+        through OR's SSE/HTTP layer, kills the OR session, and forces
+        the cookbook to retry the entire rollout from turn 0 (losing
+        all in-flight progress for that rollout). Returning a
+        ToolOutput error lets the model see the bounds via the wrapped
+        ValueError message and retry with a different agent on the
+        next turn instead.
+        """
+        return ToolOutput(
+            blocks=[TextBlock(text=f"Error: {exc}.")],
+            metadata={"error": "agent_id_out_of_range"},
+            reward=0.0,
+            finished=False,
+        )
+
     def _record_command(self, agent_id: int, summary: str) -> None:
         """Append a command summary to the rolling history, capped at limit.
 
@@ -685,7 +702,11 @@ class ThawEnvironment(Environment):
         if self._check_finished():
             return self._make_terminal_output()
 
-        self._validate_agent_id(agent_id)
+        # agent_id validation is now performed by each calling tool method
+        # (move_to / gather / process / deposit / repel) BEFORE entering
+        # _execute_action_async, so an out-of-range id returns a clean
+        # tool-error response rather than crashing through OR's SSE layer.
+        # See _agent_id_error_tool_out for the rationale.
 
         with self._action_lock:
             prev_obs = self.bridge.get_latest_observation(agent_id)
@@ -920,7 +941,10 @@ class ThawEnvironment(Environment):
             if self._check_finished():
                 return self._make_terminal_output()
 
-        self._validate_agent_id(params.agent_id)
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
 
         all_obs = self.bridge.get_all_latest()
         agent_obs = all_obs.get(params.agent_id, {})
@@ -953,6 +977,10 @@ class ThawEnvironment(Environment):
         Move. To change direction or destination, issue a new Move; it
         overrides the previous command.
         """
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
         try:
             if params.target_zone is not None:
                 target_x, target_y = _zone_center(self.episode_info, params.target_zone)
@@ -1036,6 +1064,10 @@ class ThawEnvironment(Environment):
         the resource node's zone (Location: IN ZONE Z<k>); on-route agents
         get FailedPrecondition.
         """
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
         resolved_node = params.resource_node
         chosen_label = None
         if resolved_node is None:
@@ -1091,6 +1123,10 @@ class ThawEnvironment(Environment):
     @tool
     async def process(self, params: ProcessParams) -> ToolOutput:
         """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound."""
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
         self._record_command(
             params.agent_id,
             f"process(slot={params.input_slot}, station={params.station})",
@@ -1106,6 +1142,10 @@ class ThawEnvironment(Environment):
     @tool
     async def deposit(self, params: DepositParams) -> ToolOutput:
         """Command an agent to deposit goods from inventory into the outpost. Instant action. Depositing refills the corresponding subsystem buffer."""
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
         self._record_command(
             params.agent_id,
             f"deposit(target={params.target}, slot={params.slot})",
@@ -1117,6 +1157,10 @@ class ThawEnvironment(Environment):
     @tool
     async def repel(self, params: RepelParams) -> ToolOutput:
         """Command an agent to contribute to repelling a leviathan in a zone. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires 3 agents contributing within a time window to succeed."""
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
         self._record_command(
             params.agent_id,
             f"repel(zone={params.zone})",
