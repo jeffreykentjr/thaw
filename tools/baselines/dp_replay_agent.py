@@ -75,6 +75,102 @@ _FALLBACK_ACTION_DURATIONS = {
 }
 
 
+class ObservationRefreshError(RuntimeError):
+    """Raised when the simulator bridge cannot provide a complete fresh view."""
+
+
+def validate_observation_snapshot(
+    latest: dict[int, dict],
+    agent_count: int,
+    *,
+    min_tick: int | None = None,
+    require_coherent: bool = False,
+) -> dict[int, dict]:
+    """Validate that a bridge snapshot covers every expected agent and tick."""
+    expected_ids = set(range(agent_count))
+    if set(latest) != expected_ids:
+        raise ObservationRefreshError(
+            f"incomplete observation snapshot: expected agents "
+            f"{sorted(expected_ids)}, got {sorted(latest)}"
+        )
+    ticks = []
+    for agent_id in range(agent_count):
+        tick = latest[agent_id].get("tick")
+        if isinstance(tick, bool) or not isinstance(tick, int):
+            raise ObservationRefreshError(
+                f"agent {agent_id} has invalid observation tick: {tick!r}"
+            )
+        ticks.append(tick)
+    if min_tick is not None and min(ticks) < min_tick:
+        raise ObservationRefreshError(
+            f"stale observation snapshot: minimum tick {min(ticks)} "
+            f"is below required tick {min_tick}"
+        )
+    if require_coherent and max(ticks) != min(ticks):
+        raise ObservationRefreshError(
+            f"incoherent observation ticks: {ticks}"
+        )
+    return latest
+
+
+def wait_for_observation_tick(
+    env,
+    *,
+    agent_count: int,
+    min_tick: int,
+    timeout_s: float = 2.0,
+    require_coherent: bool = False,
+) -> dict[int, dict]:
+    """Wait for a complete bridge snapshot at or beyond ``min_tick``."""
+    deadline = _time.monotonic() + timeout_s
+    latest = env.bridge.get_all_latest()
+    while _time.monotonic() < deadline:
+        latest = env.bridge.get_all_latest()
+        if len(latest) == agent_count:
+            ticks = [obs.get("tick", 0) for obs in latest.values()]
+            if min(ticks) >= min_tick and (
+                not require_coherent or max(ticks) == min(ticks)
+            ):
+                return validate_observation_snapshot(
+                    latest,
+                    agent_count,
+                    min_tick=min_tick,
+                    require_coherent=require_coherent,
+                )
+        if env._check_finished():
+            return latest
+        _time.sleep(0.001)
+    validate_observation_snapshot(
+        latest,
+        agent_count,
+        min_tick=min_tick,
+        require_coherent=require_coherent,
+    )
+    raise AssertionError("unreachable")
+
+
+def dispatch_adherent_action(
+    queue: list,
+    spec,
+    bridge,
+    agent_id: int,
+    payload: object,
+) -> None:
+    """Dispatch first, then consume the planner command on bridge success."""
+    bridge.send_action(agent_id, payload)
+    if queue and queue[0] is spec:
+        queue.pop(0)
+
+
+def guidance_result_precedence(decision, env) -> tuple[str | None, str | None, Any]:
+    """Apply controller failures before a terminal reached during inference."""
+    if not decision.adherence:
+        return decision.status, decision.error, None
+    if env._check_finished():
+        return None, None, env._make_terminal_output()
+    return None, None, None
+
+
 # ---------------------------------------------------------------------------
 # Action specs: per-agent queue elements
 # ---------------------------------------------------------------------------
@@ -1127,20 +1223,6 @@ def run(
         seed=seed,
     )
 
-    def wait_for_all_agents_tick(min_tick, timeout_s=2.0, require_coherent=False):
-        deadline = _time.monotonic() + timeout_s
-        latest = env.bridge.get_all_latest()
-        while _time.monotonic() < deadline:
-            latest = env.bridge.get_all_latest()
-            if len(latest) == agent_count:
-                ticks = [obs.get("tick", 0) for obs in latest.values()]
-                if min(ticks) >= min_tick and (not require_coherent or max(ticks) == min(ticks)):
-                    return latest
-            if env._check_finished():
-                return latest
-            _time.sleep(0.001)
-        return latest
-
     def log_action(record):
         if action_fh is None:
             return
@@ -1367,6 +1449,23 @@ def run(
                         agent_id=next_aid,
                     )
                     refreshed = env.bridge.get_all_latest()
+                    try:
+                        validate_observation_snapshot(refreshed, agent_count)
+                    except ObservationRefreshError as exc:
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = (
+                            "post-inference observation refresh failed: "
+                            f"{exc}"
+                        )
+                        guidance_adapter.record(
+                            decision=decision,
+                            step=step + 1,
+                            agent_id=next_aid,
+                            tick_after=tick_before_inference,
+                            tick_before=tick_before_inference,
+                        )
+                        idle_agents.appendleft(next_aid)
+                        break
                     tick_after_inference = max(
                         (
                             refreshed_obs.get("tick", tick_before_inference)
@@ -1381,13 +1480,18 @@ def run(
                         tick_after=tick_after_inference,
                         tick_before=tick_before_inference,
                     )
-                    if env._check_finished():
-                        final_result_obj = env._make_terminal_output()
+                    (
+                        guidance_outcome,
+                        guidance_error,
+                        guidance_terminal,
+                    ) = guidance_result_precedence(decision, env)
+                    if guidance_outcome is not None:
+                        forced_outcome = guidance_outcome
+                        forced_error = guidance_error
                         idle_agents.appendleft(next_aid)
                         break
-                    if not decision.adherence:
-                        forced_outcome = decision.status
-                        forced_error = decision.error
+                    if guidance_terminal is not None:
+                        final_result_obj = guidance_terminal
                         idle_agents.appendleft(next_aid)
                         break
                     if (
@@ -1403,10 +1507,22 @@ def run(
                         obs = refreshed[next_aid]
                     all_obs = refreshed
 
-                # Queue mutation occurs only after guided adherence succeeds.
-                if agent_queues[next_aid] and agent_queues[next_aid][0] is spec:
-                    agent_queues[next_aid].pop(0)
-                env.bridge.send_action(next_aid, payload)
+                try:
+                    dispatch_adherent_action(
+                        agent_queues[next_aid],
+                        spec,
+                        env.bridge,
+                        next_aid,
+                        payload,
+                    )
+                except Exception as exc:
+                    forced_outcome = "infrastructure_failure"
+                    forced_error = (
+                        "action dispatch failed: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    idle_agents.appendleft(next_aid)
+                    break
                 gate.on_dispatch(cur_tick)
 
                 emit_trace(
@@ -1511,10 +1627,17 @@ def run(
                     break
 
             target_tick = cur_tick + advance_n
-            all_obs = wait_for_all_agents_tick(
-                target_tick,
-                timeout_s=max(2.0, tick_period * (advance_n + 30)),
-            )
+            try:
+                all_obs = wait_for_observation_tick(
+                    env,
+                    agent_count=agent_count,
+                    min_tick=target_tick,
+                    timeout_s=max(2.0, tick_period * (advance_n + 30)),
+                )
+            except ObservationRefreshError as exc:
+                forced_outcome = "infrastructure_failure"
+                forced_error = f"observation refresh failed: {exc}"
+                break
 
             # Dispatch-time reward emission (mirrors openreward/server.py
             # post-PR-174). See tools/baselines/_dispatch_reward.py for

@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import signal
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,18 +31,26 @@ except ImportError:
         write_json,
     )
 
-PYTHON = ROOT / ".venv" / "bin" / "python"
-AGENT = ROOT / "tools" / "baselines" / "dp_replay_agent.py"
+PYTHON = (ROOT / ".venv" / "bin" / "python").resolve()
+AGENT = (ROOT / "tools" / "baselines" / "dp_replay_agent.py").resolve()
 SCHEDULE = (
     ROOT
     / "rebuttal/runs/scripted_30seed/schedule_route_phased_exhaustive.json"
-)
-SIMULATOR = ROOT / "target/release/thaw-sim"
+).resolve()
+SIMULATOR = (ROOT / "target/release/thaw-sim").resolve()
 SCHEDULE_SHA256 = (
     "31087804ef10f67782c75ada7b1a4701578baa714b583176cdb9ba972423a2d9"
 )
 RESULT_RE = re.compile(r"^RESULT_JSON:\s*(\{.*\})\s*$", re.MULTILINE)
 BATCH_ID = "guided-v1"
+MODEL = "openai.gpt-5.6-terra"
+PROVIDER = "bedrock-mantle"
+AWS_PROFILE = "bedrock"
+AWS_REGION = "us-east-2"
+EPISODE = "route_phased"
+INITIAL_RATES = (16, 24, 32, 40)
+HIGH_EXTENSION_RATES = (48, 60)
+LOW_EXTENSION_RATES = (12, 8)
 
 
 def utc_now() -> str:
@@ -52,21 +63,171 @@ def condition_id(rate: int, synchronous: bool) -> str:
     return f"terra_dp_guided_{rate}hz_continuous"
 
 
-def phase_specs(args) -> list[tuple[int, int, bool]]:
+def load_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [
+        json.loads(line)
+        for line in path.read_text().splitlines()
+        if line.strip()
+    ]
+
+
+def final_complete_records(records: list[dict]) -> dict[tuple[str, int], dict]:
+    final = {}
+    for record in records:
+        if record.get("status") == "complete":
+            final[key(record)] = record
+    return final
+
+
+def phase_records(out_dir: Path, phase: str) -> list[dict]:
+    return load_jsonl(out_dir.resolve() / phase / "summary.jsonl")
+
+
+def phase_manifest(out_dir: Path, phase: str) -> dict | None:
+    path = out_dir.resolve() / phase / "manifest.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def require_completed_phase(out_dir: Path, phase: str) -> dict:
+    manifest = phase_manifest(out_dir, phase)
+    if manifest is None or manifest.get("status") != "complete":
+        raise RuntimeError(f"{phase} phase is not complete")
+    return manifest
+
+
+def outcome(record: dict) -> str:
+    return str((record.get("result") or {}).get("outcome") or "unknown")
+
+
+def rate_outcomes(out_dir: Path) -> dict[int, str]:
+    rows = phase_records(out_dir, "pilot") + phase_records(out_dir, "extension")
+    complete = final_complete_records(rows)
+    result = {}
+    for record in complete.values():
+        if record.get("synchronous") or record.get("seed") != 0:
+            continue
+        result[int(record["tick_rate"])] = outcome(record)
+    return result
+
+
+def selected_transition(outcomes: dict[int, str]) -> tuple[int, int] | None:
+    rates = sorted(outcomes)
+    eligible = [
+        (lower, upper)
+        for lower, upper in zip(rates, rates[1:])
+        if outcomes[lower] == "win" and outcomes[upper] != "win"
+    ]
+    return max(eligible, default=None, key=lambda pair: pair[0])
+
+
+def extension_direction(initial: dict[int, str]) -> str | None:
+    if set(initial) != set(INITIAL_RATES):
+        raise RuntimeError("pilot does not contain all preregistered rates")
+    if selected_transition(initial) is not None:
+        return None
+    wins = [value == "win" for value in initial.values()]
+    if all(wins):
+        return "high"
+    if not any(wins):
+        return "low"
+    return None
+
+
+def next_extension_specs(out_dir: Path) -> list[tuple[int, int, bool]]:
+    require_completed_phase(out_dir, "pilot")
+    current = rate_outcomes(out_dir)
+    initial = {rate: current[rate] for rate in INITIAL_RATES if rate in current}
+    direction = extension_direction(initial)
+    if direction is None:
+        return []
+    candidates = (
+        HIGH_EXTENSION_RATES if direction == "high" else LOW_EXTENSION_RATES
+    )
+    pending = []
+    for rate in candidates:
+        if selected_transition(current) is not None:
+            break
+        if rate not in current:
+            pending.append((rate, 0, False))
+            # Re-evaluate after this run before scheduling a later extension.
+            break
+    return pending
+
+
+def confirmation_rates(out_dir: Path) -> tuple[int, int]:
+    require_completed_phase(out_dir, "pilot")
+    current = rate_outcomes(out_dir)
+    initial = {rate: current[rate] for rate in INITIAL_RATES if rate in current}
+    direction = extension_direction(initial)
+    if direction is not None:
+        require_completed_phase(out_dir, "extension")
+        candidates = (
+            HIGH_EXTENSION_RATES if direction == "high" else LOW_EXTENSION_RATES
+        )
+        if any(rate not in current for rate in candidates):
+            if selected_transition(current) is None:
+                raise RuntimeError("required cadence extension is incomplete")
+    transition = selected_transition(current)
+    if transition is None:
+        raise RuntimeError("pilot produced no eligible cadence transition")
+    return transition
+
+
+def validate_phase_preconditions(args, out_dir: Path) -> None:
+    if args.phase == "smoke":
+        return
+    if args.phase in {"pilot", "paused"}:
+        smoke = require_completed_phase(out_dir, "smoke")
+        smoke_records = final_complete_records(
+            phase_records(out_dir, "smoke")
+        )
+        if (
+            smoke.get("gate_result") != "win"
+            or not smoke_records
+            or any(outcome(row) != "win" for row in smoke_records.values())
+        ):
+            raise RuntimeError("paused seed-0 smoke did not win")
+        return
+    if args.phase == "extension":
+        require_completed_phase(out_dir, "pilot")
+        if not next_extension_specs(out_dir):
+            raise RuntimeError("no cadence extension is currently required")
+        return
+    if args.phase == "confirmation":
+        if args.rates:
+            raise ValueError(
+                "confirmation rates are derived from pilot artifacts; "
+                "do not pass --rates"
+            )
+        confirmation_rates(out_dir)
+        return
+    raise ValueError(args.phase)
+
+
+def phase_specs(args, out_dir: Path | None = None) -> list[tuple[int, int, bool]]:
     if args.phase == "smoke":
         return [(60, 0, True)]
     if args.phase == "pilot":
-        return [(rate, 0, False) for rate in (16, 24, 32, 40)]
+        return [(rate, 0, False) for rate in INITIAL_RATES]
     if args.phase == "extension":
-        if not args.rates:
-            raise ValueError("extension requires --rates")
-        return [(rate, 0, False) for rate in args.rates]
+        if out_dir is None:
+            if not args.rates:
+                raise ValueError("extension requires protocol state or --rates")
+            return [(rate, 0, False) for rate in args.rates]
+        return next_extension_specs(out_dir)
     if args.phase == "confirmation":
-        if len(args.rates or []) != 2:
-            raise ValueError("confirmation requires exactly two --rates")
+        rates = (
+            confirmation_rates(out_dir)
+            if out_dir is not None
+            else tuple(args.rates or ())
+        )
+        if len(rates) != 2:
+            raise ValueError("confirmation requires exactly two derived rates")
         return [
             (rate, seed, False)
-            for rate in args.rates
+            for rate in rates
             for seed in range(1, 11)
         ]
     if args.phase == "paused":
@@ -81,7 +242,7 @@ def command(spec, paths: dict[str, Path]) -> list[str]:
         str(AGENT),
         "--guided-mantle",
         "--config",
-        "route_phased",
+        EPISODE,
         "--schedule",
         str(SCHEDULE),
         "--tick-rate",
@@ -93,9 +254,9 @@ def command(spec, paths: dict[str, Path]) -> list[str]:
         "--seed",
         str(seed),
         "--aws-profile",
-        "bedrock",
+        AWS_PROFILE,
         "--aws-region",
-        "us-east-2",
+        AWS_REGION,
         "--action-log",
         str(paths["actions"]),
         "--jsonl-log",
@@ -109,6 +270,7 @@ def command(spec, paths: dict[str, Path]) -> list[str]:
 
 
 def output_paths(out_dir: Path, spec, attempt: int) -> dict[str, Path]:
+    out_dir = out_dir.resolve()
     rate, seed, synchronous = spec
     slug = f"{condition_id(rate, synchronous)}_s{seed}_a{attempt}"
     return {
@@ -119,47 +281,56 @@ def output_paths(out_dir: Path, spec, attempt: int) -> dict[str, Path]:
     }
 
 
-def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
-    rate, seed, synchronous = spec
-    paths = output_paths(out_dir, spec, attempt)
-    cmd = command(spec, paths)
-    started_at = utc_now()
-    started = time.monotonic()
-    timed_out = False
+def terminate_process_group(process: subprocess.Popen) -> None:
+    if process.poll() is not None:
+        return
     try:
-        completed = subprocess.run(
-            cmd,
-            cwd=ROOT,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=3700,
-        )
-        output = completed.stdout
-        returncode = completed.returncode
-    except subprocess.TimeoutExpired as exc:
-        timed_out = True
-        stdout = exc.stdout or ""
-        stderr = exc.stderr or ""
-        if isinstance(stdout, bytes):
-            stdout = stdout.decode(errors="replace")
-        if isinstance(stderr, bytes):
-            stderr = stderr.decode(errors="replace")
-        output = stdout + stderr
-        returncode = -1
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait(timeout=10)
+    except (ProcessLookupError, subprocess.TimeoutExpired):
+        if process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+
+
+def build_attempt_record(
+    *,
+    out_dir: Path,
+    spec,
+    attempt: int,
+    paths: dict[str, Path],
+    cmd: list[str],
+    started_at: str,
+    started: float,
+    output: str,
+    returncode: int,
+    timed_out: bool,
+    interrupted_signal: int | None,
+) -> dict:
     paths["log"].write_text(output)
     matches = RESULT_RE.findall(output)
     result = json.loads(matches[-1]) if matches else None
     infrastructure = (
         timed_out
+        or interrupted_signal is not None
         or returncode != 0
         or result is None
         or result.get("outcome") == "infrastructure_failure"
     )
+    rate, seed, synchronous = spec
     return {
         "batch_id": BATCH_ID,
+        "run_id": (
+            f"{BATCH_ID}/{condition_id(rate, synchronous)}/seed-{seed}"
+        ),
         "phase": out_dir.name,
         "condition_id": condition_id(rate, synchronous),
+        "episode": EPISODE,
+        "provider": PROVIDER,
+        "model": MODEL,
         "tick_rate": rate,
         "seed": seed,
         "synchronous": synchronous,
@@ -168,66 +339,108 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
         "ended_at": utc_now(),
         "elapsed_seconds": round(time.monotonic() - started, 3),
         "command": cmd,
-        "paths": {key: str(value) for key, value in paths.items()},
+        "environment": {"THAW_SIM_BINARY": str(SIMULATOR)},
+        "paths": {key: str(value.resolve()) for key, value in paths.items()},
         "returncode": returncode,
         "timed_out": timed_out,
+        "interrupted_signal": interrupted_signal,
         "result": result,
         "status": "infrastructure_failure" if infrastructure else "complete",
     }
 
 
-def key(record: dict) -> tuple:
-    return (
-        record["condition_id"],
-        record["seed"],
+def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
+    paths = output_paths(out_dir, spec, attempt)
+    cmd = command(spec, paths)
+    started_at = utc_now()
+    started = time.monotonic()
+    timed_out = False
+    interrupted_signal = None
+    env = os.environ.copy()
+    env["THAW_SIM_BINARY"] = str(SIMULATOR)
+    try:
+        process = subprocess.Popen(
+            cmd,
+            cwd=ROOT,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+    except Exception as exc:
+        return build_attempt_record(
+            out_dir=out_dir,
+            spec=spec,
+            attempt=attempt,
+            paths=paths,
+            cmd=cmd,
+            started_at=started_at,
+            started=started,
+            output=(
+                "runner child startup failed: "
+                f"{type(exc).__name__}: {exc}\n"
+            ),
+            returncode=-1,
+            timed_out=False,
+            interrupted_signal=None,
+        )
+    output = ""
+    try:
+        output, _ = process.communicate(timeout=3700)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        terminate_process_group(process)
+        output, _ = process.communicate()
+    except KeyboardInterrupt:
+        interrupted_signal = signal.SIGINT
+        terminate_process_group(process)
+        output, _ = process.communicate()
+    except RunnerSignal as exc:
+        interrupted_signal = exc.signum
+        terminate_process_group(process)
+        output, _ = process.communicate()
+    return build_attempt_record(
+        out_dir=out_dir,
+        spec=spec,
+        attempt=attempt,
+        paths=paths,
+        cmd=cmd,
+        started_at=started_at,
+        started=started,
+        output=output,
+        returncode=process.returncode if process.returncode is not None else -1,
+        timed_out=timed_out,
+        interrupted_signal=interrupted_signal,
     )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--phase",
-        required=True,
-        choices=["smoke", "pilot", "extension", "confirmation", "paused"],
-    )
-    parser.add_argument("--rates", type=int, nargs="*")
-    parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--resume", action="store_true")
-    args = parser.parse_args()
+def key(record: dict) -> tuple[str, int]:
+    return record["condition_id"], record["seed"]
 
-    git = require_clean_pushed()
-    if sha256_file(SCHEDULE) != SCHEDULE_SHA256:
-        raise RuntimeError("frozen schedule SHA-256 mismatch")
-    if not SIMULATOR.exists():
-        raise RuntimeError("build target/release/thaw-sim before running")
-    specs = phase_specs(args)
-    phase_dir = args.out_dir / args.phase
-    for child in ("logs", "actions", "traces", "guidance"):
-        (phase_dir / child).mkdir(parents=True, exist_ok=True)
-    summary_path = phase_dir / "summary.jsonl"
-    records = []
-    if args.resume and summary_path.exists():
-        records = [
-            json.loads(line)
-            for line in summary_path.read_text().splitlines()
-            if line.strip()
-        ]
-    completed_keys = {
-        key(record)
-        for record in records
-        if record["status"] == "complete"
-    }
-    pending = [
-        spec
-        for spec in specs
-        if (condition_id(spec[0], spec[2]), spec[1]) not in completed_keys
-    ]
-    manifest = {
+
+class RunnerSignal(BaseException):
+    def __init__(self, signum: int):
+        super().__init__(signum)
+        self.signum = signum
+
+
+def _raise_runner_signal(signum, _frame) -> None:
+    raise RunnerSignal(signum)
+
+
+def make_manifest(git: dict, args, specs, records: list[dict]) -> dict:
+    return {
         **git,
         **runtime_provenance(SIMULATOR),
         "batch_id": BATCH_ID,
         "phase": args.phase,
-        "runner_command": list(__import__("sys").argv),
+        "episode": EPISODE,
+        "provider": PROVIDER,
+        "model": MODEL,
+        "aws_profile": AWS_PROFILE,
+        "aws_region": AWS_REGION,
+        "runner_command": list(sys.argv),
         "schedule": str(SCHEDULE),
         "schedule_sha256": SCHEDULE_SHA256,
         "specs": [
@@ -236,16 +449,58 @@ def main() -> int:
                 "seed": seed,
                 "synchronous": synchronous,
                 "condition_id": condition_id(rate, synchronous),
+                "run_id": (
+                    f"{BATCH_ID}/{condition_id(rate, synchronous)}/seed-{seed}"
+                ),
             }
             for rate, seed, synchronous in specs
         ],
         "attempt_history": records,
         "started_at": utc_now(),
     }
-    write_json(phase_dir / "manifest.json", manifest)
+
+
+def append_record(summary, manifest: dict, manifest_path: Path, records, record):
+    records.append(record)
+    summary.write(json.dumps(record, sort_keys=True) + "\n")
+    summary.flush()
+    os.fsync(summary.fileno())
+    manifest["attempt_history"] = records
+    manifest["updated_at"] = utc_now()
+    write_json(manifest_path, manifest)
+
+
+def execute_phase(args) -> int:
+    out_dir = args.out_dir.resolve()
+    git = require_clean_pushed()
+    if sha256_file(SCHEDULE) != SCHEDULE_SHA256:
+        raise RuntimeError("frozen schedule SHA-256 mismatch")
+    if not SIMULATOR.is_file() or not os.access(SIMULATOR, os.X_OK):
+        raise RuntimeError("build executable target/release/thaw-sim before running")
+    validate_phase_preconditions(args, out_dir)
+    specs = phase_specs(args, out_dir)
+    phase_dir = out_dir / args.phase
+    for child in ("logs", "actions", "traces", "guidance"):
+        (phase_dir / child).mkdir(parents=True, exist_ok=True)
+    summary_path = phase_dir / "summary.jsonl"
+    records = load_jsonl(summary_path) if args.resume else []
+    if not args.resume and summary_path.exists():
+        raise RuntimeError(
+            f"{summary_path} already exists; pass --resume to retain attempts"
+        )
+    completed_keys = set(final_complete_records(records))
+    pending = [
+        spec
+        for spec in specs
+        if (condition_id(spec[0], spec[2]), spec[1]) not in completed_keys
+    ]
+    manifest = make_manifest(git, args, specs, records)
+    manifest_path = phase_dir / "manifest.json"
+    write_json(manifest_path, manifest)
 
     with summary_path.open("a") as summary:
-        for spec in pending:
+        while pending:
+            spec = pending.pop(0)
             final = None
             prior_attempts = [
                 record
@@ -255,30 +510,78 @@ def main() -> int:
             ]
             for attempt in range(len(prior_attempts), 2):
                 record = run_attempt(phase_dir, spec, attempt)
-                records.append(record)
-                summary.write(json.dumps(record, sort_keys=True) + "\n")
-                summary.flush()
-                manifest["attempt_history"] = records
-                manifest["updated_at"] = utc_now()
-                write_json(phase_dir / "manifest.json", manifest)
+                append_record(summary, manifest, manifest_path, records, record)
                 final = record
+                if record["interrupted_signal"] is not None:
+                    manifest["status"] = "incomplete"
+                    manifest["ended_at"] = utc_now()
+                    write_json(manifest_path, manifest)
+                    return 128 + int(record["interrupted_signal"])
                 if record["status"] != "infrastructure_failure":
                     break
-            if final and final["status"] == "infrastructure_failure":
+            if final is None or final["status"] == "infrastructure_failure":
                 manifest["status"] = "incomplete"
                 manifest["ended_at"] = utc_now()
-                write_json(phase_dir / "manifest.json", manifest)
+                write_json(manifest_path, manifest)
                 return 2
-            if final is None:
-                manifest["status"] = "incomplete"
+            if args.phase == "smoke" and outcome(final) != "win":
+                manifest["status"] = "blocked"
+                manifest["gate_result"] = outcome(final)
                 manifest["ended_at"] = utc_now()
-                write_json(phase_dir / "manifest.json", manifest)
-                return 2
+                write_json(manifest_path, manifest)
+                return 3
+            if args.phase == "extension":
+                more = next_extension_specs(out_dir)
+                pending = [
+                    candidate
+                    for candidate in more
+                    if (
+                        condition_id(candidate[0], candidate[2]),
+                        candidate[1],
+                    )
+                    not in set(final_complete_records(records))
+                ]
 
     manifest["status"] = "complete"
+    if args.phase == "smoke":
+        manifest["gate_result"] = "win"
+    if args.phase in {"pilot", "extension"}:
+        current = rate_outcomes(out_dir)
+        transition = selected_transition(current)
+        manifest["selected_transition"] = list(transition) if transition else None
+        manifest["rate_outcomes"] = {
+            str(rate): value for rate, value in sorted(current.items())
+        }
     manifest["ended_at"] = utc_now()
-    write_json(phase_dir / "manifest.json", manifest)
+    write_json(manifest_path, manifest)
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--phase",
+        required=True,
+        choices=["smoke", "pilot", "extension", "confirmation", "paused"],
+    )
+    parser.add_argument(
+        "--rates",
+        type=int,
+        nargs="*",
+        help="Test-only fallback; production rates are protocol-derived.",
+    )
+    parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--resume", action="store_true")
+    args = parser.parse_args()
+
+    previous_handlers = {}
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        previous_handlers[signum] = signal.signal(signum, _raise_runner_signal)
+    try:
+        return execute_phase(args)
+    finally:
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
 
 
 if __name__ == "__main__":

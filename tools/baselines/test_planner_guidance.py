@@ -206,6 +206,45 @@ class AdapterTest(unittest.TestCase):
         )
         self.assertEqual(decision.status, "planner_adherence_failure")
 
+    def test_reasoning_summary_fails_adherence(self):
+        provider_response = response(
+            "deposit", '{"agent_id":0,"target":9,"slot":2}'
+        )
+        provider_response = ProviderResponse(
+            **{
+                **provider_response.__dict__,
+                "reasoning": "I copied the required arguments.",
+            }
+        )
+        adapter, _ = self._adapter(FakeProvider(provider_response))
+        decision = adapter.authorize(
+            action_name="deposit",
+            arguments={"agent_id": 0, "target": 9, "slot": 2},
+            tick_before=1,
+            step=1,
+            agent_id=0,
+        )
+        self.assertEqual(decision.status, "planner_adherence_failure")
+
+    def test_freshness_is_derived_from_provider_response(self):
+        provider_response = response("gather", '{"agent_id":0,"resource_node":7}')
+        provider_response = ProviderResponse(
+            **{
+                **provider_response.__dict__,
+                "previous_response_id_sent": True,
+            }
+        )
+        adapter, _ = self._adapter(FakeProvider(provider_response))
+        decision = adapter.authorize(
+            action_name="gather",
+            arguments={"agent_id": 0, "resource_node": 7},
+            tick_before=1,
+            step=1,
+            agent_id=0,
+        )
+        self.assertFalse(decision.fresh_request)
+        self.assertTrue(decision.previous_response_id_sent)
+
     def test_multiple_calls_fail_adherence(self):
         provider_response = ProviderResponse(
             content="",

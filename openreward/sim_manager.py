@@ -22,6 +22,14 @@ def _find_free_port():
 
 def _find_thaw_sim_binary():
     """Locate the thaw-sim binary."""
+    explicit = os.environ.get("THAW_SIM_BINARY")
+    if explicit:
+        candidate = os.path.realpath(explicit)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+        raise FileNotFoundError(
+            f"THAW_SIM_BINARY is not an executable file: {explicit}"
+        )
     # Check common build output locations relative to project root
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for profile in ("debug", "release"):

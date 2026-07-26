@@ -17,6 +17,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
@@ -31,6 +32,11 @@ from dp_replay_agent import (
     build_agent_round_trips,
     load_schedule_from_json,
     validate_guided_settings,
+    validate_observation_snapshot,
+    wait_for_observation_tick,
+    dispatch_adherent_action,
+    guidance_result_precedence,
+    ObservationRefreshError,
     ActionSpec,
 )
 
@@ -558,6 +564,105 @@ class GuidedSettingsTest(unittest.TestCase):
     def test_synthetic_interval_fails(self):
         with self.assertRaisesRegex(ValueError, "synthetic"):
             self.valid(action_interval_ticks=10)
+
+
+class GuidedRuntimeSafetyTest(unittest.TestCase):
+    def test_complete_snapshot_requires_every_agent(self):
+        with self.assertRaisesRegex(
+            ObservationRefreshError, "incomplete observation"
+        ):
+            validate_observation_snapshot({0: {"tick": 1}}, 2)
+
+    def test_complete_snapshot_rejects_stale_tick(self):
+        with self.assertRaisesRegex(ObservationRefreshError, "stale"):
+            validate_observation_snapshot(
+                {0: {"tick": 4}, 1: {"tick": 5}},
+                2,
+                min_tick=5,
+            )
+
+    def test_wait_for_tick_timeout_is_infrastructure_error(self):
+        bridge = SimpleNamespace(
+            get_all_latest=lambda: {0: {"tick": 4}, 1: {"tick": 4}}
+        )
+        env = SimpleNamespace(bridge=bridge, _check_finished=lambda: False)
+        with self.assertRaises(ObservationRefreshError):
+            wait_for_observation_tick(
+                env,
+                agent_count=2,
+                min_tick=5,
+                timeout_s=0.001,
+            )
+
+    def test_terminal_during_wait_returns_terminal_snapshot(self):
+        snapshot = {0: {"tick": 4}}
+        bridge = SimpleNamespace(get_all_latest=lambda: snapshot)
+        env = SimpleNamespace(bridge=bridge, _check_finished=lambda: True)
+        self.assertIs(
+            wait_for_observation_tick(
+                env,
+                agent_count=2,
+                min_tick=5,
+                timeout_s=0.01,
+            ),
+            snapshot,
+        )
+
+    def test_queue_is_consumed_only_after_successful_dispatch(self):
+        spec = object()
+        queue = [spec]
+        sent = []
+        bridge = SimpleNamespace(
+            send_action=lambda agent_id, payload: sent.append(
+                (agent_id, payload)
+            )
+        )
+        dispatch_adherent_action(queue, spec, bridge, 1, {"action": "gather"})
+        self.assertEqual(queue, [])
+        self.assertEqual(sent, [(1, {"action": "gather"})])
+
+    def test_bridge_failure_preserves_queue(self):
+        spec = object()
+        queue = [spec]
+
+        def fail(_agent_id, _payload):
+            raise RuntimeError("bridge down")
+
+        with self.assertRaisesRegex(RuntimeError, "bridge down"):
+            dispatch_adherent_action(
+                queue,
+                spec,
+                SimpleNamespace(send_action=fail),
+                0,
+                {},
+            )
+        self.assertEqual(queue, [spec])
+
+    def test_provider_failure_precedes_terminal_reached_during_inference(self):
+        decision = SimpleNamespace(
+            adherence=False,
+            status="provider_failure",
+            error="timeout",
+        )
+        env = SimpleNamespace(
+            _check_finished=lambda: True,
+            _make_terminal_output=lambda: "win",
+        )
+        self.assertEqual(
+            guidance_result_precedence(decision, env),
+            ("provider_failure", "timeout", None),
+        )
+
+    def test_adherent_call_retains_terminal_reached_during_inference(self):
+        decision = SimpleNamespace(adherence=True, status="adherent", error=None)
+        env = SimpleNamespace(
+            _check_finished=lambda: True,
+            _make_terminal_output=lambda: "win",
+        )
+        self.assertEqual(
+            guidance_result_precedence(decision, env),
+            (None, None, "win"),
+        )
 
 
 if __name__ == "__main__":

@@ -39,6 +39,7 @@ class ProviderResponse:
     provider_response_id: str | None = None
     reasoning: str = ""
     conversation_reset: bool = False
+    previous_response_id_sent: bool = False
 
 
 def make_mantle_client(
@@ -185,6 +186,8 @@ class MantleProvider:
         self._instructions: str | None = None
         self._turns_since_reset = 0
         self._reset_next = False
+        self.last_previous_response_id_sent: bool | None = None
+        self.last_conversation_reset: bool | None = None
 
     def _client(self) -> Any:
         if self._client_factory is not None:
@@ -272,6 +275,11 @@ class MantleProvider:
         tools: list[dict[str, Any]],
     ) -> ProviderResponse:
         reset_used = self._reset_next
+        previous_response_id_sent = (
+            self._previous_response_id is not None and not reset_used
+        )
+        self.last_previous_response_id_sent = previous_response_id_sent
+        self.last_conversation_reset = reset_used
         if reset_used:
             input_items = self._checkpoint_input(messages)
         elif self._previous_response_id is None:
@@ -345,4 +353,5 @@ class MantleProvider:
             provider_response_id=self._previous_response_id,
             reasoning=_reasoning_text(response),
             conversation_reset=reset_used,
+            previous_response_id_sent=previous_response_id_sent,
         )

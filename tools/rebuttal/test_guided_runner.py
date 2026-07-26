@@ -2,30 +2,87 @@
 
 from __future__ import annotations
 
+import json
+import signal
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
-from tools.rebuttal.run_guided_matrix import condition_id, phase_specs
+from tools.rebuttal import run_guided_matrix as runner
 
 
 class GuidedRunnerTest(unittest.TestCase):
-    def args(self, phase, rates=None):
-        return SimpleNamespace(phase=phase, rates=rates)
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.out_dir = Path(self.tmp.name) / "guided"
+
+    def args(self, phase, rates=None, resume=False):
+        return SimpleNamespace(
+            phase=phase,
+            rates=rates,
+            resume=resume,
+            out_dir=self.out_dir,
+        )
+
+    def record(
+        self,
+        rate,
+        result_outcome,
+        *,
+        synchronous=False,
+        seed=0,
+        attempt=0,
+        status="complete",
+        interrupted_signal=None,
+    ):
+        condition = runner.condition_id(rate, synchronous)
+        return {
+            "batch_id": runner.BATCH_ID,
+            "condition_id": condition,
+            "tick_rate": rate,
+            "seed": seed,
+            "synchronous": synchronous,
+            "attempt": attempt,
+            "status": status,
+            "interrupted_signal": interrupted_signal,
+            "result": {"outcome": result_outcome},
+        }
+
+    def write_phase(self, phase, records, **manifest_values):
+        phase_dir = self.out_dir / phase
+        phase_dir.mkdir(parents=True)
+        (phase_dir / "summary.jsonl").write_text(
+            "".join(json.dumps(record) + "\n" for record in records)
+        )
+        manifest = {"status": "complete", **manifest_values}
+        (phase_dir / "manifest.json").write_text(json.dumps(manifest))
+
+    def write_winning_smoke(self):
+        self.write_phase(
+            "smoke",
+            [self.record(60, "win", synchronous=True)],
+            gate_result="win",
+        )
 
     def test_canonical_condition_ids(self):
         self.assertEqual(
-            condition_id(60, True), "terra_dp_guided_60hz_paused"
+            runner.condition_id(60, True), "terra_dp_guided_60hz_paused"
         )
         self.assertEqual(
-            condition_id(24, False), "terra_dp_guided_24hz_continuous"
+            runner.condition_id(24, False), "terra_dp_guided_24hz_continuous"
         )
 
     def test_smoke_is_exactly_one_paused_seed(self):
-        self.assertEqual(phase_specs(self.args("smoke")), [(60, 0, True)])
+        self.assertEqual(
+            runner.phase_specs(self.args("smoke")), [(60, 0, True)]
+        )
 
     def test_pilot_is_preregistered_seed_zero_grid(self):
         self.assertEqual(
-            phase_specs(self.args("pilot")),
+            runner.phase_specs(self.args("pilot")),
             [
                 (16, 0, False),
                 (24, 0, False),
@@ -35,15 +92,205 @@ class GuidedRunnerTest(unittest.TestCase):
         )
 
     def test_confirmation_is_two_rates_and_ten_held_out_seeds(self):
-        specs = phase_specs(self.args("confirmation", [24, 32]))
+        specs = runner.phase_specs(self.args("confirmation", [24, 32]))
         self.assertEqual(len(specs), 20)
         self.assertEqual({seed for _, seed, _ in specs}, set(range(1, 11)))
 
     def test_confirmation_rejects_wrong_rate_count(self):
         with self.assertRaisesRegex(ValueError, "exactly two"):
-            phase_specs(self.args("confirmation", [24]))
+            runner.phase_specs(self.args("confirmation", [24]))
+
+    def test_high_extension_stops_after_first_boundary(self):
+        self.write_phase(
+            "pilot",
+            [self.record(rate, "win") for rate in runner.INITIAL_RATES],
+        )
+        self.assertEqual(
+            runner.next_extension_specs(self.out_dir), [(48, 0, False)]
+        )
+        self.write_phase("extension", [self.record(48, "loss")])
+        self.assertEqual(runner.next_extension_specs(self.out_dir), [])
+        self.assertEqual(runner.confirmation_rates(self.out_dir), (40, 48))
+
+    def test_low_extension_stops_after_first_boundary(self):
+        self.write_phase(
+            "pilot",
+            [self.record(rate, "loss") for rate in runner.INITIAL_RATES],
+        )
+        self.assertEqual(
+            runner.next_extension_specs(self.out_dir), [(12, 0, False)]
+        )
+        self.write_phase("extension", [self.record(12, "win")])
+        self.assertEqual(runner.confirmation_rates(self.out_dir), (12, 16))
+
+    def test_nonmonotonic_pilot_has_no_confirmation_pair(self):
+        outcomes = {16: "loss", 24: "loss", 32: "win", 40: "win"}
+        self.write_phase(
+            "pilot",
+            [self.record(rate, value) for rate, value in outcomes.items()],
+        )
+        with self.assertRaisesRegex(RuntimeError, "no eligible"):
+            runner.confirmation_rates(self.out_dir)
+
+    def test_pilot_requires_winning_smoke(self):
+        with self.assertRaisesRegex(RuntimeError, "smoke"):
+            runner.validate_phase_preconditions(
+                self.args("pilot"), self.out_dir
+            )
+        self.write_phase(
+            "smoke",
+            [self.record(60, "loss", synchronous=True)],
+            gate_result="loss",
+        )
+        with self.assertRaisesRegex(RuntimeError, "did not win"):
+            runner.validate_phase_preconditions(
+                self.args("pilot"), self.out_dir
+            )
+
+    def test_confirmation_rejects_user_selected_rates(self):
+        self.write_phase(
+            "pilot",
+            [
+                self.record(16, "win"),
+                self.record(24, "win"),
+                self.record(32, "loss"),
+                self.record(40, "loss"),
+            ],
+        )
+        with self.assertRaisesRegex(ValueError, "derived"):
+            runner.validate_phase_preconditions(
+                self.args("confirmation", [16, 24]), self.out_dir
+            )
+
+    def test_smoke_loss_blocks_phase_and_process_exit(self):
+        loss = self.record(60, "loss", synchronous=True)
+        with (
+            mock.patch.object(
+                runner,
+                "require_clean_pushed",
+                return_value={"commit": "abc", "upstream_commit": "abc"},
+            ),
+            mock.patch.object(runner, "run_attempt", return_value=loss),
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            code = runner.execute_phase(self.args("smoke"))
+        self.assertEqual(code, 3)
+        manifest = runner.phase_manifest(self.out_dir, "smoke")
+        self.assertEqual(manifest["status"], "blocked")
+        self.assertEqual(manifest["gate_result"], "loss")
+
+    def test_infrastructure_failure_is_retried_and_retained(self):
+        failed = self.record(
+            60,
+            "infrastructure_failure",
+            synchronous=True,
+            status="infrastructure_failure",
+        )
+        won = self.record(60, "win", synchronous=True, attempt=1)
+        with (
+            mock.patch.object(
+                runner,
+                "require_clean_pushed",
+                return_value={"commit": "abc", "upstream_commit": "abc"},
+            ),
+            mock.patch.object(
+                runner, "run_attempt", side_effect=[failed, won]
+            ) as run,
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            code = runner.execute_phase(self.args("smoke"))
+        self.assertEqual(code, 0)
+        self.assertEqual(run.call_count, 2)
+        rows = runner.phase_records(self.out_dir, "smoke")
+        self.assertEqual([row["attempt"] for row in rows], [0, 1])
+
+    def test_resume_does_not_repeat_completed_observation(self):
+        self.write_phase(
+            "smoke",
+            [self.record(60, "win", synchronous=True)],
+            gate_result="win",
+        )
+        with (
+            mock.patch.object(
+                runner,
+                "require_clean_pushed",
+                return_value={"commit": "abc", "upstream_commit": "abc"},
+            ),
+            mock.patch.object(runner, "run_attempt") as run,
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            code = runner.execute_phase(self.args("smoke", resume=True))
+        self.assertEqual(code, 0)
+        run.assert_not_called()
+
+    def test_interrupted_attempt_is_returned_for_persistence(self):
+        phase_dir = self.out_dir / "smoke"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+
+        class FakeProcess:
+            pid = 123
+            returncode = -signal.SIGTERM
+
+            def __init__(self):
+                self.calls = 0
+
+            def communicate(self, timeout=None):
+                self.calls += 1
+                if self.calls == 1:
+                    raise runner.RunnerSignal(signal.SIGTERM)
+                return ("partial output\n", None)
+
+            def poll(self):
+                return self.returncode
+
+        fake = FakeProcess()
+        with (
+            mock.patch.object(runner.subprocess, "Popen", return_value=fake),
+            mock.patch.object(runner, "terminate_process_group"),
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            result = runner.run_attempt(
+                phase_dir, (60, 0, True), attempt=0
+            )
+        self.assertEqual(result["interrupted_signal"], signal.SIGTERM)
+        self.assertEqual(result["status"], "infrastructure_failure")
+        self.assertEqual(
+            Path(result["paths"]["log"]).read_text(), "partial output\n"
+        )
+
+    def test_child_startup_failure_is_retained_as_infrastructure(self):
+        phase_dir = self.out_dir / "smoke"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+        with (
+            mock.patch.object(
+                runner.subprocess,
+                "Popen",
+                side_effect=OSError("cannot exec"),
+            ),
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            result = runner.run_attempt(
+                phase_dir, (60, 0, True), attempt=0
+            )
+        self.assertEqual(result["status"], "infrastructure_failure")
+        self.assertIn(
+            "cannot exec", Path(result["paths"]["log"]).read_text()
+        )
+
+    def test_manifest_records_explicit_runtime_identity(self):
+        manifest = runner.make_manifest(
+            {"commit": "abc", "upstream_commit": "abc"},
+            self.args("smoke"),
+            [(60, 0, True)],
+            [],
+        )
+        self.assertEqual(manifest["episode"], runner.EPISODE)
+        self.assertEqual(manifest["provider"], runner.PROVIDER)
+        self.assertEqual(manifest["model"], runner.MODEL)
+        self.assertTrue(Path(manifest["simulator_path"]).is_absolute())
 
 
 if __name__ == "__main__":
     unittest.main()
-
