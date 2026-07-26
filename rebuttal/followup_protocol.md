@@ -26,13 +26,13 @@ families and does not edit the submitted manuscript.
   profile `bedrock`, region `us-east-2`, reasoning effort `low`.
 
 Every run manifest records the exact Git commit, upstream commit, clean-tree
-status, command, seed, episode, provider/model, tick rate, synchronous mode,
-output paths, start/end timestamps, attempt history, Python version, installed
-package versions, and Rust simulator SHA-256. Expensive batches begin only
-from a clean tree whose HEAD is pushed to the upstream branch. Runners enforce
-this preflight. `--smoke-test` may exempt exactly one explicitly named
-condition/seed run, never a matrix. Completed batches are committed and pushed
-before the next batch.
+status, batch ID, condition ID, command, seed, episode, provider/model, tick
+rate, synchronous mode, output paths, start/end timestamps, attempt history,
+Python version, installed package versions, and Rust simulator SHA-256.
+Expensive batches, including the paused seed-0 guided smoke, begin only from a
+clean tree whose HEAD is pushed to the upstream branch. Runners enforce this
+preflight without an experimental-run exemption. Completed batches are
+committed and pushed before the next batch.
 
 ## 1. Planner-guided real-latency experiment
 
@@ -52,6 +52,10 @@ timeout. Each action uses a fresh Mantle request with no conversational
 continuation, `tool_choice=required`, no temperature parameter, 256 maximum
 output tokens, 180-second request timeout, zero provider retries, and no
 implicit SDK retries.
+
+Reaching either planned limit without a simulator terminal win is an
+end-to-end non-win (`action_budget_exhausted` or `wall_budget_exhausted`),
+not an infrastructure failure.
 
 The exact system instruction is:
 
@@ -108,7 +112,8 @@ adherence failure preserve the expected command in the trace and terminate.
    rates on ten held-out seeds 1--10. Seed 0 remains pilot-only.
 7. Expand the paused 60 Hz guided control to seeds 0--9, as originally
    requested; report the seed-0 smoke separately from the nine post-smoke
-   controls.
+   controls. The smoke has normal clean/pushed preflight and may be retained
+   as paused-control seed 0.
 
 An outcome-flip claim requires at least 8/10 end-to-end wins at the lower
 cadence and at most 2/10 at the higher cadence, with non-overlapping Wilson
@@ -128,6 +133,11 @@ repeat leaves the batch incomplete and blocks outcome claims. A confirmed
 runner bug requires a fix, a new implementation red-team pass, and rerun of
 the entire affected batch. A provider request exception or timeout is instead
 a `provider_failure` and an end-to-end loss.
+
+These failure rules apply to guided runs and all six frontier/control cells.
+Every frontier provider failure is a primary non-win and is reported
+separately; frontier infrastructure failures receive the same one-rerun rule,
+and a repeated infrastructure failure blocks an n=10 claim for that cell.
 
 ## 2. Existing frontier/control cells to n=10
 
@@ -178,6 +188,10 @@ without a new preregistration.
 
 Code each low/base level as -1 and each high/modified level as +1:
 2/4 scientists, asymmetric/symmetric drains, base/richer graph, and K=0/10.
+Code simulator win as outcome 1 and every non-win as 0. A cell metric is the
+arithmetic mean across its 30 seeds; under expected invariance this equals the
+unique value, and if unexpected variation occurs the fixed mean still feeds
+the contrasts while the full range is also reported.
 For every non-empty factor subset S and metric y, report the signed contrast
 `(2/16) * sum_i(y_i * product_{j in S} x_ij)`. Thus a positive main effect
 means the +1 level increases the metric, and all interactions use the same
@@ -227,6 +241,8 @@ matching secondary flags.
   action completes.
 - `lane_neglect`: in a loss, the first depleted lane receives zero successful
   deposits while at least one other lane receives a successful deposit.
+  Select first by minimum depletion tick, breaking same-tick ties in fixed
+  order thermal, power, biofilter.
 - `productive_too_slow`: residual loss with at least one successful gather,
   process, and deposit and none of the higher-precedence failure labels.
 - `unproductive_other`: residual non-win not matching any prior label.
@@ -238,6 +254,10 @@ primary label, secondary flags, and rationale. Deposits by lane are derived
 from successful deposit tool metadata or buffer deltas mapped as
 HeatCell/thermal, FuelRod/power, and FilterCompound/biofilter; unavailable
 lane data are explicitly `null`, never inferred from total deposit count.
+Successful tool metadata takes precedence over a conflicting inferred buffer
+delta; buffer deltas are used only when metadata is absent. A productive
+completion that breaks an invalid/precondition sequence is any successful
+non-observe action.
 
 Two fresh red-team agents independently label a deterministic stratified
 sample without seeing the primary label. Define strata as
@@ -256,7 +276,8 @@ Identifiers are fixed as follows:
   `<batch_id>/<condition_id>/seed-<seed>`; for archive runs, the rollout
   JSON path relative to `post_retune_r7`.
 - `source_family`: exactly `frontier`, `guided`, `archived_qwen_zero_shot`,
-  or `archived_qwen_rl_final`.
+  or `archived_qwen_rl_final`. Archive step 0 maps to
+  `archived_qwen_zero_shot`; step 9 maps to `archived_qwen_rl_final`.
 - `condition_id`: the manifest label for frontier/guided runs; for archive
   runs, `<top-level-directory>/step-<step>`.
 - `terminal_outcome`: the manifest result for frontier/guided runs. For
@@ -265,6 +286,14 @@ Identifiers are fixed as follows:
   `max_ticks` (36,000 for `route_interconnected`, 18,000 for
   `route_phased`), otherwise `loss`. Missing joins are `unknown` and remain
   their own stratum.
+
+Canonical batch IDs are `guided-v1`, `frontier-n10-v1`, and `factorial-v1`.
+Guided condition IDs are `terra_dp_guided_60hz_paused` and
+`terra_dp_guided_<rate>hz_continuous`, where `<rate>` is the base-10 integer
+tick rate. Frontier condition IDs remain
+`terra_60hz_complete`, `luna_60hz_complete`, `qwen4b_60hz_complete`,
+`terra_60hz_synchronous_complete`, `terra_sop_60hz_complete`, and
+`terra_sop_60hz_synchronous_complete`.
 
 ## Red-team gates
 
