@@ -8,6 +8,10 @@ from typing import Any, Callable
 MANTLE_BASE_URL = "https://bedrock-mantle.{region}.api.aws/openai/v1"
 
 
+class ProviderRequestError(RuntimeError):
+    """A request reached the model provider but failed before a response."""
+
+
 @dataclass(frozen=True)
 class Usage:
     prompt_tokens: int = 0
@@ -289,7 +293,24 @@ class MantleProvider:
         if self._previous_response_id is not None and not reset_used:
             kwargs["previous_response_id"] = self._previous_response_id
 
-        response = self._client().responses.create(**kwargs)
+        client = self._client()
+        try:
+            try:
+                response = client.responses.create(**kwargs)
+            except (TimeoutError, OSError) as exc:
+                raise ProviderRequestError(str(exc)) from exc
+            except Exception as exc:
+                try:
+                    from openai import APIError
+                except ImportError:
+                    APIError = ()  # type: ignore[assignment]
+                if APIError and isinstance(exc, APIError):
+                    raise ProviderRequestError(str(exc)) from exc
+                raise
+        finally:
+            close = getattr(client, "close", None)
+            if callable(close):
+                close()
         calls = [
             ToolCall(
                 id=str(_get(item, "call_id")),

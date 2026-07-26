@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
-from llm_providers import MantleProvider, ProviderResponse
+from llm_providers import MantleProvider, ProviderRequestError, ProviderResponse
 
 SYSTEM_INSTRUCTION = (
     "You are a deterministic dispatch adapter. The planner has already selected "
@@ -41,6 +41,8 @@ def parse_arguments(raw: str) -> dict[str, Any]:
         raw,
         object_pairs_hook=_unique_object,
         parse_constant=_reject_constant,
+        parse_float=Decimal,
+        parse_int=Decimal,
     )
     if not isinstance(value, dict):
         raise ValueError("tool arguments must be a JSON object")
@@ -158,8 +160,12 @@ class GuidanceDecision:
     completion_tokens: int
     reasoning_tokens: int
     provider_response_id: str | None
+    response_content: str
+    response_reasoning: str
     request_retries: int
     conversation_reset: bool
+    fresh_request: bool
+    previous_response_id_sent: bool
     error: str | None = None
 
 
@@ -227,12 +233,13 @@ class GuidedMantleAdapter:
         started = time.monotonic()
         response: ProviderResponse | None = None
         error = None
+        provider = self._provider()
         try:
-            response = self._provider().complete(
+            response = provider.complete(
                 messages,
                 [guidance_tool(action_name, arguments)],
             )
-        except Exception as exc:
+        except ProviderRequestError as exc:
             error = f"{type(exc).__name__}: {exc}"
         elapsed_ms = round((time.monotonic() - started) * 1000, 3)
 
@@ -246,7 +253,11 @@ class GuidedMantleAdapter:
             matches, emitted_arguments = arguments_match(
                 arguments, call.function.arguments
             )
-            adherence = emitted_action == action_name and matches
+            adherence = (
+                emitted_action == action_name
+                and matches
+                and not (response.content or "").strip()
+            )
             if adherence:
                 status = "adherent"
         elif response is not None:
@@ -270,39 +281,40 @@ class GuidedMantleAdapter:
             provider_response_id=(
                 response.provider_response_id if response is not None else None
             ),
+            response_content=response.content if response is not None else "",
+            response_reasoning=response.reasoning if response is not None else "",
             request_retries=0,
             conversation_reset=(
                 response.conversation_reset if response is not None else False
             ),
+            fresh_request=True,
+            previous_response_id_sent=False,
             error=error,
         )
-        record = {
-            "event": "planner_guidance",
-            "step": step,
-            "agent_id": agent_id,
-            "tick_before_inference": tick_before,
-            **asdict(decision),
-        }
-        self._log.write(json.dumps(record, sort_keys=True) + "\n")
-        self._log.flush()
         return decision
 
-    def record_tick_after(
+    def record(
         self,
         *,
+        decision: GuidanceDecision,
         step: int,
+        agent_id: int,
         tick_after: int,
         tick_before: int,
     ) -> None:
         self._log.write(
             json.dumps(
                 {
-                    "event": "planner_guidance_tick_after",
+                    "event": "planner_guidance",
                     "step": step,
+                    "agent_id": agent_id,
+                    "tick_before_inference": tick_before,
                     "tick_after_inference": tick_after,
                     "ticks_consumed": max(0, tick_after - tick_before),
+                    **asdict(decision),
                 },
                 sort_keys=True,
+                default=str,
             )
             + "\n"
         )

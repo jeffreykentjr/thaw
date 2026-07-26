@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from llm_providers import MantleProvider, responses_tools
+from llm_providers import MantleProvider, ProviderRequestError, responses_tools
 
 
 CHAT_TOOL = {
@@ -38,6 +38,10 @@ class FakeClient:
                 return next(outer._responses)
 
         self.responses = Responses()
+        self.closed = False
+
+    def close(self):
+        self.closed = True
 
 
 def response(response_id, output, text=""):
@@ -95,6 +99,7 @@ class MantleProviderTest(unittest.TestCase):
         self.assertEqual(result1.usage.reasoning_tokens, 3)
         self.assertEqual(fake.calls[0]["instructions"], "system")
         self.assertFalse(fake.calls[0]["parallel_tool_calls"])
+        self.assertTrue(fake.closed)
 
         provider.record_tool_output("call-1", '{"ok":true}')
         messages.append({"role": "user", "content": "Continue."})
@@ -178,6 +183,26 @@ class MantleProviderTest(unittest.TestCase):
             [CHAT_TOOL],
         )
         self.assertEqual(fake.calls[0]["tool_choice"], "required")
+
+    def test_timeout_is_wrapped_as_provider_request_failure(self):
+        class TimeoutResponses:
+            def create(self, **_kwargs):
+                raise TimeoutError("slow")
+
+        client = SimpleNamespace(
+            responses=TimeoutResponses(),
+            close=lambda: None,
+        )
+        provider = MantleProvider(
+            model="model",
+            profile="unused",
+            client_factory=lambda: client,
+        )
+        with self.assertRaises(ProviderRequestError):
+            provider.complete(
+                [{"role": "user", "content": "call"}],
+                [CHAT_TOOL],
+            )
 
 
 if __name__ == "__main__":
