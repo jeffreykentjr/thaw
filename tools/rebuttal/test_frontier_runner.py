@@ -73,22 +73,22 @@ class FrontierRunnerTest(unittest.TestCase):
             "step": 0,
             "tick_before": 90,
             "tick_after": 100,
-            "action_name": "observe",
-            "action_valid": True,
-            "dispatched": True,
-            "action_result": "ok",
+            "action_name": "terminal_state",
+            "action_valid": False,
+            "dispatched": False,
+            "action_result": "terminal_loss",
             "terminal": True,
             "wall_clock_ms": 100.0,
             "reward": 0.0,
             "provider": spec["provider"],
-            "tool_args_json": '{"agent_id":0}',
-            "provider_response_id": "response-1",
-            "served_model": spec["api_model"],
-            "inference_wall_ms": 90.0,
-            "tokens_prompt": 10,
-            "tokens_completion": 5,
+            "tool_args_json": None,
+            "provider_response_id": None,
+            "served_model": None,
+            "inference_wall_ms": None,
+            "tokens_prompt": 0,
+            "tokens_completion": 0,
             "request_retries": 0,
-            "tool_metadata": {},
+            "tool_metadata": None,
         }
         row.update(overrides)
         return row
@@ -236,13 +236,41 @@ class FrontierRunnerTest(unittest.TestCase):
                 )
                 self.assertIsNotNone(error)
 
+    def test_trace_rejects_incomplete_dispatched_metadata(self):
+        _, paths = self.prepare_paths()
+        dispatched = self.trace_row(
+            step=0,
+            action_name="observe",
+            action_result="ok",
+            action_valid=True,
+            dispatched=True,
+            terminal=False,
+            tick_before=0,
+            tick_after=1,
+            tool_args_json='{"agent_id":0}',
+            provider_response_id="response-1",
+            served_model=self.spec["api_model"],
+            inference_wall_ms=50.0,
+            tokens_prompt=10,
+            tokens_completion=2,
+            tool_metadata={},
+        )
+        final = self.trace_row(step=1)
+        paths["trace"].write_text(
+            json.dumps(dispatched) + "\n" + json.dumps(final) + "\n"
+        )
+        error = runner.trace_validation_error(
+            paths["trace"], self.valid_result(steps=2), self.spec
+        )
+        self.assertIn("incomplete dispatched", error)
+
     def test_terminal_may_supersede_provider_failure_after_last_trace(self):
         _, paths = self.prepare_paths()
         paths["trace"].write_text(
             json.dumps(
                 self.trace_row(
                     action_name="terminal_state",
-                    action_result="terminal_state",
+                    action_result="terminal_loss",
                     dispatched=False,
                     terminal=True,
                     provider_response_id=None,
@@ -551,6 +579,15 @@ class FrontierRunnerTest(unittest.TestCase):
             mock.patch.object(
                 runner.subprocess, "Popen", return_value=FakeProcess()
             ),
+            mock.patch.object(
+                runner,
+                "child_process_identity",
+                return_value={
+                    "pid": 123,
+                    "pgid": 123,
+                    "proc_start_ticks": 1,
+                },
+            ),
             mock.patch.object(runner, "terminate_process_group"),
             mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
         ):
@@ -668,12 +705,22 @@ class FrontierRunnerTest(unittest.TestCase):
             cmd=["agent"],
             started_at="2026-07-26T00:00:00+00:00",
         )
-        finalized = runner.finalize_recovered_running(
-            condition_dir, [running]
-        )
+        running["child_process"] = {
+            "pid": 123,
+            "pgid": 123,
+            "proc_start_ticks": 1,
+        }
+        with mock.patch.object(
+            runner, "terminate_recovered_child", return_value=True
+        ) as terminate:
+            finalized = runner.finalize_recovered_running(
+                condition_dir, [running]
+            )
+        terminate.assert_called_once_with(running)
         self.assertEqual(
             finalized[0]["status"], "infrastructure_failure"
         )
+        self.assertTrue(finalized[0]["recovered_child_reaped"])
         journal = runner.attempt_record_path(
             condition_dir, self.spec, 0
         )

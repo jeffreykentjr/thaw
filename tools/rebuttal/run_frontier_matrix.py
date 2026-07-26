@@ -541,6 +541,13 @@ def trace_validation_error(
                         type(row["tool_args_json"]) is not str
                         or not row["tool_args_json"]
                         or not isinstance(row["tool_metadata"], dict)
+                        or not {
+                            "tick_before",
+                            "tick_after",
+                            "action_result",
+                            "action_type",
+                            "acting_agent_id",
+                        }.issubset(row["tool_metadata"])
                         or not row["provider_response_id"]
                         or row["inference_wall_ms"] is None
                     ):
@@ -555,6 +562,26 @@ def trace_validation_error(
                         return (
                             f"trace line {line_number} missing served model"
                         )
+                elif (
+                    row["inference_wall_ms"] is not None
+                    and row["action_result"]
+                    not in {
+                        "provider_failure",
+                        "infrastructure_error",
+                        "wall_budget_exhausted",
+                    }
+                    and (
+                        not row["provider_response_id"]
+                        or (
+                            spec["provider"] == "lm-studio"
+                            and row["served_model"] != spec["api_model"]
+                        )
+                    )
+                ):
+                    return (
+                        f"trace line {line_number} incomplete model-response "
+                        "metadata"
+                    )
                 rows.append(row)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         return f"malformed trace: {exc}"
@@ -580,6 +607,13 @@ def trace_validation_error(
             return (
                 "terminal trace tick differs from RESULT_JSON survival_ticks: "
                 f"{rows[-1]['tick_after']} != {result['survival_ticks']}"
+            )
+        if rows[-1]["action_result"] != (
+            f"terminal_{result['outcome']}"
+        ):
+            return (
+                "terminal final-state outcome mismatch: "
+                f"{rows[-1]['action_result']!r}"
             )
     elif terminal_indices:
         return (
@@ -748,6 +782,54 @@ def terminate_process_group(process: subprocess.Popen) -> None:
                     process.wait()
 
 
+def child_process_identity(process: subprocess.Popen) -> dict:
+    stat = Path(f"/proc/{process.pid}/stat").read_text().split()
+    return {
+        "pid": process.pid,
+        "pgid": os.getpgid(process.pid),
+        "proc_start_ticks": int(stat[21]),
+    }
+
+
+def terminate_recovered_child(record: dict) -> bool:
+    identity = record.get("child_process")
+    if not isinstance(identity, dict):
+        return False
+    pid = identity.get("pid")
+    pgid = identity.get("pgid")
+    start_ticks = identity.get("proc_start_ticks")
+    if not all(type(value) is int for value in (pid, pgid, start_ticks)):
+        raise RuntimeError("invalid recovered child identity")
+    stat_path = Path(f"/proc/{pid}/stat")
+    try:
+        stat = stat_path.read_text().split()
+        current_start = int(stat[21])
+        current_pgid = os.getpgid(pid)
+        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    if (
+        current_start != start_ticks
+        or current_pgid != pgid
+        or str(AGENT).encode() not in cmdline
+        or str(record["run_id"]).encode() not in cmdline
+    ):
+        raise RuntimeError("recovered child identity no longer matches")
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except ProcessLookupError:
+        return False
+    deadline = time.monotonic() + 10
+    while stat_path.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if stat_path.exists():
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    return True
+
+
 def finalize_stopped_attempt(
     *,
     process,
@@ -763,6 +845,7 @@ def finalize_stopped_attempt(
     prefix: str = "",
 ) -> dict:
     with deferred_termination_signals():
+        child_identity = child_process_identity(process)
         terminate_process_group(process)
         try:
             output, _ = process.communicate()
@@ -781,6 +864,7 @@ def finalize_stopped_attempt(
             timed_out=timed_out,
             interrupted_signal=interrupted_signal,
         )
+        record["child_process"] = child_identity
         return persist_attempt_record(condition_dir, spec, attempt, record)
 
 
@@ -865,6 +949,7 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
             ),
         )
     process = None
+    child_identity = None
     try:
         with deferred_termination_signals():
             process = subprocess.Popen(
@@ -875,6 +960,18 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
                 stderr=subprocess.STDOUT,
                 text=True,
                 start_new_session=True,
+            )
+            child_identity = child_process_identity(process)
+            running = started_attempt_record(
+                spec=spec,
+                attempt=attempt,
+                paths=paths,
+                cmd=cmd,
+                started_at=started_at,
+            )
+            running["child_process"] = child_identity
+            persist_attempt_record(
+                condition_dir, spec, attempt, running
             )
     except (KeyboardInterrupt, RunnerSignal) as exc:
         interrupted = (
@@ -896,6 +993,8 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
             prefix="runner interrupted during child startup\n",
         )
     except Exception as exc:
+        if process is not None:
+            terminate_process_group(process)
         record = build_attempt_record(
             condition_dir=condition_dir,
             spec=spec,
@@ -964,6 +1063,7 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
         timed_out=False,
         interrupted_signal=None,
     )
+    record["child_process"] = child_identity
     return persist_attempt_record(condition_dir, spec, attempt, record)
 
 
@@ -1088,6 +1188,7 @@ def finalize_recovered_running(
         if record.get("status") != "running":
             finalized.append(record)
             continue
+        child_reaped = terminate_recovered_child(record)
         repaired = {
             **record,
             "ended_at": utc_now(),
@@ -1098,6 +1199,7 @@ def finalize_recovered_running(
                 "runner terminated before attempt finalization"
             ),
             "status": "infrastructure_failure",
+            "recovered_child_reaped": child_reaped,
             "artifact_sha256": {
                 name: sha256_file(Path(path))
                 for name, path in (record.get("paths") or {}).items()
@@ -1401,12 +1503,13 @@ def _execute_condition_locked(args) -> int:
         records = finalize_recovered_running(condition_dir, records)
         with deferred_termination_signals():
             repair_path = summary_path.with_suffix(".repair.jsonl")
-            repair_path.write_text(
-                "".join(
+            with repair_path.open("w") as repair:
+                repair.write("".join(
                     json.dumps(row, sort_keys=True) + "\n"
                     for row in records
-                )
-            )
+                ))
+                repair.flush()
+                os.fsync(repair.fileno())
             repair_path.replace(summary_path)
         summary_records = list(records)
     validate_recovered_records(condition_dir, records, specs)
