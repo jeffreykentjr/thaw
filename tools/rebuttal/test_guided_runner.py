@@ -428,6 +428,24 @@ class GuidedRunnerTest(unittest.TestCase):
         self.assertEqual(result["interrupted_signal"], signal.SIGTERM)
         self.assertEqual(result["status"], "infrastructure_failure")
 
+    def test_repeated_signal_does_not_interrupt_cleanup(self):
+        previous = runner._FIRST_TERMINATION_SIGNAL
+        runner._FIRST_TERMINATION_SIGNAL = None
+        self.addCleanup(
+            setattr,
+            runner,
+            "_FIRST_TERMINATION_SIGNAL",
+            previous,
+        )
+        with self.assertRaises(runner.RunnerSignal):
+            runner._raise_runner_signal(signal.SIGTERM, None)
+        self.assertIsNone(
+            runner._raise_runner_signal(signal.SIGHUP, None)
+        )
+        self.assertEqual(
+            runner._FIRST_TERMINATION_SIGNAL, signal.SIGTERM
+        )
+
     def test_empty_result_json_is_infrastructure_not_controller_loss(self):
         phase_dir = self.out_dir / "pilot"
         for child in ("logs", "actions", "traces", "guidance"):

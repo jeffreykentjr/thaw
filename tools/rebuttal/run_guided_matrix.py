@@ -62,6 +62,7 @@ VALID_OUTCOMES = {
     "wall_budget_exhausted",
     "infrastructure_failure",
 }
+_FIRST_TERMINATION_SIGNAL: int | None = None
 
 
 class DuplicateResultKeyError(ValueError):
@@ -475,18 +476,59 @@ def require_resume_preflight(manifest: dict, phase_dir: Path) -> dict[str, str]:
 
 
 def terminate_process_group(process: subprocess.Popen) -> None:
-    if process.poll() is not None:
-        return
-    try:
-        os.killpg(process.pid, signal.SIGTERM)
-        process.wait(timeout=10)
-    except (ProcessLookupError, subprocess.TimeoutExpired):
+    with deferred_termination_signals():
         if process.poll() is None:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            process.wait()
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(timeout=10)
+            except (ProcessLookupError, subprocess.TimeoutExpired):
+                if process.poll() is None:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait()
+
+
+def finalize_stopped_attempt(
+    *,
+    process,
+    out_dir: Path,
+    spec,
+    attempt: int,
+    paths: dict[str, Path],
+    cmd: list[str],
+    started_at: str,
+    started: float,
+    timed_out: bool,
+    interrupted_signal: int | None,
+    prefix: str = "",
+) -> dict:
+    """Terminate, drain, and journal an attempt without signal interruption."""
+    with deferred_termination_signals():
+        terminate_process_group(process)
+        try:
+            output, _ = process.communicate()
+        except (AttributeError, ValueError):
+            output = ""
+        record = build_attempt_record(
+            out_dir=out_dir,
+            spec=spec,
+            attempt=attempt,
+            paths=paths,
+            cmd=cmd,
+            started_at=started_at,
+            started=started,
+            output=prefix + (output or ""),
+            returncode=(
+                process.returncode
+                if process.returncode is not None
+                else -1
+            ),
+            timed_out=timed_out,
+            interrupted_signal=interrupted_signal,
+        )
+        return persist_attempt_record(out_dir, spec, attempt, record)
 
 
 def build_attempt_record(
@@ -631,12 +673,13 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
                 start_new_session=True,
             )
     except (KeyboardInterrupt, RunnerSignal) as exc:
-        if process is not None:
-            terminate_process_group(process)
         interrupted_signal = (
             signal.SIGINT if isinstance(exc, KeyboardInterrupt) else exc.signum
         )
-        record = build_attempt_record(
+        if process is None:
+            raise
+        return finalize_stopped_attempt(
+            process=process,
             out_dir=out_dir,
             spec=spec,
             attempt=attempt,
@@ -644,16 +687,10 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
             cmd=cmd,
             started_at=started_at,
             started=started,
-            output="runner interrupted during child startup\n",
-            returncode=(
-                process.returncode
-                if process is not None and process.returncode is not None
-                else -1
-            ),
             timed_out=False,
             interrupted_signal=interrupted_signal,
+            prefix="runner interrupted during child startup\n",
         )
-        return persist_attempt_record(out_dir, spec, attempt, record)
     except Exception as exc:
         record = build_attempt_record(
             out_dir=out_dir,
@@ -677,16 +714,46 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
         output, _ = process.communicate(timeout=3700)
     except subprocess.TimeoutExpired:
         timed_out = True
-        terminate_process_group(process)
-        output, _ = process.communicate()
+        return finalize_stopped_attempt(
+            process=process,
+            out_dir=out_dir,
+            spec=spec,
+            attempt=attempt,
+            paths=paths,
+            cmd=cmd,
+            started_at=started_at,
+            started=started,
+            timed_out=True,
+            interrupted_signal=None,
+        )
     except KeyboardInterrupt:
         interrupted_signal = signal.SIGINT
-        terminate_process_group(process)
-        output, _ = process.communicate()
+        return finalize_stopped_attempt(
+            process=process,
+            out_dir=out_dir,
+            spec=spec,
+            attempt=attempt,
+            paths=paths,
+            cmd=cmd,
+            started_at=started_at,
+            started=started,
+            timed_out=False,
+            interrupted_signal=interrupted_signal,
+        )
     except RunnerSignal as exc:
         interrupted_signal = exc.signum
-        terminate_process_group(process)
-        output, _ = process.communicate()
+        return finalize_stopped_attempt(
+            process=process,
+            out_dir=out_dir,
+            spec=spec,
+            attempt=attempt,
+            paths=paths,
+            cmd=cmd,
+            started_at=started_at,
+            started=started,
+            timed_out=False,
+            interrupted_signal=interrupted_signal,
+        )
     record = build_attempt_record(
         out_dir=out_dir,
         spec=spec,
@@ -714,7 +781,10 @@ class RunnerSignal(BaseException):
 
 
 def _raise_runner_signal(signum, _frame) -> None:
-    raise RunnerSignal(signum)
+    global _FIRST_TERMINATION_SIGNAL
+    if _FIRST_TERMINATION_SIGNAL is None:
+        _FIRST_TERMINATION_SIGNAL = signum
+        raise RunnerSignal(signum)
 
 
 def make_manifest(git: dict, args, specs, records: list[dict]) -> dict:
@@ -891,6 +961,8 @@ def execute_phase(args) -> int:
 
 
 def main() -> int:
+    global _FIRST_TERMINATION_SIGNAL
+    _FIRST_TERMINATION_SIGNAL = None
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--phase",
@@ -908,7 +980,7 @@ def main() -> int:
     args = parser.parse_args()
 
     previous_handlers = {}
-    for signum in (signal.SIGTERM, signal.SIGHUP):
+    for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         previous_handlers[signum] = signal.signal(signum, _raise_runner_signal)
     try:
         return execute_phase(args)
