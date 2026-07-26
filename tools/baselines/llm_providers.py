@@ -164,6 +164,7 @@ class MantleProvider:
         max_output_tokens: int = 512,
         timeout_seconds: float = 180.0,
         reset_interval: int = 8,
+        tool_choice: str = "auto",
         client_factory: Callable[[], Any] | None = None,
     ):
         self.model = model
@@ -173,6 +174,7 @@ class MantleProvider:
         self.max_output_tokens = max_output_tokens
         self.timeout_seconds = timeout_seconds
         self.reset_interval = max(1, int(reset_interval))
+        self.tool_choice = tool_choice
         self._client_factory = client_factory
         self._previous_response_id: str | None = None
         self._pending_outputs: list[dict[str, str]] = []
@@ -277,7 +279,7 @@ class MantleProvider:
             "model": self.model,
             "input": input_items,
             "tools": responses_tools(tools),
-            "tool_choice": "auto",
+            "tool_choice": self.tool_choice,
             "parallel_tool_calls": False,
             "reasoning": {"effort": self.effort},
             "max_output_tokens": self.max_output_tokens,
