@@ -130,8 +130,16 @@ class GuidedRunnerTest(unittest.TestCase):
         self.assertEqual(
             runner.next_extension_specs(self.out_dir), [(48, 0, False)]
         )
+        self.assertEqual(
+            runner.phase_specs(self.args("extension"), self.out_dir),
+            [(48, 0, False), (60, 0, False)],
+        )
         self.write_phase("extension", [self.record(48, "loss")])
         self.assertEqual(runner.next_extension_specs(self.out_dir), [])
+        self.assertEqual(
+            runner.phase_specs(self.args("extension"), self.out_dir),
+            [(48, 0, False), (60, 0, False)],
+        )
         self.assertEqual(runner.confirmation_rates(self.out_dir), (40, 48))
 
     def test_low_extension_stops_after_first_boundary(self):
@@ -144,6 +152,12 @@ class GuidedRunnerTest(unittest.TestCase):
         )
         self.write_phase("extension", [self.record(12, "win")])
         self.assertEqual(runner.confirmation_rates(self.out_dir), (12, 16))
+
+    def test_phase_lock_rejects_concurrent_runner(self):
+        with runner.phase_execution_lock(self.out_dir, "smoke"):
+            with self.assertRaisesRegex(RuntimeError, "holds"):
+                with runner.phase_execution_lock(self.out_dir, "smoke"):
+                    self.fail("concurrent lock unexpectedly acquired")
 
     def test_nonmonotonic_pilot_has_no_confirmation_pair(self):
         outcomes = {16: "loss", 24: "loss", 32: "win", 40: "win"}
