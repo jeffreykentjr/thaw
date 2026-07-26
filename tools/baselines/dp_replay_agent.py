@@ -1489,13 +1489,21 @@ def run(
                         step=step + 1,
                         agent_id=next_aid,
                     )
-                    refreshed = env.bridge.get_all_latest()
                     try:
-                        validate_observation_snapshot(
-                            refreshed,
-                            agent_count,
-                            min_tick=tick_before_inference,
-                        )
+                        if synchronous:
+                            refreshed = env.bridge.get_all_latest()
+                            validate_observation_snapshot(
+                                refreshed,
+                                agent_count,
+                                min_tick=tick_before_inference,
+                            )
+                        else:
+                            refreshed = wait_for_observation_tick(
+                                env,
+                                agent_count=agent_count,
+                                min_tick=tick_before_inference + 1,
+                                timeout_s=max(2.0, tick_period * 30),
+                            )
                     except ObservationRefreshError as exc:
                         forced_outcome = "infrastructure_failure"
                         forced_error = (

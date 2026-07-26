@@ -126,24 +126,31 @@ def result_validation_error(result: object, spec) -> str | None:
     del rate
     if not isinstance(result, dict):
         return "RESULT_JSON is not an object"
-    required = {
-        "agent": "dp_replay",
-        "config": EPISODE,
-        "seed": seed,
-        "synchronous": synchronous,
-        "guided_mantle": True,
-    }
-    for field, expected in required.items():
-        if result.get(field) != expected:
-            return (
-                f"RESULT_JSON field {field!r} is {result.get(field)!r}; "
-                f"expected {expected!r}"
-            )
+    if type(result.get("agent")) is not str or result["agent"] != "dp_replay":
+        return f"invalid RESULT_JSON agent: {result.get('agent')!r}"
+    if type(result.get("config")) is not str or result["config"] != EPISODE:
+        return f"invalid RESULT_JSON config: {result.get('config')!r}"
+    if type(result.get("seed")) is not int or result["seed"] != seed:
+        return f"invalid RESULT_JSON seed: {result.get('seed')!r}"
+    if (
+        type(result.get("synchronous")) is not bool
+        or result["synchronous"] is not synchronous
+    ):
+        return (
+            "invalid RESULT_JSON synchronous flag: "
+            f"{result.get('synchronous')!r}"
+        )
+    if (
+        type(result.get("guided_mantle")) is not bool
+        or result["guided_mantle"] is not True
+    ):
+        return (
+            "invalid RESULT_JSON guided_mantle flag: "
+            f"{result.get('guided_mantle')!r}"
+        )
     if result.get("outcome") not in VALID_OUTCOMES:
         return f"invalid guided outcome: {result.get('outcome')!r}"
-    if isinstance(result.get("steps"), bool) or not isinstance(
-        result.get("steps"), int
-    ):
+    if type(result.get("steps")) is not int or result["steps"] < 0:
         return f"invalid guided steps: {result.get('steps')!r}"
     return None
 
@@ -384,6 +391,18 @@ def require_resume_preflight(manifest: dict, phase_dir: Path) -> dict[str, str]:
             "resume must use the original experiment commit: "
             f"{head} != {manifest.get('commit')}"
         )
+    current_runtime = runtime_provenance(SIMULATOR)
+    for field in (
+        "python",
+        "platform",
+        "packages",
+        "simulator_path",
+        "simulator_sha256",
+    ):
+        if current_runtime[field] != manifest.get(field):
+            raise RuntimeError(
+                f"resume runtime provenance changed for {field}"
+            )
     changed = set()
     for command in (
         ["git", "diff", "--name-only", "HEAD"],
@@ -442,7 +461,9 @@ def build_attempt_record(
     matches = RESULT_RE.findall(output)
     result = None
     parse_error = None
-    if matches:
+    if len(matches) > 1:
+        parse_error = f"expected exactly one RESULT_JSON, found {len(matches)}"
+    elif matches:
         try:
             result = json.loads(matches[-1])
         except json.JSONDecodeError as exc:
@@ -486,6 +507,45 @@ def build_attempt_record(
     }
 
 
+def started_attempt_record(
+    *,
+    out_dir: Path,
+    spec,
+    attempt: int,
+    paths: dict[str, Path],
+    cmd: list[str],
+    started_at: str,
+) -> dict:
+    rate, seed, synchronous = spec
+    return {
+        "batch_id": BATCH_ID,
+        "run_id": (
+            f"{BATCH_ID}/{condition_id(rate, synchronous)}/seed-{seed}"
+        ),
+        "phase": out_dir.name,
+        "condition_id": condition_id(rate, synchronous),
+        "episode": EPISODE,
+        "provider": PROVIDER,
+        "model": MODEL,
+        "tick_rate": rate,
+        "seed": seed,
+        "synchronous": synchronous,
+        "attempt": attempt,
+        "started_at": started_at,
+        "ended_at": None,
+        "elapsed_seconds": None,
+        "command": cmd,
+        "environment": {"THAW_SIM_BINARY": str(SIMULATOR)},
+        "paths": {key: str(value.resolve()) for key, value in paths.items()},
+        "returncode": None,
+        "timed_out": False,
+        "interrupted_signal": None,
+        "result": None,
+        "result_validation_error": None,
+        "status": "running",
+    }
+
+
 def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
     paths = output_paths(out_dir, spec, attempt)
     cmd = command(spec, paths)
@@ -495,6 +555,19 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
     interrupted_signal = None
     env = os.environ.copy()
     env["THAW_SIM_BINARY"] = str(SIMULATOR)
+    persist_attempt_record(
+        out_dir,
+        spec,
+        attempt,
+        started_attempt_record(
+            out_dir=out_dir,
+            spec=spec,
+            attempt=attempt,
+            paths=paths,
+            cmd=cmd,
+            started_at=started_at,
+        ),
+    )
     try:
         process = subprocess.Popen(
             cmd,
@@ -643,11 +716,16 @@ def execute_phase(args) -> int:
         for spec in specs
         if (condition_id(spec[0], spec[2]), spec[1]) not in completed_keys
     ]
-    manifest = make_manifest(git, args, specs, records)
     if existing_manifest is not None:
-        manifest["started_at"] = existing_manifest.get(
-            "started_at", manifest["started_at"]
-        )
+        expected_specs = make_manifest(git, args, specs, records)["specs"]
+        if existing_manifest.get("specs") != expected_specs:
+            raise RuntimeError("resume phase specification changed")
+        manifest = dict(existing_manifest)
+        manifest["attempt_history"] = records
+        manifest.setdefault("resume_commands", []).append(list(sys.argv))
+        manifest["updated_at"] = utc_now()
+    else:
+        manifest = make_manifest(git, args, specs, records)
     manifest_path = phase_dir / "manifest.json"
     write_json(manifest_path, manifest)
 
