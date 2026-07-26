@@ -30,6 +30,7 @@ from dp_replay_agent import (
     combo_trip_actions,
     build_agent_round_trips,
     load_schedule_from_json,
+    validate_guided_settings,
     ActionSpec,
 )
 
@@ -503,6 +504,60 @@ class LoadScheduleFromJsonTest(unittest.TestCase):
             self.assertEqual(loaded_dispatches[0], dispatch_entry)
         finally:
             tmp_path.unlink()
+
+
+class GuidedSettingsTest(unittest.TestCase):
+    def setUp(self):
+        self.schedule = (
+            Path(__file__).parent.parent
+            / "rebuttal/runs/scripted_30seed/"
+            "schedule_route_phased_exhaustive.json"
+        )
+
+    def valid(self, **overrides):
+        values = {
+            "config": "route_phased",
+            "tick_rate": 60,
+            "max_steps": 40000,
+            "synchronous": True,
+            "schedule_path": self.schedule,
+            "action_interval_ticks": None,
+            "action_interval_jitter_cv": 0.0,
+            "wall_timeout_seconds": 3600.0,
+        }
+        values.update(overrides)
+        return validate_guided_settings(**values)
+
+    def test_frozen_guided_settings_pass(self):
+        self.assertIsNone(self.valid())
+
+    def test_wrong_config_fails(self):
+        with self.assertRaisesRegex(ValueError, "route_phased"):
+            self.valid(config="route_interconnected")
+
+    def test_missing_schedule_fails(self):
+        with self.assertRaisesRegex(ValueError, "frozen exhaustive"):
+            self.valid(schedule_path=None)
+
+    def test_modified_schedule_fails_hash(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as handle:
+            handle.write("{}")
+            path = Path(handle.name)
+        try:
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                self.valid(schedule_path=path)
+        finally:
+            path.unlink()
+
+    def test_wrong_budgets_fail(self):
+        with self.assertRaisesRegex(ValueError, "max_steps"):
+            self.valid(max_steps=39999)
+        with self.assertRaisesRegex(ValueError, "wall_timeout"):
+            self.valid(wall_timeout_seconds=3599)
+
+    def test_synthetic_interval_fails(self):
+        with self.assertRaisesRegex(ValueError, "synthetic"):
+            self.valid(action_interval_ticks=10)
 
 
 if __name__ == "__main__":

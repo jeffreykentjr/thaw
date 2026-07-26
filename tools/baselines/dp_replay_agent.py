@@ -19,10 +19,12 @@ before the DP's planned round_duration has elapsed.
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import sys
+import time as _time
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +60,10 @@ NOOP_SKIP_TICKS = 12
 OBS_SNAPSHOT_TICK_BUCKET = 500
 DEFAULT_ACTION_DURATION_TICKS = 2000
 DRIFT_THRESHOLD_TICKS = 5
+GUIDED_SCHEDULE_SHA256 = (
+    "31087804ef10f67782c75ada7b1a4701578baa714b583176cdb9ba972423a2d9"
+)
+GUIDANCE_REQUEST_TIMEOUT_SECONDS = 180.0
 
 _FALLBACK_ACTION_DURATIONS = {
     "gather": 5,
@@ -644,6 +650,104 @@ def load_schedule_from_json(
     return dp_min, schedule, trip_dispatches_per_round
 
 
+def validate_guided_settings(
+    *,
+    config: str,
+    tick_rate: int,
+    max_steps: int,
+    synchronous: bool,
+    schedule_path: Path | None,
+    action_interval_ticks: int | None,
+    action_interval_jitter_cv: float,
+    wall_timeout_seconds: float,
+) -> None:
+    if config != "route_phased":
+        raise ValueError("guided runs require config=route_phased")
+    if schedule_path is None:
+        raise ValueError("guided runs require the frozen exhaustive schedule")
+    digest = hashlib.sha256(schedule_path.read_bytes()).hexdigest()
+    if digest != GUIDED_SCHEDULE_SHA256:
+        raise ValueError(
+            f"guided schedule SHA-256 mismatch: {digest} "
+            f"!= {GUIDED_SCHEDULE_SHA256}"
+        )
+    if max_steps != 40000:
+        raise ValueError("guided runs require max_steps=40000")
+    if wall_timeout_seconds != 3600.0:
+        raise ValueError("guided runs require wall_timeout_seconds=3600")
+    if action_interval_ticks is not None or action_interval_jitter_cv != 0.0:
+        raise ValueError("guided runs prohibit synthetic dispatch intervals")
+    allowed_rates = {8, 12, 16, 24, 32, 40, 48, 60}
+    if tick_rate not in allowed_rates:
+        raise ValueError(f"unsupported guided tick rate: {tick_rate}")
+    if synchronous and tick_rate != 60:
+        raise ValueError("paused guided controls require 60 Hz")
+
+
+def _prepare_replay_runtime(
+    env,
+    schedule,
+    dp_nodes,
+    trip_dispatches_per_round,
+) -> dict[str, Any]:
+    prompt = env.get_prompt()
+    print(prompt[0].text[:200] + "...\n")
+    info = env.episode_info
+    outpost = info.get("outpost", {}).get("position", {"x": 0, "y": 0})
+    outpost_pos = (outpost["x"], outpost["y"])
+    zone_positions = {
+        int(z["zone_id"]): (z["position"]["x"], z["position"]["y"])
+        for z in info.get("zones", [])
+    }
+    _zone_pos_for_node._zone_positions = zone_positions
+    agent_count = env._agent_count
+    per_round_trips = build_agent_round_trips(
+        schedule,
+        agent_count,
+        zone_positions,
+        outpost_pos,
+        dp_nodes,
+        trip_dispatches_per_round=trip_dispatches_per_round,
+    )
+    agent_queues = [
+        [action for round_trips in per_round_trips[aid] for action in round_trips]
+        for aid in range(agent_count)
+    ]
+    round_end_ticks = [rd.end_tick for rd, _ in schedule]
+    print(
+        f"Schedule has {len(schedule)} rounds; horizon = "
+        f"{round_end_ticks[-1] if schedule else 0} ticks\n"
+    )
+    print(
+        f"Built per-agent action queues: "
+        f"{[len(q) for q in agent_queues]} total actions\n"
+    )
+    ep_params = info.get("params", {})
+
+    def duration(ep_key: str, fallback_key: str) -> int:
+        if ep_key in ep_params:
+            return int(ep_params[ep_key])
+        return int(_FALLBACK_ACTION_DURATIONS[fallback_key])
+
+    action_durations = {
+        "gather": duration("gather_duration", "gather"),
+        "process": duration("process_duration", "process"),
+        "repel": duration("repel_duration", "repel"),
+        "build": max(
+            duration("build_duration_field_station", "build_field_station"),
+            duration("build_duration_comm_relay", "build_comm_relay"),
+        ),
+        "repair": duration("repair_duration", "repair"),
+    }
+    return {
+        "info": info,
+        "outpost_pos": outpost_pos,
+        "agent_count": agent_count,
+        "agent_queues": agent_queues,
+        "action_durations": action_durations,
+    }
+
+
 def run(
     config: str,
     tick_rate: int,
@@ -664,6 +768,18 @@ def run(
     aws_region: str = "us-east-2",
     wall_timeout_seconds: float = 3600.0,
 ) -> None:
+    run_wall_start = _time.monotonic()
+    if guided_mantle:
+        validate_guided_settings(
+            config=config,
+            tick_rate=tick_rate,
+            max_steps=max_steps,
+            synchronous=synchronous,
+            schedule_path=schedule_path,
+            action_interval_ticks=action_interval_ticks,
+            action_interval_jitter_cv=action_interval_jitter_cv,
+            wall_timeout_seconds=wall_timeout_seconds,
+        )
     # --- Phase 1: load episode and obtain schedule ---
     episode_path = None
     for candidate in [
@@ -722,13 +838,17 @@ def run(
         },
     )
 
-    import time as _time
     tick_period = 1.0 / max(tick_rate, 1)
     exact_tick_timeout = max(0.05, min(0.25, tick_period * 5))
 
-    env.setup()
-    prompt = env.get_prompt()
-    print(prompt[0].text[:200] + "...\n")
+    try:
+        env.setup()
+        runtime = _prepare_replay_runtime(
+            env, schedule, dp_nodes, trip_dispatches_per_round
+        )
+    except BaseException:
+        env.teardown()
+        raise
 
     # TODO(openreward-public-api): the rest of this function reaches into
     # ThawEnvironment internals -- env._agent_count, env._check_finished(),
@@ -739,75 +859,39 @@ def run(
     # Migrate to a stable public ThawEnvironment API once one exists; until
     # then, any refactor of openreward's internals needs to update both
     # baselines in lockstep.
-    info = env.episode_info
-    outpost = info.get("outpost", {}).get("position", {"x": 0, "y": 0})
-    outpost_pos = (outpost["x"], outpost["y"])
-    zone_positions: dict[int, tuple[float, float]] = {
-        int(z["zone_id"]): (z["position"]["x"], z["position"]["y"])
-        for z in info.get("zones", [])
-    }
-    # Stash zone map on helper for _zone_pos_for_node (avoids passing through every call).
-    _zone_pos_for_node._zone_positions = zone_positions
-
-    agent_count = env._agent_count
-    per_round_trips = build_agent_round_trips(
-        schedule, agent_count, zone_positions, outpost_pos, dp_nodes,
-        trip_dispatches_per_round=trip_dispatches_per_round,
-    )
-    # Flatten per-round trips into one queue per agent. This lets the replay
-    # execute ALL scheduled actions in order, letting a slow agent finish
-    # their round-N trip even after real-sim time has crossed round-N+1's
-    # boundary. Previously we cleared the queue at round boundaries, which
-    # orphaned in-flight trips (agent holding inventory mid-trip lost the
-    # rest of their process/deposit actions). Agent "drift" vs the plan is
-    # now a diagnostic output, not a source of dropped work.
-    agent_queues: list[list[ActionSpec]] = [
-        [action for round_trips in per_round_trips[aid] for action in round_trips]
-        for aid in range(agent_count)
-    ]
-    round_end_ticks = [rd.end_tick for rd, _ in schedule]
-    num_rounds = len(schedule)
-    print(
-        f"Schedule has {num_rounds} rounds; horizon = "
-        f"{round_end_ticks[-1] if num_rounds else 0} ticks\n"
-    )
-    print(
-        f"Built per-agent action queues: "
-        f"{[len(q) for q in agent_queues]} total actions\n"
-    )
-
-    ep_params = info.get("params", {})
-
-    def _duration(ep_key: str, fallback_key: str) -> int:
-        if ep_key in ep_params:
-            return int(ep_params[ep_key])
-        return int(_FALLBACK_ACTION_DURATIONS[fallback_key])
-
-    ACTION_DURATIONS = {
-        "gather": _duration("gather_duration", "gather"),
-        "process": _duration("process_duration", "process"),
-        "repel": _duration("repel_duration", "repel"),
-        "build": max(
-            _duration("build_duration_field_station", "build_field_station"),
-            _duration("build_duration_comm_relay", "build_comm_relay"),
-        ),
-        "repair": _duration("repair_duration", "repair"),
-    }
+    info = runtime["info"]
+    outpost_pos = runtime["outpost_pos"]
+    agent_count = runtime["agent_count"]
+    agent_queues = runtime["agent_queues"]
+    ACTION_DURATIONS = runtime["action_durations"]
 
     step = 0
     total_reward = 0.0
-    action_fh = open(action_log, "w") if action_log else None
-    jsonl_fh = open(jsonl_log, "w") if jsonl_log else None
+    action_fh = None
+    jsonl_fh = None
     guidance_adapter = None
-    if guided_mantle:
-        if not guidance_log:
-            raise ValueError("--guidance-log is required with --guided-mantle")
-        guidance_adapter = GuidedMantleAdapter(
-            Path(guidance_log),
-            profile=aws_profile,
-            region=aws_region,
-        )
-    run_wall_start = _time.monotonic()
+    try:
+        action_fh = open(action_log, "w") if action_log else None
+        jsonl_fh = open(jsonl_log, "w") if jsonl_log else None
+        if guided_mantle:
+            if not guidance_log:
+                raise ValueError(
+                    "--guidance-log is required with --guided-mantle"
+                )
+            guidance_adapter = GuidedMantleAdapter(
+                Path(guidance_log),
+                profile=aws_profile,
+                region=aws_region,
+            )
+    except BaseException:
+        if action_fh is not None:
+            action_fh.close()
+        if jsonl_fh is not None:
+            jsonl_fh.close()
+        if guidance_adapter is not None:
+            guidance_adapter.close()
+        env.teardown()
+        raise
     forced_outcome: str | None = None
     forced_error: str | None = None
     dp_to_sim_node: dict[str, int] = {}
@@ -1263,6 +1347,14 @@ def run(
                 # Real action: send it.
                 payload = build_action_payload(next_aid, action_name, params)
                 if guidance_adapter is not None:
+                    elapsed = _time.monotonic() - run_wall_start
+                    if (
+                        elapsed + GUIDANCE_REQUEST_TIMEOUT_SECONDS
+                        > wall_timeout_seconds
+                    ):
+                        forced_outcome = "wall_budget_exhausted"
+                        idle_agents.appendleft(next_aid)
+                        break
                     guidance_args = expected_action_arguments(
                         next_aid, action_name, params
                     )
@@ -1282,8 +1374,10 @@ def run(
                         ),
                         default=tick_before_inference,
                     )
-                    guidance_adapter.record_tick_after(
+                    guidance_adapter.record(
+                        decision=decision,
                         step=step + 1,
+                        agent_id=next_aid,
                         tick_after=tick_after_inference,
                         tick_before=tick_before_inference,
                     )
@@ -1396,14 +1490,24 @@ def run(
                 try:
                     resp = env.bridge.request_advance_ticks(advance_n)
                 except Exception as e:
-                    # Sim likely reached horizon and stopped replying; bail
-                    # out cleanly so the summary still prints.
                     print(f"advance_ticks error: {e}; ending replay")
-                    final_result_obj = final_result_obj or env._make_terminal_output()
+                    if env._check_finished() and env.bridge.terminal_data:
+                        final_result_obj = (
+                            final_result_obj or env._make_terminal_output()
+                        )
+                    else:
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = f"advance_ticks exception: {type(e).__name__}: {e}"
                     break
                 if resp.get("status") != "ok":
                     print(f"advance_ticks failed: {resp}; ending replay")
-                    final_result_obj = final_result_obj or env._make_terminal_output()
+                    if env._check_finished() and env.bridge.terminal_data:
+                        final_result_obj = (
+                            final_result_obj or env._make_terminal_output()
+                        )
+                    else:
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = f"advance_ticks response: {resp}"
                     break
 
             target_tick = cur_tick + advance_n
@@ -1649,6 +1753,7 @@ def run(
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
+        raise
     finally:
         if action_fh is not None:
             action_fh.close()
@@ -1679,6 +1784,9 @@ def _print_summary(
     terminal_data = None
     if final_result and final_result.metadata:
         terminal_data = final_result.metadata
+        if terminal_data.get("outcome") == "died_unexpectedly":
+            outcome_override = "infrastructure_failure"
+            outcome_error = "simulator exited without terminal data"
         td = terminal_data
         print(f"Outcome: {td.get('outcome', 'unknown')}")
         print(f"Survival ticks: {td.get('survival_ticks', '?')}")
