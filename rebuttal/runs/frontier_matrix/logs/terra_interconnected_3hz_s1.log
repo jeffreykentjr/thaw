@@ -1,0 +1,113 @@
+Starting environment: config=route_interconnected tick_rate=3.0
+Step log: rebuttal/runs/frontier_matrix/traces/terra_interconnected_3hz_s1.jsonl
+  [0] observe(agent=0) -> == Tick 5 | Sim Time 1.7s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 9 | Sim Time 3.0s == | reward=0.000
+  [2] observe(agent=2) -> == Tick 13 | Sim Time 4.3s == | reward=0.000
+  [3] observe(agent=3) -> == Tick 16 | Sim Time 5.3s == | reward=0.000
+  [4] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [5] move_to(agent=1) -> Move dispatched: agent 1 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [6] move_to(agent=2) -> Move dispatched: agent 2 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [7] move_to(agent=3) -> Move dispatched: agent 3 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+  [8] observe(agent=0) -> == Tick 37 | Sim Time 12.3s | 4 ticks elapsed since your last command == | reward=0.000
+  [9] observe(agent=1) -> == Tick 42 | Sim Time 14.0s | 9 ticks elapsed since your last command == | reward=0.000
+  [10] observe(agent=0) -> == Tick 47 | Sim Time 15.7s | 14 ticks elapsed since your last command == | reward=0.000
+  [11] observe(agent=0) -> == Tick 50 | Sim Time 16.7s | 17 ticks elapsed since your last command == | reward=0.000
+  [12] observe(agent=0) -> == Tick 54 | Sim Time 18.0s | 21 ticks elapsed since your last command == | reward=0.000
+  [13] observe(agent=0) -> == Tick 58 | Sim Time 19.3s | 25 ticks elapsed since your last command == | reward=0.000
+  [14] observe(agent=0) -> == Tick 63 | Sim Time 21.0s | 30 ticks elapsed since your last command == | reward=0.000
+  [15] observe(agent=0) -> == Tick 67 | Sim Time 22.3s | 34 ticks elapsed since your last command == | reward=0.000
+  [16] observe(agent=0) -> == Tick 74 | Sim Time 24.7s | 41 ticks elapsed since your last command == | reward=0.000
+  [17] observe(agent=1) -> == Tick 80 | Sim Time 26.7s | 47 ticks elapsed since your last command == | reward=0.000
+  [18] observe(agent=0) -> == Tick 84 | Sim Time 28.0s | 51 ticks elapsed since your last command == | reward=0.000
+  [19] observe(agent=3) -> == Tick 89 | Sim Time 29.7s | 56 ticks elapsed since your last command == | reward=0.000
+  [20] observe(agent=0) -> == Tick 93 | Sim Time 31.0s | 60 ticks elapsed since your last command == | reward=0.000
+  [21] observe(agent=0) -> == Tick 97 | Sim Time 32.3s | 64 ticks elapsed since your last command == | reward=0.000
+  [22] observe(agent=0) -> == Tick 102 | Sim Time 34.0s | 69 ticks elapsed since your last command == | reward=0.000
+  [23] observe(agent=0) -> == Tick 106 | Sim Time 35.3s | 73 ticks elapsed since your last command == | reward=0.000
+  [24] observe(agent=0) -> == Tick 111 | Sim Time 37.0s | 78 ticks elapsed since your last command == | reward=0.000
+  [25] observe(agent=1) -> == Tick 115 | Sim Time 38.3s | 82 ticks elapsed since your last command == | reward=0.000
+  [26] observe(agent=2) -> == Tick 120 | Sim Time 40.0s | 87 ticks elapsed since your last command == | reward=0.000
+  [27] observe(agent=3) -> == Tick 126 | Sim Time 42.0s | 93 ticks elapsed since your last command == | reward=0.000
+  [28] observe(agent=0) -> == Tick 130 | Sim Time 43.3s | 97 ticks elapsed since your last command == | reward=0.000
+  [29] observe(agent=0) -> == Tick 134 | Sim Time 44.7s | 101 ticks elapsed since your last command == | reward=0.000
+  [30] observe(agent=0) -> == Tick 138 | Sim Time 46.0s | 105 ticks elapsed since your last command == | reward=0.000
+  [31] LLM thinking: Agents are still traveling to their assigned resource zones; continue their active movement commands.
+  [32] observe(agent=0) -> == Tick 145 | Sim Time 48.3s | 112 ticks elapsed since your last command == | reward=0.000
+  [33] observe(agent=1) -> == Tick 150 | Sim Time 50.0s | 117 ticks elapsed since your last command == | reward=0.000
+  [34] observe(agent=3) -> == Tick 154 | Sim Time 51.3s | 121 ticks elapsed since your last command == | reward=0.000
+  [35] observe(agent=0) -> == Tick 159 | Sim Time 53.0s | 126 ticks elapsed since your last command == | reward=0.000
+  [36] observe(agent=0) -> == Tick 163 | Sim Time 54.3s | 130 ticks elapsed since your last command == | reward=0.000
+  [37] observe(agent=1) -> == Tick 167 | Sim Time 55.7s | 134 ticks elapsed since your last command == | reward=0.000
+  [38] observe(agent=2) -> == Tick 172 | Sim Time 57.3s | 139 ticks elapsed since your last command == | reward=0.000
+  [39] observe(agent=0) -> == Tick 177 | Sim Time 59.0s | 144 ticks elapsed since your last command == | reward=0.000
+  [40] observe(agent=1) -> == Tick 180 | Sim Time 60.0s | 147 ticks elapsed since your last command == | reward=0.000
+  [41] observe(agent=2) -> == Tick 184 | Sim Time 61.3s | 151 ticks elapsed since your last command == | reward=0.000
+  [42] observe(agent=3) -> == Tick 189 | Sim Time 63.0s | 156 ticks elapsed since your last command == | reward=0.000
+  [43] gather(agent=0) -> == Tick 196 | Sim Time 65.3s | 163 ticks elapsed since your last command == | reward=0.050
+  [44] gather(agent=1) -> == Tick 200 | Sim Time 66.7s | 4 ticks elapsed since your last command == | reward=0.050
+  [45] gather(agent=2) -> == Tick 205 | Sim Time 68.3s | 5 ticks elapsed since your last command == | reward=0.050
+  [46] gather(agent=3) -> == Tick 210 | Sim Time 70.0s | 5 ticks elapsed since your last command == | reward=0.050
+  [47] observe(agent=0) -> == Tick 217 | Sim Time 72.3s | 7 ticks elapsed since your last command == | reward=0.000
+  [48] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [49] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [50] move_to(agent=2) -> Move dispatched: agent 2 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [51] move_to(agent=3) -> Move dispatched: agent 3 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [52] observe(agent=0) -> == Tick 237 | Sim Time 79.0s | 3 ticks elapsed since your last command == | reward=0.000
+  [53] observe(agent=1) -> == Tick 242 | Sim Time 80.7s | 8 ticks elapsed since your last command == | reward=0.000
+  [54] observe(agent=0) -> == Tick 246 | Sim Time 82.0s | 12 ticks elapsed since your last command == | reward=0.000
+  [55] LLM thinking: Agents are returning to the outpost with one load each: geothermal ore, cryocrystal, xenoflora, and additional geotherma
+  [56] observe(agent=0) -> == Tick 254 | Sim Time 84.7s | 20 ticks elapsed since your last command == | reward=0.000
+  [57] observe(agent=1) -> == Tick 258 | Sim Time 86.0s | 24 ticks elapsed since your last command == | reward=0.000
+  [58] observe(agent=3) -> == Tick 263 | Sim Time 87.7s | 29 ticks elapsed since your last command == | reward=0.000
+  [59] observe(agent=2) -> == Tick 269 | Sim Time 89.7s | 35 ticks elapsed since your last command == | reward=0.000
+  [60] observe(agent=0) -> == Tick 273 | Sim Time 91.0s | 39 ticks elapsed since your last command == | reward=0.000
+  [61] observe(agent=1) -> == Tick 277 | Sim Time 92.3s | 43 ticks elapsed since your last command == | reward=0.000
+  [62] observe(agent=0) -> == Tick 282 | Sim Time 94.0s | 48 ticks elapsed since your last command == | reward=0.000
+  [63] observe(agent=0) -> == Tick 286 | Sim Time 95.3s | 52 ticks elapsed since your last command == | reward=0.000
+  [64] observe(agent=1) -> == Tick 290 | Sim Time 96.7s | 56 ticks elapsed since your last command == | reward=0.000
+  [65] observe(agent=2) -> == Tick 294 | Sim Time 98.0s | 60 ticks elapsed since your last command == | reward=0.000
+  [66] observe(agent=3) -> == Tick 298 | Sim Time 99.3s | 64 ticks elapsed since your last command == | reward=0.000
+  [67] observe(agent=0) -> == Tick 306 | Sim Time 102.0s | 72 ticks elapsed since your last command == | reward=0.000
+  [68] observe(agent=0) -> == Tick 310 | Sim Time 103.3s | 76 ticks elapsed since your last command == | reward=0.000
+  [69] observe(agent=1) -> == Tick 315 | Sim Time 105.0s | 81 ticks elapsed since your last command == | reward=0.000
+  [70] observe(agent=0) -> == Tick 320 | Sim Time 106.7s | 86 ticks elapsed since your last command == | reward=0.000
+  [71] observe(agent=0) -> == Tick 324 | Sim Time 108.0s | 90 ticks elapsed since your last command == | reward=0.000
+  [72] observe(agent=1) -> == Tick 328 | Sim Time 109.3s | 94 ticks elapsed since your last command == | reward=0.000
+  [73] observe(agent=2) -> == Tick 331 | Sim Time 110.3s | 97 ticks elapsed since your last command == | reward=0.000
+  [74] observe(agent=3) -> == Tick 335 | Sim Time 111.7s | 101 ticks elapsed since your last command == | reward=0.000
+  [75] observe(agent=0) -> == Tick 338 | Sim Time 112.7s | 104 ticks elapsed since your last command == | reward=0.000
+  [76] observe(agent=0) -> == Tick 343 | Sim Time 114.3s | 109 ticks elapsed since your last command == | reward=0.000
+  [77] observe(agent=1) -> == Tick 350 | Sim Time 116.7s | 116 ticks elapsed since your last command == | reward=0.000
+  [78] observe(agent=0) -> == Tick 354 | Sim Time 118.0s | 120 ticks elapsed since your last command == | reward=0.000
+  [79] observe(agent=2) -> == Tick 362 | Sim Time 120.7s | 128 ticks elapsed since your last command == | reward=0.000
+  [80] observe(agent=0) -> == Tick 367 | Sim Time 122.3s | 133 ticks elapsed since your last command == | reward=0.000
+  [81] observe(agent=3) -> == Tick 372 | Sim Time 124.0s | 138 ticks elapsed since your last command == | reward=0.000
+  [82] observe(agent=1) -> == Tick 377 | Sim Time 125.7s | 143 ticks elapsed since your last command == | reward=0.000
+  [83] observe(agent=2) -> == Tick 382 | Sim Time 127.3s | 148 ticks elapsed since your last command == | reward=0.000
+  [84] observe(agent=0) -> == Tick 390 | Sim Time 130.0s | 156 ticks elapsed since your last command == | reward=0.000
+  [85] observe(agent=0) -> == Tick 396 | Sim Time 132.0s | 162 ticks elapsed since your last command == | reward=0.000
+  [86] process(agent=0) -> == Tick 402 | Sim Time 134.0s | 168 ticks elapsed since your last command == | reward=0.100
+  [87] process(agent=1) -> == Tick 407 | Sim Time 135.7s | 5 ticks elapsed since your last command == | reward=0.100
+  [88] observe(agent=0) -> == Tick 410 | Sim Time 136.7s | 3 ticks elapsed since your last command == | reward=0.000
+  [89] observe(agent=2) -> == Tick 413 | Sim Time 137.7s | 6 ticks elapsed since your last command == | reward=0.000
+  [90] process(agent=2) -> == Tick 418 | Sim Time 139.3s | 11 ticks elapsed since your last command == | reward=0.100
+  [91] observe(agent=3) -> == Tick 421 | Sim Time 140.3s | 3 ticks elapsed since your last command == | reward=0.000
+  [92] process(agent=3) -> == Tick 426 | Sim Time 142.0s | 8 ticks elapsed since your last command == | reward=0.100
+  [93] observe(agent=0) -> == Tick 430 | Sim Time 143.3s | 4 ticks elapsed since your last command == | reward=0.000
+  [94] observe(agent=0) -> == Tick 434 | Sim Time 144.7s | 8 ticks elapsed since your last command == | reward=0.000
+  [95] deposit(agent=0) -> == Tick 438 | Sim Time 146.0s | 12 ticks elapsed since your last command == | reward=0.000
+  [96] observe(agent=0) -> == Tick 441 | Sim Time 147.0s | 3 ticks elapsed since your last command == | reward=0.000
+  [97] move_to(agent=0) -> Move dispatched: agent 0 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [98] observe(agent=1) -> == Tick 449 | Sim Time 149.7s | 3 ticks elapsed since your last command == | reward=0.000
+  [99] deposit(agent=1) -> == Tick 454 | Sim Time 151.3s | 8 ticks elapsed since your last command == | reward=0.295
+
+============================================================
+EPISODE SUMMARY
+  Config: route_interconnected
+  Model: openai.gpt-5.6-terra
+  Steps: 100
+  Total reward: 0.895
+  Step log: rebuttal/runs/frontier_matrix/traces/terra_interconnected_3hz_s1.jsonl
+  Outcome: max steps reached
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "mantle", "model": "openai.gpt-5.6-terra", "config": "route_interconnected", "seed": 1, "steps": 100, "total_reward": 0.8952, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "terra_interconnected_3hz", "outcome": "max_steps_reached"}

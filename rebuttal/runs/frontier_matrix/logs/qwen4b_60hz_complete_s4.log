@@ -1,0 +1,22 @@
+Starting environment: config=route_phased tick_rate=60.0
+Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_60hz_complete_s4.jsonl
+  [0] observe(agent=0) -> == Tick 119 | Sim Time 2.0s == | reward=0.000
+  [1] observe(agent=0) -> == Tick 821 | Sim Time 13.7s == | reward=0.000
+  [2] observe(agent=0) -> == Tick 1359 | Sim Time 22.6s == | reward=0.000
+  [3] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [4] observe(agent=1) -> == Tick 2822 | Sim Time 47.0s | 882 ticks elapsed since your last command == | reward=0.000
+  [5] observe(agent=1) -> == Tick 3698 | Sim Time 61.6s | 1758 ticks elapsed since your last command == | reward=0.000
+  [6] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=-0.298
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: qwen/qwen3.5-4b
+  Steps: 7
+  Total reward: -0.298
+  Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_60hz_complete_s4.jsonl
+  Outcome: loss
+  Survival ticks: 3964
+  Mean throughput: 0.000
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "lm-studio", "model": "qwen/qwen3.5-4b", "config": "route_phased", "seed": 4, "steps": 7, "total_reward": -0.2978, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "qwen4b_60hz_complete", "outcome": "loss", "mode": "endurance", "survival_ticks": 3964, "extraction_completion": null, "peak_throughput": 0.0, "mean_throughput": 0.0, "throughput_stability": 0.0, "total_messages_sent": 0, "total_energy_spent": 19.453836, "communication_efficiency": 0.0, "energy_efficiency": 0.0, "action_staleness_mean": 2994.0, "decision_latency_p50": 22016666.0, "decision_latency_p95": 59445830.0, "decision_latency_p99": 64729165.0, "adaptation_events": [], "corruption_events": [], "scenario_results": null}

@@ -1,0 +1,33 @@
+Starting environment: config=route_phased tick_rate=4.0
+Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_4hz_continuous_s2.jsonl
+  [0] observe(agent=0) -> == Tick 42 | Sim Time 10.5s == | reward=0.000
+  [1] observe(agent=0) -> == Tick 79 | Sim Time 19.8s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [3] observe(agent=1) -> == Tick 126 | Sim Time 31.5s | 17 ticks elapsed since your last command == | reward=0.000
+  [4] observe(agent=0) -> == Tick 153 | Sim Time 38.2s | 44 ticks elapsed since your last command == | reward=0.000
+  [5] observe(agent=1) -> == Tick 193 | Sim Time 48.2s | 84 ticks elapsed since your last command == | reward=0.000
+  [6] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [7] observe(agent=1) -> == Tick 293 | Sim Time 73.2s | 63 ticks elapsed since your last command == | reward=0.000
+  [8] observe(agent=0) -> == Tick 317 | Sim Time 79.2s | 87 ticks elapsed since your last command == | reward=0.000
+  [9] observe(agent=0) -> == Tick 338 | Sim Time 84.5s | 108 ticks elapsed since your last command == | reward=0.000
+  [10] observe(agent=0) -> == Tick 375 | Sim Time 93.8s | 145 ticks elapsed since your last command == | reward=0.000
+  [11] gather(agent=0) -> == Tick 410 | Sim Time 102.5s | 180 ticks elapsed since your last command == | reward=0.050
+  [12] observe(agent=1) -> == Tick 437 | Sim Time 109.2s | 27 ticks elapsed since your last command == | reward=0.000
+  [13] gather(agent=1) -> == Tick 476 | Sim Time 119.0s | 66 ticks elapsed since your last command == | reward=-0.010
+  [14] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [15] observe(agent=0) -> == Tick 556 | Sim Time 139.0s | 58 ticks elapsed since your last command == | reward=0.000
+  [16] observe(agent=1) -> == Tick 588 | Sim Time 147.0s | 90 ticks elapsed since your last command == | reward=0.000
+  [17] gather(agent=0) -> Gather dispatched: agent 0 on node_7 (GeothermalOre, picked from 1 candidate). | reward=0.050
+  [18] gather(agent=1) -> Gather dispatched: agent 1 on node_8 (XenofloraSample, picked from 1 candidate). | reward=0.050
+  [19] observe(agent=0) -> == Tick 658 | Sim Time 164.5s | 19 ticks elapsed since your last command == | reward=0.000
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: qwen/qwen3.5-4b
+  Steps: 20
+  Total reward: 0.140
+  Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_4hz_continuous_s2.jsonl
+  Outcome: max steps reached
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "lm-studio", "model": "qwen/qwen3.5-4b", "config": "route_phased", "seed": 2, "steps": 20, "total_reward": 0.14, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "qwen4b_4hz_continuous", "outcome": "max_steps_reached"}

@@ -1,0 +1,33 @@
+Starting environment: config=route_phased tick_rate=2.0
+Step log: rebuttal/runs/frontier_matrix/traces/terra_2hz_continuous_s1.jsonl
+  [0] observe(agent=0) -> == Tick 4 | Sim Time 2.0s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 6 | Sim Time 3.0s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [3] move_to(agent=1) -> Move dispatched: agent 1 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+  [4] observe(agent=0) -> == Tick 15 | Sim Time 7.5s | 2 ticks elapsed since your last command == | reward=0.000
+  [5] observe(agent=0) -> == Tick 18 | Sim Time 9.0s | 5 ticks elapsed since your last command == | reward=0.000
+  [6] observe(agent=0) -> == Tick 21 | Sim Time 10.5s | 8 ticks elapsed since your last command == | reward=0.000
+  [7] LLM thinking: Both agents are continuing their assigned routes automatically: Agent 0 to Z2 for GeothermalOre, Agent 1 to Z3 for CryoC
+  [8] observe(agent=0) -> == Tick 25 | Sim Time 12.5s | 12 ticks elapsed since your last command == | reward=0.000
+  [9] observe(agent=1) -> == Tick 28 | Sim Time 14.0s | 15 ticks elapsed since your last command == | reward=0.000
+  [10] observe(agent=0) -> == Tick 30 | Sim Time 15.0s | 17 ticks elapsed since your last command == | reward=0.000
+  [11] observe(agent=0) -> == Tick 33 | Sim Time 16.5s | 20 ticks elapsed since your last command == | reward=0.000
+  [12] observe(agent=0) -> == Tick 36 | Sim Time 18.0s | 23 ticks elapsed since your last command == | reward=0.000
+  [13] observe(agent=0) -> == Tick 39 | Sim Time 19.5s | 26 ticks elapsed since your last command == | reward=0.000
+  [14] observe(agent=0) -> == Tick 42 | Sim Time 21.0s | 29 ticks elapsed since your last command == | reward=0.000
+  [15] observe(agent=0) -> == Tick 45 | Sim Time 22.5s | 32 ticks elapsed since your last command == | reward=0.000
+  [16] observe(agent=1) -> == Tick 48 | Sim Time 24.0s | 35 ticks elapsed since your last command == | reward=0.000
+  [17] observe(agent=0) -> == Tick 52 | Sim Time 26.0s | 39 ticks elapsed since your last command == | reward=0.000
+  [18] observe(agent=0) -> == Tick 54 | Sim Time 27.0s | 41 ticks elapsed since your last command == | reward=0.000
+  [19] observe(agent=0) -> == Tick 56 | Sim Time 28.0s | 43 ticks elapsed since your last command == | reward=0.000
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: openai.gpt-5.6-terra
+  Steps: 20
+  Total reward: 0.000
+  Step log: rebuttal/runs/frontier_matrix/traces/terra_2hz_continuous_s1.jsonl
+  Outcome: max steps reached
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "mantle", "model": "openai.gpt-5.6-terra", "config": "route_phased", "seed": 1, "steps": 20, "total_reward": 0.0, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "terra_2hz_continuous", "outcome": "max_steps_reached"}

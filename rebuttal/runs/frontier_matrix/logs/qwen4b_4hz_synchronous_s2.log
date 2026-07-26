@@ -1,0 +1,33 @@
+Starting environment: config=route_phased tick_rate=4.0
+Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_4hz_synchronous_s2.jsonl
+  [0] observe(agent=0) -> == Tick 1 | Sim Time 0.2s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 1 | Sim Time 0.2s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [3] gather(agent=0) -> Gather dispatched: agent 0 on node_7 (GeothermalOre, picked from 1 candidate). | reward=0.050
+  [4] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [5] process(agent=0) -> == Tick 588 | Sim Time 147.0s | 31 ticks elapsed since your last command == | reward=0.100
+  [6] deposit(agent=0) -> == Tick 589 | Sim Time 147.2s | 1 ticks elapsed since your last command == | reward=0.299
+  [7] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [8] gather(agent=0) -> Gather dispatched: agent 0 on node_7 (GeothermalOre, picked from 1 candidate). | reward=0.050
+  [9] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [10] process(agent=0) -> == Tick 1176 | Sim Time 294.0s | 31 ticks elapsed since your last command == | reward=0.100
+  [11] deposit(agent=0) -> == Tick 1177 | Sim Time 294.2s | 1 ticks elapsed since your last command == | reward=0.299
+  [12] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [13] gather(agent=0) -> Gather dispatched: agent 0 on node_7 (GeothermalOre, picked from 1 candidate). | reward=0.050
+  [14] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [15] process(agent=0) -> == Tick 1764 | Sim Time 441.0s | 31 ticks elapsed since your last command == | reward=0.100
+  [16] deposit(agent=0) -> == Tick 1765 | Sim Time 441.2s | 1 ticks elapsed since your last command == | reward=0.299
+  [17] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [18] gather(agent=0) -> == Tick 2051 | Sim Time 512.8s | 16 ticks elapsed since your last command == | reward=0.050
+  [19] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: qwen/qwen3.5-4b
+  Steps: 20
+  Total reward: 1.398
+  Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_4hz_synchronous_s2.jsonl
+  Outcome: max steps reached
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "lm-studio", "model": "qwen/qwen3.5-4b", "config": "route_phased", "seed": 2, "steps": 20, "total_reward": 1.3985, "context_limit": 8192, "prompt_variant": "default", "synchronous": true, "condition_id": "qwen4b_4hz_synchronous", "outcome": "max_steps_reached"}
