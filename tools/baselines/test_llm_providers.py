@@ -9,7 +9,12 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from llm_providers import MantleProvider, ProviderRequestError, responses_tools
+from llm_providers import (
+    LmStudioProvider,
+    MantleProvider,
+    ProviderRequestError,
+    responses_tools,
+)
 
 
 CHAT_TOOL = {
@@ -199,6 +204,77 @@ class MantleProviderTest(unittest.TestCase):
             client_factory=lambda: client,
         )
         with self.assertRaises(ProviderRequestError):
+            provider.complete(
+                [{"role": "user", "content": "call"}],
+                [CHAT_TOOL],
+            )
+
+
+class LmStudioProviderTest(unittest.TestCase):
+    def test_served_model_identity_is_preserved(self):
+        response_obj = SimpleNamespace(
+            id="response-1",
+            model="qwen/qwen3.5-4b",
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content="",
+                        tool_calls=[],
+                    )
+                )
+            ],
+            usage=SimpleNamespace(
+                prompt_tokens=4,
+                completion_tokens=2,
+            ),
+        )
+
+        class Completions:
+            def create(self, **kwargs):
+                self.kwargs = kwargs
+                return response_obj
+
+        completions = Completions()
+        client = SimpleNamespace(
+            chat=SimpleNamespace(completions=completions)
+        )
+        provider = LmStudioProvider(client, "qwen/qwen3.5-4b")
+        result = provider.complete(
+            [{"role": "user", "content": "call"}],
+            [CHAT_TOOL],
+            timeout_seconds=12.0,
+        )
+        self.assertEqual(result.served_model, "qwen/qwen3.5-4b")
+        self.assertEqual(completions.kwargs["timeout"], 12.0)
+
+    def test_transport_failure_is_typed_as_provider_failure(self):
+        class Completions:
+            def create(self, **_kwargs):
+                raise OSError("connection refused")
+
+        client = SimpleNamespace(
+            chat=SimpleNamespace(completions=Completions())
+        )
+        provider = LmStudioProvider(client, "qwen/qwen3.5-4b")
+        with self.assertRaises(ProviderRequestError):
+            provider.complete(
+                [{"role": "user", "content": "call"}],
+                [CHAT_TOOL],
+            )
+
+    def test_adapter_bug_remains_infrastructure_exception(self):
+        class BrokenResponse:
+            choices = []
+
+        class Completions:
+            def create(self, **_kwargs):
+                return BrokenResponse()
+
+        client = SimpleNamespace(
+            chat=SimpleNamespace(completions=Completions())
+        )
+        provider = LmStudioProvider(client, "qwen/qwen3.5-4b")
+        with self.assertRaises(IndexError):
             provider.complete(
                 [{"role": "user", "content": "call"}],
                 [CHAT_TOOL],
