@@ -40,6 +40,7 @@ class ProviderResponse:
     reasoning: str = ""
     conversation_reset: bool = False
     previous_response_id_sent: bool = False
+    served_model: str | None = None
 
 
 def make_mantle_client(
@@ -122,13 +123,27 @@ class LmStudioProvider:
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        *,
+        timeout_seconds: float | None = None,
     ) -> ProviderResponse:
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            tools=tools,
-            tool_choice="auto",
-        )
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                tools=tools,
+                tool_choice="auto",
+                timeout=timeout_seconds,
+            )
+        except (TimeoutError, OSError) as exc:
+            raise ProviderRequestError(str(exc)) from exc
+        except Exception as exc:
+            try:
+                from openai import APIError
+            except ImportError:
+                APIError = ()  # type: ignore[assignment]
+            if APIError and isinstance(exc, APIError):
+                raise ProviderRequestError(str(exc)) from exc
+            raise
         message = response.choices[0].message
         calls = [
             ToolCall(
@@ -150,6 +165,7 @@ class LmStudioProvider:
             tool_calls=calls,
             usage=usage,
             provider_response_id=_get(response, "id"),
+            served_model=_get(response, "model"),
         )
 
     def record_tool_output(self, call_id: str, output: str) -> None:
@@ -273,6 +289,8 @@ class MantleProvider:
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        *,
+        timeout_seconds: float | None = None,
     ) -> ProviderResponse:
         reset_used = self._reset_next
         previous_response_id_sent = (
@@ -300,6 +318,8 @@ class MantleProvider:
             kwargs["instructions"] = self._instructions
         if self._previous_response_id is not None and not reset_used:
             kwargs["previous_response_id"] = self._previous_response_id
+        if timeout_seconds is not None:
+            kwargs["timeout"] = timeout_seconds
 
         client = self._client()
         try:
@@ -354,4 +374,5 @@ class MantleProvider:
             reasoning=_reasoning_text(response),
             conversation_reset=reset_used,
             previous_response_id_sent=previous_response_id_sent,
+            served_model=_get(response, "model"),
         )

@@ -20,8 +20,13 @@ if _tools_root not in sys.path:
     sys.path.insert(0, _tools_root)
 
 from openai import OpenAI
+from pydantic import ValidationError
 
-from llm_providers import LmStudioProvider, MantleProvider
+from llm_providers import (
+    LmStudioProvider,
+    MantleProvider,
+    ProviderRequestError,
+)
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
@@ -439,9 +444,18 @@ class ContextManager:
 class StepLogger:
     """Writes per-step records to a JSONL file for post-hoc analysis."""
 
-    def __init__(self, path, source="local_llm"):
+    def __init__(
+        self,
+        path,
+        source="local_llm",
+        *,
+        run_id=None,
+        api_model=None,
+    ):
         self.path = path
         self.source = source
+        self.run_id = run_id
+        self.api_model = api_model
         self.fh = open(path, "w")
 
     def log(self, step, tick_before, tick_after, action_name, agent_id, tokens_prompt,
@@ -452,6 +466,7 @@ class StepLogger:
             final_corruption_state=None, extra=None):
         record = build_trace_entry(
             source=self.source,
+            run_id=self.run_id,
             model=model,
             config=config,
             seed=seed,
@@ -473,6 +488,7 @@ class StepLogger:
             final_corruption_state=final_corruption_state,
             llm_reasoning=llm_reasoning,
             extra={
+                "api_model": self.api_model,
                 "tokens_prompt": tokens_prompt,
                 "tokens_completion": tokens_completion,
                 "context_messages": context_messages,
@@ -591,6 +607,47 @@ def ensure_lm_studio_model(base_url, requested_model, context_limit):
     return requested_model
 
 
+def require_lm_studio_instance(
+    base_url, requested_model, api_model, context_limit
+):
+    """Fail closed unless one exact requested model instance is loaded."""
+    import urllib.error
+    import urllib.request
+
+    http_base = _lm_studio_http_base(base_url)
+    try:
+        with urllib.request.urlopen(
+            http_base + "/api/v1/models", timeout=10
+        ) as response:
+            payload = json.load(response)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise RuntimeError(
+            f"cannot verify pinned LM Studio instance: {exc}"
+        ) from exc
+
+    matches = []
+    for model_info in payload.get("models", []):
+        if model_info.get("key") != requested_model:
+            continue
+        for instance in model_info.get("loaded_instances", []):
+            instance_id = instance.get("id")
+            instance_context = int(
+                ((instance.get("config") or {}).get("context_length")) or 0
+            )
+            if (
+                instance_id == api_model
+                and instance_context >= int(context_limit)
+            ):
+                matches.append(instance)
+    if len(matches) != 1:
+        raise RuntimeError(
+            "pinned LM Studio instance is not uniquely loaded: "
+            f"model={requested_model!r} api_model={api_model!r} "
+            f"context>={context_limit}, matches={len(matches)}"
+        )
+    return api_model
+
+
 def build_system_message(initial_prompt):
     """Build the system message from the initial prompt."""
     strategy = (
@@ -615,8 +672,48 @@ def build_system_message(initial_prompt):
     return initial_prompt + strategy
 
 
+def classify_final_outcome(
+    *,
+    infrastructure_error,
+    provider_error,
+    wall_budget_exhausted,
+    terminal_data,
+):
+    """Apply the preregistered failure precedence to one completed run."""
+    if infrastructure_error:
+        return "infrastructure_error"
+    if terminal_data:
+        return terminal_data.get("outcome", "unknown")
+    if provider_error:
+        return "provider_error"
+    if wall_budget_exhausted:
+        return "wall_budget_exhausted"
+    return "max_steps_reached"
+
+
+def remaining_request_timeout(
+    wall_start, wall_budget, request_timeout, *, now=None
+):
+    """Bound one provider request by both request and run deadlines."""
+    current = time.monotonic() if now is None else now
+    remaining = float(wall_budget) - (current - wall_start)
+    if remaining <= 0:
+        return None
+    return max(0.001, min(float(request_timeout), remaining))
+
+
+def semantic_action_valid(action_result):
+    return action_result not in {
+        "failed_precondition",
+        "tool_error",
+        "invalid",
+        "error",
+    }
+
+
 def run_agent(args):
     """Run the LLM baseline agent."""
+    api_model = args.api_model or args.model
     if args.provider == "lm-studio":
         resolved_base_url = resolve_lm_studio_base_url(args.base_url)
         if resolved_base_url is None:
@@ -626,13 +723,26 @@ def run_agent(args):
         if resolved_base_url != args.base_url:
             print(f"LM Studio detected at {resolved_base_url} (requested {args.base_url})")
         args.base_url = resolved_base_url
-        api_model = ensure_lm_studio_model(
-            args.base_url,
-            args.model,
-            args.context_limit,
-        )
+        if args.api_model:
+            api_model = require_lm_studio_instance(
+                args.base_url,
+                args.model,
+                args.api_model,
+                args.context_limit,
+            )
+        else:
+            api_model = ensure_lm_studio_model(
+                args.base_url,
+                args.model,
+                args.context_limit,
+            )
         model_provider = LmStudioProvider(
-            OpenAI(base_url=args.base_url, api_key="lm-studio"),
+            OpenAI(
+                base_url=args.base_url,
+                api_key="lm-studio",
+                max_retries=0,
+                timeout=args.request_timeout,
+            ),
             api_model,
         )
     else:
@@ -684,6 +794,8 @@ def run_agent(args):
         step_logger = StepLogger(
             step_log_path,
             source="mantle_llm" if args.provider == "mantle" else "local_llm",
+            run_id=args.run_id,
+            api_model=api_model,
         )
         print(f"Step log: {step_log_path}")
         # Get initial prompt
@@ -710,6 +822,8 @@ def run_agent(args):
         wall_budget = args.wall_timeout
         last_tick = 0
         provider_error = None
+        infrastructure_error = None
+        wall_budget_exhausted = False
 
         def current_buffer_snapshot():
             if not env.bridge:
@@ -733,11 +847,80 @@ def run_agent(args):
                 }
             return states or None
 
+        def log_control_event(
+            action_result,
+            *,
+            action_name="control_event",
+            wall_clock_ms=0.0,
+            terminal=False,
+            tick_after=None,
+            tool_call_json=None,
+            provider_response_id=None,
+            served_model=None,
+            inference_wall_ms=None,
+            tokens_prompt=0,
+            tokens_completion=0,
+            request_retries=0,
+        ):
+            nonlocal step
+            final_tick = last_tick if tick_after is None else int(tick_after)
+            step_logger.log(
+                step=step,
+                tick_before=last_tick,
+                tick_after=final_tick,
+                action_name=action_name,
+                agent_id=-1,
+                tokens_prompt=tokens_prompt,
+                tokens_completion=tokens_completion,
+                context_messages=len(ctx.get_messages()),
+                context_est_tokens=ctx._total_tokens(),
+                action_valid=False,
+                wall_clock_ms=round(float(wall_clock_ms), 1),
+                tool_call_json=tool_call_json,
+                llm_reasoning="",
+                reward=0.0,
+                model=args.model,
+                config=args.config,
+                seed=args.seed,
+                prompt_variant=args.prompt_variant,
+                synchronous=args.synchronous,
+                condition_id=args.condition_id,
+                action_result=action_result,
+                terminal=terminal,
+                buffer_snapshot=(
+                    current_buffer_snapshot()
+                    if action_result != "infrastructure_error"
+                    else None
+                ),
+                final_corruption_state=(
+                    current_corruption_state()
+                    if action_result != "infrastructure_error"
+                    else None
+                ),
+                extra={
+                    "provider": args.provider,
+                    "provider_response_id": provider_response_id,
+                    "served_model": served_model,
+                    "inference_wall_ms": inference_wall_ms,
+                    "request_retries": request_retries,
+                    "reasoning_effort": (
+                        args.reasoning_effort
+                        if args.provider == "mantle"
+                        else None
+                    ),
+                    "conversation_reset": False,
+                    "dispatched": False,
+                    "tool_metadata": None,
+                },
+            )
+            step += 1
+
         while step < args.max_steps and not finished:
             # Check wall-clock budget
             elapsed = time.monotonic() - wall_start
             if wall_budget and elapsed >= wall_budget:
                 print(f"\n  Wall-clock budget reached ({wall_budget}s)")
+                wall_budget_exhausted = True
                 # Capture final state
                 for aid in range(env._agent_count):
                     env.observe(ObserveParams(agent_id=aid))
@@ -749,10 +932,23 @@ def run_agent(args):
             api_messages = ctx.get_messages()
             response = None
             request_retries = 0
+            request_event_logged = False
             while response is None:
+                call_timeout = remaining_request_timeout(
+                    wall_start,
+                    wall_budget,
+                    args.request_timeout,
+                )
+                if call_timeout is None:
+                    wall_budget_exhausted = True
+                    break
                 try:
-                    response = model_provider.complete(api_messages, active_tools)
-                except Exception as e:
+                    response = model_provider.complete(
+                        api_messages,
+                        active_tools,
+                        timeout_seconds=call_timeout,
+                    )
+                except ProviderRequestError as e:
                     if (
                         args.provider == "mantle"
                         and request_retries < args.request_retries
@@ -765,16 +961,95 @@ def run_agent(args):
                         )
                         time.sleep(delay)
                         continue
+                    if time.monotonic() - wall_start >= wall_budget:
+                        wall_budget_exhausted = True
+                        inference_wall_ms = (
+                            time.monotonic() - inference_wall_start
+                        ) * 1000
+                        log_control_event(
+                            "wall_budget_exhausted",
+                            action_name="provider_request",
+                            wall_clock_ms=inference_wall_ms,
+                            inference_wall_ms=round(inference_wall_ms, 1),
+                            request_retries=request_retries,
+                        )
+                        request_event_logged = True
+                        break
                     print(f"  LLM API error: {e}")
-                    if args.provider == "mantle":
-                        provider_error = f"{type(e).__name__}: {e}"
+                    provider_error = f"{type(e).__name__}: {e}"
+                    inference_wall_ms = (
+                        time.monotonic() - inference_wall_start
+                    ) * 1000
+                    log_control_event(
+                        "provider_failure",
+                        action_name="provider_request",
+                        wall_clock_ms=inference_wall_ms,
+                        inference_wall_ms=round(inference_wall_ms, 1),
+                        request_retries=request_retries,
+                    )
+                    request_event_logged = True
+                    break
+                except Exception as e:
+                    infrastructure_error = f"{type(e).__name__}: {e}"
+                    print(f"  Provider adapter infrastructure error: {e}")
+                    inference_wall_ms = (
+                        time.monotonic() - inference_wall_start
+                    ) * 1000
+                    log_control_event(
+                        "infrastructure_error",
+                        action_name="provider_request",
+                        wall_clock_ms=inference_wall_ms,
+                        inference_wall_ms=round(inference_wall_ms, 1),
+                        request_retries=request_retries,
+                    )
+                    request_event_logged = True
                     break
             if response is None:
                 if provider_error:
                     break
+                if infrastructure_error:
+                    break
+                if wall_budget_exhausted and not request_event_logged:
+                    log_control_event(
+                        "wall_budget_exhausted",
+                        action_name="provider_request",
+                    )
+                    break
                 time.sleep(1)
                 continue
             inference_wall_ms = (time.monotonic() - inference_wall_start) * 1000
+            served_model = response.served_model
+            if args.provider == "lm-studio" and served_model != api_model:
+                infrastructure_error = (
+                    "served model mismatch: "
+                    f"{served_model!r} != {api_model!r}"
+                )
+                log_control_event(
+                    "infrastructure_error",
+                    action_name="provider_request",
+                    wall_clock_ms=inference_wall_ms,
+                    provider_response_id=response.provider_response_id,
+                    served_model=served_model,
+                    inference_wall_ms=round(inference_wall_ms, 1),
+                    tokens_prompt=response.usage.prompt_tokens,
+                    tokens_completion=response.usage.completion_tokens,
+                    request_retries=request_retries,
+                )
+                break
+            if time.monotonic() - wall_start >= wall_budget:
+                wall_budget_exhausted = True
+                log_control_event(
+                    "wall_budget_exhausted",
+                    action_name="provider_request",
+                    wall_clock_ms=inference_wall_ms,
+                    provider_response_id=response.provider_response_id,
+                    served_model=served_model,
+                    inference_wall_ms=round(inference_wall_ms, 1),
+                    tokens_prompt=response.usage.prompt_tokens,
+                    tokens_completion=response.usage.completion_tokens,
+                    request_retries=request_retries,
+                )
+                break
 
             assistant_msg = response
 
@@ -785,6 +1060,7 @@ def run_agent(args):
             provider_extra = {
                 "provider": args.provider,
                 "provider_response_id": response.provider_response_id,
+                "served_model": served_model,
                 "inference_wall_ms": round(inference_wall_ms, 1),
                 "reasoning_tokens": usage.reasoning_tokens,
                 "request_retries": request_retries,
@@ -796,6 +1072,18 @@ def run_agent(args):
 
             if len(assistant_msg.tool_calls) > 1:
                 for extra_call in assistant_msg.tool_calls[1:]:
+                    log_control_event(
+                        "extra_tool_call",
+                        action_name=extra_call.function.name,
+                        wall_clock_ms=inference_wall_ms,
+                        tool_call_json=extra_call.function.arguments,
+                        provider_response_id=response.provider_response_id,
+                        served_model=served_model,
+                        inference_wall_ms=round(inference_wall_ms, 1),
+                        tokens_prompt=tokens_prompt,
+                        tokens_completion=tokens_completion,
+                        request_retries=request_retries,
+                    )
                     model_provider.record_tool_output(
                         extra_call.id,
                         "Error: Thaw permits exactly one tool call per turn.",
@@ -807,6 +1095,7 @@ def run_agent(args):
                     provider_response_id=response.provider_response_id,
                     reasoning=response.reasoning,
                     conversation_reset=response.conversation_reset,
+                    served_model=response.served_model,
                 )
 
             # If no tool call, re-prompt
@@ -834,7 +1123,11 @@ def run_agent(args):
                     action_result="no_tool_call", terminal=False,
                     buffer_snapshot=current_buffer_snapshot(),
                     final_corruption_state=current_corruption_state(),
-                    extra=provider_extra,
+                    extra={
+                        **provider_extra,
+                        "dispatched": False,
+                        "tool_metadata": None,
+                    },
                 )
                 step += 1
                 continue
@@ -887,14 +1180,18 @@ def run_agent(args):
                         action_result="invalid_json", terminal=False,
                         buffer_snapshot=current_buffer_snapshot(),
                         final_corruption_state=current_corruption_state(),
-                        extra=provider_extra,
+                        extra={
+                            **provider_extra,
+                            "dispatched": False,
+                            "tool_metadata": None,
+                        },
                     )
                     step += 1
                     continue
 
                 try:
                     result, text = dispatch_tool_call(env, name, tool_args)
-                except Exception as e:
+                except (TypeError, ValidationError) as e:
                     error_text = f"Tool error: {e}"
                     print(f"  [{step}] {name} -> error: {e}")
                     ctx.add_message({
@@ -920,10 +1217,21 @@ def run_agent(args):
                         action_result="tool_error", terminal=False,
                         buffer_snapshot=current_buffer_snapshot(),
                         final_corruption_state=current_corruption_state(),
-                        extra={**provider_extra, "error_text": error_text},
+                        extra={
+                            **provider_extra,
+                            "dispatched": False,
+                            "tool_metadata": None,
+                            "error_text": error_text,
+                        },
                     )
                     step += 1
                     continue
+                except Exception as e:
+                    infrastructure_error = (
+                        f"tool dispatch {name}: {type(e).__name__}: {e}"
+                    )
+                    print(f"  [{step}] {infrastructure_error}")
+                    break
 
                 if result is None:
                     ctx.add_message({
@@ -932,6 +1240,40 @@ def run_agent(args):
                         "content": text,
                     })
                     model_provider.record_tool_output(tc.id, text)
+                    step_wall_ms = (
+                        time.monotonic() - step_wall_start
+                    ) * 1000
+                    step_logger.log(
+                        step=step,
+                        tick_before=last_tick,
+                        tick_after=last_tick,
+                        action_name=name,
+                        agent_id=tool_args.get("agent_id", -1),
+                        tokens_prompt=tokens_prompt,
+                        tokens_completion=tokens_completion,
+                        context_messages=len(api_messages),
+                        context_est_tokens=ctx._total_tokens(),
+                        action_valid=False,
+                        wall_clock_ms=round(step_wall_ms, 1),
+                        tool_call_json=tc.function.arguments,
+                        llm_reasoning=assistant_msg.content or "",
+                        reward=0.0,
+                        model=args.model,
+                        config=args.config,
+                        seed=args.seed,
+                        prompt_variant=args.prompt_variant,
+                        synchronous=args.synchronous,
+                        condition_id=args.condition_id,
+                        action_result="unknown_tool",
+                        terminal=False,
+                        buffer_snapshot=current_buffer_snapshot(),
+                        final_corruption_state=current_corruption_state(),
+                        extra={
+                            **provider_extra,
+                            "dispatched": False,
+                            "tool_metadata": None,
+                        },
+                    )
                     step += 1
                     continue
 
@@ -984,18 +1326,20 @@ def run_agent(args):
                     tokens_completion=tokens_completion,
                     context_messages=len(api_messages),
                     context_est_tokens=ctx._total_tokens(),
-                    action_valid=True, wall_clock_ms=round(step_wall_ms, 1),
+                    action_valid=semantic_action_valid(action_result),
+                    wall_clock_ms=round(step_wall_ms, 1),
                     tool_call_json=tc.function.arguments,
                     llm_reasoning=assistant_msg.content or "",
                     reward=reward, model=args.model, config=args.config,
                     seed=args.seed, prompt_variant=args.prompt_variant,
                     synchronous=args.synchronous, condition_id=args.condition_id,
                     action_result=action_result,
-                    terminal=finished,
+                    terminal=False,
                     buffer_snapshot=current_buffer_snapshot(),
                     final_corruption_state=current_corruption_state(),
                     extra={
                         **provider_extra,
+                        "dispatched": True,
                         "tool_metadata": metadata,
                         "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
                     },
@@ -1005,6 +1349,9 @@ def run_agent(args):
                 if finished:
                     break
 
+            if infrastructure_error:
+                break
+
             # Qwen and some other models require a user message after tool
             # results. Add a brief prompt to continue.
             if not finished:
@@ -1012,6 +1359,42 @@ def run_agent(args):
                     "role": "user",
                     "content": "Continue. Choose your next action.",
                 })
+
+        observed_terminal = (
+            env.bridge.terminal_data
+            if env.bridge and env.bridge.terminal_data
+            else None
+        )
+        terminal_data = (
+            observed_terminal if not infrastructure_error else None
+        )
+        outcome = classify_final_outcome(
+            infrastructure_error=infrastructure_error,
+            provider_error=provider_error,
+            wall_budget_exhausted=wall_budget_exhausted,
+            terminal_data=terminal_data,
+        )
+        if finished and terminal_data is None and not infrastructure_error:
+            infrastructure_error = "finished without simulator terminal data"
+            outcome = "infrastructure_error"
+        if terminal_data:
+            log_control_event(
+                "terminal_state",
+                action_name="terminal_state",
+                terminal=True,
+                tick_after=terminal_data.get("survival_ticks", last_tick),
+            )
+        else:
+            final_result = {
+                "provider_error": "provider_failure",
+                "infrastructure_error": "infrastructure_error",
+                "wall_budget_exhausted": "wall_budget_exhausted",
+                "max_steps_reached": "action_budget_exhausted",
+            }[outcome]
+            log_control_event(
+                final_result,
+                action_name="final_state",
+            )
 
         # Final summary
         print("\n" + "=" * 60)
@@ -1021,12 +1404,7 @@ def run_agent(args):
         print(f"  Steps: {step}")
         print(f"  Total reward: {total_reward:.3f}")
         print(f"  Step log: {step_log_path}")
-
-        terminal_data = None
-        outcome = "provider_error" if provider_error else "max_steps_reached"
-
-        if env.bridge and env.bridge.terminal_data:
-            terminal_data = env.bridge.terminal_data
+        if terminal_data:
             td = terminal_data
             outcome = td.get("outcome", "unknown")
             print(f"  Outcome: {outcome}")
@@ -1034,11 +1412,8 @@ def run_agent(args):
             mt = td.get("mean_throughput")
             if mt is not None:
                 print(f"  Mean throughput: {mt:.3f}")
-        elif finished:
-            outcome = "finished"
-            print("  Outcome: finished (no terminal data)")
         else:
-            print("  Outcome: max steps reached")
+            print(f"  Outcome: {outcome}")
         print("=" * 60)
 
         # Machine-parseable result line (matches heuristic_agent.py format)
@@ -1046,6 +1421,7 @@ def run_agent(args):
             "agent": "llm",
             "provider": args.provider,
             "model": args.model,
+            "api_model": api_model,
             "config": args.config,
             "seed": args.seed,
             "steps": step,
@@ -1054,9 +1430,14 @@ def run_agent(args):
             "prompt_variant": args.prompt_variant,
             "synchronous": args.synchronous,
             "condition_id": args.condition_id,
+            "run_id": args.run_id,
         }
-        if provider_error:
+        if provider_error and not terminal_data:
             result_obj["provider_error"] = provider_error
+        elif provider_error:
+            result_obj["superseded_provider_error"] = provider_error
+        if infrastructure_error:
+            result_obj["infrastructure_error"] = infrastructure_error
         if terminal_data:
             result_obj["outcome"] = terminal_data.get("outcome", "unknown")
             for k, v in terminal_data.items():
@@ -1091,6 +1472,11 @@ def main():
     parser.add_argument(
         "--model", default="qwen3.5",
         help="LM Studio model name (default: qwen3.5)",
+    )
+    parser.add_argument(
+        "--api-model",
+        default=None,
+        help="Exact provider model/instance ID; LM Studio fails closed if set",
     )
     parser.add_argument(
         "--provider",
@@ -1169,6 +1555,11 @@ def main():
     parser.add_argument(
         "--condition-id", default=None,
         help="Optional experiment condition label (e.g. A/B/C/D)",
+    )
+    parser.add_argument(
+        "--run-id",
+        default=None,
+        help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
     run_agent(args)

@@ -5,6 +5,26 @@ Status: preregistered before follow-up implementation or runs.
 This protocol covers the four requested follow-ups. It does not add model
 families and does not edit the submitted manuscript.
 
+## Resource amendment: 26 July 2026
+
+Before any fresh `frontier-n10-v1` outcome was observed, the available
+execution window was capped at twelve hours. The frontier execution priority
+is therefore fixed as:
+
+1. Terra, 60 Hz, continuous, default prompt.
+2. Terra, 60 Hz, paused, default prompt.
+3. Luna, 60 Hz, continuous, default prompt.
+4. Qwen-4B, 60 Hz, continuous, default prompt.
+
+The two SOP-prompt cells remain defined below but are deferred unless all
+higher-priority evidence, audit, and replies are complete within the execution
+window. They test prompt sensitivity rather than the reviewers' central
+questions about actual inference latency and matched zero-shot capability.
+No estimate or claim may present the resulting four completed cells as a
+complete six-cell matrix. The factorial, qualitative audit, evidence gates,
+and reviewer replies remain in scope. This amendment was made for resource
+reasons, not in response to fresh outcomes.
+
 ## Provenance
 
 - Experiment branch: `neurips-rebuttal-2026`
