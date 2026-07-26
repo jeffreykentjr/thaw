@@ -149,6 +149,32 @@ def wait_for_observation_tick(
     raise AssertionError("unreachable")
 
 
+def wait_for_complete_observations(
+    env,
+    *,
+    agent_count: int,
+    timeout_s: float = 2.0,
+) -> dict[int, dict]:
+    """Wait for a complete snapshot without advancing the simulation."""
+    deadline = _time.monotonic() + timeout_s
+    latest = env.bridge.get_all_latest()
+    last_error = None
+    while _time.monotonic() < deadline:
+        latest = env.bridge.get_all_latest()
+        try:
+            return validate_observation_snapshot(latest, agent_count)
+        except ObservationRefreshError as exc:
+            last_error = exc
+        if env._check_finished():
+            raise ObservationRefreshError(
+                "simulator terminated before all initial observations arrived"
+            ) from last_error
+        _time.sleep(0.001)
+    raise ObservationRefreshError(
+        f"timed out waiting for complete observations: {last_error}"
+    ) from last_error
+
+
 def dispatch_adherent_action(
     queue: list,
     spec,
@@ -863,6 +889,7 @@ def run(
     aws_profile: str = "bedrock",
     aws_region: str = "us-east-2",
     wall_timeout_seconds: float = 3600.0,
+    guidance_adapter_factory=None,
 ) -> None:
     run_wall_start = _time.monotonic()
     if guided_mantle:
@@ -974,11 +1001,16 @@ def run(
                 raise ValueError(
                     "--guidance-log is required with --guided-mantle"
                 )
-            guidance_adapter = GuidedMantleAdapter(
-                Path(guidance_log),
-                profile=aws_profile,
-                region=aws_region,
-            )
+            if guidance_adapter_factory is not None:
+                guidance_adapter = guidance_adapter_factory(
+                    Path(guidance_log)
+                )
+            else:
+                guidance_adapter = GuidedMantleAdapter(
+                    Path(guidance_log),
+                    profile=aws_profile,
+                    region=aws_region,
+                )
     except BaseException:
         if action_fh is not None:
             action_fh.close()
@@ -1255,19 +1287,28 @@ def run(
 
             all_obs = env.bridge.get_all_latest()
             if not all_obs or len(all_obs) < agent_count:
-                for aid in range(agent_count):
-                    if aid not in all_obs:
-                        env.observe(ObserveParams(agent_id=aid))
-                        if env._check_finished():
-                            final_result_obj = env._make_terminal_output()
-                            break
-                if env._check_finished():
-                    continue
-                all_obs = env.bridge.get_all_latest()
-                if len(all_obs) < agent_count:
+                try:
+                    for aid in range(agent_count):
+                        if aid not in all_obs:
+                            env.observe(ObserveParams(agent_id=aid))
                     if synchronous:
-                        env.bridge.request_advance_ticks(1)
-                    continue
+                        resp = env.bridge.request_advance_ticks(1)
+                        if resp.get("status") != "ok":
+                            raise ObservationRefreshError(
+                                f"initial advance_ticks response: {resp}"
+                            )
+                    all_obs = wait_for_complete_observations(
+                        env,
+                        agent_count=agent_count,
+                        timeout_s=max(2.0, tick_period * 30),
+                    )
+                except Exception as exc:
+                    forced_outcome = "infrastructure_failure"
+                    forced_error = (
+                        "initial observation refresh failed: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    break
 
             update_node_id_map(dp_to_sim_node, dp_nodes, all_obs)
             cur_tick = max((obs.get("tick", 0) for obs in all_obs.values()), default=0)
@@ -1450,7 +1491,11 @@ def run(
                     )
                     refreshed = env.bridge.get_all_latest()
                     try:
-                        validate_observation_snapshot(refreshed, agent_count)
+                        validate_observation_snapshot(
+                            refreshed,
+                            agent_count,
+                            min_tick=tick_before_inference,
+                        )
                     except ObservationRefreshError as exc:
                         forced_outcome = "infrastructure_failure"
                         forced_error = (

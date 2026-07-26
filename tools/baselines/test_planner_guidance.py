@@ -244,6 +244,8 @@ class AdapterTest(unittest.TestCase):
         )
         self.assertFalse(decision.fresh_request)
         self.assertTrue(decision.previous_response_id_sent)
+        self.assertFalse(decision.adherence)
+        self.assertEqual(decision.status, "planner_adherence_failure")
 
     def test_multiple_calls_fail_adherence(self):
         provider_response = ProviderResponse(
