@@ -1302,6 +1302,14 @@ def run_agent(args):
                             break
                 last_tick = tick
                 action_result = metadata.get("action_result") or ("finished" if finished else "ok")
+                trace_metadata = {
+                    **metadata,
+                    "tick_before": tick_before,
+                    "tick_after": tick,
+                    "action_result": action_result,
+                    "action_type": name,
+                    "acting_agent_id": agent_id,
+                }
                 ctx.summary.update(step, tick, name, agent_id, summary_line)
 
                 # Truncate observation text using context-aware budget.
@@ -1340,7 +1348,7 @@ def run_agent(args):
                     extra={
                         **provider_extra,
                         "dispatched": True,
-                        "tool_metadata": metadata,
+                        "tool_metadata": trace_metadata,
                         "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
                     },
                 )
@@ -1379,7 +1387,7 @@ def run_agent(args):
             outcome = "infrastructure_error"
         if terminal_data:
             log_control_event(
-                "terminal_state",
+                f"terminal_{outcome}",
                 action_name="terminal_state",
                 terminal=True,
                 tick_after=terminal_data.get("survival_ticks", last_tick),
