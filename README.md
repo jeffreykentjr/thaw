@@ -12,7 +12,22 @@ The setting: a research outpost on a thawing alien planet. A team of agents gath
 
 **OpenReward (tool-calling)**: Connect via the OR HTTP API using standard LLM tool-calling. The sim runs on OR's infrastructure. For LLM agents, RL training with Tinker, and researchers who don't want to build Rust. See [openreward/README.md](openreward/README.md) for the OR-specific environment card.
 
-## Quick start (ZMQ)
+## Quick start
+
+After installing the Python dependencies and building the simulator, run a
+complete centralized controller in one process:
+
+```
+python -m pip install -r openreward/requirements.txt
+cargo build --release --bin thaw-sim
+python tools/baselines/heuristic_agent.py \
+  --config route_phased --tick-rate 60 --max-steps 25
+```
+
+This smoke run launches the simulator itself and controls every scientist; it
+does not require one terminal or client process per scientist.
+
+## Custom agents (ZMQ)
 
 Build and start the sim:
 
