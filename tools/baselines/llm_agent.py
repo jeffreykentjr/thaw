@@ -21,6 +21,7 @@ if _tools_root not in sys.path:
 
 from openai import OpenAI
 
+from llm_providers import LmStudioProvider, MantleProvider
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
@@ -438,8 +439,9 @@ class ContextManager:
 class StepLogger:
     """Writes per-step records to a JSONL file for post-hoc analysis."""
 
-    def __init__(self, path):
+    def __init__(self, path, source="local_llm"):
         self.path = path
+        self.source = source
         self.fh = open(path, "w")
 
     def log(self, step, tick_before, tick_after, action_name, agent_id, tokens_prompt,
@@ -449,7 +451,7 @@ class StepLogger:
             action_result=None, terminal=False, buffer_snapshot=None,
             final_corruption_state=None, extra=None):
         record = build_trace_entry(
-            source="local_llm",
+            source=self.source,
             model=model,
             config=config,
             seed=seed,
@@ -615,18 +617,37 @@ def build_system_message(initial_prompt):
 
 def run_agent(args):
     """Run the LLM baseline agent."""
-    # Check LM Studio
-    resolved_base_url = resolve_lm_studio_base_url(args.base_url)
-    if resolved_base_url is None:
-        print(f"ERROR: LM Studio not responding at {args.base_url}")
-        print("Start LM Studio and load a model, then retry.")
-        sys.exit(1)
-    if resolved_base_url != args.base_url:
-        print(f"LM Studio detected at {resolved_base_url} (requested {args.base_url})")
-    args.base_url = resolved_base_url
-    api_model = ensure_lm_studio_model(args.base_url, args.model, args.context_limit)
-
-    client = OpenAI(base_url=args.base_url, api_key="lm-studio")
+    if args.provider == "lm-studio":
+        resolved_base_url = resolve_lm_studio_base_url(args.base_url)
+        if resolved_base_url is None:
+            print(f"ERROR: LM Studio not responding at {args.base_url}")
+            print("Start LM Studio and load a model, then retry.")
+            sys.exit(1)
+        if resolved_base_url != args.base_url:
+            print(f"LM Studio detected at {resolved_base_url} (requested {args.base_url})")
+        args.base_url = resolved_base_url
+        api_model = ensure_lm_studio_model(
+            args.base_url,
+            args.model,
+            args.context_limit,
+        )
+        model_provider = LmStudioProvider(
+            OpenAI(base_url=args.base_url, api_key="lm-studio"),
+            api_model,
+        )
+    else:
+        if not args.model.startswith("openai.gpt-5.6-"):
+            print("ERROR: Mantle rebuttal runs require an openai.gpt-5.6-* model")
+            sys.exit(2)
+        model_provider = MantleProvider(
+            model=args.model,
+            profile=args.aws_profile,
+            region=args.aws_region,
+            effort=args.reasoning_effort,
+            max_output_tokens=args.max_output_tokens,
+            timeout_seconds=args.request_timeout,
+            reset_interval=args.mantle_reset_interval,
+        )
 
     # Create and start environment
     task_spec = {
@@ -660,7 +681,10 @@ def run_agent(args):
     step_logger = None
 
     try:
-        step_logger = StepLogger(step_log_path)
+        step_logger = StepLogger(
+            step_log_path,
+            source="mantle_llm" if args.provider == "mantle" else "local_llm",
+        )
         print(f"Step log: {step_log_path}")
         # Get initial prompt
         prompt_blocks = env.get_prompt()
@@ -685,6 +709,7 @@ def run_agent(args):
         wall_start = time.monotonic()
         wall_budget = args.wall_timeout
         last_tick = 0
+        provider_error = None
 
         def current_buffer_snapshot():
             if not env.bridge:
@@ -720,26 +745,69 @@ def run_agent(args):
 
             # Call LLM
             step_wall_start = time.monotonic()
-            try:
-                api_messages = ctx.get_messages()
-                response = client.chat.completions.create(
-                    model=api_model,
-                    messages=api_messages,
-                    tools=active_tools,
-                    tool_choice="auto",
-                )
-            except Exception as e:
-                print(f"  LLM API error: {e}")
+            inference_wall_start = time.monotonic()
+            api_messages = ctx.get_messages()
+            response = None
+            request_retries = 0
+            while response is None:
+                try:
+                    response = model_provider.complete(api_messages, active_tools)
+                except Exception as e:
+                    if (
+                        args.provider == "mantle"
+                        and request_retries < args.request_retries
+                    ):
+                        request_retries += 1
+                        delay = min(2.0, 0.5 * (2 ** (request_retries - 1)))
+                        print(
+                            f"  LLM API error: {e}; retry "
+                            f"{request_retries}/{args.request_retries}"
+                        )
+                        time.sleep(delay)
+                        continue
+                    print(f"  LLM API error: {e}")
+                    if args.provider == "mantle":
+                        provider_error = f"{type(e).__name__}: {e}"
+                    break
+            if response is None:
+                if provider_error:
+                    break
                 time.sleep(1)
                 continue
+            inference_wall_ms = (time.monotonic() - inference_wall_start) * 1000
 
-            choice = response.choices[0]
-            assistant_msg = choice.message
+            assistant_msg = response
 
             # Extract token usage from response
             usage = response.usage
-            tokens_prompt = usage.prompt_tokens if usage else 0
-            tokens_completion = usage.completion_tokens if usage else 0
+            tokens_prompt = usage.prompt_tokens
+            tokens_completion = usage.completion_tokens
+            provider_extra = {
+                "provider": args.provider,
+                "provider_response_id": response.provider_response_id,
+                "inference_wall_ms": round(inference_wall_ms, 1),
+                "reasoning_tokens": usage.reasoning_tokens,
+                "request_retries": request_retries,
+                "reasoning_effort": (
+                    args.reasoning_effort if args.provider == "mantle" else None
+                ),
+                "conversation_reset": response.conversation_reset,
+            }
+
+            if len(assistant_msg.tool_calls) > 1:
+                for extra_call in assistant_msg.tool_calls[1:]:
+                    model_provider.record_tool_output(
+                        extra_call.id,
+                        "Error: Thaw permits exactly one tool call per turn.",
+                    )
+                assistant_msg = type(response)(
+                    content=response.content,
+                    tool_calls=response.tool_calls[:1],
+                    usage=response.usage,
+                    provider_response_id=response.provider_response_id,
+                    reasoning=response.reasoning,
+                    conversation_reset=response.conversation_reset,
+                )
 
             # If no tool call, re-prompt
             if not assistant_msg.tool_calls:
@@ -766,6 +834,7 @@ def run_agent(args):
                     action_result="no_tool_call", terminal=False,
                     buffer_snapshot=current_buffer_snapshot(),
                     final_corruption_state=current_corruption_state(),
+                    extra=provider_extra,
                 )
                 step += 1
                 continue
@@ -800,6 +869,7 @@ def run_agent(args):
                         "tool_call_id": tc.id,
                         "content": error_text,
                     })
+                    model_provider.record_tool_output(tc.id, error_text)
                     step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                     step_logger.log(
                         step=step, tick_before=last_tick, tick_after=last_tick, action_name=name,
@@ -817,6 +887,7 @@ def run_agent(args):
                         action_result="invalid_json", terminal=False,
                         buffer_snapshot=current_buffer_snapshot(),
                         final_corruption_state=current_corruption_state(),
+                        extra=provider_extra,
                     )
                     step += 1
                     continue
@@ -831,6 +902,7 @@ def run_agent(args):
                         "tool_call_id": tc.id,
                         "content": error_text,
                     })
+                    model_provider.record_tool_output(tc.id, error_text)
                     step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                     step_logger.log(
                         step=step, tick_before=last_tick, tick_after=last_tick, action_name=name,
@@ -848,7 +920,7 @@ def run_agent(args):
                         action_result="tool_error", terminal=False,
                         buffer_snapshot=current_buffer_snapshot(),
                         final_corruption_state=current_corruption_state(),
-                        extra={"error_text": error_text},
+                        extra={**provider_extra, "error_text": error_text},
                     )
                     step += 1
                     continue
@@ -859,6 +931,7 @@ def run_agent(args):
                         "tool_call_id": tc.id,
                         "content": text,
                     })
+                    model_provider.record_tool_output(tc.id, text)
                     step += 1
                     continue
 
@@ -901,6 +974,7 @@ def run_agent(args):
                     "tool_call_id": tc.id,
                     "content": truncated,
                 })
+                model_provider.record_tool_output(tc.id, truncated)
 
                 step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                 step_logger.log(
@@ -921,6 +995,7 @@ def run_agent(args):
                     buffer_snapshot=current_buffer_snapshot(),
                     final_corruption_state=current_corruption_state(),
                     extra={
+                        **provider_extra,
                         "tool_metadata": metadata,
                         "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
                     },
@@ -948,7 +1023,7 @@ def run_agent(args):
         print(f"  Step log: {step_log_path}")
 
         terminal_data = None
-        outcome = "max_steps_reached"
+        outcome = "provider_error" if provider_error else "max_steps_reached"
 
         if env.bridge and env.bridge.terminal_data:
             terminal_data = env.bridge.terminal_data
@@ -969,6 +1044,7 @@ def run_agent(args):
         # Machine-parseable result line (matches heuristic_agent.py format)
         result_obj = {
             "agent": "llm",
+            "provider": args.provider,
             "model": args.model,
             "config": args.config,
             "seed": args.seed,
@@ -979,6 +1055,8 @@ def run_agent(args):
             "synchronous": args.synchronous,
             "condition_id": args.condition_id,
         }
+        if provider_error:
+            result_obj["provider_error"] = provider_error
         if terminal_data:
             result_obj["outcome"] = terminal_data.get("outcome", "unknown")
             for k, v in terminal_data.items():
@@ -1003,7 +1081,7 @@ def main():
         help="Episode config name (default: route_phased)",
     )
     parser.add_argument(
-        "--tick-rate", type=int, default=2,
+        "--tick-rate", type=float, default=2,
         help="Sim tick rate (default: 2)",
     )
     parser.add_argument(
@@ -1015,12 +1093,58 @@ def main():
         help="LM Studio model name (default: qwen3.5)",
     )
     parser.add_argument(
+        "--provider",
+        choices=["lm-studio", "mantle"],
+        default="lm-studio",
+        help="Inference provider (default: lm-studio)",
+    )
+    parser.add_argument(
         "--synchronous", action="store_true",
         help="Run through the manual-step synchronous bridge mode",
     )
     parser.add_argument(
         "--base-url", default=DEFAULT_BASE_URL,
         help="LM Studio API URL (default: THAW_LM_STUDIO_BASE_URL or http://localhost:1234/v1; auto-detects 1235 fallback)",
+    )
+    parser.add_argument(
+        "--aws-profile",
+        default="bedrock",
+        help="AWS profile used to mint short-lived Mantle tokens",
+    )
+    parser.add_argument(
+        "--aws-region",
+        default="us-east-2",
+        help="Mantle region (default: us-east-2)",
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        choices=["low", "medium", "high"],
+        default="low",
+        help="Mantle reasoning effort",
+    )
+    parser.add_argument(
+        "--max-output-tokens",
+        type=int,
+        default=512,
+        help="Mantle per-turn output-token ceiling",
+    )
+    parser.add_argument(
+        "--request-timeout",
+        type=float,
+        default=180.0,
+        help="Mantle request timeout in seconds; the SDK does not retry implicitly",
+    )
+    parser.add_argument(
+        "--request-retries",
+        type=int,
+        default=0,
+        help="Explicit Mantle request retries; elapsed retry time remains measured",
+    )
+    parser.add_argument(
+        "--mantle-reset-interval",
+        type=int,
+        default=8,
+        help="Start a compact Mantle conversation checkpoint every N turns",
     )
     parser.add_argument(
         "--wall-timeout", type=int, default=600,
