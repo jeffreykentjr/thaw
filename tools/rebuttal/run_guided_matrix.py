@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import signal
@@ -61,6 +62,25 @@ VALID_OUTCOMES = {
     "wall_budget_exhausted",
     "infrastructure_failure",
 }
+
+
+class DuplicateResultKeyError(ValueError):
+    pass
+
+
+def _unique_result_object(pairs):
+    result = {}
+    for field, value in pairs:
+        if field in result:
+            raise DuplicateResultKeyError(
+                f"duplicate RESULT_JSON key: {field}"
+            )
+        result[field] = value
+    return result
+
+
+def _reject_result_constant(value: str):
+    raise ValueError(f"non-finite RESULT_JSON number: {value}")
 
 
 @contextmanager
@@ -152,6 +172,32 @@ def result_validation_error(result: object, spec) -> str | None:
         return f"invalid guided outcome: {result.get('outcome')!r}"
     if type(result.get("steps")) is not int or result["steps"] < 0:
         return f"invalid guided steps: {result.get('steps')!r}"
+    for field in ("skipped_unresolved", "move_mismatches", "rate_limit_skips"):
+        if type(result.get(field)) is not int or result[field] < 0:
+            return f"invalid guided {field}: {result.get(field)!r}"
+    for field in ("total_reward", "dp_min", "action_interval_jitter_cv"):
+        value = result.get(field)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            return f"invalid guided {field}: {value!r}"
+    if result["action_interval_jitter_cv"] != 0:
+        return (
+            "guided action_interval_jitter_cv must be zero: "
+            f"{result['action_interval_jitter_cv']!r}"
+        )
+    if result.get("action_interval_ticks") is not None:
+        return (
+            "guided action_interval_ticks must be null: "
+            f"{result.get('action_interval_ticks')!r}"
+        )
+    if result.get("reward_attribution") != "dispatch_time_v1":
+        return (
+            "invalid guided reward_attribution: "
+            f"{result.get('reward_attribution')!r}"
+        )
     return None
 
 
@@ -465,8 +511,12 @@ def build_attempt_record(
         parse_error = f"expected exactly one RESULT_JSON, found {len(matches)}"
     elif matches:
         try:
-            result = json.loads(matches[-1])
-        except json.JSONDecodeError as exc:
+            result = json.loads(
+                matches[0],
+                object_pairs_hook=_unique_result_object,
+                parse_constant=_reject_result_constant,
+            )
+        except (json.JSONDecodeError, DuplicateResultKeyError, ValueError) as exc:
             parse_error = f"malformed RESULT_JSON: {exc}"
     result_error = parse_error or result_validation_error(result, spec)
     infrastructure = (
@@ -568,16 +618,42 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
             started_at=started_at,
         ),
     )
+    process = None
     try:
-        process = subprocess.Popen(
-            cmd,
-            cwd=ROOT,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            start_new_session=True,
+        with deferred_termination_signals():
+            process = subprocess.Popen(
+                cmd,
+                cwd=ROOT,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                start_new_session=True,
+            )
+    except (KeyboardInterrupt, RunnerSignal) as exc:
+        if process is not None:
+            terminate_process_group(process)
+        interrupted_signal = (
+            signal.SIGINT if isinstance(exc, KeyboardInterrupt) else exc.signum
         )
+        record = build_attempt_record(
+            out_dir=out_dir,
+            spec=spec,
+            attempt=attempt,
+            paths=paths,
+            cmd=cmd,
+            started_at=started_at,
+            started=started,
+            output="runner interrupted during child startup\n",
+            returncode=(
+                process.returncode
+                if process is not None and process.returncode is not None
+                else -1
+            ),
+            timed_out=False,
+            interrupted_signal=interrupted_signal,
+        )
+        return persist_attempt_record(out_dir, spec, attempt, record)
     except Exception as exc:
         record = build_attempt_record(
             out_dir=out_dir,
@@ -791,6 +867,16 @@ def execute_phase(args) -> int:
 
     manifest["status"] = "complete"
     if args.phase == "smoke":
+        smoke_records = final_complete_records(records)
+        expected_key = (condition_id(60, True), 0)
+        smoke_record = smoke_records.get(expected_key)
+        smoke_outcome = outcome(smoke_record) if smoke_record else "missing"
+        if smoke_outcome != "win":
+            manifest["status"] = "blocked"
+            manifest["gate_result"] = smoke_outcome
+            manifest["ended_at"] = utc_now()
+            write_json(manifest_path, manifest)
+            return 3
         manifest["gate_result"] = "win"
     if args.phase in {"pilot", "extension"}:
         current = rate_outcomes(out_dir)

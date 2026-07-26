@@ -6,6 +6,7 @@ import json
 import signal
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -50,6 +51,27 @@ class GuidedRunnerTest(unittest.TestCase):
             "interrupted_signal": interrupted_signal,
             "result": {"outcome": result_outcome},
         }
+
+    def valid_result(self, **overrides):
+        result = {
+            "agent": "dp_replay",
+            "config": runner.EPISODE,
+            "seed": 0,
+            "synchronous": False,
+            "guided_mantle": True,
+            "steps": 1,
+            "outcome": "win",
+            "skipped_unresolved": 0,
+            "move_mismatches": 0,
+            "rate_limit_skips": 0,
+            "total_reward": 0.0,
+            "dp_min": 1.0,
+            "action_interval_jitter_cv": 0.0,
+            "action_interval_ticks": None,
+            "reward_attribution": "dispatch_time_v1",
+        }
+        result.update(overrides)
+        return result
 
     def write_phase(self, phase, records, **manifest_values):
         phase_dir = self.out_dir / phase
@@ -241,6 +263,42 @@ class GuidedRunnerTest(unittest.TestCase):
         self.assertEqual(code, 0)
         run.assert_not_called()
 
+    def test_resume_preserves_smoke_loss_gate(self):
+        self.write_phase(
+            "smoke",
+            [self.record(60, "loss", synchronous=True)],
+            gate_result="loss",
+        )
+        manifest_path = self.out_dir / "smoke" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["specs"] = runner.make_manifest(
+            {"commit": "abc", "upstream_commit": "abc"},
+            self.args("smoke"),
+            [(60, 0, True)],
+            [],
+        )["specs"]
+        manifest_path.write_text(json.dumps(manifest))
+        with (
+            mock.patch.object(
+                runner,
+                "require_resume_preflight",
+                return_value={
+                    "commit": "abc",
+                    "upstream_commit": "abc",
+                    "clean_status": "resume artifacts only",
+                },
+            ),
+            mock.patch.object(runner, "run_attempt") as run,
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            code = runner.execute_phase(self.args("smoke", resume=True))
+        self.assertEqual(code, 3)
+        run.assert_not_called()
+        self.assertEqual(
+            runner.phase_manifest(self.out_dir, "smoke")["gate_result"],
+            "loss",
+        )
+
     def test_interrupted_attempt_is_returned_for_persistence(self):
         phase_dir = self.out_dir / "smoke"
         for child in ("logs", "actions", "traces", "guidance"):
@@ -328,6 +386,48 @@ class GuidedRunnerTest(unittest.TestCase):
             json.loads(journals[0].read_text())["status"], "running"
         )
 
+    def test_signal_after_popen_terminates_owned_child(self):
+        phase_dir = self.out_dir / "smoke"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+
+        class RunningProcess:
+            pid = 123
+            returncode = -signal.SIGTERM
+
+        process = RunningProcess()
+
+        context_calls = 0
+
+        @contextmanager
+        def signal_on_popen_exit():
+            nonlocal context_calls
+            context_calls += 1
+            yield
+            if context_calls == 2:
+                raise runner.RunnerSignal(signal.SIGTERM)
+
+        with (
+            mock.patch.object(
+                runner.subprocess, "Popen", return_value=process
+            ),
+            mock.patch.object(
+                runner,
+                "deferred_termination_signals",
+                signal_on_popen_exit,
+            ),
+            mock.patch.object(
+                runner, "terminate_process_group"
+            ) as terminate,
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            result = runner.run_attempt(
+                phase_dir, (60, 0, True), attempt=0
+            )
+        terminate.assert_called_once_with(process)
+        self.assertEqual(result["interrupted_signal"], signal.SIGTERM)
+        self.assertEqual(result["status"], "infrastructure_failure")
+
     def test_empty_result_json_is_infrastructure_not_controller_loss(self):
         phase_dir = self.out_dir / "pilot"
         for child in ("logs", "actions", "traces", "guidance"):
@@ -371,15 +471,7 @@ class GuidedRunnerTest(unittest.TestCase):
         self.assertIn("exactly one", record["result_validation_error"])
 
     def test_result_validation_rejects_bool_aliases_and_negative_steps(self):
-        valid = {
-            "agent": "dp_replay",
-            "config": runner.EPISODE,
-            "seed": 0,
-            "synchronous": False,
-            "guided_mantle": True,
-            "steps": 1,
-            "outcome": "win",
-        }
+        valid = self.valid_result()
         for field, value in (
             ("seed", False),
             ("synchronous", 0),
@@ -393,6 +485,48 @@ class GuidedRunnerTest(unittest.TestCase):
                         result, (24, 0, False)
                     )
                 )
+
+    def test_result_parser_rejects_duplicate_keys_and_nonfinite_values(self):
+        phase_dir = self.out_dir / "pilot"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+        paths = runner.output_paths(phase_dir, (24, 0, False), 0)
+        valid_json = json.dumps(self.valid_result())
+        duplicate = valid_json.replace(
+            '"outcome": "win"',
+            '"outcome": "loss", "outcome": "win"',
+        )
+        nonfinite = valid_json.replace(
+            '"total_reward": 0.0', '"total_reward": NaN'
+        )
+        for payload in (duplicate, nonfinite):
+            with self.subTest(payload=payload):
+                record = runner.build_attempt_record(
+                    out_dir=phase_dir,
+                    spec=(24, 0, False),
+                    attempt=0,
+                    paths=paths,
+                    cmd=["agent"],
+                    started_at="2026-07-26T00:00:00+00:00",
+                    started=runner.time.monotonic(),
+                    output=f"RESULT_JSON: {payload}\n",
+                    returncode=0,
+                    timed_out=False,
+                    interrupted_signal=None,
+                )
+                self.assertEqual(
+                    record["status"], "infrastructure_failure"
+                )
+                self.assertIn(
+                    "malformed", record["result_validation_error"]
+                )
+
+    def test_result_schema_rejects_string_reward(self):
+        result = self.valid_result(total_reward="0.0")
+        self.assertIn(
+            "total_reward",
+            runner.result_validation_error(result, (24, 0, False)),
+        )
 
     def test_attempt_journal_recovers_record_missing_from_summary(self):
         phase_dir = self.out_dir / "smoke"

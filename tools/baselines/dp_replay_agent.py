@@ -1526,6 +1526,37 @@ def run(
                         ),
                         default=tick_before_inference,
                     )
+                    if env._check_finished():
+                        terminal_tick = (
+                            (env.bridge.terminal_data or {}).get(
+                                "survival_ticks"
+                            )
+                        )
+                        if (
+                            isinstance(terminal_tick, int)
+                            and not isinstance(terminal_tick, bool)
+                        ):
+                            tick_after_inference = max(
+                                tick_after_inference, terminal_tick
+                            )
+                    if (
+                        not synchronous
+                        and tick_after_inference <= tick_before_inference
+                    ):
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = (
+                            "continuous post-inference refresh did not "
+                            "produce a newer tick"
+                        )
+                        guidance_adapter.record(
+                            decision=decision,
+                            step=step + 1,
+                            agent_id=next_aid,
+                            tick_after=tick_after_inference,
+                            tick_before=tick_before_inference,
+                        )
+                        idle_agents.appendleft(next_aid)
+                        break
                     guidance_adapter.record(
                         decision=decision,
                         step=step + 1,
