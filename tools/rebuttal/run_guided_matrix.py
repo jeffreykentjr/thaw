@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
+import hashlib
 import json
 import math
 import os
@@ -236,16 +238,21 @@ def extension_direction(initial: dict[int, str]) -> str | None:
     return None
 
 
-def next_extension_specs(out_dir: Path) -> list[tuple[int, int, bool]]:
+def extension_plan(out_dir: Path) -> list[tuple[int, int, bool]]:
     require_completed_phase(out_dir, "pilot")
     current = rate_outcomes(out_dir)
     initial = {rate: current[rate] for rate in INITIAL_RATES if rate in current}
     direction = extension_direction(initial)
-    if direction is None:
-        return []
-    candidates = (
-        HIGH_EXTENSION_RATES if direction == "high" else LOW_EXTENSION_RATES
-    )
+    if direction == "high":
+        return [(rate, 0, False) for rate in HIGH_EXTENSION_RATES]
+    if direction == "low":
+        return [(rate, 0, False) for rate in LOW_EXTENSION_RATES]
+    return []
+
+
+def next_extension_specs(out_dir: Path) -> list[tuple[int, int, bool]]:
+    current = rate_outcomes(out_dir)
+    candidates = [rate for rate, _, _ in extension_plan(out_dir)]
     pending = []
     for rate in candidates:
         if selected_transition(current) is not None:
@@ -293,7 +300,9 @@ def validate_phase_preconditions(args, out_dir: Path) -> None:
         return
     if args.phase == "extension":
         require_completed_phase(out_dir, "pilot")
-        if not next_extension_specs(out_dir):
+        if not extension_plan(out_dir):
+            raise RuntimeError("no cadence extension is prescribed")
+        if not args.resume and not next_extension_specs(out_dir):
             raise RuntimeError("no cadence extension is currently required")
         return
     if args.phase == "confirmation":
@@ -317,7 +326,7 @@ def phase_specs(args, out_dir: Path | None = None) -> list[tuple[int, int, bool]
             if not args.rates:
                 raise ValueError("extension requires protocol state or --rates")
             return [(rate, 0, False) for rate in args.rates]
-        return next_extension_specs(out_dir)
+        return extension_plan(out_dir)
     if args.phase == "confirmation":
         rates = (
             confirmation_rates(out_dir)
@@ -829,7 +838,33 @@ def append_record(summary, manifest: dict, manifest_path: Path, records, record)
         write_json(manifest_path, manifest)
 
 
+@contextmanager
+def phase_execution_lock(out_dir: Path, phase: str):
+    identity = f"{out_dir.resolve()}:{phase}".encode()
+    digest = hashlib.sha256(identity).hexdigest()[:20]
+    lock_path = Path("/tmp") / f"thaw-guided-{digest}.lock"
+    handle = lock_path.open("a+")
+    try:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError(
+                f"another runner holds the {phase} phase lock"
+            ) from exc
+        yield
+    finally:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            handle.close()
+
+
 def execute_phase(args) -> int:
+    with phase_execution_lock(args.out_dir, args.phase):
+        return _execute_phase_locked(args)
+
+
+def _execute_phase_locked(args) -> int:
     out_dir = args.out_dir.resolve()
     phase_dir = out_dir / args.phase
     existing_manifest = phase_manifest(out_dir, args.phase)
@@ -857,9 +892,14 @@ def execute_phase(args) -> int:
             f"{summary_path} already exists; pass --resume to retain attempts"
         )
     completed_keys = set(final_complete_records(records))
+    candidate_specs = (
+        next_extension_specs(out_dir)
+        if args.phase == "extension"
+        else specs
+    )
     pending = [
         spec
-        for spec in specs
+        for spec in candidate_specs
         if (condition_id(spec[0], spec[2]), spec[1]) not in completed_keys
     ]
     if existing_manifest is not None:
