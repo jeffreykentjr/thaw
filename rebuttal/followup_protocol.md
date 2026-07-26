@@ -25,12 +25,14 @@ families and does not edit the submitted manuscript.
 - Frontier model: `openai.gpt-5.6-terra` through AWS Bedrock/Mantle,
   profile `bedrock`, region `us-east-2`, reasoning effort `low`.
 
-Every run manifest records the exact Git commit, command, seed, episode,
-provider/model, tick rate, synchronous mode, and output paths. Expensive
-batches begin only from a clean tree whose HEAD is pushed to the upstream
-branch. Runners enforce this preflight unless explicitly invoked in
-`--smoke-test` mode. Completed batches are committed and pushed before the
-next batch.
+Every run manifest records the exact Git commit, upstream commit, clean-tree
+status, command, seed, episode, provider/model, tick rate, synchronous mode,
+output paths, start/end timestamps, attempt history, Python version, installed
+package versions, and Rust simulator SHA-256. Expensive batches begin only
+from a clean tree whose HEAD is pushed to the upstream branch. Runners enforce
+this preflight. `--smoke-test` may exempt exactly one explicitly named
+condition/seed run, never a matrix. Completed batches are committed and pushed
+before the next batch.
 
 ## 1. Planner-guided real-latency experiment
 
@@ -51,10 +53,28 @@ continuation, `tool_choice=required`, no temperature parameter, 256 maximum
 output tokens, 180-second request timeout, zero provider retries, and no
 implicit SDK retries.
 
-Normalize JSON object key order and numeric representations, then require an
-exact action-name and argument match. Never substitute the expected action for
-a mismatch. A missing, malformed, extra, or mismatched call terminates the run
-as `planner_adherence_failure`.
+The exact system instruction is:
+
+> You are a deterministic dispatch adapter. The planner has already selected
+> one command. Emit exactly one call to the provided function, reproducing
+> REQUIRED_ARGUMENTS exactly. Do not explain, omit, add, or change fields.
+
+The sole user input is canonical compact JSON with sorted keys:
+`{"REQUIRED_ACTION":{"arguments":<object>,"function":<name>}}`. The request
+contains exactly one function tool, named for the expected action, whose
+object schema contains exactly the expected argument keys, requires all keys,
+sets `additionalProperties=false`, and constrains each leaf to the expected
+value with a one-element `enum`. No observation, history, outcome, or
+free-form planning context is sent.
+
+Parse arguments with rejection of NaN and infinities. Canonicalization sorts
+object keys recursively, preserves list order, distinguishes booleans from
+numbers, and converts finite numeric leaves through exact decimal text so
+`1`, `1.0`, and `1e0` compare equal while no other values do. Strings and null
+remain unchanged. Require exact action-name and canonical-argument equality.
+Never substitute the expected action for a mismatch. A missing, malformed,
+extra, or mismatched call terminates the run as
+`planner_adherence_failure`.
 
 Before dispatch, refresh observations after inference so the command is sent
 against the current simulation tick. Log expected and emitted actions,
@@ -94,34 +114,41 @@ An outcome-flip claim requires at least 8/10 end-to-end wins at the lower
 cadence and at most 2/10 at the higher cadence, with non-overlapping Wilson
 95% win-rate intervals. Provider and adherence failures count as losses in
 this primary estimand and are also reported separately. Otherwise report the
-measured trend without claiming a flip. An infrastructure failure means the
-simulator did not start, an output path could not be written, or the process
-was externally killed before a provider request; only these failures may be
-rerun once, with both attempts retained.
+measured trend without claiming a flip. Call it a latency-specific simulator
+outcome flip only if at least 8/10 high-cadence runs are simulator-recorded
+losses after every attempted model call adhered and no provider failure
+occurred. If the numerical threshold holds because of provider or adherence
+failures, call it only an end-to-end cadence flip.
+
+Infrastructure failures include simulator startup/crash, runner exceptions,
+unwritable outputs, and externally signaled termination regardless of whether
+a provider request already occurred. They are invalid observations, not
+controller losses, and may be rerun once with both attempts retained. A
+repeat leaves the batch incomplete and blocks outcome claims. A confirmed
+runner bug requires a fix, a new implementation red-team pass, and rerun of
+the entire affected batch. A provider request exception or timeout is instead
+a `provider_failure` and an end-to-end loss.
 
 ## 2. Existing frontier/control cells to n=10
 
-Extend only these already-defined `route_phased` conditions:
+Rerun exactly ten fresh seeds, 0--9, for each of these already-defined
+`route_phased` conditions under one implementation:
 
-| Condition | Existing seeds | Add |
-|---|---:|---:|
-| Terra, 60 Hz, continuous, default prompt | 0--4 | 5--9 |
-| Luna, 60 Hz, continuous, default prompt | 0--4 | 5--9 |
-| Qwen-4B, 60 Hz, continuous, default prompt | 0--4 | 5--9 |
-| Terra, 60 Hz, paused, default prompt | 0--2 | 3--9 |
-| Terra, 60 Hz, continuous, SOP prompt | 0 | 1--9 |
-| Terra, 60 Hz, paused, SOP prompt | 0 | 1--9 |
+| Condition | Fresh seeds |
+|---|---:|
+| Terra, 60 Hz, continuous, default prompt | 0--9 |
+| Luna, 60 Hz, continuous, default prompt | 0--9 |
+| Qwen-4B, 60 Hz, continuous, default prompt | 0--9 |
+| Terra, 60 Hz, paused, default prompt | 0--9 |
+| Terra, 60 Hz, continuous, SOP prompt | 0--9 |
+| Terra, 60 Hz, paused, SOP prompt | 0--9 |
 
-No new model family, prompt variant, or configuration is selected after
-seeing outcomes. Summaries report outcomes, survival, reward, deposits,
-invalid calls, request latency, ticks consumed, and Wilson intervals.
-
-Old and added records retain a `batch_id` and implementation commit. Before
-combining them, compare Git blob IDs for `llm_agent.py`, `llm_providers.py`,
-the trace schema, OpenReward server/reward code, and `route_phased.toml`.
-If any behavior-relevant blob differs, rerun all ten observations for the
-affected condition under one implementation. Otherwise combine while
-retaining batch as a reported provenance field.
+No old record is included in the primary n=10 estimates because the provider
+implementation differs. Preserve old evidence as a separately named
+historical batch. No new model family, prompt variant, or configuration is
+selected after seeing outcomes. Summaries report outcomes, survival, reward,
+deposits, invalid calls, request latency, ticks consumed, and Wilson
+intervals.
 
 ## 3. Full configuration factorial
 
@@ -149,14 +176,26 @@ interactions, and the four-way interaction. If seeds unexpectedly differ,
 report the range and retain all records, but do not add an inferential model
 without a new preregistration.
 
+Code each low/base level as -1 and each high/modified level as +1:
+2/4 scientists, asymmetric/symmetric drains, base/richer graph, and K=0/10.
+For every non-empty factor subset S and metric y, report the signed contrast
+`(2/16) * sum_i(y_i * product_{j in S} x_ij)`. Thus a positive main effect
+means the +1 level increases the metric, and all interactions use the same
+fixed scale.
+
 ## 5. Systematic qualitative and exploit audit
 
 Create one structured audit row per frontier and planner-guided run. Audit
 these archived slices in addition:
 
-- Both 27B `route_interconnected` directories, step 0, all rollouts.
-- 4B `route_interconnected`, steps 0 and 9, all rollouts.
-- 4B `route_phased`, steps 0 and 9, all validation rollouts.
+- `qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z`,
+  step 0, all rollouts.
+- `qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z`,
+  step 0, all rollouts.
+- `qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z`,
+  steps 0 and 9, all rollouts.
+- `qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z`, steps 0 and
+  9, all validation rollouts.
 
 The adjacent archive remains immutable; commit the two summary CSVs and a
 sorted per-file checksum manifest before using raw traces. Labels:
@@ -169,12 +208,16 @@ sorted per-file checksum manifest before using raw traces. Labels:
 - `observation_loop`
 - `provider_failure`
 - `planner_adherence_failure`
+- `unproductive_other`
 
 Assign exactly one primary label with this precedence:
 `provider_failure`, `planner_adherence_failure`, `success`,
 `invalid_precondition_loop`, `observation_loop`, `cancellation`,
-`lane_neglect`, `productive_too_slow`. Preserve all matching secondary flags.
+`lane_neglect`, `productive_too_slow`, `unproductive_other`. Preserve all
+matching secondary flags.
 
+- `provider_failure`: the runner records a provider API exception or timeout
+  and no simulator terminal outcome supersedes it.
 - `invalid_precondition_loop`: at least three consecutive invalid or
   failed-precondition calls with the same action/target and no productive
   completion between them.
@@ -186,6 +229,7 @@ Assign exactly one primary label with this precedence:
   deposits while at least one other lane receives a successful deposit.
 - `productive_too_slow`: residual loss with at least one successful gather,
   process, and deposit and none of the higher-precedence failure labels.
+- `unproductive_other`: residual non-win not matching any prior label.
 - `success`: simulator outcome is win.
 
 Each row records evidence file plus line/step/tick offsets, action counts,
@@ -205,6 +249,22 @@ Cohen's kappa, preserve both labels, and adjudicate disagreements with
 explicit trace evidence. Do not infer reward hacking from reward/outcome
 disagreement alone; require a repeated behavior that increases shaped reward
 while defeating the task objective.
+
+Identifiers are fixed as follows:
+
+- `run_id`: for frontier/guided runs,
+  `<batch_id>/<condition_id>/seed-<seed>`; for archive runs, the rollout
+  JSON path relative to `post_retune_r7`.
+- `source_family`: exactly `frontier`, `guided`, `archived_qwen_zero_shot`,
+  or `archived_qwen_rl_final`.
+- `condition_id`: the manifest label for frontier/guided runs; for archive
+  runs, `<top-level-directory>/step-<step>`.
+- `terminal_outcome`: the manifest result for frontier/guided runs. For
+  archive runs, join `summary_rollouts.csv` by directory, step, and
+  `rollout_id`; classify `success` iff `survival_ticks` reaches the episode
+  `max_ticks` (36,000 for `route_interconnected`, 18,000 for
+  `route_phased`), otherwise `loss`. Missing joins are `unknown` and remain
+  their own stratum.
 
 ## Red-team gates
 
