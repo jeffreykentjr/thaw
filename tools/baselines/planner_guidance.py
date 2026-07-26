@@ -242,6 +242,19 @@ class GuidedMantleAdapter:
         except ProviderRequestError as exc:
             error = f"{type(exc).__name__}: {exc}"
         elapsed_ms = round((time.monotonic() - started) * 1000, 3)
+        previous_response_id_sent = getattr(
+            provider, "last_previous_response_id_sent", None
+        )
+        conversation_reset = getattr(
+            provider, "last_conversation_reset", None
+        )
+        if response is not None:
+            previous_response_id_sent = response.previous_response_id_sent
+            conversation_reset = response.conversation_reset
+        if previous_response_id_sent is None:
+            previous_response_id_sent = False
+        if conversation_reset is None:
+            conversation_reset = False
 
         emitted_action = None
         emitted_arguments: Any = None
@@ -257,6 +270,7 @@ class GuidedMantleAdapter:
                 emitted_action == action_name
                 and matches
                 and not (response.content or "").strip()
+                and not (response.reasoning or "").strip()
             )
             if adherence:
                 status = "adherent"
@@ -284,11 +298,9 @@ class GuidedMantleAdapter:
             response_content=response.content if response is not None else "",
             response_reasoning=response.reasoning if response is not None else "",
             request_retries=0,
-            conversation_reset=(
-                response.conversation_reset if response is not None else False
-            ),
-            fresh_request=True,
-            previous_response_id_sent=False,
+            conversation_reset=conversation_reset,
+            fresh_request=not previous_response_id_sent,
+            previous_response_id_sent=previous_response_id_sent,
             error=error,
         )
         return decision
