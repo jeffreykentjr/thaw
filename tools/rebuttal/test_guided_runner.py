@@ -210,6 +210,15 @@ class GuidedRunnerTest(unittest.TestCase):
             [self.record(60, "win", synchronous=True)],
             gate_result="win",
         )
+        manifest_path = self.out_dir / "smoke" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["specs"] = runner.make_manifest(
+            {"commit": "abc", "upstream_commit": "abc"},
+            self.args("smoke"),
+            [(60, 0, True)],
+            [],
+        )["specs"]
+        manifest_path.write_text(json.dumps(manifest))
         with (
             mock.patch.object(
                 runner,
@@ -288,6 +297,37 @@ class GuidedRunnerTest(unittest.TestCase):
             "cannot exec", Path(result["paths"]["log"]).read_text()
         )
 
+    def test_post_child_exception_leaves_started_attempt_journal(self):
+        phase_dir = self.out_dir / "smoke"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+
+        class FinishedProcess:
+            pid = 123
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                return ("RESULT_JSON: {}\n", None)
+
+        with (
+            mock.patch.object(
+                runner.subprocess, "Popen", return_value=FinishedProcess()
+            ),
+            mock.patch.object(
+                runner,
+                "build_attempt_record",
+                side_effect=runner.RunnerSignal(signal.SIGTERM),
+            ),
+            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+        ):
+            with self.assertRaises(runner.RunnerSignal):
+                runner.run_attempt(phase_dir, (60, 0, True), attempt=0)
+        journals = list((phase_dir / "attempts").glob("*.json"))
+        self.assertEqual(len(journals), 1)
+        self.assertEqual(
+            json.loads(journals[0].read_text())["status"], "running"
+        )
+
     def test_empty_result_json_is_infrastructure_not_controller_loss(self):
         phase_dir = self.out_dir / "pilot"
         for child in ("logs", "actions", "traces", "guidance"):
@@ -307,7 +347,52 @@ class GuidedRunnerTest(unittest.TestCase):
             interrupted_signal=None,
         )
         self.assertEqual(record["status"], "infrastructure_failure")
-        self.assertIn("field", record["result_validation_error"])
+        self.assertIn("agent", record["result_validation_error"])
+
+    def test_multiple_result_json_records_are_infrastructure(self):
+        phase_dir = self.out_dir / "pilot"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+        paths = runner.output_paths(phase_dir, (24, 0, False), 0)
+        record = runner.build_attempt_record(
+            out_dir=phase_dir,
+            spec=(24, 0, False),
+            attempt=0,
+            paths=paths,
+            cmd=["agent"],
+            started_at="2026-07-26T00:00:00+00:00",
+            started=runner.time.monotonic(),
+            output="RESULT_JSON: {}\nRESULT_JSON: {}\n",
+            returncode=0,
+            timed_out=False,
+            interrupted_signal=None,
+        )
+        self.assertEqual(record["status"], "infrastructure_failure")
+        self.assertIn("exactly one", record["result_validation_error"])
+
+    def test_result_validation_rejects_bool_aliases_and_negative_steps(self):
+        valid = {
+            "agent": "dp_replay",
+            "config": runner.EPISODE,
+            "seed": 0,
+            "synchronous": False,
+            "guided_mantle": True,
+            "steps": 1,
+            "outcome": "win",
+        }
+        for field, value in (
+            ("seed", False),
+            ("synchronous", 0),
+            ("guided_mantle", 1),
+            ("steps", -1),
+        ):
+            result = {**valid, field: value}
+            with self.subTest(field=field):
+                self.assertIsNotNone(
+                    runner.result_validation_error(
+                        result, (24, 0, False)
+                    )
+                )
 
     def test_attempt_journal_recovers_record_missing_from_summary(self):
         phase_dir = self.out_dir / "smoke"
@@ -331,13 +416,25 @@ class GuidedRunnerTest(unittest.TestCase):
             "rebuttal/runs/guided_v1/smoke/summary.jsonl\n",
             "rebuttal/runs/guided_v1/smoke/logs/run.log\n",
         ]
-        with mock.patch.object(
-            runner.subprocess,
-            "check_output",
-            side_effect=commands,
+        runtime = {
+            "python": "py",
+            "platform": "platform",
+            "packages": {"x": "1"},
+            "simulator_path": "/sim",
+            "simulator_sha256": "sha",
+        }
+        with (
+            mock.patch.object(
+                runner.subprocess,
+                "check_output",
+                side_effect=commands,
+            ),
+            mock.patch.object(
+                runner, "runtime_provenance", return_value=runtime
+            ),
         ):
             result = runner.require_resume_preflight(
-                {"commit": "original"}, phase_dir
+                {"commit": "original", **runtime}, phase_dir
             )
         self.assertEqual(result["commit"], "original")
 
@@ -351,14 +448,26 @@ class GuidedRunnerTest(unittest.TestCase):
             "tools/rebuttal/run_guided_matrix.py\n",
             "",
         ]
-        with mock.patch.object(
-            runner.subprocess,
-            "check_output",
-            side_effect=commands,
+        runtime = {
+            "python": "py",
+            "platform": "platform",
+            "packages": {},
+            "simulator_path": "/sim",
+            "simulator_sha256": "sha",
+        }
+        with (
+            mock.patch.object(
+                runner.subprocess,
+                "check_output",
+                side_effect=commands,
+            ),
+            mock.patch.object(
+                runner, "runtime_provenance", return_value=runtime
+            ),
         ):
             with self.assertRaisesRegex(RuntimeError, "outside"):
                 runner.require_resume_preflight(
-                    {"commit": "original"}, phase_dir
+                    {"commit": "original", **runtime}, phase_dir
                 )
 
     def test_resume_preflight_rejects_new_commit(self):
@@ -373,6 +482,33 @@ class GuidedRunnerTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "original"):
                 runner.require_resume_preflight(
                     {"commit": "original"}, phase_dir
+                )
+
+    def test_resume_preflight_rejects_changed_runtime(self):
+        phase_dir = (
+            runner.ROOT / "rebuttal/runs/guided_v1/smoke"
+        ).resolve()
+        old_runtime = {
+            "python": "py",
+            "platform": "platform",
+            "packages": {},
+            "simulator_path": "/sim",
+            "simulator_sha256": "old",
+        }
+        new_runtime = {**old_runtime, "simulator_sha256": "new"}
+        with (
+            mock.patch.object(
+                runner.subprocess,
+                "check_output",
+                side_effect=["original\n", "original\n"],
+            ),
+            mock.patch.object(
+                runner, "runtime_provenance", return_value=new_runtime
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "simulator_sha256"):
+                runner.require_resume_preflight(
+                    {"commit": "original", **old_runtime}, phase_dir
                 )
 
     def test_manifest_records_explicit_runtime_identity(self):
