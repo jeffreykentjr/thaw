@@ -162,6 +162,23 @@ class MantleProviderTest(unittest.TestCase):
         self.assertNotIn("previous_response_id", fake.calls[1])
         self.assertIn("tick 9", fake.calls[1]["input"][0]["content"])
 
+    def test_required_tool_choice_is_forwarded(self):
+        fake = FakeClient([response("resp-1", [])])
+        provider = MantleProvider(
+            model="model",
+            profile="unused",
+            tool_choice="required",
+            client_factory=lambda: fake,
+        )
+        provider.complete(
+            [
+                {"role": "system", "content": "system"},
+                {"role": "user", "content": "call"},
+            ],
+            [CHAT_TOOL],
+        )
+        self.assertEqual(fake.calls[0]["tool_choice"], "required")
+
 
 if __name__ == "__main__":
     unittest.main()

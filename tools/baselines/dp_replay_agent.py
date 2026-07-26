@@ -49,6 +49,7 @@ from dp_schedule_optimizer import LaneTrip, ComboTrip, RoundInfo, RoundAction
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 from _latency_gate import LatencyGate
 from _dispatch_reward import emit_dispatch_events
+from planner_guidance import GuidedMantleAdapter, expected_action_arguments
 
 # Sim-side blocking action types (shared with heuristic).
 _BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repair", "repel"})
@@ -657,6 +658,11 @@ def run(
     jsonl_log: str | None = None,
     action_interval_ticks: int | None = None,
     action_interval_jitter_cv: float = 0.0,
+    guided_mantle: bool = False,
+    guidance_log: str | None = None,
+    aws_profile: str = "bedrock",
+    aws_region: str = "us-east-2",
+    wall_timeout_seconds: float = 3600.0,
 ) -> None:
     # --- Phase 1: load episode and obtain schedule ---
     episode_path = None
@@ -792,6 +798,18 @@ def run(
     total_reward = 0.0
     action_fh = open(action_log, "w") if action_log else None
     jsonl_fh = open(jsonl_log, "w") if jsonl_log else None
+    guidance_adapter = None
+    if guided_mantle:
+        if not guidance_log:
+            raise ValueError("--guidance-log is required with --guided-mantle")
+        guidance_adapter = GuidedMantleAdapter(
+            Path(guidance_log),
+            profile=aws_profile,
+            region=aws_region,
+        )
+    run_wall_start = _time.monotonic()
+    forced_outcome: str | None = None
+    forced_error: str | None = None
     dp_to_sim_node: dict[str, int] = {}
 
     def _round_idx_for_tick(tick: int) -> int:
@@ -1061,6 +1079,13 @@ def run(
             if env._check_finished():
                 final_result_obj = env._make_terminal_output()
                 break
+            if (
+                guidance_adapter is not None
+                and wall_timeout_seconds > 0
+                and _time.monotonic() - run_wall_start >= wall_timeout_seconds
+            ):
+                forced_outcome = "wall_budget_exhausted"
+                break
 
             all_obs = env.bridge.get_all_latest()
             if not all_obs or len(all_obs) < agent_count:
@@ -1215,7 +1240,6 @@ def run(
                             gate_reason = "resolver_skip"
                         else:
                             action_name, params = resolved
-                            agent_queues[next_aid].pop(0)
 
                 # Noop branch: don't send anything to the sim. Re-queue the
                 # agent so they get tried again next tick, and emit a JSONL
@@ -1238,6 +1262,56 @@ def run(
 
                 # Real action: send it.
                 payload = build_action_payload(next_aid, action_name, params)
+                if guidance_adapter is not None:
+                    guidance_args = expected_action_arguments(
+                        next_aid, action_name, params
+                    )
+                    tick_before_inference = cur_tick
+                    decision = guidance_adapter.authorize(
+                        action_name=action_name,
+                        arguments=guidance_args,
+                        tick_before=tick_before_inference,
+                        step=step + 1,
+                        agent_id=next_aid,
+                    )
+                    refreshed = env.bridge.get_all_latest()
+                    tick_after_inference = max(
+                        (
+                            refreshed_obs.get("tick", tick_before_inference)
+                            for refreshed_obs in refreshed.values()
+                        ),
+                        default=tick_before_inference,
+                    )
+                    guidance_adapter.record_tick_after(
+                        step=step + 1,
+                        tick_after=tick_after_inference,
+                        tick_before=tick_before_inference,
+                    )
+                    if env._check_finished():
+                        final_result_obj = env._make_terminal_output()
+                        idle_agents.appendleft(next_aid)
+                        break
+                    if not decision.adherence:
+                        forced_outcome = decision.status
+                        forced_error = decision.error
+                        idle_agents.appendleft(next_aid)
+                        break
+                    if (
+                        wall_timeout_seconds > 0
+                        and _time.monotonic() - run_wall_start
+                        >= wall_timeout_seconds
+                    ):
+                        forced_outcome = "wall_budget_exhausted"
+                        idle_agents.appendleft(next_aid)
+                        break
+                    cur_tick = tick_after_inference
+                    if next_aid in refreshed:
+                        obs = refreshed[next_aid]
+                    all_obs = refreshed
+
+                # Queue mutation occurs only after guided adherence succeeds.
+                if agent_queues[next_aid] and agent_queues[next_aid][0] is spec:
+                    agent_queues[next_aid].pop(0)
                 env.bridge.send_action(next_aid, payload)
                 gate.on_dispatch(cur_tick)
 
@@ -1287,6 +1361,11 @@ def run(
                 dispatched_obs = obs
                 dispatched_spec = spec
                 dispatched_payload = payload
+
+            if forced_outcome is not None or env._check_finished():
+                if final_result_obj is None and env._check_finished():
+                    final_result_obj = env._make_terminal_output()
+                break
 
             # If the K-boundary passed without a dispatch (all idle agents
             # were pending or the queue was empty at this slot), still draw
@@ -1545,6 +1624,12 @@ def run(
                     del pending[aid]
                     idle_agents.append(aid)
 
+        if (
+            guidance_adapter is not None
+            and forced_outcome is None
+            and step >= max_steps
+        ):
+            forced_outcome = "action_budget_exhausted"
         print(f"\nReached max steps ({max_steps}) or sim finished")
         _print_summary(
             config, step, final_result_obj, total_reward, seed,
@@ -1557,6 +1642,9 @@ def run(
             action_interval_ticks=gate.interval_K,
             action_interval_jitter_cv=gate.jitter_cv,
             rate_limit_skips=gate.rate_limit_skips,
+            outcome_override=forced_outcome,
+            outcome_error=forced_error,
+            guided_mantle=guided_mantle,
         )
 
     except KeyboardInterrupt:
@@ -1566,6 +1654,8 @@ def run(
             action_fh.close()
         if jsonl_fh is not None:
             jsonl_fh.close()
+        if guidance_adapter is not None:
+            guidance_adapter.close()
         env.teardown()
 
 
@@ -1575,6 +1665,7 @@ def _print_summary(
     gather_failures=None, deposit_failures=None,
     action_interval_ticks=None, action_interval_jitter_cv=0.0,
     rate_limit_skips=0,
+    outcome_override=None, outcome_error=None, guided_mantle=False,
 ):
     print("\n--- Summary ---")
     print(f"Config: {config}")
@@ -1621,8 +1712,13 @@ def _print_summary(
         # this field; downstream readers can use absence as a signal that
         # total_reward is biased low for low-K runs.
         "reward_attribution": "dispatch_time_v1",
+        "guided_mantle": guided_mantle,
     }
-    if terminal_data:
+    if outcome_override:
+        result_obj["outcome"] = outcome_override
+        if outcome_error:
+            result_obj["outcome_error"] = outcome_error
+    elif terminal_data:
         result_obj["outcome"] = terminal_data.get("outcome", "unknown")
         for k, v in terminal_data.items():
             if k not in result_obj:
@@ -1672,6 +1768,19 @@ if __name__ == "__main__":
                              ">= 1. Both faster and slower draws are sampled. "
                              "Jitter RNG is seeded from --seed (default 0 if "
                              "--seed is unset), so reruns are reproducible.")
+    parser.add_argument(
+        "--guided-mantle",
+        action="store_true",
+        help="Require Terra to reproduce each resolved DP action before dispatch.",
+    )
+    parser.add_argument(
+        "--guidance-log",
+        default=None,
+        help="JSONL path for planner-guidance request/adherence records.",
+    )
+    parser.add_argument("--aws-profile", default="bedrock")
+    parser.add_argument("--aws-region", default="us-east-2")
+    parser.add_argument("--wall-timeout", type=float, default=3600.0)
     args = parser.parse_args()
     run(
         args.config, args.tick_rate, args.max_steps,
@@ -1685,4 +1794,9 @@ if __name__ == "__main__":
         jsonl_log=args.jsonl_log,
         action_interval_ticks=args.action_interval_ticks,
         action_interval_jitter_cv=args.action_interval_jitter_cv,
+        guided_mantle=args.guided_mantle,
+        guidance_log=args.guidance_log,
+        aws_profile=args.aws_profile,
+        aws_region=args.aws_region,
+        wall_timeout_seconds=args.wall_timeout,
     )
