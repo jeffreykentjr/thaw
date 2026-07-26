@@ -12,12 +12,15 @@ Covers:
 """
 
 import json
+import contextlib
+import io
 import sys
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
@@ -25,6 +28,7 @@ sys.path.insert(0, str(_HERE / "baselines"))
 
 import config_feasibility as cf
 import dp_schedule_optimizer as dp
+import dp_replay_agent as replay
 from dp_schedule_optimizer import LaneTrip, ComboTrip, RoundInfo, RoundAction
 from dp_replay_agent import (
     lane_trip_actions,
@@ -34,6 +38,7 @@ from dp_replay_agent import (
     validate_guided_settings,
     validate_observation_snapshot,
     wait_for_observation_tick,
+    wait_for_complete_observations,
     dispatch_adherent_action,
     guidance_result_precedence,
     ObservationRefreshError,
@@ -594,6 +599,18 @@ class GuidedRuntimeSafetyTest(unittest.TestCase):
                 timeout_s=0.001,
             )
 
+    def test_initial_observation_timeout_is_infrastructure_error(self):
+        bridge = SimpleNamespace(get_all_latest=lambda: {0: {"tick": 1}})
+        env = SimpleNamespace(bridge=bridge, _check_finished=lambda: False)
+        with self.assertRaisesRegex(
+            ObservationRefreshError, "timed out waiting"
+        ):
+            wait_for_complete_observations(
+                env,
+                agent_count=2,
+                timeout_s=0.001,
+            )
+
     def test_terminal_during_wait_returns_terminal_snapshot(self):
         snapshot = {0: {"tick": 4}}
         bridge = SimpleNamespace(get_all_latest=lambda: snapshot)
@@ -663,6 +680,88 @@ class GuidedRuntimeSafetyTest(unittest.TestCase):
             guidance_result_precedence(decision, env),
             (None, None, "win"),
         )
+
+    def test_actual_guided_run_forces_failure_summary_and_cleans_up(self):
+        simulator = _HERE.parent / "target" / "release" / "thaw-sim"
+        if not simulator.exists():
+            self.skipTest("release simulator is not built")
+        schedule = (
+            _HERE.parent
+            / "rebuttal/runs/scripted_30seed/"
+            "schedule_route_phased_exhaustive.json"
+        )
+        adapters = []
+        environments = []
+        original_environment = replay.ThawEnvironment
+
+        class FailingAdapter:
+            def __init__(self, path):
+                self.path = path
+                self.records = []
+                self.closed = False
+
+            def authorize(self, **_kwargs):
+                return SimpleNamespace(
+                    adherence=False,
+                    status="provider_failure",
+                    error="synthetic provider timeout",
+                )
+
+            def record(self, **kwargs):
+                self.records.append(kwargs)
+
+            def close(self):
+                self.closed = True
+
+        def adapter_factory(path):
+            adapter = FailingAdapter(path)
+            adapters.append(adapter)
+            return adapter
+
+        def environment_factory(*args, **kwargs):
+            env = original_environment(*args, **kwargs)
+            environments.append(env)
+            return env
+
+        with tempfile.TemporaryDirectory() as tmp:
+            guidance_log = Path(tmp) / "guidance.jsonl"
+            stdout = io.StringIO()
+            with (
+                mock.patch.object(
+                    replay, "ThawEnvironment", side_effect=environment_factory
+                ),
+                mock.patch.dict(
+                    os.environ,
+                    {"THAW_SIM_BINARY": str(simulator)},
+                    clear=False,
+                ),
+                contextlib.redirect_stdout(stdout),
+            ):
+                replay.run(
+                    "route_phased",
+                    60,
+                    40000,
+                    realtime=False,
+                    seed=0,
+                    synchronous=True,
+                    schedule_path=schedule,
+                    guided_mantle=True,
+                    guidance_log=str(guidance_log),
+                    wall_timeout_seconds=3600.0,
+                    guidance_adapter_factory=adapter_factory,
+                )
+        result_lines = [
+            line.removeprefix("RESULT_JSON: ")
+            for line in stdout.getvalue().splitlines()
+            if line.startswith("RESULT_JSON: ")
+        ]
+        self.assertEqual(len(result_lines), 1)
+        self.assertEqual(
+            json.loads(result_lines[0])["outcome"], "provider_failure"
+        )
+        self.assertEqual(len(adapters[0].records), 1)
+        self.assertTrue(adapters[0].closed)
+        self.assertIsNone(environments[0].sim.process)
 
 
 if __name__ == "__main__":

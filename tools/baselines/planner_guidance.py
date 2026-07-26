@@ -271,6 +271,8 @@ class GuidedMantleAdapter:
                 and matches
                 and not (response.content or "").strip()
                 and not (response.reasoning or "").strip()
+                and not previous_response_id_sent
+                and not conversation_reset
             )
             if adherence:
                 status = "adherent"

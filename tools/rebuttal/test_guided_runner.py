@@ -218,6 +218,15 @@ class GuidedRunnerTest(unittest.TestCase):
             ),
             mock.patch.object(runner, "run_attempt") as run,
             mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(
+                runner,
+                "require_resume_preflight",
+                return_value={
+                    "commit": "abc",
+                    "upstream_commit": "abc",
+                    "clean_status": "resume artifacts only",
+                },
+            ),
         ):
             code = runner.execute_phase(self.args("smoke", resume=True))
         self.assertEqual(code, 0)
@@ -278,6 +287,93 @@ class GuidedRunnerTest(unittest.TestCase):
         self.assertIn(
             "cannot exec", Path(result["paths"]["log"]).read_text()
         )
+
+    def test_empty_result_json_is_infrastructure_not_controller_loss(self):
+        phase_dir = self.out_dir / "pilot"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+        paths = runner.output_paths(phase_dir, (24, 0, False), 0)
+        record = runner.build_attempt_record(
+            out_dir=phase_dir,
+            spec=(24, 0, False),
+            attempt=0,
+            paths=paths,
+            cmd=["agent"],
+            started_at="2026-07-26T00:00:00+00:00",
+            started=runner.time.monotonic(),
+            output="RESULT_JSON: {}\n",
+            returncode=0,
+            timed_out=False,
+            interrupted_signal=None,
+        )
+        self.assertEqual(record["status"], "infrastructure_failure")
+        self.assertIn("field", record["result_validation_error"])
+
+    def test_attempt_journal_recovers_record_missing_from_summary(self):
+        phase_dir = self.out_dir / "smoke"
+        record = {
+            **self.record(60, "win", synchronous=True),
+            "started_at": "2026-07-26T00:00:00+00:00",
+        }
+        runner.persist_attempt_record(
+            phase_dir, (60, 0, True), 0, record
+        )
+        recovered = runner.recover_attempt_records(phase_dir, [])
+        self.assertEqual(recovered, [record])
+
+    def test_resume_preflight_allows_only_original_commit_artifacts(self):
+        phase_dir = (
+            runner.ROOT / "rebuttal/runs/guided_v1/smoke"
+        ).resolve()
+        commands = [
+            "original\n",
+            "original\n",
+            "rebuttal/runs/guided_v1/smoke/summary.jsonl\n",
+            "rebuttal/runs/guided_v1/smoke/logs/run.log\n",
+        ]
+        with mock.patch.object(
+            runner.subprocess,
+            "check_output",
+            side_effect=commands,
+        ):
+            result = runner.require_resume_preflight(
+                {"commit": "original"}, phase_dir
+            )
+        self.assertEqual(result["commit"], "original")
+
+    def test_resume_preflight_rejects_source_changes(self):
+        phase_dir = (
+            runner.ROOT / "rebuttal/runs/guided_v1/smoke"
+        ).resolve()
+        commands = [
+            "original\n",
+            "original\n",
+            "tools/rebuttal/run_guided_matrix.py\n",
+            "",
+        ]
+        with mock.patch.object(
+            runner.subprocess,
+            "check_output",
+            side_effect=commands,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "outside"):
+                runner.require_resume_preflight(
+                    {"commit": "original"}, phase_dir
+                )
+
+    def test_resume_preflight_rejects_new_commit(self):
+        phase_dir = (
+            runner.ROOT / "rebuttal/runs/guided_v1/smoke"
+        ).resolve()
+        with mock.patch.object(
+            runner.subprocess,
+            "check_output",
+            side_effect=["new\n", "new\n"],
+        ):
+            with self.assertRaisesRegex(RuntimeError, "original"):
+                runner.require_resume_preflight(
+                    {"commit": "original"}, phase_dir
+                )
 
     def test_manifest_records_explicit_runtime_identity(self):
         manifest = runner.make_manifest(

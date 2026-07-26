@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -51,6 +52,25 @@ EPISODE = "route_phased"
 INITIAL_RATES = (16, 24, 32, 40)
 HIGH_EXTENSION_RATES = (48, 60)
 LOW_EXTENSION_RATES = (12, 8)
+VALID_OUTCOMES = {
+    "win",
+    "loss",
+    "provider_failure",
+    "planner_adherence_failure",
+    "action_budget_exhausted",
+    "wall_budget_exhausted",
+    "infrastructure_failure",
+}
+
+
+@contextmanager
+def deferred_termination_signals():
+    blocked = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, blocked)
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
 
 def utc_now() -> str:
@@ -99,6 +119,33 @@ def require_completed_phase(out_dir: Path, phase: str) -> dict:
 
 def outcome(record: dict) -> str:
     return str((record.get("result") or {}).get("outcome") or "unknown")
+
+
+def result_validation_error(result: object, spec) -> str | None:
+    rate, seed, synchronous = spec
+    del rate
+    if not isinstance(result, dict):
+        return "RESULT_JSON is not an object"
+    required = {
+        "agent": "dp_replay",
+        "config": EPISODE,
+        "seed": seed,
+        "synchronous": synchronous,
+        "guided_mantle": True,
+    }
+    for field, expected in required.items():
+        if result.get(field) != expected:
+            return (
+                f"RESULT_JSON field {field!r} is {result.get(field)!r}; "
+                f"expected {expected!r}"
+            )
+    if result.get("outcome") not in VALID_OUTCOMES:
+        return f"invalid guided outcome: {result.get('outcome')!r}"
+    if isinstance(result.get("steps"), bool) or not isinstance(
+        result.get("steps"), int
+    ):
+        return f"invalid guided steps: {result.get('steps')!r}"
+    return None
 
 
 def rate_outcomes(out_dir: Path) -> dict[int, str]:
@@ -281,6 +328,87 @@ def output_paths(out_dir: Path, spec, attempt: int) -> dict[str, Path]:
     }
 
 
+def attempt_record_path(out_dir: Path, spec, attempt: int) -> Path:
+    rate, seed, synchronous = spec
+    slug = f"{condition_id(rate, synchronous)}_s{seed}_a{attempt}"
+    return out_dir.resolve() / "attempts" / f"{slug}.json"
+
+
+def persist_attempt_record(out_dir: Path, spec, attempt: int, record: dict) -> dict:
+    with deferred_termination_signals():
+        write_json(attempt_record_path(out_dir, spec, attempt), record)
+    return record
+
+
+def recover_attempt_records(out_dir: Path, records: list[dict]) -> list[dict]:
+    recovered = list(records)
+    seen = {
+        (record["condition_id"], record["seed"], record["attempt"])
+        for record in recovered
+    }
+    attempts_dir = out_dir.resolve() / "attempts"
+    if not attempts_dir.exists():
+        return recovered
+    for path in sorted(attempts_dir.glob("*.json")):
+        record = json.loads(path.read_text())
+        record_key = (
+            record["condition_id"],
+            record["seed"],
+            record["attempt"],
+        )
+        if record_key not in seen:
+            recovered.append(record)
+            seen.add(record_key)
+    return sorted(
+        recovered,
+        key=lambda record: (
+            record.get("started_at", ""),
+            record["condition_id"],
+            record["seed"],
+            record["attempt"],
+        ),
+    )
+
+
+def require_resume_preflight(manifest: dict, phase_dir: Path) -> dict[str, str]:
+    head = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    upstream = subprocess.check_output(
+        ["git", "rev-parse", "@{u}"], cwd=ROOT, text=True
+    ).strip()
+    if head != upstream:
+        raise RuntimeError(f"HEAD {head} is not pushed upstream ({upstream})")
+    if head != manifest.get("commit"):
+        raise RuntimeError(
+            "resume must use the original experiment commit: "
+            f"{head} != {manifest.get('commit')}"
+        )
+    changed = set()
+    for command in (
+        ["git", "diff", "--name-only", "HEAD"],
+        ["git", "ls-files", "--others", "--exclude-standard"],
+    ):
+        output = subprocess.check_output(command, cwd=ROOT, text=True)
+        changed.update(line for line in output.splitlines() if line)
+    phase_dir = phase_dir.resolve()
+    outside = []
+    for relative in sorted(changed):
+        candidate = (ROOT / relative).resolve()
+        if not candidate.is_relative_to(phase_dir):
+            outside.append(relative)
+    if outside:
+        raise RuntimeError(
+            "resume worktree has changes outside its artifact directory:\n"
+            + "\n".join(outside)
+        )
+    return {
+        "commit": head,
+        "upstream_commit": upstream,
+        "clean_status": "resume artifacts only",
+    }
+
+
 def terminate_process_group(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
@@ -312,12 +440,20 @@ def build_attempt_record(
 ) -> dict:
     paths["log"].write_text(output)
     matches = RESULT_RE.findall(output)
-    result = json.loads(matches[-1]) if matches else None
+    result = None
+    parse_error = None
+    if matches:
+        try:
+            result = json.loads(matches[-1])
+        except json.JSONDecodeError as exc:
+            parse_error = f"malformed RESULT_JSON: {exc}"
+    result_error = parse_error or result_validation_error(result, spec)
     infrastructure = (
         timed_out
         or interrupted_signal is not None
         or returncode != 0
         or result is None
+        or result_error is not None
         or result.get("outcome") == "infrastructure_failure"
     )
     rate, seed, synchronous = spec
@@ -345,6 +481,7 @@ def build_attempt_record(
         "timed_out": timed_out,
         "interrupted_signal": interrupted_signal,
         "result": result,
+        "result_validation_error": result_error,
         "status": "infrastructure_failure" if infrastructure else "complete",
     }
 
@@ -369,7 +506,7 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
             start_new_session=True,
         )
     except Exception as exc:
-        return build_attempt_record(
+        record = build_attempt_record(
             out_dir=out_dir,
             spec=spec,
             attempt=attempt,
@@ -385,6 +522,7 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
             timed_out=False,
             interrupted_signal=None,
         )
+        return persist_attempt_record(out_dir, spec, attempt, record)
     output = ""
     try:
         output, _ = process.communicate(timeout=3700)
@@ -400,7 +538,7 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
         interrupted_signal = exc.signum
         terminate_process_group(process)
         output, _ = process.communicate()
-    return build_attempt_record(
+    record = build_attempt_record(
         out_dir=out_dir,
         spec=spec,
         attempt=attempt,
@@ -413,6 +551,7 @@ def run_attempt(out_dir: Path, spec, attempt: int) -> dict:
         timed_out=timed_out,
         interrupted_signal=interrupted_signal,
     )
+    return persist_attempt_record(out_dir, spec, attempt, record)
 
 
 def key(record: dict) -> tuple[str, int]:
@@ -461,29 +600,39 @@ def make_manifest(git: dict, args, specs, records: list[dict]) -> dict:
 
 
 def append_record(summary, manifest: dict, manifest_path: Path, records, record):
-    records.append(record)
-    summary.write(json.dumps(record, sort_keys=True) + "\n")
-    summary.flush()
-    os.fsync(summary.fileno())
-    manifest["attempt_history"] = records
-    manifest["updated_at"] = utc_now()
-    write_json(manifest_path, manifest)
+    with deferred_termination_signals():
+        records.append(record)
+        summary.write(json.dumps(record, sort_keys=True) + "\n")
+        summary.flush()
+        os.fsync(summary.fileno())
+        manifest["attempt_history"] = records
+        manifest["updated_at"] = utc_now()
+        write_json(manifest_path, manifest)
 
 
 def execute_phase(args) -> int:
     out_dir = args.out_dir.resolve()
-    git = require_clean_pushed()
+    phase_dir = out_dir / args.phase
+    existing_manifest = phase_manifest(out_dir, args.phase)
+    if args.resume:
+        if existing_manifest is None:
+            raise RuntimeError("--resume requires an existing phase manifest")
+        git = require_resume_preflight(existing_manifest, phase_dir)
+    else:
+        git = require_clean_pushed()
     if sha256_file(SCHEDULE) != SCHEDULE_SHA256:
         raise RuntimeError("frozen schedule SHA-256 mismatch")
     if not SIMULATOR.is_file() or not os.access(SIMULATOR, os.X_OK):
         raise RuntimeError("build executable target/release/thaw-sim before running")
     validate_phase_preconditions(args, out_dir)
     specs = phase_specs(args, out_dir)
-    phase_dir = out_dir / args.phase
-    for child in ("logs", "actions", "traces", "guidance"):
+    for child in ("logs", "actions", "traces", "guidance", "attempts"):
         (phase_dir / child).mkdir(parents=True, exist_ok=True)
     summary_path = phase_dir / "summary.jsonl"
-    records = load_jsonl(summary_path) if args.resume else []
+    summary_records = load_jsonl(summary_path) if args.resume else []
+    records = list(summary_records)
+    if args.resume:
+        records = recover_attempt_records(phase_dir, records)
     if not args.resume and summary_path.exists():
         raise RuntimeError(
             f"{summary_path} already exists; pass --resume to retain attempts"
@@ -495,10 +644,30 @@ def execute_phase(args) -> int:
         if (condition_id(spec[0], spec[2]), spec[1]) not in completed_keys
     ]
     manifest = make_manifest(git, args, specs, records)
+    if existing_manifest is not None:
+        manifest["started_at"] = existing_manifest.get(
+            "started_at", manifest["started_at"]
+        )
     manifest_path = phase_dir / "manifest.json"
     write_json(manifest_path, manifest)
 
     with summary_path.open("a") as summary:
+        summarized = {
+            (record["condition_id"], record["seed"], record["attempt"])
+            for record in summary_records
+        }
+        with deferred_termination_signals():
+            for record in records:
+                record_key = (
+                    record["condition_id"],
+                    record["seed"],
+                    record["attempt"],
+                )
+                if record_key not in summarized:
+                    summary.write(json.dumps(record, sort_keys=True) + "\n")
+                    summarized.add(record_key)
+            summary.flush()
+            os.fsync(summary.fileno())
         while pending:
             spec = pending.pop(0)
             final = None
