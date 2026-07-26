@@ -1,0 +1,286 @@
+Loading episode ~/Documents/scratch/thaw-rebuttal/episodes/route_phased.toml
+Loading schedule from ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/scripted_30seed/schedule_route_phased_exhaustive.json
+Schedule loaded: dp_min=15.72, 23 rounds
+
+PROMPT VARIANT: default | EXECUTION MODE: continuous
+
+GAME SUMMARY:
+You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you thin...
+
+Schedule has 23 rounds; horizon = 18000 ticks
+
+Built per-agent action queues: [249, 210] total actions
+
+DIAG tick=4 a=0 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=249 head_kind=move head_tgt=(-80.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=noop lao.result=success lao.detail=None
+DIAG tick=4 a=1 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=210 head_kind=move head_tgt=(90.0,30.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=noop lao.result=success lao.detail=None
+OBS   tick=    66 agent=0 zone=0 pos=(-0,0) energy=100 qlen=248 T=20 P=24 B=20
+OBS   tick=    66 agent=1 zone=0 pos=(0,0) energy=100 qlen=210 T=20 P=24 B=20
+step=    1 tick=    65 a=0 move_to  z=0 pos=(   0.0,   0.0) T= 19.7 P= 24.5 B= 19.9 inv=[-] e=100 d=   +0 r=+0.0000 tot=+0.0000
+step=    2 tick=   114 a=1 move_to  z=0 pos=(   0.0,   0.0) T= 19.4 P= 24.1 B= 19.7 inv=[-] e=100 d=   +0 r=+0.0000 tot=+0.0000
+step=    3 tick=   256 a=0 gather   z=2 pos=( -80.0,   0.0) T= 18.7 P= 22.9 B= 19.4 inv=[-] e=100 d=   +0 r=+0.0500 tot=+0.0500
+step=    4 tick=   307 a=0 gather   z=2 pos=( -80.0,   0.0) T= 18.5 P= 22.5 B= 19.3 inv=[Geo] e= 99 d=   +0 r=+0.0500 tot=+0.1000
+step=    5 tick=   352 a=1 gather   z=3 pos=(  90.0,  30.0) T= 18.2 P= 22.1 B= 19.2 inv=[-] e=100 d=   +0 r=+0.0500 tot=+0.1500
+step=    6 tick=   402 a=0 gather   z=2 pos=( -80.0,   0.0) T= 18.0 P= 21.7 B= 19.1 inv=[Geo,Geo] e= 98 d=   +0 r=+0.0500 tot=+0.2000
+step=    7 tick=   440 a=1 gather   z=3 pos=(  90.0,  30.0) T= 17.8 P= 21.4 B= 19.0 inv=[Cry] e=100 d=   +0 r=+0.0500 tot=+0.2500
+step=    8 tick=   486 a=0 gather   z=2 pos=( -80.0,   0.0) T= 17.6 P= 21.0 B= 18.9 inv=[Geo,Geo,Geo] e= 97 d=   +0 r=+0.0500 tot=+0.3000
+OBS   tick=   522 agent=0 zone=2 pos=(-80,0) energy=97 qlen=244 T=17 P=21 B=19
+OBS   tick=   522 agent=1 zone=3 pos=(90,30) energy=99 qlen=206 T=17 P=21 B=19
+step=    9 tick=   521 a=1 gather   z=3 pos=(  90.0,  30.0) T= 17.4 P= 20.7 B= 18.8 inv=[Cry,Cry] e= 99 d=   +0 r=+0.0500 tot=+0.3500
+DIAG tick=522 a=0 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=244 head_kind=move head_tgt=(0.0,0.0) head_node= e=97/100 pos=(-80.0,0.0) loc_kind=in_zone lao.exec=gather lao.result=success lao.detail='gathered 5 units'
+DIAG tick=522 a=1 idle_q=False pending=True pending_req=gather pend_dispatched=521 pend_payload={'Gather': {'resource_node': 10}} qlen=206 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:3 e=99/100 pos=(90.0,30.0) loc_kind=in_zone lao.exec=gather lao.result=started lao.detail='started, ticks_remaining=15'
+step=   11 tick=   633 a=1 gather   z=3 pos=(  90.0,  30.0) T= 16.8 P= 19.8 B= 18.5 inv=[Cry,Cry,Cry] e= 99 d=   +0 r=+0.0500 tot=+0.4000
+step=   13 tick=   777 a=0 process  z=0 pos=(   0.0,   0.0) T= 16.1 P= 18.6 B= 18.2 inv=[Geo,Geo,Geo,Geo] e= 94 d=   +0 r=+0.1000 tot=+0.5000
+step=   14 tick=   871 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 15.6 P= 17.8 B= 18.0 inv=[Hea,Geo,Geo,Geo] e=100 d=   +0 r=+0.2992 tot=+0.7992
+step=   15 tick=   909 a=0 process  z=0 pos=(   0.0,   0.0) T= 17.4 P= 17.5 B= 17.9 inv=[Geo,Geo,Geo] e=100 d=   +0 r=+0.1000 tot=+0.8992
+step=   16 tick=   965 a=1 process  z=0 pos=(   0.0,   0.0) T= 17.2 P= 17.1 B= 17.8 inv=[Cry,Cry,Cry,Cry] e= 99 d=   +0 r=+0.1000 tot=+0.9992
+OBS   tick=  1002 agent=0 zone=0 pos=(0,0) energy=100 qlen=239 T=19 P=17 B=18
+OBS   tick=  1002 agent=1 zone=0 pos=(0,0) energy=100 qlen=203 T=19 P=17 B=18
+step=   17 tick=  1001 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 17.0 P= 16.8 B= 17.7 inv=[Hea,Geo,Geo] e=100 d=   +0 r=+0.2992 tot=+1.2985
+step=   18 tick=  1043 a=0 process  z=0 pos=(   0.0,   0.0) T= 18.8 P= 16.4 B= 17.6 inv=[Geo,Geo] e=100 d=   +0 r=+0.1000 tot=+1.3985
+DIAG tick=1044 a=0 idle_q=False pending=True pending_req=process pend_dispatched=1043 pend_payload={'Process': {'input_slot': 2, 'station': 0, 'building_material': False}} qlen=238 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=started lao.detail='started, ticks_remaining=30'
+DIAG tick=1044 a=1 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=203 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=success lao.detail='produced 3 units of FuelRod'
+step=   19 tick=  1145 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 18.3 P= 15.6 B= 17.4 inv=[Fue,Cry,Cry,Cry] e=100 d=   +0 r=+0.2992 tot=+1.6977
+step=   20 tick=  1179 a=1 process  z=0 pos=(   0.0,   0.0) T= 18.1 P= 18.3 B= 17.3 inv=[Cry,Cry,Cry] e=100 d=   +0 r=+0.1000 tot=+1.7977
+step=   21 tick=  1218 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 17.9 P= 18.0 B= 17.2 inv=[Hea,Geo] e=100 d=   +0 r=+0.0000 tot=+1.7977
+step=   22 tick=  1256 a=0 process  z=0 pos=(   0.0,   0.0) T= 19.7 P= 17.7 B= 17.1 inv=[Geo] e=100 d=   +0 r=+0.1000 tot=+1.8977
+step=   23 tick=  1308 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 19.4 P= 17.2 B= 17.0 inv=[Fue,Cry,Cry] e=100 d=   +0 r=+0.2992 tot=+2.1968
+step=   24 tick=  1342 a=1 process  z=0 pos=(   0.0,   0.0) T= 19.3 P= 20.0 B= 16.9 inv=[Cry,Cry] e=100 d=   +0 r=+0.1000 tot=+2.2968
+step=   25 tick=  1378 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 19.1 P= 19.7 B= 16.8 inv=[Hea] e=100 d=   +0 r=+0.2992 tot=+2.5961
+step=   27 tick=  1473 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 20.6 P= 18.9 B= 16.6 inv=[Fue,Cry] e=100 d=   +0 r=+0.2992 tot=+2.8953
+OBS   tick=  1507 agent=0 zone=0 pos=(-31,16) energy=100 qlen=234 T=20 P=22 B=17
+OBS   tick=  1507 agent=1 zone=0 pos=(0,0) energy=100 qlen=197 T=20 P=22 B=17
+step=   28 tick=  1506 a=1 process  z=0 pos=(   0.0,   0.0) T= 20.4 P= 21.6 B= 16.5 inv=[Cry] e=100 d=   +0 r=+0.1000 tot=+2.9953
+step=   29 tick=  1595 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 20.0 P= 20.9 B= 16.3 inv=[Fue] e=100 d=   +0 r=+0.2992 tot=+3.2944
+DIAG tick=1596 a=0 idle_q=False pending=True pending_req=move pend_dispatched=1437 pend_payload={'Move': {'target': {'x': -120.0, 'y': 60.0}}} qlen=234 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:1 e=100/100 pos=(-71.1,35.6) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=1596 a=1 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=196 head_kind=move head_tgt=(-120.0,60.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=deposit lao.result=success lao.detail='deposited 3 FuelRod'
+step=   31 tick=  1746 a=0 gather   z=1 pos=(-120.0,  60.0) T= 19.2 P= 22.6 B= 16.0 inv=[-] e=100 d=+1095 r=+0.0500 tot=+3.3444
+step=   32 tick=  1801 a=0 gather   z=1 pos=(-120.0,  60.0) T= 19.0 P= 22.2 B= 15.8 inv=[Xen] e= 99 d=+1150 r=+0.0500 tot=+3.3944
+step=   33 tick=  1852 a=0 gather   z=1 pos=(-120.0,  60.0) T= 18.7 P= 21.7 B= 15.7 inv=[Xen,Xen] e= 99 d=+1201 r=+0.0500 tot=+3.4444
+step=   34 tick=  1904 a=0 gather   z=1 pos=(-120.0,  60.0) T= 18.4 P= 21.3 B= 15.6 inv=[Xen,Xen,Xen] e= 98 d=+1253 r=+0.0500 tot=+3.4944
+step=   35 tick=  1941 a=1 gather   z=1 pos=(-120.0,  60.0) T= 18.3 P= 21.0 B= 15.5 inv=[-] e=100 d=+1290 r=+0.0500 tot=+3.5444
+OBS   tick=  2011 agent=0 zone=1 pos=(-105,53) energy=96 qlen=229 T=18 P=20 B=15
+OBS   tick=  2011 agent=1 zone=1 pos=(-120,60) energy=99 qlen=193 T=18 P=20 B=15
+step=   37 tick=  2010 a=1 gather   z=1 pos=(-120.0,  60.0) T= 17.9 P= 20.4 B= 15.4 inv=[Xen] e= 99 d=+1359 r=+0.0500 tot=+3.5944
+step=   38 tick=  2057 a=1 gather   z=1 pos=(-120.0,  60.0) T= 17.7 P= 20.0 B= 15.2 inv=[Xen,Xen] e= 99 d=+1406 r=+0.0500 tot=+3.6444
+step=   39 tick=  2125 a=1 gather   z=1 pos=(-120.0,  60.0) T= 17.3 P= 19.5 B= 15.1 inv=[Xen,Xen,Xen] e= 98 d=+1474 r=+0.0500 tot=+3.6944
+DIAG tick=2126 a=0 idle_q=False pending=True pending_req=move pend_dispatched=1978 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=229 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=87/100 pos=(-53.8,26.9) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=2126 a=1 idle_q=False pending=True pending_req=gather pend_dispatched=2125 pend_payload={'Gather': {'resource_node': 8}} qlen=191 head_kind=move head_tgt=(0.0,0.0) head_node= e=98/100 pos=(-120.0,60.0) loc_kind=in_zone lao.exec=gather lao.result=started lao.detail='started, ticks_remaining=15'
+step=   41 tick=  2279 a=0 process  z=0 pos=(   0.0,   0.0) T= 16.5 P= 18.2 B= 14.7 inv=[Xen,Xen,Xen,Xen] e= 83 d=+1628 r=+0.1000 tot=+3.7944
+step=   42 tick=  2354 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 16.2 P= 17.6 B= 14.6 inv=[Fil,Xen,Xen,Xen] e= 94 d=+1703 r=+0.2996 tot=+4.0941
+step=   43 tick=  2389 a=0 process  z=0 pos=(   0.0,   0.0) T= 16.0 P= 17.3 B= 16.5 inv=[Xen,Xen,Xen] e= 99 d=+1738 r=+0.1000 tot=+4.1941
+step=   44 tick=  2491 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 15.5 P= 16.4 B= 16.2 inv=[Fil,Xen,Xen] e=100 d=+1840 r=+0.2996 tot=+4.4937
+OBS   tick=  2527 agent=0 zone=0 pos=(0,0) energy=100 qlen=224 T=15 P=16 B=18
+OBS   tick=  2527 agent=1 zone=0 pos=(0,0) energy=88 qlen=190 T=15 P=16 B=18
+step=   45 tick=  2526 a=0 process  z=0 pos=(   0.0,   0.0) T= 15.3 P= 16.1 B= 18.2 inv=[Xen,Xen] e=100 d=+1875 r=+0.1000 tot=+4.5937
+step=   46 tick=  2561 a=1 process  z=0 pos=(   0.0,   0.0) T= 15.1 P= 15.9 B= 18.1 inv=[Xen,Xen,Xen,Xen] e= 93 d=+1910 r=+0.1000 tot=+4.6937
+step=   47 tick=  2610 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 14.9 P= 15.4 B= 18.0 inv=[Fil,Xen] e=100 d=+1959 r=+0.2996 tot=+4.9934
+step=   48 tick=  2649 a=0 process  z=0 pos=(   0.0,   0.0) T= 14.7 P= 15.1 B= 19.9 inv=[Xen] e=100 d=+1998 r=+0.1000 tot=+5.0934
+DIAG tick=2650 a=0 idle_q=False pending=True pending_req=process pend_dispatched=2649 pend_payload={'Process': {'input_slot': 3, 'station': 0, 'building_material': False}} qlen=222 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=started lao.detail='started, ticks_remaining=30'
+DIAG tick=2650 a=1 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=189 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=success lao.detail='produced 2 units of FilterCompound'
+step=   49 tick=  2689 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 14.5 P= 14.8 B= 19.8 inv=[Fil,Xen,Xen,Xen] e=100 d=+2038 r=+0.2996 tot=+5.3930
+step=   50 tick=  2745 a=1 process  z=0 pos=(   0.0,   0.0) T= 14.2 P= 14.3 B= 21.6 inv=[Xen,Xen,Xen] e=100 d=+2094 r=+0.1000 tot=+5.4930
+step=   51 tick=  2780 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 14.0 P= 14.0 B= 21.6 inv=[Fil] e=100 d=+2129 r=+0.2996 tot=+5.7927
+step=   53 tick=  2849 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 13.6 P= 13.4 B= 23.4 inv=[Fil,Xen,Xen] e=100 d=+2198 r=+0.2996 tot=+6.0923
+step=   54 tick=  2881 a=1 process  z=0 pos=(   0.0,   0.0) T= 13.5 P= 13.2 B= 25.3 inv=[Xen,Xen] e=100 d=+2230 r=+0.1000 tot=+6.1923
+step=   55 tick=  2947 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 13.1 P= 12.6 B= 25.2 inv=[Fil,Xen] e=100 d=+2296 r=+0.2996 tot=+6.4920
+step=   56 tick=  2984 a=1 process  z=0 pos=(   0.0,   0.0) T= 12.9 P= 12.3 B= 27.1 inv=[Xen] e=100 d=+2333 r=+0.1000 tot=+6.5920
+OBS   tick=  3000 agent=0 zone=0 pos=(-82,41) energy=100 qlen=220 T=13 P=12 B=27
+OBS   tick=  3000 agent=1 zone=0 pos=(0,0) energy=100 qlen=183 T=13 P=12 B=27
+step=   57 tick=  3135 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 12.2 P= 11.0 B= 26.7 inv=[Fil] e=100 d=+2484 r=+0.2996 tot=+6.8916
+DIAG tick=3170 a=0 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=220 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:0 e=100/100 pos=(-120.0,60.0) loc_kind=in_zone lao.exec=move lao.result=success lao.detail=None
+DIAG tick=3170 a=1 idle_q=False pending=True pending_req=move pend_dispatched=3169 pend_payload={'Move': {'target': {'x': 90.0, 'y': 30.0}}} qlen=181 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:3 e=100/100 pos=(0.5,0.2) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+step=   59 tick=  3219 a=0 gather   z=1 pos=(-120.0,  60.0) T= 11.7 P= 10.3 B= 28.5 inv=[-] e=100 d=+1676 r=+0.0500 tot=+6.9416
+step=   60 tick=  3265 a=0 gather   z=1 pos=(-120.0,  60.0) T= 11.5 P= 10.0 B= 28.4 inv=[Geo] e= 99 d=+1722 r=+0.0500 tot=+6.9916
+step=   61 tick=  3317 a=0 gather   z=1 pos=(-120.0,  60.0) T= 11.2 P=  9.5 B= 28.3 inv=[Geo,Geo] e= 99 d=+1774 r=+0.0500 tot=+7.0416
+step=   62 tick=  3363 a=0 gather   z=1 pos=(-120.0,  60.0) T= 11.0 P=  9.1 B= 28.2 inv=[Geo,Geo,Geo] e= 98 d=+1820 r=+0.0500 tot=+7.0916
+step=   63 tick=  3394 a=1 gather   z=3 pos=(  90.0,  30.0) T= 10.8 P=  8.9 B= 28.1 inv=[-] e=100 d=+1851 r=+0.0500 tot=+7.1416
+step=   65 tick=  3460 a=1 gather   z=3 pos=(  90.0,  30.0) T= 10.5 P=  8.3 B= 28.0 inv=[Cry] e=100 d=+1917 r=+0.0500 tot=+7.1916
+step=   66 tick=  3494 a=1 gather   z=3 pos=(  90.0,  30.0) T= 10.3 P=  8.0 B= 27.9 inv=[Cry,Cry] e= 99 d=+1951 r=+0.0500 tot=+7.2416
+OBS   tick=  3500 agent=0 zone=1 pos=(-88,44) energy=92 qlen=215 T=10 P=8 B=28
+OBS   tick=  3500 agent=1 zone=3 pos=(90,30) energy=99 qlen=178 T=10 P=8 B=28
+step=   67 tick=  3542 a=1 gather   z=3 pos=(  90.0,  30.0) T= 10.1 P=  7.6 B= 27.8 inv=[Cry,Cry,Cry] e= 99 d=+1999 r=+0.0500 tot=+7.2916
+DIAG tick=3670 a=0 idle_q=False pending=True pending_req=move pend_dispatched=3428 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=215 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=80/100 pos=(-11.8,5.9) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=3670 a=1 idle_q=False pending=True pending_req=move pend_dispatched=3588 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=176 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=93/100 pos=(51.1,17.0) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+step=   69 tick=  3737 a=0 process  z=0 pos=(   0.0,   0.0) T=  9.1 P=  6.0 B= 27.3 inv=[Geo,Geo,Geo,Geo] e= 84 d=+2194 r=+0.1000 tot=+7.3916
+step=   70 tick=  3804 a=0 deposit  z=0 pos=(   0.0,   0.0) T=  8.7 P=  5.4 B= 27.1 inv=[Hea,Geo,Geo,Geo] e= 93 d=+2261 r=+0.2995 tot=+7.6911
+step=   71 tick=  3837 a=0 process  z=0 pos=(   0.0,   0.0) T= 11.6 P=  5.1 B= 27.1 inv=[Geo,Geo,Geo] e= 98 d=+2294 r=+0.1000 tot=+7.7911
+step=   72 tick=  3874 a=1 process  z=0 pos=(   0.0,   0.0) T= 11.4 P=  4.8 B= 27.0 inv=[Cry,Cry,Cry,Cry] e= 99 d=+2331 r=+0.1000 tot=+7.8911
+step=   73 tick=  3905 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 11.2 P=  4.5 B= 26.9 inv=[Hea,Geo,Geo] e=100 d=+2362 r=+0.2995 tot=+8.1906
+step=   74 tick=  3937 a=0 process  z=0 pos=(   0.0,   0.0) T= 14.0 P=  4.3 B= 26.8 inv=[Geo,Geo] e=100 d=+2394 r=+0.1000 tot=+8.2906
+OBS   tick=  4037 agent=0 zone=0 pos=(0,0) energy=100 qlen=210 T=14 P=6 B=27
+OBS   tick=  4037 agent=1 zone=0 pos=(0,0) energy=100 qlen=174 T=14 P=6 B=27
+step=   75 tick=  4036 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 13.5 P=  3.4 B= 26.6 inv=[Fue,Cry,Cry,Cry] e=100 d=+2493 r=+0.2991 tot=+8.5897
+step=   76 tick=  4102 a=1 process  z=0 pos=(   0.0,   0.0) T= 13.2 P=  5.9 B= 26.4 inv=[Cry,Cry,Cry] e=100 d=+2559 r=+0.1000 tot=+8.6897
+step=   77 tick=  4177 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 12.8 P=  5.2 B= 26.2 inv=[Hea,Geo] e=100 d=+2634 r=+0.2995 tot=+8.9892
+DIAG tick=4178 a=0 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=209 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=deposit lao.result=success lao.detail='deposited 3 HeatCell'
+DIAG tick=4178 a=1 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=173 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=success lao.detail='produced 3 units of FuelRod'
+step=   78 tick=  4209 a=0 process  z=0 pos=(   0.0,   0.0) T= 15.6 P=  4.9 B= 26.2 inv=[Geo] e=100 d=+2666 r=+0.1000 tot=+9.0892
+step=   79 tick=  4243 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 15.4 P=  4.7 B= 26.1 inv=[Fue,Cry,Cry] e=100 d=+2700 r=+0.0000 tot=+9.0892
+step=   80 tick=  4284 a=1 process  z=0 pos=(   0.0,   0.0) T= 15.2 P=  7.3 B= 26.0 inv=[Cry,Cry] e=100 d=+2741 r=+0.1000 tot=+9.1892
+step=   81 tick=  4319 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 15.1 P=  7.0 B= 25.9 inv=[Hea] e=100 d=+2776 r=+0.2995 tot=+9.4887
+step=   83 tick=  4397 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 17.6 P=  6.3 B= 25.7 inv=[Fue,Cry] e=100 d=+2854 r=+0.2991 tot=+9.7878
+step=   84 tick=  4435 a=1 process  z=0 pos=(   0.0,   0.0) T= 17.4 P=  9.0 B= 25.6 inv=[Cry] e=100 d=+2892 r=+0.1000 tot=+9.8878
+OBS   tick=  4500 agent=0 zone=0 pos=(66,22) energy=100 qlen=206 T=17 P=11 B=25
+OBS   tick=  4500 agent=1 zone=0 pos=(0,0) energy=100 qlen=168 T=17 P=11 B=25
+step=   85 tick=  4499 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 17.1 P=  8.5 B= 25.5 inv=[Fue] e=100 d=+2956 r=+0.2991 tot=+10.1870
+step=   87 tick=  4584 a=0 gather   z=3 pos=(  90.0,  30.0) T= 16.7 P= 10.7 B= 25.3 inv=[-] e=100 d=+1644 r=+0.0500 tot=+10.2370
+step=   88 tick=  4658 a=0 gather   z=3 pos=(  90.0,  30.0) T= 16.3 P= 10.1 B= 25.1 inv=[Cry] e=100 d=+1718 r=+0.0500 tot=+10.2870
+step=   89 tick=  4720 a=0 gather   z=3 pos=(  90.0,  30.0) T= 15.9 P=  9.6 B= 24.9 inv=[Cry,Cry] e= 99 d=+1780 r=+0.0500 tot=+10.3370
+DIAG tick=4721 a=0 idle_q=False pending=True pending_req=gather pend_dispatched=4720 pend_payload={'Gather': {'resource_node': 10}} qlen=203 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:3 e=99/100 pos=(90.0,30.0) loc_kind=in_zone lao.exec=gather lao.result=started lao.detail='started, ticks_remaining=15'
+DIAG tick=4721 a=1 idle_q=False pending=True pending_req=move pend_dispatched=4531 pend_payload={'Move': {'target': {'x': 90.0, 'y': 30.0}}} qlen=167 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:3 e=100/100 pos=(90.0,30.0) loc_kind=in_zone lao.exec=move lao.result=pending lao.detail=None
+step=   90 tick=  4755 a=1 gather   z=3 pos=(  90.0,  30.0) T= 15.8 P=  9.3 B= 24.9 inv=[-] e=100 d=+1815 r=+0.0500 tot=+10.3870
+step=   91 tick=  4848 a=0 gather   z=3 pos=(  90.0,  30.0) T= 15.3 P=  8.5 B= 24.6 inv=[Cry,Cry,Cry] e= 99 d=+1908 r=+0.0500 tot=+10.4370
+step=   92 tick=  4881 a=1 gather   z=3 pos=(  90.0,  30.0) T= 15.1 P=  8.2 B= 24.5 inv=[Cry] e=100 d=+1941 r=+0.0500 tot=+10.4870
+OBS   tick=  5023 agent=0 zone=3 pos=(42,14) energy=91 qlen=201 T=14 P=7 B=24
+OBS   tick=  5023 agent=1 zone=3 pos=(90,30) energy=99 qlen=164 T=14 P=7 B=24
+step=   94 tick=  5022 a=1 gather   z=3 pos=(  90.0,  30.0) T= 14.4 P=  6.9 B= 24.2 inv=[Cry,Cry] e= 99 d=+2082 r=+0.0500 tot=+10.5370
+step=   95 tick=  5070 a=1 gather   z=3 pos=(  90.0,  30.0) T= 14.1 P=  6.5 B= 24.1 inv=[Cry,Cry,Cry] e= 99 d=+2130 r=+0.0500 tot=+10.5870
+step=   97 tick=  5163 a=0 process  z=0 pos=(   0.0,   0.0) T= 13.6 P=  5.7 B= 23.9 inv=[Cry,Cry,Cry,Cry] e= 92 d=+2223 r=+0.1000 tot=+10.6870
+step=   98 tick=  5224 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 13.3 P=  5.2 B= 23.7 inv=[Fue,Cry,Cry,Cry] e=100 d=+2284 r=+0.2991 tot=+10.9861
+DIAG tick=5225 a=0 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=199 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=deposit lao.result=success lao.detail='deposited 3 FuelRod'
+DIAG tick=5225 a=1 idle_q=False pending=True pending_req=move pend_dispatched=5118 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=162 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=91/100 pos=(39.2,13.1) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+step=   99 tick=  5259 a=0 process  z=0 pos=(   0.0,   0.0) T= 13.1 P=  7.9 B= 23.6 inv=[Cry,Cry,Cry] e=100 d=+2319 r=+0.1000 tot=+11.0861
+step=  100 tick=  5321 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 12.8 P=  7.3 B= 23.5 inv=[Fue,Cry,Cry] e=100 d=+2381 r=+0.2991 tot=+11.3852
+step=  101 tick=  5366 a=0 process  z=0 pos=(   0.0,   0.0) T= 12.5 P=  9.9 B= 23.4 inv=[Cry,Cry] e=100 d=+2426 r=+0.1000 tot=+11.4852
+step=  102 tick=  5407 a=1 process  z=0 pos=(   0.0,   0.0) T= 12.3 P=  9.6 B= 23.3 inv=[Cry,Cry,Cry,Cry] e= 99 d=+2467 r=+0.1000 tot=+11.5852
+step=  103 tick=  5440 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 12.1 P=  9.3 B= 23.2 inv=[Fue,Cry] e=100 d=+2500 r=+0.2991 tot=+11.8844
+step=  104 tick=  5483 a=0 process  z=0 pos=(   0.0,   0.0) T= 11.9 P= 11.9 B= 23.1 inv=[Cry] e=100 d=+2543 r=+0.1000 tot=+11.9844
+OBS   tick=  5518 agent=0 zone=0 pos=(0,0) energy=100 qlen=194 T=12 P=15 B=23
+OBS   tick=  5518 agent=1 zone=0 pos=(0,0) energy=100 qlen=160 T=12 P=15 B=23
+step=  105 tick=  5517 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 11.7 P= 11.6 B= 23.0 inv=[Fue,Cry,Cry,Cry] e=100 d=+2577 r=+0.2991 tot=+12.2835
+step=  106 tick=  5554 a=1 process  z=0 pos=(   0.0,   0.0) T= 11.5 P= 14.3 B= 22.9 inv=[Cry,Cry,Cry] e=100 d=+2614 r=+0.1000 tot=+12.3835
+step=  107 tick=  5604 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 11.3 P= 13.9 B= 22.8 inv=[Fue] e=100 d=+2664 r=+0.2991 tot=+12.6826
+step=  109 tick=  5675 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 10.9 P= 16.2 B= 22.6 inv=[Fue,Cry,Cry] e=100 d=+2735 r=+0.2991 tot=+12.9817
+step=  110 tick=  5707 a=1 process  z=0 pos=(   0.0,   0.0) T= 10.7 P= 19.0 B= 22.5 inv=[Cry,Cry] e=100 d=+2767 r=+0.1000 tot=+13.0817
+DIAG tick=5725 a=0 idle_q=False pending=True pending_req=move pend_dispatched=5643 pend_payload={'Move': {'target': {'x': -120.0, 'y': 60.0}}} qlen=192 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:0 e=100/100 pos=(-36.7,18.3) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=5725 a=1 idle_q=False pending=True pending_req=process pend_dispatched=5707 pend_payload={'Process': {'input_slot': 2, 'station': 0, 'building_material': False}} qlen=157 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=pending lao.detail='ticks_remaining=13'
+step=  111 tick=  5821 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 10.1 P= 18.0 B= 22.2 inv=[Fue,Cry] e=100 d=+2881 r=+0.2991 tot=+13.3808
+step=  112 tick=  5861 a=1 process  z=0 pos=(   0.0,   0.0) T=  9.9 P= 20.6 B= 22.1 inv=[Cry] e=100 d=+2921 r=+0.1000 tot=+13.4808
+step=  113 tick=  5925 a=1 deposit  z=0 pos=(   0.0,   0.0) T=  9.5 P= 20.0 B= 22.0 inv=[Fue] e=100 d=+2985 r=+0.2991 tot=+13.7800
+step=  115 tick=  5992 a=0 gather   z=1 pos=(-120.0,  60.0) T=  9.2 P= 22.4 B= 21.8 inv=[-] e=100 d=+2401 r=+0.0500 tot=+13.8300
+OBS   tick=  6000 agent=0 zone=1 pos=(-120,60) energy=100 qlen=191 T=9 P=22 B=22
+OBS   tick=  6000 agent=1 zone=0 pos=(-18,9) energy=100 qlen=153 T=9 P=22 B=22
+step=  116 tick=  6043 a=0 gather   z=1 pos=(-120.0,  60.0) T=  8.9 P= 22.0 B= 21.7 inv=[Geo] e= 99 d=+2452 r=+0.0500 tot=+13.8800
+step=  117 tick=  6092 a=0 gather   z=1 pos=(-120.0,  60.0) T=  8.6 P= 21.6 B= 21.6 inv=[Geo,Geo] e= 99 d=+2501 r=+0.0500 tot=+13.9300
+step=  118 tick=  6140 a=0 gather   z=1 pos=(-120.0,  60.0) T=  8.4 P= 21.1 B= 21.5 inv=[Geo,Geo,Geo] e= 98 d=+2549 r=+0.0500 tot=+13.9800
+DIAG tick=6225 a=0 idle_q=False pending=True pending_req=move pend_dispatched=6201 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=187 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=96/100 pos=(-109.3,54.6) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=6225 a=1 idle_q=False pending=True pending_req=move pend_dispatched=5960 pend_payload={'Move': {'target': {'x': -120.0, 'y': 60.0}}} qlen=153 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:0 e=100/100 pos=(-118.5,59.3) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+step=  120 tick=  6262 a=1 gather   z=1 pos=(-120.0,  60.0) T=  7.7 P= 20.0 B= 21.1 inv=[-] e=100 d=+2671 r=+0.0500 tot=+14.0300
+step=  121 tick=  6311 a=1 gather   z=1 pos=(-120.0,  60.0) T=  7.4 P= 19.6 B= 21.0 inv=[Geo] e= 99 d=+2720 r=+0.0500 tot=+14.0800
+step=  122 tick=  6481 a=1 gather   z=1 pos=(-120.0,  60.0) T=  6.5 P= 18.1 B= 20.6 inv=[Geo,Geo] e= 99 d=+2890 r=+0.0500 tot=+14.1300
+OBS   tick=  6537 agent=0 zone=0 pos=(0,0) energy=88 qlen=186 T=6 P=18 B=20
+OBS   tick=  6537 agent=1 zone=1 pos=(-120,60) energy=98 qlen=150 T=6 P=18 B=20
+step=  123 tick=  6536 a=0 process  z=0 pos=(   0.0,   0.0) T=  6.2 P= 17.6 B= 20.5 inv=[Geo,Geo,Geo,Geo] e= 88 d=+2945 r=+0.1000 tot=+14.2300
+step=  124 tick=  6569 a=1 gather   z=1 pos=(-120.0,  60.0) T=  6.0 P= 17.3 B= 20.4 inv=[Geo,Geo,Geo] e= 98 d=+2978 r=+0.0500 tot=+14.2800
+step=  125 tick=  6653 a=0 deposit  z=0 pos=(   0.0,   0.0) T=  5.6 P= 16.5 B= 20.2 inv=[Hea,Geo,Geo,Geo] e=100 d=+3062 r=+0.2995 tot=+14.5794
+step=  126 tick=  6695 a=0 process  z=0 pos=(   0.0,   0.0) T=  8.3 P= 16.2 B= 20.1 inv=[Geo,Geo,Geo] e=100 d=+3104 r=+0.1000 tot=+14.6794
+DIAG tick=6775 a=0 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=184 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=success lao.detail='produced 3 units of HeatCell'
+DIAG tick=6775 a=1 idle_q=False pending=True pending_req=move pend_dispatched=6774 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=148 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=97/100 pos=(-119.6,59.8) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+step=  128 tick=  6820 a=0 deposit  z=0 pos=(   0.0,   0.0) T=  7.7 P= 15.0 B= 19.7 inv=[Hea,Geo,Geo] e=100 d=+3229 r=+0.2994 tot=+14.9789
+step=  129 tick=  6857 a=0 process  z=0 pos=(   0.0,   0.0) T= 10.5 P= 14.7 B= 19.6 inv=[Geo,Geo] e=100 d=+3266 r=+0.1000 tot=+15.0789
+step=  130 tick=  6929 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 10.1 P= 14.0 B= 19.5 inv=[Hea,Geo] e=100 d=+3338 r=+0.2994 tot=+15.3783
+step=  131 tick=  6968 a=0 process  z=0 pos=(   0.0,   0.0) T= 12.8 P= 13.7 B= 19.4 inv=[Geo] e=100 d=+3377 r=+0.1000 tot=+15.4783
+OBS   tick=  7059 agent=0 zone=0 pos=(0,0) energy=100 qlen=179 T=15 P=13 B=19
+OBS   tick=  7059 agent=1 zone=0 pos=(0,0) energy=80 qlen=148 T=15 P=13 B=19
+step=  132 tick=  7058 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 12.3 P= 12.9 B= 19.1 inv=[Hea] e=100 d=+3467 r=+0.2989 tot=+15.7772
+step=  134 tick=  7141 a=1 process  z=0 pos=(   0.0,   0.0) T= 14.9 P= 12.1 B= 18.9 inv=[Geo,Geo,Geo,Geo] e= 92 d=+3550 r=+0.1000 tot=+15.8772
+step=  135 tick=  7219 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 14.4 P= 11.4 B= 18.7 inv=[Hea,Geo,Geo,Geo] e=100 d=+3628 r=+0.2994 tot=+16.1766
+step=  136 tick=  7268 a=1 process  z=0 pos=(   0.0,   0.0) T= 17.2 P= 11.0 B= 18.6 inv=[Geo,Geo,Geo] e=100 d=+3677 r=+0.1000 tot=+16.2766
+DIAG tick=7275 a=0 idle_q=False pending=True pending_req=move pend_dispatched=7095 pend_payload={'Move': {'target': {'x': 90.0, 'y': 30.0}}} qlen=178 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:3 e=100/100 pos=(85.4,28.5) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=7275 a=1 idle_q=False pending=True pending_req=process pend_dispatched=7268 pend_payload={'Process': {'input_slot': 1, 'station': 0, 'building_material': False}} qlen=145 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=pending lao.detail='ticks_remaining=24'
+step=  137 tick=  7342 a=0 gather   z=3 pos=(  90.0,  30.0) T= 16.8 P= 10.3 B= 18.4 inv=[-] e=100 d=+1854 r=+0.0500 tot=+16.3266
+step=  138 tick=  7374 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 16.6 P= 10.0 B= 18.3 inv=[Hea,Geo,Geo] e=100 d=+3783 r=+0.2994 tot=+16.6261
+step=  139 tick=  7410 a=1 process  z=0 pos=(   0.0,   0.0) T= 19.4 P=  9.7 B= 18.2 inv=[Geo,Geo] e=100 d=+3819 r=+0.1000 tot=+16.7261
+step=  140 tick=  7443 a=0 gather   z=3 pos=(  90.0,  30.0) T= 19.2 P=  9.4 B= 18.1 inv=[Cry] e=100 d=+1955 r=+0.0500 tot=+16.7761
+step=  141 tick=  7474 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 19.0 P=  9.1 B= 18.1 inv=[Hea,Geo] e=100 d=+3883 r=+0.2994 tot=+17.0755
+OBS   tick=  7505 agent=0 zone=3 pos=(90,30) energy=99 qlen=176 T=22 P=9 B=18
+OBS   tick=  7505 agent=1 zone=0 pos=(0,0) energy=100 qlen=141 T=22 P=9 B=18
+step=  142 tick=  7504 a=1 process  z=0 pos=(   0.0,   0.0) T= 21.9 P=  8.8 B= 18.0 inv=[Geo] e=100 d=+3913 r=+0.1000 tot=+17.1755
+step=  143 tick=  7548 a=0 gather   z=3 pos=(  90.0,  30.0) T= 21.6 P=  8.4 B= 17.9 inv=[Cry,Cry] e= 99 d=+2060 r=+0.0500 tot=+17.2255
+step=  144 tick=  7584 a=1 deposit  z=0 pos=(   0.0,   0.0) T= 21.4 P=  8.1 B= 17.8 inv=[Hea] e=100 d=+3993 r=+0.2994 tot=+17.5250
+step=  146 tick=  7645 a=0 gather   z=3 pos=(  90.0,  30.0) T= 24.1 P=  7.5 B= 17.6 inv=[Cry,Cry,Cry] e= 99 d=+2157 r=+0.0500 tot=+17.5750
+DIAG tick=7775 a=0 idle_q=False pending=True pending_req=move pend_dispatched=7695 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=173 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=93/100 pos=(52.1,17.4) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=7775 a=1 idle_q=False pending=True pending_req=move pend_dispatched=7614 pend_payload={'Move': {'target': {'x': 180.0, 'y': 30.0}}} qlen=139 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:4 e=100/100 pos=(76.4,25.5) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+step=  148 tick=  7927 a=0 process  z=0 pos=(   0.0,   0.0) T= 22.5 P=  4.9 B= 16.9 inv=[Cry,Cry,Cry,Cry] e= 91 d=+2439 r=+0.1000 tot=+17.6750
+step=  149 tick=  7991 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 22.1 P=  4.3 B= 16.7 inv=[Fue,Cry,Cry,Cry] e=100 d=+2503 r=+0.2991 tot=+17.9740
+OBS   tick=  8034 agent=0 zone=0 pos=(0,0) energy=100 qlen=170 T=22 P=7 B=17
+OBS   tick=  8034 agent=1 zone=4 pos=(180,30) energy=87 qlen=139 T=22 P=7 B=17
+step=  150 tick=  8033 a=0 process  z=0 pos=(   0.0,   0.0) T= 21.9 P=  6.9 B= 16.6 inv=[Cry,Cry,Cry] e=100 d=+2545 r=+0.1000 tot=+18.0740
+step=  151 tick=  8063 a=1 gather   z=4 pos=( 180.0,  30.0) T= 21.7 P=  6.6 B= 16.5 inv=[-] e= 87 d=+1924 r=+0.0500 tot=+18.1240
+step=  152 tick=  8099 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 21.5 P=  6.3 B= 16.4 inv=[Fue,Cry,Cry] e=100 d=+2611 r=+0.2991 tot=+18.4231
+OBS   tick=  9366 agent=0 zone=0 pos=(0,0) energy=100 qlen=168 T=14 P=0 B=13
+OBS   tick=  9366 agent=1 zone=4 pos=(180,30) energy=87 qlen=138 T=14 P=0 B=13
+step=  153 tick=  9365 a=0 process  z=0 pos=(   0.0,   0.0) T= 14.1 P=  0.0 B= 13.1 inv=[Cry,Cry] e=100 d=+3877 r=+0.1000 tot=+18.5231
+DIAG tick=9366 a=0 idle_q=False pending=True pending_req=process pend_dispatched=9365 pend_payload={'Process': {'input_slot': 2, 'station': 0, 'building_material': False}} qlen=168 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=100/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=started lao.detail='started, ticks_remaining=60'
+DIAG tick=9366 a=1 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=138 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:4 e=87/100 pos=(180.0,30.0) loc_kind=in_zone lao.exec=gather lao.result=success lao.detail='gathered 5 units'
+step=  154 tick=  9484 a=1 gather   z=4 pos=( 180.0,  30.0) T= 13.4 P=  0.0 B= 12.7 inv=[Cry] e= 87 d=+3345 r=+0.0500 tot=+18.5731
+OBS   tick=  9531 agent=0 zone=0 pos=(0,0) energy=100 qlen=167 T=13 P=3 B=13
+OBS   tick=  9531 agent=1 zone=4 pos=(180,30) energy=86 qlen=137 T=13 P=3 B=13
+step=  155 tick=  9530 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 13.2 P=  0.0 B= 12.6 inv=[Fue,Cry] e=100 d=+4042 r=+0.2990 tot=+18.8721
+step=  156 tick=  9594 a=0 process  z=0 pos=(   0.0,   0.0) T= 12.8 P=  2.4 B= 12.4 inv=[Cry] e=100 d=+4106 r=+0.1000 tot=+18.9721
+step=  157 tick=  9640 a=1 gather   z=4 pos=( 180.0,  30.0) T= 12.5 P=  1.9 B= 12.3 inv=[Cry,Cry] e= 86 d=+3501 r=+0.0500 tot=+19.0221
+step=  158 tick=  9697 a=0 deposit  z=0 pos=(   0.0,   0.0) T= 12.2 P=  1.4 B= 12.2 inv=[Fue] e=100 d=+4209 r=+0.2990 tot=+19.3211
+step=  160 tick=  9781 a=1 gather   z=4 pos=( 180.0,  30.0) T= 11.7 P=  3.5 B= 11.9 inv=[Cry,Cry,Cry] e= 86 d=+3642 r=+0.0500 tot=+19.3711
+DIAG tick=9866 a=0 idle_q=False pending=True pending_req=move pend_dispatched=9739 pend_payload={'Move': {'target': {'x': 180.0, 'y': 30.0}}} qlen=164 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:4 e=100/100 pos=(59.8,19.9) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=9866 a=1 idle_q=False pending=True pending_req=move pend_dispatched=9853 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=134 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=85/100 pos=(173.5,30.0) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+OBS   tick= 10000 agent=0 zone=3 pos=(125,30) energy=95 qlen=164 T=10 P=1 B=11
+OBS   tick= 10000 agent=1 zone=4 pos=(106,30) energy=75 qlen=134 T=10 P=1 B=11
+step=  162 tick= 10158 a=0 gather   z=4 pos=( 180.0,  30.0) T=  9.4 P=  0.0 B= 10.9 inv=[-] e= 87 d=+4019 r=+0.0500 tot=+19.4211
+step=  163 tick= 10219 a=0 gather   z=4 pos=( 180.0,  30.0) T=  9.0 P=  0.0 B= 10.7 inv=[Cry] e= 87 d=+4080 r=+0.0500 tot=+19.4711
+step=  164 tick= 10265 a=1 process  z=0 pos=(   0.0,   0.0) T=  8.7 P=  0.0 B= 10.6 inv=[Cry,Cry,Cry,Cry] e= 65 d=+4126 r=+0.1000 tot=+19.5711
+step=  165 tick= 10295 a=0 gather   z=4 pos=( 180.0,  30.0) T=  8.5 P=  0.0 B= 10.5 inv=[Cry,Cry] e= 86 d=+4156 r=+0.0500 tot=+19.6211
+step=  166 tick= 10342 a=0 gather   z=4 pos=( 180.0,  30.0) T=  8.3 P=  0.0 B= 10.4 inv=[Cry,Cry,Cry] e= 86 d=+4203 r=+0.0500 tot=+19.6711
+DIAG tick=10392 a=0 idle_q=False pending=True pending_req=move pend_dispatched=10391 pend_payload={'Move': {'target': {'x': 0.0, 'y': 0.0}}} qlen=159 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=86/100 pos=(179.5,30.0) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=10392 a=1 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=133 head_kind=deposit_next_good head_tgt=(0.0,0.0) head_node= e=83/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=process lao.result=success lao.detail='produced 2 units of FuelRod'
+step=  168 tick= 10442 a=1 deposit  z=0 pos=(   0.0,   0.0) T=  7.6 P=  0.0 B= 10.1 inv=[Fue,Cry,Cry,Cry] e= 90 d=+4303 r=+0.0000 tot=+19.6711
+step=  169 tick= 10483 a=1 process  z=0 pos=(   0.0,   0.0) T=  7.4 P=  1.6 B= 10.0 inv=[Cry,Cry,Cry] e= 96 d=+4344 r=+0.1000 tot=+19.7711
+OBS   tick= 10500 agent=0 zone=4 pos=(125,30) energy=78 qlen=159 T=7 P=1 B=10
+OBS   tick= 10500 agent=1 zone=0 pos=(0,0) energy=99 qlen=131 T=7 P=1 B=10
+step=  170 tick= 10547 a=1 deposit  z=0 pos=(   0.0,   0.0) T=  7.0 P=  1.0 B=  9.8 inv=[Fue,Cry,Cry] e=100 d=+4408 r=+0.2985 tot=+20.0696
+step=  171 tick= 10581 a=1 process  z=0 pos=(   0.0,   0.0) T=  6.8 P=  2.6 B=  9.7 inv=[Cry,Cry] e=100 d=+4442 r=+0.1000 tot=+20.1696
+step=  172 tick= 10645 a=1 deposit  z=0 pos=(   0.0,   0.0) T=  6.4 P=  2.0 B=  9.5 inv=[Fue,Cry] e=100 d=+4506 r=+0.2985 tot=+20.4681
+step=  173 tick= 10684 a=1 process  z=0 pos=(   0.0,   0.0) T=  6.2 P=  3.6 B=  9.4 inv=[Cry] e=100 d=+4545 r=+0.1000 tot=+20.5681
+step=  174 tick= 10753 a=1 deposit  z=0 pos=(   0.0,   0.0) T=  5.7 P=  2.9 B=  9.2 inv=[Fue] e=100 d=+4614 r=+0.2985 tot=+20.8666
+step=  176 tick= 10826 a=0 process  z=0 pos=(   0.0,   0.0) T=  5.3 P=  4.1 B=  9.0 inv=[Cry,Cry,Cry,Cry] e= 68 d=+4687 r=+0.1000 tot=+20.9666
+step=  177 tick= 10909 a=0 deposit  z=0 pos=(   0.0,   0.0) T=  4.8 P=  3.3 B=  8.7 inv=[Fue,Cry,Cry,Cry] e= 80 d=+4770 r=+0.2985 tot=+21.2650
+DIAG tick=10910 a=0 idle_q=True pending=False pending_req=- pend_dispatched=- pend_payload=None qlen=157 head_kind=process_next_raw head_tgt=(0.0,0.0) head_node= e=80/100 pos=(0.0,0.0) loc_kind=in_zone lao.exec=deposit lao.result=success lao.detail='deposited 2 FuelRod'
+DIAG tick=10910 a=1 idle_q=False pending=True pending_req=move pend_dispatched=10793 pend_payload={'Move': {'target': {'x': -120.0, 'y': 60.0}}} qlen=125 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:1 e=100/100 pos=(-52.3,26.2) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+step=  178 tick= 10946 a=0 process  z=0 pos=(   0.0,   0.0) T=  4.5 P=  4.9 B=  8.6 inv=[Cry,Cry,Cry] e= 85 d=+4807 r=+0.1000 tot=+21.3650
+OBS   tick= 11013 agent=0 zone=0 pos=(0,0) energy=95 qlen=155 T=4 P=6 B=8
+OBS   tick= 11013 agent=1 zone=0 pos=(-98,49) energy=100 qlen=125 T=4 P=6 B=8
+step=  179 tick= 11012 a=0 deposit  z=0 pos=(   0.0,   0.0) T=  4.1 P=  4.2 B=  8.5 inv=[Fue,Cry,Cry] e= 95 d=+4873 r=+0.2985 tot=+21.6635
+step=  180 tick= 11046 a=0 process  z=0 pos=(   0.0,   0.0) T=  3.9 P=  5.9 B=  8.4 inv=[Cry,Cry] e=100 d=+4907 r=+0.1000 tot=+21.7635
+step=  181 tick= 11113 a=1 gather   z=1 pos=(-120.0,  60.0) T=  3.5 P=  5.2 B=  8.2 inv=[-] e=100 d=+3784 r=+0.0500 tot=+21.8135
+step=  182 tick= 11151 a=0 deposit  z=0 pos=(   0.0,   0.0) T=  3.2 P=  4.8 B=  8.1 inv=[Fue,Cry] e=100 d=+5012 r=+0.2985 tot=+22.1120
+step=  183 tick= 11188 a=0 process  z=0 pos=(   0.0,   0.0) T=  3.0 P=  6.4 B=  7.9 inv=[Cry] e=100 d=+5049 r=+0.1000 tot=+22.2120
+step=  184 tick= 11317 a=1 gather   z=1 pos=(-120.0,  60.0) T=  2.2 P=  5.1 B=  7.6 inv=[Xen] e= 99 d=+3988 r=+0.0500 tot=+22.2620
+step=  185 tick= 11350 a=0 deposit  z=0 pos=(   0.0,   0.0) T=  2.0 P=  4.7 B=  7.5 inv=[Fue] e=100 d=+5211 r=+0.2984 tot=+22.5604
+step=  187 tick= 11433 a=1 gather   z=1 pos=(-120.0,  60.0) T=  1.5 P=  5.9 B=  7.2 inv=[Xen,Geo] e= 99 d=+4104 r=+0.0500 tot=+22.6104
+DIAG tick=11434 a=0 idle_q=False pending=True pending_req=move pend_dispatched=11387 pend_payload={'Move': {'target': {'x': -120.0, 'y': 60.0}}} qlen=150 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:1 e=100/100 pos=(-21.0,10.5) loc_kind=on_route lao.exec=move lao.result=pending lao.detail=None
+DIAG tick=11434 a=1 idle_q=False pending=True pending_req=gather pend_dispatched=11433 pend_payload={'Gather': {'resource_node': 7}} qlen=122 head_kind=gather_dp_node head_tgt=(0.0,0.0) head_node=config:0 e=99/100 pos=(-120.0,60.0) loc_kind=in_zone lao.exec=gather lao.result=started lao.detail='started, ticks_remaining=15'
+step=  188 tick= 11480 a=1 gather   z=1 pos=(-120.0,  60.0) T=  1.2 P=  5.4 B=  7.1 inv=[Xen,Geo,Geo] e= 98 d=+4151 r=+0.0500 tot=+22.6604
+OBS   tick= 11528 agent=0 zone=0 pos=(-63,32) energy=100 qlen=150 T=1 P=5 B=7
+OBS   tick= 11528 agent=1 zone=1 pos=(-120,60) energy=97 qlen=120 T=1 P=5 B=7
+step=  190 tick= 11691 a=0 gather   z=1 pos=(-120.0,  60.0) T=  0.0 P=  3.2 B=  6.5 inv=[-] e=100 d=+4362 r=+0.0500 tot=+22.7104
+step=  191 tick= 11738 a=0 gather   z=1 pos=(-120.0,  60.0) T=  0.0 P=  2.7 B=  6.3 inv=[Xen] e= 99 d=+4409 r=+0.0500 tot=+22.7604
+step=  192 tick= 11817 a=0 gather   z=1 pos=(-120.0,  60.0) T=  0.0 P=  1.9 B=  6.1 inv=[Xen,Xen] e= 99 d=+4488 r=+0.0500 tot=+22.8104
+step=  193 tick= 11854 a=1 process  z=0 pos=(   0.0,   0.0) T=  0.0 P=  1.5 B=  6.0 inv=[Xen,Geo,Geo,Geo] e= 80 d=+4525 r=+0.1000 tot=+22.9104
+step=  194 tick= 11894 a=0 gather   z=1 pos=(-120.0,  60.0) T=  0.0 P=  1.0 B=  5.9 inv=[Xen,Xen,Xen] e= 98 d=+4565 r=+0.0500 tot=+22.9604
+
+Reached max steps (40000) or sim finished
+
+--- Summary ---
+Config: route_phased
+Steps: 194
+Total reward: +22.960
+Outcome: loss
+Survival ticks: 11903
+Mean throughput: 0.17474586
+
+--- DP replay diagnostics ---
+DP planned min-buffer: 15.72
+Skipped (unresolved node IDs): 0
+Move actions dispatched >5 ticks past plan: 166
+Gather failures: {}
+Deposit failures: {}
+RESULT_JSON: {"agent": "dp_replay", "config": "route_phased", "seed": 5, "steps": 194, "total_reward": 22.9604, "synchronous": false, "dp_min": 15.721684365651768, "skipped_unresolved": 0, "move_mismatches": 166, "action_interval_ticks": null, "action_interval_jitter_cv": 0.0, "rate_limit_skips": 0, "reward_attribution": "dispatch_time_v1", "guided_mantle": true, "outcome": "loss", "mode": "endurance", "survival_ticks": 11903, "extraction_completion": null, "peak_throughput": 0.6666667, "mean_throughput": 0.17474586, "throughput_stability": 1.677708, "total_messages_sent": 0, "total_energy_spent": 520.90906, "communication_efficiency": 0.0, "energy_efficiency": 0.09982549, "action_staleness_mean": 28.0, "decision_latency_p50": 2050000.0, "decision_latency_p95": 22801249.99999998, "decision_latency_p99": 31600500.000000007, "adaptation_events": [], "corruption_events": [], "scenario_results": null, "tick_rate": 40.0, "prompt_variant": "default"}
