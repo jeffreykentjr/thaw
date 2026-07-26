@@ -341,7 +341,7 @@ def phase_specs(args, out_dir: Path | None = None) -> list[tuple[int, int, bool]
             for seed in range(1, 11)
         ]
     if args.phase == "paused":
-        return [(60, seed, True) for seed in range(10)]
+        return [(60, seed, True) for seed in range(1, 10)]
     raise ValueError(args.phase)
 
 

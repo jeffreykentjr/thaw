@@ -113,6 +113,10 @@ class GuidedRunnerTest(unittest.TestCase):
             ],
         )
 
+    def test_paused_expansion_retains_smoke_and_runs_seeds_one_to_nine(self):
+        specs = runner.phase_specs(self.args("paused"))
+        self.assertEqual(specs, [(60, seed, True) for seed in range(1, 10)])
+
     def test_confirmation_is_two_rates_and_ten_held_out_seeds(self):
         specs = runner.phase_specs(self.args("confirmation", [24, 32]))
         self.assertEqual(len(specs), 20)
