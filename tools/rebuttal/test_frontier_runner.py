@@ -905,7 +905,7 @@ class FrontierRunnerTest(unittest.TestCase):
             mock.patch.object(
                 runner,
                 "process_group_members",
-                side_effect=([124], [], []),
+                side_effect=([124], [], [], [], []),
             ),
             mock.patch.object(
                 runner,
@@ -918,6 +918,48 @@ class FrontierRunnerTest(unittest.TestCase):
         ):
             self.assertTrue(runner.terminate_recovered_child(running))
         killpg.assert_called_once_with(123, signal.SIGTERM)
+
+    def test_recovery_waits_for_descendants_after_sigkill(self):
+        condition_dir, paths = self.prepare_paths()
+        running = runner.started_attempt_record(
+            spec=self.spec,
+            attempt=0,
+            paths=paths,
+            cmd=["agent"],
+            started_at="2026-07-26T00:00:00+00:00",
+        )
+        running["child_process"] = {
+            "pid": 123,
+            "pgid": 123,
+            "proc_start_ticks": 1,
+        }
+        with (
+            mock.patch.object(
+                runner,
+                "process_group_members",
+                side_effect=([124], [124], [124], [124], []),
+            ),
+            mock.patch.object(
+                runner,
+                "process_environment",
+                return_value={
+                    b"THAW_FRONTIER_RUN_ID": running["run_id"].encode()
+                },
+            ),
+            mock.patch.object(runner.os, "killpg") as killpg,
+        ):
+            self.assertTrue(
+                runner.terminate_recovered_child(
+                    running, grace_seconds=0
+                )
+            )
+        self.assertEqual(
+            killpg.call_args_list,
+            [
+                mock.call(123, signal.SIGTERM),
+                mock.call(123, signal.SIGKILL),
+            ],
+        )
 
     def test_recovery_rejects_foreign_process_group_member(self):
         condition_dir, paths = self.prepare_paths()

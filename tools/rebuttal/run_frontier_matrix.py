@@ -915,13 +915,15 @@ def process_environment(pid: int) -> dict[bytes, bytes]:
     return entries
 
 
-def terminate_recovered_child(record: dict) -> bool:
+def terminate_recovered_child(
+    record: dict, grace_seconds: float = 10
+) -> bool:
     identity = record.get("child_process")
     if not isinstance(identity, dict):
         identity_path = Path((record.get("paths") or {}).get(
             "child_identity", ""
         ))
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + grace_seconds
         while (
             not identity_path.is_file()
             and time.monotonic() < deadline
@@ -971,7 +973,7 @@ def terminate_recovered_child(record: dict) -> bool:
         os.killpg(pgid, signal.SIGTERM)
     except ProcessLookupError:
         return False
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + grace_seconds
     while process_group_members(pgid) and time.monotonic() < deadline:
         time.sleep(0.05)
     if process_group_members(pgid):
@@ -979,6 +981,13 @@ def terminate_recovered_child(record: dict) -> bool:
             os.killpg(pgid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+    deadline = time.monotonic() + grace_seconds
+    while process_group_members(pgid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if process_group_members(pgid):
+        raise RuntimeError(
+            f"recovered process group {pgid} survived SIGKILL"
+        )
     return True
 
 
