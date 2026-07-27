@@ -1,0 +1,26 @@
+Starting environment: config=route_phased tick_rate=60.0
+Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/qwen4b_60hz_complete/traces/qwen4b_60hz_complete_s9_a0.jsonl
+  [0] observe(agent=0) -> == Tick 514 | Sim Time 8.6s == | reward=0.000
+  [1] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [2] observe(agent=1) -> == Tick 1575 | Sim Time 26.2s | 428 ticks elapsed since your last command == | reward=0.000
+  [3] observe(agent=1) -> == Tick 1892 | Sim Time 31.5s | 745 ticks elapsed since your last command == | reward=0.000
+  [4] gather(agent=1) -> No XenofloraSample node available to agent 1 from its current zone. Move into a zone with that resou | reward=-0.010
+  [5] move_to(agent=1) -> Move dispatched: agent 1 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [6] observe(agent=0) -> == Tick 3110 | Sim Time 51.8s | 268 ticks elapsed since your last command == | reward=0.000
+  [7] gather(agent=0) -> == Tick 3356 | Sim Time 55.9s | 514 ticks elapsed since your last command == | reward=0.050
+  [8] observe(agent=1) -> == Tick 3534 | Sim Time 58.9s | 178 ticks elapsed since your last command == | reward=0.000
+  [9] gather(agent=1) -> == Tick 3825 | Sim Time 63.7s | 469 ticks elapsed since your last command == | reward=0.050
+  [10] observe(agent=0) -> == Tick 3964 | Sim Time 66.1s | 139 ticks elapsed since your last command == | reward=-0.298
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: qwen/qwen3.5-4b
+  Steps: 12
+  Total reward: -0.208
+  Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/qwen4b_60hz_complete/traces/qwen4b_60hz_complete_s9_a0.jsonl
+  Outcome: loss
+  Survival ticks: 3964
+  Mean throughput: 0.000
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "lm-studio", "model": "qwen/qwen3.5-4b", "api_model": "qwen/qwen3.5-4b", "config": "route_phased", "seed": 9, "steps": 12, "total_reward": -0.2078, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "qwen4b_60hz_complete", "run_id": "frontier-n10-v1/qwen4b_60hz_complete/seed-9", "outcome": "loss", "mode": "endurance", "survival_ticks": 3964, "extraction_completion": null, "peak_throughput": 0.0, "mean_throughput": 0.0, "throughput_stability": 0.0, "total_messages_sent": 0, "total_energy_spent": 31.053856, "communication_efficiency": 0.0, "energy_efficiency": 0.0, "action_staleness_mean": 373.5, "decision_latency_p50": 13399999.0, "decision_latency_p95": 40745833.0, "decision_latency_p99": 46029165.0, "adaptation_events": [], "corruption_events": [], "scenario_results": null}

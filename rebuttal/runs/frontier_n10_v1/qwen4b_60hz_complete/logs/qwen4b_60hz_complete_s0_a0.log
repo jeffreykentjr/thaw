@@ -1,0 +1,27 @@
+Starting environment: config=route_phased tick_rate=60.0
+Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/qwen4b_60hz_complete/traces/qwen4b_60hz_complete_s0_a0.jsonl
+  [0] observe(agent=0) -> == Tick 223 | Sim Time 3.7s == | reward=0.000
+  [1] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [2] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [3] observe(agent=0) -> == Tick 1435 | Sim Time 23.9s | 364 ticks elapsed since your last command == | reward=0.000
+  [4] gather(agent=0) -> == Tick 1605 | Sim Time 26.7s | 534 ticks elapsed since your last command == | reward=0.050
+  [5] gather(agent=1) -> == Tick 1844 | Sim Time 30.7s | 239 ticks elapsed since your last command == | reward=0.050
+  [6] observe(agent=0) -> == Tick 2141 | Sim Time 35.7s | 297 ticks elapsed since your last command == | reward=0.000
+  [7] process(agent=0) -> == Tick 2440 | Sim Time 40.7s | 596 ticks elapsed since your last command == | reward=0.100
+  [8] gather(agent=1) -> == Tick 2799 | Sim Time 46.6s | 359 ticks elapsed since your last command == | reward=0.050
+  [9] process(agent=0) -> == Tick 3131 | Sim Time 52.2s | 332 ticks elapsed since your last command == | reward=-0.010
+  [10] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [11] observe(agent=1) -> == Tick 3964 | Sim Time 66.1s | 591 ticks elapsed since your last command == | reward=-0.298
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: qwen/qwen3.5-4b
+  Steps: 13
+  Total reward: -0.058
+  Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/qwen4b_60hz_complete/traces/qwen4b_60hz_complete_s0_a0.jsonl
+  Outcome: loss
+  Survival ticks: 3964
+  Mean throughput: 0.000
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "lm-studio", "model": "qwen/qwen3.5-4b", "api_model": "qwen/qwen3.5-4b", "config": "route_phased", "seed": 0, "steps": 13, "total_reward": -0.0578, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "qwen4b_60hz_complete", "run_id": "frontier-n10-v1/qwen4b_60hz_complete/seed-0", "outcome": "loss", "mode": "endurance", "survival_ticks": 3964, "extraction_completion": null, "peak_throughput": 0.0, "mean_throughput": 0.0, "throughput_stability": 0.0, "total_messages_sent": 0, "total_energy_spent": 58.361153, "communication_efficiency": 0.0, "energy_efficiency": 0.0, "action_staleness_mean": 878.0, "decision_latency_p50": 6883333.0, "decision_latency_p95": 15516666.0, "decision_latency_p99": 18079165.5, "adaptation_events": [], "corruption_events": [], "scenario_results": null}
