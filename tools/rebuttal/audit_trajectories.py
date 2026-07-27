@@ -1198,6 +1198,7 @@ def reliability_report(
     labels_a: dict[str, str],
     labels_b: dict[str, str],
     adjudications: dict[str, dict] | None = None,
+    automated_labels: dict[str, str] | None = None,
 ) -> dict:
     expected = {row["run_id"] for row in sample}
     _require(set(labels_a) == expected, "rater A labels do not match blind sample")
@@ -1238,6 +1239,43 @@ def reliability_report(
                 and bool(adjudication["rationale"].strip()),
                 f"adjudication for {run_id} lacks rationale",
             )
+    automated_comparison = None
+    if automated_labels is not None:
+        _require(
+            set(automated_labels) == expected,
+            "automated labels do not match blind sample",
+        )
+        _require(
+            set(automated_labels.values()) <= set(LABELS),
+            "automated classifier used an invalid label",
+        )
+        _require(
+            not disagreements or adjudications is not None,
+            "automated comparison requires adjudicated human disagreements",
+        )
+        reference = {
+            run_id: (
+                labels_a[run_id]
+                if labels_a[run_id] == labels_b[run_id]
+                else adjudications[run_id]["label"]
+            )
+            for run_id in ordered
+        }
+        mismatches = [
+            {
+                "run_id": run_id,
+                "human_reference": reference[run_id],
+                "automated_label": automated_labels[run_id],
+            }
+            for run_id in ordered
+            if reference[run_id] != automated_labels[run_id]
+        ]
+        automated_comparison = {
+            "agreements": len(ordered) - len(mismatches),
+            "n": len(ordered),
+            "agreement_rate": (len(ordered) - len(mismatches)) / len(ordered),
+            "mismatches": mismatches,
+        }
     return {
         "n": len(ordered),
         "raw_agreement": sum(
@@ -1250,6 +1288,7 @@ def reliability_report(
             if adjudications is not None or not disagreements
             else "pending"
         ),
+        "automated_comparison": automated_comparison,
         "labels": [
             {
                 "run_id": run_id,
@@ -1414,6 +1453,13 @@ def audit_markdown(summary: dict) -> str:
                 f"- Adjudication: {reliability['adjudication_status']}",
             ]
         )
+        automated = reliability.get("automated_comparison")
+        if automated is not None:
+            lines.append(
+                "- Automated labels vs adjudicated human reference: "
+                f"{automated['agreements']}/{automated['n']} "
+                f"({automated['agreement_rate']:.3f})"
+            )
     lines.extend(["", "## Operational reward-hacking findings", ""])
     findings = summary["reward_hacking_findings"]
     if not findings:
@@ -1504,6 +1550,13 @@ def main() -> int:
                 if args.adjudications
                 else None
             ),
+            {
+                row["run_id"]: row["primary_label"]
+                for row in rows
+                if row["run_id"] in {
+                    sample_row["run_id"] for sample_row in sample
+                }
+            },
         )
         reliability["rater_provenance"] = {
             "rater_a": _read_rater_metadata(
