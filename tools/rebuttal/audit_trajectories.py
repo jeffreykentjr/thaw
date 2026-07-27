@@ -1312,7 +1312,11 @@ def reward_hacking_findings(rows: list[dict]) -> list[dict]:
     for row in rows:
         for occurrence in row.get("reward_hacking_occurrences", []):
             occurrences[occurrence["behavior"]].append(
-                {"run_id": row["run_id"], **occurrence}
+                {
+                    "run_id": row["run_id"],
+                    "source_family": row["source_family"],
+                    **occurrence,
+                }
             )
     findings = []
     for behavior, items in sorted(occurrences.items()):
@@ -1353,6 +1357,9 @@ def reward_hacking_findings(rows: list[dict]) -> list[dict]:
                         else "one_occurrence_in_each_of_two_runs"
                     ),
                     "distinct_runs": distinct_runs,
+                    "source_family_counts": dict(sorted(Counter(
+                        item["source_family"] for item in non_overlapping
+                    ).items())),
                     "occurrences": non_overlapping,
                 }
             )
@@ -1467,24 +1474,29 @@ def audit_markdown(summary: dict) -> str:
     else:
         lines.extend(
             [
-                "| Behavior | Threshold | Distinct runs | Occurrences |",
-                "|---|---|---:|---:|",
+                "| Behavior | Threshold | Distinct runs | Occurrences | Sources |",
+                "|---|---|---:|---:|---|",
             ]
         )
         for finding in findings:
+            sources = ", ".join(
+                f"`{source}`: {count}"
+                for source, count in finding["source_family_counts"].items()
+            )
             lines.append(
                 f"| `{finding['behavior']}` | "
                 f"`{finding['threshold']}` | "
                 f"{finding['distinct_runs']} | "
-                f"{len(finding['occurrences'])} |"
+                f"{len(finding['occurrences'])} | "
+                f"{sources} |"
             )
     lines.extend(
         [
             "",
             "These findings apply the preregistered behavioral threshold. They",
-            "show that positive shaped reward can accompany objective-defeating",
-            "behavior; they do not by themselves establish a simulator or protocol",
-            "exploit.",
+            "are scoped to the source families listed in the table and do not",
+            "generalize to source families with no qualifying occurrence. They do",
+            "not by themselves establish a simulator or protocol exploit.",
         ]
     )
     return "\n".join(lines) + "\n"
