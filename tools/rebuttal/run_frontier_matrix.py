@@ -65,6 +65,15 @@ VALID_OUTCOMES = {
     "wall_budget_exhausted",
     "infrastructure_error",
 }
+MODEL_RESPONSE_RESULTS = {
+    "extra_tool_call",
+    "no_tool_call",
+    "invalid_json",
+    "tool_error",
+    "unknown_tool",
+    "served_model_mismatch",
+    "response_after_wall_budget",
+}
 IMPLEMENTATION_FILES = [
     RUNNER,
     CHILD_SUPERVISOR,
@@ -468,6 +477,15 @@ def trace_validation_error(
                         f"trace line {line_number} invalid model_response: "
                         f"{row.get('model_response')!r}"
                     )
+                expected_model_response = (
+                    row["dispatched"]
+                    or row.get("action_result") in MODEL_RESPONSE_RESULTS
+                )
+                if row["model_response"] is not expected_model_response:
+                    return (
+                        f"trace line {line_number} model_response does not "
+                        "match event semantics"
+                    )
                 if type(row.get("agent_id")) is not int:
                     return (
                         f"trace line {line_number} invalid agent_id: "
@@ -795,19 +813,40 @@ def persist_attempt_record(
     return record
 
 
-def terminate_process_group(process: subprocess.Popen) -> None:
+def terminate_process_group(
+    process: subprocess.Popen, grace_seconds: float = 10
+) -> None:
     with deferred_termination_signals():
-        if process.poll() is None:
+        pgid = process.pid
+        members = process_group_members(pgid)
+        if not members:
+            return
+        try:
+            os.killpg(pgid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+        deadline = time.monotonic() + grace_seconds
+        while process_group_members(pgid) and time.monotonic() < deadline:
+            if process.poll() is None:
+                try:
+                    process.wait(timeout=0.05)
+                except subprocess.TimeoutExpired:
+                    pass
+            time.sleep(0.05)
+        if process_group_members(pgid):
             try:
-                os.killpg(process.pid, signal.SIGTERM)
-                process.wait(timeout=10)
-            except (ProcessLookupError, subprocess.TimeoutExpired):
-                if process.poll() is None:
-                    try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    process.wait()
+                os.killpg(pgid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        if process.poll() is None:
+            process.wait()
+        deadline = time.monotonic() + grace_seconds
+        while process_group_members(pgid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        if process_group_members(pgid):
+            raise RuntimeError(
+                f"process group {pgid} survived SIGKILL"
+            )
 
 
 def child_process_identity(process: subprocess.Popen) -> dict:

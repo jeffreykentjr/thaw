@@ -1027,7 +1027,7 @@ def run_agent(args):
                     f"{served_model!r} != {api_model!r}"
                 )
                 log_control_event(
-                    "infrastructure_error",
+                    "served_model_mismatch",
                     action_name="provider_request",
                     wall_clock_ms=inference_wall_ms,
                     provider_response_id=response.provider_response_id,
@@ -1042,7 +1042,7 @@ def run_agent(args):
             if time.monotonic() - wall_start >= wall_budget:
                 wall_budget_exhausted = True
                 log_control_event(
-                    "wall_budget_exhausted",
+                    "response_after_wall_budget",
                     action_name="provider_request",
                     wall_clock_ms=inference_wall_ms,
                     provider_response_id=response.provider_response_id,
@@ -1287,7 +1287,7 @@ def run_agent(args):
                 total_reward += reward
                 finished = result.finished
 
-                agent_id = tool_args.get("agent_id", "?")
+                agent_id = tool_args.get("agent_id", -1)
                 summary = text[:100] if len(text) > 100 else text
                 summary_line = summary.split("\n")[0]
                 print(
