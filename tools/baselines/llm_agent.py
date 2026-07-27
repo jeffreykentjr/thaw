@@ -861,6 +861,7 @@ def run_agent(args):
             tokens_prompt=0,
             tokens_completion=0,
             request_retries=0,
+            model_response=False,
         ):
             nonlocal step
             final_tick = last_tick if tick_after is None else int(tick_after)
@@ -910,6 +911,7 @@ def run_agent(args):
                     ),
                     "conversation_reset": False,
                     "dispatched": False,
+                    "model_response": model_response,
                     "tool_metadata": None,
                 },
             )
@@ -1034,6 +1036,7 @@ def run_agent(args):
                     tokens_prompt=response.usage.prompt_tokens,
                     tokens_completion=response.usage.completion_tokens,
                     request_retries=request_retries,
+                    model_response=True,
                 )
                 break
             if time.monotonic() - wall_start >= wall_budget:
@@ -1048,6 +1051,7 @@ def run_agent(args):
                     tokens_prompt=response.usage.prompt_tokens,
                     tokens_completion=response.usage.completion_tokens,
                     request_retries=request_retries,
+                    model_response=True,
                 )
                 break
 
@@ -1068,6 +1072,7 @@ def run_agent(args):
                     args.reasoning_effort if args.provider == "mantle" else None
                 ),
                 "conversation_reset": response.conversation_reset,
+                "model_response": True,
             }
 
             if len(assistant_msg.tool_calls) > 1:
@@ -1083,6 +1088,7 @@ def run_agent(args):
                         tokens_prompt=tokens_prompt,
                         tokens_completion=tokens_completion,
                         request_retries=request_retries,
+                        model_response=True,
                     )
                     model_provider.record_tool_output(
                         extra_call.id,

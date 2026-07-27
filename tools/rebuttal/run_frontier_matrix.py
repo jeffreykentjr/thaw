@@ -39,6 +39,9 @@ PYTHON = (ROOT / ".venv" / "bin" / "python").resolve()
 AGENT = (ROOT / "tools" / "baselines" / "llm_agent.py").resolve()
 SIMULATOR = (ROOT / "target" / "release" / "thaw-sim").resolve()
 RUNNER = Path(__file__).resolve()
+CHILD_SUPERVISOR = (
+    ROOT / "tools" / "rebuttal" / "child_supervisor.py"
+).resolve()
 BATCH_ID = "frontier-n10-v1"
 EPISODE = "route_phased"
 TICK_RATE = 60
@@ -64,6 +67,7 @@ VALID_OUTCOMES = {
 }
 IMPLEMENTATION_FILES = [
     RUNNER,
+    CHILD_SUPERVISOR,
     (ROOT / "tools" / "rebuttal" / "common.py").resolve(),
     AGENT,
     (ROOT / "tools" / "baselines" / "llm_providers.py").resolve(),
@@ -253,6 +257,7 @@ def output_paths(condition_dir: Path, spec: dict, attempt: int) -> dict[str, Pat
     return {
         "log": condition_dir / "logs" / f"{slug}.log",
         "trace": condition_dir / "traces" / f"{slug}.jsonl",
+        "child_identity": condition_dir / "attempts" / f"{slug}.child.json",
     }
 
 
@@ -458,6 +463,16 @@ def trace_validation_error(
                         f"trace line {line_number} invalid dispatched: "
                         f"{row.get('dispatched')!r}"
                     )
+                if type(row.get("model_response")) is not bool:
+                    return (
+                        f"trace line {line_number} invalid model_response: "
+                        f"{row.get('model_response')!r}"
+                    )
+                if type(row.get("agent_id")) is not int:
+                    return (
+                        f"trace line {line_number} invalid agent_id: "
+                        f"{row.get('agent_id')!r}"
+                    )
                 if (
                     type(row.get("action_result")) is not str
                     or not row["action_result"]
@@ -527,20 +542,24 @@ def trace_validation_error(
                         f"trace line {line_number} invalid "
                         f"inference_wall_ms: {inference_ms!r}"
                     )
-                if (
-                    spec["provider"] == "lm-studio"
-                    and row["provider_response_id"] is not None
-                    and row["served_model"] != spec["api_model"]
-                ):
-                    return (
-                        f"trace line {line_number} served-model mismatch: "
-                        f"{row['served_model']!r}"
-                    )
-                if row["dispatched"]:
+                if row["model_response"]:
                     if (
-                        type(row["tool_args_json"]) is not str
+                        type(row["provider_response_id"]) is not str
+                        or not row["provider_response_id"]
+                        or row["served_model"] != spec["api_model"]
+                        or row["inference_wall_ms"] is None
+                    ):
+                        return (
+                            f"trace line {line_number} incomplete "
+                            "model-response metadata"
+                        )
+                if row["dispatched"]:
+                    metadata = row["tool_metadata"]
+                    if (
+                        not row["model_response"]
+                        or type(row["tool_args_json"]) is not str
                         or not row["tool_args_json"]
-                        or not isinstance(row["tool_metadata"], dict)
+                        or not isinstance(metadata, dict)
                         or not {
                             "tick_before",
                             "tick_after",
@@ -555,33 +574,36 @@ def trace_validation_error(
                             f"trace line {line_number} incomplete dispatched "
                             "tool metadata"
                         )
-                    if (
-                        spec["provider"] == "lm-studio"
-                        and row["served_model"] != spec["api_model"]
-                    ):
-                        return (
-                            f"trace line {line_number} missing served model"
-                        )
-                elif (
-                    row["inference_wall_ms"] is not None
-                    and row["action_result"]
-                    not in {
-                        "provider_failure",
-                        "infrastructure_error",
-                        "wall_budget_exhausted",
+                    expected_metadata = {
+                        "tick_before": row["tick_before"],
+                        "tick_after": row["tick_after"],
+                        "action_result": row["action_result"],
+                        "action_type": row["action_name"],
+                        "acting_agent_id": row["agent_id"],
                     }
-                    and (
-                        not row["provider_response_id"]
-                        or (
-                            spec["provider"] == "lm-studio"
-                            and row["served_model"] != spec["api_model"]
+                    for field, value in expected_metadata.items():
+                        actual = metadata.get(field)
+                        if type(actual) is not type(value) or actual != value:
+                            return (
+                                f"trace line {line_number} invalid "
+                                f"tool_metadata.{field}: {actual!r}"
+                            )
+                    try:
+                        tool_args = strict_json_loads(row["tool_args_json"])
+                    except (
+                        json.JSONDecodeError,
+                        DuplicateResultKeyError,
+                        ValueError,
+                    ) as exc:
+                        return (
+                            f"trace line {line_number} malformed tool args: "
+                            f"{exc}"
                         )
-                    )
-                ):
-                    return (
-                        f"trace line {line_number} incomplete model-response "
-                        "metadata"
-                    )
+                    if not isinstance(tool_args, dict):
+                        return (
+                            f"trace line {line_number} tool args are not "
+                            "an object"
+                        )
                 rows.append(row)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         return f"malformed trace: {exc}"
@@ -763,7 +785,13 @@ def persist_attempt_record(
     condition_dir: Path, spec: dict, attempt: int, record: dict
 ) -> dict:
     with deferred_termination_signals():
-        write_json(attempt_record_path(condition_dir, spec, attempt), record)
+        path = attempt_record_path(condition_dir, spec, attempt)
+        write_json(path, record)
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     return record
 
 
@@ -791,15 +819,86 @@ def child_process_identity(process: subprocess.Popen) -> dict:
     }
 
 
+def load_child_identity(path: Path, record: dict) -> dict:
+    identity = strict_json_loads(path.read_text())
+    if not isinstance(identity, dict):
+        raise RuntimeError("child identity is not an object")
+    for field in ("pid", "pgid", "proc_start_ticks"):
+        if type(identity.get(field)) is not int:
+            raise RuntimeError(f"invalid child identity {field}")
+    if (
+        identity.get("run_id") != record["run_id"]
+        or identity.get("command") != record["command"]
+    ):
+        raise RuntimeError("child identity command/run ID mismatch")
+    return identity
+
+
+def wait_for_child_identity(
+    path: Path, record: dict, process: subprocess.Popen, timeout: float = 10
+) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.is_file():
+            identity = load_child_identity(path, record)
+            if identity["pid"] != process.pid:
+                raise RuntimeError("child identity PID mismatch")
+            return identity
+        if process.poll() is not None:
+            raise RuntimeError(
+                "child supervisor exited before journaling identity"
+            )
+        time.sleep(0.01)
+    raise RuntimeError("timed out waiting for child identity journal")
+
+
+def process_group_members(pgid: int) -> list[int]:
+    members = []
+    for proc_dir in Path("/proc").iterdir():
+        if not proc_dir.name.isdigit():
+            continue
+        pid = int(proc_dir.name)
+        try:
+            if os.getpgid(pid) == pgid:
+                members.append(pid)
+        except ProcessLookupError:
+            continue
+    return sorted(members)
+
+
+def process_environment(pid: int) -> dict[bytes, bytes]:
+    payload = Path(f"/proc/{pid}/environ").read_bytes()
+    entries = {}
+    for item in payload.split(b"\0"):
+        if b"=" in item:
+            key, value = item.split(b"=", 1)
+            entries[key] = value
+    return entries
+
+
 def terminate_recovered_child(record: dict) -> bool:
     identity = record.get("child_process")
     if not isinstance(identity, dict):
-        return False
+        identity_path = Path((record.get("paths") or {}).get(
+            "child_identity", ""
+        ))
+        deadline = time.monotonic() + 10
+        while (
+            not identity_path.is_file()
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.01)
+        if not identity_path.is_file():
+            return False
+        identity = load_child_identity(identity_path, record)
     pid = identity.get("pid")
     pgid = identity.get("pgid")
     start_ticks = identity.get("proc_start_ticks")
     if not all(type(value) is int for value in (pid, pgid, start_ticks)):
         raise RuntimeError("invalid recovered child identity")
+    members = process_group_members(pgid)
+    if not members:
+        return False
     stat_path = Path(f"/proc/{pid}/stat")
     try:
         stat = stat_path.read_text().split()
@@ -807,22 +906,36 @@ def terminate_recovered_child(record: dict) -> bool:
         current_pgid = os.getpgid(pid)
         cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
     except (FileNotFoundError, ProcessLookupError):
-        return False
-    if (
-        current_start != start_ticks
-        or current_pgid != pgid
-        or str(AGENT).encode() not in cmdline
-        or str(record["run_id"]).encode() not in cmdline
-    ):
-        raise RuntimeError("recovered child identity no longer matches")
+        current_start = None
+    if current_start is not None:
+        if (
+            current_start != start_ticks
+            or current_pgid != pgid
+            or str(record["run_id"]).encode() not in cmdline
+            or (
+                str(AGENT).encode() not in cmdline
+                and str(CHILD_SUPERVISOR).encode() not in cmdline
+            )
+        ):
+            raise RuntimeError("recovered child identity no longer matches")
+    expected_run_id = str(record["run_id"]).encode()
+    for member in members:
+        try:
+            environment = process_environment(member)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        if environment.get(b"THAW_FRONTIER_RUN_ID") != expected_run_id:
+            raise RuntimeError(
+                f"process-group member {member} has foreign run identity"
+            )
     try:
         os.killpg(pgid, signal.SIGTERM)
     except ProcessLookupError:
         return False
     deadline = time.monotonic() + 10
-    while stat_path.exists() and time.monotonic() < deadline:
+    while process_group_members(pgid) and time.monotonic() < deadline:
         time.sleep(0.05)
-    if stat_path.exists():
+    if process_group_members(pgid):
         try:
             os.killpg(pgid, signal.SIGKILL)
         except ProcessLookupError:
@@ -843,9 +956,10 @@ def finalize_stopped_attempt(
     timed_out: bool,
     interrupted_signal: int | None,
     prefix: str = "",
+    child_identity: dict | None = None,
 ) -> dict:
     with deferred_termination_signals():
-        child_identity = child_process_identity(process)
+        child_identity = child_identity or child_process_identity(process)
         terminate_process_group(process)
         try:
             output, _ = process.communicate()
@@ -871,10 +985,12 @@ def finalize_stopped_attempt(
 def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
     paths = output_paths(condition_dir, spec, attempt)
     cmd = command(spec, paths)
+    run_id = f"{BATCH_ID}/{spec['condition_id']}/seed-{spec['seed']}"
     started_at = utc_now()
     started = time.monotonic()
     env = os.environ.copy()
     env["THAW_SIM_BINARY"] = str(SIMULATOR)
+    env["THAW_FRONTIER_RUN_ID"] = run_id
     persist_attempt_record(
         condition_dir,
         spec,
@@ -950,18 +1066,39 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
         )
     process = None
     child_identity = None
+    barrier_read = None
+    barrier_write = None
     try:
         with deferred_termination_signals():
+            if paths["child_identity"].exists():
+                raise RuntimeError(
+                    f"stale child identity: {paths['child_identity']}"
+                )
+            barrier_read, barrier_write = os.pipe()
+            supervisor_cmd = [
+                str(PYTHON),
+                str(CHILD_SUPERVISOR),
+                "--identity-path",
+                str(paths["child_identity"]),
+                "--run-id",
+                run_id,
+                "--barrier-fd",
+                str(barrier_read),
+                "--",
+                *cmd,
+            ]
             process = subprocess.Popen(
-                cmd,
+                supervisor_cmd,
                 cwd=ROOT,
                 env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
                 start_new_session=True,
+                pass_fds=(barrier_read,),
             )
-            child_identity = child_process_identity(process)
+            os.close(barrier_read)
+            barrier_read = None
             running = started_attempt_record(
                 spec=spec,
                 attempt=attempt,
@@ -969,10 +1106,16 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
                 cmd=cmd,
                 started_at=started_at,
             )
+            child_identity = wait_for_child_identity(
+                paths["child_identity"], running, process
+            )
             running["child_process"] = child_identity
             persist_attempt_record(
                 condition_dir, spec, attempt, running
             )
+            os.write(barrier_write, b"1")
+            os.close(barrier_write)
+            barrier_write = None
     except (KeyboardInterrupt, RunnerSignal) as exc:
         interrupted = (
             signal.SIGINT if isinstance(exc, KeyboardInterrupt) else exc.signum
@@ -991,8 +1134,12 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
             timed_out=False,
             interrupted_signal=interrupted,
             prefix="runner interrupted during child startup\n",
+            child_identity=child_identity,
         )
     except Exception as exc:
+        if barrier_write is not None:
+            os.close(barrier_write)
+            barrier_write = None
         if process is not None:
             terminate_process_group(process)
         record = build_attempt_record(
@@ -1009,6 +1156,11 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
             interrupted_signal=None,
         )
         return persist_attempt_record(condition_dir, spec, attempt, record)
+    finally:
+        if barrier_read is not None:
+            os.close(barrier_read)
+        if barrier_write is not None:
+            os.close(barrier_write)
     try:
         output, _ = process.communicate(timeout=WALL_TIMEOUT + 100)
     except subprocess.TimeoutExpired:
@@ -1023,6 +1175,7 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
             started=started,
             timed_out=True,
             interrupted_signal=None,
+            child_identity=child_identity,
         )
     except KeyboardInterrupt:
         return finalize_stopped_attempt(
@@ -1036,6 +1189,7 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
             started=started,
             timed_out=False,
             interrupted_signal=signal.SIGINT,
+            child_identity=child_identity,
         )
     except RunnerSignal as exc:
         return finalize_stopped_attempt(
@@ -1049,6 +1203,7 @@ def run_attempt(condition_dir: Path, spec: dict, attempt: int) -> dict:
             started=started,
             timed_out=False,
             interrupted_signal=exc.signum,
+            child_identity=child_identity,
         )
     record = build_attempt_record(
         condition_dir=condition_dir,
