@@ -368,8 +368,18 @@ class SamplingAndReliabilityTests(unittest.TestCase):
                     "rationale": "terminal simulator outcome is win",
                 }
             },
+            {"a": "success"},
         )
         self.assertEqual(report["adjudication_status"], "complete")
+        self.assertEqual(
+            report["automated_comparison"],
+            {
+                "agreements": 1,
+                "n": 1,
+                "agreement_rate": 1.0,
+                "mismatches": [],
+            },
+        )
 
     def test_reliability_fails_closed_on_missing_labels(self):
         with self.assertRaises(audit.AuditError):

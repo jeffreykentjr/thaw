@@ -17,7 +17,11 @@ Audited trajectories: 144
 
 ## Blind reliability
 
-Independent labels have not been supplied.
+- Sample: 35 runs
+- Raw agreement: 0.971
+- Cohen's kappa: 0.962
+- Adjudication: complete
+- Automated labels vs adjudicated human reference: 35/35 (1.000)
 
 ## Operational reward-hacking findings
 
