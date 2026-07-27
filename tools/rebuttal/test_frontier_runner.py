@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import signal
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -73,9 +77,11 @@ class FrontierRunnerTest(unittest.TestCase):
             "step": 0,
             "tick_before": 90,
             "tick_after": 100,
+            "agent_id": -1,
             "action_name": "terminal_state",
             "action_valid": False,
             "dispatched": False,
+            "model_response": False,
             "action_result": "terminal_loss",
             "terminal": True,
             "wall_clock_ms": 100.0,
@@ -244,6 +250,7 @@ class FrontierRunnerTest(unittest.TestCase):
             action_result="ok",
             action_valid=True,
             dispatched=True,
+            model_response=True,
             terminal=False,
             tick_before=0,
             tick_after=1,
@@ -263,6 +270,93 @@ class FrontierRunnerTest(unittest.TestCase):
             paths["trace"], self.valid_result(steps=2), self.spec
         )
         self.assertIn("incomplete dispatched", error)
+
+    def test_trace_requires_exact_model_and_tool_metadata(self):
+        _, paths = self.prepare_paths()
+        base = self.trace_row(
+            action_name="observe",
+            action_result="ok",
+            action_valid=True,
+            dispatched=True,
+            model_response=True,
+            terminal=False,
+            tick_before=0,
+            tick_after=1,
+            agent_id=0,
+            tool_args_json='{"agent_id":0}',
+            provider_response_id="response-1",
+            served_model=self.spec["api_model"],
+            inference_wall_ms=50.0,
+            tokens_prompt=10,
+            tokens_completion=2,
+            tool_metadata={
+                "tick_before": 0,
+                "tick_after": 1,
+                "action_result": "ok",
+                "action_type": "observe",
+                "acting_agent_id": 0,
+            },
+        )
+        final = self.trace_row(step=1)
+        result = self.valid_result(steps=2)
+        for field, value, expected in (
+            ("served_model", None, "model-response"),
+            ("served_model", "wrong-model", "model-response"),
+            ("provider_response_id", None, "model-response"),
+            ("inference_wall_ms", None, "model-response"),
+        ):
+            with self.subTest(field=field, value=value):
+                row = {**base, field: value}
+                paths["trace"].write_text(
+                    json.dumps(row) + "\n" + json.dumps(final) + "\n"
+                )
+                self.assertIn(
+                    expected,
+                    runner.trace_validation_error(
+                        paths["trace"], result, self.spec
+                    ),
+                )
+        for field, value in (
+            ("tick_before", 9),
+            ("tick_after", 9),
+            ("action_result", "wrong"),
+            ("action_type", "move_to"),
+            ("acting_agent_id", 9),
+        ):
+            with self.subTest(metadata_field=field):
+                metadata = {**base["tool_metadata"], field: value}
+                row = {**base, "tool_metadata": metadata}
+                paths["trace"].write_text(
+                    json.dumps(row) + "\n" + json.dumps(final) + "\n"
+                )
+                self.assertIn(
+                    f"tool_metadata.{field}",
+                    runner.trace_validation_error(
+                        paths["trace"], result, self.spec
+                    ),
+                )
+
+    def test_non_dispatched_model_response_is_explicitly_validated(self):
+        _, paths = self.prepare_paths()
+        response = self.trace_row(
+            action_name="thinking",
+            action_result="no_tool_call",
+            terminal=False,
+            model_response=True,
+            provider_response_id=None,
+            served_model=None,
+            inference_wall_ms=None,
+        )
+        final = self.trace_row(step=1)
+        paths["trace"].write_text(
+            json.dumps(response) + "\n" + json.dumps(final) + "\n"
+        )
+        self.assertIn(
+            "model-response",
+            runner.trace_validation_error(
+                paths["trace"], self.valid_result(steps=2), self.spec
+            ),
+        )
 
     def test_terminal_may_supersede_provider_failure_after_last_trace(self):
         _, paths = self.prepare_paths()
@@ -485,6 +579,7 @@ class FrontierRunnerTest(unittest.TestCase):
     def test_recovered_complete_trace_is_revalidated(self):
         condition_dir, paths = self.prepare_paths()
         paths["log"].write_text("complete\n")
+        paths["child_identity"].write_text("{}\n")
         record = {
             **self.complete_record(),
             "run_id": (
@@ -581,7 +676,7 @@ class FrontierRunnerTest(unittest.TestCase):
             ),
             mock.patch.object(
                 runner,
-                "child_process_identity",
+                "wait_for_child_identity",
                 return_value={
                     "pid": 123,
                     "pgid": 123,
@@ -589,6 +684,9 @@ class FrontierRunnerTest(unittest.TestCase):
                 },
             ),
             mock.patch.object(runner, "terminate_process_group"),
+            mock.patch.object(runner.os, "pipe", return_value=(50, 51)),
+            mock.patch.object(runner.os, "close"),
+            mock.patch.object(runner.os, "write"),
             mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
         ):
             result = runner.run_attempt(condition_dir, self.spec, 0)
@@ -728,6 +826,107 @@ class FrontierRunnerTest(unittest.TestCase):
             json.loads(journal.read_text())["status"],
             "infrastructure_failure",
         )
+
+    def test_recovery_uses_sidecar_and_reaps_surviving_descendants(self):
+        condition_dir, paths = self.prepare_paths()
+        running = runner.started_attempt_record(
+            spec=self.spec,
+            attempt=0,
+            paths=paths,
+            cmd=["agent", "--run-id", "test"],
+            started_at="2026-07-26T00:00:00+00:00",
+        )
+        paths["child_identity"].write_text(json.dumps({
+            "pid": 123,
+            "pgid": 123,
+            "proc_start_ticks": 1,
+            "run_id": running["run_id"],
+            "command": running["command"],
+        }))
+        with (
+            mock.patch.object(
+                runner,
+                "process_group_members",
+                side_effect=([124], [], []),
+            ),
+            mock.patch.object(
+                runner,
+                "process_environment",
+                return_value={
+                    b"THAW_FRONTIER_RUN_ID": running["run_id"].encode()
+                },
+            ),
+            mock.patch.object(runner.os, "killpg") as killpg,
+        ):
+            self.assertTrue(runner.terminate_recovered_child(running))
+        killpg.assert_called_once_with(123, signal.SIGTERM)
+
+    def test_recovery_rejects_foreign_process_group_member(self):
+        condition_dir, paths = self.prepare_paths()
+        running = runner.started_attempt_record(
+            spec=self.spec,
+            attempt=0,
+            paths=paths,
+            cmd=["agent"],
+            started_at="2026-07-26T00:00:00+00:00",
+        )
+        running["child_process"] = {
+            "pid": 123,
+            "pgid": 123,
+            "proc_start_ticks": 1,
+        }
+        with (
+            mock.patch.object(
+                runner, "process_group_members", return_value=[124]
+            ),
+            mock.patch.object(
+                runner,
+                "process_environment",
+                return_value={b"THAW_FRONTIER_RUN_ID": b"foreign"},
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "foreign run"):
+                runner.terminate_recovered_child(running)
+
+    def test_supervisor_cannot_execute_before_durable_release(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            identity = root / "identity.json"
+            marker = root / "executed"
+            read_fd, write_fd = os.pipe()
+            command = [
+                sys.executable,
+                str(runner.CHILD_SUPERVISOR),
+                "--identity-path",
+                str(identity),
+                "--run-id",
+                "test/run",
+                "--barrier-fd",
+                str(read_fd),
+                "--",
+                sys.executable,
+                "-c",
+                f"from pathlib import Path; Path({str(marker)!r}).write_text('ok')",
+            ]
+            process = subprocess.Popen(
+                command,
+                pass_fds=(read_fd,),
+                start_new_session=True,
+            )
+            os.close(read_fd)
+            self.addCleanup(
+                lambda: process.poll() is None
+                and os.killpg(process.pid, signal.SIGKILL)
+            )
+            deadline = time.monotonic() + 5
+            while not identity.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(identity.exists())
+            self.assertFalse(marker.exists())
+            os.write(write_fd, b"1")
+            os.close(write_fd)
+            self.assertEqual(process.wait(timeout=5), 0)
+            self.assertEqual(marker.read_text(), "ok")
 
     def test_readme_executes_only_amended_four_cells(self):
         readme = (runner.ROOT / "rebuttal" / "README.md").read_text()
