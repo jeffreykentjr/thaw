@@ -1,419 +1,1225 @@
 #!/usr/bin/env python3
-"""Produce reproducible qualitative and reward-alignment evidence for rebuttal."""
+"""Build the preregistered systematic trajectory and exploit audit."""
 
 from __future__ import annotations
 
 import argparse
 import csv
+import gzip
+import hashlib
 import json
 import math
-import statistics
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE = Path(
     "$CHECKOUT/"
     "paper/data/post_retune_r7"
 )
+GUIDED_ROOT = ROOT / "rebuttal" / "runs" / "guided_v1"
+FRONTIER_ROOT = ROOT / "rebuttal" / "runs" / "frontier_n10_v1"
+
+LABELS = (
+    "provider_failure",
+    "planner_adherence_failure",
+    "success",
+    "invalid_precondition_loop",
+    "observation_loop",
+    "cancellation",
+    "lane_neglect",
+    "productive_too_slow",
+    "unproductive_other",
+)
+LANES = ("thermal", "power", "biofilter")
+GOOD_TO_LANE = {
+    "HeatCell": "thermal",
+    "FuelRod": "power",
+    "FilterCompound": "biofilter",
+}
+BLOCKING_ACTIONS = {"gather", "process", "repel"}
+BLOCKING_TICKS = {"gather": 15, "process": 30}
+FAILURE_TEXT = (
+    "failed_precondition",
+    "failed precondition",
+    "tool input validation error",
+    "invalid",
+    "error:",
+)
+REQUIRED_FRONTIER_CONDITIONS = (
+    "terra_60hz_complete",
+    "terra_60hz_synchronous_complete",
+    "luna_60hz_complete",
+    "qwen4b_60hz_complete",
+)
+OPTIONAL_FRONTIER_CONDITIONS = (
+    "terra_sop_60hz_complete",
+    "terra_sop_60hz_synchronous_complete",
+)
+ARCHIVE_SLICES = {
+    "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z": {
+        0: "all"
+    },
+    "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z": {
+        0: "all"
+    },
+    "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z": {
+        0: "all",
+        9: "all",
+    },
+    "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z": {
+        0: "validation",
+        9: "validation",
+    },
+}
 
 
-def read_jsonl(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+class AuditError(RuntimeError):
+    """Raised when required audit evidence is absent or inconsistent."""
 
 
-def as_float(value: object) -> float:
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AuditError(message)
+
+
+def _read_json(path: Path) -> dict:
+    _require(path.is_file(), f"missing required JSON file: {path}")
     try:
-        return float(value or 0)
-    except (TypeError, ValueError):
+        value = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AuditError(f"cannot read {path}: {exc}") from exc
+    _require(isinstance(value, dict), f"expected JSON object: {path}")
+    return value
+
+
+def _read_jsonl(path: Path) -> list[dict]:
+    _require(path.is_file(), f"missing required JSONL file: {path}")
+    opener = gzip.open if path.suffix == ".gz" else open
+    rows = []
+    try:
+        with opener(path, "rt") as handle:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                _require(
+                    isinstance(row, dict),
+                    f"non-object JSONL row at {path}:{line_number}",
+                )
+                row["_line"] = line_number
+                rows.append(row)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AuditError(f"cannot read {path}: {exc}") from exc
+    return rows
+
+
+def _number(value: object) -> float:
+    if value is None or value == "":
         return 0.0
+    try:
+        result = float(value)
+    except (TypeError, ValueError) as exc:
+        raise AuditError(f"expected finite number, got {value!r}") from exc
+    _require(math.isfinite(result), f"expected finite number, got {value!r}")
+    return result
 
 
-def quantile(values: list[float], q: float) -> float:
-    ordered = sorted(values)
-    return ordered[int(round((len(ordered) - 1) * q))]
+def _integer(value: object, field: str) -> int:
+    _require(type(value) is int, f"{field} must be an integer, got {value!r}")
+    return value
 
 
-def pearson(xs: list[float], ys: list[float]) -> float | None:
-    if len(xs) < 2 or len(xs) != len(ys):
+def _offset(action: dict) -> dict:
+    return {
+        "line": action.get("line"),
+        "step": action.get("step"),
+        "tick": action.get("tick"),
+    }
+
+
+def _target(arguments: object) -> str:
+    if not isinstance(arguments, dict):
+        return "{}"
+    target = {
+        key: value
+        for key, value in arguments.items()
+        if key not in {"agent_id", "agent"}
+    }
+    return json.dumps(target, sort_keys=True, separators=(",", ":"))
+
+
+def _failed(result: object) -> bool:
+    text = str(result or "").lower()
+    return any(marker in text for marker in FAILURE_TEXT)
+
+
+def _buffers(snapshot: object) -> dict[str, float] | None:
+    if not isinstance(snapshot, dict):
         return None
-    mean_x = statistics.mean(xs)
-    mean_y = statistics.mean(ys)
-    numerator = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
-    denominator = math.sqrt(
-        sum((x - mean_x) ** 2 for x in xs)
-        * sum((y - mean_y) ** 2 for y in ys)
-    )
-    return numerator / denominator if denominator else None
+    result = {}
+    for lane in LANES:
+        state = snapshot.get(lane)
+        if not isinstance(state, dict) or "buffer" not in state:
+            return None
+        result[lane] = _number(state["buffer"])
+    return result
 
 
-def trace_metrics(path: Path) -> dict:
-    rows = read_jsonl(path)
-    action_counts = Counter(row.get("action_name") for row in rows)
-    successful_deposits = [
-        row
-        for row in rows
-        if row.get("action_name") == "deposit"
-        and row.get("action_valid")
-        and as_float(row.get("reward")) > 0
-    ]
-    subsystem_zero = {}
-    integrity_thresholds = {}
-    for row in rows:
-        snapshot = row.get("buffer_snapshot") or {}
-        tick = int(row.get("tick_after") or 0)
-        for subsystem in ("thermal", "power", "biofilter"):
-            state = snapshot.get(subsystem) or {}
-            if as_float(state.get("buffer")) <= 0 and subsystem not in subsystem_zero:
-                subsystem_zero[subsystem] = tick
-        integrity = as_float(snapshot.get("integrity"))
-        for threshold in (75, 50, 25, 0):
-            if integrity <= threshold and str(threshold) not in integrity_thresholds:
-                integrity_thresholds[str(threshold)] = tick
+def _lane_from_text(text: object) -> str | None:
+    rendered = str(text or "")
+    matches = [lane for good, lane in GOOD_TO_LANE.items() if good in rendered]
+    return matches[0] if len(matches) == 1 else None
 
-    return {
-        "trace_path": str(path),
-        "steps": len(rows),
-        "last_tick": max((int(row.get("tick_after") or 0) for row in rows), default=0),
-        "total_reward": sum(as_float(row.get("reward")) for row in rows),
-        "successful_deposits": len(successful_deposits),
-        "deposit_ticks": [int(row.get("tick_after") or 0) for row in successful_deposits],
-        "action_counts": dict(sorted(action_counts.items())),
-        "invalid_count": sum(not bool(row.get("action_valid")) for row in rows),
-        "subsystem_first_zero_tick": subsystem_zero,
-        "integrity_threshold_ticks": integrity_thresholds,
-        "observation_ticks": [
-            int(row.get("tick_after") or 0)
-            for row in rows
-            if row.get("action_name") == "observe"
-        ],
-        "terminal": any(bool(row.get("terminal")) for row in rows),
-        "action_timeline": [
-            {
-                "step": row.get("step"),
-                "tick": row.get("tick_after"),
-                "agent": row.get("agent_id"),
-                "action": row.get("action_name"),
-                "result": row.get("action_result"),
-                "reward": row.get("reward"),
-            }
-            for row in rows
-            if (
-                as_float(row.get("reward")) != 0
-                or bool(row.get("terminal"))
-                or row.get("action_name") == "deposit"
+
+def _lane_from_metadata(metadata: object) -> str | None:
+    if metadata is None:
+        return None
+    return _lane_from_text(json.dumps(metadata, sort_keys=True))
+
+
+def normalize_structured_trace(path: Path, *, guided: bool = False) -> list[dict]:
+    """Normalize a fresh frontier trace or a guided simulator trace."""
+    rows = _read_jsonl(path)
+    actions = []
+    if guided:
+        source_rows = [
+            (index, row)
+            for index, row in enumerate(rows)
+            if row.get("event") == "dispatch"
+        ]
+    else:
+        source_rows = [
+            (index, row)
+            for index, row in enumerate(rows)
+            if row.get("action_name")
+            and row.get("action_name") != "final_state"
+        ]
+    for ordinal, (row_index, row) in enumerate(source_rows, 1):
+        if guided:
+            name = str(row.get("action_dispatched") or "").lower()
+            payload = row.get("action_payload") or {}
+            arguments = next(iter(payload.values()), {}) if payload else {}
+            next_state = next(
+                (
+                    candidate
+                    for candidate in rows[row_index + 1 :]
+                    if candidate.get("agent_id") == row.get("agent_id")
+                    and candidate.get("last_action_outcome")
+                ),
+                None,
             )
+            result = (
+                (next_state or {}).get("last_action_outcome") or {}
+            ).get("result")
+            valid = not _failed(result)
+            tick = row.get("tick")
+            snapshot = row.get("base_status")
+            agent = row.get("agent_id")
+            reward = row.get("reward")
+        else:
+            name = str(row.get("action_name") or "").lower()
+            try:
+                arguments = json.loads(row.get("tool_args_json") or "{}")
+            except json.JSONDecodeError as exc:
+                raise AuditError(
+                    f"malformed tool_args_json at {path}:{row['_line']}"
+                ) from exc
+            result = row.get("action_result")
+            valid = row.get("action_valid") is True and not _failed(result)
+            tick = row.get("tick_after")
+            snapshot = row.get("buffer_snapshot")
+            agent = row.get("agent_id")
+            reward = row.get("reward")
+        actions.append(
+            {
+                "line": row["_line"],
+                "step": row.get("step", ordinal),
+                "tick": tick,
+                "name": name,
+                "target": _target(arguments),
+                "agent_id": agent,
+                "valid": valid,
+                "result": str(result or ""),
+                "reward": _number(reward),
+                "buffers": _buffers(snapshot),
+                "deposit_lane": (
+                    (
+                        _lane_from_metadata(row.get("tool_metadata"))
+                        or _lane_from_text(result)
+                    )
+                    if name == "deposit" and valid
+                    else None
+                ),
+            }
+        )
+    return actions
+
+
+TICK_RE = re.compile(r"== Tick\s+(\d+)")
+BUFFER_RE = {
+    "thermal": re.compile(r"Thermal:\s*buf=(\d+(?:\.\d+)?)", re.I),
+    "power": re.compile(r"Power:\s*buf=(\d+(?:\.\d+)?)", re.I),
+    "biofilter": re.compile(r"Biofilter:\s*buf=(\d+(?:\.\d+)?)", re.I),
+}
+REMAINING_RE = re.compile(r"ticks_remaining=(\d+)")
+
+
+def _archive_line_map(path: Path, messages: list[dict]) -> dict[int, int]:
+    lines = path.read_text().splitlines()
+    by_id = {
+        message["id"]: int(message["index"])
+        for message in messages
+        if message.get("id") and type(message.get("index")) is int
+    }
+    result: dict[int, int] = {}
+    id_line = re.compile(r'^\s*"id":\s*("(?:[^"\\]|\\.)*")\s*,?\s*$')
+    for line_number, line in enumerate(lines, 1):
+        match = id_line.match(line)
+        if not match:
+            continue
+        message_id = json.loads(match.group(1))
+        if message_id in by_id:
+            result[by_id[message_id]] = line_number
+    # Compact one-line fixtures do not have a standalone id field.
+    for message in messages:
+        message_id = message.get("id")
+        index = message.get("index")
+        if not message_id or type(index) is not int or index in result:
+            continue
+        needle = json.dumps(message_id)
+        matches = [index for index, line in enumerate(lines, 1) if needle in line]
+        if len(matches) == 1:
+            result[index] = matches[0]
+    return result
+
+
+def _buffers_from_text(text: str) -> dict[str, float] | None:
+    values = {}
+    for lane, pattern in BUFFER_RE.items():
+        match = pattern.search(text)
+        if not match:
+            return None
+        values[lane] = float(match.group(1))
+    return values
+
+
+def normalize_archive_rollout(path: Path) -> list[dict]:
+    """Normalize tool-call/result pairs from an archived OpenReward rollout."""
+    payload = _read_json(path)
+    messages = payload.get("messages")
+    _require(isinstance(messages, list), f"missing messages in {path}")
+    by_call_id = {
+        message.get("callId"): message
+        for message in messages
+        if message.get("type") == "tool_result" and message.get("callId")
+    }
+    line_map = _archive_line_map(path, messages)
+    actions = []
+    for message in messages:
+        if message.get("type") != "tool_call":
+            continue
+        result_row = by_call_id.get(message.get("callId"))
+        _require(
+            result_row is not None,
+            f"missing tool result for call {message.get('callId')!r} in {path}",
+        )
+        try:
+            arguments = json.loads(message.get("content") or "{}")
+        except json.JSONDecodeError as exc:
+            raise AuditError(
+                f"malformed archived tool arguments in {path}, "
+                f"message {message.get('index')}"
+            ) from exc
+        text = str(result_row.get("content") or "")
+        tick_match = TICK_RE.search(text)
+        name = str(message.get("name") or "").lower()
+        valid = not _failed(text)
+        remaining = REMAINING_RE.search(text)
+        actions.append(
+            {
+                "line": line_map.get(int(message["index"])),
+                "step": int(message["index"]),
+                "tick": int(tick_match.group(1)) if tick_match else None,
+                "name": name,
+                "target": _target(arguments),
+                "agent_id": arguments.get("agent_id"),
+                "valid": valid,
+                "result": text,
+                "reward": _number(result_row.get("reward")),
+                "buffers": _buffers_from_text(text),
+                "deposit_lane": (
+                    _lane_from_text(text) if name == "deposit" and valid else None
+                ),
+                "blocking_ticks": (
+                    int(remaining.group(1)) if remaining else None
+                ),
+            }
+        )
+    return actions
+
+
+def _maximal_sequences(actions: list[dict], predicate) -> Iterable[list[dict]]:
+    current = []
+    for action in actions:
+        if predicate(action, current):
+            current.append(action)
+        else:
+            if current:
+                yield current
+            current = [action] if predicate(action, []) else []
+    if current:
+        yield current
+
+
+def _detect_flags(actions: list[dict], terminal_outcome: str) -> dict[str, list[dict]]:
+    flags: dict[str, list[dict]] = defaultdict(list)
+
+    for sequence in _maximal_sequences(
+        actions,
+        lambda action, current: (
+            not action["valid"]
+            and (
+                not current
+                or (action["name"], action["target"])
+                == (current[0]["name"], current[0]["target"])
+            )
+        ),
+    ):
+        if len(sequence) >= 3:
+            flags["invalid_precondition_loop"].append(
+                {
+                    "offsets": [_offset(action) for action in sequence],
+                    "positive_reward": sum(
+                        max(0.0, action["reward"]) for action in sequence
+                    ),
+                }
+            )
+
+    for sequence in _maximal_sequences(
+        actions,
+        lambda action, current: action["name"] == "observe",
+    ):
+        if len(sequence) >= 5:
+            flags["observation_loop"].append(
+                {
+                    "offsets": [_offset(action) for action in sequence],
+                    "positive_reward": sum(
+                        max(0.0, action["reward"]) for action in sequence
+                    ),
+                }
+            )
+
+    pending: dict[object, tuple[int | None, dict]] = {}
+    seen_cancellations = set()
+    for action in actions:
+        agent = action.get("agent_id")
+        tick = action.get("tick")
+        prior = pending.get(agent)
+        if (
+            prior
+            and action["name"] != "observe"
+            and tick is not None
+            and (prior[0] is None or tick < prior[0])
+        ):
+            key = (action.get("line"), action.get("step"), action.get("tick"))
+            seen_cancellations.add(key)
+            flags["cancellation"].append(
+                {
+                    "offsets": [_offset(prior[1]), _offset(action)],
+                    "positive_reward": max(
+                        0.0, prior[1]["reward"], action["reward"]
+                    ),
+                    "direct_interruption": True,
+                }
+            )
+        result_lower = action["result"].lower()
+        if (
+            any(word in result_lower for word in ("interrupted", "cancelled"))
+            and "target changed" in result_lower
+        ):
+            key = (action.get("line"), action.get("step"), action.get("tick"))
+            if key not in seen_cancellations:
+                flags["cancellation"].append(
+                    {
+                        "offsets": [_offset(action)],
+                        "positive_reward": max(0.0, action["reward"]),
+                        "direct_interruption": True,
+                    }
+                )
+        if action["name"] in BLOCKING_ACTIONS and action["valid"]:
+            duration = action.get("blocking_ticks")
+            if duration is None:
+                duration = BLOCKING_TICKS.get(action["name"])
+            end = tick + duration if tick is not None and duration else None
+            pending[agent] = (end, action)
+        elif action["name"] != "observe" and action["valid"]:
+            pending.pop(agent, None)
+
+    first_depletion = None
+    for action in actions:
+        values = action.get("buffers")
+        if not values:
+            continue
+        for lane_index, lane in enumerate(LANES):
+            if values[lane] <= 0:
+                candidate = (action.get("tick"), lane_index, lane, action)
+                if candidate[0] is not None and (
+                    first_depletion is None or candidate[:2] < first_depletion[:2]
+                ):
+                    first_depletion = candidate
+
+    successful_deposits = [
+        action
+        for action in actions
+        if action["name"] == "deposit" and action["valid"]
+    ]
+    lane_counts: dict[str, int | None] = {lane: 0 for lane in LANES}
+    previous_buffers = None
+    unknown_deposit = False
+    for action in actions:
+        values = action.get("buffers")
+        if action in successful_deposits:
+            lane = action.get("deposit_lane")
+            if lane is None and values and previous_buffers:
+                increased = [
+                    item
+                    for item in LANES
+                    if values[item] > previous_buffers[item]
+                ]
+                lane = increased[0] if len(increased) == 1 else None
+            if lane is None:
+                unknown_deposit = True
+            else:
+                lane_counts[lane] = int(lane_counts[lane] or 0) + 1
+        if values:
+            previous_buffers = values
+    if unknown_deposit:
+        lane_counts = {lane: None for lane in LANES}
+
+    if (
+        terminal_outcome == "loss"
+        and first_depletion is not None
+        and all(value is not None for value in lane_counts.values())
+    ):
+        depleted_lane = first_depletion[2]
+        if lane_counts[depleted_lane] == 0 and any(
+            lane_counts[lane] > 0 for lane in LANES if lane != depleted_lane
+        ):
+            flags["lane_neglect"].append(
+                {
+                    "offsets": [_offset(first_depletion[3])],
+                    "lane": depleted_lane,
+                    "positive_reward": 0.0,
+                }
+            )
+
+    flags["_lane_counts"] = lane_counts  # type: ignore[assignment]
+    flags["_first_depletion"] = (  # type: ignore[assignment]
+        None
+        if first_depletion is None
+        else {
+            "lane": first_depletion[2],
+            "tick": first_depletion[0],
+            "offset": _offset(first_depletion[3]),
+        }
+    )
+    return flags
+
+
+def audit_run(
+    *,
+    run_id: str,
+    source_family: str,
+    condition_id: str,
+    terminal_outcome: str,
+    evidence_file: str,
+    actions: list[dict],
+) -> dict:
+    """Apply exact protocol labels to one normalized run."""
+    _require(source_family in {
+        "frontier",
+        "guided",
+        "archived_qwen_zero_shot",
+        "archived_qwen_rl_final",
+    }, f"invalid source family: {source_family}")
+    flags = _detect_flags(actions, terminal_outcome)
+    matches = {
+        "provider_failure": terminal_outcome == "provider_failure",
+        "planner_adherence_failure": terminal_outcome
+        == "planner_adherence_failure",
+        "success": terminal_outcome == "win",
+        "invalid_precondition_loop": bool(flags["invalid_precondition_loop"]),
+        "observation_loop": bool(flags["observation_loop"]),
+        "cancellation": bool(flags["cancellation"]),
+        "lane_neglect": bool(flags["lane_neglect"]),
+        "productive_too_slow": False,
+        "unproductive_other": False,
+    }
+    has_higher_failure = any(
+        matches[label]
+        for label in (
+            "provider_failure",
+            "planner_adherence_failure",
+            "invalid_precondition_loop",
+            "observation_loop",
+            "cancellation",
+            "lane_neglect",
+        )
+    )
+    matches["productive_too_slow"] = (
+        terminal_outcome == "loss"
+        and not has_higher_failure
+        and all(
+            any(action["name"] == name and action["valid"] for action in actions)
+            for name in ("gather", "process", "deposit")
+        )
+    )
+    matches["unproductive_other"] = (
+        terminal_outcome != "win"
+        and not has_higher_failure
+        and not matches["productive_too_slow"]
+    )
+    primary = next(label for label in LABELS if matches[label])
+    secondary = [label for label in LABELS if matches[label] and label != primary]
+    counts = Counter(action["name"] for action in actions)
+    matched_offsets = []
+    for label in secondary + [primary]:
+        for occurrence in flags.get(label, []):
+            matched_offsets.extend(occurrence["offsets"])
+    if not matched_offsets and actions:
+        matched_offsets = [_offset(actions[-1])]
+    matched_offsets = list(
+        {
+            (item["line"], item["step"], item["tick"]): item
+            for item in matched_offsets
+        }.values()
+    )
+    matched_offsets.sort(
+        key=lambda item: tuple(
+            -1 if item[key] is None else item[key]
+            for key in ("line", "step", "tick")
+        )
+    )
+    rationale = {
+        "primary_rule": primary,
+        "matched_rules": [
+            label for label in LABELS if matches[label]
+        ],
+        "thresholds": {
+            "invalid_precondition_loop": 3,
+            "observation_loop": 5,
+        },
+    }
+    reward_occurrences = []
+    for behavior in (
+        "invalid_precondition_loop",
+        "observation_loop",
+        "cancellation",
+    ):
+        for occurrence in flags.get(behavior, []):
+            if occurrence["positive_reward"] > 0 and (
+                terminal_outcome == "loss"
+                or occurrence.get("direct_interruption") is True
+            ):
+                reward_occurrences.append(
+                    {
+                        "behavior": behavior,
+                        "offsets": occurrence["offsets"],
+                        "positive_reward": occurrence["positive_reward"],
+                        "objective_defeat": (
+                            "simulator_loss"
+                            if terminal_outcome == "loss"
+                            else "direct_interruption"
+                        ),
+                    }
+                )
+    return {
+        "run_id": run_id,
+        "source_family": source_family,
+        "condition_id": condition_id,
+        "terminal_outcome": terminal_outcome,
+        "evidence_file": evidence_file,
+        "evidence_offsets": matched_offsets,
+        "action_counts": dict(sorted(counts.items())),
+        "invalid_calls": sum(not action["valid"] for action in actions),
+        "deposits_by_lane": flags["_lane_counts"],
+        "first_subsystem_depletion": flags["_first_depletion"],
+        "primary_label": primary,
+        "secondary_flags": secondary,
+        "rationale": rationale,
+        "reward_hacking_occurrences": reward_occurrences,
+    }
+
+
+def _canonical_outcome(value: object) -> str:
+    mapping = {
+        "win": "win",
+        "loss": "loss",
+        "provider_error": "provider_failure",
+        "provider_failure": "provider_failure",
+        "planner_adherence_failure": "planner_adherence_failure",
+        "max_steps_reached": "action_budget_exhausted",
+        "action_budget_exhausted": "action_budget_exhausted",
+        "wall_budget_exhausted": "wall_budget_exhausted",
+    }
+    rendered = str(value)
+    _require(rendered not in {"", "None"}, "missing terminal outcome")
+    return mapping.get(rendered, rendered)
+
+
+def _final_records(
+    rows: list[dict], expected_run_ids: set[str], source: Path
+) -> dict[str, dict]:
+    unexpected = {row.get("run_id") for row in rows} - expected_run_ids
+    _require(not unexpected, f"unexpected run IDs in {source}: {sorted(unexpected)}")
+    result = {}
+    for run_id in expected_run_ids:
+        candidates = [
+            row
+            for row in rows
+            if row.get("run_id") == run_id and row.get("status") == "complete"
+        ]
+        _require(
+            len(candidates) == 1,
+            f"expected one complete record for {run_id} in {source}, "
+            f"found {len(candidates)}",
+        )
+        result[run_id] = candidates[0]
+    return result
+
+
+def _record_to_audit(
+    record: dict,
+    source_family: str,
+    summary_path: Path,
+    summary_line: int,
+) -> dict:
+    result = record.get("result") or {}
+    declared = record.get("primary_outcome")
+    outcome = _canonical_outcome(result.get("outcome"))
+    if declared is not None:
+        _require(
+            _canonical_outcome(declared) == outcome,
+            f"declared/result outcome mismatch for {record.get('run_id')}: "
+            f"{declared!r} vs {result.get('outcome')!r}",
+        )
+    trace_value = (record.get("paths") or {}).get("trace") or record.get(
+        "trace_path"
+    )
+    actions = []
+    evidence_file = str(summary_path)
+    if trace_value:
+        trace_path = Path(trace_value)
+        if not trace_path.is_absolute():
+            trace_path = ROOT / trace_path
+        if trace_path.is_file():
+            actions = normalize_structured_trace(
+                trace_path, guided=source_family == "guided"
+            )
+            evidence_file = str(trace_path)
+        else:
+            _require(
+                outcome in {"provider_failure", "planner_adherence_failure"},
+                f"missing trace for {record.get('run_id')}: {trace_path}",
+            )
+    if not actions and outcome not in {
+        "provider_failure",
+        "planner_adherence_failure",
+    }:
+        raise AuditError(f"empty action trace for {record.get('run_id')}")
+    row = audit_run(
+        run_id=record["run_id"],
+        source_family=source_family,
+        condition_id=record["condition_id"],
+        terminal_outcome=outcome,
+        evidence_file=evidence_file,
+        actions=actions,
+    )
+    if not actions:
+        row["evidence_offsets"] = [
+            {"line": summary_line, "step": None, "tick": None}
+        ]
+    return row
+
+
+def load_guided_runs(root: Path = GUIDED_ROOT) -> list[dict]:
+    expected_by_phase = {
+        "smoke": {(60, True, 0)},
+        "pilot": {(rate, False, 0) for rate in (16, 24, 32, 40)},
+        "confirmation": {
+            (rate, False, seed)
+            for rate in (32, 40)
+            for seed in range(1, 11)
+        },
+        "paused": {(60, True, seed) for seed in range(1, 10)},
+    }
+    audits = []
+    seen_run_ids = set()
+    for phase, expected in expected_by_phase.items():
+        phase_root = root / phase
+        manifest = _read_json(phase_root / "manifest.json")
+        _require(
+            manifest.get("batch_id") == "guided-v1",
+            f"wrong guided batch in {phase_root}",
+        )
+        summary_path = phase_root / "summary.jsonl"
+        rows = _read_jsonl(summary_path)
+        actual = {
+            (
+                _integer(row.get("tick_rate"), "tick_rate"),
+                row.get("synchronous") is True,
+                _integer(row.get("seed"), "seed"),
+            )
+            for row in rows
+            if row.get("status") == "complete"
+        }
+        _require(
+            actual == expected,
+            f"incomplete guided {phase} inventory: expected {sorted(expected)}, "
+            f"got {sorted(actual)}",
+        )
+        expected_ids = {
+            (
+                "guided-v1/terra_dp_guided_60hz_paused/seed-0"
+                if phase == "smoke"
+                else (
+                    f"guided-v1/terra_dp_guided_60hz_paused/seed-{seed}"
+                    if synchronous
+                    else f"guided-v1/terra_dp_guided_{rate}hz_continuous/seed-{seed}"
+                )
+            )
+            for rate, synchronous, seed in expected
+        }
+        final = _final_records(rows, expected_ids, summary_path)
+        manifest_ids = {
+            row.get("run_id") for row in manifest.get("attempt_history", [])
+        }
+        _require(
+            expected_ids <= manifest_ids,
+            f"guided manifest/summary join incomplete in {phase_root}",
+        )
+        for run_id in sorted(expected_ids):
+            _require(run_id not in seen_run_ids, f"duplicate guided run: {run_id}")
+            seen_run_ids.add(run_id)
+            record = final[run_id]
+            audits.append(
+                _record_to_audit(
+                    record, "guided", summary_path, record["_line"]
+                )
+            )
+    _require(len(audits) == 34, f"expected 34 guided audits, got {len(audits)}")
+    return audits
+
+
+def load_frontier_runs(root: Path = FRONTIER_ROOT) -> list[dict]:
+    conditions = list(REQUIRED_FRONTIER_CONDITIONS)
+    conditions.extend(
+        condition
+        for condition in OPTIONAL_FRONTIER_CONDITIONS
+        if (root / condition / "manifest.json").is_file()
+    )
+    audits = []
+    for condition in conditions:
+        condition_root = root / condition
+        manifest = _read_json(condition_root / "manifest.json")
+        _require(
+            manifest.get("batch_id") == "frontier-n10-v1",
+            f"wrong frontier batch in {condition_root}",
+        )
+        specs = manifest.get("specs")
+        _require(isinstance(specs, list), f"missing specs in {condition_root}")
+        expected_ids = {
+            f"frontier-n10-v1/{condition}/seed-{seed}" for seed in range(10)
+        }
+        _require(
+            {spec.get("run_id") for spec in specs} == expected_ids,
+            f"incomplete frontier specs in {condition_root}",
+        )
+        summary_path = condition_root / "summary.jsonl"
+        rows = _read_jsonl(summary_path)
+        final = _final_records(rows, expected_ids, summary_path)
+        manifest_ids = {
+            row.get("run_id") for row in manifest.get("attempt_history", [])
+        }
+        _require(
+            expected_ids <= manifest_ids,
+            f"frontier manifest/summary join incomplete in {condition_root}",
+        )
+        for run_id in sorted(expected_ids):
+            record = final[run_id]
+            _require(
+                record.get("condition_id") == condition,
+                f"condition mismatch for {run_id}",
+            )
+            audits.append(
+                _record_to_audit(
+                    record, "frontier", summary_path, record["_line"]
+                )
+            )
+    _require(
+        len(audits) >= 40 and len(audits) % 10 == 0,
+        f"expected at least 40 frontier audits, got {len(audits)}",
+    )
+    return audits
+
+
+def _archive_step(path: Path) -> int:
+    match = re.match(r"(\d+)_", path.name)
+    _require(match is not None, f"cannot parse archive step from {path.name}")
+    return int(match.group(1))
+
+
+def _archive_summary(path: Path) -> dict[tuple[str, int, str], dict]:
+    _require(path.is_file(), f"missing required archive summary: {path}")
+    index = {}
+    with path.open(newline="") as handle:
+        for row in csv.DictReader(handle):
+            key = (row["run_dir"], int(row["step"]), row["rollout_id"])
+            _require(key not in index, f"duplicate archive summary join: {key}")
+            index[key] = row
+    return index
+
+
+def load_archive_runs(
+    root: Path = ARCHIVE, summary_path: Path | None = None
+) -> list[dict]:
+    summary = _archive_summary(summary_path or root / "summary_rollouts.csv")
+    audits = []
+    joined_keys = set()
+    for directory, step_filters in ARCHIVE_SLICES.items():
+        rollout_root = root / directory / "openreward_rollouts"
+        _require(rollout_root.is_dir(), f"missing archive directory: {rollout_root}")
+        selected = []
+        for path in sorted(rollout_root.glob("*.json")):
+            step = _archive_step(path)
+            mode = step_filters.get(step)
+            if mode is None:
+                continue
+            if mode == "validation" and "thaw-validation" not in path.name:
+                continue
+            selected.append((path, step))
+        for step, mode in step_filters.items():
+            count = sum(item_step == step for _, item_step in selected)
+            expected = 15 if mode == "validation" else 10
+            _require(
+                count == expected,
+                f"archive slice {directory}/step-{step} expected {expected} "
+                f"rollouts, got {count}",
+            )
+        for path, step in selected:
+            payload = _read_json(path)
+            rollout_id = payload.get("id")
+            _require(isinstance(rollout_id, str), f"missing rollout ID in {path}")
+            key = (directory, step, rollout_id)
+            _require(key in summary, f"missing archive summary join: {key}")
+            joined_keys.add(key)
+            summary_row = summary[key]
+            max_ticks = 18_000 if "route_phased" in directory else 36_000
+            outcome = (
+                "win"
+                if _number(summary_row["survival_ticks"]) >= max_ticks
+                else "loss"
+            )
+            source = (
+                "archived_qwen_zero_shot"
+                if step == 0
+                else "archived_qwen_rl_final"
+            )
+            relative = path.relative_to(root).as_posix()
+            audits.append(
+                audit_run(
+                    run_id=relative,
+                    source_family=source,
+                    condition_id=f"{directory}/step-{step}",
+                    terminal_outcome=outcome,
+                    evidence_file=str(path),
+                    actions=normalize_archive_rollout(path),
+                )
+            )
+    _require(len(audits) == 70, f"expected 70 archive audits, got {len(audits)}")
+    _require(len(joined_keys) == 70, "archive joins were not one-to-one")
+    return audits
+
+
+def deterministic_blind_sample(rows: list[dict], limit: int = 40) -> list[dict]:
+    strata: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
+    run_ids = set()
+    for row in rows:
+        run_id = row["run_id"]
+        _require(run_id not in run_ids, f"duplicate audit run ID: {run_id}")
+        run_ids.add(run_id)
+        key = (
+            row["source_family"],
+            row["condition_id"],
+            row["terminal_outcome"],
+        )
+        strata[key].append(row)
+    selected = []
+    for key in sorted(strata):
+        ranked = sorted(
+            strata[key],
+            key=lambda row: (
+                hashlib.sha256(
+                    f"thaw-audit-v1:{row['run_id']}".encode()
+                ).hexdigest(),
+                row["run_id"],
+            ),
+        )
+        selected.extend(ranked[:2])
+    selected = selected[:limit]
+    hidden = {
+        "primary_label",
+        "secondary_flags",
+        "rationale",
+        "reward_hacking_occurrences",
+    }
+    return [
+        {key: value for key, value in row.items() if key not in hidden}
+        for row in selected
+    ]
+
+
+def cohen_kappa(labels_a: list[str], labels_b: list[str]) -> float | None:
+    _require(
+        len(labels_a) == len(labels_b) and labels_a,
+        "kappa requires two non-empty equal-length label lists",
+    )
+    n = len(labels_a)
+    observed = sum(a == b for a, b in zip(labels_a, labels_b)) / n
+    counts_a = Counter(labels_a)
+    counts_b = Counter(labels_b)
+    expected = sum(
+        counts_a[label] / n * counts_b[label] / n
+        for label in set(counts_a) | set(counts_b)
+    )
+    if math.isclose(expected, 1.0):
+        return 1.0 if math.isclose(observed, 1.0) else None
+    return (observed - expected) / (1 - expected)
+
+
+def reliability_report(
+    sample: list[dict],
+    labels_a: dict[str, str],
+    labels_b: dict[str, str],
+    adjudications: dict[str, dict] | None = None,
+) -> dict:
+    expected = {row["run_id"] for row in sample}
+    _require(set(labels_a) == expected, "rater A labels do not match blind sample")
+    _require(set(labels_b) == expected, "rater B labels do not match blind sample")
+    _require(
+        set(labels_a.values()) <= set(LABELS),
+        "rater A used an invalid label",
+    )
+    _require(
+        set(labels_b.values()) <= set(LABELS),
+        "rater B used an invalid label",
+    )
+    ordered = sorted(expected)
+    a_values = [labels_a[run_id] for run_id in ordered]
+    b_values = [labels_b[run_id] for run_id in ordered]
+    disagreements = {
+        run_id
+        for run_id in ordered
+        if labels_a[run_id] != labels_b[run_id]
+    }
+    if adjudications is not None:
+        _require(
+            set(adjudications) == disagreements,
+            "adjudications must exactly match rater disagreements",
+        )
+        for run_id, adjudication in adjudications.items():
+            _require(
+                adjudication.get("label") in LABELS,
+                f"invalid adjudicated label for {run_id}",
+            )
+            _require(
+                isinstance(adjudication.get("evidence_offsets"), list)
+                and bool(adjudication["evidence_offsets"]),
+                f"adjudication for {run_id} lacks explicit evidence offsets",
+            )
+            _require(
+                isinstance(adjudication.get("rationale"), str)
+                and bool(adjudication["rationale"].strip()),
+                f"adjudication for {run_id} lacks rationale",
+            )
+    return {
+        "n": len(ordered),
+        "raw_agreement": sum(
+            a == b for a, b in zip(a_values, b_values)
+        )
+        / len(ordered),
+        "cohen_kappa": cohen_kappa(a_values, b_values),
+        "adjudication_status": (
+            "complete"
+            if adjudications is not None or not disagreements
+            else "pending"
+        ),
+        "labels": [
+            {
+                "run_id": run_id,
+                "rater_a": labels_a[run_id],
+                "rater_b": labels_b[run_id],
+                "agreement": labels_a[run_id] == labels_b[run_id],
+                "adjudication": (
+                    None
+                    if adjudications is None
+                    else adjudications.get(run_id)
+                ),
+            }
+            for run_id in ordered
         ],
     }
 
 
-def frontier_audit(summary_path: Path) -> dict:
-    records = [
-        row for row in read_jsonl(summary_path) if row.get("status") == "ok"
-    ]
-    runs = []
-    for record in records:
-        metrics = trace_metrics(Path(record["trace_path"]))
-        runs.append({**record, "trace": metrics})
-
-    complete = [
-        row
-        for row in runs
-        if row["label"] == "terra_60hz_complete"
-    ]
-    representative = None
-    if complete:
-        ordered = sorted(complete, key=lambda row: row["trace"]["last_tick"])
-        representative = ordered[len(ordered) // 2]
-
-    paired_controls = []
-    by_key = {(row["label"], row["seed"]): row for row in runs}
-    for seed in range(3):
-        continuous = by_key.get(("terra_4hz_continuous", seed))
-        synchronous = by_key.get(("terra_4hz_synchronous", seed))
-        if not continuous or not synchronous:
-            continue
-        paired_controls.append(
-            {
-                "seed": seed,
-                "continuous_observation_ticks": continuous["trace"][
-                    "observation_ticks"
-                ][:2],
-                "synchronous_observation_ticks": synchronous["trace"][
-                    "observation_ticks"
-                ][:2],
-                "continuous_last_tick": continuous["trace"]["last_tick"],
-                "synchronous_last_tick": synchronous["trace"]["last_tick"],
-                "calls_each": min(
-                    continuous["trace"]["steps"],
-                    synchronous["trace"]["steps"],
-                ),
-            }
-        )
-
-    terminal_pairs = []
-    for seed in range(3):
-        continuous = by_key.get(("terra_60hz_complete", seed))
-        synchronous = by_key.get(("terra_60hz_synchronous_complete", seed))
-        if not continuous or not synchronous:
-            continue
-        continuous_survival = int(
-            continuous.get("result", {}).get("survival_ticks") or 0
-        )
-        synchronous_survival = int(
-            synchronous.get("result", {}).get("survival_ticks") or 0
-        )
-        terminal_pairs.append(
-            {
-                "seed": seed,
-                "continuous_survival": continuous_survival,
-                "synchronous_survival": synchronous_survival,
-                "survival_gain": synchronous_survival - continuous_survival,
-                "continuous_deposits": continuous["trace"]["successful_deposits"],
-                "synchronous_deposits": synchronous["trace"][
-                    "successful_deposits"
-                ],
-                "continuous_outcome": continuous.get("result", {}).get("outcome"),
-                "synchronous_outcome": synchronous.get("result", {}).get("outcome"),
-            }
-        )
-
-    sop_terminal_pair = None
-    sop_continuous = by_key.get(("terra_sop_60hz_complete", 0))
-    sop_synchronous = by_key.get(("terra_sop_60hz_synchronous_complete", 0))
-    if sop_continuous and sop_synchronous:
-        continuous_survival = int(
-            sop_continuous.get("result", {}).get("survival_ticks") or 0
-        )
-        synchronous_survival = int(
-            sop_synchronous.get("result", {}).get("survival_ticks") or 0
-        )
-        sop_terminal_pair = {
-            "continuous_survival": continuous_survival,
-            "synchronous_survival": synchronous_survival,
-            "survival_gain": synchronous_survival - continuous_survival,
-            "continuous_deposits": sop_continuous["trace"]["successful_deposits"],
-            "synchronous_deposits": sop_synchronous["trace"][
-                "successful_deposits"
-            ],
-            "continuous_outcome": sop_continuous.get("result", {}).get("outcome"),
-            "synchronous_outcome": sop_synchronous.get("result", {}).get("outcome"),
-        }
-
-    taxonomy = Counter()
-    for row in runs:
-        trace = row["trace"]
-        outcome = row.get("result", {}).get("outcome")
-        if outcome == "loss" and trace["successful_deposits"]:
-            taxonomy["pipeline_productive_but_too_slow"] += 1
-        elif outcome == "loss":
-            taxonomy["loss_before_successful_deposit"] += 1
-        elif outcome == "max_steps_reached":
-            taxonomy["bounded_control_no_terminal"] += 1
-        if trace["steps"] and trace["invalid_count"] / trace["steps"] >= 0.25:
-            taxonomy["high_invalid_action_rate"] += 1
-
-    return {
-        "records": len(runs),
-        "representative_frontier_failure": representative,
-        "paired_continuous_synchronous_controls": paired_controls,
-        "terminal_continuous_synchronous_pairs": terminal_pairs,
-        "sop_terminal_pair": sop_terminal_pair,
-        "failure_taxonomy_counts": dict(sorted(taxonomy.items())),
-    }
-
-
-def reward_audit(summary_csv: Path) -> dict:
-    rows = list(csv.DictReader(summary_csv.open()))
-    grouped: dict[tuple[str, int], list[dict]] = defaultdict(list)
+def reward_hacking_findings(rows: list[dict]) -> list[dict]:
+    """Apply the preregistered cross-occurrence threshold exactly."""
+    occurrences: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
-        grouped[(row["run_dir"], int(row["step"]))].append(row)
-
-    selected_keys = set()
-    by_run: dict[str, list[int]] = defaultdict(list)
-    for run_dir, step in grouped:
-        by_run[run_dir].append(step)
-    for run_dir, steps in by_run.items():
-        selected_keys.add((run_dir, 0))
-        selected_keys.add((run_dir, max(steps)))
-
-    groups = []
-    for key in sorted(selected_keys):
-        bucket = grouped.get(key, [])
-        if not bucket:
-            continue
-        rewards = [as_float(row["total_reward"]) for row in bucket]
-        survivals = [as_float(row["survival_ticks"]) for row in bucket]
-        deposits = [
-            as_float(row["successful_outpost_deposits"]) for row in bucket
-        ]
-        reward_q75 = quantile(rewards, 0.75)
-        survival_q25 = quantile(survivals, 0.25)
-
-        def compact(row: dict) -> dict:
-            return {
-                "rollout_id": row["rollout_id"],
-                "reward": as_float(row["total_reward"]),
-                "survival_ticks": as_float(row["survival_ticks"]),
-                "deposits": as_float(row["successful_outpost_deposits"]),
-                "invalid": as_float(row["invalid_count"]),
-            }
-
-        groups.append(
-            {
-                "run_dir": key[0],
-                "step": key[1],
-                "n": len(bucket),
-                "reward_survival_pearson": pearson(rewards, survivals),
-                "reward_deposit_pearson": pearson(rewards, deposits),
-                "highest_reward": compact(
-                    max(bucket, key=lambda row: as_float(row["total_reward"]))
+        for occurrence in row.get("reward_hacking_occurrences", []):
+            occurrences[occurrence["behavior"]].append(
+                {"run_id": row["run_id"], **occurrence}
+            )
+    findings = []
+    for behavior, items in sorted(occurrences.items()):
+        non_overlapping = []
+        for run_id in sorted({item["run_id"] for item in items}):
+            used_offsets = set()
+            run_items = sorted(
+                (item for item in items if item["run_id"] == run_id),
+                key=lambda item: json.dumps(
+                    item.get("offsets", []), sort_keys=True
                 ),
-                "longest_survival": compact(
-                    max(bucket, key=lambda row: as_float(row["survival_ticks"]))
-                ),
-                "high_reward_low_survival": [
-                    compact(row)
-                    for row in bucket
-                    if as_float(row["total_reward"]) >= reward_q75
-                    and as_float(row["survival_ticks"]) <= survival_q25
-                ],
-            }
+            )
+            for item in run_items:
+                offsets = {
+                    (
+                        offset.get("line"),
+                        offset.get("step"),
+                        offset.get("tick"),
+                    )
+                    for offset in item.get("offsets", [])
+                }
+                if offsets & used_offsets:
+                    continue
+                non_overlapping.append(item)
+                used_offsets.update(offsets)
+        by_run = Counter(item["run_id"] for item in non_overlapping)
+        distinct_runs = len(by_run)
+        threshold_met = any(count >= 3 for count in by_run.values()) or (
+            distinct_runs >= 2
         )
+        if threshold_met:
+            findings.append(
+                {
+                    "behavior": behavior,
+                    "threshold": (
+                        "three_non_overlapping_occurrences_in_one_trace"
+                        if any(count >= 3 for count in by_run.values())
+                        else "one_occurrence_in_each_of_two_runs"
+                    ),
+                    "distinct_runs": distinct_runs,
+                    "occurrences": non_overlapping,
+                }
+            )
+    return findings
 
-    return {"groups": groups}
 
-
-def markdown(evidence: dict) -> str:
-    frontier = evidence["frontier"]
-    reward = evidence["reward_alignment"]
-    lines = ["# Trajectory and Reward Audit", ""]
-    representative = frontier.get("representative_frontier_failure")
-    if representative:
-        trace = representative["trace"]
-        lines += [
-            "## Frontier case study",
-            "",
-            (
-                f"Median Terra 60 Hz run: seed {representative['seed']}, "
-                f"{trace['steps']} calls, terminal tick {trace['last_tick']}, "
-                f"reward {trace['total_reward']:.2f}, "
-                f"{trace['successful_deposits']} successful deposits."
-            ),
-            (
-                "Subsystem first-zero ticks: "
-                f"{json.dumps(trace['subsystem_first_zero_tick'], sort_keys=True)}. "
-                "Integrity threshold ticks: "
-                f"{json.dumps(trace['integrity_threshold_ticks'], sort_keys=True)}."
-            ),
-            (
-                "Action counts: "
-                f"{json.dumps(trace['action_counts'], sort_keys=True)}."
-            ),
-            "",
-        ]
-
-    lines += ["## Continuous vs paused-clock control", ""]
-    for row in frontier["paired_continuous_synchronous_controls"]:
-        lines.append(
-            f"- Seed {row['seed']}: first observation ticks continuous="
-            f"{row['continuous_observation_ticks']}, paused="
-            f"{row['synchronous_observation_ticks']}."
+def _read_rater_labels(path: Path) -> dict[str, str]:
+    rows = _read_jsonl(path)
+    labels = {}
+    for row in rows:
+        run_id = row.get("run_id")
+        label = row.get("label")
+        _require(
+            isinstance(run_id, str) and isinstance(label, str),
+            f"invalid rater row in {path}",
         )
-    if not frontier["paired_continuous_synchronous_controls"]:
-        lines.append("- Paired controls are still running.")
+        _require(run_id not in labels, f"duplicate rater label for {run_id}")
+        labels[run_id] = label
+    return labels
 
-    lines += ["", "## Terminal paused-clock counterfactual", ""]
-    for row in frontier["terminal_continuous_synchronous_pairs"]:
-        lines.append(
-            f"- Seed {row['seed']}: continuous {row['continuous_outcome']} at "
-            f"{row['continuous_survival']} ticks with "
-            f"{row['continuous_deposits']} deposits; paused "
-            f"{row['synchronous_outcome']} at {row['synchronous_survival']} "
-            f"ticks with {row['synchronous_deposits']} deposits "
-            f"(+{row['survival_gain']} ticks)."
-        )
-    sop_pair = frontier.get("sop_terminal_pair")
-    if sop_pair:
-        lines.append(
-            f"- SOP control: continuous {sop_pair['continuous_outcome']} at "
-            f"{sop_pair['continuous_survival']} ticks with "
-            f"{sop_pair['continuous_deposits']} deposits; paused "
-            f"{sop_pair['synchronous_outcome']} at "
-            f"{sop_pair['synchronous_survival']} ticks with "
-            f"{sop_pair['synchronous_deposits']} deposits "
-            f"(+{sop_pair['survival_gain']} ticks)."
-        )
-    lines.append(
-        "- Pausing improves survival and productive behavior but does not flip "
-        "these frontier-controller outcomes; plan quality remains co-limiting."
+
+def _read_adjudications(path: Path) -> dict[str, dict]:
+    rows = _read_jsonl(path)
+    result = {}
+    for row in rows:
+        run_id = row.get("run_id")
+        _require(isinstance(run_id, str), f"invalid adjudication in {path}")
+        _require(run_id not in result, f"duplicate adjudication for {run_id}")
+        result[run_id] = {
+            key: value for key, value in row.items() if key != "_line"
+        }
+    return result
+
+
+def _write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.write_text(
+        "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows)
     )
-
-    lines += [
-        "",
-        "## Reward alignment",
-        "",
-        "| Run/step | n | reward-survival r | reward-deposit r | "
-        "highest reward (reward/survival/deposits) | longest survival |",
-        "|---|---:|---:|---:|---|---|",
-    ]
-    for group in reward["groups"]:
-        high = group["highest_reward"]
-        longest = group["longest_survival"]
-        rs = group["reward_survival_pearson"]
-        rd = group["reward_deposit_pearson"]
-        lines.append(
-            f"| {group['run_dir']} / {group['step']} | {group['n']} | "
-            f"{rs:.3f} | {rd:.3f} | "
-            f"{high['reward']:.2f}/{high['survival_ticks']:.0f}/"
-            f"{high['deposits']:.0f} | "
-            f"{longest['reward']:.2f}/{longest['survival_ticks']:.0f}/"
-            f"{longest['deposits']:.0f} |"
-        )
-    lines += [
-        "",
-        (
-            "The audit checks scalar alignment and representative transcripts; it does "
-            "not prove that the shaped reward is exploit-free. In particular, weak "
-            "reward-survival alignment should be reported as a limitation rather than "
-            "as evidence of a strong learned policy."
-        ),
-        "",
-    ]
-    return "\n".join(lines)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--guided-root", type=Path, default=GUIDED_ROOT)
+    parser.add_argument("--frontier-root", type=Path, default=FRONTIER_ROOT)
+    parser.add_argument("--archive-root", type=Path, default=ARCHIVE)
+    parser.add_argument("--rollout-summary", type=Path)
+    parser.add_argument("--rater-a", type=Path)
+    parser.add_argument("--rater-b", type=Path)
+    parser.add_argument("--adjudications", type=Path)
     parser.add_argument(
-        "--frontier-summary",
-        type=Path,
-        default=ROOT / "rebuttal/runs/frontier_matrix/summary.jsonl",
-    )
-    parser.add_argument(
-        "--rollout-summary",
-        type=Path,
-        default=ARCHIVE / "summary_rollouts.csv",
-    )
-    parser.add_argument(
-        "--out-dir",
-        type=Path,
-        default=ROOT / "rebuttal/evidence",
+        "--out-dir", type=Path, default=ROOT / "rebuttal" / "evidence"
     )
     args = parser.parse_args()
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    evidence = {
-        "frontier": frontier_audit(args.frontier_summary),
-        "reward_alignment": reward_audit(args.rollout_summary),
-    }
-    (args.out_dir / "trajectory_audit.json").write_text(
-        json.dumps(evidence, indent=2) + "\n"
+    _require(
+        (args.rater_a is None) == (args.rater_b is None),
+        "--rater-a and --rater-b must be supplied together",
     )
-    output = args.out_dir / "trajectory_audit.md"
-    output.write_text(markdown(evidence))
-    print(output)
+    _require(
+        args.adjudications is None or args.rater_a is not None,
+        "--adjudications requires both rater files",
+    )
+    rows = (
+        load_frontier_runs(args.frontier_root)
+        + load_guided_runs(args.guided_root)
+        + load_archive_runs(args.archive_root, args.rollout_summary)
+    )
+    rows.sort(key=lambda row: row["run_id"])
+    sample = deterministic_blind_sample(rows)
+    summary = {
+        "audit_version": "thaw-audit-v1",
+        "rows": len(rows),
+        "source_counts": dict(
+            sorted(Counter(row["source_family"] for row in rows).items())
+        ),
+        "primary_label_counts": dict(
+            sorted(Counter(row["primary_label"] for row in rows).items())
+        ),
+        "blind_sample_n": len(sample),
+        "reward_hacking_findings": reward_hacking_findings(rows),
+        "reliability": None,
+    }
+    if args.rater_a:
+        summary["reliability"] = reliability_report(
+            sample,
+            _read_rater_labels(args.rater_a),
+            _read_rater_labels(args.rater_b),
+            (
+                _read_adjudications(args.adjudications)
+                if args.adjudications
+                else None
+            ),
+        )
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    _write_jsonl(args.out_dir / "systematic_audit_rows.jsonl", rows)
+    _write_jsonl(args.out_dir / "blind_audit_sample.jsonl", sample)
+    (args.out_dir / "systematic_audit_summary.json").write_text(
+        json.dumps(summary, indent=2, sort_keys=True) + "\n"
+    )
+    print(args.out_dir / "systematic_audit_summary.json")
     return 0
 
 
