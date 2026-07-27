@@ -358,6 +358,64 @@ class FrontierRunnerTest(unittest.TestCase):
             ),
         )
 
+    def test_model_response_flag_cannot_hide_semantic_response(self):
+        _, paths = self.prepare_paths()
+        response = self.trace_row(
+            action_name="thinking",
+            action_result="no_tool_call",
+            terminal=False,
+            model_response=False,
+            provider_response_id=None,
+            served_model=None,
+            inference_wall_ms=None,
+        )
+        final = self.trace_row(step=1)
+        paths["trace"].write_text(
+            json.dumps(response) + "\n" + json.dumps(final) + "\n"
+        )
+        self.assertIn(
+            "event semantics",
+            runner.trace_validation_error(
+                paths["trace"], self.valid_result(steps=2), self.spec
+            ),
+        )
+
+    def test_agentless_get_rules_uses_valid_integer_sentinel(self):
+        _, paths = self.prepare_paths()
+        response = self.trace_row(
+            action_name="get_rules",
+            action_result="ok",
+            action_valid=True,
+            dispatched=True,
+            model_response=True,
+            terminal=False,
+            tick_before=0,
+            tick_after=1,
+            agent_id=-1,
+            tool_args_json="{}",
+            provider_response_id="response-1",
+            served_model=self.spec["api_model"],
+            inference_wall_ms=50.0,
+            tokens_prompt=10,
+            tokens_completion=2,
+            tool_metadata={
+                "tick_before": 0,
+                "tick_after": 1,
+                "action_result": "ok",
+                "action_type": "get_rules",
+                "acting_agent_id": -1,
+            },
+        )
+        final = self.trace_row(step=1)
+        paths["trace"].write_text(
+            json.dumps(response) + "\n" + json.dumps(final) + "\n"
+        )
+        self.assertIsNone(
+            runner.trace_validation_error(
+                paths["trace"], self.valid_result(steps=2), self.spec
+            )
+        )
+
     def test_terminal_may_supersede_provider_failure_after_last_trace(self):
         _, paths = self.prepare_paths()
         paths["trace"].write_text(
@@ -927,6 +985,25 @@ class FrontierRunnerTest(unittest.TestCase):
             os.close(write_fd)
             self.assertEqual(process.wait(timeout=5), 0)
             self.assertEqual(marker.read_text(), "ok")
+
+    def test_live_cleanup_reaps_descendant_after_leader_exits(self):
+        script = (
+            "import signal,subprocess,sys,time;"
+            "subprocess.Popen([sys.executable,'-c',"
+            "\"import signal,time;"
+            "signal.signal(signal.SIGTERM,signal.SIG_IGN);time.sleep(60)\"]);"
+            "time.sleep(0.2)"
+        )
+        process = subprocess.Popen(
+            [sys.executable, "-c", script],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        process.wait(timeout=5)
+        self.assertTrue(runner.process_group_members(process.pid))
+        runner.terminate_process_group(process, grace_seconds=0.2)
+        self.assertFalse(runner.process_group_members(process.pid))
 
     def test_readme_executes_only_amended_four_cells(self):
         readme = (runner.ROOT / "rebuttal" / "README.md").read_text()
