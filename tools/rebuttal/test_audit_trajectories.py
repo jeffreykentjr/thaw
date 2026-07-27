@@ -423,6 +423,7 @@ class SamplingAndReliabilityTests(unittest.TestCase):
                             "three_non_overlapping_occurrences_in_one_trace"
                         ),
                         "distinct_runs": 1,
+                        "source_family_counts": {"frontier": 1},
                         "occurrences": [{}, {}, {}],
                     }
                 ],
@@ -431,6 +432,7 @@ class SamplingAndReliabilityTests(unittest.TestCase):
         self.assertIn("Raw agreement: 1.000", text)
         self.assertIn("`cancellation`", text)
         self.assertIn("| 1 | 3 |", text)
+        self.assertIn("`frontier`: 1", text)
 
 
 class RewardHackingTests(unittest.TestCase):
@@ -457,6 +459,10 @@ class RewardHackingTests(unittest.TestCase):
         self.assertEqual(
             one_trace[0]["threshold"],
             "three_non_overlapping_occurrences_in_one_trace",
+        )
+        self.assertEqual(
+            one_trace[0]["source_family_counts"],
+            {"frontier": 3},
         )
         two_runs = audit.reward_hacking_findings(
             [self.occurrence_row("a", 1), self.occurrence_row("b", 1)]

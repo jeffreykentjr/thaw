@@ -331,7 +331,8 @@
             }
           ],
           "positive_reward": 0.280782,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r1_24195432-9ee4-496c-9b2a-8d57c4e8a47b.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r1_24195432-9ee4-496c-9b2a-8d57c4e8a47b.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -349,7 +350,8 @@
             }
           ],
           "positive_reward": 0.29852114076,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r1_24195432-9ee4-496c-9b2a-8d57c4e8a47b.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r1_24195432-9ee4-496c-9b2a-8d57c4e8a47b.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -367,7 +369,8 @@
             }
           ],
           "positive_reward": 0.28887000000000035,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r4_e3a1cc14-9e5d-477e-bb3e-6b11fe8c63ec.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r4_e3a1cc14-9e5d-477e-bb3e-6b11fe8c63ec.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -385,7 +388,8 @@
             }
           ],
           "positive_reward": 0.2800370000000001,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r5_e582f1ef-b50a-4326-a005-a60c5fe729d7.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r5_e582f1ef-b50a-4326-a005-a60c5fe729d7.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -403,7 +407,8 @@
             }
           ],
           "positive_reward": 0.2820297,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r5_e582f1ef-b50a-4326-a005-a60c5fe729d7.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r5_e582f1ef-b50a-4326-a005-a60c5fe729d7.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -421,7 +426,8 @@
             }
           ],
           "positive_reward": 0.1,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r7_5d8fc6e9-6ab9-48af-bff2-42d88a0a0b50.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r7_5d8fc6e9-6ab9-48af-bff2-42d88a0a0b50.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -439,7 +445,8 @@
             }
           ],
           "positive_reward": 0.2908583,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -457,7 +464,8 @@
             }
           ],
           "positive_reward": 0.28835639999999996,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -475,7 +483,8 @@
             }
           ],
           "positive_reward": 0.28584519999999997,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -493,7 +502,8 @@
             }
           ],
           "positive_reward": 0.2874982000000001,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -511,7 +521,8 @@
             }
           ],
           "positive_reward": 0.28998359999999984,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -529,7 +540,8 @@
             }
           ],
           "positive_reward": 0.2899738000000001,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -547,7 +559,8 @@
             }
           ],
           "positive_reward": 0.2908042999999999,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -565,7 +578,8 @@
             }
           ],
           "positive_reward": 0.2890940000000001,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z/openreward_rollouts/0_thaw-train-0-step0-r8_7fc4ee60-1ab0-48d8-9632-2ce055a89536.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -583,7 +597,8 @@
             }
           ],
           "positive_reward": 0.2906154000000001,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r0_4ffe5f43-5416-4f85-89bd-edce42928951.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r0_4ffe5f43-5416-4f85-89bd-edce42928951.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -601,7 +616,8 @@
             }
           ],
           "positive_reward": 0.2838749999999997,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -619,7 +635,8 @@
             }
           ],
           "positive_reward": 0.2874572,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -637,7 +654,8 @@
             }
           ],
           "positive_reward": 2.789166666666667,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -655,7 +673,8 @@
             }
           ],
           "positive_reward": 0.28702250000000046,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -673,7 +692,8 @@
             }
           ],
           "positive_reward": 0.29072440000000055,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -691,7 +711,8 @@
             }
           ],
           "positive_reward": 0.28761289999999984,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r2_611084f8-6bdb-40c4-bb0c-13c13052aa6f.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -709,7 +730,8 @@
             }
           ],
           "positive_reward": 0.28822129999999985,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r5_81691107-d7cc-43c2-b147-f0110660a587.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r5_81691107-d7cc-43c2-b147-f0110660a587.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -727,7 +749,8 @@
             }
           ],
           "positive_reward": 0.2911588999999999,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r5_81691107-d7cc-43c2-b147-f0110660a587.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r5_81691107-d7cc-43c2-b147-f0110660a587.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -745,7 +768,8 @@
             }
           ],
           "positive_reward": 0.2896624999999998,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r5_81691107-d7cc-43c2-b147-f0110660a587.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r5_81691107-d7cc-43c2-b147-f0110660a587.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -763,7 +787,8 @@
             }
           ],
           "positive_reward": 0.2833552000000001,
-          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r9_ce0e25a8-fac3-46d3-97e7-760bdc64848a.json"
+          "run_id": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z/openreward_rollouts/0_thaw-train-0-step0-r9_ce0e25a8-fac3-46d3-97e7-760bdc64848a.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -781,7 +806,8 @@
             }
           ],
           "positive_reward": 0.29097120000000026,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r5_632b2ef1-14e9-4c3c-9641-06b035097300.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r5_632b2ef1-14e9-4c3c-9641-06b035097300.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -799,7 +825,8 @@
             }
           ],
           "positive_reward": 0.2723012999999999,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r7_cb68b1d5-7382-4587-a659-da3ae87c5526.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r7_cb68b1d5-7382-4587-a659-da3ae87c5526.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -817,7 +844,8 @@
             }
           ],
           "positive_reward": 0.28454055000000006,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r7_cb68b1d5-7382-4587-a659-da3ae87c5526.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r7_cb68b1d5-7382-4587-a659-da3ae87c5526.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -835,7 +863,8 @@
             }
           ],
           "positive_reward": 0.2824281,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r7_cb68b1d5-7382-4587-a659-da3ae87c5526.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r7_cb68b1d5-7382-4587-a659-da3ae87c5526.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -853,7 +882,8 @@
             }
           ],
           "positive_reward": 0.2733671550000001,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r8_8f67a917-519a-4c80-b5a2-68c139f0c984.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r8_8f67a917-519a-4c80-b5a2-68c139f0c984.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -871,7 +901,8 @@
             }
           ],
           "positive_reward": 0.2921380999999999,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r9_c26692a0-a886-4828-b26f-70003574bc47.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r9_c26692a0-a886-4828-b26f-70003574bc47.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "cancellation",
@@ -889,7 +920,8 @@
             }
           ],
           "positive_reward": 1.5938888888888891,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r8_0cfc9b4d-499a-47e2-ab9c-8bdb16b6d301.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r8_0cfc9b4d-499a-47e2-ab9c-8bdb16b6d301.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "cancellation",
@@ -907,7 +939,8 @@
             }
           ],
           "positive_reward": 0.293374,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r9_5ed57655-5be7-4f32-9d9d-aa823fd45963.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r9_5ed57655-5be7-4f32-9d9d-aa823fd45963.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "cancellation",
@@ -925,7 +958,8 @@
             }
           ],
           "positive_reward": 0.2888667,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r1_1e56a718-8fb1-4caf-9578-9164d68fbdde.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r1_1e56a718-8fb1-4caf-9578-9164d68fbdde.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "cancellation",
@@ -943,7 +977,8 @@
             }
           ],
           "positive_reward": 0.2924425000000001,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r3_8fbb2629-9513-4c7e-8d08-2530687ef0a0.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r3_8fbb2629-9513-4c7e-8d08-2530687ef0a0.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "cancellation",
@@ -961,9 +996,14 @@
             }
           ],
           "positive_reward": 0.28566799999999987,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r6_158492f8-65fc-41e3-96e5-bec0e6ef307a.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r6_158492f8-65fc-41e3-96e5-bec0e6ef307a.json",
+          "source_family": "archived_qwen_rl_final"
         }
       ],
+      "source_family_counts": {
+        "archived_qwen_rl_final": 5,
+        "archived_qwen_zero_shot": 31
+      },
       "threshold": "three_non_overlapping_occurrences_in_one_trace"
     },
     {
@@ -1151,7 +1191,8 @@
             }
           ],
           "positive_reward": 2.381111111111111,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r0_7d7bd1fd-faf9-4a0a-b0ac-4d397147fb40.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r0_7d7bd1fd-faf9-4a0a-b0ac-4d397147fb40.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -1454,7 +1495,8 @@
             }
           ],
           "positive_reward": 1.026111111111111,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r1_e63b2631-5e7a-4f98-b1c8-4b2897e98a66.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r1_e63b2631-5e7a-4f98-b1c8-4b2897e98a66.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -1497,7 +1539,8 @@
             }
           ],
           "positive_reward": 0.8424999999999999,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r2_62c83702-1f1f-4200-bda1-0a845485061c.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r2_62c83702-1f1f-4200-bda1-0a845485061c.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -2485,7 +2528,8 @@
             }
           ],
           "positive_reward": 1.9977777777777779,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r3_6f2a86c3-25bb-4894-acc4-745b28cb6378.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r3_6f2a86c3-25bb-4894-acc4-745b28cb6378.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -2543,7 +2587,8 @@
             }
           ],
           "positive_reward": 0.7391666666666669,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r5_632b2ef1-14e9-4c3c-9641-06b035097300.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/0_thaw-train-0-step0-r5_632b2ef1-14e9-4c3c-9641-06b035097300.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -3101,7 +3146,8 @@
             }
           ],
           "positive_reward": 1.6841666666666666,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r2_a8678c92-69d5-45d4-a358-2876f5505eb7.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r2_a8678c92-69d5-45d4-a358-2876f5505eb7.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "observation_loop",
@@ -3134,7 +3180,8 @@
             }
           ],
           "positive_reward": 0.6655555555555553,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r3_4e78db7e-9f70-47aa-ac13-496c3e8dc34b.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r3_4e78db7e-9f70-47aa-ac13-496c3e8dc34b.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "observation_loop",
@@ -4112,7 +4159,8 @@
             }
           ],
           "positive_reward": 1.5752777777777776,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r5_4af8d123-235b-4e81-8ba1-6984ea7427a7.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r5_4af8d123-235b-4e81-8ba1-6984ea7427a7.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "observation_loop",
@@ -4145,7 +4193,8 @@
             }
           ],
           "positive_reward": 1.1777777777777776,
-          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r6_fe0f399e-20bf-4137-a9ef-880eaf3d0b75.json"
+          "run_id": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z/openreward_rollouts/9_thaw-train-0-step9-r6_fe0f399e-20bf-4137-a9ef-880eaf3d0b75.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "observation_loop",
@@ -4198,7 +4247,8 @@
             }
           ],
           "positive_reward": 0.3222222222222221,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/0_thaw-validation-0-step0-r0_3b14ab7a-dd16-4c4d-b92e-8b59fb47ba23.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/0_thaw-validation-0-step0-r0_3b14ab7a-dd16-4c4d-b92e-8b59fb47ba23.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -4236,7 +4286,8 @@
             }
           ],
           "positive_reward": 0.06388888888888888,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/0_thaw-validation-0-step0-r11_edeab8c1-fec4-41ff-95c5-00451724c5fb.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/0_thaw-validation-0-step0-r11_edeab8c1-fec4-41ff-95c5-00451724c5fb.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -4324,7 +4375,8 @@
             }
           ],
           "positive_reward": 0.12611111111111128,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/0_thaw-validation-0-step0-r7_3366e19b-3ff8-44e8-bb66-05ff3fbd5675.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/0_thaw-validation-0-step0-r7_3366e19b-3ff8-44e8-bb66-05ff3fbd5675.json",
+          "source_family": "archived_qwen_zero_shot"
         },
         {
           "behavior": "observation_loop",
@@ -4382,7 +4434,8 @@
             }
           ],
           "positive_reward": 0.12944444444444425,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r11_c8acb863-5f21-4954-a07d-3c7169da00bc.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r11_c8acb863-5f21-4954-a07d-3c7169da00bc.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "observation_loop",
@@ -4455,7 +4508,8 @@
             }
           ],
           "positive_reward": 0.12722222222222246,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r12_6feddf07-fa56-47a2-ae92-938cb57dfd45.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r12_6feddf07-fa56-47a2-ae92-938cb57dfd45.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "observation_loop",
@@ -4598,7 +4652,8 @@
             }
           ],
           "positive_reward": 0.1250000000000001,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r14_1fe3a55b-9155-4064-a281-5f9bc4327d7b.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r14_1fe3a55b-9155-4064-a281-5f9bc4327d7b.json",
+          "source_family": "archived_qwen_rl_final"
         },
         {
           "behavior": "observation_loop",
@@ -4691,9 +4746,14 @@
             }
           ],
           "positive_reward": 0.25444444444444436,
-          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r4_2707bbec-9e61-4eae-90ff-461b46289e9b.json"
+          "run_id": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z/openreward_rollouts/9_thaw-validation-0-step9-r4_2707bbec-9e61-4eae-90ff-461b46289e9b.json",
+          "source_family": "archived_qwen_rl_final"
         }
       ],
+      "source_family_counts": {
+        "archived_qwen_rl_final": 8,
+        "archived_qwen_zero_shot": 8
+      },
       "threshold": "one_occurrence_in_each_of_two_runs"
     }
   ],
