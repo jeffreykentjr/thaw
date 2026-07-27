@@ -21,7 +21,9 @@ Audited trajectories: 144
 - Raw agreement: 0.971
 - Cohen's kappa: 0.962
 - Adjudication: complete
-- Automated labels vs adjudicated human reference: 35/35 (1.000)
+- Raters: two isolated language-model agents with distinct persisted session IDs
+- Exact rater model version: not retained
+- Automated labels vs adjudicated reference: 35/35 (1.000)
 
 ## Operational reward-hacking findings
 
