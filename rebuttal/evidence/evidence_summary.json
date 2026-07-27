@@ -132,11 +132,11 @@
         "steps_mean": 44.5,
         "last_tick_mean": 4438.7,
         "reward_mean": 0.8794333394444445,
-        "deposits_mean": 2,
+        "deposits_mean": 3.6,
         "invalid_rate_mean": 0.006847939118926073,
-        "latency_p50_ms_across_runs": 1491.2,
-        "latency_p95_ms_across_runs": 2589.2,
-        "equivalent_ticks_p50": 89.472
+        "latency_p50_ms_pooled_requests": 1498.7,
+        "latency_p95_ms_pooled_requests": 2956.1,
+        "equivalent_ticks_p50_pooled_requests": 89.922
       },
       {
         "label": "qwen4b_60hz_complete",
@@ -159,9 +159,9 @@
         "reward_mean": -0.20377777777777764,
         "deposits_mean": 0,
         "invalid_rate_mean": 0.05254079254079254,
-        "latency_p50_ms_across_runs": 5875.1,
-        "latency_p95_ms_across_runs": 9985.2,
-        "equivalent_ticks_p50": 352.506
+        "latency_p50_ms_pooled_requests": 5875.1,
+        "latency_p95_ms_pooled_requests": 10502.6,
+        "equivalent_ticks_p50_pooled_requests": 352.506
       },
       {
         "label": "terra_60hz_complete",
@@ -183,11 +183,11 @@
         "steps_mean": 48.4,
         "last_tick_mean": 4084.8,
         "reward_mean": 1.3744914158555555,
-        "deposits_mean": 3.5,
+        "deposits_mean": 3.9,
         "invalid_rate_mean": 0.02877709808125877,
-        "latency_p50_ms_across_runs": 1371.5,
-        "latency_p95_ms_across_runs": 1931.3,
-        "equivalent_ticks_p50": 82.29
+        "latency_p50_ms_pooled_requests": 1381.95,
+        "latency_p95_ms_pooled_requests": 2005.5,
+        "equivalent_ticks_p50_pooled_requests": 82.917
       },
       {
         "label": "terra_60hz_synchronous_complete",
@@ -211,9 +211,9 @@
         "reward_mean": 7.42560351705,
         "deposits_mean": 15.2,
         "invalid_rate_mean": 0.007940989401091269,
-        "latency_p50_ms_across_runs": 1362.3,
-        "latency_p95_ms_across_runs": 1981.6,
-        "equivalent_ticks_p50": 81.738
+        "latency_p50_ms_pooled_requests": 1362.3,
+        "latency_p95_ms_pooled_requests": 2030.1,
+        "equivalent_ticks_p50_pooled_requests": 81.738
       }
     ],
     "runs": [

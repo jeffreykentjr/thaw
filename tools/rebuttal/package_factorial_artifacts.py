@@ -23,6 +23,26 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def resolve_batch_artifact(path_value: str, batch: Path) -> Path:
+    """Rebind a persisted absolute path to the supplied batch directory."""
+    path = Path(path_value)
+    matching = [
+        index for index, part in enumerate(path.parts) if part == batch.name
+    ]
+    if matching:
+        candidate = batch.joinpath(*path.parts[matching[-1] + 1 :])
+    elif path.is_absolute():
+        raise RuntimeError(
+            f"absolute artifact path lacks batch anchor {batch.name}: {path}"
+        )
+    else:
+        candidate = batch / path
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(batch.resolve()):
+        raise RuntimeError(f"artifact escapes batch root: {path}")
+    return resolved
+
+
 def write_text_atomic(path: Path, payload: str) -> None:
     with tempfile.NamedTemporaryFile(
         "w", dir=path.parent, prefix=f".{path.name}.", delete=False
@@ -185,7 +205,7 @@ def verify_packaged(batch: Path) -> dict:
         if read_json(journal) != row:
             raise RuntimeError(f"journal/summary mismatch: {journal}")
         for name in ("actions", "log"):
-            path = Path(row["paths"][name])
+            path = resolve_batch_artifact(row["paths"][name], batch)
             if path.suffix != ".gz" or row["artifact_encoding"][name] != "gzip":
                 raise RuntimeError(f"invalid packaged path: {path}")
             if sha256(path) != row["artifact_sha256"][name]:
@@ -196,7 +216,7 @@ def verify_packaged(batch: Path) -> dict:
             if uncompressed != row["artifact_uncompressed_sha256"][name]:
                 raise RuntimeError(f"uncompressed hash mismatch: {path}")
             checked += 1
-    analysis = Path(manifest["analysis_path"])
+    analysis = batch / "analysis.json"
     if sha256(analysis) != manifest["analysis_sha256"]:
         raise RuntimeError("factorial analysis hash mismatch")
     return {"attempts": len(rows), "artifacts": checked}

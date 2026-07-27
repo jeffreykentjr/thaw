@@ -25,11 +25,11 @@
 
 ## Frontier groups
 
-| Condition | n | wins (Wilson 95%) | last tick | reward | deposits | invalid rate | latency p50 ms | equiv ticks |
+| Condition | n | wins (Wilson 95%) | last tick | reward | deposits | invalid rate | pooled request p50 ms | equiv ticks |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| luna_60hz_complete | 10 | 0 ([0.00, 0.28]) | 4438.7 | 0.88 | 2.0 | 0.007 | 1491.2 | 89.5 |
+| luna_60hz_complete | 10 | 0 ([0.00, 0.28]) | 4438.7 | 0.88 | 3.6 | 0.007 | 1498.7 | 89.9 |
 | qwen4b_60hz_complete | 10 | 0 ([0.00, 0.28]) | 3964.0 | -0.20 | 0.0 | 0.053 | 5875.1 | 352.5 |
-| terra_60hz_complete | 10 | 0 ([0.00, 0.28]) | 4084.8 | 1.37 | 3.5 | 0.029 | 1371.5 | 82.3 |
+| terra_60hz_complete | 10 | 0 ([0.00, 0.28]) | 4084.8 | 1.37 | 3.9 | 0.029 | 1382.0 | 82.9 |
 | terra_60hz_synchronous_complete | 10 | 0 ([0.00, 0.28]) | 5459.0 | 7.43 | 15.2 | 0.008 | 1362.3 | 81.7 |
 
 ## Scripted boundary cells

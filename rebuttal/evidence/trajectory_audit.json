@@ -1,4 +1,15 @@
 {
+  "metadata": {
+    "status": "historical",
+    "scope": {
+      "comparison_interpretation": "descriptive_only",
+      "fresh_frontier_batch_included": false,
+      "frontier_runs_in_reliability_sample": false,
+      "frontier_runs_in_systematic_audit": false,
+      "frontier_source_batch": "frontier_matrix",
+      "role": "historical_case_study"
+    }
+  },
   "frontier": {
     "records": 50,
     "representative_frontier_failure": {
