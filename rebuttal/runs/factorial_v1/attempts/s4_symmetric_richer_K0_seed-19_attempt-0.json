@@ -1,0 +1,93 @@
+{
+  "action_interval_jitter_cv": 0.0,
+  "artifact_encoding": {
+    "actions": "gzip",
+    "log": "gzip"
+  },
+  "artifact_sha256": {
+    "actions": "e6b04e5a388afc96fbc3752584e0ad73d218009e1555a3ba6781dea2ccef08b2",
+    "log": "920b5656a776cffcb367545edbbc1d3a26cadfa0b675b809dadddacd612509e2"
+  },
+  "artifact_uncompressed_sha256": {
+    "actions": "5856be89dc30636a4eb11c032da970785334b957f494c5f39c443d7a119c7839",
+    "log": "9c03c765ec56c5d2627ba1ff0f82822bad98f4349c8e0846bb26beede7191bac"
+  },
+  "attempt": 0,
+  "batch_id": "factorial-v1",
+  "command": [
+    "/usr/bin/python3.12",
+    "~/Documents/scratch/thaw-rebuttal/tools/baselines/heuristic_agent.py",
+    "--config",
+    "route_phased_factorial_s4_symmetric_richer",
+    "--tick-rate",
+    "60",
+    "--max-steps",
+    "40000",
+    "--no-realtime",
+    "--synchronous",
+    "--action-log",
+    "~/Documents/scratch/thaw-rebuttal/rebuttal/runs/factorial_v1/actions/s4_symmetric_richer_K0_seed-19_attempt-0.jsonl",
+    "--seed",
+    "19",
+    "--action-interval-jitter-cv",
+    "0.0"
+  ],
+  "condition_id": "s4_symmetric_richer_K0",
+  "config": "route_phased_factorial_s4_symmetric_richer",
+  "credited_deposits": 300,
+  "drains": "symmetric",
+  "elapsed_seconds": 59.228,
+  "ended_at": "2026-07-27T02:31:39.312085+00:00",
+  "environment": {
+    "THAW_SIM_BINARY": "~/Documents/scratch/thaw-rebuttal/target/release/thaw-sim"
+  },
+  "graph": "richer",
+  "k": 0,
+  "max_steps": 40000,
+  "no_realtime": true,
+  "paths": {
+    "actions": "~/Documents/scratch/thaw-rebuttal/rebuttal/runs/factorial_v1/actions/s4_symmetric_richer_K0_seed-19_attempt-0.jsonl.gz",
+    "log": "~/Documents/scratch/thaw-rebuttal/rebuttal/runs/factorial_v1/logs/s4_symmetric_richer_K0_seed-19_attempt-0.log.gz"
+  },
+  "result": {
+    "action_interval_jitter_cv": 0.0,
+    "action_interval_ticks": null,
+    "action_staleness_mean": 12.0,
+    "adaptation_events": [],
+    "agent": "heuristic",
+    "communication_efficiency": 0.0,
+    "config": "route_phased_factorial_s4_symmetric_richer",
+    "corruption_events": [],
+    "decision_latency_p50": 400000.0,
+    "decision_latency_p95": 933333.3125,
+    "decision_latency_p99": 983333.3125,
+    "energy_efficiency": 0.08764283,
+    "extraction_completion": null,
+    "mean_throughput": 1.0,
+    "mode": "endurance",
+    "outcome": "win",
+    "peak_throughput": 8.0,
+    "prompt_variant": "default",
+    "reward_attribution": "dispatch_time_v1",
+    "scenario_results": null,
+    "seed": 19,
+    "steps": 1270,
+    "survival_ticks": 18000,
+    "synchronous": true,
+    "throughput_stability": 1.8598089,
+    "tick_rate": 60.0,
+    "total_energy_spent": 3422.984,
+    "total_messages_sent": 0,
+    "total_reward": 134.6862
+  },
+  "result_validation_error": null,
+  "returncode": 0,
+  "run_id": "factorial-v1/s4_symmetric_richer_K0/seed-19",
+  "scientists": 4,
+  "seed": 19,
+  "started_at": "2026-07-27T02:30:40.084095+00:00",
+  "status": "complete",
+  "synchronous": true,
+  "tick_rate": 60,
+  "timed_out": false
+}
