@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools.rebuttal import run_factorial_matrix as runner
+from tools.rebuttal.package_factorial_artifacts import resolve_batch_artifact
 
 
 class FactorialRunnerTest(unittest.TestCase):
@@ -20,6 +21,18 @@ class FactorialRunnerTest(unittest.TestCase):
         for child in ("logs", "actions", "attempts"):
             (self.out_dir / child).mkdir()
         self.spec = runner.matrix()[0]
+
+    def test_packaged_absolute_path_rebinds_to_supplied_batch(self):
+        artifact = self.out_dir / "actions" / "run.jsonl.gz"
+        artifact.write_bytes(b"fixture")
+        persisted = (
+            f"/old/checkout/rebuttal/runs/{self.out_dir.name}/"
+            "actions/run.jsonl.gz"
+        )
+        self.assertEqual(
+            resolve_batch_artifact(persisted, self.out_dir),
+            artifact.resolve(),
+        )
 
     def valid_result(self, spec=None, **overrides):
         spec = spec or self.spec

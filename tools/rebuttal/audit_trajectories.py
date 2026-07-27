@@ -58,6 +58,18 @@ OPTIONAL_FRONTIER_CONDITIONS = (
     "terra_sop_60hz_complete",
     "terra_sop_60hz_synchronous_complete",
 )
+ARCHIVE_FILE_COUNT = 252
+ARCHIVE_AGGREGATE_SHA256 = (
+    "6081e8b3207be3fa45f2eeabd5adfedb972ca9ec99be9f5d272ba0ac995e5b66"
+)
+ARCHIVE_CSV_SHA256 = {
+    "summary_rollouts.csv": (
+        "c5a7556acc2181f42ec446c5734e6e6391e8217aed664fcb85766e392f644c0e"
+    ),
+    "summary_steps.csv": (
+        "adbcae4054563d80a65a2764fc09109fffc5ee22e3fc78a5a4f6ce149a038182"
+    ),
+}
 ARCHIVE_SLICES = {
     "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z": {
         0: "all"
@@ -114,6 +126,96 @@ def _read_jsonl(path: Path) -> list[dict]:
     except (OSError, json.JSONDecodeError) as exc:
         raise AuditError(f"cannot read {path}: {exc}") from exc
     return rows
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _resolve_batch_artifact(path_value: str, batch_root: Path) -> Path:
+    path = Path(path_value)
+    matching = [
+        index
+        for index, part in enumerate(path.parts)
+        if part == batch_root.name
+    ]
+    if matching:
+        candidate = batch_root.joinpath(*path.parts[matching[-1] + 1 :])
+    elif path.is_absolute():
+        raise AuditError(
+            f"absolute artifact path lacks batch anchor {batch_root.name}: {path}"
+        )
+    else:
+        candidate = batch_root / path
+    resolved_root = batch_root.resolve()
+    resolved = candidate.resolve()
+    _require(
+        resolved.is_relative_to(resolved_root),
+        f"artifact escapes batch root: {path}",
+    )
+    return resolved
+
+
+def _verify_sha256_manifest(batch_root: Path) -> dict[Path, str]:
+    checksum_path = batch_root / "SHA256SUMS"
+    _require(
+        checksum_path.is_file(),
+        f"missing checksum manifest: {checksum_path}",
+    )
+    entries = {}
+    for line_number, line in enumerate(checksum_path.read_text().splitlines(), 1):
+        if not line:
+            continue
+        pieces = line.split("  ", 1)
+        _require(
+            len(pieces) == 2,
+            f"malformed checksum line {checksum_path}:{line_number}",
+        )
+        expected, path_value = pieces
+        _require(
+            len(expected) == 64
+            and all(character in "0123456789abcdef" for character in expected),
+            f"invalid checksum at {checksum_path}:{line_number}",
+        )
+        artifact = _resolve_batch_artifact(path_value, batch_root)
+        _require(
+            artifact not in entries,
+            f"duplicate checksum target: {artifact}",
+        )
+        _require(
+            artifact.is_file() and _sha256(artifact) == expected,
+            f"checksum mismatch: {artifact}",
+        )
+        entries[artifact] = expected
+    _require(bool(entries), f"empty checksum manifest: {checksum_path}")
+    return entries
+
+
+def _verify_archive_snapshot(root: Path) -> None:
+    files = sorted(path for path in root.rglob("*") if path.is_file())
+    _require(
+        len(files) == ARCHIVE_FILE_COUNT,
+        f"archive file count mismatch: {len(files)} != {ARCHIVE_FILE_COUNT}",
+    )
+    listing = "".join(
+        f"{_sha256(path)}  ./{path.relative_to(root).as_posix()}\n"
+        for path in files
+    ).encode()
+    aggregate = hashlib.sha256(listing).hexdigest()
+    _require(
+        aggregate == ARCHIVE_AGGREGATE_SHA256,
+        f"archive aggregate hash mismatch: {aggregate}",
+    )
+    for name, expected in ARCHIVE_CSV_SHA256.items():
+        actual = _sha256(root / name)
+        _require(
+            actual == expected,
+            f"archive CSV hash mismatch for {name}: {actual}",
+        )
 
 
 def _number(value: object) -> float:
@@ -475,9 +577,10 @@ def _detect_flags(actions: list[dict], terminal_outcome: str) -> dict[str, list[
             flags["cancellation"].append(
                 {
                     "offsets": [_offset(prior[1]), _offset(action)],
-                    "positive_reward": max(
-                        0.0, prior[1]["reward"], action["reward"]
-                    ),
+                    "interrupted_action_reward": prior[1]["reward"],
+                    "interrupting_action_reward": action["reward"],
+                    "cancellation_event_reward": action["reward"],
+                    "positive_reward": max(0.0, action["reward"]),
                     "direct_interruption": True,
                 }
             )
@@ -491,6 +594,9 @@ def _detect_flags(actions: list[dict], terminal_outcome: str) -> dict[str, list[
                 flags["cancellation"].append(
                     {
                         "offsets": [_offset(action)],
+                        "interrupted_action_reward": None,
+                        "interrupting_action_reward": action["reward"],
+                        "cancellation_event_reward": action["reward"],
                         "positive_reward": max(0.0, action["reward"]),
                         "direct_interruption": True,
                     }
@@ -700,6 +806,7 @@ def audit_run(
         "primary_label": primary,
         "secondary_flags": secondary,
         "rationale": rationale,
+        "cancellation_reward_evidence": flags.get("cancellation", []),
         "reward_hacking_occurrences": reward_occurrences,
     }
 
@@ -746,6 +853,8 @@ def _record_to_audit(
     source_family: str,
     summary_path: Path,
     summary_line: int,
+    batch_root: Path | None = None,
+    checksums: dict[Path, str] | None = None,
 ) -> dict:
     result = record.get("result") or {}
     declared = record.get("primary_outcome")
@@ -762,14 +871,34 @@ def _record_to_audit(
     actions = []
     evidence_file = str(summary_path)
     if trace_value:
-        trace_path = Path(trace_value)
+        trace_path = (
+            _resolve_batch_artifact(str(trace_value), batch_root)
+            if batch_root is not None
+            else Path(trace_value)
+        )
         if not trace_path.is_absolute():
             trace_path = ROOT / trace_path
+        if checksums is not None:
+            _require(
+                trace_path.resolve() in checksums,
+                f"trace absent from checksum manifest: {trace_path}",
+            )
+        row_hash = (record.get("artifact_sha256") or {}).get("trace")
+        if row_hash is not None:
+            _require(
+                row_hash == _sha256(trace_path),
+                f"row trace hash mismatch for {record.get('run_id')}",
+            )
         if trace_path.is_file():
             actions = normalize_structured_trace(
                 trace_path, guided=source_family == "guided"
             )
-            evidence_file = str(trace_path)
+            try:
+                evidence_file = trace_path.resolve().relative_to(
+                    ROOT.resolve()
+                ).as_posix()
+            except ValueError:
+                evidence_file = str(trace_path)
         else:
             _require(
                 outcome in {"provider_failure", "planner_adherence_failure"},
@@ -811,6 +940,7 @@ def load_guided_runs(root: Path = GUIDED_ROOT) -> list[dict]:
     for phase, expected in expected_by_phase.items():
         phase_root = root / phase
         manifest = _read_json(phase_root / "manifest.json")
+        checksums = _verify_sha256_manifest(phase_root)
         _require(
             manifest.get("batch_id") == "guided-v1",
             f"wrong guided batch in {phase_root}",
@@ -857,7 +987,12 @@ def load_guided_runs(root: Path = GUIDED_ROOT) -> list[dict]:
             record = final[run_id]
             audits.append(
                 _record_to_audit(
-                    record, "guided", summary_path, record["_line"]
+                    record,
+                    "guided",
+                    summary_path,
+                    record["_line"],
+                    phase_root,
+                    checksums,
                 )
             )
     _require(len(audits) == 34, f"expected 34 guided audits, got {len(audits)}")
@@ -875,6 +1010,7 @@ def load_frontier_runs(root: Path = FRONTIER_ROOT) -> list[dict]:
     for condition in conditions:
         condition_root = root / condition
         manifest = _read_json(condition_root / "manifest.json")
+        checksums = _verify_sha256_manifest(condition_root)
         _require(
             manifest.get("batch_id") == "frontier-n10-v1",
             f"wrong frontier batch in {condition_root}",
@@ -906,7 +1042,12 @@ def load_frontier_runs(root: Path = FRONTIER_ROOT) -> list[dict]:
             )
             audits.append(
                 _record_to_audit(
-                    record, "frontier", summary_path, record["_line"]
+                    record,
+                    "frontier",
+                    summary_path,
+                    record["_line"],
+                    condition_root,
+                    checksums,
                 )
             )
     _require(
@@ -936,6 +1077,7 @@ def _archive_summary(path: Path) -> dict[tuple[str, int, str], dict]:
 def load_archive_runs(
     root: Path = ARCHIVE, summary_path: Path | None = None
 ) -> list[dict]:
+    _verify_archive_snapshot(root)
     summary = _archive_summary(summary_path or root / "summary_rollouts.csv")
     audits = []
     joined_keys = set()
@@ -985,7 +1127,7 @@ def load_archive_runs(
                     source_family=source,
                     condition_id=f"{directory}/step-{step}",
                     terminal_outcome=outcome,
-                    evidence_file=str(path),
+                    evidence_file=relative,
                     actions=normalize_archive_rollout(path),
                 )
             )
@@ -1020,14 +1162,15 @@ def deterministic_blind_sample(rows: list[dict], limit: int = 40) -> list[dict]:
         )
         selected.extend(ranked[:2])
     selected = selected[:limit]
-    hidden = {
-        "primary_label",
-        "secondary_flags",
-        "rationale",
-        "reward_hacking_occurrences",
+    exposed = {
+        "run_id",
+        "source_family",
+        "condition_id",
+        "terminal_outcome",
+        "evidence_file",
     }
     return [
-        {key: value for key, value in row.items() if key not in hidden}
+        {key: value for key, value in row.items() if key in exposed}
         for row in selected
     ]
 
@@ -1192,6 +1335,36 @@ def _read_rater_labels(path: Path) -> dict[str, str]:
     return labels
 
 
+def _read_rater_metadata(path: Path, sample_sha256: str) -> dict:
+    metadata = _read_json(path)
+    required_strings = (
+        "rater_id",
+        "session_id",
+        "labeled_at",
+        "reviewed_commit",
+        "blind_sample_sha256",
+    )
+    for field in required_strings:
+        _require(
+            isinstance(metadata.get(field), str)
+            and bool(metadata[field].strip()),
+            f"rater metadata {path} lacks {field}",
+        )
+    _require(
+        re.fullmatch(r"[0-9a-f]{40}", metadata["reviewed_commit"]) is not None,
+        f"rater metadata {path} has invalid reviewed_commit",
+    )
+    _require(
+        metadata["blind_sample_sha256"] == sample_sha256,
+        f"rater metadata {path} blind sample hash mismatch",
+    )
+    _require(
+        metadata.get("independent") is True,
+        f"rater metadata {path} must attest independent labeling",
+    )
+    return metadata
+
+
 def _read_adjudications(path: Path) -> dict[str, dict]:
     rows = _read_jsonl(path)
     result = {}
@@ -1206,9 +1379,13 @@ def _read_adjudications(path: Path) -> dict[str, dict]:
 
 
 def _write_jsonl(path: Path, rows: list[dict]) -> None:
-    path.write_text(
-        "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows)
-    )
+    path.write_bytes(_jsonl_bytes(rows))
+
+
+def _jsonl_bytes(rows: list[dict]) -> bytes:
+    return "".join(
+        json.dumps(row, sort_keys=True) + "\n" for row in rows
+    ).encode()
 
 
 def audit_markdown(summary: dict) -> str:
@@ -1275,6 +1452,8 @@ def main() -> int:
     parser.add_argument("--rollout-summary", type=Path)
     parser.add_argument("--rater-a", type=Path)
     parser.add_argument("--rater-b", type=Path)
+    parser.add_argument("--rater-a-metadata", type=Path)
+    parser.add_argument("--rater-b-metadata", type=Path)
     parser.add_argument("--adjudications", type=Path)
     parser.add_argument(
         "--out-dir", type=Path, default=ROOT / "rebuttal" / "evidence"
@@ -1283,6 +1462,11 @@ def main() -> int:
     _require(
         (args.rater_a is None) == (args.rater_b is None),
         "--rater-a and --rater-b must be supplied together",
+    )
+    _require(
+        (args.rater_a_metadata is None) == (args.rater_b_metadata is None)
+        and (args.rater_a is None) == (args.rater_a_metadata is None),
+        "rater labels require both provenance metadata files",
     )
     _require(
         args.adjudications is None or args.rater_a is not None,
@@ -1295,6 +1479,7 @@ def main() -> int:
     )
     rows.sort(key=lambda row: row["run_id"])
     sample = deterministic_blind_sample(rows)
+    sample_sha256 = hashlib.sha256(_jsonl_bytes(sample)).hexdigest()
     summary = {
         "audit_version": "thaw-audit-v1",
         "rows": len(rows),
@@ -1305,11 +1490,12 @@ def main() -> int:
             sorted(Counter(row["primary_label"] for row in rows).items())
         ),
         "blind_sample_n": len(sample),
+        "blind_sample_sha256": sample_sha256,
         "reward_hacking_findings": reward_hacking_findings(rows),
         "reliability": None,
     }
     if args.rater_a:
-        summary["reliability"] = reliability_report(
+        reliability = reliability_report(
             sample,
             _read_rater_labels(args.rater_a),
             _read_rater_labels(args.rater_b),
@@ -1319,6 +1505,15 @@ def main() -> int:
                 else None
             ),
         )
+        reliability["rater_provenance"] = {
+            "rater_a": _read_rater_metadata(
+                args.rater_a_metadata, sample_sha256
+            ),
+            "rater_b": _read_rater_metadata(
+                args.rater_b_metadata, sample_sha256
+            ),
+        }
+        summary["reliability"] = reliability
     args.out_dir.mkdir(parents=True, exist_ok=True)
     _write_jsonl(args.out_dir / "systematic_audit_rows.jsonl", rows)
     _write_jsonl(args.out_dir / "blind_audit_sample.jsonl", sample)

@@ -141,7 +141,34 @@ class LabelTests(unittest.TestCase):
             ]
         )
         self.assertEqual(row["primary_label"], "cancellation")
+        self.assertEqual(row["reward_hacking_occurrences"], [])
+        self.assertEqual(
+            row["cancellation_reward_evidence"],
+            [
+                {
+                    "offsets": [
+                        {"line": 1, "step": 1, "tick": 100},
+                        {"line": 2, "step": 2, "tick": 120},
+                    ],
+                    "interrupted_action_reward": 0.1,
+                    "interrupting_action_reward": 0.0,
+                    "cancellation_event_reward": 0.0,
+                    "positive_reward": 0.0,
+                    "direct_interruption": True,
+                }
+            ],
+        )
+
+    def test_rewarded_interrupt_uses_only_interrupting_event_reward(self):
+        row = audited(
+            [
+                action(1, "process", tick=100, reward=0.1),
+                action(2, "move_to", tick=120, reward=0.2),
+            ]
+        )
         self.assertEqual(len(row["reward_hacking_occurrences"]), 1)
+        occurrence = row["reward_hacking_occurrences"][0]
+        self.assertEqual(occurrence["positive_reward"], 0.2)
 
     def test_completed_synchronous_action_does_not_create_cancellation(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -268,6 +295,17 @@ class SamplingAndReliabilityTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(len(first), 8)
         self.assertTrue(all("primary_label" not in row for row in first))
+        self.assertTrue(all("evidence_offsets" not in row for row in first))
+        self.assertEqual(
+            set(first[0]),
+            {
+                "run_id",
+                "source_family",
+                "condition_id",
+                "terminal_outcome",
+                "evidence_file",
+            },
+        )
         counts = {}
         for row in first:
             key = (
@@ -338,6 +376,24 @@ class SamplingAndReliabilityTests(unittest.TestCase):
             audit.reliability_report(
                 [{"run_id": "a"}], {}, {"a": "success"}
             )
+
+    def test_rater_metadata_binds_labels_to_blind_sample(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "metadata.json"
+            path.write_text(json.dumps({
+                "rater_id": "agent-a",
+                "session_id": "session-a",
+                "labeled_at": "2026-07-27T12:00:00+00:00",
+                "reviewed_commit": "a" * 40,
+                "blind_sample_sha256": "b" * 64,
+                "independent": True,
+            }))
+            metadata = audit._read_rater_metadata(path, "b" * 64)
+            self.assertEqual(metadata["rater_id"], "agent-a")
+            with self.assertRaisesRegex(
+                audit.AuditError, "blind sample hash mismatch"
+            ):
+                audit._read_rater_metadata(path, "c" * 64)
 
     def test_markdown_reports_reliability_and_findings(self):
         text = audit.audit_markdown(
@@ -442,7 +498,7 @@ class FailClosedTests(unittest.TestCase):
                 "run_dir,step,rollout_id,survival_ticks\n"
             )
             with self.assertRaisesRegex(
-                audit.AuditError, "missing archive directory"
+                audit.AuditError, "archive file count mismatch"
             ):
                 audit.load_archive_runs(root, summary)
 
