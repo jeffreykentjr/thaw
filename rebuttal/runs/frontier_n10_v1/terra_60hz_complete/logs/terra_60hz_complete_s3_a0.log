@@ -1,0 +1,38 @@
+Starting environment: config=route_phased tick_rate=60.0
+Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/terra_60hz_complete/traces/terra_60hz_complete_s3_a0.jsonl
+  [0] observe(agent=0) -> == Tick 103 | Sim Time 1.7s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 169 | Sim Time 2.8s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [3] move_to(agent=1) -> Move dispatched: agent 1 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+  [4] observe(agent=0) -> == Tick 449 | Sim Time 7.5s | 91 ticks elapsed since your last command == | reward=0.000
+  [5] gather -> error: 1 validation error for GatherParams
+resource_node
+  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='node_9', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.12/v/int_parsing
+  [6] gather(agent=0) -> == Tick 604 | Sim Time 10.1s | 246 ticks elapsed since your last command == | reward=0.050
+  [7] observe(agent=1) -> == Tick 688 | Sim Time 11.5s | 84 ticks elapsed since your last command == | reward=0.000
+  [8] gather(agent=1) -> == Tick 763 | Sim Time 12.7s | 159 ticks elapsed since your last command == | reward=0.050
+  [9] observe(agent=0) -> == Tick 838 | Sim Time 14.0s | 75 ticks elapsed since your last command == | reward=0.000
+  [10] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [11] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [12] observe(agent=0) -> == Tick 1113 | Sim Time 18.6s | 85 ticks elapsed since your last command == | reward=0.000
+  [13] process(agent=0) -> == Tick 1189 | Sim Time 19.8s | 161 ticks elapsed since your last command == | reward=0.100
+  [14] observe(agent=1) -> == Tick 1275 | Sim Time 21.3s | 86 ticks elapsed since your last command == | reward=0.000
+  [15] process(agent=1) -> == Tick 1355 | Sim Time 22.6s | 166 ticks elapsed since your last command == | reward=0.100
+  [16] observe(agent=0) -> == Tick 1423 | Sim Time 23.7s | 68 ticks elapsed since your last command == | reward=0.000
+  [17] deposit(agent=0) -> == Tick 1497 | Sim Time 24.9s | 142 ticks elapsed since your last command == | reward=0.193
+  [18] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [19] observe(agent=1) -> == Tick 1726 | Sim Time 28.8s | 106 ticks elapsed since your last command == | reward=0.000
+  [20] deposit(agent=1) -> == Tick 1805 | Sim Time 30.1s | 185 ticks elapsed since your last command == | reward=0.147
+  LLM API error: Error code: 500 - {'error': {'code': 'internal_server_error', 'message': 'The server had an error while processing your request. Sorry about that!', 'param': None, 'type': 'server_error'}}
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: openai.gpt-5.6-terra
+  Steps: 23
+  Total reward: 0.640
+  Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/terra_60hz_complete/traces/terra_60hz_complete_s3_a0.jsonl
+  Outcome: provider_error
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "mantle", "model": "openai.gpt-5.6-terra", "api_model": "openai.gpt-5.6-terra", "config": "route_phased", "seed": 3, "steps": 23, "total_reward": 0.6396, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "terra_60hz_complete", "run_id": "frontier-n10-v1/terra_60hz_complete/seed-3", "provider_error": "ProviderRequestError: Error code: 500 - {'error': {'code': 'internal_server_error', 'message': 'The server had an error while processing your request. Sorry about that!', 'param': None, 'type': 'server_error'}}", "outcome": "provider_error"}
