@@ -1,0 +1,12 @@
+# Python test/dev dependencies for the CI python-tests job and local runs.
+# The runtime tools target Python 3.11+ (tomllib is used by the feasibility
+# tooling); CI pins 3.12. Install with:
+#   python3 -m pip install -r requirements-dev.txt
+pytest
+pyzmq
+msgpack
+numpy
+pandas
+PyYAML
+toml
+pydantic
