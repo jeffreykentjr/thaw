@@ -422,6 +422,10 @@ class ThawEnvironment(Environment):
         # A1: authoritative terminal EpisodeScore resolved via the control
         # socket (or the SUB fast-path fallback), or None -> infrastructure_error.
         self._resolved_terminal = None
+        # A1: terminal EpisodeScore fetched authoritatively by _check_finished
+        # over the control socket, stashed so _resolve_terminal_data reuses it
+        # without a second round-trip.
+        self._authoritative_terminal = None
         # A4: latch so the terminal reward is emitted exactly once. A harness
         # that issues an extra tool call after `finished` gets 0.0, not a
         # double-counted terminal reward.
@@ -632,20 +636,30 @@ class ThawEnvironment(Environment):
         return False
 
     def _check_finished(self):
-        """Check if the episode has ended. Returns True if finished."""
+        """Check if the episode has ended. Returns True if finished.
+
+        End-detection uses cheap local signals (the SUB-drained flag set by the
+        background thread, and sim-process death); it does NOT poll the control
+        socket per call -- that is a round-trip that would dominate runtime in
+        the manual-step scripted loop. The authoritative control-socket fetch
+        happens once, at finalization, in _resolve_terminal_data (A1/#181).
+        """
         if self._finished:
             return True
 
-        # Check bridge episode_finished flag (set by background drain thread)
+        # SUB-drained flag (cheap; set by the background drain thread when the
+        # terminal EpisodeScore state message arrives).
         if self.bridge and self.bridge.episode_finished:
             self._finalize_episode()
             return True
 
-        # Check if sim process died
+        # Sim process died -- it may have finalized and exited before we saw the
+        # SUB terminal message. _finalize_episode resolves any terminal we still
+        # hold (SUB fast-path) and otherwise records infrastructure_error; it
+        # never blocks on the dead control socket (_fetch_authoritative_terminal
+        # fast-fails when the process has exited).
         if self.sim and self.sim.process and self.sim.process.poll() is not None:
-            self._finished = True
-            self._terminal_reward = 0.0
-            self._terminal_obs_text = "Simulation process terminated unexpectedly."
+            self._finalize_episode()
             return True
 
         return False
@@ -668,6 +682,10 @@ class ThawEnvironment(Environment):
         if self.bridge is None:
             return None
         for i in range(max(1, attempts)):
+            # If the sim process has already exited, its control socket is dead;
+            # do not block polling it.
+            if self.sim and self.sim.process and self.sim.process.poll() is not None:
+                return None
             score = self.bridge.request_final_score()
             if score is not None:
                 return score
@@ -689,17 +707,23 @@ class ThawEnvironment(Environment):
         """Resolve the authoritative terminal EpisodeScore (A1).
 
         Priority:
-          1. Control-socket final_score (authoritative, reliable).
-          2. SUB-drained terminal_data fast-path, IF present and consistent
-             (i.e. it actually carries an "outcome").
-          3. None -> the caller marks the run infrastructure_error.
+          1. A score already fetched authoritatively by _check_finished.
+          2. SUB-drained terminal_data, IF present and consistent (it carries an
+             "outcome"). This is the same authoritative EpisodeScore the sim
+             published; when it arrived we do not need to re-fetch it (and must
+             not block on the control socket if the sim has since exited).
+          3. Control-socket final_score fetch (for the #181 case: SUB dropped
+             the terminal message but the sim is still alive to answer).
+          4. None -> the caller marks the run infrastructure_error.
         """
-        authoritative = self._fetch_authoritative_terminal()
-        if authoritative is not None:
-            return authoritative
+        if getattr(self, "_authoritative_terminal", None) is not None:
+            return self._authoritative_terminal
         fast_path = self.bridge.terminal_data if self.bridge else None
         if isinstance(fast_path, dict) and "outcome" in fast_path:
             return fast_path
+        authoritative = self._fetch_authoritative_terminal()
+        if authoritative is not None:
+            return authoritative
         return None
 
     def _finalize_episode(self):
