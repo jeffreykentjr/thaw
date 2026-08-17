@@ -246,8 +246,31 @@ def _observe_agent_description(agent_count):
     return f"Agent to observe (0-{upper})"
 
 
-def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
-    """Build a task-aware tool schema for the current environment."""
+def _resolve_durations(durations):
+    """Normalize a durations dict, filling sim defaults for missing keys.
+
+    Keys: gather, process, process_offline (ticks). Defaults mirror
+    thaw-sim/src/config/mod.rs (gather 15, process 30) and the
+    POWER_OFFLINE_PROCESS_MULT=2 multiplier for the offline process case.
+    """
+    d = dict(durations or {})
+    gather = int(d.get("gather", 15))
+    process = int(d.get("process", 30))
+    # Offline processing runs at POWER_OFFLINE_PROCESS_MULT (=2) x duration.
+    process_offline = int(d.get("process_offline", process * 2))
+    return {"gather": gather, "process": process, "process_offline": process_offline}
+
+
+def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking",
+                durations=None):
+    """Build a task-aware tool schema for the current environment.
+
+    `durations` (dict with gather/process/process_offline tick counts, from
+    the loaded episode config) parameterizes the gather/process tool
+    descriptions so scaled configs (2x/4x/6x) advertise the correct tick
+    costs instead of the hardcoded 15/30/60 (issue #187).
+    """
+    dur = _resolve_durations(durations)
     tools = copy.deepcopy(TOOLS)
 
     if synchronous and sync_tool_mode == "legacy_pending":
@@ -283,14 +306,15 @@ def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
         "Command an agent to gather from a resource node. Provide either "
         "resource_node (node_id from available_actions) or resource_type "
         "(GeothermalOre/CryoCrystal/XenofloraSample, resolves to a node in "
-        "the agent's current zone). Takes 15 ticks. "
+        f"the agent's current zone). Takes {dur['gather']} ticks. "
         f"{long_action_note}"
         "Agent must be IN the resource node's zone (Location: IN ZONE Z<k>); "
         "on-route agents get FailedPrecondition."
     )
     tool_by_name["process"]["function"]["description"] = (
-        "Process a raw resource into goods at the outpost. Takes 30 ticks normally, "
-        "doubled to 60 ticks while the Power subsystem is offline. "
+        f"Process a raw resource into goods at the outpost. Takes {dur['process']} "
+        f"ticks normally, doubled to {dur['process_offline']} ticks while the "
+        "Power subsystem is offline. "
         f"{long_action_note}"
         "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
         "XenofloraSample -> FilterCompound."
@@ -589,8 +613,14 @@ def ensure_lm_studio_model(base_url, requested_model, context_limit):
     return requested_model
 
 
-def build_system_message(initial_prompt):
-    """Build the system message from the initial prompt."""
+def build_system_message(initial_prompt, durations=None):
+    """Build the system message from the initial prompt.
+
+    `durations` (from the loaded episode config) parameterizes the
+    processing-duration strategy hint so scaled configs report the right
+    tick costs instead of a hardcoded 30/60 (issue #187).
+    """
+    dur = _resolve_durations(durations)
     strategy = (
         "\n\nSTRATEGY HINTS:\n"
         "- Use observe (free, no-action) to inspect any agent's current state without consuming a tick. Survey your team before deciding what to do.\n"
@@ -604,7 +634,7 @@ def build_system_message(initial_prompt):
         "- Assign agents to different resource types for parallelism.\n"
         "- The resource chain is: gather raw -> process at station -> deposit at outpost.\n"
         "- Keep agents near the outpost zone for energy regeneration. Thermal offline throttles regen to 25%, so prioritize thermal recovery if energy is bottlenecking the team.\n"
-        "- Power offline doubles processing duration; if power is offline, expect process tools to take ~60 ticks instead of 30.\n"
+        f"- Power offline doubles processing duration; if power is offline, expect process tools to take ~{dur['process_offline']} ticks instead of {dur['process']}.\n"
         "- Watch for fauna threats and low energy.\n"
         "- Call one tool at a time. Each tool call commands one agent.\n"
         "- Focus on observe, move_to, gather, process, deposit, and get_rules.\n"
@@ -644,10 +674,19 @@ def run_agent(args):
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
     env.setup()
     sync_tool_mode = getattr(args, "sync_tool_mode", "blocking")
+    # Derive tool/prompt durations from the loaded episode config (#187) so
+    # scaled configs (2x/4x/6x) advertise the correct gather/process tick
+    # costs instead of hardcoded 15/30/60.
+    ep_params = (env.episode_info or {}).get("params", {})
+    episode_durations = {
+        "gather": int(ep_params.get("gather_duration", 15)),
+        "process": int(ep_params.get("process_duration", 30)),
+    }
     active_tools = build_tools(
         env._agent_count,
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
+        durations=episode_durations,
     )
 
     # Set up step logger
@@ -666,7 +705,7 @@ def run_agent(args):
         prompt_blocks = env.get_prompt()
         initial_prompt = prompt_blocks[0].text
 
-        system_msg = build_system_message(initial_prompt)
+        system_msg = build_system_message(initial_prompt, durations=episode_durations)
         ctx = ContextManager(args.context_limit, system_msg)
 
         # Initial user message

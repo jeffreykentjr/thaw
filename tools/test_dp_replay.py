@@ -22,6 +22,15 @@ _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(_HERE / "baselines"))
 
+# config_feasibility imports the stdlib `tomllib`, which only exists on
+# Python 3.11+. On 3.9/3.10 fall back to the `tomli` backport (same API) so
+# the test suite collects. Must run before importing config_feasibility.
+try:  # pragma: no cover - environment shim
+    import tomllib  # noqa: F401
+except ModuleNotFoundError:  # pragma: no cover - environment shim
+    import tomli as _tomli
+    sys.modules["tomllib"] = _tomli
+
 import config_feasibility as cf
 import dp_schedule_optimizer as dp
 from dp_schedule_optimizer import LaneTrip, ComboTrip, RoundInfo, RoundAction

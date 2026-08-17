@@ -24,6 +24,49 @@ from openreward.reward import (
     should_emit_interrupt,
 )
 
+# Canonical terminal-reward helper (A4 contract). The openreward agent owns
+# openreward/reward.py and is standardizing on the signature
+# `compute_terminal_reward(survival_ticks: int, max_ticks: int) -> float`
+# (range about [-2.5, +7.5]). We import it here so the scripted baselines
+# share the SAME terminal constants as the LLM/RL reward path and never
+# re-hardcode TERMINAL_SCALE / threshold. The import is guarded so the
+# baselines still run in a worktree where openreward may be mid-edit.
+try:
+    from openreward.reward import compute_terminal_reward as _compute_terminal_reward
+except Exception:  # pragma: no cover - import-availability shim
+    _compute_terminal_reward = None
+
+
+def terminal_reward_available() -> bool:
+    """True iff openreward.reward.compute_terminal_reward imported."""
+    return _compute_terminal_reward is not None
+
+
+def terminal_reward_for(survival_ticks, max_ticks) -> float:
+    """Terminal survival reward via the canonical openreward helper.
+
+    Primary path uses the A4 contract signature
+    `compute_terminal_reward(survival_ticks, max_ticks)`. During the
+    migration window a worktree may still expose the pre-A4 signature
+    `compute_terminal_reward(episode_score_dict, *, max_ticks=...)`; we fall
+    back to that form on TypeError so the SAME helper (same constants) is
+    used either way. Returns 0.0 when the helper is unavailable or when
+    inputs are missing (no survival_frac to anchor against).
+    """
+    if _compute_terminal_reward is None:
+        return 0.0
+    if not max_ticks or survival_ticks is None:
+        return 0.0
+    try:
+        return float(_compute_terminal_reward(int(survival_ticks), int(max_ticks)))
+    except TypeError:
+        # Pre-A4 signature: (episode_score_dict, *, max_ticks=...).
+        return float(
+            _compute_terminal_reward(
+                {"survival_ticks": int(survival_ticks)}, max_ticks=int(max_ticks)
+            )
+        )
+
 
 def emit_dispatch_events(
     *,

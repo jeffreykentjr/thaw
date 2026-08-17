@@ -18,6 +18,8 @@ agents) is absorbed by per-agent noop padding so later rounds do not start
 before the DP's planned round_duration has elapsed.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import math
@@ -48,7 +50,11 @@ from dp_schedule_optimizer import LaneTrip, ComboTrip, RoundInfo, RoundAction
 # dispatch-time per-event reward block; mirrored by heuristic_agent.py).
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 from _latency_gate import LatencyGate
-from _dispatch_reward import emit_dispatch_events
+from _dispatch_reward import (
+    emit_dispatch_events,
+    terminal_reward_for,
+    terminal_reward_available,
+)
 
 # Sim-side blocking action types (shared with heuristic).
 _BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repair", "repel"})
@@ -1309,7 +1315,16 @@ def run(
                     max_steps - step,
                 ))
             elif population_idle and not pending and all_queues_empty:
-                advance_n = max(1, min(NOOP_SKIP_TICKS, max_steps - step))
+                # Idle skip (all queues drained). Cap at the gate's requested
+                # gap when a finite K-gate is active so the skip never
+                # inflates the realized inter-dispatch cadence for small K
+                # (A2, issue #184). All-queues-empty means no further
+                # dispatches, so this is mostly hygiene, but keeps realized
+                # metadata clean and consistent with heuristic_agent.py.
+                skip = NOOP_SKIP_TICKS
+                if gate.is_active():
+                    skip = min(skip, gate.advance_n_for_skip(cur_tick))
+                advance_n = max(1, min(skip, max_steps - step))
             else:
                 advance_n = 1
 
@@ -1557,6 +1572,8 @@ def run(
             action_interval_ticks=gate.interval_K,
             action_interval_jitter_cv=gate.jitter_cv,
             rate_limit_skips=gate.rate_limit_skips,
+            max_ticks=episode.horizon_ticks,
+            gate_metadata=gate.result_metadata(),
         )
 
     except KeyboardInterrupt:
@@ -1574,24 +1591,45 @@ def _print_summary(
     *, dp_min=None, skipped_unresolved=0, move_mismatches=0,
     gather_failures=None, deposit_failures=None,
     action_interval_ticks=None, action_interval_jitter_cv=0.0,
-    rate_limit_skips=0,
+    rate_limit_skips=0, max_ticks=None, gate_metadata=None,
 ):
-    print("\n--- Summary ---")
-    print(f"Config: {config}")
-    print(f"Steps: {steps}")
-    print(f"Total reward: {total_reward:+.3f}")
-    if action_interval_ticks is not None:
-        print(f"Action interval (K ticks): {action_interval_ticks}")
-        print(f"Action interval jitter CoV: {action_interval_jitter_cv}")
-        print(f"Rate-limit skips: {rate_limit_skips}")
+    # `total_reward` is the raw dispatch-time SHAPING sum. Add the terminal
+    # survival reward (A4) so total_reward is commensurable with the LLM/RL
+    # reward; keep the shaping sum separate as `shaping_reward`.
+    shaping_reward = total_reward
 
     terminal_data = None
     if final_result and final_result.metadata:
         terminal_data = final_result.metadata
-        td = terminal_data
-        print(f"Outcome: {td.get('outcome', 'unknown')}")
-        print(f"Survival ticks: {td.get('survival_ticks', '?')}")
-        print(f"Mean throughput: {td.get('mean_throughput', '?')}")
+
+    survival_ticks = terminal_data.get("survival_ticks") if terminal_data else None
+    outcome = terminal_data.get("outcome", "unknown") if terminal_data else "incomplete"
+    terminal_reward = terminal_reward_for(survival_ticks, max_ticks)
+    combined_reward = shaping_reward + terminal_reward
+
+    print("\n--- Summary ---")
+    print(f"Config: {config}")
+    print(f"Steps: {steps}")
+    print(
+        f"Total reward: {combined_reward:+.3f} "
+        f"(shaping {shaping_reward:+.3f} + terminal {terminal_reward:+.3f})"
+    )
+    if action_interval_ticks is not None:
+        print(f"Action interval (K ticks): {action_interval_ticks}")
+        print(f"Action interval jitter CoV: {action_interval_jitter_cv}")
+        print(f"Rate-limit skips: {rate_limit_skips}")
+    if gate_metadata:
+        print(
+            f"Realized gap mean/cv: {gate_metadata.get('realized_mean_gap')}"
+            f" / {gate_metadata.get('realized_cv')} "
+            f"(missed-boundary redraws: "
+            f"{gate_metadata.get('missed_boundary_redraws')})"
+        )
+
+    if terminal_data:
+        print(f"Outcome: {outcome}")
+        print(f"Survival ticks: {survival_ticks if survival_ticks is not None else '?'}")
+        print(f"Mean throughput: {terminal_data.get('mean_throughput', '?')}")
 
     print(f"\n--- DP replay diagnostics ---")
     print(f"DP planned min-buffer: {dp_min:.2f}" if dp_min is not None else "DP planned min-buffer: n/a")
@@ -1605,7 +1643,16 @@ def _print_summary(
         "config": config,
         "seed": seed,
         "steps": steps,
-        "total_reward": round(total_reward, 4),
+        # total_reward now includes the terminal survival term.
+        "total_reward": round(combined_reward, 4),
+        # Raw dispatch-time shaping sum, preserved so nothing is lost.
+        "shaping_reward": round(shaping_reward, 4),
+        "terminal_reward": round(terminal_reward, 4),
+        "terminal_reward_available": terminal_reward_available(),
+        # First-class episode outcome fields (A4).
+        "outcome": outcome,
+        "win": outcome == "win",
+        "survival_ticks": survival_ticks,
         "synchronous": synchronous,
         "dp_min": dp_min,
         "skipped_unresolved": skipped_unresolved,
@@ -1614,21 +1661,20 @@ def _print_summary(
         "action_interval_jitter_cv": action_interval_jitter_cv,
         "rate_limit_skips": rate_limit_skips,
         # Schema hint: which reward attribution path produced total_reward.
-        # "dispatch_time_v1" = openreward.reward.emit_dispatch_reward /
-        # emit_deposit_reward / emit_interrupt_penalty (mirrors
-        # openreward.server.step post-PR-174). Pre-migration runs that
-        # used the legacy compute_step_reward inventory-delta path lack
-        # this field; downstream readers can use absence as a signal that
-        # total_reward is biased low for low-K runs.
-        "reward_attribution": "dispatch_time_v1",
+        # "dispatch_time_v1+terminal" = per-dispatch shaping (mirrors
+        # openreward.server.step post-PR-174: emit_dispatch_reward /
+        # emit_deposit_reward / emit_interrupt_penalty) PLUS the canonical
+        # terminal survival reward (openreward.reward.compute_terminal_reward).
+        # Pre-migration runs tagged plain "dispatch_time_v1" omitted the
+        # terminal term and are biased low.
+        "reward_attribution": "dispatch_time_v1+terminal",
     }
+    if gate_metadata:
+        result_obj["gate"] = gate_metadata
     if terminal_data:
-        result_obj["outcome"] = terminal_data.get("outcome", "unknown")
         for k, v in terminal_data.items():
             if k not in result_obj:
                 result_obj[k] = v
-    else:
-        result_obj["outcome"] = "incomplete"
     print(f"RESULT_JSON: {json.dumps(result_obj)}")
 
 

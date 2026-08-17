@@ -308,7 +308,29 @@ class EmitDispatchEventsTest(unittest.TestCase):
         self.assertEqual(events, [])
 
     def test_interrupt_fires_when_prev_was_in_flight(self):
-        # Agent had a started gather; new dispatch is process (started).
+        # Agent had a started gather; the new dispatch cancels it. The sim now
+        # reports the cancellation authoritatively via an "interrupted"
+        # ActionResult on this tick (openreward keys the penalty off that
+        # signal, not the previous new_result == "started" heuristic). On the
+        # interrupt tick only the interrupt penalty fires; the interrupting
+        # action's own reward credits on the later tick it actually starts.
+        prev = _obs(lao_action="gather", lao_result="started")
+        curr = _obs(lao_action="process", lao_result="interrupted")
+        total, events = emit_dispatch_events(
+            requested="process",
+            agent_id=0,
+            agent_prev_obs=prev,
+            agent_curr_obs=curr,
+        )
+        self.assertAlmostEqual(total, INTERRUPT_PENALTY)
+        kinds = [e["kind"] for e in events]
+        self.assertIn("interrupt", kinds)
+
+    def test_started_dispatch_after_inflight_is_not_an_interrupt(self):
+        # A fresh "started" result while a gather was in flight is NOT treated
+        # as an interrupt under the authoritative-signal model -- the sim would
+        # have reported "interrupted" if it cancelled productive work. So the
+        # dispatch just credits its own action reward.
         prev = _obs(lao_action="gather", lao_result="started")
         curr = _obs(lao_action="process", lao_result="started")
         total, events = emit_dispatch_events(
@@ -317,10 +339,9 @@ class EmitDispatchEventsTest(unittest.TestCase):
             agent_prev_obs=prev,
             agent_curr_obs=curr,
         )
-        # We expect both an interrupt penalty and the process reward.
-        self.assertAlmostEqual(total, INTERRUPT_PENALTY + PROCESS_REWARD)
+        self.assertAlmostEqual(total, PROCESS_REWARD)
         kinds = [e["kind"] for e in events]
-        self.assertIn("interrupt", kinds)
+        self.assertNotIn("interrupt", kinds)
         self.assertIn("process", kinds)
 
     def test_first_dispatch_with_no_prev_obs(self):
