@@ -1,5 +1,7 @@
 """Manages the thaw-sim subprocess lifecycle."""
 
+from __future__ import annotations
+
 import atexit
 import os
 import shutil

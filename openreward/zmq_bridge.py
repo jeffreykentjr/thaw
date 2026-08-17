@@ -1,5 +1,7 @@
 """Multi-agent ZMQ client with background observation draining."""
 
+from __future__ import annotations
+
 from collections import deque
 import json
 import threading
@@ -116,6 +118,16 @@ class ZmqBridge:
             if obs is not None
         }
 
+    def recent_observations(self, agent_id: int) -> list:
+        """Return a snapshot list of the agent's buffered observation history.
+
+        Used by the interrupt-detection path to look for the sim's
+        deterministic Interrupted ActionResult on ticks that elapsed during a
+        dispatch, without depending on which single observation happened to be
+        latest when the poll loop exited (avoids relying on ordering luck).
+        """
+        return list(self._obs_history.get(agent_id, ()))
+
     def get_all_at_tick(self, tick: int) -> dict[int, dict]:
         """Return exact-tick observations for all agents that have them buffered."""
         return {
@@ -143,6 +155,29 @@ class ZmqBridge:
             )
             resp = json.loads(self._ctrl.recv())
         return resp
+
+    def request_final_score(self) -> dict | None:
+        """Request the authoritative terminal EpisodeScore over the control socket.
+
+        The sim answers a `{"type": "final_score"}` control request with either
+        the terminal EpisodeScore dict (same shape as the state-socket payload,
+        carrying an "outcome" field) once the episode has ended, or
+        `{"status": "pending"}` if it has not ended yet.
+
+        Returns the parsed dict iff it contains "outcome" (i.e. it is a real
+        terminal score); returns None for the pending case, for a malformed
+        reply, or on any socket error. Callers treat None as "not authoritative
+        yet" and retry / fall back accordingly -- never as a terminal loss.
+        """
+        with self._ctrl_lock:
+            try:
+                self._ctrl.send(json.dumps({"type": "final_score"}).encode())
+                resp = json.loads(self._ctrl.recv())
+            except (zmq.ZMQError, json.JSONDecodeError, UnicodeDecodeError):
+                return None
+        if isinstance(resp, dict) and "outcome" in resp:
+            return resp
+        return None
 
     def request_rules(self) -> str:
         """Send rules request on ctrl socket, return rules JSON string. Cached."""

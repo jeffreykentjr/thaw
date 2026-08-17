@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from sim_manager import SimManager
 from zmq_bridge import ZmqBridge
 from observation import format_observation, format_initial_prompt
@@ -21,6 +23,24 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from openreward.server import ThawEnvironment, ObserveParams, MoveParams, GatherParams
 from openreward import tasks as task_module
+
+
+# Tests that boot a live thaw-sim require the compiled binary. When it is not
+# built in this checkout (e.g. a Python-only worktree), skip those tests rather
+# than fail; the pure reward/observation/timeout tests still run.
+def _sim_binary_available() -> bool:
+    try:
+        import sim_manager
+        sim_manager._find_thaw_sim_binary()
+        return True
+    except Exception:
+        return False
+
+
+_SIM_AVAILABLE = _sim_binary_available()
+requires_sim = pytest.mark.skipif(
+    not _SIM_AVAILABLE, reason="thaw-sim binary not built in this checkout"
+)
 
 
 def test_bridge_lifecycle():
@@ -260,9 +280,13 @@ def test_geometry_grounding_in_prompt_and_observation():
         # MOVEMENT paragraph clarifies auto-continue + override.
         assert "you do NOT need to reissue Move" in prompt, prompt
         assert "overrides the previous command" in prompt, prompt
-        # OBJECTIVE clarifies integrity-vs-buffer-vs-health hierarchy.
+        # OBJECTIVE clarifies integrity-vs-buffer-vs-health hierarchy with the
+        # corrected buffer-gated semantics (A5): a subsystem goes offline when
+        # its buffer hits 0 (even with health > 0), and integrity drains while
+        # any subsystem buffer is empty -- not only when health reaches 0.
         assert "buffer is empty" in prompt, prompt
-        assert "while health > 0" in prompt, prompt
+        assert "even while health is still above 0" in prompt, prompt
+        assert "not only when health has reached 0" in prompt, prompt
         # THAW MECHANICS paragraph + NODE DIRECTORY are present.
         assert "THAW: Zones start frozen" in prompt, prompt
         assert "requires_thaw_level" in prompt, prompt
@@ -552,15 +576,17 @@ def test_terminal_reward():
         # via **_; ensure the function still accepts them without raising.
     ]
     for label, score, max_ticks, expected in cases:
-        kwargs = {} if max_ticks is None else {"max_ticks": max_ticks}
-        r = compute_terminal_reward(score, **kwargs)
+        # Canonical signature: compute_terminal_reward(survival_ticks, max_ticks).
+        r = compute_terminal_reward(score["survival_ticks"], max_ticks)
         assert abs(r - expected) < 1e-6, f"{label} -> {r}, want {expected}"
         print(f"{label}={r:+.2f}", end=" ", flush=True)
 
-    # Backward-compat: completion_bonus kwarg from older callers must be silently ignored.
-    r = compute_terminal_reward({"survival_ticks": 1000}, max_ticks=1000, completion_bonus=99.0)
-    assert abs(r - 7.5) < 1e-6, f"completion_bonus should be ignored: {r}"
-    print("compat_kwarg_ignored", end=" ", flush=True)
+    # The score-dict adapter delegates to the canonical function.
+    from reward import compute_terminal_reward_from_score
+    r = compute_terminal_reward_from_score({"survival_ticks": 1000}, 1000)
+    assert abs(r - 7.5) < 1e-6, f"from_score adapter: {r}"
+    assert abs(compute_terminal_reward_from_score({}, 1000) + 2.5) < 1e-6
+    print("from_score_ok", end=" ", flush=True)
 
     print("PASS")
     return True
@@ -1618,7 +1644,14 @@ def test_deposit_tool_schema_drops_extraction_depot():
 
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "baselines"))
     try:
-        from llm_agent import build_tools, TOOLS
+        try:
+            from llm_agent import build_tools, TOOLS
+        except ImportError as exc:
+            # The baseline agent pulls optional deps (e.g. openai) that are not
+            # part of the openreward runtime. Skip rather than fail when they
+            # are absent; the schema assertion is exercised wherever the
+            # baseline stack is installed.
+            pytest.skip(f"baseline llm_agent unavailable: {exc}")
     finally:
         # Don't pollute path for other tests.
         try:
@@ -2015,7 +2048,9 @@ def test_emit_dispatch_reward_gather_started_credits_GATHER_REWARD():
     r = emit_dispatch_reward("gather", "started", agent_id=0, events_out=events)
     assert r == GATHER_REWARD, r
     assert len(events) == 1, events
-    assert events[0] == {"agent_id": 0, "kind": "gather", "value": GATHER_REWARD}, events[0]
+    assert events[0]["agent_id"] == 0 and events[0]["kind"] == "gather", events[0]
+    assert events[0]["value"] == GATHER_REWARD, events[0]
+    assert events[0]["reward_attribution"] == "shaping", events[0]
     print("PASS")
     return True
 
@@ -2027,7 +2062,9 @@ def test_emit_dispatch_reward_process_started_credits_PROCESS_REWARD():
     r = emit_dispatch_reward("process", "started", agent_id=1, events_out=events)
     assert r == PROCESS_REWARD, r
     assert len(events) == 1, events
-    assert events[0] == {"agent_id": 1, "kind": "process", "value": PROCESS_REWARD}, events[0]
+    assert events[0]["agent_id"] == 1 and events[0]["kind"] == "process", events[0]
+    assert events[0]["value"] == PROCESS_REWARD, events[0]
+    assert events[0]["reward_attribution"] == "shaping", events[0]
     print("PASS")
     return True
 
@@ -2038,7 +2075,9 @@ def test_emit_dispatch_reward_failed_precondition_credits_ACTION_FAILURE_PENALTY
     events = []
     r = emit_dispatch_reward("gather", "failed_precondition", agent_id=2, events_out=events)
     assert r == ACTION_FAILURE_PENALTY, r
-    assert events == [{"agent_id": 2, "kind": "action_failure", "value": ACTION_FAILURE_PENALTY}], events
+    assert len(events) == 1 and events[0]["kind"] == "action_failure", events
+    assert events[0]["agent_id"] == 2 and events[0]["value"] == ACTION_FAILURE_PENALTY, events
+    assert events[0]["reward_attribution"] == "shaping", events
     print("PASS")
     return True
 
@@ -2074,16 +2113,30 @@ def test_should_emit_interrupt_same_kind_continuation_no_false_positive():
     return True
 
 
-def test_should_emit_interrupt_different_kind_fires():
-    """Dispatching a different productive action while one is in flight
-    DOES fire interrupt: the sim cancels the prior OngoingAction and
-    starts the new one, returning 'started' for the new dispatch."""
-    print("test_should_emit_interrupt_different_kind ... ", end="", flush=True)
+def test_should_emit_interrupt_fires_on_interrupted_result():
+    """A dispatch that cancels an in-flight gather/process is signalled by the
+    sim's deterministic Interrupted ActionResult. should_emit_interrupt fires
+    whenever the prior action was a productive (gather/process) started/pending
+    action and the new result is 'interrupted' -- INCLUDING same-kind switches
+    and move/observe cancels (the A3 reward-hole cases that used to net 0.0)."""
+    print("test_should_emit_interrupt_fires_on_interrupted ... ", end="", flush=True)
     from openreward.reward import should_emit_interrupt
-    # gather -> process: prev=pending gather, new=started process.
-    assert should_emit_interrupt("pending", "gather", "started", "process")
-    # process -> gather: prev=pending process, new=started gather.
-    assert should_emit_interrupt("started", "process", "started", "gather")
+    # different-kind: gather -> process, process -> gather.
+    assert should_emit_interrupt("pending", "gather", "interrupted", "process")
+    assert should_emit_interrupt("started", "process", "interrupted", "gather")
+    # same-kind switch: gather A -> gather B (different target). Previously
+    # exempted; now penalised because the sim reports Interrupted.
+    assert should_emit_interrupt("pending", "gather", "interrupted", "gather")
+    assert should_emit_interrupt("started", "process", "interrupted", "process")
+    # move / observe cancelling a productive action.
+    assert should_emit_interrupt("started", "gather", "interrupted", "move")
+    assert should_emit_interrupt("pending", "process", "interrupted", "observe")
+    # A non-interrupted new result (e.g. a fresh 'started' that did NOT cancel
+    # productive work) must NOT fire -- the sim signals cancellation via the
+    # 'interrupted' string, not by ordering luck.
+    assert not should_emit_interrupt("pending", "gather", "started", "process")
+    # Prior action was not productive -> never an interrupt.
+    assert not should_emit_interrupt("started", "move", "interrupted", "gather")
     print("PASS")
     return True
 
@@ -2129,7 +2182,9 @@ def test_emit_dispatch_reward_repel_failure_credits_penalty():
     events = []
     r = emit_dispatch_reward("repel", "failed_precondition", agent_id=0, events_out=events)
     assert r == ACTION_FAILURE_PENALTY, r
-    assert events == [{"agent_id": 0, "kind": "action_failure", "value": ACTION_FAILURE_PENALTY}], events
+    assert len(events) == 1 and events[0]["kind"] == "action_failure", events
+    assert events[0]["agent_id"] == 0 and events[0]["value"] == ACTION_FAILURE_PENALTY, events
+    assert events[0]["reward_attribution"] == "shaping", events
     print("PASS")
     return True
 
@@ -2209,6 +2264,200 @@ def test_compute_step_reward_total_equals_event_sum():
     return True
 
 
+def test_interrupt_penalty_scales_with_duration():
+    """A3: the interrupt penalty tracks the configured action duration instead
+    of the hardcoded 15-tick assumption."""
+    print("test_interrupt_penalty_scales_with_duration ... ", end="", flush=True)
+    from openreward.reward import interrupt_penalty_for, INTERRUPT_PENALTY
+    # Standard config: gather 15 -> baseline, process 30 -> double.
+    assert abs(interrupt_penalty_for("gather", gather_duration=15, process_duration=30) - INTERRUPT_PENALTY) < 1e-9
+    assert abs(interrupt_penalty_for("process", gather_duration=15, process_duration=30) - (INTERRUPT_PENALTY * 2)) < 1e-9
+    # Mini config: shorter durations scale the penalty down proportionally.
+    assert abs(interrupt_penalty_for("gather", gather_duration=5, process_duration=10) - (INTERRUPT_PENALTY * 5 / 15)) < 1e-9
+    # Missing duration falls back to the reference so the baseline still fires.
+    assert abs(interrupt_penalty_for("gather") - INTERRUPT_PENALTY) < 1e-9
+    print("PASS")
+    return True
+
+
+def test_interrupt_gather_gather_exploit_nets_nonpositive():
+    """A3 (#182) reward-hole regression: the alternate-gather-targets exploit
+    (collect +0.05 every ~2 turns, never completing a gather) must NOT be
+    net-positive once the same-kind interrupt is penalised.
+
+    Reproduces the exploit trace at the reward-helper level: every dispatch
+    after the first cancels an in-flight gather, so the sim reports Interrupted
+    and the interrupt penalty fires."""
+    print("test_interrupt_gather_gather_exploit_nonpositive ... ", end="", flush=True)
+    from openreward.reward import (
+        emit_dispatch_reward, emit_interrupt_penalty, should_emit_interrupt,
+        GATHER_REWARD, INTERRUPT_PENALTY,
+    )
+    total = 0.0
+    prev_kind = None
+    prev_result = None
+    per_cycle_rewards = []
+    for _turn in range(6):
+        events = []
+        # Fresh gather dispatch always credits +GATHER_REWARD at "started".
+        emit_dispatch_reward("gather", "started", 0, events)
+        # If a gather was already in flight, alternating the target cancels it;
+        # the sim emits Interrupted deterministically for that cancel.
+        new_result = "interrupted" if prev_kind == "gather" else "started"
+        if should_emit_interrupt(prev_result, prev_kind, new_result, "gather"):
+            emit_interrupt_penalty(
+                0, prev_kind, events, gather_duration=15, process_duration=30,
+            )
+        turn_reward = sum(e["value"] for e in events)
+        per_cycle_rewards.append(turn_reward)
+        total += turn_reward
+        prev_kind = "gather"
+        prev_result = "started"
+    # Steady-state cycle (dispatch + interrupt) is strictly non-positive.
+    steady = GATHER_REWARD + INTERRUPT_PENALTY
+    assert steady <= 0.0, steady
+    assert abs(per_cycle_rewards[-1] - steady) < 1e-9, per_cycle_rewards
+    # The whole exploit run nets <= 0 (never a farmable positive drip).
+    assert total <= 1e-9, total
+    print(f"total={total:.3f} PASS")
+    return True
+
+
+def test_interrupt_move_cancels_gather_emits_penalty():
+    """A3: a move (or observe) that cancels an in-flight gather/process is
+    penalised -- previously these non-productive cancels netted 0.0."""
+    print("test_interrupt_move_cancels_gather ... ", end="", flush=True)
+    from openreward.reward import (
+        should_emit_interrupt, emit_interrupt_penalty, INTERRUPT_PENALTY,
+    )
+    # Sim reports Interrupted on the gather when the move dispatch cancels it.
+    assert should_emit_interrupt("started", "gather", "interrupted", "move")
+    events = []
+    r = emit_interrupt_penalty(
+        0, "gather", events, gather_duration=15, process_duration=30,
+    )
+    assert r == INTERRUPT_PENALTY, r
+    assert len(events) == 1 and events[0]["kind"] == "interrupt", events
+    assert events[0]["interrupted"] == "gather", events
+    assert events[0]["value"] == INTERRUPT_PENALTY, events
+    assert events[0]["reward_attribution"] == "shaping", events
+    print("PASS")
+    return True
+
+
+def test_reward_component_bounds_assertion_fires():
+    """A4: the emission-boundary bounds guard rejects an out-of-range component."""
+    print("test_reward_component_bounds_assertion ... ", end="", flush=True)
+    from openreward.reward import assert_component_bounds, GATHER_REWARD, DEPOSIT_REWARD
+    # In-range values pass silently.
+    assert_component_bounds("gather", GATHER_REWARD)
+    assert_component_bounds("deposit", DEPOSIT_REWARD)
+    assert_component_bounds("deposit", 0.0)
+    # A gather double its magnitude is a scale regression and must raise.
+    for kind, bad in (("gather", 0.5), ("deposit", 0.31), ("action_failure", -0.5)):
+        try:
+            assert_component_bounds(kind, bad)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError(f"expected bounds failure for {kind}={bad}")
+    print("PASS")
+    return True
+
+
+def test_compute_episode_reward_is_shaping_plus_terminal():
+    """A4: canonical episode reward = shaping sum + terminal."""
+    print("test_compute_episode_reward ... ", end="", flush=True)
+    from openreward.reward import compute_episode_reward
+    assert abs(compute_episode_reward(1.25, 7.5) - 8.75) < 1e-9
+    assert abs(compute_episode_reward(-0.30, -2.5) - (-2.8)) < 1e-9
+    print("PASS")
+    return True
+
+
+def test_game_summary_integrity_is_buffer_gated_and_config_derived():
+    """A5 (#186/#187): the GAME SUMMARY must describe the real buffer-gated
+    integrity-drain trigger and reflect the config's action durations."""
+    print("test_game_summary_buffer_gated_and_config_derived ... ", end="", flush=True)
+    from observation import _build_game_summary
+    summary = _build_game_summary(
+        1000, tick_rate=2, gather_duration=15, process_duration=30,
+    )
+    # Buffer-gated integrity semantics (the corrected trigger).
+    assert "buffer is empty" in summary, summary
+    assert "even while health is still above 0" in summary, summary
+    assert "not only when health has reached 0" in summary, summary
+    # The old, incorrect health-0-only claim must be gone.
+    assert "only drains while one or more subsystems have health 0" not in summary, summary
+    assert "n_offline^2" in summary, summary
+    # Durations reflect the config.
+    assert "Gathering takes 15 ticks" in summary, summary
+    assert "Processing takes 30 ticks" in summary, summary
+    assert "doubles to 60" in summary, summary
+    # A mini config with divided durations renders those numbers instead.
+    mini = _build_game_summary(
+        500, tick_rate=2, gather_duration=5, process_duration=10,
+    )
+    assert "Gathering takes 5 ticks" in mini, mini
+    assert "Processing takes 10 ticks" in mini, mini
+    assert "doubles to 20" in mini, mini
+    print("PASS")
+    return True
+
+
+def test_compute_poll_timeout_scales_with_tick_period():
+    """A6 (#188): the observation-poll deadline must span at least one true
+    tick period so sub-1Hz clocks don't read a stale observation."""
+    print("test_compute_poll_timeout_scales_with_tick_period ... ", end="", flush=True)
+    from openreward.server import compute_poll_timeout
+    # 0.25 Hz -> tick period 4s; deadline must exceed one period (== 12s here).
+    assert compute_poll_timeout(0.25) >= 1.0 / 0.25, compute_poll_timeout(0.25)
+    assert abs(compute_poll_timeout(0.25) - 12.0) < 1e-9, compute_poll_timeout(0.25)
+    # 0.1 Hz -> 30s, still >= one 10s period.
+    assert compute_poll_timeout(0.1) >= 1.0 / 0.1, compute_poll_timeout(0.1)
+    # Fast clocks are floored at 2.0s.
+    assert compute_poll_timeout(60) == 2.0, compute_poll_timeout(60)
+    assert compute_poll_timeout(2) == 2.0, compute_poll_timeout(2)
+    # Non-positive tick rates are rejected explicitly.
+    for bad in (0, -1, -0.5):
+        try:
+            compute_poll_timeout(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"expected ValueError for tick_rate={bad}")
+    print("PASS")
+    return True
+
+
+# Auto-skip the live-sim tests when the thaw-sim binary is not built, so
+# `pytest openreward/` passes on a Python-only checkout while still exercising
+# them in CI where the binary exists. Applied centrally to avoid decorating
+# each test individually; the pure reward/observation/timeout tests are never
+# gated.
+_LIVE_SIM_TESTS = [
+    "test_bridge_lifecycle",
+    "test_manual_step_bridge",
+    "test_geometry_grounding_in_prompt_and_observation",
+    "test_synchronous_long_actions_block",
+    "test_continuous_long_actions_return_pending",
+    "test_synchronous_observe_is_free",
+    "test_gather_by_resource_type_resolves_or_rejects",
+    "test_move_to_dispatched_target_header",
+    "test_record_command_annotates_location_at_dispatch",
+    "test_record_command_uses_route_label_when_on_route",
+    "test_move_to_invalid_target_records_history",
+    "test_step_reward_stale_failure_does_not_repeat_across_tool_calls_integration",
+    "test_gather_handler_returns_zone_aware_error_for_other_zone_node",
+    "test_observe_with_out_of_range_agent_id_returns_tool_error",
+    "test_move_to_with_out_of_range_agent_id_returns_tool_error",
+]
+for _name in _LIVE_SIM_TESTS:
+    _fn = globals().get(_name)
+    if _fn is not None:
+        _fn.pytestmark = list(getattr(_fn, "pytestmark", [])) + [requires_sim]
+
+
 def main():
     passed = 0
     failed = 0
@@ -2221,10 +2470,17 @@ def main():
         test_emit_dispatch_reward_repel_failure_credits_penalty,
         test_emit_dispatch_reward_canonicalises_move_to_to_move,
         test_should_emit_interrupt_same_kind_continuation_no_false_positive,
-        test_should_emit_interrupt_different_kind_fires,
+        test_should_emit_interrupt_fires_on_interrupted_result,
         test_should_emit_interrupt_completion_does_not_fire,
         test_should_emit_interrupt_failure_does_not_fire,
         test_emit_interrupt_penalty_only_for_gather_or_process,
+        test_interrupt_penalty_scales_with_duration,
+        test_interrupt_gather_gather_exploit_nets_nonpositive,
+        test_interrupt_move_cancels_gather_emits_penalty,
+        test_reward_component_bounds_assertion_fires,
+        test_compute_episode_reward_is_shaping_plus_terminal,
+        test_game_summary_integrity_is_buffer_gated_and_config_derived,
+        test_compute_poll_timeout_scales_with_tick_period,
         test_compute_step_reward_total_equals_event_sum,
         test_terminal_reward,
         test_step_reward_gather_credits_GATHER_REWARD,
@@ -2284,6 +2540,10 @@ def main():
                 passed += 1
             else:
                 failed += 1
+        except pytest.skip.Exception as e:
+            # A test opted out (e.g. missing baseline dep); count as skipped,
+            # not a failure, in the direct-run path too.
+            print(f"SKIP: {e}")
         except Exception as e:
             print(f"FAIL: {e}")
             import traceback

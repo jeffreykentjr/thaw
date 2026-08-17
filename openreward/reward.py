@@ -28,17 +28,23 @@ ACTION_FAILURE_PENALTY = -0.01
 nor pending."""
 
 INTERRUPT_PENALTY = -0.20
-"""Per-agent penalty when a new dispatch cancels a still-running gather or
-process for the same agent. Only fires when the cancelled action's kind is
-gather or process (the productive multi-tick actions). Cancelling a move
-or repel mid-flight is free.
+"""Baseline per-agent penalty when a new dispatch cancels a still-running
+gather or process for the same agent. Only fires when the cancelled action's
+kind is gather or process (the productive multi-tick actions). Cancelling a
+move or repel mid-flight is free.
 
-Calibration: gather costs 15 ticks; an interrupted gather wastes those
-ticks plus the +0.05 reward it would have produced. -0.20 makes the
-interrupting dispatch strictly worse than skipping it, which is the
-behavioural signal we want."""
+Calibration: at the default 15-tick gather duration an interrupted gather
+wastes those ticks plus the +0.05 reward it would have produced. -0.20 makes
+the interrupting dispatch strictly worse than skipping it, which is the
+behavioural signal we want. For other durations the penalty is scaled by
+interrupt_penalty_for() so the signal tracks the actual wasted work rather
+than the hardcoded 15-tick assumption."""
 
-# Action kinds that, when cancelled mid-flight, trigger INTERRUPT_PENALTY.
+INTERRUPT_PENALTY_REFERENCE_DURATION = 15
+"""Action duration (ticks) at which INTERRUPT_PENALTY is calibrated. Penalties
+for longer/shorter configured durations scale linearly against this anchor."""
+
+# Action kinds that, when cancelled mid-flight, trigger the interrupt penalty.
 # Move and repel are excluded -- re-routing or aborting a chase is a
 # legitimate tactical choice, not a wasted productive action.
 _INTERRUPTIBLE_KINDS = frozenset({"gather", "process"})
@@ -112,6 +118,102 @@ _REJECT_RESULTS = frozenset(
     {"failed_precondition", "invalid", "exhausted", "deflected"}
 )
 
+# Sim ActionResult string value emitted (deterministically, by the sim) on the
+# tick a new dispatch cancels a still-running gather/process for that agent.
+_INTERRUPTED_RESULT = "interrupted"
+
+
+# -- Reward attribution + bounds enforcement ----------------------------------
+
+# Every emitted reward event carries a "reward_attribution" tag so downstream
+# trainers can partition credit by phase. Dense per-step signal is tagged
+# SHAPING; the once-per-episode survival reward is tagged TERMINAL.
+ATTRIBUTION_SHAPING = "shaping"
+ATTRIBUTION_TERMINAL = "terminal"
+
+
+def _component_bounds(kind, value):
+    """Return (lo, hi) declared magnitude range for a single step-reward
+    component `kind`, given its emitted `value`. The interrupt penalty's lower
+    bound depends on the duration-scaled magnitude actually emitted, so it is
+    derived from `value` itself (any negative value at least as large as the
+    baseline is in-range). Unknown kinds are unconstrained (None)."""
+    if kind == "gather":
+        return (0.0, GATHER_REWARD)
+    if kind == "process":
+        return (0.0, PROCESS_REWARD)
+    if kind == "deposit":
+        return (0.0, DEPOSIT_REWARD)
+    if kind == "action_failure":
+        return (ACTION_FAILURE_PENALTY, 0.0)
+    if kind == "interrupt":
+        # Duration-scaled: the emitted magnitude is authoritative for the lower
+        # bound. Upper bound is 0 (a penalty is never positive).
+        return (min(float(value), float(INTERRUPT_PENALTY)), 0.0)
+    return None
+
+
+def assert_component_bounds(kind, value):
+    """Fail loudly if a single step-reward component escapes its declared range.
+
+    Emission boundary guard: catches future scale regressions (e.g. a reward
+    constant bumped without updating the bounds, or a fraction >1 slipping into
+    a deposit) before the bad signal reaches a trainer. A small epsilon absorbs
+    float noise from the fraction math in deposit crediting.
+    """
+    bounds = _component_bounds(kind, value)
+    if bounds is None:
+        return
+    lo, hi = bounds
+    eps = 1e-9
+    if value < lo - eps or value > hi + eps:
+        raise AssertionError(
+            f"reward component out of bounds: kind={kind!r} value={value!r} "
+            f"not in [{lo}, {hi}]"
+        )
+
+
+def _append_event(events_out, agent_id, kind, value, *, attribution=ATTRIBUTION_SHAPING, **extra):
+    """Bounds-check then append one reward event carrying a reward_attribution tag."""
+    assert_component_bounds(kind, value)
+    event = {
+        "agent_id": int(agent_id),
+        "kind": str(kind),
+        "value": float(value),
+        "reward_attribution": attribution,
+    }
+    event.update(extra)
+    events_out.append(event)
+    return event
+
+
+def interrupt_penalty_for(action_kind, *, gather_duration=None, process_duration=None):
+    """Scaled interrupt penalty for cancelling an in-flight `action_kind`.
+
+    The penalty tracks the wasted work: it scales INTERRUPT_PENALTY linearly
+    against the configured duration of the cancelled action relative to the
+    15-tick reference. gather at 15 ticks -> -0.20; process at 30 ticks ->
+    -0.40. Durations are threaded in from episode_info.params; when a duration
+    is missing we fall back to the reference so the baseline penalty still
+    fires (never zero for a productive cancel)."""
+    duration_by_kind = {
+        "gather": gather_duration,
+        "process": process_duration,
+    }
+    duration = duration_by_kind.get(action_kind)
+    if not duration or duration <= 0:
+        duration = INTERRUPT_PENALTY_REFERENCE_DURATION
+    scale = float(duration) / float(INTERRUPT_PENALTY_REFERENCE_DURATION)
+    return INTERRUPT_PENALTY * scale
+
+
+def compute_episode_reward(shaping_sum, terminal):
+    """Canonical episode reward = dense shaping sum + terminal survival reward.
+
+    Single source of truth for how the two reward streams combine, so server
+    metadata and any offline recomputation agree."""
+    return float(shaping_sum) + float(terminal)
+
 
 def emit_dispatch_reward(action_kind, result, agent_id, events_out):
     """Emit one event for a dispatch the sim just acknowledged.
@@ -147,15 +249,13 @@ def emit_dispatch_reward(action_kind, result, agent_id, events_out):
     if result == "pending":
         return 0.0  # continuation of a multi-tick action; no reward this tick
     if result in _REJECT_RESULTS:
-        events_out.append({
-            "agent_id": int(agent_id),
-            "kind": "action_failure",
-            "value": float(ACTION_FAILURE_PENALTY),
-        })
+        _append_event(events_out, agent_id, "action_failure", ACTION_FAILURE_PENALTY)
         return ACTION_FAILURE_PENALTY
     if result not in _ACCEPT_RESULTS:
-        # "interrupted" or unknown -- caller should handle interruption via
-        # emit_interrupt_penalty; fall through silently.
+        # "interrupted" or unknown -- the interruption is penalised by
+        # emit_interrupt_penalty (invoked by the caller when the sim reports an
+        # Interrupted outcome on an in-flight gather/process); no positive
+        # dispatch reward is credited for a cancelled action. Fall through.
         return 0.0
     # Normalize the wire kind name once: tool-call name "move_to" maps to
     # the canonical "move" event kind. Done up-front so a future non-zero
@@ -164,18 +264,24 @@ def emit_dispatch_reward(action_kind, result, agent_id, events_out):
     value = _DISPATCH_REWARD_BY_KIND.get(action_kind, 0.0)
     if value == 0.0:
         return 0.0
-    events_out.append({
-        "agent_id": int(agent_id),
-        "kind": str(canonical_kind),
-        "value": float(value),
-    })
+    _append_event(events_out, agent_id, canonical_kind, value)
     return value
 
 
-def emit_interrupt_penalty(agent_id, prev_action_kind, events_out):
-    """Emit INTERRUPT_PENALTY when a new dispatch cancelled a productive
+def emit_interrupt_penalty(
+    agent_id,
+    prev_action_kind,
+    events_out,
+    *,
+    gather_duration=None,
+    process_duration=None,
+):
+    """Emit the interrupt penalty when a new dispatch cancelled a productive
     action (gather or process) for the same agent. No-op for non-productive
     cancellations or when prev_action_kind is None.
+
+    The magnitude is duration-scaled via interrupt_penalty_for so the signal
+    tracks the actual wasted work rather than the hardcoded 15-tick assumption.
     """
     if events_out is None:
         events_out = []
@@ -183,13 +289,16 @@ def emit_interrupt_penalty(agent_id, prev_action_kind, events_out):
         return 0.0
     if prev_action_kind not in _INTERRUPTIBLE_KINDS:
         return 0.0
-    events_out.append({
-        "agent_id": int(agent_id),
-        "kind": "interrupt",
-        "value": float(INTERRUPT_PENALTY),
-        "interrupted": str(prev_action_kind),
-    })
-    return INTERRUPT_PENALTY
+    value = interrupt_penalty_for(
+        prev_action_kind,
+        gather_duration=gather_duration,
+        process_duration=process_duration,
+    )
+    _append_event(
+        events_out, agent_id, "interrupt", value,
+        interrupted=str(prev_action_kind),
+    )
+    return value
 
 
 def should_emit_interrupt(
@@ -198,46 +307,41 @@ def should_emit_interrupt(
     new_result,
     requested_action,
 ):
-    """Return True iff this dispatch should emit INTERRUPT_PENALTY.
+    """Return True iff this dispatch cancelled a productive in-flight action
+    and should therefore emit the interrupt penalty.
 
-    OR-side heuristic for "did this dispatch cancel a productive in-flight
-    action?" (until the sim-authoritative `interrupted_prior` wire field is
-    plumbed end-to-end -- see TODO in server.py).
+    The sim now emits an Interrupted ActionResult deterministically on the tick
+    a new dispatch cancels a running gather/process for that agent, so we key
+    off that authoritative signal instead of the previous
+    `new_result == "started"` ordering heuristic. This fixes the reward hole:
+    the penalty now fires for INTERRUPTED outcomes INCLUDING same-kind switches
+    (gather->gather different target, process->process) and move/observe
+    cancelling a gather/process -- all of which previously netted 0.0.
 
     Conditions for the penalty to fire:
     - The prior outcome shows the agent was actively running gather/process
       (prev_result in {started, pending} and prev_kind in {gather, process}).
-    - The sim accepted a NEW action this tick (new_result == "started").
-      Crucially, NOT "pending": when the model re-dispatches the SAME
-      gather/process while it is mid-flight, the sim continues the existing
-      OngoingAction and returns "pending" (not "started"). Treating that as
-      an interruption would false-positive every same-action re-dispatch.
-    - The dispatched kind is different from the prior kind, OR the new
-      result is "started" with a different action -- the same-kind
-      continuation case is already excluded by the new_result == "started"
-      gate above (sim returns "pending" for continuations).
-    - Failure outcomes (failed_precondition / invalid / exhausted) are
-      handled by emit_dispatch_reward's penalty branch and are not
-      additionally penalised as interruptions.
+    - The sim reports the cancellation this tick (new_result == "interrupted").
+      A same-action continuation returns "pending" (the sim keeps the existing
+      OngoingAction), NOT "interrupted", so re-dispatching the same gather does
+      NOT false-positive.
+    - Genuine failures (failed_precondition / invalid / exhausted / deflected)
+      are handled by emit_dispatch_reward's penalty branch and are not
+      additionally penalised here.
+
+    `requested_action` is retained for signature stability / debugging; the
+    Interrupted result is authoritative regardless of the new action's kind.
     """
     if prev_result not in ("started", "pending"):
         return False
     if prev_kind not in _INTERRUPTIBLE_KINDS:
         return False
-    if new_result != "started":
-        # "pending"  -> sim continued the existing action (same-kind
-        #               re-dispatch); not an interruption.
-        # "success"  -> sync-mode completion of a fresh dispatch; the prior
-        #               action already resolved, this is not an interrupt.
-        # failures   -> handled by emit_dispatch_reward.
-        return False
-    if prev_kind == requested_action:
-        # Same action kind dispatched fresh (e.g. gather A -> gather B).
-        # The sim's apply_gather will treat different-target as interrupt;
-        # same-target as continuation. Without sim-authoritative
-        # interrupted_prior we cannot disambiguate, so skip the penalty for
-        # same-kind dispatches and rely on the sim's own interruption
-        # detection landing in a follow-up PR.
+    if new_result != _INTERRUPTED_RESULT:
+        # "pending"     -> sim continued the existing action; not an interrupt.
+        # "started"     -> a fresh dispatch that did NOT cancel productive work
+        #                  (the sim signals cancellation via "interrupted").
+        # "success"     -> natural completion; not an interrupt.
+        # failures      -> handled by emit_dispatch_reward.
         return False
     return True
 
@@ -277,11 +381,7 @@ def emit_deposit_reward(agent_intents, prev_obs, curr_obs, events_out):
         fraction = min(1.0, team_landed / total_intended)
         for agent_id, _ in intents:
             value = DEPOSIT_REWARD * fraction
-            events_out.append({
-                "agent_id": int(agent_id),
-                "kind": "deposit",
-                "value": float(value),
-            })
+            _append_event(events_out, agent_id, "deposit", value)
             total_emitted += value
     return total_emitted
 
@@ -394,11 +494,11 @@ def compute_step_reward(
         nonlocal reward
         reward += value
         if events_out is not None:
-            events_out.append({
-                "agent_id": int(agent_id),
-                "kind": kind,
-                "value": float(value),
-            })
+            _append_event(events_out, agent_id, kind, value)
+        else:
+            # Still enforce the emission-boundary bounds even when not
+            # recording per-event breakdowns.
+            assert_component_bounds(kind, value)
 
     # Per-subsystem aggregator for the deposit second pass: (agent_id, intended).
     deposit_intents_by_field: dict[str, list[tuple[int, int]]] = {}
@@ -496,8 +596,11 @@ def compute_step_reward(
     return reward
 
 
-def compute_terminal_reward(episode_score, *, max_ticks=None, **_):
-    """Linear in survival fraction, negative below TERMINAL_SURVIVAL_THRESHOLD.
+def compute_terminal_reward(survival_ticks: int, max_ticks: int) -> float:
+    """Canonical terminal survival reward. Linear in survival fraction,
+    negative below TERMINAL_SURVIVAL_THRESHOLD. Range about [-2.5, +7.5].
+
+        reward = (min(1, survival_ticks / max_ticks) - 0.25) * 10
 
     survival_frac == 0.00 -> -2.5
     survival_frac == 0.25 ->  0.0
@@ -509,13 +612,25 @@ def compute_terminal_reward(episode_score, *, max_ticks=None, **_):
     branch is meaningful. Callers that want a hard "no information" floor can
     apply tinker's min_reward env knob.
 
-    The **_ kwargs swallow lets older callers passing completion_bonus= keep
-    working without raising. This is a transitional shim; once no in-tree
-    caller passes the old kwarg, drop the swallow so unknown kwargs surface
-    as TypeError instead of silently being ignored.
+    This is the single canonical definition of the terminal reward; it is
+    imported by the scripted-harness / trainer side by exactly this name and
+    signature. Callers holding a terminal EpisodeScore dict should use
+    compute_terminal_reward_from_score instead of reaching into the dict here.
     """
     if not max_ticks or max_ticks <= 0:
         return 0.0
-    survival_ticks = episode_score.get("survival_ticks", 0)
     survival_frac = min(1.0, survival_ticks / max_ticks)
     return (survival_frac - TERMINAL_SURVIVAL_THRESHOLD) * TERMINAL_SCALE
+
+
+def compute_terminal_reward_from_score(episode_score, max_ticks) -> float:
+    """Terminal reward from a terminal EpisodeScore dict.
+
+    Thin adapter over the canonical compute_terminal_reward: extracts
+    survival_ticks from the score payload and delegates. Kept separate so the
+    canonical function has the exact (survival_ticks, max_ticks) signature the
+    trainer imports, while server-side code that only has the score dict has a
+    convenient entry point.
+    """
+    survival_ticks = (episode_score or {}).get("survival_ticks", 0) or 0
+    return compute_terminal_reward(survival_ticks, max_ticks)
