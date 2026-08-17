@@ -9,11 +9,41 @@ per-slot gap is drawn from `N(K, (cv*K)^2)`, rounded to int, clamped to
 
 This file is internal to `tools/baselines/`; the leading underscore signals
 that callers outside the baselines should not depend on its API.
+
+Truncation-bias caveat (A2, issue #184)
+---------------------------------------
+`draw_gap` clamps the Gaussian draw to `>= 1` via `max(1, ...)`. That
+truncates the left tail, so the realized cadence diverges from the nominal
+`(K, cv)` as cv grows. Measured against committed sweep data:
+
+    nominal cv=1.00 -> realized cv ~0.79 at mean gap ~1.09*K (~16% clamped)
+    nominal cv=0.75 -> realized cv ~0.67
+    nominal cv<=0.50 -> faithful (clamp effectively never fires)
+
+We deliberately KEEP the clamp rather than switching to a naturally
+positive distribution (lognormal/gamma): existing seeded sweep runs and
+`tools/baselines/test_latency_gate.py` depend on the exact clamped-Gaussian
+sequence, and changing it would silently invalidate committed comparisons.
+Instead the bias is made *visible*: the gate records the realized
+inter-dispatch tick deltas seen at `on_dispatch` and reports
+`realized_mean_gap` / `realized_cv` alongside the nominal `K` / `cv` (see
+`result_metadata`). Downstream consumers should compare against the
+realized values, not the nominal ones, whenever cv > 0.5.
+
+K=0 / K=1 identity (A2, issue #184)
+-----------------------------------
+`interval_K in {None, 0, 1}` all disable the gate. This is correct BY
+DESIGN, not a bug: a real K=1 gate draws a 1-tick gap, i.e. one dispatch
+per tick, which is exactly the ungated baseline. So K=0 and K=1 are
+genuinely indistinguishable in effect. This is surfaced in the run
+metadata via `k0_k1_identical_by_design=True` so downstream readers do not
+mistake the two columns for a measurable difference.
 """
 
 from __future__ import annotations
 
 import random
+import statistics
 
 
 class LatencyGate:
@@ -48,6 +78,9 @@ class LatencyGate:
         jitter_cv: float,
         seed: int | None,
     ) -> None:
+        # Retain the caller's raw request so metadata can distinguish an
+        # explicit K in {0, 1} (gate off by design) from K=None (no flag).
+        self.requested_interval_K = interval_K
         if interval_K is not None and int(interval_K) > 1:
             self.interval_K: int | None = int(interval_K)
         else:
@@ -55,13 +88,28 @@ class LatencyGate:
         self.jitter_cv = max(0.0, float(jitter_cv or 0.0))
         # Jitter RNG is seeded from --seed; default 0 if --seed unset
         # (deterministic by default, no os.urandom path -- reruns are
-        # reproducible by construction).
-        self.rng = random.Random(seed if seed is not None else 0)
+        # reproducible by construction). Surface the resolved seed in
+        # metadata so silently-identical cv>0 reruns are diagnosable.
+        self.jitter_seed = seed if seed is not None else 0
+        self.rng = random.Random(self.jitter_seed)
         # cur_tick must be >= this to dispatch. Initialized to 0 so the
         # very first dispatch at tick >= 0 is allowed.
         self.next_dispatch_tick: int = 0
         # Diagnostics: how many outer iterations were gated by the K-gate.
         self.rate_limit_skips: int = 0
+        # Realized-cadence instrumentation (A2, issue #184). We record the
+        # actual tick delta between consecutive dispatches so the summary
+        # can report the realized mean gap / cv, which diverge from nominal
+        # (K, cv) both from the draw_gap left-tail clamp AND from real
+        # busy-agent stalls (a boundary that passes with every agent
+        # in-flight pushes the next dispatch later than K).
+        self._last_dispatch_tick: int | None = None
+        self._realized_gaps: list[int] = []
+        self.dispatch_count: int = 0
+        # How many times on_missed_boundary actually redrew a fresh gap
+        # (boundary reached with nothing dispatchable). Previously invisible
+        # in summaries; each redraw stretches the realized interval by K.
+        self.missed_boundary_redraws: int = 0
 
     def is_active(self) -> bool:
         return self.interval_K is not None
@@ -88,9 +136,17 @@ class LatencyGate:
         return max(1, int(round(self.rng.gauss(self.interval_K, std))))
 
     def on_dispatch(self, cur_tick: int) -> None:
-        """After a successful dispatch at `cur_tick`, set the next slot."""
+        """After a successful dispatch at `cur_tick`, set the next slot.
+
+        Also records the realized inter-dispatch gap (delta since the
+        previous dispatch) for the realized-cadence diagnostics.
+        """
         if self.interval_K is None:
             return
+        if self._last_dispatch_tick is not None:
+            self._realized_gaps.append(cur_tick - self._last_dispatch_tick)
+        self._last_dispatch_tick = cur_tick
+        self.dispatch_count += 1
         self.next_dispatch_tick = cur_tick + self.draw_gap()
 
     def on_missed_boundary(self, cur_tick: int) -> None:
@@ -107,8 +163,54 @@ class LatencyGate:
             return
         if cur_tick < self.next_dispatch_tick:
             return
+        self.missed_boundary_redraws += 1
         self.next_dispatch_tick = cur_tick + self.draw_gap()
 
     def note_skip(self) -> None:
         """Increment the gated-iteration counter for diagnostics."""
         self.rate_limit_skips += 1
+
+    # -- Realized-cadence diagnostics (A2, issue #184) --------------------
+
+    def realized_mean_gap(self) -> float | None:
+        """Mean realized inter-dispatch tick delta, or None if <1 gap seen."""
+        if not self._realized_gaps:
+            return None
+        return statistics.fmean(self._realized_gaps)
+
+    def realized_cv(self) -> float | None:
+        """Realized coefficient of variation (stdev/mean) of the gaps.
+
+        Returns None if fewer than 2 gaps were recorded (undefined stdev),
+        0.0 when every recorded gap is identical (e.g. cv=0 -> gap==K).
+        """
+        if len(self._realized_gaps) < 2:
+            return None
+        mean = statistics.fmean(self._realized_gaps)
+        if mean == 0:
+            return None
+        return statistics.pstdev(self._realized_gaps) / mean
+
+    def result_metadata(self) -> dict:
+        """Per-run cadence metadata for the summary RESULT_JSON.
+
+        Reports nominal (requested) K/cv side-by-side with the realized
+        mean gap / cv so downstream analysis can detect and correct for the
+        draw_gap truncation bias and missed-boundary stretching. Safe to
+        call whether or not the gate is active.
+        """
+        return {
+            "gate_active": self.is_active(),
+            "requested_interval_k": self.requested_interval_K,
+            "nominal_interval_k": self.interval_K,
+            "nominal_jitter_cv": self.jitter_cv,
+            "jitter_seed": self.jitter_seed,
+            "realized_mean_gap": self.realized_mean_gap(),
+            "realized_cv": self.realized_cv(),
+            "realized_dispatch_count": self.dispatch_count,
+            "missed_boundary_redraws": self.missed_boundary_redraws,
+            "rate_limit_skips": self.rate_limit_skips,
+            # K in {None, 0, 1} all mean "one dispatch per tick" and are
+            # indistinguishable by design (see module docstring).
+            "k0_k1_identical_by_design": True,
+        }
