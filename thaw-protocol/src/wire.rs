@@ -19,6 +19,13 @@ pub enum ControlRequest {
     Spectate,
     #[serde(rename = "rules")]
     Rules,
+    /// Fetch the terminal EpisodeScore over the reliable REQ/REP control
+    /// socket. The state PUB socket is lossy, so a dropped terminal score can
+    /// make the harness mislabel a completed run; this lets the harness pull
+    /// the exact same score payload on demand instead. Returns the serialized
+    /// EpisodeScore once the episode has ended, or a pending status before.
+    #[serde(rename = "final_score")]
+    FinalScore,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1261,13 +1261,20 @@ pub fn handle_control_messages(
     mut registry: ResMut<crate::net::AgentRegistry>,
     endpoints: Res<crate::ecs::resources::ZmqEndpoints>,
     mut manual_step: ResMut<crate::ecs::resources::ManualStepController>,
+    outcome: Option<Res<crate::scoring::EpisodeOutcome>>,
 ) {
+    // The terminal EpisodeScore is retained in the EpisodeOutcome resource at
+    // finalization (see check_episode_end / check_max_ticks). Thread it into
+    // the control handler so a `FinalScore` request can fetch the exact same
+    // score over the reliable REQ/REP socket even if the lossy state PUB
+    // publish was dropped.
     crate::net::process_control_messages(
         &sockets,
         &mut registry,
         &config.0,
         &endpoints,
         Some(&mut manual_step),
+        outcome.as_ref().map(|o| &o.score),
     );
 }
 

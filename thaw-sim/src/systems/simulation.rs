@@ -6541,8 +6541,8 @@ pub fn track_adaptation(
 mod regression_tests {
     use super::{
         OFFLINE_INTEGRITY_DRAIN_UNIT, POWER_OFFLINE_PROCESS_MULT, SUBSYSTEM_HEALTH_DEGRADE_RATE,
-        THERMAL_OFFLINE_REGEN_MULT, apply_deposit, apply_process, check_episode_end, tick_base,
-        tick_fauna,
+        THERMAL_OFFLINE_REGEN_MULT, apply_deposit, apply_gather, apply_movement, apply_process,
+        check_episode_end, tick_base, tick_fauna,
     };
     use crate::config::{
         AgentConfig, BandwidthConfig, CorruptionConfig, EpisodeConfig, FaunaConfig, GameMode,
@@ -6648,6 +6648,102 @@ mod regression_tests {
             },
             params: GameParams::default(),
         }
+    }
+
+    // Spawn a fresh world holding an agent that is mid-Gather (an in-flight
+    // OngoingAction) but has just redispatched a Process action. No processing
+    // station exists, so the Process dispatch fails its precondition. This is
+    // the exact cancel-then-redispatch shape from issue #185 where two systems
+    // (apply_gather cancelling the stale gather, apply_process resolving the
+    // new process) both write the same agent's ActionOutcome. Returns the
+    // world plus the agent entity so a caller can run the systems in a chosen
+    // order and inspect the resulting outcome.
+    fn cancel_then_redispatch_world() -> (World, Entity) {
+        let mut world = World::new();
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(PowerStatus {
+            operational: true,
+            comm_range_factor: 1.0,
+            perception_factor: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Process {
+                    input_slot: 0,
+                    station: 0,
+                    building_material: false,
+                }),
+                ActionOutcome::default(),
+                Inventory::new(4),
+                OngoingAction {
+                    action: Action::Gather { resource_node: 10 },
+                    ticks_remaining: 5,
+                    target_entity: None,
+                },
+            ))
+            .id();
+
+        (world, agent)
+    }
+
+    // The observed ActionResult of a cancel-then-redispatch must be a
+    // deterministic function of the declared system order, not Bevy's
+    // topological tie-break (issue #185). With the production order
+    // (movement, then gather, then process) apply_process runs last, so its
+    // FailedPrecondition for the freshly submitted Process is what the agent
+    // observes. Running the systems in the opposite order surfaces the stale
+    // gather's Interrupted instead. This test pins both directions so the
+    // outcome is provably order-determined and the chosen chain is locked in.
+    #[test]
+    fn cancel_then_redispatch_outcome_is_order_deterministic() {
+        use crate::ecs::components::ActionResult;
+
+        // Production order: movement -> gather -> process (as chained in main).
+        let (mut world, agent) = cancel_then_redispatch_world();
+        let mut schedule = Schedule::default();
+        schedule.add_systems((apply_movement, apply_gather, apply_process).chain());
+        schedule.run(&mut world);
+        world.flush();
+        let forward = world.get::<ActionOutcome>(agent).unwrap().result.clone();
+        assert!(
+            matches!(forward, ActionResult::FailedPrecondition),
+            "movement->gather->process should observe the redispatched Process's \
+             FailedPrecondition, got {:?}",
+            forward,
+        );
+
+        // Reversed order surfaces a different, but equally deterministic,
+        // outcome, proving the observed result depends on the declared order.
+        let (mut world, agent) = cancel_then_redispatch_world();
+        let mut schedule = Schedule::default();
+        schedule.add_systems((apply_process, apply_gather, apply_movement).chain());
+        schedule.run(&mut world);
+        world.flush();
+        let reversed = world.get::<ActionOutcome>(agent).unwrap().result.clone();
+        assert!(
+            matches!(reversed, ActionResult::Interrupted),
+            "process->gather->movement should observe the cancelled gather's \
+             Interrupted, got {:?}",
+            reversed,
+        );
+
+        assert_ne!(
+            forward.as_str(),
+            reversed.as_str(),
+            "the cancel-then-redispatch outcome must depend on system order; \
+             the production chain pins it deterministically",
+        );
     }
 
     #[test]
