@@ -183,12 +183,36 @@ pub fn deserialize_action(
 
 // -- Handshake: process control socket messages --
 
+/// Build the reliable-socket response to a `FinalScore` control request.
+///
+/// When the episode has finalized, `final_score` holds the exact
+/// `EpisodeScore` that is also published on the (lossy) state PUB socket, so
+/// the harness parses an identical dict with an `"outcome"` field regardless
+/// of which socket it read from. Before finalization there is no score yet,
+/// so we answer with a `pending` status instead. The msgpack/JSON duality of
+/// the control socket is honored via `use_json`.
+pub fn build_final_score_response(
+    final_score: Option<&crate::scoring::EpisodeScore>,
+    use_json: bool,
+) -> Vec<u8> {
+    match final_score {
+        Some(score) => serialize(score, use_json),
+        None => serialize(
+            &StatusResponse {
+                status: "pending".to_string(),
+            },
+            use_json,
+        ),
+    }
+}
+
 pub fn process_control_messages(
     sockets: &ZmqSockets,
     registry: &mut AgentRegistry,
     config: &EpisodeConfig,
     endpoints: &crate::ecs::resources::ZmqEndpoints,
     mut manual_step: Option<&mut crate::ecs::resources::ManualStepController>,
+    final_score: Option<&crate::scoring::EpisodeScore>,
 ) {
     loop {
         let msg = match sockets.ctrl_rep.recv_bytes(zmq::DONTWAIT) {
@@ -305,6 +329,9 @@ pub fn process_control_messages(
                 },
                 sockets.use_json,
             ),
+            Ok(ControlRequest::FinalScore) => {
+                build_final_score_response(final_score, sockets.use_json)
+            }
             Ok(ControlRequest::Rules) => {
                 // Return machine-readable rulebook from thaw-rules.json
                 match std::fs::read_to_string("thaw-rules.json") {
@@ -369,4 +396,68 @@ pub fn parse_action_message(data: &[u8]) -> Option<(u32, &[u8])> {
     }
     let agent_id = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
     Some((agent_id, &data[4..]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scoring::EpisodeScore;
+
+    fn sample_final_score() -> EpisodeScore {
+        EpisodeScore {
+            outcome: "win".to_string(),
+            mode: "endurance".to_string(),
+            survival_ticks: 1234,
+            extraction_completion: None,
+            peak_throughput: 3.5,
+            mean_throughput: 1.25,
+            throughput_stability: 0.1,
+            total_messages_sent: 42,
+            total_energy_spent: 314.0,
+            communication_efficiency: 0.5,
+            energy_efficiency: 0.004,
+            action_staleness_mean: 2.0,
+            decision_latency_p50: 1.0,
+            decision_latency_p95: 5.0,
+            decision_latency_p99: 9.0,
+            adaptation_events: vec![],
+            corruption_events: vec![],
+            scenario_results: None,
+        }
+    }
+
+    // Before the episode finalizes there is no cached score, so a FinalScore
+    // request must answer with a `pending` status rather than a score payload.
+    // Both the msgpack (default) and JSON control-socket encodings are checked.
+    #[test]
+    fn final_score_response_is_pending_before_finalization() {
+        let msgpack = build_final_score_response(None, false);
+        let parsed: StatusResponse = rmp_serde::from_slice(&msgpack).unwrap();
+        assert_eq!(parsed.status, "pending");
+
+        let json = build_final_score_response(None, true);
+        let parsed: StatusResponse = serde_json::from_slice(&json).unwrap();
+        assert_eq!(parsed.status, "pending");
+    }
+
+    // After finalization the response is the exact same serialized EpisodeScore
+    // that goes onto the state PUB socket, so the harness deserializes an
+    // identical structure carrying the `outcome` and survival fields.
+    #[test]
+    fn final_score_response_carries_outcome_after_finalization() {
+        let score = sample_final_score();
+
+        // msgpack: round-trips back into a typed EpisodeScore.
+        let msgpack = build_final_score_response(Some(&score), false);
+        let parsed: EpisodeScore = rmp_serde::from_slice(&msgpack).unwrap();
+        assert_eq!(parsed.outcome, "win");
+        assert_eq!(parsed.survival_ticks, 1234);
+
+        // JSON: parses into a dict that has the `outcome` and survival fields
+        // the Python harness keys off of.
+        let json = build_final_score_response(Some(&score), true);
+        let value: serde_json::Value = serde_json::from_slice(&json).unwrap();
+        assert_eq!(value["outcome"], "win");
+        assert_eq!(value["survival_ticks"], 1234);
+    }
 }

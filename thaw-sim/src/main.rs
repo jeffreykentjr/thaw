@@ -220,7 +220,14 @@ fn main() {
             );
             std::process::exit(1);
         }
-        net::process_control_messages(&sockets, &mut agent_registry, &config, &endpoints, None);
+        net::process_control_messages(
+            &sockets,
+            &mut agent_registry,
+            &config,
+            &endpoints,
+            None,
+            None,
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
 
@@ -349,23 +356,26 @@ fn main() {
             .after(input::consume_actions)
             .run_if(can_run_sim_tick),
     );
+    // apply_movement, apply_gather and apply_process all mutate the same
+    // agent's ActionOutcome. When a freshly dispatched action cancels an
+    // in-flight action of a different type, the system owning the cancelled
+    // action writes an Interrupted outcome while the system owning the newly
+    // dispatched action writes its own Started/Pending/failure outcome. Which
+    // write is observed last -- and therefore which ActionResult the agent
+    // sees -- must not depend on Bevy's topological tie-break, which is
+    // unstable across builds. We pin a total order (movement, then gather,
+    // then process: the natural progression from locomotion to resource
+    // acquisition to on-base refinement) with .chain() so the resulting
+    // ActionOutcome is a deterministic function of the ongoing and newly
+    // dispatched action types. See issue #185.
     app.add_systems(
         FixedUpdate,
-        simulation::apply_movement
-            .after(input::consume_actions)
-            .after(simulation::advance_thaw)
-            .run_if(can_run_sim_tick),
-    );
-    app.add_systems(
-        FixedUpdate,
-        simulation::apply_gather
-            .after(input::consume_actions)
-            .after(simulation::advance_thaw)
-            .run_if(can_run_sim_tick),
-    );
-    app.add_systems(
-        FixedUpdate,
-        simulation::apply_process
+        (
+            simulation::apply_movement,
+            simulation::apply_gather,
+            simulation::apply_process,
+        )
+            .chain()
             .after(input::consume_actions)
             .after(simulation::advance_thaw)
             .run_if(can_run_sim_tick),
