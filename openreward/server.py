@@ -5,6 +5,8 @@ translating HTTP tool calls into ZMQ actions and observations into
 LLM-readable text.
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextvars
 import inspect
@@ -71,13 +73,41 @@ from .sim_manager import SimManager
 from .zmq_bridge import ZmqBridge
 from .observation import format_observation, format_initial_prompt
 from .reward import (
-    compute_terminal_reward,
+    ATTRIBUTION_TERMINAL,
+    compute_episode_reward,
+    compute_terminal_reward_from_score,
     emit_deposit_reward,
     emit_dispatch_reward,
     emit_interrupt_penalty,
     should_emit_interrupt,
 )
 from . import tasks as task_module
+
+
+# -- Poll-timeout scaling (A6) ------------------------------------------------
+
+# Number of tick periods the observation-wait deadline should span, and the
+# absolute floor so fast clocks still get a usable minimum.
+_POLL_TICK_PERIODS = 3.0
+_POLL_TIMEOUT_FLOOR_SECONDS = 2.0
+
+
+def compute_poll_timeout(tick_rate: float) -> float:
+    """Seconds to wait for a fresh observation, scaled to the true tick period.
+
+    The deadline must span at least a few real tick periods; otherwise, for
+    sub-1Hz tick rates the loop would give up before a single tick elapses and
+    silently read a stale observation. tick_period == 1 / tick_rate, so
+    _POLL_TICK_PERIODS tick periods == _POLL_TICK_PERIODS / tick_rate seconds.
+
+    The previous implementation floored tick_rate at 1.0 in the divisor, which
+    capped the deadline at _POLL_TICK_PERIODS seconds regardless of how slow the
+    clock actually was (the #188 bug). We now divide by the true tick_rate and
+    keep only the absolute floor. tick_rate must be > 0 (validated in setup()).
+    """
+    if tick_rate <= 0:
+        raise ValueError(f"tick_rate must be > 0, got {tick_rate!r}")
+    return max(_POLL_TIMEOUT_FLOOR_SECONDS, _POLL_TICK_PERIODS / tick_rate)
 
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -382,9 +412,24 @@ class ThawEnvironment(Environment):
         self.prev_all_obs = None
         self.last_command_tick = None
         self._agent_count = 0
+        # Config-derived action durations; overwritten in setup() from the
+        # loaded episode params. Defaults match the standard config.
+        self._gather_duration = 15
+        self._process_duration = 30
         self._finished = False
         self._terminal_reward = None
         self._terminal_obs_text = None
+        # A1: authoritative terminal EpisodeScore resolved via the control
+        # socket (or the SUB fast-path fallback), or None -> infrastructure_error.
+        self._resolved_terminal = None
+        # A4: latch so the terminal reward is emitted exactly once. A harness
+        # that issues an extra tool call after `finished` gets 0.0, not a
+        # double-counted terminal reward.
+        self._terminal_reward_emitted = False
+        # A4: running sum of dense shaping reward across the episode, so the
+        # canonical episode reward (shaping sum + terminal) can be reported
+        # consistently at termination.
+        self._shaping_reward_sum = 0.0
         self._action_lock = threading.Lock()
         self._synchronous = False
         self._prompt_variant = "default"
@@ -406,6 +451,12 @@ class ThawEnvironment(Environment):
         # Float cast so sub-Hz rates (e.g. 0.5, 0.25) survive the trip into
         # the sim's TOML config -- the sim wire schema is now f32.
         tick_rate = float(self.task_spec.get("tick_rate", 2))
+        if tick_rate <= 0:
+            raise ValueError(
+                f"tick_rate must be > 0, got {tick_rate!r}; the observation "
+                f"poll deadline scales with the tick period and cannot be "
+                f"derived for a non-positive rate."
+            )
         realtime = self.task_spec.get("realtime", True)
         synchronous = self.task_spec.get("synchronous", False)
         prompt_variant = self.task_spec.get("prompt_variant", "default")
@@ -455,6 +506,15 @@ class ThawEnvironment(Environment):
         # Get episode info
         info_resp = self.bridge.request_info()
         self.episode_info = info_resp.get("episode", info_resp)
+
+        # Config-derived action durations (A5 / A3). gather/process durations
+        # vary across configs (mini variants divide them); read them from the
+        # loaded episode params so reward scaling and tool docstrings track the
+        # real config instead of a hardcoded 15/30 assumption.
+        params = (self.episode_info or {}).get("params") or {}
+        self._gather_duration = int(params.get("gather_duration", 15) or 15)
+        self._process_duration = int(params.get("process_duration", 30) or 30)
+        self._apply_config_derived_tool_docs()
 
         # Wait briefly for first observations to arrive
         deadline = time.monotonic() + 2.0
@@ -519,6 +579,58 @@ class ThawEnvironment(Environment):
 
     # -- Internal helpers --
 
+    def _apply_config_derived_tool_docs(self):
+        """Compose config-derived gather/process tool descriptions (A5).
+
+        The static docstrings are deliberately config-neutral ("the configured
+        gather/process duration") so they are never wrong for a mini variant
+        whose durations are divided down. Here we build the concrete,
+        config-derived descriptions from the loaded episode params and stash
+        them on the instance rather than mutating the shared class docstrings
+        (which multiple concurrent environments would race on). The prompt's
+        GAME SUMMARY / Action scale line already surfaces these same
+        config-derived numbers to the model.
+        """
+        self._tool_doc_overrides = {
+            "gather": (
+                f"Command an agent to gather from a resource node. Takes "
+                f"{self._gather_duration} ticks. The agent must be IN the "
+                f"resource node's zone; on-route agents get FailedPrecondition."
+            ),
+            "process": (
+                f"Command an agent to process a raw resource into goods at a "
+                f"station. Takes {self._process_duration} ticks (doubles to "
+                f"{self._process_duration * 2} when power is offline). "
+                f"GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
+                f"XenofloraSample -> FilterCompound."
+            ),
+        }
+        return self._tool_doc_overrides
+
+    def _interrupt_observed_since(self, agent_id, after_tick):
+        """True if the sim reported an Interrupted outcome on a productive
+        (gather/process) action for this agent on any tick after `after_tick`.
+
+        Scans the bridge's buffered observation history rather than a single
+        latest observation, so a transient Interrupted result on the cancelling
+        tick is still caught even when a fresh action has already started by the
+        time the dispatch poll loop returns.
+        """
+        if self.bridge is None:
+            return False
+        for obs in self.bridge.recent_observations(agent_id):
+            if obs.get("tick", 0) <= after_tick:
+                continue
+            lao = obs.get("last_action_outcome") or {}
+            if lao.get("result") != "interrupted":
+                continue
+            kind = _normalize_action_name(
+                (lao.get("action_executed") or {}).get("action_type")
+            )
+            if kind in ("gather", "process"):
+                return True
+        return False
+
     def _check_finished(self):
         """Check if the episode has ended. Returns True if finished."""
         if self._finished:
@@ -538,16 +650,73 @@ class ThawEnvironment(Environment):
 
         return False
 
+    def _fetch_authoritative_terminal(self, attempts=12):
+        """Poll the control socket for the authoritative terminal EpisodeScore.
+
+        A1 (#181): the SUB state socket is lossy, so the terminal EpisodeScore
+        can be dropped, which previously caused completed runs to be
+        mislabelled died_unexpectedly. The sim now answers a reliable
+        `{"type": "final_score"}` control request with the terminal score once
+        the episode has ended, or `{"status": "pending"}` before then. We poll
+        it with a bounded retry/backoff, advancing the sim (synchronous) or
+        briefly sleeping (continuous) between tries so the sim can finalize.
+
+        Returns the terminal EpisodeScore dict (carrying "outcome") on success,
+        or None if it never resolves within the bounded attempts. None is NOT a
+        loss -- the caller classifies it as infrastructure_error.
+        """
+        if self.bridge is None:
+            return None
+        for i in range(max(1, attempts)):
+            score = self.bridge.request_final_score()
+            if score is not None:
+                return score
+            # Give the sim room to finalize between polls. In synchronous mode
+            # nothing advances unless we ask; in continuous mode the sim ticks
+            # on its own, so a short sleep suffices.
+            try:
+                if self._synchronous:
+                    self.bridge.request_advance_ticks(1)
+                else:
+                    time.sleep(min(0.25, 0.05 * (i + 1)))
+            except Exception:
+                # A transport error while nudging the sim is not fatal to the
+                # poll loop; keep trying until the attempt budget is spent.
+                pass
+        return None
+
+    def _resolve_terminal_data(self):
+        """Resolve the authoritative terminal EpisodeScore (A1).
+
+        Priority:
+          1. Control-socket final_score (authoritative, reliable).
+          2. SUB-drained terminal_data fast-path, IF present and consistent
+             (i.e. it actually carries an "outcome").
+          3. None -> the caller marks the run infrastructure_error.
+        """
+        authoritative = self._fetch_authoritative_terminal()
+        if authoritative is not None:
+            return authoritative
+        fast_path = self.bridge.terminal_data if self.bridge else None
+        if isinstance(fast_path, dict) and "outcome" in fast_path:
+            return fast_path
+        return None
+
     def _finalize_episode(self):
         """Cache terminal state when episode ends."""
         self._finished = True
-        terminal_data = self.bridge.terminal_data
-        if terminal_data:
-            self._terminal_reward = compute_terminal_reward(
-                terminal_data,
-                max_ticks=(self.episode_info or {}).get("max_ticks"),
+        max_ticks = (self.episode_info or {}).get("max_ticks")
+        terminal_data = self._resolve_terminal_data()
+        self._resolved_terminal = terminal_data
+        if terminal_data is not None:
+            self._terminal_reward = compute_terminal_reward_from_score(
+                terminal_data, max_ticks,
             )
         else:
+            # Authoritative fetch never resolved: this is an infrastructure
+            # failure, not a survival outcome. Do NOT synthesize a loss; leave
+            # the terminal reward at 0.0 and let the outcome be reported as
+            # infrastructure_error in the metadata.
             self._terminal_reward = 0.0
 
         # Build terminal observation text
@@ -561,7 +730,11 @@ class ThawEnvironment(Environment):
                 commanded_targets=dict(self._commanded_target_zones),
                 recent_commands=list(self._command_history),
                 )
-            outcome = terminal_data.get("outcome", "unknown") if terminal_data else "unknown"
+            outcome = (
+                terminal_data.get("outcome", "unknown")
+                if terminal_data is not None
+                else "infrastructure_error"
+            )
             self._terminal_obs_text = (
                 f"{obs_text}\n\n"
                 f"EPISODE ENDED: {outcome}\n"
@@ -571,36 +744,42 @@ class ThawEnvironment(Environment):
             self._terminal_obs_text = "Episode ended. No final observations available."
 
     def _make_terminal_output(self):
-        """Return ToolOutput for a finished episode."""
-        metadata = None
-        if self.bridge and self.bridge.terminal_data:
-            metadata = dict(self.bridge.terminal_data)
-            metadata["config"] = self.task_spec.get("config", "standard")
-            metadata["tick_rate"] = self._tick_rate
-            metadata["prompt_variant"] = self._prompt_variant
-            metadata["synchronous"] = self._synchronous
-            if self._condition_id is not None:
-                metadata["condition_id"] = self._condition_id
+        """Return ToolOutput for a finished episode.
+
+        The terminal reward is latched (A4): emitted exactly once, 0.0 on every
+        subsequent call, so a harness that issues an extra tool call after
+        `finished` cannot double-count it.
+        """
+        terminal_data = self._resolved_terminal
+        if terminal_data is not None:
+            metadata = dict(terminal_data)
         else:
-            # Sim finished without sending a proper terminal state (e.g. it
-            # died mid-cascade). Populate minimal metadata with whatever
-            # observability we have so downstream summaries aren't blank.
-            metadata = {
-                "outcome": "died_unexpectedly",
-                "config": self.task_spec.get("config", "standard"),
-                "tick_rate": self._tick_rate,
-                "prompt_variant": self._prompt_variant,
-                "synchronous": self._synchronous,
-            }
-            try:
-                all_obs = self.bridge.get_all_latest() if self.bridge else {}
-                if all_obs:
-                    max_tick = max(
-                        (obs.get("tick", 0) for obs in all_obs.values()),
-                        default=0,
-                    )
-                    metadata["survival_ticks"] = max_tick
-                    bs = next(iter(all_obs.values())).get("base_status", {})
+            # A1: the authoritative terminal fetch never resolved after the
+            # bounded retries. This is an infrastructure failure -- explicitly
+            # accounted, NEVER died_unexpectedly and NEVER a silent loss.
+            metadata = {"outcome": "infrastructure_error"}
+        metadata["config"] = self.task_spec.get("config", "standard")
+        metadata["tick_rate"] = self._tick_rate
+        metadata["prompt_variant"] = self._prompt_variant
+        metadata["synchronous"] = self._synchronous
+        if self._condition_id is not None:
+            metadata["condition_id"] = self._condition_id
+
+        # survival_ticks / final_base_status are best-effort observability. On
+        # the infrastructure_error path (no authoritative score) they are the
+        # only survival signal we have, so capture survival_ticks FIRST and
+        # unconditionally -- the fragile base_status extraction is wrapped in a
+        # narrow guard that can log but can never drop survival_ticks (fix for
+        # the #181 swallow that silently lost survival_ticks).
+        if "survival_ticks" not in metadata:
+            all_obs = self.bridge.get_all_latest() if self.bridge else {}
+            if all_obs:
+                metadata["survival_ticks"] = max(
+                    (obs.get("tick", 0) for obs in all_obs.values()),
+                    default=0,
+                )
+                try:
+                    bs = next(iter(all_obs.values())).get("base_status", {}) or {}
                     if bs:
                         metadata["final_base_status"] = {
                             ln: {
@@ -610,18 +789,33 @@ class ThawEnvironment(Environment):
                             for ln in ("thermal", "power", "biofilter")
                             if ln in bs
                         }
-            except Exception as e:
-                # Don't let metadata synthesis take down the terminal path,
-                # but surface the failure so bridge/obs regressions don't
-                # hide behind a silently-empty terminal summary.
-                print(
-                    f"warn: terminal metadata synthesis failed: {e!r}",
-                    file=sys.stderr,
-                )
+                except Exception as e:
+                    # base_status synthesis is optional; survival_ticks above is
+                    # already recorded and must not be lost to this failure.
+                    print(
+                        f"warn: terminal base_status synthesis failed: {e!r}",
+                        file=sys.stderr,
+                    )
+
+        # Latch: emit the terminal reward once, then 0.0 thereafter.
+        if self._terminal_reward_emitted:
+            reward = 0.0
+        else:
+            reward = self._terminal_reward or 0.0
+            self._terminal_reward_emitted = True
+
+        # A4: report the canonical episode reward (dense shaping sum + terminal)
+        # consistently for offline analysis.
+        metadata["reward_attribution"] = ATTRIBUTION_TERMINAL
+        metadata["terminal_reward"] = float(self._terminal_reward or 0.0)
+        metadata["shaping_reward_sum"] = float(self._shaping_reward_sum)
+        metadata["episode_reward"] = compute_episode_reward(
+            self._shaping_reward_sum, self._terminal_reward or 0.0,
+        )
         return ToolOutput(
             blocks=[TextBlock(text=self._terminal_obs_text or "Episode ended.")],
             metadata=metadata,
-            reward=self._terminal_reward or 0.0,
+            reward=reward,
             finished=True,
         )
 
@@ -744,7 +938,7 @@ class ThawEnvironment(Environment):
                         })
                         progress_last_emitted = now
 
-                poll_timeout = max(2.0, 3.0 / max(self._tick_rate, 1.0))
+                poll_timeout = compute_poll_timeout(self._tick_rate)
                 deadline = time.monotonic() + poll_timeout
                 while time.monotonic() < deadline:
                     curr_obs = self.bridge.get_latest_observation(agent_id)
@@ -839,10 +1033,30 @@ class ThawEnvironment(Environment):
             prev_kind = _normalize_action_name(
                 (prev_lao.get("action_executed") or {}).get("action_type")
             )
+            # Interrupt detection keys off the sim's DETERMINISTIC Interrupted
+            # ActionResult (A3 / #182). The sim emits result=="interrupted" on
+            # the tick a new dispatch cancels an in-flight gather/process. We
+            # look for that result either directly on the resolved observation
+            # (new_result) or anywhere in the ticks that elapsed during this
+            # dispatch (so we don't depend on which observation was latest when
+            # the poll loop exited). This closes the reward hole for same-kind
+            # switches (gather->gather different target, process->process) and
+            # for move/observe cancelling a gather/process, all of which used
+            # to net 0.0.
+            interrupted_signal = (
+                new_result == "interrupted"
+                or self._interrupt_observed_since(agent_id, tick_before)
+            )
             if should_emit_interrupt(
-                prev_result, prev_kind, new_result, requested_action,
+                prev_result, prev_kind,
+                "interrupted" if interrupted_signal else new_result,
+                requested_action,
             ):
-                emit_interrupt_penalty(agent_id, prev_kind, reward_events)
+                emit_interrupt_penalty(
+                    agent_id, prev_kind, reward_events,
+                    gather_duration=self._gather_duration,
+                    process_duration=self._process_duration,
+                )
             # Per-action dispatch reward / failure penalty.
             # Deposit's success path is intentionally a no-op here: deposit
             # has no entry in _DISPATCH_REWARD_BY_KIND because its value
@@ -893,6 +1107,9 @@ class ThawEnvironment(Environment):
             # failures) or won't be credited at all (rare completion-time
             # failures); accepted trade-off for clean single-source attribution.
             reward = sum(e["value"] for e in reward_events)
+            # A4: accumulate the dense shaping reward so the canonical episode
+            # reward (shaping sum + terminal) can be reported at termination.
+            self._shaping_reward_sum += reward
 
             obs_text = format_observation(
                 agent_id, agent_obs, all_obs,
@@ -1060,7 +1277,8 @@ class ThawEnvironment(Environment):
         Provide either resource_node (the integer node_id from the
         available_actions block) or resource_type (one of GeothermalOre,
         CryoCrystal, XenofloraSample). Resource_type resolves against nodes
-        in the agent's current zone. Takes 15 ticks. The agent must be IN
+        in the agent's current zone. Takes the configured gather duration
+        (see the Action scale line in the prompt). The agent must be IN
         the resource node's zone (Location: IN ZONE Z<k>); on-route agents
         get FailedPrecondition.
         """
@@ -1122,7 +1340,7 @@ class ThawEnvironment(Environment):
 
     @tool
     async def process(self, params: ProcessParams) -> ToolOutput:
-        """Command an agent to process a raw resource into goods at a station. Takes 30 ticks. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound."""
+        """Command an agent to process a raw resource into goods at a station. Takes the configured process duration (see the Action scale line in the prompt; doubles when power is offline). In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, XenofloraSample -> FilterCompound."""
         try:
             self._validate_agent_id(params.agent_id)
         except ValueError as exc:
