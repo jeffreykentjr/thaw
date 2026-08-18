@@ -19,7 +19,6 @@ tools/runs/
 # Thaw OpenReward Credentials Backup
 
 # Vendored 311MB r7 archive (see E1): kept local, not committed pending storage decision
-rebuttal/data/post_retune_r7/
 
 # B3 fixed-sweep action logs (large; summary.jsonl + manifest are the committed records)
 rebuttal/runs/scripted_30seed_fixed/logs/
@@ -30,7 +29,6 @@ rebuttal/runs/factorial_v2/logs/
 rebuttal/runs/factorial_v2/failures/
 
 # Local run artifacts (aggregated records committed explicitly): raw traces/logs/actions
-rebuttal/data/
 rebuttal/runs/frontier_band_v1/
 rebuttal/runs/frontier_band_drycell/
 rebuttal/runs/frontier_band_dry/
