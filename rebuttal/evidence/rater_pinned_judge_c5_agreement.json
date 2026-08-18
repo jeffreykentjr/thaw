@@ -1,0 +1,62 @@
+{
+  "agreements": 25,
+  "blind_sample_sha256": "02cf3132bee7adc404e558a81273962216a422eb052e7899d7a36d636afaccc7",
+  "cohen_kappa_vs_rule_engine": 0.6575342465753425,
+  "disagreements": [
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "frontier-n10-v1/luna_60hz_complete/seed-5"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "frontier-n10-v1/luna_60hz_complete/seed-7"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "unproductive_other",
+      "run_id": "frontier-n10-v1/qwen4b_60hz_complete/seed-0"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "unproductive_other",
+      "run_id": "frontier-n10-v1/qwen4b_60hz_complete/seed-1"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "frontier-n10-v1/terra_60hz_complete/seed-1"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "frontier-n10-v1/terra_60hz_complete/seed-8"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "guided-v1/terra_dp_guided_32hz_continuous/seed-10"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "guided-v1/terra_dp_guided_32hz_continuous/seed-8"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "guided-v1/terra_dp_guided_40hz_continuous/seed-3"
+    },
+    {
+      "judge": "cancellation",
+      "rule_engine": "productive_too_slow",
+      "run_id": "guided-v1/terra_dp_guided_40hz_continuous/seed-8"
+    }
+  ],
+  "model": "openai.gpt-5.6-terra",
+  "n": 35,
+  "raw_agreement": 0.7142857142857143,
+  "reviewed_commit": "ef9a259a64ffc1b88430da0c574b7364bd82a9be",
+  "served_model": "openai.gpt-5.6-terra"
+}

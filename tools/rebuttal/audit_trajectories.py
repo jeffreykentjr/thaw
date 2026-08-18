@@ -1392,6 +1392,8 @@ def _read_rater_metadata(path: Path, sample_sha256: str) -> dict:
         "labeled_at",
         "reviewed_commit",
         "blind_sample_sha256",
+        "model",
+        "model_version",
     )
     for field in required_strings:
         _require(
@@ -1399,6 +1401,11 @@ def _read_rater_metadata(path: Path, sample_sha256: str) -> dict:
             and bool(metadata[field].strip()),
             f"rater metadata {path} lacks {field}",
         )
+    _require(
+        metadata["model"].startswith("openai.gpt-5.6-"),
+        f"rater metadata {path} model must be an openai.gpt-5.6-* judge, "
+        f"got {metadata['model']!r}",
+    )
     _require(
         re.fullmatch(r"[0-9a-f]{40}", metadata["reviewed_commit"]) is not None,
         f"rater metadata {path} has invalid reviewed_commit",

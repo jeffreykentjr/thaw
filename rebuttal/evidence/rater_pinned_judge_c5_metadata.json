@@ -1,0 +1,13 @@
+{
+  "blind_sample_sha256": "02cf3132bee7adc404e558a81273962216a422eb052e7899d7a36d636afaccc7",
+  "independent": true,
+  "labeled_at": "2026-08-18T19:52:33.411329+00:00",
+  "model": "openai.gpt-5.6-terra",
+  "model_version": "openai.gpt-5.6-terra",
+  "provider": "bedrock-mantle",
+  "rater_id": "c5-pinned-bedrock-judge",
+  "reasoning_effort": "low",
+  "region": "us-east-2",
+  "reviewed_commit": "ef9a259a64ffc1b88430da0c574b7364bd82a9be",
+  "session_id": "e24b1930-1e92-408d-b5eb-d0bb755a4c95"
+}
