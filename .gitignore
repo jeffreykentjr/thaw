@@ -20,3 +20,7 @@ tools/runs/
 
 # Vendored 311MB r7 archive (see E1): kept local, not committed pending storage decision
 rebuttal/data/post_retune_r7/
+
+# B3 fixed-sweep action logs (large; summary.jsonl + manifest are the committed records)
+rebuttal/runs/scripted_30seed_fixed/logs/
+rebuttal/runs/scripted_30seed_fixed/failures/

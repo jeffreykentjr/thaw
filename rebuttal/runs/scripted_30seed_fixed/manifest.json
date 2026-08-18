@@ -1,0 +1,86 @@
+{
+  "commit": "b4f5ee9cfc5bcda9df3dc2f78dc8bdae60ec8990",
+  "sim_binary": "~/tg-inertia/release/thaw-sim",
+  "sim_sha256": "c70baf7282a9d981bd7bbf14593d8ce24c88bc010bb2aaff402bfa4e452793e6",
+  "seed_count": 30,
+  "cvs": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "boundary_cells": [
+    [
+      "heuristic",
+      "route_phased",
+      null,
+      [
+        0,
+        10,
+        20
+      ]
+    ],
+    [
+      "heuristic",
+      "route_interconnected",
+      null,
+      [
+        10,
+        20,
+        30
+      ]
+    ],
+    [
+      "dp_replay",
+      "route_phased",
+      "first_feasible",
+      [
+        10,
+        20,
+        30
+      ]
+    ],
+    [
+      "dp_replay",
+      "route_phased",
+      "exhaustive",
+      [
+        20,
+        30,
+        40
+      ]
+    ],
+    [
+      "dp_replay",
+      "route_interconnected",
+      "first_feasible",
+      [
+        20,
+        30,
+        40
+      ]
+    ],
+    [
+      "dp_replay",
+      "route_interconnected",
+      "exhaustive",
+      [
+        30,
+        40,
+        50
+      ]
+    ]
+  ],
+  "ablations": [
+    "route_phased_rebuttal_4scientists",
+    "route_phased_rebuttal_symmetric_drains",
+    "route_phased_rebuttal_richer_graph"
+  ],
+  "arms": [
+    "plain",
+    "commit_window"
+  ],
+  "cv0_single_seed": true,
+  "run_count": 2676
+}
