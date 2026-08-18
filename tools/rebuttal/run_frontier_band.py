@@ -135,8 +135,26 @@ def band_condition_ids() -> tuple[str, ...]:
     return tuple(c["condition_id"] for c in band_conditions())
 
 
-def band_matrix(max_steps: int) -> list[dict]:
-    """All (condition x seed) run specs. 8 conditions x 10 seeds = 80 specs."""
+def band_matrix(
+    max_steps: int,
+    *,
+    paused: bool = False,
+    injected_delay: float = 0.0,
+) -> list[dict]:
+    """All (condition x seed) run specs. 8 conditions x 10 seeds = 80 specs.
+
+    The default (paused=False, injected_delay=0.0) is the C1 continuous
+    realtime-async arm: synchronous=False, realtime=True. Two matched variants
+    reuse the same machinery:
+      * paused=True (C2): synchronous=True, realtime=False -- the sim is paused
+        between control steps so model latency never advances the clock.
+      * injected_delay>0 (C3): the continuous arm plus an additive per-response
+        slow-model gap (seconds) that llm_agent sleeps before dispatching the
+        tool, in realtime only. This raises the realized call-gap at FIXED model
+        quality (the clean causal latency test).
+    Paused and injected_delay are mutually exclusive (a sleep does not move a
+    paused clock); the runner rejects the combination.
+    """
     specs = []
     for condition in band_conditions():
         for seed in SEEDS:
@@ -146,8 +164,9 @@ def band_matrix(max_steps: int) -> list[dict]:
                     "provider": "mantle",
                     "model": condition["model"],
                     "api_model": condition["api_model"],
-                    "synchronous": False,
-                    "realtime": True,
+                    "synchronous": bool(paused),
+                    "realtime": not paused,
+                    "injected_delay": float(injected_delay),
                     "prompt_variant": "default",
                     "config": EPISODE,
                     "tick_rate": condition["rate"],
@@ -161,10 +180,18 @@ def band_matrix(max_steps: int) -> list[dict]:
     return specs
 
 
-def condition_specs(condition_id: str, max_steps: int) -> list[dict]:
+def condition_specs(
+    condition_id: str,
+    max_steps: int,
+    *,
+    paused: bool = False,
+    injected_delay: float = 0.0,
+) -> list[dict]:
     return [
         spec
-        for spec in band_matrix(max_steps)
+        for spec in band_matrix(
+            max_steps, paused=paused, injected_delay=injected_delay
+        )
         if spec["condition_id"] == condition_id
     ]
 
@@ -177,13 +204,27 @@ def band_command(spec: dict, paths: dict[str, Path]) -> list[str]:
     """Command builder installed onto the frontier module for band runs.
 
     Mantle-only (terra/luna). Differs from frontier.command only in that it
-    passes --request-retries 2 (capped backoff is implemented in llm_agent) and
-    never emits --synchronous / --no-realtime: the band runs realtime async,
-    which is the llm_agent default.
+    passes --request-retries 2 (capped backoff is implemented in llm_agent).
+
+    Emits mode flags to match the spec:
+      * continuous (synchronous=False, realtime=True): no mode flag -- the
+        llm_agent default. This preserves the exact C1 command.
+      * paused (synchronous=True, realtime=False): --synchronous --no-realtime.
+      * injected_delay>0 (continuous only): --injected-delay SECONDS.
     """
     assert spec["provider"] == "mantle", "band is Bedrock/Mantle only"
-    assert spec["synchronous"] is False and spec["realtime"] is True
-    return [
+    synchronous = spec["synchronous"]
+    realtime = spec["realtime"]
+    assert (synchronous, realtime) in {(False, True), (True, False)}, (
+        f"unsupported mode (synchronous={synchronous}, realtime={realtime})"
+    )
+    injected_delay = float(spec.get("injected_delay", 0.0) or 0.0)
+    assert injected_delay >= 0.0, "injected_delay must be non-negative"
+    assert not (injected_delay > 0.0 and not realtime), (
+        "injected-delay is realtime-only (a paused clock does not advance "
+        "during the sleep)"
+    )
+    cmd = [
         str(frontier.PYTHON),
         str(frontier.AGENT),
         "--provider",
@@ -227,6 +268,13 @@ def band_command(spec: dict, paths: dict[str, Path]) -> list[str]:
         "--request-retries",
         str(REQUEST_RETRIES),
     ]
+    if synchronous:
+        cmd.append("--synchronous")
+    if not realtime:
+        cmd.append("--no-realtime")
+    if injected_delay > 0.0:
+        cmd.extend(["--injected-delay", repr(injected_delay)])
+    return cmd
 
 
 # --------------------------------------------------------------------------- #
@@ -452,8 +500,10 @@ def _provenance(git: dict, simulator: Path, args) -> dict:
         "allow_unpushed": git.get("allow_unpushed", False),
         "clean_status": git.get("clean_status"),
         "episode": EPISODE,
-        "realtime": True,
-        "synchronous": False,
+        "realtime": not args.paused,
+        "synchronous": bool(args.paused),
+        "paused": bool(args.paused),
+        "injected_delay_s": float(args.injected_delay),
         "prompt_variant": "default",
         "aws_profile": AWS_PROFILE,
         "aws_region": AWS_REGION,
@@ -483,7 +533,12 @@ def write_condition_manifest(
     status: str,
     cap_hit: bool,
 ) -> None:
-    rate = condition_specs(condition_id, args.max_steps)[0]["tick_rate"]
+    rate = condition_specs(
+        condition_id,
+        args.max_steps,
+        paused=args.paused,
+        injected_delay=args.injected_delay,
+    )[0]["tick_rate"]
     manifest = {
         **_provenance(git, simulator, args),
         "condition_id": condition_id,
@@ -561,7 +616,12 @@ def _run_condition_locked(
     for child in ("logs", "traces", "attempts"):
         (condition_dir / child).mkdir(parents=True, exist_ok=True)
 
-    full_specs = condition_specs(condition_id, args.max_steps)
+    full_specs = condition_specs(
+        condition_id,
+        args.max_steps,
+        paused=args.paused,
+        injected_delay=args.injected_delay,
+    )
     target_specs = [spec for spec in full_specs if spec["seed"] in seeds]
 
     summary_path = condition_dir / "summary.jsonl"
@@ -729,7 +789,15 @@ def print_plan(conditions, seeds, args) -> None:
     print(f"seeds ({len(seeds)}): {seeds}")
     print(f"episodes: {n_episodes}")
     print(f"max_steps: {args.max_steps}")
-    print(f"realtime: True  synchronous: False  prompt_variant: default")
+    mode = (
+        "paused (realtime=False, synchronous)"
+        if args.paused
+        else "realtime async"
+    )
+    print(
+        f"mode: {mode}  injected_delay_s: {args.injected_delay}  "
+        f"prompt_variant: default"
+    )
     print(
         f"prices: in=${args.price_in_per_mtok}/Mtok "
         f"out=${args.price_out_per_mtok}/Mtok"
@@ -839,6 +907,20 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--max-steps", type=int, default=DEFAULT_MAX_STEPS)
     parser.add_argument(
+        "--paused",
+        action="store_true",
+        help="Paused arm (C2): synchronous=True + realtime=False, so model "
+        "latency never advances the sim clock. Removes latency entirely.",
+    )
+    parser.add_argument(
+        "--injected-delay",
+        type=float,
+        default=0.0,
+        dest="injected_delay",
+        help="Additive slow-model gap in SECONDS slept after each response "
+        "before tool dispatch (realtime only, C3 latency injection). Default 0.",
+    )
+    parser.add_argument(
         "--max-spend-usd",
         type=float,
         default=None,
@@ -873,6 +955,13 @@ def main() -> int:
         parser.error("--max-steps must be positive")
     if args.max_spend_usd is not None and args.max_spend_usd <= 0:
         parser.error("--max-spend-usd must be positive")
+    if args.injected_delay < 0.0:
+        parser.error("--injected-delay must be non-negative")
+    if args.paused and args.injected_delay > 0.0:
+        parser.error(
+            "--paused is incompatible with --injected-delay: a sleep does not "
+            "advance a paused sim clock"
+        )
     previous_handlers = {}
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         previous_handlers[signum] = signal.signal(

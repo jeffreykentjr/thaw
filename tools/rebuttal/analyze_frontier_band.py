@@ -50,10 +50,22 @@ def cell_stats(condition_dir: Path) -> dict:
         float((r.get("result") or {}).get("survival_ticks") or 0) for r in rows
     ]
     calls = []
+    deposits = []
     traces = condition_dir / "traces"
     for tf in sorted(traces.glob("*.jsonl")) if traces.exists() else []:
         tr = [json.loads(x) for x in tf.read_text().splitlines() if x.strip()]
         calls.append(sum(1 for t in tr if t.get("inference_wall_ms") is not None))
+        # A deposit is a dispatched deposit action that resolved successfully;
+        # failed_precondition deposits do not add goods to the outpost.
+        deposits.append(
+            sum(
+                1
+                for t in tr
+                if t.get("action_name") == "deposit"
+                and t.get("dispatched")
+                and t.get("action_result") == "success"
+            )
+        )
     return {
         "condition": condition_dir.name,
         "n": len(rows),
@@ -64,6 +76,7 @@ def cell_stats(condition_dir: Path) -> dict:
         "win_rate_valid": (outcomes["win"] / valid) if valid else None,
         "median_call_gap": median_call_gap(condition_dir),
         "mean_survival": st.mean(survivals) if survivals else None,
+        "mean_deposits": st.mean(deposits) if deposits else None,
         "mean_calls": st.mean(calls) if calls else None,
     }
 
@@ -89,17 +102,18 @@ def main() -> int:
     )
     L += [
         "",
-        "| condition | n | win | loss | prov_fail | win_rate(valid) | median_call_gap | mean_survival | mean_calls |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| condition | n | win | loss | prov_fail | win_rate(valid) | median_call_gap | mean_survival | mean_deposits | mean_calls |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for c in cells:
         wr = "n/a" if c["win_rate_valid"] is None else f"{c['win_rate_valid']:.2f}"
         mg = "-" if c["median_call_gap"] is None else f"{c['median_call_gap']:.1f}"
         ms = "-" if c["mean_survival"] is None else f"{c['mean_survival']:.0f}"
+        md = "-" if c["mean_deposits"] is None else f"{c['mean_deposits']:.1f}"
         mc = "-" if c["mean_calls"] is None else f"{c['mean_calls']:.0f}"
         L.append(
             f"| {c['condition']} | {c['n']} | {c['win']} | {c['loss']} | "
-            f"{c['provider_failure']} | {wr} | {mg} | {ms} | {mc} |"
+            f"{c['provider_failure']} | {wr} | {mg} | {ms} | {md} | {mc} |"
         )
     total_valid = sum(c["valid"] for c in cells)
     total_win = sum(c["win"] for c in cells)
