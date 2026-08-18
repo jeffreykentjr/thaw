@@ -28,3 +28,10 @@ rebuttal/runs/scripted_30seed_fixed/failures/
 # B4 factorial_v2 per-run logs (large); summary/manifest/analysis are the records
 rebuttal/runs/factorial_v2/logs/
 rebuttal/runs/factorial_v2/failures/
+
+# Local run artifacts (aggregated records committed explicitly): raw traces/logs/actions
+rebuttal/data/
+rebuttal/runs/frontier_band_v1/
+rebuttal/runs/*/actions/
+rebuttal/runs/*/attempts/
+rebuttal/runs/*/*.log
