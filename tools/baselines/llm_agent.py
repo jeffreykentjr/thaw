@@ -451,11 +451,15 @@ class StepLogger:
         *,
         run_id=None,
         api_model=None,
+        realtime=None,
+        injected_delay_ms=None,
     ):
         self.path = path
         self.source = source
         self.run_id = run_id
         self.api_model = api_model
+        self.realtime = realtime
+        self.injected_delay_ms = injected_delay_ms
         self.fh = open(path, "w")
 
     def log(self, step, tick_before, tick_after, action_name, agent_id, tokens_prompt,
@@ -489,6 +493,8 @@ class StepLogger:
             llm_reasoning=llm_reasoning,
             extra={
                 "api_model": self.api_model,
+                "realtime": self.realtime,
+                "injected_delay_ms": self.injected_delay_ms,
                 "tokens_prompt": tokens_prompt,
                 "tokens_completion": tokens_completion,
                 "context_messages": context_messages,
@@ -764,6 +770,7 @@ def run_agent(args):
         "config": args.config,
         "tick_rate": args.tick_rate,
         "synchronous": args.synchronous,
+        "realtime": args.realtime,
         "prompt_variant": args.prompt_variant,
     }
     if args.seed is not None:
@@ -791,11 +798,14 @@ def run_agent(args):
     step_logger = None
 
     try:
+        injected_delay_ms = round(float(args.injected_delay) * 1000.0, 1)
         step_logger = StepLogger(
             step_log_path,
             source="mantle_llm" if args.provider == "mantle" else "local_llm",
             run_id=args.run_id,
             api_model=api_model,
+            realtime=args.realtime,
+            injected_delay_ms=injected_delay_ms,
         )
         print(f"Step log: {step_log_path}")
         # Get initial prompt
@@ -1155,6 +1165,21 @@ def run_agent(args):
                 "tool_calls": tool_calls_serialized,
             })
 
+            # Injected slow-model gap: an additive constant applied after a
+            # successful model response that produced a tool call, before that
+            # tool is dispatched. Realtime only (the sim clock keeps advancing
+            # during the sleep so the constant lands as a real control-loop gap;
+            # in paused/synchronous mode a sleep would not move the sim clock).
+            # Not applied on thinking / no-tool-call / provider-error paths,
+            # which return or break before reaching this point. This is an
+            # additive constant (slow-model gap match), not a target clamp.
+            if (
+                args.realtime
+                and args.injected_delay > 0.0
+                and assistant_msg.tool_calls
+            ):
+                time.sleep(args.injected_delay)
+
             # Execute each tool call
             for tc in assistant_msg.tool_calls:
                 name = tc.function.name
@@ -1443,6 +1468,8 @@ def run_agent(args):
             "context_limit": args.context_limit,
             "prompt_variant": args.prompt_variant,
             "synchronous": args.synchronous,
+            "realtime": args.realtime,
+            "injected_delay_ms": injected_delay_ms,
             "condition_id": args.condition_id,
             "run_id": args.run_id,
         }
@@ -1501,6 +1528,26 @@ def main():
     parser.add_argument(
         "--synchronous", action="store_true",
         help="Run through the manual-step synchronous bridge mode",
+    )
+    parser.add_argument(
+        "--no-realtime",
+        dest="realtime",
+        action="store_false",
+        default=True,
+        help=(
+            "Run the sim paused between control steps (task_spec realtime=False) "
+            "for a clean latency-free cell. Requires --synchronous."
+        ),
+    )
+    parser.add_argument(
+        "--injected-delay",
+        type=float,
+        default=0.0,
+        help=(
+            "Additive constant in SECONDS slept after each successful model "
+            "response and before tool dispatch (realtime only). Models a slow "
+            "model's control-loop gap; not a target clamp. Default 0.0."
+        ),
     )
     parser.add_argument(
         "--base-url", default=DEFAULT_BASE_URL,
@@ -1576,6 +1623,14 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    if not args.realtime and not args.synchronous:
+        parser.error(
+            "--no-realtime requires --synchronous: a paused sim has no wall "
+            "clock to advance between control steps unless the bridge is "
+            "stepped manually"
+        )
+    if args.injected_delay < 0.0:
+        parser.error("--injected-delay must be non-negative")
     run_agent(args)
 
 

@@ -31,6 +31,44 @@ def require_clean_pushed() -> dict[str, str]:
     return {"commit": head, "upstream_commit": upstream, "clean_status": status}
 
 
+def require_clean_head(allow_unpushed: bool = False) -> dict[str, str | None]:
+    """Provenance gate that always demands a clean, tracked==HEAD worktree.
+
+    When allow_unpushed is False this is equivalent to require_clean_pushed:
+    HEAD must also be pushed to its upstream. When allow_unpushed is True the
+    upstream-push requirement is dropped (upstream may be missing entirely),
+    but the exact HEAD commit SHA is still captured for the manifest and the
+    worktree must be clean so the recorded SHA fully describes the tree.
+    """
+    status = git_output("status", "--porcelain")
+    if status:
+        raise RuntimeError(f"worktree is not clean:\n{status}")
+    head = git_output("rev-parse", "HEAD")
+    if not allow_unpushed:
+        upstream = git_output("rev-parse", "@{u}")
+        if head != upstream:
+            raise RuntimeError(
+                f"HEAD {head} is not pushed upstream ({upstream}); pass "
+                "--allow-unpushed to record the local SHA instead"
+            )
+        return {
+            "commit": head,
+            "upstream_commit": upstream,
+            "clean_status": status,
+            "allow_unpushed": False,
+        }
+    try:
+        upstream = git_output("rev-parse", "@{u}")
+    except subprocess.CalledProcessError:
+        upstream = None
+    return {
+        "commit": head,
+        "upstream_commit": upstream,
+        "clean_status": status,
+        "allow_unpushed": True,
+    }
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
