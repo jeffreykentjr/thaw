@@ -1253,6 +1253,48 @@ pub fn publish_final_score(
     );
 }
 
+/// Number of ungated Update frames over which the terminal EpisodeScore is
+/// re-published on the state SUB socket after the episode ends in manual-step
+/// mode. The state socket is lossy, so a single publish can be dropped; re-
+/// sending for a short grace lets the client's background drain (which polls at
+/// ~100 ms) reliably observe the terminal. In manual mode the app updates at
+/// ~1 kHz, so this is roughly a 0.24 s grace. The control-socket final_score
+/// request remains the authoritative on-demand fallback (A1/#181).
+pub const TERMINAL_REPUBLISH_FRAMES: u32 = 240;
+
+/// Re-publish the terminal EpisodeScore for a bounded grace after finalization
+/// (manual-step mode only). publish_final_score does the first publish inside
+/// the gated FixedUpdate tick that ends the episode; this ungated Update system
+/// keeps re-sending it while the app stays alive during the exit grace, so a
+/// dropped state-SUB terminal message is re-delivered instead of mislabelling
+/// a completed run (A1/#181).
+pub fn republish_terminal_score(
+    sockets: Res<ZmqSockets>,
+    clock: Res<SimClock>,
+    running: Res<EpisodeRunning>,
+    manual: Res<crate::ecs::resources::ManualStepController>,
+    outcome: Option<ResMut<crate::scoring::EpisodeOutcome>>,
+) {
+    if running.0 || !manual.enabled {
+        return;
+    }
+    let Some(mut outcome) = outcome else {
+        return;
+    };
+    // Wait for publish_final_score to do the first publish, then re-send.
+    if !outcome.published || outcome.republishes >= TERMINAL_REPUBLISH_FRAMES {
+        return;
+    }
+    outcome.republishes += 1;
+    let payload = net::serialize(&outcome.score, sockets.use_json);
+    let msg = net::build_state_message(clock.tick, &payload);
+    if let Err(e) = sockets.state_pub.send(&msg, zmq::DONTWAIT)
+        && e != zmq::Error::EAGAIN
+    {
+        eprintln!("thaw: terminal re-publish send error: {}", e);
+    }
+}
+
 // -- Handshake system (runs in Update, not FixedUpdate, for responsiveness) --
 
 pub fn handle_control_messages(
