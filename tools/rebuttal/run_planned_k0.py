@@ -16,33 +16,37 @@ def main() -> int:
     parser.add_argument(
         "--schedule-dir",
         type=Path,
-        default=ROOT / "rebuttal/runs/scripted_30seed",
+        default=ROOT / "rebuttal/runs/scripted_30seed_fixed",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT / "rebuttal/runs/scripted_30seed/planned_k0.jsonl",
+        default=ROOT / "rebuttal/runs/scripted_30seed_fixed/planned_k0.jsonl",
     )
-    parser.add_argument("--seed-count", type=int, default=30)
     parser.add_argument("--max-parallel", type=int, default=8)
     args = parser.parse_args()
     failures = args.schedule_dir / "failures"
+    failures.mkdir(parents=True, exist_ok=True)
+    logs = args.schedule_dir / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
     schedules = {
         ("route_phased", mode): args.schedule_dir
         / f"schedule_route_phased_{mode}.json"
         for mode in ("first_feasible", "exhaustive")
     }
+    # K=0 is deterministic: a single seed fully characterizes each planned
+    # control. (The committed 30-seed control was a pseudo-replicate, #190.)
     specs = [
-        ("dp_replay", "route_phased", mode, 0, 0.0, seed, "planned_k0")
+        ("dp_replay", "route_phased", mode, 0, 0.0, 0, "planned_k0", "plain")
         for mode in ("first_feasible", "exhaustive")
-        for seed in range(args.seed_count)
     ]
     records = []
     with concurrent.futures.ThreadPoolExecutor(
         max_workers=args.max_parallel
     ) as pool:
         futures = [
-            pool.submit(run_one, spec, schedules, failures) for spec in specs
+            pool.submit(run_one, spec, schedules, failures, logs)
+            for spec in specs
         ]
         for future in concurrent.futures.as_completed(futures):
             records.append(future.result())

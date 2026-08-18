@@ -17,3 +17,6 @@ logs/
 results/
 tools/runs/
 # Thaw OpenReward Credentials Backup
+
+# Vendored 311MB r7 archive (see E1): kept local, not committed pending storage decision
+rebuttal/data/post_retune_r7/
