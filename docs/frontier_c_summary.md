@@ -13,7 +13,7 @@ Same models, rates, seeds. Continuous = C1 realtime cells; paused = synchronous 
 | luna_24hz | 0/10 | 4452 | 3.4 | 0/10 | 4519 | 8.6 | +67 |
 | luna_32hz | 0/10 | 4377 | 2.0 | 0/10 | 4731 | 10.4 | +354 |
 
-**Finding:** pausing the clock raises survival and deposits but yields 0/40 wins. Latency is necessary but not sufficient; removing it does not make frontier control succeed.
+**Finding:** pausing the clock raises survival for Terra (median +356/+872, 9/10 seeds) and luna_32hz (+355, 8/10); luna_24hz is within noise (median paired delta 0). Completed deposits rise, but part of that is mechanical (synchronous mode blocks the tool until an action resolves, so deposits land as success rather than pending/failed under real-time staleness) - report "more completed deposits," not "better control." Either way 0/40 wins: latency is necessary but not sufficient. (Per-seed LLM variance is large - lead with the seed-sign counts, not the point magnitudes.)
 
 ## C3 - paired latency injection (clean causal test)
 
@@ -25,5 +25,5 @@ One model (Terra) at 24 Hz, same seeds; native vs +0.854 s injected delay (targe
 | terra +0.854s | 0/10 | 58.0 | 4729 | 6.5 |
 | (luna native, ref) | 0/10 | 60.0 | 4452 | 3.4 |
 
-**Finding:** injecting latency at fixed model quality (gap 40->58 ticks) lowers survival (5151->4729) and deposits. Terra-with-Luna's-latency (4729) approaches but stays above Luna native (4452), so latency explains most of the Terra-Luna gap with a small residual capability difference.
+**Finding:** injecting latency at fixed model quality (gap 40->58 ticks) lowers survival (5151->4729; 8/10 paired seeds drop) and deposits. Terra-with-Luna's-latency (4729) approaches but stays above Luna native (4452): injected latency closes ~60% of the survival gap and ~48% of the deposit gap, leaving a 40-52% residual capability difference. Latency explains a majority of the survival gap, but the residual is not small.
 
