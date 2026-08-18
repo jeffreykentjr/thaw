@@ -65,6 +65,11 @@ DEFAULT_TIMEOUT_SECONDS = 300.0
 # Two-sided 95% normal quantile for contrast confidence intervals.
 Z95 = 1.959963984540054
 VALID_OUTCOMES = {"win", "loss"}
+# The heuristic agent tags every result with the per-dispatch shaping plus
+# terminal survival reward. Pre-migration runs (e.g. factorial-v1) used the
+# plain "dispatch_time_v1" tag that omitted the terminal term; the current
+# binary always emits the "+terminal" tag, so the validator pins that.
+REWARD_ATTRIBUTION = "dispatch_time_v1+terminal"
 FACTOR_NAMES = ("scientists", "drains", "k")
 METRIC_NAMES = ("outcome", "survival", "reward", "deposits")
 RESULT_PREFIX = "RESULT_JSON:"
@@ -264,7 +269,7 @@ def result_validation_error(
         "synchronous": True,
         "action_interval_ticks": spec["k"] if spec["k"] else None,
         "action_interval_jitter_cv": JITTER_CV,
-        "reward_attribution": "dispatch_time_v1",
+        "reward_attribution": REWARD_ATTRIBUTION,
         "mode": "endurance",
         "prompt_variant": "default",
     }
