@@ -52,10 +52,11 @@ MAX_STEPS = 40_000
 SEEDS = tuple(range(30))
 K_LEVELS = (0, 10)
 # Positive jitter CV so the latency-gate RNG (seeded from --seed) makes
-# seeds carry a genuine within-cell error term. The gate is only active
-# when K > 0, so K=0 cells stay deterministic by construction (no
-# stochastic mechanism exists at K=0); the error term lives in the K>0
-# cells and the pooled contrast standard errors are estimated from them.
+# seeds carry a genuine within-cell error term. The gate only draws jitter
+# when K > 0, so the jitter-driven error term lives in the K>0 cells; K=0
+# cells get no jitter and are near-deterministic (any residual within-cell
+# variance there comes from the sim itself, not the gate). Pooled contrast
+# standard errors are estimated from whichever cells carry variance.
 JITTER_CV = 0.5
 CONFIG_COUNT = 4
 CELL_COUNT = len(K_LEVELS) * CONFIG_COUNT
@@ -779,8 +780,7 @@ def _sample_moments(samples: list[float]) -> tuple[float, float, float]:
 
     Uses the unbiased (n-1) variance estimator. A cell with no within-cell
     variance (every seed identical) yields std == sem == 0.0; this is the
-    honest state of the K=0 cells, where the latency gate is inactive and
-    no stochastic mechanism exists.
+    usual state of the K=0 cells, where the latency gate draws no jitter.
     """
     n = len(samples)
     mean = math.fsum(samples) / n
@@ -907,8 +907,9 @@ def compute_analysis(
         "replicate_interpretation": (
             "Seeds carry latency-gate jitter (cv>0), so within a cell they "
             "are independent stochastic replicates wherever K>0. K=0 cells "
-            "are deterministic (gate inactive); their within-cell variance "
-            "is 0 and they contribute no error term."
+            "get no gate jitter and are near-deterministic; most carry zero "
+            "within-cell variance, though the sim can still surface minor "
+            "seed sensitivity there. See cells_with_within_cell_variance."
         ),
         "contrast_formula": (
             f"(2/{CELL_COUNT}) * sum_i(y_i * product_{{j in S}} x_ij)"
