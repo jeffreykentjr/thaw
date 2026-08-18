@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -20,6 +21,26 @@ import toml
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON = ROOT / ".venv" / "bin" / "python"
 RESULT_RE = re.compile(r"^RESULT_JSON:\s*(\{.*\})\s*$", re.MULTILINE)
+
+
+def _sim_binary_path() -> str | None:
+    """Resolve the thaw-sim binary the harness will actually use (E3 provenance)."""
+    explicit = os.environ.get("THAW_SIM_BINARY")
+    if explicit and Path(explicit).exists():
+        return explicit
+    candidate = ROOT / "target" / "release" / "thaw-sim"
+    return str(candidate) if candidate.exists() else None
+
+
+def _sim_sha256() -> str | None:
+    binary = _sim_binary_path()
+    if not binary:
+        return None
+    digest = hashlib.sha256()
+    with open(binary, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 BOUNDARY_CELLS = (
     ("heuristic", "route_phased", None, (0, 10, 20)),
@@ -105,6 +126,8 @@ def command_for(
     k: int,
     cv: float,
     seed: int,
+    arm: str,
+    action_log: Path,
 ) -> list[str]:
     script = ROOT / "tools" / "baselines" / f"{agent}_agent.py"
     cmd = [
@@ -117,13 +140,15 @@ def command_for(
         "--max-steps",
         "40000",
         "--action-log",
-        "/dev/null",
+        str(action_log),
         "--seed",
         str(seed),
     ]
     if agent == "dp_replay":
         assert schedule is not None and mode is not None
         cmd.extend(["--schedule", str(schedule)])
+    if arm == "commit_window":
+        cmd.append("--commit-window")
     if k > 1:
         cmd.extend(["--action-interval-ticks", str(k)])
     if cv > 0:
@@ -157,11 +182,15 @@ def run_one(
     spec: tuple,
     schedules: dict[tuple[str, str], Path],
     failures: Path,
+    logs: Path,
     timeout_seconds: float = 300,
 ) -> dict:
-    agent, episode, mode, k, cv, seed, family = spec
+    agent, episode, mode, k, cv, seed, family, arm = spec
     schedule = schedules.get((episode, mode)) if mode else None
-    cmd = command_for(agent, episode, mode, schedule, k, cv, seed)
+    arm_tag = "_cw" if arm == "commit_window" else ""
+    stem = f"{family}_{agent}_{episode}_{mode or 'none'}_K{k}_cv{cv}_s{seed}{arm_tag}"
+    action_log = logs / f"{stem}.jsonl"
+    cmd = command_for(agent, episode, mode, schedule, k, cv, seed, arm, action_log)
     started = time.monotonic()
     returncode = 1
     stdout = ""
@@ -181,13 +210,13 @@ def run_one(
         "action_interval_ticks": k,
         "action_interval_jitter_cv": cv,
         "seed": seed,
+        "arm": arm,
+        "action_log": str(action_log),
         "elapsed_seconds": elapsed,
         "returncode": returncode,
         "command": cmd,
     }
-    failure_path = failures / (
-        f"{family}_{agent}_{episode}_{mode or 'none'}_K{k}_cv{cv}_s{seed}.log"
-    )
+    failure_path = failures / f"{stem}.log"
     if returncode == 0 and matches:
         failure_path.unlink(missing_ok=True)
         record["status"] = "ok"
@@ -204,26 +233,47 @@ def run_one(
     return record
 
 
+def _arms_for(agent: str) -> tuple[str, ...]:
+    # The plain reactive tree and a commit-window variant that will not
+    # re-dispatch to a scientist with an in-flight action (a reviewer's
+    # experiment; the K=0-collapse mechanism, D5). dp_replay has no
+    # --commit-window flag, so it runs the plain arm only.
+    return ("plain", "commit_window") if agent == "heuristic" else ("plain",)
+
+
+def _cell_seeds(seeds: range, cv: float) -> range:
+    # cv=0 is deterministic (verified by the pilot determinism gate): a single
+    # seed fully characterizes the cell, so replicating 30 seeds is wasted
+    # compute and statistically a pseudo-replicate (#190). cv>0 cells are
+    # genuine replicates and keep the full seed set.
+    return seeds if cv > 0 else range(1)
+
+
 def build_specs(seeds: range) -> list[tuple]:
     specs = []
     for agent, episode, mode, ks in BOUNDARY_CELLS:
         for k in ks:
             cvs = (0.0,) if k <= 1 else CVS
             for cv in cvs:
-                for seed in seeds:
-                    specs.append((agent, episode, mode, k, cv, seed, "boundary"))
+                for arm in _arms_for(agent):
+                    for seed in _cell_seeds(seeds, cv):
+                        specs.append(
+                            (agent, episode, mode, k, cv, seed, "boundary", arm)
+                        )
     for episode in ABLATION_NAMES:
         for k in (0, 10):
-            for seed in seeds:
-                specs.append(
-                    ("heuristic", episode, None, k, 0.0, seed, "ablation")
-                )
+            # ablations run at cv=0 (deterministic) -> single seed per arm.
+            for arm in _arms_for("heuristic"):
+                for seed in _cell_seeds(seeds, 0.0):
+                    specs.append(
+                        ("heuristic", episode, None, k, 0.0, seed, "ablation", arm)
+                    )
     return specs
 
 
 def spec_key(spec: tuple) -> tuple:
-    agent, episode, mode, k, cv, seed, family = spec
-    return family, agent, episode, mode, k, cv, seed
+    agent, episode, mode, k, cv, seed, family, arm = spec
+    return family, agent, episode, mode, k, cv, seed, arm
 
 
 def record_key(record: dict) -> tuple:
@@ -235,6 +285,7 @@ def record_key(record: dict) -> tuple:
         record["action_interval_ticks"],
         record["action_interval_jitter_cv"],
         record["seed"],
+        record.get("arm", "plain"),
     )
 
 
@@ -254,6 +305,8 @@ def main() -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     failures = args.out_dir / "failures"
     failures.mkdir(exist_ok=True)
+    logs = args.out_dir / "logs"
+    logs.mkdir(exist_ok=True)
     generated = write_ablation_configs()
     output_path = args.out_dir / "summary.jsonl"
     output_lock = threading.Lock()
@@ -290,10 +343,14 @@ def main() -> int:
             "commit": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
             ).strip(),
+            "sim_binary": _sim_binary_path(),
+            "sim_sha256": _sim_sha256(),
             "seed_count": args.seed_count,
             "cvs": CVS,
             "boundary_cells": BOUNDARY_CELLS,
             "ablations": ABLATION_NAMES,
+            "arms": ("plain", "commit_window"),
+            "cv0_single_seed": True,
             "run_count": len(specs),
         }
         if not args.repair_failures:
@@ -313,6 +370,7 @@ def main() -> int:
                         spec,
                         schedules,
                         failures,
+                        logs,
                         args.run_timeout_seconds,
                     )
                     for spec in specs

@@ -9,6 +9,7 @@ import gzip
 import hashlib
 import json
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -16,8 +17,10 @@ from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE = Path(
-    "$CHECKOUT/"
-    "paper/data/post_retune_r7"
+    os.environ.get(
+        "THAW_R7_ROOT",
+        str(ROOT / "rebuttal" / "data" / "post_retune_r7"),
+    )
 )
 GUIDED_ROOT = ROOT / "rebuttal" / "runs" / "guided_v1"
 FRONTIER_ROOT = ROOT / "rebuttal" / "runs" / "frontier_n10_v1"
