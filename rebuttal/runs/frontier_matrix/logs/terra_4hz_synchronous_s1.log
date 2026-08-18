@@ -1,0 +1,36 @@
+Starting environment: config=route_phased tick_rate=4.0
+Step log: rebuttal/runs/frontier_matrix/traces/terra_4hz_synchronous_s1.jsonl
+  [0] observe(agent=0) -> == Tick 1 | Sim Time 0.2s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 1 | Sim Time 0.2s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [3] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [4] gather -> error: 1 validation error for GatherParams
+resource_node
+  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='node_9', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing
+  [5] gather(agent=0) -> == Tick 448 | Sim Time 112.0s | 16 ticks elapsed since your last command == | reward=0.050
+  [6] gather(agent=1) -> == Tick 464 | Sim Time 116.0s | 16 ticks elapsed since your last command == | reward=0.050
+  [7] gather(agent=0) -> == Tick 480 | Sim Time 120.0s | 16 ticks elapsed since your last command == | reward=0.050
+  [8] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [9] process(agent=0) -> == Tick 672 | Sim Time 168.0s | 31 ticks elapsed since your last command == | reward=0.100
+  [10] deposit(agent=0) -> == Tick 673 | Sim Time 168.2s | 1 ticks elapsed since your last command == | reward=0.299
+  [11] process(agent=0) -> == Tick 704 | Sim Time 176.0s | 31 ticks elapsed since your last command == | reward=0.100
+  [12] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [13] deposit(agent=0) -> == Tick 975 | Sim Time 243.8s | 1 ticks elapsed since your last command == | reward=0.299
+  [14] process(agent=1) -> == Tick 1006 | Sim Time 251.5s | 31 ticks elapsed since your last command == | reward=0.100
+  [15] deposit(agent=1) -> == Tick 1007 | Sim Time 251.8s | 1 ticks elapsed since your last command == | reward=0.300
+  [16] observe(agent=0) -> == Tick 1007 | Sim Time 251.8s | 0 ticks elapsed since your last command == | reward=0.000
+  [17] move_to(agent=0) -> Move dispatched: agent 0 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [18] gather(agent=0) -> == Tick 1184 | Sim Time 296.0s | 16 ticks elapsed since your last command == | reward=0.050
+  [19] move_to(agent=1) -> Move dispatched: agent 1 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: openai.gpt-5.6-terra
+  Steps: 20
+  Total reward: 1.398
+  Step log: rebuttal/runs/frontier_matrix/traces/terra_4hz_synchronous_s1.jsonl
+  Outcome: max steps reached
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "mantle", "model": "openai.gpt-5.6-terra", "config": "route_phased", "seed": 1, "steps": 20, "total_reward": 1.3981, "context_limit": 8192, "prompt_variant": "default", "synchronous": true, "condition_id": "terra_4hz_synchronous", "outcome": "max_steps_reached"}

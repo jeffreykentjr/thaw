@@ -1,0 +1,11 @@
+Episode: ~/Documents/scratch/thaw-rebuttal/episodes/route_interconnected.toml
+  horizon=36000, agents=4, slots=4, processing=4
+  buffer resolution: 5.0 units
+
+FEASIBLE  dp_min=46.39  verified_min=46.40 (power @ tick 599)
+
+  thermal   : deposited=  339, final_buffer=85.40
+  power     : deposited=  309, final_buffer=64.75
+  biofilter : deposited=  334, final_buffer=54.78
+
+Wrote per-round trace to rebuttal/runs/scripted_30seed/schedule_route_interconnected_exhaustive.json

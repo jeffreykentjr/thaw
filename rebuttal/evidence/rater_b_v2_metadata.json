@@ -1,0 +1,8 @@
+{
+  "rater_id": "019fa18c-e33b-75b1-b83b-ae3446d15bff",
+  "session_id": "019fa18c-e33b-75b1-b83b-ae3446d15bff",
+  "labeled_at": "2026-07-27T04:14:33+01:00",
+  "reviewed_commit": "60e3eb2428a4b8a099b02c00d509b04893c5c7d5",
+  "blind_sample_sha256": "02cf3132bee7adc404e558a81273962216a422eb052e7899d7a36d636afaccc7",
+  "independent": true
+}

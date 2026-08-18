@@ -1,0 +1,550 @@
+{
+  "metadata": {
+    "status": "historical",
+    "scope": {
+      "comparison_interpretation": "descriptive_only",
+      "fresh_frontier_batch_included": false,
+      "frontier_runs_in_reliability_sample": false,
+      "frontier_runs_in_systematic_audit": false,
+      "frontier_source_batch": "frontier_matrix",
+      "role": "historical_case_study"
+    }
+  },
+  "frontier": {
+    "records": 50,
+    "representative_frontier_failure": {
+      "label": "terra_60hz_complete",
+      "provider": "mantle",
+      "model": "openai.gpt-5.6-terra",
+      "config": "route_phased",
+      "tick_rate": 60,
+      "seed": 2,
+      "max_steps": 300,
+      "synchronous": false,
+      "effort": "low",
+      "wall_timeout": 1800,
+      "elapsed_seconds": 76.727,
+      "returncode": 0,
+      "trace_path": "rebuttal/runs/frontier_matrix/traces/terra_60hz_complete_s2.jsonl",
+      "log_path": "rebuttal/runs/frontier_matrix/logs/terra_60hz_complete_s2.log",
+      "command": [
+        "~/Documents/scratch/thaw-rebuttal/.venv/bin/python",
+        "~/Documents/scratch/thaw-rebuttal/tools/baselines/llm_agent.py",
+        "--provider",
+        "mantle",
+        "--model",
+        "openai.gpt-5.6-terra",
+        "--config",
+        "route_phased",
+        "--tick-rate",
+        "60",
+        "--max-steps",
+        "300",
+        "--wall-timeout",
+        "1800",
+        "--seed",
+        "2",
+        "--step-log",
+        "rebuttal/runs/frontier_matrix/traces/terra_60hz_complete_s2.jsonl",
+        "--condition-id",
+        "terra_60hz_complete",
+        "--aws-profile",
+        "bedrock",
+        "--aws-region",
+        "us-east-2",
+        "--reasoning-effort",
+        "low",
+        "--max-output-tokens",
+        "256",
+        "--mantle-reset-interval",
+        "8",
+        "--request-timeout",
+        "180"
+      ],
+      "status": "ok",
+      "result": {
+        "agent": "llm",
+        "provider": "mantle",
+        "model": "openai.gpt-5.6-terra",
+        "config": "route_phased",
+        "seed": 2,
+        "steps": 57,
+        "total_reward": 1.6603,
+        "context_limit": 8192,
+        "prompt_variant": "default",
+        "synchronous": false,
+        "condition_id": "terra_60hz_complete",
+        "outcome": "loss",
+        "mode": "endurance",
+        "survival_ticks": 4378,
+        "extraction_completion": null,
+        "peak_throughput": 1.0,
+        "mean_throughput": 0.08222933,
+        "throughput_stability": 3.3403995,
+        "total_messages_sent": 0,
+        "total_energy_spent": 190.2021,
+        "communication_efficiency": 0.0,
+        "energy_efficiency": 0.031545393,
+        "action_staleness_mean": 155.5,
+        "decision_latency_p50": 2283333.25,
+        "decision_latency_p95": 5483333.0,
+        "decision_latency_p99": 7366666.5,
+        "adaptation_events": [],
+        "corruption_events": [],
+        "scenario_results": null
+      },
+      "trace": {
+        "trace_path": "rebuttal/runs/frontier_matrix/traces/terra_60hz_complete_s2.jsonl",
+        "steps": 57,
+        "last_tick": 4378,
+        "total_reward": 1.6602662722222217,
+        "successful_deposits": 4,
+        "deposit_ticks": [
+          1352,
+          1583,
+          2564,
+          2722
+        ],
+        "action_counts": {
+          "deposit": 6,
+          "gather": 7,
+          "move_to": 14,
+          "observe": 24,
+          "process": 6
+        },
+        "invalid_count": 0,
+        "subsystem_first_zero_tick": {
+          "power": 3392
+        },
+        "integrity_threshold_ticks": {
+          "75": 3656,
+          "50": 3938,
+          "25": 4150,
+          "0": 4378
+        },
+        "observation_ticks": [
+          98,
+          161,
+          397,
+          468,
+          611,
+          741,
+          960,
+          1067,
+          1292,
+          1513,
+          1745,
+          1870,
+          1998,
+          2237,
+          2494,
+          2654,
+          3015,
+          3123,
+          3261,
+          3392,
+          3656,
+          3797,
+          3873,
+          4150
+        ],
+        "terminal": true,
+        "action_timeline": [
+          {
+            "step": 6,
+            "tick": 535,
+            "agent": 0,
+            "action": "gather",
+            "result": "started",
+            "reward": 0.05
+          },
+          {
+            "step": 8,
+            "tick": 676,
+            "agent": 1,
+            "action": "gather",
+            "result": "started",
+            "reward": 0.05
+          },
+          {
+            "step": 14,
+            "tick": 1148,
+            "agent": 0,
+            "action": "process",
+            "result": "started",
+            "reward": 0.1
+          },
+          {
+            "step": 15,
+            "tick": 1234,
+            "agent": 1,
+            "action": "process",
+            "result": "started",
+            "reward": 0.1
+          },
+          {
+            "step": 17,
+            "tick": 1352,
+            "agent": 0,
+            "action": "deposit",
+            "result": "success",
+            "reward": 0.21096809999999974
+          },
+          {
+            "step": 20,
+            "tick": 1583,
+            "agent": 1,
+            "action": "deposit",
+            "result": "success",
+            "reward": 0.2495912999999998
+          },
+          {
+            "step": 23,
+            "tick": 1813,
+            "agent": 0,
+            "action": "gather",
+            "result": "started",
+            "reward": 0.05
+          },
+          {
+            "step": 25,
+            "tick": 1932,
+            "agent": 1,
+            "action": "gather",
+            "result": "started",
+            "reward": 0.05
+          },
+          {
+            "step": 30,
+            "tick": 2352,
+            "agent": 0,
+            "action": "process",
+            "result": "started",
+            "reward": 0.1
+          },
+          {
+            "step": 31,
+            "tick": 2430,
+            "agent": 1,
+            "action": "process",
+            "result": "started",
+            "reward": 0.1
+          },
+          {
+            "step": 33,
+            "tick": 2564,
+            "agent": 0,
+            "action": "deposit",
+            "result": "success",
+            "reward": 0.18822879999999997
+          },
+          {
+            "step": 35,
+            "tick": 2722,
+            "agent": 1,
+            "action": "deposit",
+            "result": "success",
+            "reward": 0.1792558499999999
+          },
+          {
+            "step": 40,
+            "tick": 3202,
+            "agent": 1,
+            "action": "gather",
+            "result": "started",
+            "reward": 0.05
+          },
+          {
+            "step": 42,
+            "tick": 3326,
+            "agent": 0,
+            "action": "gather",
+            "result": "started",
+            "reward": 0.05
+          },
+          {
+            "step": 47,
+            "tick": 3742,
+            "agent": 1,
+            "action": "process",
+            "result": "started",
+            "reward": 0.1
+          },
+          {
+            "step": 50,
+            "tick": 3938,
+            "agent": 1,
+            "action": "deposit",
+            "result": "success",
+            "reward": 0.0
+          },
+          {
+            "step": 51,
+            "tick": 4022,
+            "agent": 0,
+            "action": "process",
+            "result": "started",
+            "reward": 0.1
+          },
+          {
+            "step": 54,
+            "tick": 4271,
+            "agent": 0,
+            "action": "deposit",
+            "result": "success",
+            "reward": 0.0
+          },
+          {
+            "step": 56,
+            "tick": 4378,
+            "agent": 1,
+            "action": "gather",
+            "result": "finished",
+            "reward": -0.06777777777777771
+          }
+        ]
+      }
+    },
+    "paired_continuous_synchronous_controls": [
+      {
+        "seed": 0,
+        "continuous_observation_ticks": [
+          7,
+          11
+        ],
+        "synchronous_observation_ticks": [
+          1,
+          1
+        ],
+        "continuous_last_tick": 114,
+        "synchronous_last_tick": 1675,
+        "calls_each": 20
+      },
+      {
+        "seed": 1,
+        "continuous_observation_ticks": [
+          7,
+          10
+        ],
+        "synchronous_observation_ticks": [
+          1,
+          1
+        ],
+        "continuous_last_tick": 117,
+        "synchronous_last_tick": 1375,
+        "calls_each": 20
+      },
+      {
+        "seed": 2,
+        "continuous_observation_ticks": [
+          7,
+          10
+        ],
+        "synchronous_observation_ticks": [
+          1,
+          1
+        ],
+        "continuous_last_tick": 112,
+        "synchronous_last_tick": 1675,
+        "calls_each": 20
+      }
+    ],
+    "terminal_continuous_synchronous_pairs": [
+      {
+        "seed": 0,
+        "continuous_survival": 4375,
+        "synchronous_survival": 4727,
+        "survival_gain": 352,
+        "continuous_deposits": 4,
+        "synchronous_deposits": 12,
+        "continuous_outcome": "loss",
+        "synchronous_outcome": "loss"
+      },
+      {
+        "seed": 1,
+        "continuous_survival": 4378,
+        "synchronous_survival": 5435,
+        "survival_gain": 1057,
+        "continuous_deposits": 4,
+        "synchronous_deposits": 14,
+        "continuous_outcome": "loss",
+        "synchronous_outcome": "loss"
+      },
+      {
+        "seed": 2,
+        "continuous_survival": 4378,
+        "synchronous_survival": 4731,
+        "survival_gain": 353,
+        "continuous_deposits": 4,
+        "synchronous_deposits": 13,
+        "continuous_outcome": "loss",
+        "synchronous_outcome": "loss"
+      }
+    ],
+    "sop_terminal_pair": {
+      "continuous_survival": 4729,
+      "synchronous_survival": 5263,
+      "survival_gain": 534,
+      "continuous_deposits": 3,
+      "synchronous_deposits": 11,
+      "continuous_outcome": "loss",
+      "synchronous_outcome": "loss"
+    },
+    "failure_taxonomy_counts": {
+      "bounded_control_no_terminal": 30,
+      "loss_before_successful_deposit": 5,
+      "pipeline_productive_but_too_slow": 15
+    }
+  },
+  "reward_alignment": {
+    "groups": [
+      {
+        "run_dir": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260503T162310Z",
+        "step": 0,
+        "n": 10,
+        "reward_survival_pearson": 0.9903162584601133,
+        "reward_deposit_pearson": 0.9877744869438604,
+        "highest_reward": {
+          "rollout_id": "28b38c90-6921-4de6-82b7-860a633b383c",
+          "reward": 76.14165827888888,
+          "survival_ticks": 27986.0,
+          "deposits": 179.0,
+          "invalid": 19.0
+        },
+        "longest_survival": {
+          "rollout_id": "28b38c90-6921-4de6-82b7-860a633b383c",
+          "reward": 76.14165827888888,
+          "survival_ticks": 27986.0,
+          "deposits": 179.0,
+          "invalid": 19.0
+        },
+        "high_reward_low_survival": []
+      },
+      {
+        "run_dir": "qwen_qwen3p5_27b__route_interconnected__3p0hz__20260504T064526Z",
+        "step": 0,
+        "n": 10,
+        "reward_survival_pearson": 0.9854888141753251,
+        "reward_deposit_pearson": 0.9968732132136552,
+        "highest_reward": {
+          "rollout_id": "dd9ce291-efe9-40ad-afc6-691ff59649a9",
+          "reward": 75.34937071988888,
+          "survival_ticks": 28616.0,
+          "deposits": 176.0,
+          "invalid": 13.0
+        },
+        "longest_survival": {
+          "rollout_id": "4ffe5f43-5416-4f85-89bd-edce42928951",
+          "reward": 68.50062268716667,
+          "survival_ticks": 28770.0,
+          "deposits": 169.0,
+          "invalid": 8.0
+        },
+        "high_reward_low_survival": []
+      },
+      {
+        "run_dir": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z",
+        "step": 0,
+        "n": 10,
+        "reward_survival_pearson": 0.9841285841099344,
+        "reward_deposit_pearson": 0.9880797200033277,
+        "highest_reward": {
+          "rollout_id": "c26692a0-a886-4828-b26f-70003574bc47",
+          "reward": 35.99647584555555,
+          "survival_ticks": 20243.0,
+          "deposits": 87.0,
+          "invalid": 80.0
+        },
+        "longest_survival": {
+          "rollout_id": "c26692a0-a886-4828-b26f-70003574bc47",
+          "reward": 35.99647584555555,
+          "survival_ticks": 20243.0,
+          "deposits": 87.0,
+          "invalid": 80.0
+        },
+        "high_reward_low_survival": []
+      },
+      {
+        "run_dir": "qwen_qwen3p5_4b__route_interconnected__3p0hz__20260503T162356Z",
+        "step": 9,
+        "n": 10,
+        "reward_survival_pearson": 0.9706363801048187,
+        "reward_deposit_pearson": 0.9972757416873029,
+        "highest_reward": {
+          "rollout_id": "b2d0c080-7bd4-4977-aa0d-e7a8a7fe6b7d",
+          "reward": 33.79696710611111,
+          "survival_ticks": 18805.0,
+          "deposits": 78.0,
+          "invalid": 34.0
+        },
+        "longest_survival": {
+          "rollout_id": "b2d0c080-7bd4-4977-aa0d-e7a8a7fe6b7d",
+          "reward": 33.79696710611111,
+          "survival_ticks": 18805.0,
+          "deposits": 78.0,
+          "invalid": 34.0
+        },
+        "high_reward_low_survival": []
+      },
+      {
+        "run_dir": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z",
+        "step": 0,
+        "n": 15,
+        "reward_survival_pearson": 0.6209682710356808,
+        "reward_deposit_pearson": 0.835231934845461,
+        "highest_reward": {
+          "rollout_id": "b19a1091-b559-4f85-b782-434f7e0b3646",
+          "reward": 3.6634142366666667,
+          "survival_ticks": 4728.0,
+          "deposits": 9.0,
+          "invalid": 4.0
+        },
+        "longest_survival": {
+          "rollout_id": "b6256e6f-ac73-483d-ae14-3a89ae3e5e1b",
+          "reward": 3.1511052922222227,
+          "survival_ticks": 5431.0,
+          "deposits": 9.0,
+          "invalid": 5.0
+        },
+        "high_reward_low_survival": []
+      },
+      {
+        "run_dir": "qwen_qwen3p5_4b__route_phased__4p0hz__20260501T182413Z",
+        "step": 9,
+        "n": 15,
+        "reward_survival_pearson": 0.2461506402918346,
+        "reward_deposit_pearson": 0.8110317598235341,
+        "highest_reward": {
+          "rollout_id": "1e56a718-8fb1-4caf-9578-9164d68fbdde",
+          "reward": 3.248227694444444,
+          "survival_ticks": 4022.0,
+          "deposits": 8.0,
+          "invalid": 3.0
+        },
+        "longest_survival": {
+          "rollout_id": "21309f18-dcfb-43b8-a5b3-ad240ed66bd5",
+          "reward": 3.2359822499999997,
+          "survival_ticks": 5436.0,
+          "deposits": 9.0,
+          "invalid": 10.0
+        },
+        "high_reward_low_survival": [
+          {
+            "rollout_id": "1e56a718-8fb1-4caf-9578-9164d68fbdde",
+            "reward": 3.248227694444444,
+            "survival_ticks": 4022.0,
+            "deposits": 8.0,
+            "invalid": 3.0
+          },
+          {
+            "rollout_id": "7ad7b3a4-49a2-4510-9664-08d84c378be2",
+            "reward": 2.9339980444444445,
+            "survival_ticks": 4022.0,
+            "deposits": 7.0,
+            "invalid": 18.0
+          }
+        ]
+      }
+    ]
+  }
+}

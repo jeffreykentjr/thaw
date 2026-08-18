@@ -1,0 +1,70 @@
+Starting environment: config=route_phased tick_rate=60.0
+Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/terra_60hz_complete/traces/terra_60hz_complete_s0_a0.jsonl
+  [0] observe(agent=0) -> == Tick 90 | Sim Time 1.5s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 154 | Sim Time 2.6s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [3] move_to(agent=1) -> Move dispatched: agent 1 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+  [4] observe(agent=0) -> == Tick 389 | Sim Time 6.5s | 95 ticks elapsed since your last command == | reward=0.000
+  [5] observe(agent=0) -> == Tick 480 | Sim Time 8.0s | 186 ticks elapsed since your last command == | reward=0.000
+  [6] gather -> error: 1 validation error for GatherParams
+resource_node
+  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='node_7', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.12/v/int_parsing
+  [7] gather(agent=0) -> == Tick 712 | Sim Time 11.9s | 418 ticks elapsed since your last command == | reward=0.050
+  [8] observe(agent=1) -> == Tick 791 | Sim Time 13.2s | 79 ticks elapsed since your last command == | reward=0.000
+  [9] gather(agent=1) -> == Tick 856 | Sim Time 14.3s | 144 ticks elapsed since your last command == | reward=0.050
+  [10] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [11] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [12] observe(agent=0) -> == Tick 1123 | Sim Time 18.7s | 88 ticks elapsed since your last command == | reward=0.000
+  [13] observe(agent=0) -> == Tick 1233 | Sim Time 20.6s | 198 ticks elapsed since your last command == | reward=0.000
+  [14] process(agent=0) -> == Tick 1313 | Sim Time 21.9s | 278 ticks elapsed since your last command == | reward=0.100
+  [15] process(agent=1) -> == Tick 1396 | Sim Time 23.3s | 83 ticks elapsed since your last command == | reward=0.100
+  [16] observe(agent=0) -> == Tick 1473 | Sim Time 24.5s | 77 ticks elapsed since your last command == | reward=0.000
+  [17] deposit(agent=0) -> == Tick 1541 | Sim Time 25.7s | 145 ticks elapsed since your last command == | reward=0.227
+  [18] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [19] observe(agent=1) -> == Tick 1719 | Sim Time 28.6s | 80 ticks elapsed since your last command == | reward=0.000
+  [20] deposit(agent=1) -> == Tick 1803 | Sim Time 30.0s | 164 ticks elapsed since your last command == | reward=0.164
+  [21] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [22] observe(agent=0) -> == Tick 2001 | Sim Time 33.3s | 83 ticks elapsed since your last command == | reward=0.000
+  [23] gather(agent=0) -> == Tick 2081 | Sim Time 34.7s | 163 ticks elapsed since your last command == | reward=0.050
+  [24] observe(agent=1) -> == Tick 2166 | Sim Time 36.1s | 85 ticks elapsed since your last command == | reward=0.000
+  [25] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [26] gather(agent=1) -> Gather dispatched: agent 1 on node_7 (GeothermalOre, picked from 1 candidate). | reward=0.050
+  [27] observe(agent=0) -> == Tick 2458 | Sim Time 41.0s | 115 ticks elapsed since your last command == | reward=0.000
+  [28] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [29] observe(agent=0) -> == Tick 2647 | Sim Time 44.1s | 94 ticks elapsed since your last command == | reward=0.000
+  [30] process(agent=0) -> == Tick 2723 | Sim Time 45.4s | 170 ticks elapsed since your last command == | reward=0.100
+  [31] observe(agent=1) -> == Tick 2815 | Sim Time 46.9s | 92 ticks elapsed since your last command == | reward=0.000
+  [32] observe(agent=0) -> == Tick 2879 | Sim Time 48.0s | 156 ticks elapsed since your last command == | reward=0.000
+  [33] deposit(agent=0) -> == Tick 2944 | Sim Time 49.1s | 221 ticks elapsed since your last command == | reward=0.000
+  [34] observe(agent=1) -> == Tick 3036 | Sim Time 50.6s | 92 ticks elapsed since your last command == | reward=0.000
+  [35] process(agent=1) -> == Tick 3116 | Sim Time 51.9s | 172 ticks elapsed since your last command == | reward=0.100
+  [36] move_to(agent=0) -> Move dispatched: agent 0 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+  [37] observe(agent=1) -> == Tick 3275 | Sim Time 54.6s | 73 ticks elapsed since your last command == | reward=0.000
+  [38] deposit(agent=1) -> == Tick 3357 | Sim Time 55.9s | 155 ticks elapsed since your last command == | reward=0.220
+  [39] move_to(agent=1) -> Move dispatched: agent 1 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [40] observe(agent=0) -> == Tick 3545 | Sim Time 59.1s | 69 ticks elapsed since your last command == | reward=0.000
+  [41] gather(agent=0) -> == Tick 3626 | Sim Time 60.4s | 150 ticks elapsed since your last command == | reward=0.050
+  [42] observe(agent=1) -> == Tick 3702 | Sim Time 61.7s | 76 ticks elapsed since your last command == | reward=0.000
+  [43] gather(agent=1) -> == Tick 3777 | Sim Time 62.9s | 151 ticks elapsed since your last command == | reward=0.050
+  [44] observe(agent=0) -> == Tick 3851 | Sim Time 64.2s | 74 ticks elapsed since your last command == | reward=0.000
+  [45] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [46] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [47] observe(agent=0) -> == Tick 4133 | Sim Time 68.9s | 120 ticks elapsed since your last command == | reward=0.000
+  [48] process(agent=0) -> == Tick 4194 | Sim Time 69.9s | 181 ticks elapsed since your last command == | reward=0.100
+  [49] observe(agent=1) -> == Tick 4276 | Sim Time 71.3s | 82 ticks elapsed since your last command == | reward=0.000
+  [50] process(agent=1) -> == Tick 4360 | Sim Time 72.7s | 166 ticks elapsed since your last command == | reward=0.100
+  [51] observe(agent=0) -> == Tick 4378 | Sim Time 73.0s | 18 ticks elapsed since your last command == | reward=-0.068
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: openai.gpt-5.6-terra
+  Steps: 53
+  Total reward: 1.444
+  Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/terra_60hz_complete/traces/terra_60hz_complete_s0_a0.jsonl
+  Outcome: loss
+  Survival ticks: 4378
+  Mean throughput: 0.055
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "mantle", "model": "openai.gpt-5.6-terra", "api_model": "openai.gpt-5.6-terra", "config": "route_phased", "seed": 0, "steps": 53, "total_reward": 1.4438, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "terra_60hz_complete", "run_id": "frontier-n10-v1/terra_60hz_complete/seed-0", "outcome": "loss", "mode": "endurance", "survival_ticks": 4378, "extraction_completion": null, "peak_throughput": 1.0, "mean_throughput": 0.05481955, "throughput_stability": 4.1517897, "total_messages_sent": 0, "total_energy_spent": 194.94273, "communication_efficiency": 0.0, "energy_efficiency": 0.020518847, "action_staleness_mean": 101.0, "decision_latency_p50": 2566666.5, "decision_latency_p95": 6966666.5, "decision_latency_p99": 8633333.0, "adaptation_events": [], "corruption_events": [], "scenario_results": null}

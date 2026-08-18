@@ -1,0 +1,40 @@
+PROMPT VARIANT: default | EXECUTION MODE: continuous
+
+GAME SUMMARY:
+You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you thin...
+
+OBS   tick=     3 agent=0 zone=0 pos=(-1,0) energy=100 corrupt=clean T=20 P=25 B=20
+OBS   tick=     3 agent=1 zone=0 pos=(0,0) energy=100 corrupt=clean T=20 P=25 B=20
+step=    1 tick=     2 agent=0 move_to      critical=thermal(20%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    2 tick=     4 agent=1 move_to      critical=thermal(20%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    3 tick=   182 agent=0 gather       critical=thermal(19%) energy=100 corrupt=clean       reward=+0.0500 total=+0.0500
+step=    4 tick=   184 agent=1 gather       critical=thermal(19%) energy=100 corrupt=clean       reward=+0.0500 total=+0.1000
+step=    5 tick=   198 agent=0 gather       critical=thermal(19%) energy=99 corrupt=clean       reward=+0.0500 total=+0.1500
+step=    6 tick=   200 agent=1 gather       critical=thermal(19%) energy=99 corrupt=clean       reward=+0.0500 total=+0.2000
+step=    7 tick=   214 agent=0 gather       critical=thermal(19%) energy=98 corrupt=clean       reward=+0.0500 total=+0.2500
+step=    8 tick=   216 agent=1 gather       critical=thermal(19%) energy=98 corrupt=clean       reward=+0.0500 total=+0.3000
+step=    9 tick=   230 agent=0 gather       critical=thermal(19%) energy=97 corrupt=clean       reward=+0.0500 total=+0.3500
+step=   10 tick=   232 agent=1 gather       critical=thermal(19%) energy=97 corrupt=clean       reward=+0.0500 total=+0.4000
+step=   13 tick=   440 agent=0 noop         critical=thermal(18%) energy=90 corrupt=clean       reward=+0.0000 total=+0.4000
+step=   14 tick=   452 agent=1 noop         critical=thermal(18%) energy=92 corrupt=clean       reward=+0.0000 total=+0.4000
+step=   15 tick=   464 agent=0 process      critical=thermal(18%) energy=94 corrupt=clean       reward=+0.1000 total=+0.5000
+step=   16 tick=   465 agent=1 process      critical=thermal(18%) energy=93 corrupt=clean       reward=+0.1000 total=+0.6000
+step=   17 tick=   495 agent=0 deposit      critical=thermal(18%) energy=98 corrupt=clean       reward=+0.2992 total=+0.8992
+step=   18 tick=   496 agent=1 deposit      critical=biofilter(19%) energy=98 corrupt=clean       reward=+0.2992 total=+1.1985
+step=   19 tick=   497 agent=0 process      critical=biofilter(19%) energy=98 corrupt=clean       reward=+0.1000 total=+1.2985
+step=   20 tick=   498 agent=1 process      critical=biofilter(19%) energy=98 corrupt=clean       reward=+0.1000 total=+1.3985
+OBS   tick=   500 agent=0 zone=0 pos=(0,0) energy=98 corrupt=clean T=21 P=21 B=19
+OBS   tick=   500 agent=1 zone=0 pos=(0,0) energy=98 corrupt=clean T=21 P=21 B=19
+step=   21 tick=   528 agent=0 deposit      critical=biofilter(19%) energy=100 corrupt=clean       reward=+0.2992 total=+1.6977
+step=   22 tick=   529 agent=1 deposit      critical=biofilter(19%) energy=100 corrupt=clean       reward=+0.2992 total=+1.9970
+step=   23 tick=   530 agent=0 process      critical=biofilter(19%) energy=100 corrupt=clean       reward=+0.1000 total=+2.0970
+step=   24 tick=   531 agent=1 process      critical=biofilter(19%) energy=100 corrupt=clean       reward=+0.1000 total=+2.1970
+step=   25 tick=   561 agent=0 deposit      critical=biofilter(19%) energy=100 corrupt=clean       reward=+0.2992 total=+2.4962
+
+Reached max steps (25)
+
+--- Summary ---
+Config: route_phased
+Steps: 25
+Total reward: +2.496
+RESULT_JSON: {"agent": "heuristic", "config": "route_phased", "seed": null, "steps": 25, "total_reward": 2.4962, "synchronous": false, "action_interval_ticks": null, "action_interval_jitter_cv": 0.0, "reward_attribution": "dispatch_time_v1", "outcome": "incomplete"}

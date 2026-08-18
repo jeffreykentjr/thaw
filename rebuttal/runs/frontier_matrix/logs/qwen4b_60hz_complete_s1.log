@@ -1,0 +1,23 @@
+Starting environment: config=route_phased tick_rate=60.0
+Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_60hz_complete_s1.jsonl
+  [0] observe(agent=0) -> == Tick 381 | Sim Time 6.3s == | reward=0.000
+  [1] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [2] observe(agent=1) -> == Tick 1572 | Sim Time 26.2s | 412 ticks elapsed since your last command == | reward=0.000
+  [3] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [4] observe(agent=0) -> == Tick 2845 | Sim Time 47.4s | 617 ticks elapsed since your last command == | reward=0.000
+  [5] gather(agent=0) -> == Tick 3243 | Sim Time 54.0s | 1015 ticks elapsed since your last command == | reward=0.050
+  [6] observe(agent=1) -> == Tick 3785 | Sim Time 63.1s | 542 ticks elapsed since your last command == | reward=0.000
+  [7] observe(agent=0) -> == Tick 3964 | Sim Time 66.1s | 721 ticks elapsed since your last command == | reward=-0.298
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: qwen/qwen3.5-4b
+  Steps: 8
+  Total reward: -0.248
+  Step log: rebuttal/runs/frontier_matrix/traces/qwen4b_60hz_complete_s1.jsonl
+  Outcome: loss
+  Survival ticks: 3964
+  Mean throughput: 0.000
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "lm-studio", "model": "qwen/qwen3.5-4b", "config": "route_phased", "seed": 1, "steps": 8, "total_reward": -0.2478, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "qwen4b_60hz_complete", "outcome": "loss", "mode": "endurance", "survival_ticks": 3964, "extraction_completion": null, "peak_throughput": 0.0, "mean_throughput": 0.0, "throughput_stability": 0.0, "total_messages_sent": 0, "total_energy_spent": 38.907578, "communication_efficiency": 0.0, "energy_efficiency": 0.0, "action_staleness_mean": 1228.5, "decision_latency_p50": 13508332.5, "decision_latency_p95": 32599998.0, "decision_latency_p99": 35795833.0, "adaptation_events": [], "corruption_events": [], "scenario_results": null}

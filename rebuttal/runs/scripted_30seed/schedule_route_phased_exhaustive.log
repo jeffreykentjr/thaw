@@ -1,0 +1,21 @@
+Episode: ~/Documents/scratch/thaw-rebuttal/episodes/route_phased.toml
+  horizon=18000, agents=2, slots=4, processing=2
+  buffer resolution: 5.0 units
+
+    states: 100000, tick=15586/18000 (86%), bufs=(28,18,29), path_min=T:14/P:12/B:14, recent=[1P,1T+1P,2I], best=11.69
+    states: 200000, tick=17248/18000 (95%), bufs=(18,18,50), path_min=T:13/P:13/B:14, recent=[1P,-,2B], best=11.69
+    states: 300000, tick=16618/18000 (92%), bufs=(17,22,35), path_min=T:14/P:14/B:13, recent=[1T+1P,1I,1P+1B], best=13.10
+    states: 400000, tick=15870/18000 (88%), bufs=(35,15,47), path_min=T:13/P:14/B:14, recent=[2T,1B+1I,2I], best=13.10
+    states: 500000, tick=15696/18000 (87%), bufs=(24,16,19), path_min=T:14/P:14/B:14, recent=[1T+1I,2I,2I], best=13.57
+    states: 600000, tick=16173/18000 (89%), bufs=(26,20,28), path_min=T:14/P:14/B:15, recent=[-,1T+1P,2I], best=13.57
+    states: 700000, tick=13833/18000 (76%), bufs=(21,21,38), path_min=T:16/P:15/B:15, recent=[1B+1I,1P+1I,1B+1I], best=14.17
+    states: 800000, tick=16583/18000 (92%), bufs=(23,18,40), path_min=T:16/P:15/B:15, recent=[1T+1P,1P,2I], best=14.58
+    states: 900000, tick=16600/18000 (92%), bufs=(26,18,40), path_min=T:16/P:15/B:15, recent=[2I,1B,-], best=14.76
+    states: 1000000, tick=15379/18000 (85%), bufs=(32,17,27), path_min=T:16/P:15/B:15, recent=[-,1T,-], best=15.12
+FEASIBLE  dp_min=15.72  verified_min=15.73 (thermal @ tick 2438)
+
+  thermal   : deposited=  114, final_buffer=25.89
+  power     : deposited=  176, final_buffer=23.69
+  biofilter : deposited=   61, final_buffer=31.27
+
+Wrote per-round trace to rebuttal/runs/scripted_30seed/schedule_route_phased_exhaustive.json

@@ -1,0 +1,57 @@
+Starting environment: config=route_phased tick_rate=60.0
+Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/luna_60hz_complete/traces/luna_60hz_complete_s1_a0.jsonl
+  [0] observe(agent=0) -> == Tick 78 | Sim Time 1.3s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 149 | Sim Time 2.5s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [3] move_to(agent=1) -> Move dispatched: agent 1 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+  [4] observe(agent=0) -> == Tick 419 | Sim Time 7.0s | 118 ticks elapsed since your last command == | reward=0.000
+  [5] observe(agent=1) -> == Tick 497 | Sim Time 8.3s | 196 ticks elapsed since your last command == | reward=0.000
+  [6] gather(agent=1) -> == Tick 592 | Sim Time 9.9s | 291 ticks elapsed since your last command == | reward=0.050
+  [7] observe(agent=0) -> == Tick 671 | Sim Time 11.2s | 79 ticks elapsed since your last command == | reward=0.000
+  [8] gather(agent=0) -> == Tick 747 | Sim Time 12.5s | 155 ticks elapsed since your last command == | reward=0.050
+  [9] observe(agent=1) -> == Tick 836 | Sim Time 13.9s | 89 ticks elapsed since your last command == | reward=0.000
+  [10] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [11] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [12] observe(agent=0) -> == Tick 1094 | Sim Time 18.2s | 85 ticks elapsed since your last command == | reward=0.000
+  [13] observe(agent=1) -> == Tick 1196 | Sim Time 19.9s | 187 ticks elapsed since your last command == | reward=0.000
+  [14] observe(agent=0) -> == Tick 1286 | Sim Time 21.4s | 277 ticks elapsed since your last command == | reward=0.000
+  [15] process(agent=0) -> == Tick 1369 | Sim Time 22.8s | 360 ticks elapsed since your last command == | reward=0.100
+  [16] observe(agent=1) -> == Tick 1450 | Sim Time 24.2s | 81 ticks elapsed since your last command == | reward=0.000
+  [17] observe(agent=0) -> == Tick 1529 | Sim Time 25.5s | 160 ticks elapsed since your last command == | reward=0.000
+  [18] deposit(agent=0) -> == Tick 1707 | Sim Time 28.4s | 338 ticks elapsed since your last command == | reward=0.000
+  [19] observe(agent=1) -> == Tick 1781 | Sim Time 29.7s | 74 ticks elapsed since your last command == | reward=0.000
+  [20] process(agent=1) -> == Tick 1856 | Sim Time 30.9s | 149 ticks elapsed since your last command == | reward=0.100
+  [21] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [22] observe(agent=1) -> == Tick 2054 | Sim Time 34.2s | 95 ticks elapsed since your last command == | reward=0.000
+  [23] deposit(agent=1) -> == Tick 2221 | Sim Time 37.0s | 262 ticks elapsed since your last command == | reward=0.082
+  [24] observe(agent=0) -> == Tick 2418 | Sim Time 40.3s | 197 ticks elapsed since your last command == | reward=0.000
+  [25] gather(agent=0) -> == Tick 2534 | Sim Time 42.2s | 313 ticks elapsed since your last command == | reward=0.050
+  [26] observe(agent=1) -> == Tick 2616 | Sim Time 43.6s | 82 ticks elapsed since your last command == | reward=0.000
+  [27] move_to(agent=1) -> Move dispatched: agent 1 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [28] observe(agent=0) -> == Tick 2854 | Sim Time 47.6s | 90 ticks elapsed since your last command == | reward=0.000
+  [29] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [30] observe(agent=1) -> == Tick 3103 | Sim Time 51.7s | 111 ticks elapsed since your last command == | reward=0.000
+  [31] gather(agent=1) -> == Tick 3185 | Sim Time 53.1s | 193 ticks elapsed since your last command == | reward=0.050
+  [32] observe(agent=0) -> == Tick 3269 | Sim Time 54.5s | 84 ticks elapsed since your last command == | reward=0.000
+  [33] process(agent=0) -> == Tick 3626 | Sim Time 60.4s | 441 ticks elapsed since your last command == | reward=0.100
+  [34] observe(agent=1) -> == Tick 3718 | Sim Time 62.0s | 92 ticks elapsed since your last command == | reward=0.000
+  [35] gather(agent=1) -> == Tick 3860 | Sim Time 64.3s | 234 ticks elapsed since your last command == | reward=0.050
+  [36] observe(agent=0) -> == Tick 3941 | Sim Time 65.7s | 81 ticks elapsed since your last command == | reward=0.000
+  [37] deposit(agent=0) -> == Tick 4020 | Sim Time 67.0s | 160 ticks elapsed since your last command == | reward=0.217
+  [38] observe(agent=1) -> == Tick 4134 | Sim Time 68.9s | 114 ticks elapsed since your last command == | reward=0.000
+  [39] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [40] observe(agent=0) -> == Tick 4320 | Sim Time 72.0s | 84 ticks elapsed since your last command == | reward=0.000
+  [41] observe(agent=1) -> == Tick 4378 | Sim Time 73.0s | 142 ticks elapsed since your last command == | reward=-0.068
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: openai.gpt-5.6-luna
+  Steps: 43
+  Total reward: 0.782
+  Step log: ~/Documents/scratch/thaw-rebuttal/rebuttal/runs/frontier_n10_v1/luna_60hz_complete/traces/luna_60hz_complete_s1_a0.jsonl
+  Outcome: loss
+  Survival ticks: 4378
+  Mean throughput: 0.041
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "mantle", "model": "openai.gpt-5.6-luna", "api_model": "openai.gpt-5.6-luna", "config": "route_phased", "seed": 1, "steps": 43, "total_reward": 0.7816, "context_limit": 8192, "prompt_variant": "default", "synchronous": false, "condition_id": "luna_60hz_complete", "run_id": "frontier-n10-v1/luna_60hz_complete/seed-1", "outcome": "loss", "mode": "endurance", "survival_ticks": 4378, "extraction_completion": null, "peak_throughput": 1.0, "mean_throughput": 0.041114666, "throughput_stability": 4.828799, "total_messages_sent": 0, "total_energy_spent": 135.14922, "communication_efficiency": 0.0, "energy_efficiency": 0.022197688, "action_staleness_mean": 250.0, "decision_latency_p50": 3549999.75, "decision_latency_p95": 9550000.0, "decision_latency_p99": 12641166.489999989, "adaptation_events": [], "corruption_events": [], "scenario_results": null}

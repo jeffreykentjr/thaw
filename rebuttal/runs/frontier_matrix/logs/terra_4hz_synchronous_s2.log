@@ -1,0 +1,33 @@
+Starting environment: config=route_phased tick_rate=4.0
+Step log: rebuttal/runs/frontier_matrix/traces/terra_4hz_synchronous_s2.jsonl
+  [0] observe(agent=0) -> == Tick 1 | Sim Time 0.2s == | reward=0.000
+  [1] observe(agent=1) -> == Tick 1 | Sim Time 0.2s == | reward=0.000
+  [2] move_to(agent=0) -> Move dispatched: agent 0 -> Z2 (auto-pathfinding across the graph). | reward=0.000
+  [3] move_to(agent=1) -> Move dispatched: agent 1 -> Z3 (auto-pathfinding across the graph). | reward=0.000
+  [4] gather(agent=0) -> == Tick 369 | Sim Time 92.2s | 16 ticks elapsed since your last command == | reward=0.050
+  [5] gather(agent=1) -> == Tick 385 | Sim Time 96.2s | 16 ticks elapsed since your last command == | reward=0.050
+  [6] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [7] process(agent=0) -> == Tick 577 | Sim Time 144.2s | 31 ticks elapsed since your last command == | reward=0.100
+  [8] deposit(agent=0) -> == Tick 578 | Sim Time 144.5s | 1 ticks elapsed since your last command == | reward=0.299
+  [9] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [10] gather(agent=0) -> == Tick 864 | Sim Time 216.0s | 16 ticks elapsed since your last command == | reward=0.050
+  [11] move_to(agent=0) -> Move dispatched: agent 0 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [12] process(agent=0) -> == Tick 1165 | Sim Time 291.2s | 31 ticks elapsed since your last command == | reward=0.100
+  [13] deposit(agent=0) -> == Tick 1166 | Sim Time 291.5s | 1 ticks elapsed since your last command == | reward=0.300
+  [14] observe(agent=1) -> == Tick 1166 | Sim Time 291.5s | 0 ticks elapsed since your last command == | reward=0.000
+  [15] move_to(agent=1) -> Move dispatched: agent 1 -> Z0 (auto-pathfinding across the graph). | reward=0.000
+  [16] process(agent=1) -> == Tick 1388 | Sim Time 347.0s | 31 ticks elapsed since your last command == | reward=0.100
+  [17] deposit(agent=1) -> == Tick 1389 | Sim Time 347.2s | 1 ticks elapsed since your last command == | reward=0.299
+  [18] move_to(agent=0) -> Move dispatched: agent 0 -> Z1 (auto-pathfinding across the graph). | reward=0.000
+  [19] gather(agent=0) -> == Tick 1675 | Sim Time 418.8s | 16 ticks elapsed since your last command == | reward=0.050
+
+============================================================
+EPISODE SUMMARY
+  Config: route_phased
+  Model: openai.gpt-5.6-terra
+  Steps: 20
+  Total reward: 1.398
+  Step log: rebuttal/runs/frontier_matrix/traces/terra_4hz_synchronous_s2.jsonl
+  Outcome: max steps reached
+============================================================
+RESULT_JSON: {"agent": "llm", "provider": "mantle", "model": "openai.gpt-5.6-terra", "config": "route_phased", "seed": 2, "steps": 20, "total_reward": 1.3981, "context_limit": 8192, "prompt_variant": "default", "synchronous": true, "condition_id": "terra_4hz_synchronous", "outcome": "max_steps_reached"}

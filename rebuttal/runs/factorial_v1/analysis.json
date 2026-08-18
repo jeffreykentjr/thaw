@@ -1,0 +1,883 @@
+{
+  "batch_id": "factorial-v1",
+  "cell_count": 16,
+  "cells": [
+    {
+      "codes": {
+        "drains": -1,
+        "graph": -1,
+        "k": -1,
+        "scientists": -1
+      },
+      "drains": "asymmetric",
+      "graph": "base",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 77.0,
+          "range": [
+            77.0,
+            77.0
+          ]
+        },
+        "outcome": {
+          "mean": 0.0,
+          "range": [
+            0.0,
+            0.0
+          ]
+        },
+        "reward": {
+          "mean": 34.9487,
+          "range": [
+            34.9487,
+            34.9487
+          ]
+        },
+        "survival": {
+          "mean": 11841.0,
+          "range": [
+            11841.0,
+            11841.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "graph": -1,
+        "k": 1,
+        "scientists": -1
+      },
+      "drains": "asymmetric",
+      "graph": "base",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 181.0,
+          "range": [
+            181.0,
+            181.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 81.4921,
+          "range": [
+            81.4921,
+            81.4921
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "graph": 1,
+        "k": -1,
+        "scientists": -1
+      },
+      "drains": "asymmetric",
+      "graph": "richer",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 77.0,
+          "range": [
+            77.0,
+            77.0
+          ]
+        },
+        "outcome": {
+          "mean": 0.0,
+          "range": [
+            0.0,
+            0.0
+          ]
+        },
+        "reward": {
+          "mean": 34.9487,
+          "range": [
+            34.9487,
+            34.9487
+          ]
+        },
+        "survival": {
+          "mean": 11841.0,
+          "range": [
+            11841.0,
+            11841.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "graph": 1,
+        "k": 1,
+        "scientists": -1
+      },
+      "drains": "asymmetric",
+      "graph": "richer",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 181.0,
+          "range": [
+            181.0,
+            181.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 81.4921,
+          "range": [
+            81.4921,
+            81.4921
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": -1,
+        "k": -1,
+        "scientists": -1
+      },
+      "drains": "symmetric",
+      "graph": "base",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 134.0,
+          "range": [
+            134.0,
+            134.0
+          ]
+        },
+        "outcome": {
+          "mean": 0.0,
+          "range": [
+            0.0,
+            0.0
+          ]
+        },
+        "reward": {
+          "mean": 60.3367,
+          "range": [
+            60.3367,
+            60.3367
+          ]
+        },
+        "survival": {
+          "mean": 17663.0,
+          "range": [
+            17663.0,
+            17663.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": -1,
+        "k": 1,
+        "scientists": -1
+      },
+      "drains": "symmetric",
+      "graph": "base",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 176.0,
+          "range": [
+            176.0,
+            176.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 79.34739999999998,
+          "range": [
+            79.3474,
+            79.3474
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": 1,
+        "k": -1,
+        "scientists": -1
+      },
+      "drains": "symmetric",
+      "graph": "richer",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 134.0,
+          "range": [
+            134.0,
+            134.0
+          ]
+        },
+        "outcome": {
+          "mean": 0.0,
+          "range": [
+            0.0,
+            0.0
+          ]
+        },
+        "reward": {
+          "mean": 60.3367,
+          "range": [
+            60.3367,
+            60.3367
+          ]
+        },
+        "survival": {
+          "mean": 17663.0,
+          "range": [
+            17663.0,
+            17663.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": 1,
+        "k": 1,
+        "scientists": -1
+      },
+      "drains": "symmetric",
+      "graph": "richer",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 176.0,
+          "range": [
+            176.0,
+            176.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 79.34739999999998,
+          "range": [
+            79.3474,
+            79.3474
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "graph": -1,
+        "k": -1,
+        "scientists": 1
+      },
+      "drains": "asymmetric",
+      "graph": "base",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 230.0,
+          "range": [
+            230.0,
+            230.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 103.7016,
+          "range": [
+            103.7016,
+            103.7016
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "graph": -1,
+        "k": 1,
+        "scientists": 1
+      },
+      "drains": "asymmetric",
+      "graph": "base",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 326.0,
+          "range": [
+            326.0,
+            326.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 146.79350000000002,
+          "range": [
+            146.7935,
+            146.7935
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "graph": 1,
+        "k": -1,
+        "scientists": 1
+      },
+      "drains": "asymmetric",
+      "graph": "richer",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 230.0,
+          "range": [
+            230.0,
+            230.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 103.7016,
+          "range": [
+            103.7016,
+            103.7016
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "graph": 1,
+        "k": 1,
+        "scientists": 1
+      },
+      "drains": "asymmetric",
+      "graph": "richer",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 326.0,
+          "range": [
+            326.0,
+            326.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 146.79350000000002,
+          "range": [
+            146.7935,
+            146.7935
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": -1,
+        "k": -1,
+        "scientists": 1
+      },
+      "drains": "symmetric",
+      "graph": "base",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 300.0,
+          "range": [
+            300.0,
+            300.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 134.6862,
+          "range": [
+            134.6862,
+            134.6862
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": -1,
+        "k": 1,
+        "scientists": 1
+      },
+      "drains": "symmetric",
+      "graph": "base",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 311.0,
+          "range": [
+            311.0,
+            311.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 139.8478,
+          "range": [
+            139.8478,
+            139.8478
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": 1,
+        "k": -1,
+        "scientists": 1
+      },
+      "drains": "symmetric",
+      "graph": "richer",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 300.0,
+          "range": [
+            300.0,
+            300.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 134.6862,
+          "range": [
+            134.6862,
+            134.6862
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "graph": 1,
+        "k": 1,
+        "scientists": 1
+      },
+      "drains": "symmetric",
+      "graph": "richer",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 311.0,
+          "range": [
+            311.0,
+            311.0
+          ]
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "reward": {
+          "mean": 139.8478,
+          "range": [
+            139.8478,
+            139.8478
+          ]
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ]
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    }
+  ],
+  "contrast_formula": "(2/16) * sum_i(y_i * product_{j in S} x_ij)",
+  "contrasts": [
+    {
+      "factors": [
+        "scientists"
+      ],
+      "metrics": {
+        "deposits": 149.75,
+        "outcome": 0.5,
+        "reward": 67.22605000000001,
+        "survival": 1624.0
+      }
+    },
+    {
+      "factors": [
+        "drains"
+      ],
+      "metrics": {
+        "deposits": 26.75,
+        "outcome": 0.0,
+        "reward": 11.820549999999987,
+        "survival": 1455.5
+      }
+    },
+    {
+      "factors": [
+        "graph"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": 3.552713678800501e-15,
+        "survival": 0.0
+      }
+    },
+    {
+      "factors": [
+        "k"
+      ],
+      "metrics": {
+        "deposits": 63.25,
+        "outcome": 0.5,
+        "reward": 28.451899999999995,
+        "survival": 1624.0
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "drains"
+      ],
+      "metrics": {
+        "deposits": 0.75,
+        "outcome": 0.0,
+        "reward": 0.1988999999999983,
+        "survival": -1455.5
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "graph"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": -3.552713678800501e-15,
+        "survival": 0.0
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "k"
+      ],
+      "metrics": {
+        "deposits": -9.75,
+        "outcome": -0.5,
+        "reward": -4.32514999999999,
+        "survival": -1624.0
+      }
+    },
+    {
+      "factors": [
+        "drains",
+        "graph"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": 3.552713678800501e-15,
+        "survival": 0.0
+      }
+    },
+    {
+      "factors": [
+        "drains",
+        "k"
+      ],
+      "metrics": {
+        "deposits": -36.75,
+        "outcome": 0.0,
+        "reward": -16.365750000000006,
+        "survival": -1455.5
+      }
+    },
+    {
+      "factors": [
+        "graph",
+        "k"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": 0.0,
+        "survival": 0.0
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "drains",
+        "graph"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": -3.552713678800501e-15,
+        "survival": 0.0
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "drains",
+        "k"
+      ],
+      "metrics": {
+        "deposits": -5.75,
+        "outcome": 0.0,
+        "reward": -2.5994000000000064,
+        "survival": 1455.5
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "graph",
+        "k"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": 0.0,
+        "survival": 0.0
+      }
+    },
+    {
+      "factors": [
+        "drains",
+        "graph",
+        "k"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": 0.0,
+        "survival": 0.0
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "drains",
+        "graph",
+        "k"
+      ],
+      "metrics": {
+        "deposits": 0.0,
+        "outcome": 0.0,
+        "reward": 0.0,
+        "survival": 0.0
+      }
+    }
+  ],
+  "inference": "No p-values or binomial intervals are computed.",
+  "observation_count": 480,
+  "replicate_interpretation": "Seeds are deterministic invariance checks, not independent binomial samples.",
+  "replicates_per_cell": 30
+}

@@ -1,0 +1,93 @@
+{
+  "action_interval_jitter_cv": 0.0,
+  "artifact_encoding": {
+    "actions": "gzip",
+    "log": "gzip"
+  },
+  "artifact_sha256": {
+    "actions": "1279ba75c9a1b5828b36af541d1982caf43919448b8fa7a6676a3b389fe0d652",
+    "log": "9475a6b756c24482cdabb620ac4c9fdc82e226afc6f2a6a7717b5b71fc63931f"
+  },
+  "artifact_uncompressed_sha256": {
+    "actions": "0a7631821e0d98111bee4901c81808d1271443a46cae64f80c41885c75d3f683",
+    "log": "3c8382d5ff8e2d7e60e5a43100c6ce65d9528dfe2201c8ee03f9b1f20b31ab0c"
+  },
+  "attempt": 0,
+  "batch_id": "factorial-v1",
+  "command": [
+    "/usr/bin/python3.12",
+    "~/Documents/scratch/thaw-rebuttal/tools/baselines/heuristic_agent.py",
+    "--config",
+    "route_phased_factorial_s2_asymmetric_base",
+    "--tick-rate",
+    "60",
+    "--max-steps",
+    "40000",
+    "--no-realtime",
+    "--synchronous",
+    "--action-log",
+    "~/Documents/scratch/thaw-rebuttal/rebuttal/runs/factorial_v1/actions/s2_asymmetric_base_K0_seed-5_attempt-0.jsonl",
+    "--seed",
+    "5",
+    "--action-interval-jitter-cv",
+    "0.0"
+  ],
+  "condition_id": "s2_asymmetric_base_K0",
+  "config": "route_phased_factorial_s2_asymmetric_base",
+  "credited_deposits": 77,
+  "drains": "asymmetric",
+  "elapsed_seconds": 38.153,
+  "ended_at": "2026-07-27T02:13:20.937193+00:00",
+  "environment": {
+    "THAW_SIM_BINARY": "~/Documents/scratch/thaw-rebuttal/target/release/thaw-sim"
+  },
+  "graph": "base",
+  "k": 0,
+  "max_steps": 40000,
+  "no_realtime": true,
+  "paths": {
+    "actions": "~/Documents/scratch/thaw-rebuttal/rebuttal/runs/factorial_v1/actions/s2_asymmetric_base_K0_seed-5_attempt-0.jsonl.gz",
+    "log": "~/Documents/scratch/thaw-rebuttal/rebuttal/runs/factorial_v1/logs/s2_asymmetric_base_K0_seed-5_attempt-0.log.gz"
+  },
+  "result": {
+    "action_interval_jitter_cv": 0.0,
+    "action_interval_ticks": null,
+    "action_staleness_mean": 19.0,
+    "adaptation_events": [],
+    "agent": "heuristic",
+    "communication_efficiency": 0.0,
+    "config": "route_phased_factorial_s2_asymmetric_base",
+    "corruption_events": [],
+    "decision_latency_p50": 433333.3125,
+    "decision_latency_p95": 949999.9375,
+    "decision_latency_p99": 1400000.0,
+    "energy_efficiency": 0.067631535,
+    "extraction_completion": null,
+    "mean_throughput": 0.39016974,
+    "mode": "endurance",
+    "outcome": "loss",
+    "peak_throughput": 4.0,
+    "prompt_variant": "default",
+    "reward_attribution": "dispatch_time_v1",
+    "scenario_results": null,
+    "seed": 5,
+    "steps": 357,
+    "survival_ticks": 11841,
+    "synchronous": true,
+    "throughput_stability": 2.3926528,
+    "tick_rate": 60.0,
+    "total_energy_spent": 1138.5221,
+    "total_messages_sent": 0,
+    "total_reward": 34.9487
+  },
+  "result_validation_error": null,
+  "returncode": 0,
+  "run_id": "factorial-v1/s2_asymmetric_base_K0/seed-5",
+  "scientists": 2,
+  "seed": 5,
+  "started_at": "2026-07-27T02:12:42.782655+00:00",
+  "status": "complete",
+  "synchronous": true,
+  "tick_rate": 60,
+  "timed_out": false
+}

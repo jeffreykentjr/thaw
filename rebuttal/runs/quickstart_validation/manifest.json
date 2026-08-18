@@ -1,0 +1,45 @@
+{
+  "batch_id": "quickstart-validation-v1",
+  "reviewed_commit": "068792f349e2beeb67f3a5a84be091da2e357934",
+  "executed_at": "2026-07-27T10:06:14+01:00",
+  "command": [
+    ".venv/bin/python",
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "route_phased",
+    "--tick-rate",
+    "60",
+    "--max-steps",
+    "25",
+    "--action-log",
+    "rebuttal/runs/quickstart_validation/trace.jsonl"
+  ],
+  "python": "3.12.12",
+  "simulator_path": "target/release/thaw-sim",
+  "simulator_sha256": "6a9be2e933da1371c3119ce902b4759368e465e5ef82143bc7638b49bc7c7baf",
+  "returncode": 0,
+  "wall_seconds": 10.75,
+  "result": {
+    "outcome": "incomplete",
+    "reason": "configured max steps reached",
+    "steps": 25,
+    "last_tick": 561,
+    "agents_controlled": [
+      0,
+      1
+    ],
+    "action_counts": {
+      "deposit": 5,
+      "gather": 8,
+      "move_to": 4,
+      "noop": 2,
+      "process": 6
+    },
+    "positive_reward_action_counts": {
+      "deposit": 5,
+      "gather": 8,
+      "process": 6
+    },
+    "total_reward": 2.4962434000000004
+  }
+}

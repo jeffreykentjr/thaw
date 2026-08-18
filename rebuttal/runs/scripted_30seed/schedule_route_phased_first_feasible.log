@@ -1,0 +1,11 @@
+Episode: ~/Documents/scratch/thaw-rebuttal/episodes/route_phased.toml
+  horizon=18000, agents=2, slots=4, processing=2
+  buffer resolution: 5.0 units
+
+FEASIBLE  dp_min=0.07  verified_min=0.07 (biofilter @ tick 8239)
+
+  thermal   : deposited=   98, final_buffer=9.89
+  power     : deposited=  153, final_buffer=0.69
+  biofilter : deposited=   45, final_buffer=15.27
+
+Wrote per-round trace to rebuttal/runs/scripted_30seed/schedule_route_phased_first_feasible.json
