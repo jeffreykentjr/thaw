@@ -32,6 +32,8 @@ rebuttal/runs/factorial_v2/failures/
 # Local run artifacts (aggregated records committed explicitly): raw traces/logs/actions
 rebuttal/data/
 rebuttal/runs/frontier_band_v1/
+rebuttal/runs/frontier_band_drycell/
+rebuttal/runs/frontier_band_dry/
 rebuttal/runs/*/actions/
 rebuttal/runs/*/attempts/
 rebuttal/runs/*/*.log
