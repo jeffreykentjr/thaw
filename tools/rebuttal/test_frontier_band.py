@@ -100,6 +100,62 @@ class OutputLayoutTest(unittest.TestCase):
             "frontier-band-v1/luna_40hz/seed-0",
         )
 
+    def test_paused_matrix_is_synchronous_not_realtime(self):
+        specs = band.band_matrix(band.DEFAULT_MAX_STEPS, paused=True)
+        self.assertEqual(len(specs), 80)
+        for spec in specs:
+            self.assertIs(spec["synchronous"], True)
+            self.assertIs(spec["realtime"], False)
+            self.assertEqual(spec["injected_delay"], 0.0)
+
+    def test_paused_command_emits_sync_and_no_realtime(self):
+        spec = band.condition_specs(
+            "terra_24hz", band.DEFAULT_MAX_STEPS, paused=True
+        )[0]
+        cmd = band.band_command(spec, {"trace": Path("/tmp/x.jsonl")})
+        self.assertIn("--synchronous", cmd)
+        self.assertIn("--no-realtime", cmd)
+        self.assertNotIn("--injected-delay", cmd)
+        # tick rate and identity still track the condition/seed.
+        self.assertEqual(cmd[cmd.index("--tick-rate") + 1], "24")
+        self.assertEqual(
+            cmd[cmd.index("--run-id") + 1],
+            "frontier-band-v1/terra_24hz/seed-0",
+        )
+
+    def test_injected_delay_command_is_realtime_with_delay_flag(self):
+        spec = band.condition_specs(
+            "terra_24hz", band.DEFAULT_MAX_STEPS, injected_delay=0.854
+        )[0]
+        self.assertIs(spec["synchronous"], False)
+        self.assertIs(spec["realtime"], True)
+        self.assertEqual(spec["injected_delay"], 0.854)
+        cmd = band.band_command(spec, {"trace": Path("/tmp/x.jsonl")})
+        self.assertNotIn("--synchronous", cmd)
+        self.assertNotIn("--no-realtime", cmd)
+        self.assertIn("--injected-delay", cmd)
+        self.assertEqual(
+            float(cmd[cmd.index("--injected-delay") + 1]), 0.854
+        )
+
+    def test_default_matrix_command_unchanged(self):
+        # Continuous default still emits neither mode flag nor a delay.
+        spec = band.condition_specs("luna_40hz", band.DEFAULT_MAX_STEPS)[0]
+        self.assertEqual(spec["injected_delay"], 0.0)
+        cmd = band.band_command(spec, {"trace": Path("/tmp/x.jsonl")})
+        self.assertNotIn("--synchronous", cmd)
+        self.assertNotIn("--no-realtime", cmd)
+        self.assertNotIn("--injected-delay", cmd)
+
+    def test_injected_delay_rejected_when_paused(self):
+        # A paused spec must never carry a realtime-only injected delay.
+        spec = band.band_matrix(
+            band.DEFAULT_MAX_STEPS, paused=True
+        )[0]
+        spec = {**spec, "injected_delay": 0.5}
+        with self.assertRaises(AssertionError):
+            band.band_command(spec, {"trace": Path("/tmp/x.jsonl")})
+
     def test_select_conditions_and_seeds(self):
         self.assertEqual(len(band.select_conditions("all")), 8)
         self.assertEqual(
