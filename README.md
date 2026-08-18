@@ -12,6 +12,21 @@ The setting: a research outpost on a thawing alien planet. A team of agents gath
 
 **OpenReward (tool-calling)**: Connect via the OR HTTP API using standard LLM tool-calling. The sim runs on OR's infrastructure. For LLM agents, RL training with Tinker, and researchers who don't want to build Rust. See [openreward/README.md](openreward/README.md) for the OR-specific environment card.
 
+## Quick start (one command)
+
+Build the sim and run the scripted heuristic controller over the whole team for
+a short bounded episode (gather -> process -> deposit, then a RESULT_JSON
+summary):
+
+```
+pip install pyzmq msgpack
+scripts/quickstart.sh
+```
+
+This is the fastest way to confirm the benchmark runs end to end. The
+lower-level multi-client ZMQ interface below remains available for writing your
+own agents.
+
 ## Quick start (ZMQ)
 
 Build and start the sim:
