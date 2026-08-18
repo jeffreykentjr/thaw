@@ -397,13 +397,49 @@ class SamplingAndReliabilityTests(unittest.TestCase):
                 "reviewed_commit": "a" * 40,
                 "blind_sample_sha256": "b" * 64,
                 "independent": True,
+                "model": "openai.gpt-5.6-terra",
+                "model_version": "openai.gpt-5.6-terra-20260601",
             }))
             metadata = audit._read_rater_metadata(path, "b" * 64)
             self.assertEqual(metadata["rater_id"], "agent-a")
+            self.assertEqual(metadata["model"], "openai.gpt-5.6-terra")
+            self.assertEqual(
+                metadata["model_version"], "openai.gpt-5.6-terra-20260601"
+            )
             with self.assertRaisesRegex(
                 audit.AuditError, "blind sample hash mismatch"
             ):
                 audit._read_rater_metadata(path, "c" * 64)
+
+    def test_rater_metadata_requires_judge_provenance(self):
+        base = {
+            "rater_id": "agent-a",
+            "session_id": "session-a",
+            "labeled_at": "2026-07-27T12:00:00+00:00",
+            "reviewed_commit": "a" * 40,
+            "blind_sample_sha256": "b" * 64,
+            "independent": True,
+            "model": "openai.gpt-5.6-terra",
+            "model_version": "openai.gpt-5.6-terra-20260601",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            for field, pattern in (
+                ("model", "lacks model"),
+                ("model_version", "lacks model_version"),
+            ):
+                path = Path(directory) / f"missing_{field}.json"
+                incomplete = {k: v for k, v in base.items() if k != field}
+                path.write_text(json.dumps(incomplete))
+                with self.assertRaisesRegex(audit.AuditError, pattern):
+                    audit._read_rater_metadata(path, "b" * 64)
+            path = Path(directory) / "wrong_model.json"
+            path.write_text(
+                json.dumps({**base, "model": "anthropic.claude-opus"})
+            )
+            with self.assertRaisesRegex(
+                audit.AuditError, "openai.gpt-5.6"
+            ):
+                audit._read_rater_metadata(path, "b" * 64)
 
     def test_markdown_reports_reliability_and_findings(self):
         text = audit.audit_markdown(
