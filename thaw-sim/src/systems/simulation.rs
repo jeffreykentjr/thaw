@@ -890,6 +890,7 @@ pub fn check_episode_end(
         commands.insert_resource(EpisodeOutcome {
             score: make_score("loss", None, None),
             published: false,
+            republishes: 0,
         });
         return;
     }
@@ -902,6 +903,7 @@ pub fn check_episode_end(
                 commands.insert_resource(EpisodeOutcome {
                     score: make_score("loss", Some(0.0), None),
                     published: false,
+                    republishes: 0,
                 });
                 return;
             }
@@ -929,6 +931,7 @@ pub fn check_episode_end(
                         commands.insert_resource(EpisodeOutcome {
                             score: make_score("win", Some(1.0), None),
                             published: false,
+                            republishes: 0,
                         });
                     } else {
                         println!(
@@ -939,6 +942,7 @@ pub fn check_episode_end(
                         commands.insert_resource(EpisodeOutcome {
                             score: make_score("partial", Some(min_ratio), None),
                             published: false,
+                            republishes: 0,
                         });
                     }
                 } else {
@@ -948,6 +952,7 @@ pub fn check_episode_end(
                     commands.insert_resource(EpisodeOutcome {
                         score: make_score("loss", Some(0.0), None),
                         published: false,
+                        republishes: 0,
                     });
                 }
             }
@@ -959,6 +964,7 @@ pub fn check_episode_end(
                 commands.insert_resource(EpisodeOutcome {
                     score: make_score("loss", None, None),
                     published: false,
+                    republishes: 0,
                 });
             }
             // Endurance continues until max_ticks (handled in main.rs check_max_ticks)
@@ -970,6 +976,7 @@ pub fn check_episode_end(
                 commands.insert_resource(EpisodeOutcome {
                     score: make_score("loss", None, Some(vec![])),
                     published: false,
+                    republishes: 0,
                 });
                 return;
             }
@@ -1128,6 +1135,7 @@ pub fn check_episode_end(
                 commands.insert_resource(EpisodeOutcome {
                     score: make_score(outcome_str, None, Some(results)),
                     published: false,
+                    republishes: 0,
                 });
             }
         }

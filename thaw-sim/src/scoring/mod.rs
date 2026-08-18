@@ -265,4 +265,9 @@ pub fn build_episode_score(
 pub struct EpisodeOutcome {
     pub score: EpisodeScore,
     pub published: bool,
+    /// Number of times the terminal score has been re-published on the state
+    /// SUB socket after finalization (A1/#181): the first publish can be
+    /// dropped, so in manual-step mode republish_terminal_score re-sends it for
+    /// a bounded grace so the client reliably observes the terminal.
+    pub republishes: u32,
 }

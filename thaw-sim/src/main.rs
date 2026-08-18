@@ -132,13 +132,35 @@ fn check_max_ticks(
             commands.insert_resource(thaw_sim::scoring::EpisodeOutcome {
                 score,
                 published: false,
+                republishes: 0,
             });
         }
     }
 }
 
-fn exit_when_done(running: Res<EpisodeRunning>, mut exit: MessageWriter<AppExit>) {
-    if !running.0 {
+fn exit_when_done(
+    running: Res<EpisodeRunning>,
+    manual: Res<ManualStepController>,
+    outcome: Option<Res<thaw_sim::scoring::EpisodeOutcome>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if running.0 {
+        return;
+    }
+    // Continuous mode: exit immediately once the episode ends (unchanged).
+    if !manual.enabled {
+        exit.write(AppExit::Success);
+        return;
+    }
+    // Manual-step mode: stay alive briefly so republish_terminal_score can
+    // re-deliver the terminal EpisodeScore on the lossy state-SUB socket before
+    // the process exits (A1/#181). Exit once the re-publish grace is spent (or
+    // if no outcome resource exists, which should not happen post-finalization).
+    let grace_done = outcome
+        .as_ref()
+        .map(|o| o.republishes >= output::TERMINAL_REPUBLISH_FRAMES)
+        .unwrap_or(true);
+    if grace_done {
         exit.write(AppExit::Success);
     }
 }
@@ -561,7 +583,15 @@ fn main() {
     );
 
     // Update (runs every app loop iteration): control socket + exit check
-    app.add_systems(Update, (output::handle_control_messages, exit_when_done));
+    app.add_systems(
+        Update,
+        (
+            output::handle_control_messages,
+            output::republish_terminal_score,
+            exit_when_done,
+        )
+            .chain(),
+    );
 
     app.run();
 }
