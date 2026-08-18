@@ -1,0 +1,685 @@
+{
+  "batch_id": "factorial-v2",
+  "cell_count": 8,
+  "cells": [
+    {
+      "codes": {
+        "drains": -1,
+        "k": -1,
+        "scientists": -1
+      },
+      "drains": "asymmetric",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 77.0,
+          "range": [
+            77.0,
+            77.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "outcome": {
+          "mean": 0.0,
+          "range": [
+            0.0,
+            0.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "reward": {
+          "mean": 39.0271,
+          "range": [
+            39.0271,
+            39.0271
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "survival": {
+          "mean": 11841.0,
+          "range": [
+            11841.0,
+            11841.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "k": 1,
+        "scientists": -1
+      },
+      "drains": "asymmetric",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 178.03333333333333,
+          "range": [
+            171.0,
+            186.0
+          ],
+          "sem": 0.627865080560285,
+          "std": 3.4389586769266645
+        },
+        "outcome": {
+          "mean": 0.9666666666666667,
+          "range": [
+            0.0,
+            1.0
+          ],
+          "sem": 0.03333333333333333,
+          "std": 0.18257418583505536
+        },
+        "reward": {
+          "mean": 87.57362666666667,
+          "range": [
+            84.5547,
+            91.0774
+          ],
+          "sem": 0.2718718911433647,
+          "std": 1.4891036753080984
+        },
+        "survival": {
+          "mean": 17996.833333333332,
+          "range": [
+            17905.0,
+            18000.0
+          ],
+          "sem": 3.1666666666666665,
+          "std": 17.34454765433026
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "k": -1,
+        "scientists": -1
+      },
+      "drains": "symmetric",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 134.0,
+          "range": [
+            134.0,
+            134.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "outcome": {
+          "mean": 0.0,
+          "range": [
+            0.0,
+            0.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "reward": {
+          "mean": 67.6495,
+          "range": [
+            67.6495,
+            67.6495
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "survival": {
+          "mean": 17663.0,
+          "range": [
+            17663.0,
+            17663.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "k": 1,
+        "scientists": -1
+      },
+      "drains": "symmetric",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 175.46666666666667,
+          "range": [
+            167.0,
+            180.0
+          ],
+          "sem": 0.548212001389456,
+          "std": 3.0026807945605856
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "reward": {
+          "mean": 86.52785999999999,
+          "range": [
+            82.8289,
+            88.3424
+          ],
+          "sem": 0.2470851889298623,
+          "std": 1.3533413160231134
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        }
+      },
+      "n": 30,
+      "scientists": 2
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "k": -1,
+        "scientists": 1
+      },
+      "drains": "asymmetric",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 230.0,
+          "range": [
+            230.0,
+            230.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "reward": {
+          "mean": 111.2016,
+          "range": [
+            111.2016,
+            111.2016
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": -1,
+        "k": 1,
+        "scientists": 1
+      },
+      "drains": "asymmetric",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 314.5,
+          "range": [
+            299.0,
+            333.0
+          ],
+          "sem": 1.4509212293550273,
+          "std": 7.947022864808752
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "reward": {
+          "mean": 149.03244333333333,
+          "range": [
+            142.1868,
+            157.3536
+          ],
+          "sem": 0.6438810732569077,
+          "std": 3.5266818817344467
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "k": -1,
+        "scientists": 1
+      },
+      "drains": "symmetric",
+      "k": 0,
+      "metrics": {
+        "deposits": {
+          "mean": 299.93333333333334,
+          "range": [
+            298.0,
+            300.0
+          ],
+          "sem": 0.06666666666666667,
+          "std": 0.3651483716701107
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "reward": {
+          "mean": 142.15969666666666,
+          "range": [
+            141.3911,
+            142.1862
+          ],
+          "sem": 0.026503333333333975,
+          "std": 0.14516473515745604
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    },
+    {
+      "codes": {
+        "drains": 1,
+        "k": 1,
+        "scientists": 1
+      },
+      "drains": "symmetric",
+      "k": 10,
+      "metrics": {
+        "deposits": {
+          "mean": 312.43333333333334,
+          "range": [
+            295.0,
+            323.0
+          ],
+          "sem": 1.1024354786899457,
+          "std": 6.038287798724891
+        },
+        "outcome": {
+          "mean": 1.0,
+          "range": [
+            1.0,
+            1.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        },
+        "reward": {
+          "mean": 148.1282,
+          "range": [
+            140.1846,
+            152.8811
+          ],
+          "sem": 0.49205187680900514,
+          "std": 2.6950791239104523
+        },
+        "survival": {
+          "mean": 18000.0,
+          "range": [
+            18000.0,
+            18000.0
+          ],
+          "sem": 0.0,
+          "std": 0.0
+        }
+      },
+      "n": 30,
+      "scientists": 4
+    }
+  ],
+  "cells_with_within_cell_variance": 5,
+  "contrast_formula": "(2/8) * sum_i(y_i * product_{j in S} x_ij)",
+  "contrasts": [
+    {
+      "factors": [
+        "scientists"
+      ],
+      "metrics": {
+        "deposits": {
+          "ci95": [
+            147.1092705467487,
+            149.07406278658465
+          ],
+          "estimate": 148.09166666666667,
+          "standard_error": 0.5012317204127176
+        },
+        "outcome": {
+          "ci95": [
+            0.49200030012883283,
+            0.5246663665378337
+          ],
+          "estimate": 0.5083333333333333,
+          "standard_error": 0.008333333333333333
+        },
+        "reward": {
+          "ci95": [
+            66.9997982042901,
+            67.87212846237657
+          ],
+          "estimate": 67.43596333333333,
+          "standard_error": 0.22253731827913223
+        },
+        "survival": {
+          "ci95": [
+            1623.2400285122403,
+            1626.3433048210954
+          ],
+          "estimate": 1624.7916666666679,
+          "standard_error": 0.7916666666666666
+        }
+      }
+    },
+    {
+      "factors": [
+        "drains"
+      ],
+      "metrics": {
+        "deposits": {
+          "ci95": [
+            29.592603880082027,
+            31.55739611991798
+          ],
+          "estimate": 30.575000000000003,
+          "standard_error": 0.5012317204127176
+        },
+        "outcome": {
+          "ci95": [
+            -0.007999699871167148,
+            0.024666366537833755
+          ],
+          "estimate": 0.008333333333333304,
+          "standard_error": 0.008333333333333333
+        },
+        "reward": {
+          "ci95": [
+            13.97145653762343,
+            14.843786795709883
+          ],
+          "estimate": 14.407621666666657,
+          "standard_error": 0.22253731827913223
+        },
+        "survival": {
+          "ci95": [
+            1454.7400285122394,
+            1457.8433048210945
+          ],
+          "estimate": 1456.291666666667,
+          "standard_error": 0.7916666666666666
+        }
+      }
+    },
+    {
+      "factors": [
+        "k"
+      ],
+      "metrics": {
+        "deposits": {
+          "ci95": [
+            58.89260388008202,
+            60.85739611991798
+          ],
+          "estimate": 59.875,
+          "standard_error": 0.5012317204127176
+        },
+        "outcome": {
+          "ci95": [
+            0.4753336334621662,
+            0.5079996998711671
+          ],
+          "estimate": 0.4916666666666667,
+          "standard_error": 0.008333333333333333
+        },
+        "reward": {
+          "ci95": [
+            27.369893204290104,
+            28.242223462376554
+          ],
+          "estimate": 27.80605833333333,
+          "standard_error": 0.22253731827913223
+        },
+        "survival": {
+          "ci95": [
+            1621.6566951789055,
+            1624.7599714877606
+          ],
+          "estimate": 1623.208333333333,
+          "standard_error": 0.7916666666666666
+        }
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "drains"
+      ],
+      "metrics": {
+        "deposits": {
+          "ci95": [
+            2.3759372134153436,
+            4.3407294532512966
+          ],
+          "estimate": 3.35833333333332,
+          "standard_error": 0.5012317204127176
+        },
+        "outcome": {
+          "ci95": [
+            -0.024666366537833755,
+            0.007999699871167148
+          ],
+          "estimate": -0.008333333333333304,
+          "standard_error": 0.008333333333333333
+        },
+        "reward": {
+          "ci95": [
+            0.18313987095677092,
+            1.0554701290432233
+          ],
+          "estimate": 0.6193049999999971,
+          "standard_error": 0.22253731827913223
+        },
+        "survival": {
+          "ci95": [
+            -1457.8433048210954,
+            -1454.7400285122403
+          ],
+          "estimate": -1456.2916666666679,
+          "standard_error": 0.7916666666666666
+        }
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "k"
+      ],
+      "metrics": {
+        "deposits": {
+          "ci95": [
+            -12.357396119917976,
+            -10.392603880082024
+          ],
+          "estimate": -11.375,
+          "standard_error": 0.5012317204127176
+        },
+        "outcome": {
+          "ci95": [
+            -0.5079996998711671,
+            -0.4753336334621662
+          ],
+          "estimate": -0.4916666666666667,
+          "standard_error": 0.008333333333333333
+        },
+        "reward": {
+          "ci95": [
+            -6.342550129043226,
+            -5.470219870956774
+          ],
+          "estimate": -5.906385,
+          "standard_error": 0.22253731827913223
+        },
+        "survival": {
+          "ci95": [
+            -1624.7599714877606,
+            -1621.6566951789055
+          ],
+          "estimate": -1623.208333333333,
+          "standard_error": 0.7916666666666666
+        }
+      }
+    },
+    {
+      "factors": [
+        "drains",
+        "k"
+      ],
+      "metrics": {
+        "deposits": {
+          "ci95": [
+            -33.874062786584645,
+            -31.90927054674869
+          ],
+          "estimate": -32.891666666666666,
+          "standard_error": 0.5012317204127176
+        },
+        "outcome": {
+          "ci95": [
+            -0.007999699871167148,
+            0.024666366537833755
+          ],
+          "estimate": 0.008333333333333304,
+          "standard_error": 0.008333333333333333
+        },
+        "reward": {
+          "ci95": [
+            -15.8187917957099,
+            -14.946461537623447
+          ],
+          "estimate": -15.382626666666674,
+          "standard_error": 0.22253731827913223
+        },
+        "survival": {
+          "ci95": [
+            -1456.2599714877606,
+            -1453.1566951789055
+          ],
+          "estimate": -1454.708333333333,
+          "standard_error": 0.7916666666666666
+        }
+      }
+    },
+    {
+      "factors": [
+        "scientists",
+        "drains",
+        "k"
+      ],
+      "metrics": {
+        "deposits": {
+          "ci95": [
+            -4.090729453251311,
+            -2.125937213415358
+          ],
+          "estimate": -3.1083333333333343,
+          "standard_error": 0.5012317204127176
+        },
+        "outcome": {
+          "ci95": [
+            -0.024666366537833755,
+            0.007999699871167148
+          ],
+          "estimate": -0.008333333333333304,
+          "standard_error": 0.008333333333333333
+        },
+        "reward": {
+          "ci95": [
+            -0.9847084623765539,
+            -0.11237820429010142
+          ],
+          "estimate": -0.5485433333333276,
+          "standard_error": 0.22253731827913223
+        },
+        "survival": {
+          "ci95": [
+            1453.1566951789055,
+            1456.2599714877606
+          ],
+          "estimate": 1454.708333333333,
+          "standard_error": 0.7916666666666666
+        }
+      }
+    }
+  ],
+  "inference": "Contrast standard errors pool the within-cell mean variances s_i^2/n_i; ci95 uses a normal approximation (z=1.959964). No p-values are computed.",
+  "jitter_cv": 0.5,
+  "observation_count": 240,
+  "replicate_interpretation": "Seeds carry latency-gate jitter (cv>0), so within a cell they are independent stochastic replicates wherever K>0. K=0 cells get no gate jitter and are near-deterministic; most carry zero within-cell variance, though the sim can still surface minor seed sensitivity there. See cells_with_within_cell_variance.",
+  "replicates_per_cell": 30
+}
