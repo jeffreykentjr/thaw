@@ -21,10 +21,12 @@ before the DP's planned round_duration has elapsed.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import sys
+import time as _time
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -55,6 +57,7 @@ from _dispatch_reward import (
     terminal_reward_for,
     terminal_reward_available,
 )
+from planner_guidance import GuidedMantleAdapter, expected_action_arguments
 
 # Sim-side blocking action types (shared with heuristic).
 _BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repair", "repel"})
@@ -63,6 +66,10 @@ NOOP_SKIP_TICKS = 12
 OBS_SNAPSHOT_TICK_BUCKET = 500
 DEFAULT_ACTION_DURATION_TICKS = 2000
 DRIFT_THRESHOLD_TICKS = 5
+GUIDED_SCHEDULE_SHA256 = (
+    "31087804ef10f67782c75ada7b1a4701578baa714b583176cdb9ba972423a2d9"
+)
+GUIDANCE_REQUEST_TIMEOUT_SECONDS = 180.0
 
 _FALLBACK_ACTION_DURATIONS = {
     "gather": 5,
@@ -72,6 +79,128 @@ _FALLBACK_ACTION_DURATIONS = {
     "build_comm_relay": 120,
     "repair": 60,
 }
+
+
+class ObservationRefreshError(RuntimeError):
+    """Raised when the simulator bridge cannot provide a complete fresh view."""
+
+
+def validate_observation_snapshot(
+    latest: dict[int, dict],
+    agent_count: int,
+    *,
+    min_tick: int | None = None,
+    require_coherent: bool = False,
+) -> dict[int, dict]:
+    """Validate that a bridge snapshot covers every expected agent and tick."""
+    expected_ids = set(range(agent_count))
+    if set(latest) != expected_ids:
+        raise ObservationRefreshError(
+            f"incomplete observation snapshot: expected agents "
+            f"{sorted(expected_ids)}, got {sorted(latest)}"
+        )
+    ticks = []
+    for agent_id in range(agent_count):
+        tick = latest[agent_id].get("tick")
+        if isinstance(tick, bool) or not isinstance(tick, int):
+            raise ObservationRefreshError(
+                f"agent {agent_id} has invalid observation tick: {tick!r}"
+            )
+        ticks.append(tick)
+    if min_tick is not None and min(ticks) < min_tick:
+        raise ObservationRefreshError(
+            f"stale observation snapshot: minimum tick {min(ticks)} "
+            f"is below required tick {min_tick}"
+        )
+    if require_coherent and max(ticks) != min(ticks):
+        raise ObservationRefreshError(
+            f"incoherent observation ticks: {ticks}"
+        )
+    return latest
+
+
+def wait_for_observation_tick(
+    env,
+    *,
+    agent_count: int,
+    min_tick: int,
+    timeout_s: float = 2.0,
+    require_coherent: bool = False,
+) -> dict[int, dict]:
+    """Wait for a complete bridge snapshot at or beyond ``min_tick``."""
+    deadline = _time.monotonic() + timeout_s
+    latest = env.bridge.get_all_latest()
+    while _time.monotonic() < deadline:
+        latest = env.bridge.get_all_latest()
+        if len(latest) == agent_count:
+            ticks = [obs.get("tick", 0) for obs in latest.values()]
+            if min(ticks) >= min_tick and (
+                not require_coherent or max(ticks) == min(ticks)
+            ):
+                return validate_observation_snapshot(
+                    latest,
+                    agent_count,
+                    min_tick=min_tick,
+                    require_coherent=require_coherent,
+                )
+        if env._check_finished():
+            return latest
+        _time.sleep(0.001)
+    validate_observation_snapshot(
+        latest,
+        agent_count,
+        min_tick=min_tick,
+        require_coherent=require_coherent,
+    )
+    raise AssertionError("unreachable")
+
+
+def wait_for_complete_observations(
+    env,
+    *,
+    agent_count: int,
+    timeout_s: float = 2.0,
+) -> dict[int, dict]:
+    """Wait for a complete snapshot without advancing the simulation."""
+    deadline = _time.monotonic() + timeout_s
+    latest = env.bridge.get_all_latest()
+    last_error = None
+    while _time.monotonic() < deadline:
+        latest = env.bridge.get_all_latest()
+        try:
+            return validate_observation_snapshot(latest, agent_count)
+        except ObservationRefreshError as exc:
+            last_error = exc
+        if env._check_finished():
+            raise ObservationRefreshError(
+                "simulator terminated before all initial observations arrived"
+            ) from last_error
+        _time.sleep(0.001)
+    raise ObservationRefreshError(
+        f"timed out waiting for complete observations: {last_error}"
+    ) from last_error
+
+
+def dispatch_adherent_action(
+    queue: list,
+    spec,
+    bridge,
+    agent_id: int,
+    payload: object,
+) -> None:
+    """Dispatch first, then consume the planner command on bridge success."""
+    bridge.send_action(agent_id, payload)
+    if queue and queue[0] is spec:
+        queue.pop(0)
+
+
+def guidance_result_precedence(decision, env) -> tuple[str | None, str | None, Any]:
+    """Apply controller failures before a terminal reached during inference."""
+    if not decision.adherence:
+        return decision.status, decision.error, None
+    if env._check_finished():
+        return None, None, env._make_terminal_output()
+    return None, None, None
 
 
 # ---------------------------------------------------------------------------
@@ -649,6 +778,104 @@ def load_schedule_from_json(
     return dp_min, schedule, trip_dispatches_per_round
 
 
+def validate_guided_settings(
+    *,
+    config: str,
+    tick_rate: int,
+    max_steps: int,
+    synchronous: bool,
+    schedule_path: Path | None,
+    action_interval_ticks: int | None,
+    action_interval_jitter_cv: float,
+    wall_timeout_seconds: float,
+) -> None:
+    if config != "route_phased":
+        raise ValueError("guided runs require config=route_phased")
+    if schedule_path is None:
+        raise ValueError("guided runs require the frozen exhaustive schedule")
+    digest = hashlib.sha256(schedule_path.read_bytes()).hexdigest()
+    if digest != GUIDED_SCHEDULE_SHA256:
+        raise ValueError(
+            f"guided schedule SHA-256 mismatch: {digest} "
+            f"!= {GUIDED_SCHEDULE_SHA256}"
+        )
+    if max_steps != 40000:
+        raise ValueError("guided runs require max_steps=40000")
+    if wall_timeout_seconds != 3600.0:
+        raise ValueError("guided runs require wall_timeout_seconds=3600")
+    if action_interval_ticks is not None or action_interval_jitter_cv != 0.0:
+        raise ValueError("guided runs prohibit synthetic dispatch intervals")
+    allowed_rates = {8, 12, 16, 24, 32, 40, 48, 60}
+    if tick_rate not in allowed_rates:
+        raise ValueError(f"unsupported guided tick rate: {tick_rate}")
+    if synchronous and tick_rate != 60:
+        raise ValueError("paused guided controls require 60 Hz")
+
+
+def _prepare_replay_runtime(
+    env,
+    schedule,
+    dp_nodes,
+    trip_dispatches_per_round,
+) -> dict[str, Any]:
+    prompt = env.get_prompt()
+    print(prompt[0].text[:200] + "...\n")
+    info = env.episode_info
+    outpost = info.get("outpost", {}).get("position", {"x": 0, "y": 0})
+    outpost_pos = (outpost["x"], outpost["y"])
+    zone_positions = {
+        int(z["zone_id"]): (z["position"]["x"], z["position"]["y"])
+        for z in info.get("zones", [])
+    }
+    _zone_pos_for_node._zone_positions = zone_positions
+    agent_count = env._agent_count
+    per_round_trips = build_agent_round_trips(
+        schedule,
+        agent_count,
+        zone_positions,
+        outpost_pos,
+        dp_nodes,
+        trip_dispatches_per_round=trip_dispatches_per_round,
+    )
+    agent_queues = [
+        [action for round_trips in per_round_trips[aid] for action in round_trips]
+        for aid in range(agent_count)
+    ]
+    round_end_ticks = [rd.end_tick for rd, _ in schedule]
+    print(
+        f"Schedule has {len(schedule)} rounds; horizon = "
+        f"{round_end_ticks[-1] if schedule else 0} ticks\n"
+    )
+    print(
+        f"Built per-agent action queues: "
+        f"{[len(q) for q in agent_queues]} total actions\n"
+    )
+    ep_params = info.get("params", {})
+
+    def duration(ep_key: str, fallback_key: str) -> int:
+        if ep_key in ep_params:
+            return int(ep_params[ep_key])
+        return int(_FALLBACK_ACTION_DURATIONS[fallback_key])
+
+    action_durations = {
+        "gather": duration("gather_duration", "gather"),
+        "process": duration("process_duration", "process"),
+        "repel": duration("repel_duration", "repel"),
+        "build": max(
+            duration("build_duration_field_station", "build_field_station"),
+            duration("build_duration_comm_relay", "build_comm_relay"),
+        ),
+        "repair": duration("repair_duration", "repair"),
+    }
+    return {
+        "info": info,
+        "outpost_pos": outpost_pos,
+        "agent_count": agent_count,
+        "agent_queues": agent_queues,
+        "action_durations": action_durations,
+    }
+
+
 def run(
     config: str,
     tick_rate: int,
@@ -663,7 +890,25 @@ def run(
     jsonl_log: str | None = None,
     action_interval_ticks: int | None = None,
     action_interval_jitter_cv: float = 0.0,
+    guided_mantle: bool = False,
+    guidance_log: str | None = None,
+    aws_profile: str = "bedrock",
+    aws_region: str = "us-east-2",
+    wall_timeout_seconds: float = 3600.0,
+    guidance_adapter_factory=None,
 ) -> None:
+    run_wall_start = _time.monotonic()
+    if guided_mantle:
+        validate_guided_settings(
+            config=config,
+            tick_rate=tick_rate,
+            max_steps=max_steps,
+            synchronous=synchronous,
+            schedule_path=schedule_path,
+            action_interval_ticks=action_interval_ticks,
+            action_interval_jitter_cv=action_interval_jitter_cv,
+            wall_timeout_seconds=wall_timeout_seconds,
+        )
     # --- Phase 1: load episode and obtain schedule ---
     episode_path = None
     for candidate in [
@@ -722,13 +967,17 @@ def run(
         },
     )
 
-    import time as _time
     tick_period = 1.0 / max(tick_rate, 1)
     exact_tick_timeout = max(0.05, min(0.25, tick_period * 5))
 
-    env.setup()
-    prompt = env.get_prompt()
-    print(prompt[0].text[:200] + "...\n")
+    try:
+        env.setup()
+        runtime = _prepare_replay_runtime(
+            env, schedule, dp_nodes, trip_dispatches_per_round
+        )
+    except BaseException:
+        env.teardown()
+        raise
 
     # TODO(openreward-public-api): the rest of this function reaches into
     # ThawEnvironment internals -- env._agent_count, env._check_finished(),
@@ -739,65 +988,46 @@ def run(
     # Migrate to a stable public ThawEnvironment API once one exists; until
     # then, any refactor of openreward's internals needs to update both
     # baselines in lockstep.
-    info = env.episode_info
-    outpost = info.get("outpost", {}).get("position", {"x": 0, "y": 0})
-    outpost_pos = (outpost["x"], outpost["y"])
-    zone_positions: dict[int, tuple[float, float]] = {
-        int(z["zone_id"]): (z["position"]["x"], z["position"]["y"])
-        for z in info.get("zones", [])
-    }
-    # Stash zone map on helper for _zone_pos_for_node (avoids passing through every call).
-    _zone_pos_for_node._zone_positions = zone_positions
-
-    agent_count = env._agent_count
-    per_round_trips = build_agent_round_trips(
-        schedule, agent_count, zone_positions, outpost_pos, dp_nodes,
-        trip_dispatches_per_round=trip_dispatches_per_round,
-    )
-    # Flatten per-round trips into one queue per agent. This lets the replay
-    # execute ALL scheduled actions in order, letting a slow agent finish
-    # their round-N trip even after real-sim time has crossed round-N+1's
-    # boundary. Previously we cleared the queue at round boundaries, which
-    # orphaned in-flight trips (agent holding inventory mid-trip lost the
-    # rest of their process/deposit actions). Agent "drift" vs the plan is
-    # now a diagnostic output, not a source of dropped work.
-    agent_queues: list[list[ActionSpec]] = [
-        [action for round_trips in per_round_trips[aid] for action in round_trips]
-        for aid in range(agent_count)
-    ]
-    round_end_ticks = [rd.end_tick for rd, _ in schedule]
-    num_rounds = len(schedule)
-    print(
-        f"Schedule has {num_rounds} rounds; horizon = "
-        f"{round_end_ticks[-1] if num_rounds else 0} ticks\n"
-    )
-    print(
-        f"Built per-agent action queues: "
-        f"{[len(q) for q in agent_queues]} total actions\n"
-    )
-
-    ep_params = info.get("params", {})
-
-    def _duration(ep_key: str, fallback_key: str) -> int:
-        if ep_key in ep_params:
-            return int(ep_params[ep_key])
-        return int(_FALLBACK_ACTION_DURATIONS[fallback_key])
-
-    ACTION_DURATIONS = {
-        "gather": _duration("gather_duration", "gather"),
-        "process": _duration("process_duration", "process"),
-        "repel": _duration("repel_duration", "repel"),
-        "build": max(
-            _duration("build_duration_field_station", "build_field_station"),
-            _duration("build_duration_comm_relay", "build_comm_relay"),
-        ),
-        "repair": _duration("repair_duration", "repair"),
-    }
+    info = runtime["info"]
+    outpost_pos = runtime["outpost_pos"]
+    agent_count = runtime["agent_count"]
+    agent_queues = runtime["agent_queues"]
+    ACTION_DURATIONS = runtime["action_durations"]
 
     step = 0
     total_reward = 0.0
-    action_fh = open(action_log, "w") if action_log else None
-    jsonl_fh = open(jsonl_log, "w") if jsonl_log else None
+    action_fh = None
+    jsonl_fh = None
+    guidance_adapter = None
+    try:
+        action_fh = open(action_log, "w") if action_log else None
+        jsonl_fh = open(jsonl_log, "w") if jsonl_log else None
+        if guided_mantle:
+            if not guidance_log:
+                raise ValueError(
+                    "--guidance-log is required with --guided-mantle"
+                )
+            if guidance_adapter_factory is not None:
+                guidance_adapter = guidance_adapter_factory(
+                    Path(guidance_log)
+                )
+            else:
+                guidance_adapter = GuidedMantleAdapter(
+                    Path(guidance_log),
+                    profile=aws_profile,
+                    region=aws_region,
+                )
+    except BaseException:
+        if action_fh is not None:
+            action_fh.close()
+        if jsonl_fh is not None:
+            jsonl_fh.close()
+        if guidance_adapter is not None:
+            guidance_adapter.close()
+        env.teardown()
+        raise
+    forced_outcome: str | None = None
+    forced_error: str | None = None
     dp_to_sim_node: dict[str, int] = {}
 
     def _round_idx_for_tick(tick: int) -> int:
@@ -1031,20 +1261,6 @@ def run(
         seed=seed,
     )
 
-    def wait_for_all_agents_tick(min_tick, timeout_s=2.0, require_coherent=False):
-        deadline = _time.monotonic() + timeout_s
-        latest = env.bridge.get_all_latest()
-        while _time.monotonic() < deadline:
-            latest = env.bridge.get_all_latest()
-            if len(latest) == agent_count:
-                ticks = [obs.get("tick", 0) for obs in latest.values()]
-                if min(ticks) >= min_tick and (not require_coherent or max(ticks) == min(ticks)):
-                    return latest
-            if env._check_finished():
-                return latest
-            _time.sleep(0.001)
-        return latest
-
     def log_action(record):
         if action_fh is None:
             return
@@ -1067,22 +1283,38 @@ def run(
             if env._check_finished():
                 final_result_obj = env._make_terminal_output()
                 break
+            if (
+                guidance_adapter is not None
+                and wall_timeout_seconds > 0
+                and _time.monotonic() - run_wall_start >= wall_timeout_seconds
+            ):
+                forced_outcome = "wall_budget_exhausted"
+                break
 
             all_obs = env.bridge.get_all_latest()
             if not all_obs or len(all_obs) < agent_count:
-                for aid in range(agent_count):
-                    if aid not in all_obs:
-                        env.observe(ObserveParams(agent_id=aid))
-                        if env._check_finished():
-                            final_result_obj = env._make_terminal_output()
-                            break
-                if env._check_finished():
-                    continue
-                all_obs = env.bridge.get_all_latest()
-                if len(all_obs) < agent_count:
+                try:
+                    for aid in range(agent_count):
+                        if aid not in all_obs:
+                            env.observe(ObserveParams(agent_id=aid))
                     if synchronous:
-                        env.bridge.request_advance_ticks(1)
-                    continue
+                        resp = env.bridge.request_advance_ticks(1)
+                        if resp.get("status") != "ok":
+                            raise ObservationRefreshError(
+                                f"initial advance_ticks response: {resp}"
+                            )
+                    all_obs = wait_for_complete_observations(
+                        env,
+                        agent_count=agent_count,
+                        timeout_s=max(2.0, tick_period * 30),
+                    )
+                except Exception as exc:
+                    forced_outcome = "infrastructure_failure"
+                    forced_error = (
+                        "initial observation refresh failed: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    break
 
             update_node_id_map(dp_to_sim_node, dp_nodes, all_obs)
             cur_tick = max((obs.get("tick", 0) for obs in all_obs.values()), default=0)
@@ -1221,7 +1453,6 @@ def run(
                             gate_reason = "resolver_skip"
                         else:
                             action_name, params = resolved
-                            agent_queues[next_aid].pop(0)
 
                 # Noop branch: don't send anything to the sim. Re-queue the
                 # agent so they get tried again next tick, and emit a JSONL
@@ -1244,7 +1475,144 @@ def run(
 
                 # Real action: send it.
                 payload = build_action_payload(next_aid, action_name, params)
-                env.bridge.send_action(next_aid, payload)
+                if guidance_adapter is not None:
+                    elapsed = _time.monotonic() - run_wall_start
+                    if (
+                        elapsed + GUIDANCE_REQUEST_TIMEOUT_SECONDS
+                        > wall_timeout_seconds
+                    ):
+                        forced_outcome = "wall_budget_exhausted"
+                        idle_agents.appendleft(next_aid)
+                        break
+                    guidance_args = expected_action_arguments(
+                        next_aid, action_name, params
+                    )
+                    tick_before_inference = cur_tick
+                    decision = guidance_adapter.authorize(
+                        action_name=action_name,
+                        arguments=guidance_args,
+                        tick_before=tick_before_inference,
+                        step=step + 1,
+                        agent_id=next_aid,
+                    )
+                    try:
+                        if synchronous:
+                            refreshed = env.bridge.get_all_latest()
+                            validate_observation_snapshot(
+                                refreshed,
+                                agent_count,
+                                min_tick=tick_before_inference,
+                            )
+                        else:
+                            refreshed = wait_for_observation_tick(
+                                env,
+                                agent_count=agent_count,
+                                min_tick=tick_before_inference + 1,
+                                timeout_s=max(2.0, tick_period * 30),
+                            )
+                    except ObservationRefreshError as exc:
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = (
+                            "post-inference observation refresh failed: "
+                            f"{exc}"
+                        )
+                        guidance_adapter.record(
+                            decision=decision,
+                            step=step + 1,
+                            agent_id=next_aid,
+                            tick_after=tick_before_inference,
+                            tick_before=tick_before_inference,
+                        )
+                        idle_agents.appendleft(next_aid)
+                        break
+                    tick_after_inference = max(
+                        (
+                            refreshed_obs.get("tick", tick_before_inference)
+                            for refreshed_obs in refreshed.values()
+                        ),
+                        default=tick_before_inference,
+                    )
+                    if env._check_finished():
+                        terminal_tick = (
+                            (env.bridge.terminal_data or {}).get(
+                                "survival_ticks"
+                            )
+                        )
+                        if (
+                            isinstance(terminal_tick, int)
+                            and not isinstance(terminal_tick, bool)
+                        ):
+                            tick_after_inference = max(
+                                tick_after_inference, terminal_tick
+                            )
+                    if (
+                        not synchronous
+                        and tick_after_inference <= tick_before_inference
+                    ):
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = (
+                            "continuous post-inference refresh did not "
+                            "produce a newer tick"
+                        )
+                        guidance_adapter.record(
+                            decision=decision,
+                            step=step + 1,
+                            agent_id=next_aid,
+                            tick_after=tick_after_inference,
+                            tick_before=tick_before_inference,
+                        )
+                        idle_agents.appendleft(next_aid)
+                        break
+                    guidance_adapter.record(
+                        decision=decision,
+                        step=step + 1,
+                        agent_id=next_aid,
+                        tick_after=tick_after_inference,
+                        tick_before=tick_before_inference,
+                    )
+                    (
+                        guidance_outcome,
+                        guidance_error,
+                        guidance_terminal,
+                    ) = guidance_result_precedence(decision, env)
+                    if guidance_outcome is not None:
+                        forced_outcome = guidance_outcome
+                        forced_error = guidance_error
+                        idle_agents.appendleft(next_aid)
+                        break
+                    if guidance_terminal is not None:
+                        final_result_obj = guidance_terminal
+                        idle_agents.appendleft(next_aid)
+                        break
+                    if (
+                        wall_timeout_seconds > 0
+                        and _time.monotonic() - run_wall_start
+                        >= wall_timeout_seconds
+                    ):
+                        forced_outcome = "wall_budget_exhausted"
+                        idle_agents.appendleft(next_aid)
+                        break
+                    cur_tick = tick_after_inference
+                    if next_aid in refreshed:
+                        obs = refreshed[next_aid]
+                    all_obs = refreshed
+
+                try:
+                    dispatch_adherent_action(
+                        agent_queues[next_aid],
+                        spec,
+                        env.bridge,
+                        next_aid,
+                        payload,
+                    )
+                except Exception as exc:
+                    forced_outcome = "infrastructure_failure"
+                    forced_error = (
+                        "action dispatch failed: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    idle_agents.appendleft(next_aid)
+                    break
                 gate.on_dispatch(cur_tick)
 
                 emit_trace(
@@ -1294,6 +1662,11 @@ def run(
                 dispatched_spec = spec
                 dispatched_payload = payload
 
+            if forced_outcome is not None or env._check_finished():
+                if final_result_obj is None and env._check_finished():
+                    final_result_obj = env._make_terminal_output()
+                break
+
             # If the K-boundary passed without a dispatch (all idle agents
             # were pending or the queue was empty at this slot), still draw
             # the next gap so we don't spin on the same boundary forever.
@@ -1332,21 +1705,38 @@ def run(
                 try:
                     resp = env.bridge.request_advance_ticks(advance_n)
                 except Exception as e:
-                    # Sim likely reached horizon and stopped replying; bail
-                    # out cleanly so the summary still prints.
                     print(f"advance_ticks error: {e}; ending replay")
-                    final_result_obj = final_result_obj or env._make_terminal_output()
+                    if env._check_finished() and env.bridge.terminal_data:
+                        final_result_obj = (
+                            final_result_obj or env._make_terminal_output()
+                        )
+                    else:
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = f"advance_ticks exception: {type(e).__name__}: {e}"
                     break
                 if resp.get("status") != "ok":
                     print(f"advance_ticks failed: {resp}; ending replay")
-                    final_result_obj = final_result_obj or env._make_terminal_output()
+                    if env._check_finished() and env.bridge.terminal_data:
+                        final_result_obj = (
+                            final_result_obj or env._make_terminal_output()
+                        )
+                    else:
+                        forced_outcome = "infrastructure_failure"
+                        forced_error = f"advance_ticks response: {resp}"
                     break
 
             target_tick = cur_tick + advance_n
-            all_obs = wait_for_all_agents_tick(
-                target_tick,
-                timeout_s=max(2.0, tick_period * (advance_n + 30)),
-            )
+            try:
+                all_obs = wait_for_observation_tick(
+                    env,
+                    agent_count=agent_count,
+                    min_tick=target_tick,
+                    timeout_s=max(2.0, tick_period * (advance_n + 30)),
+                )
+            except ObservationRefreshError as exc:
+                forced_outcome = "infrastructure_failure"
+                forced_error = f"observation refresh failed: {exc}"
+                break
 
             # Dispatch-time reward emission (mirrors openreward/server.py
             # post-PR-174). See tools/baselines/_dispatch_reward.py for
@@ -1560,6 +1950,12 @@ def run(
                     del pending[aid]
                     idle_agents.append(aid)
 
+        if (
+            guidance_adapter is not None
+            and forced_outcome is None
+            and step >= max_steps
+        ):
+            forced_outcome = "action_budget_exhausted"
         print(f"\nReached max steps ({max_steps}) or sim finished")
         _print_summary(
             config, step, final_result_obj, total_reward, seed,
@@ -1574,15 +1970,21 @@ def run(
             rate_limit_skips=gate.rate_limit_skips,
             max_ticks=episode.horizon_ticks,
             gate_metadata=gate.result_metadata(),
+            outcome_override=forced_outcome,
+            outcome_error=forced_error,
+            guided_mantle=guided_mantle,
         )
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
+        raise
     finally:
         if action_fh is not None:
             action_fh.close()
         if jsonl_fh is not None:
             jsonl_fh.close()
+        if guidance_adapter is not None:
+            guidance_adapter.close()
         env.teardown()
 
 
@@ -1592,6 +1994,7 @@ def _print_summary(
     gather_failures=None, deposit_failures=None,
     action_interval_ticks=None, action_interval_jitter_cv=0.0,
     rate_limit_skips=0, max_ticks=None, gate_metadata=None,
+    outcome_override=None, outcome_error=None, guided_mantle=False,
 ):
     # `total_reward` is the raw dispatch-time SHAPING sum. Add the terminal
     # survival reward (A4) so total_reward is commensurable with the LLM/RL
@@ -1601,6 +2004,9 @@ def _print_summary(
     terminal_data = None
     if final_result and final_result.metadata:
         terminal_data = final_result.metadata
+        if terminal_data.get("outcome") == "died_unexpectedly":
+            outcome_override = "infrastructure_failure"
+            outcome_error = "simulator exited without terminal data"
 
     survival_ticks = terminal_data.get("survival_ticks") if terminal_data else None
     outcome = terminal_data.get("outcome", "unknown") if terminal_data else "incomplete"
@@ -1668,9 +2074,15 @@ def _print_summary(
         # Pre-migration runs tagged plain "dispatch_time_v1" omitted the
         # terminal term and are biased low.
         "reward_attribution": "dispatch_time_v1+terminal",
+        "guided_mantle": guided_mantle,
     }
     if gate_metadata:
         result_obj["gate"] = gate_metadata
+    if outcome_override:
+        result_obj["outcome"] = outcome_override
+        result_obj["win"] = False
+        if outcome_error:
+            result_obj["outcome_error"] = outcome_error
     if terminal_data:
         for k, v in terminal_data.items():
             if k not in result_obj:
@@ -1718,6 +2130,19 @@ if __name__ == "__main__":
                              ">= 1. Both faster and slower draws are sampled. "
                              "Jitter RNG is seeded from --seed (default 0 if "
                              "--seed is unset), so reruns are reproducible.")
+    parser.add_argument(
+        "--guided-mantle",
+        action="store_true",
+        help="Require Terra to reproduce each resolved DP action before dispatch.",
+    )
+    parser.add_argument(
+        "--guidance-log",
+        default=None,
+        help="JSONL path for planner-guidance request/adherence records.",
+    )
+    parser.add_argument("--aws-profile", default="bedrock")
+    parser.add_argument("--aws-region", default="us-east-2")
+    parser.add_argument("--wall-timeout", type=float, default=3600.0)
     args = parser.parse_args()
     run(
         args.config, args.tick_rate, args.max_steps,
@@ -1731,4 +2156,9 @@ if __name__ == "__main__":
         jsonl_log=args.jsonl_log,
         action_interval_ticks=args.action_interval_ticks,
         action_interval_jitter_cv=args.action_interval_jitter_cv,
+        guided_mantle=args.guided_mantle,
+        guidance_log=args.guidance_log,
+        aws_profile=args.aws_profile,
+        aws_region=args.aws_region,
+        wall_timeout_seconds=args.wall_timeout,
     )

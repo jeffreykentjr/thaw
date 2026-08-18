@@ -27,7 +27,7 @@ This is the fastest way to confirm the benchmark runs end to end. The
 lower-level multi-client ZMQ interface below remains available for writing your
 own agents.
 
-## Quick start (ZMQ)
+## Custom agents (ZMQ)
 
 Build and start the sim:
 

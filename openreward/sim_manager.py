@@ -24,6 +24,14 @@ def _find_free_port():
 
 def _find_thaw_sim_binary():
     """Locate the thaw-sim binary."""
+    explicit = os.environ.get("THAW_SIM_BINARY")
+    if explicit:
+        candidate = os.path.realpath(explicit)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+        raise FileNotFoundError(
+            f"THAW_SIM_BINARY is not an executable file: {explicit}"
+        )
     # Check common build output locations relative to project root
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for profile in ("debug", "release"):
@@ -216,13 +224,16 @@ class SimManager:
 
     def stop(self):
         """SIGTERM the subprocess, wait, force kill on timeout. Clean up temp TOML."""
-        if self._proc is not None and self._proc.poll() is None:
-            self._proc.send_signal(signal.SIGTERM)
-            try:
-                self._proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self._proc.kill()
-                self._proc.wait()
+        if self._proc is not None:
+            if self._proc.poll() is None:
+                self._proc.send_signal(signal.SIGTERM)
+                try:
+                    self._proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    self._proc.kill()
+                    self._proc.wait()
+            if self._proc.stderr is not None:
+                self._proc.stderr.close()
         self._proc = None
         self._cleanup_tmp()
 
