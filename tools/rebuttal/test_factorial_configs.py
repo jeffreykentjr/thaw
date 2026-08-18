@@ -20,21 +20,27 @@ class FactorialConfigsTest(unittest.TestCase):
         self.base = factorial.load_config(factorial.BASE_CONFIG)
 
     def test_matrix_crosses_each_factor_exactly(self):
-        self.assertEqual(len(factorial.SPECS), 8)
+        self.assertEqual(len(factorial.SPECS), 4)
         self.assertEqual(
             {
-                (spec.scientists, spec.drains, spec.graph)
+                (spec.scientists, spec.drains)
                 for spec in factorial.SPECS
             },
             {
-                (scientists, drains, graph)
+                (scientists, drains)
                 for scientists in (2, 4)
                 for drains in ("asymmetric", "symmetric")
-                for graph in ("base", "richer")
             },
         )
 
-    def test_generation_writes_and_verifies_all_eight_configs(self):
+    def test_dropped_graph_factor_is_absent(self):
+        self.assertFalse(hasattr(factorial, "RICHER_ROUTES"))
+        self.assertFalse(hasattr(factorial.SPECS[0], "graph"))
+        for spec in factorial.SPECS:
+            self.assertNotIn("richer", spec.filename)
+            self.assertNotIn("base", spec.filename)
+
+    def test_generation_writes_and_verifies_all_four_configs(self):
         generated = factorial.generate_configs(
             factorial.BASE_CONFIG,
             self.output_dir,
@@ -44,11 +50,11 @@ class FactorialConfigsTest(unittest.TestCase):
             self.output_dir,
         )
         self.assertEqual(set(generated), set(verified))
-        self.assertEqual(len(verified), 8)
+        self.assertEqual(len(verified), 4)
 
     def test_checked_in_matrix_verifies(self):
         verified = factorial.verify_matrix()
-        self.assertEqual(len(verified), 8)
+        self.assertEqual(len(verified), 4)
         self.assertTrue(all(path.parent == factorial.OUTPUT_DIR for path in verified))
 
     def test_each_config_has_only_its_declared_factor_levels(self):
@@ -78,16 +84,13 @@ class FactorialConfigsTest(unittest.TestCase):
                     },
                     expected_rates,
                 )
-                expected_routes = (
-                    base_routes + list(factorial.RICHER_ROUTES)
-                    if spec.graph == "richer"
-                    else base_routes
-                )
-                self.assertEqual(config["map"]["routes"], expected_routes)
+                # The dropped graph factor never added routes; every config
+                # keeps the base route set untouched.
+                self.assertEqual(config["map"]["routes"], base_routes)
                 factorial.verify_config(self.base, config, spec)
 
     def test_verifier_rejects_undeclared_scalar_change(self):
-        spec = factorial.FactorialSpec(4, "symmetric", "richer")
+        spec = factorial.FactorialSpec(4, "symmetric")
         candidate = factorial.build_config(self.base, spec)
         candidate["params"]["movement_speed"] = 0.75
         with self.assertRaisesRegex(
@@ -96,18 +99,27 @@ class FactorialConfigsTest(unittest.TestCase):
         ):
             factorial.verify_config(self.base, candidate, spec)
 
-    def test_verifier_rejects_altered_richer_route(self):
-        spec = factorial.FactorialSpec(2, "asymmetric", "richer")
+    def test_verifier_rejects_unexpected_extra_route(self):
+        spec = factorial.FactorialSpec(2, "asymmetric")
         candidate = factorial.build_config(self.base, spec)
-        candidate["map"]["routes"][-1]["base_traversal_cost"] = 2.0
+        candidate["map"]["routes"].append(
+            {
+                "route_id": 99,
+                "zone_a": 1,
+                "zone_b": 3,
+                "initial_traversable": True,
+                "base_traversal_cost": 1.0,
+                "initial_terrain": "frozen",
+            }
+        )
         with self.assertRaisesRegex(
             factorial.VerificationError,
-            r"\$\.map\.routes\[9\]\.base_traversal_cost",
+            r"\$\.map\.routes: expected .* items",
         ):
             factorial.verify_config(self.base, candidate, spec)
 
     def test_verifier_rejects_wrong_scalar_type(self):
-        spec = factorial.FactorialSpec(2, "asymmetric", "base")
+        spec = factorial.FactorialSpec(2, "asymmetric")
         candidate = factorial.build_config(self.base, spec)
         candidate["agents"]["count"] = 2.0
         with self.assertRaisesRegex(
