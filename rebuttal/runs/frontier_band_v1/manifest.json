@@ -1,0 +1,91 @@
+{
+  "allow_unpushed": true,
+  "aws_profile": "bedrock",
+  "aws_region": "us-east-2",
+  "batch_id": "frontier-band-v1",
+  "cap_hit": false,
+  "clean_status": "",
+  "commit": "24013b22b48c376b18af1c3f9d2a2be7f23b6586",
+  "conditions": [
+    "terra_16hz"
+  ],
+  "context_limit": 8192,
+  "cumulative_spend_usd": 183.144753,
+  "ended_at": "2026-08-18T17:23:08.932418+00:00",
+  "episode": "route_phased",
+  "episode_cost_estimate_usd": 8.0,
+  "harness_git_commit": "24013b22b48c376b18af1c3f9d2a2be7f23b6586",
+  "max_spend_usd": 1500.0,
+  "max_steps": 1200,
+  "models": {
+    "luna": "openai.gpt-5.6-luna",
+    "terra": "openai.gpt-5.6-terra"
+  },
+  "per_condition_accounting": {
+    "terra_16hz": {
+      "counts": {
+        "loss": 10
+      },
+      "denominator": 10,
+      "denominator_excludes": [
+        "provider_failure",
+        "infrastructure_failure"
+      ],
+      "infrastructure_failure": 0,
+      "losses": 10,
+      "not_run": 0,
+      "provider_failure": 0,
+      "win_rate": 0.0,
+      "wins": 0
+    }
+  },
+  "price_in_per_mtok": 2.5,
+  "price_out_per_mtok": 10.0,
+  "prompt_variant": "default",
+  "rates": [
+    16,
+    24,
+    32,
+    40
+  ],
+  "realtime": true,
+  "request_retries": 2,
+  "runner_command": [
+    "tools/rebuttal/run_frontier_band.py",
+    "--conditions",
+    "terra_16hz",
+    "--seeds",
+    "all",
+    "--max-spend-usd",
+    "1500",
+    "--price-in-per-mtok",
+    "2.5",
+    "--price-out-per-mtok",
+    "10.0",
+    "--episode-cost-estimate-usd",
+    "8",
+    "--allow-unpushed",
+    "--out-dir",
+    "rebuttal/runs/frontier_band_v1",
+    "--resume"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "simulator_path": "~/tg-inertia/release/thaw-sim",
+  "simulator_sha256": "c70baf7282a9d981bd7bbf14593d8ce24c88bc010bb2aaff402bfa4e452793e6",
+  "started_at": "2026-08-18T16:24:07.499751+00:00",
+  "stop_reason": null,
+  "synchronous": false,
+  "upstream_commit": null,
+  "wall_timeout": 3600
+}
