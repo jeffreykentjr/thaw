@@ -81,6 +81,14 @@ _BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repai
 # contaminated the K=10 sweep column and the downstream K=0-vs-K=10
 # comparison. Capped, the realized mean gap equals K at cv=0 for small K.
 NOOP_SKIP_TICKS = 12
+
+# Commit-window variant (B2). When --commit-window is set, a scientist whose
+# gather/process the sim still reports in-flight past the estimated completion
+# tick is not re-dispatched; instead the deadline is extended by
+# COMMIT_WINDOW_POLL_TICKS and re-checked, up to COMMIT_WINDOW_MAX_TICKS from
+# dispatch (a safety cap so a genuinely stuck action cannot stall the episode).
+COMMIT_WINDOW_POLL_TICKS = 5
+COMMIT_WINDOW_MAX_TICKS = 300
 # Move duration is dynamic, so we poll and re-issue every ~1 s at 60 Hz.
 # Re-issue is idempotent per simulation.rs.
 MOVE_POLL_INTERVAL = 60
@@ -337,7 +345,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         throttle_hz=None, synchronous=False, action_log=None, startup_advance_ticks=0,
         normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6,
         log_all_steps=False, action_interval_ticks=None,
-        action_interval_jitter_cv=0.0):
+        action_interval_jitter_cv=0.0, commit_window=False):
     env = ThawEnvironment(
         task_spec={
             "config": config,
@@ -1029,6 +1037,19 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     else:
                         del pending[aid]
                         idle_agents.append(aid)
+                elif commit_window and result_state == "pending" and (
+                    new_tick - entry["dispatched_tick"]
+                    < COMMIT_WINDOW_MAX_TICKS
+                ):
+                    # Commit-window variant (B2 / reviewer test of the K=0
+                    # mechanism): the sim still reports this productive action
+                    # in flight, so re-dispatching would interrupt the
+                    # gather/process chain before it completes -- exactly the
+                    # "switching focus" behaviour hypothesised to cause the K=0
+                    # collapse. Hold the commitment: extend the deadline and keep
+                    # waiting for the sim to resolve the action, up to a safety
+                    # cap of COMMIT_WINDOW_MAX_TICKS from dispatch.
+                    entry["expected_tick"] = new_tick + COMMIT_WINDOW_POLL_TICKS
                 else:
                     # Fixed-duration action ran past its deadline and still
                     # reports pending -- almost certainly a stale outcome.
@@ -1169,6 +1190,13 @@ if __name__ == "__main__":
                              ">= 1. Both faster and slower draws are sampled. "
                              "Jitter RNG is seeded from --seed (default 0 if "
                              "--seed is unset), so reruns are reproducible.")
+    parser.add_argument("--commit-window", action="store_true",
+                        help="Commit-window heuristic variant (B2): do not "
+                             "re-dispatch a scientist whose gather/process the "
+                             "sim still reports in-flight, even past the "
+                             "estimated completion tick. Tests whether the K=0 "
+                             "loss is caused by the reactive tree switching "
+                             "focus before a chain completes.")
     args = parser.parse_args()
     run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime,
         seed=args.seed, throttle_hz=args.throttle_hz,
@@ -1179,4 +1207,5 @@ if __name__ == "__main__":
         normalized_step_ticks=args.normalized_step_ticks,
         log_all_steps=args.log_all_steps,
         action_interval_ticks=args.action_interval_ticks,
-        action_interval_jitter_cv=args.action_interval_jitter_cv)
+        action_interval_jitter_cv=args.action_interval_jitter_cv,
+        commit_window=args.commit_window)
