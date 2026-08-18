@@ -58,7 +58,14 @@ ABLATION_NAMES = (
 )
 
 
-def write_ablation_configs() -> list[Path]:
+def ensure_ablation_configs() -> list[Path]:
+    """Return the one-factor ablation configs, generating any that are missing.
+
+    These are committed real files under episodes/ (issue #200): generated only
+    on a checkout that lacks them and never deleted. Generation is deterministic
+    from route_phased.toml, so a committed file and a regenerated one are
+    byte-identical.
+    """
     source = toml.load(ROOT / "episodes" / "route_phased.toml")
     written = []
 
@@ -85,7 +92,8 @@ def write_ablation_configs() -> list[Path]:
 
     for name, config in zip(ABLATION_NAMES, (four, symmetric, richer), strict=True):
         path = ROOT / "episodes" / f"{name}.toml"
-        path.write_text(toml.dumps(config))
+        if not path.exists():
+            path.write_text(toml.dumps(config))
         written.append(path)
     return written
 
@@ -307,7 +315,7 @@ def main() -> int:
     failures.mkdir(exist_ok=True)
     logs = args.out_dir / "logs"
     logs.mkdir(exist_ok=True)
-    generated = write_ablation_configs()
+    ensure_ablation_configs()
     output_path = args.out_dir / "summary.jsonl"
     output_lock = threading.Lock()
     completed_count = 0
@@ -409,8 +417,8 @@ def main() -> int:
             )
             repair_path.replace(output_path)
     finally:
-        for path in generated:
-            path.unlink(missing_ok=True)
+        # Ablation configs are committed real files (issue #200); never delete.
+        pass
 
     print(f"wrote {completed_count} records to {output_path}")
     return 0
