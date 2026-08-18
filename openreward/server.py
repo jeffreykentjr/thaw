@@ -422,10 +422,6 @@ class ThawEnvironment(Environment):
         # A1: authoritative terminal EpisodeScore resolved via the control
         # socket (or the SUB fast-path fallback), or None -> infrastructure_error.
         self._resolved_terminal = None
-        # A1: terminal EpisodeScore fetched authoritatively by _check_finished
-        # over the control socket, stashed so _resolve_terminal_data reuses it
-        # without a second round-trip.
-        self._authoritative_terminal = None
         # A4: latch so the terminal reward is emitted exactly once. A harness
         # that issues an extra tool call after `finished` gets 0.0, not a
         # double-counted terminal reward.
@@ -707,17 +703,14 @@ class ThawEnvironment(Environment):
         """Resolve the authoritative terminal EpisodeScore (A1).
 
         Priority:
-          1. A score already fetched authoritatively by _check_finished.
-          2. SUB-drained terminal_data, IF present and consistent (it carries an
-             "outcome"). This is the same authoritative EpisodeScore the sim
+          1. SUB-drained terminal_data, IF present and consistent (it carries
+             an "outcome"). This is the same authoritative EpisodeScore the sim
              published; when it arrived we do not need to re-fetch it (and must
              not block on the control socket if the sim has since exited).
-          3. Control-socket final_score fetch (for the #181 case: SUB dropped
+          2. Control-socket final_score fetch (for the #181 case: SUB dropped
              the terminal message but the sim is still alive to answer).
-          4. None -> the caller marks the run infrastructure_error.
+          3. None -> the caller marks the run infrastructure_error.
         """
-        if getattr(self, "_authoritative_terminal", None) is not None:
-            return self._authoritative_terminal
         fast_path = self.bridge.terminal_data if self.bridge else None
         if isinstance(fast_path, dict) and "outcome" in fast_path:
             return fast_path
