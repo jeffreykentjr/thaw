@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Run and analyze the preregistered local 2x2x2x2 factorial."""
+"""Run and analyze the preregistered local 2x2x2 factorial.
+
+Three crossed factors: scientists (2 vs 4) x drains (asymmetric vs
+symmetric) x action-interval K (0 vs 10), 30 seeds per cell = 240
+observations across 8 cells. The action-interval-jitter CV is positive
+so the latency-gate RNG makes seeds carry a genuine within-cell error
+term (active whenever K > 0). A fourth `graph` factor (base vs a richer
+route set) was dropped from the v1 4-factor design after it was shown to
+be inert: base and richer were bit-identical on every metric in all
+paired cells because the scripted controllers never traverse the added
+routes. See rebuttal/runs/factorial_v1 for the inert-factor evidence.
+"""
 
 from __future__ import annotations
 
@@ -28,9 +39,9 @@ except ImportError:
     from common import ROOT, require_clean_pushed, sha256_file, write_json
 
 
-BATCH_ID = "factorial-v1"
+BATCH_ID = "factorial-v2"
 CANONICAL_OUT_DIR = (
-    ROOT / "rebuttal" / "runs" / "factorial_v1"
+    ROOT / "rebuttal" / "runs" / "factorial_v2"
 ).resolve()
 PYTHON = (ROOT / ".venv" / "bin" / "python").resolve()
 AGENT = (ROOT / "tools" / "baselines" / "heuristic_agent.py").resolve()
@@ -40,11 +51,21 @@ TICK_RATE = 60
 MAX_STEPS = 40_000
 SEEDS = tuple(range(30))
 K_LEVELS = (0, 10)
-JITTER_CV = 0.0
+# Positive jitter CV so the latency-gate RNG (seeded from --seed) makes
+# seeds carry a genuine within-cell error term. The gate is only active
+# when K > 0, so K=0 cells stay deterministic by construction (no
+# stochastic mechanism exists at K=0); the error term lives in the K>0
+# cells and the pooled contrast standard errors are estimated from them.
+JITTER_CV = 0.5
+CONFIG_COUNT = 4
+CELL_COUNT = len(K_LEVELS) * CONFIG_COUNT
+OBSERVATION_COUNT = CELL_COUNT * len(SEEDS)
 MAX_PARALLEL_LIMIT = 32
 DEFAULT_TIMEOUT_SECONDS = 300.0
+# Two-sided 95% normal quantile for contrast confidence intervals.
+Z95 = 1.959963984540054
 VALID_OUTCOMES = {"win", "loss"}
-FACTOR_NAMES = ("scientists", "drains", "graph", "k")
+FACTOR_NAMES = ("scientists", "drains", "k")
 METRIC_NAMES = ("outcome", "survival", "reward", "deposits")
 RESULT_PREFIX = "RESULT_JSON:"
 IMPLEMENTATION_FILES = (
@@ -88,7 +109,7 @@ def utc_now() -> str:
 
 def condition_id(spec: dict[str, Any]) -> str:
     return (
-        f"s{spec['scientists']}_{spec['drains']}_{spec['graph']}"
+        f"s{spec['scientists']}_{spec['drains']}"
         f"_K{spec['k']}"
     )
 
@@ -113,7 +134,6 @@ def matrix() -> list[dict[str, Any]]:
                 spec = {
                     "scientists": config_spec.scientists,
                     "drains": config_spec.drains,
-                    "graph": config_spec.graph,
                     "k": k,
                     "seed": seed,
                     "config": config_spec.stem,
@@ -198,7 +218,7 @@ def command(
         "--seed",
         str(spec["seed"]),
         "--action-interval-jitter-cv",
-        "0.0",
+        str(JITTER_CV),
     ]
     if spec["k"] > 0:
         cmd.extend(["--action-interval-ticks", str(spec["k"])])
@@ -749,6 +769,23 @@ def _metric_values(record: dict[str, Any]) -> dict[str, float]:
     }
 
 
+def _sample_moments(samples: list[float]) -> tuple[float, float, float]:
+    """Return (mean, sample_std, standard_error_of_the_mean).
+
+    Uses the unbiased (n-1) variance estimator. A cell with no within-cell
+    variance (every seed identical) yields std == sem == 0.0; this is the
+    honest state of the K=0 cells, where the latency gate is inactive and
+    no stochastic mechanism exists.
+    """
+    n = len(samples)
+    mean = math.fsum(samples) / n
+    if n < 2:
+        return mean, 0.0, 0.0
+    variance = math.fsum((x - mean) ** 2 for x in samples) / (n - 1)
+    std = math.sqrt(variance)
+    return mean, std, std / math.sqrt(n)
+
+
 def compute_analysis(
     records: list[dict[str, Any]],
     specs: list[dict[str, Any]] | None = None,
@@ -756,30 +793,34 @@ def compute_analysis(
     specs = specs or matrix()
     expected_keys = {observation_key(spec) for spec in specs}
     complete = complete_observations(records)
-    if set(complete) != expected_keys or len(complete) != 480:
+    if set(complete) != expected_keys or len(complete) != OBSERVATION_COUNT:
         missing = sorted(expected_keys - set(complete))
         raise RuntimeError(
-            "factorial analysis requires all 480 valid observations; "
-            f"missing={len(missing)}"
+            f"factorial analysis requires all {OBSERVATION_COUNT} valid "
+            f"observations; missing={len(missing)}"
         )
     grouped: dict[
-        tuple[int, str, str, int], list[dict[str, Any]]
+        tuple[int, str, int], list[dict[str, Any]]
     ] = {}
     for record in complete.values():
         cell_key = (
             record["scientists"],
             record["drains"],
-            record["graph"],
             record["k"],
         )
         grouped.setdefault(cell_key, []).append(record)
-    if len(grouped) != 16 or any(len(rows) != 30 for rows in grouped.values()):
-        raise RuntimeError("factorial cells are not exactly balanced 16 x 30")
+    if len(grouped) != CELL_COUNT or any(
+        len(rows) != len(SEEDS) for rows in grouped.values()
+    ):
+        raise RuntimeError(
+            f"factorial cells are not exactly balanced "
+            f"{CELL_COUNT} x {len(SEEDS)}"
+        )
 
     cells = []
-    means: dict[
-        tuple[int, str, str, int], dict[str, float]
-    ] = {}
+    means: dict[tuple[int, str, int], dict[str, float]] = {}
+    # Var of each cell mean per metric: s_i^2 / n_i, used for contrast SEs.
+    mean_variance: dict[tuple[int, str, int], dict[str, float]] = {}
     for cell_key in sorted(grouped):
         rows = sorted(grouped[cell_key], key=lambda row: row["seed"])
         if [row["seed"] for row in rows] != list(SEEDS):
@@ -787,64 +828,91 @@ def compute_analysis(
         values = [_metric_values(row) for row in rows]
         metric_summary = {}
         cell_means = {}
+        cell_mean_var = {}
         for metric in METRIC_NAMES:
             samples = [row[metric] for row in values]
-            mean = math.fsum(samples) / len(samples)
+            mean, std, sem = _sample_moments(samples)
             cell_means[metric] = mean
+            cell_mean_var[metric] = sem * sem
             metric_summary[metric] = {
                 "mean": mean,
+                "std": std,
+                "sem": sem,
                 "range": [min(samples), max(samples)],
             }
         means[cell_key] = cell_means
-        scientists, drains, graph, k = cell_key
+        mean_variance[cell_key] = cell_mean_var
+        scientists, drains, k = cell_key
         cells.append(
             {
                 "scientists": scientists,
                 "drains": drains,
-                "graph": graph,
                 "k": k,
                 "codes": {
                     "scientists": -1 if scientists == 2 else 1,
                     "drains": -1 if drains == "asymmetric" else 1,
-                    "graph": -1 if graph == "base" else 1,
                     "k": -1 if k == 0 else 1,
                 },
-                "n": 30,
+                "n": len(SEEDS),
                 "metrics": metric_summary,
             }
         )
 
+    cells_with_variance = sum(
+        1
+        for cell in cells
+        if any(
+            cell["metrics"][metric]["std"] > 0.0 for metric in METRIC_NAMES
+        )
+    )
+
+    scale = 2.0 / CELL_COUNT
     contrasts = []
     for subset in contrast_subsets():
         metric_contrasts = {}
         for metric in METRIC_NAMES:
             signed_sum = 0.0
+            variance_sum = 0.0
             for cell in cells:
                 sign = math.prod(cell["codes"][factor] for factor in subset)
-                cell_key = (
-                    cell["scientists"],
-                    cell["drains"],
-                    cell["graph"],
-                    cell["k"],
-                )
+                cell_key = (cell["scientists"], cell["drains"], cell["k"])
                 signed_sum += means[cell_key][metric] * sign
-            metric_contrasts[metric] = (2.0 / 16.0) * signed_sum
+                variance_sum += mean_variance[cell_key][metric]
+            estimate = scale * signed_sum
+            # SE of a signed combination of independent cell means; the
+            # sign only flips the coefficient, so sign^2 == 1 and the pooled
+            # variance is scale^2 * sum_i Var(mean_i).
+            standard_error = scale * math.sqrt(variance_sum)
+            half_width = Z95 * standard_error
+            metric_contrasts[metric] = {
+                "estimate": estimate,
+                "standard_error": standard_error,
+                "ci95": [estimate - half_width, estimate + half_width],
+            }
         contrasts.append(
             {"factors": list(subset), "metrics": metric_contrasts}
         )
     return {
         "batch_id": BATCH_ID,
-        "observation_count": 480,
-        "cell_count": 16,
-        "replicates_per_cell": 30,
+        "observation_count": OBSERVATION_COUNT,
+        "cell_count": CELL_COUNT,
+        "replicates_per_cell": len(SEEDS),
+        "jitter_cv": JITTER_CV,
+        "cells_with_within_cell_variance": cells_with_variance,
         "replicate_interpretation": (
-            "Seeds are deterministic invariance checks, not independent "
-            "binomial samples."
+            "Seeds carry latency-gate jitter (cv>0), so within a cell they "
+            "are independent stochastic replicates wherever K>0. K=0 cells "
+            "are deterministic (gate inactive); their within-cell variance "
+            "is 0 and they contribute no error term."
         ),
         "contrast_formula": (
-            "(2/16) * sum_i(y_i * product_{j in S} x_ij)"
+            f"(2/{CELL_COUNT}) * sum_i(y_i * product_{{j in S}} x_ij)"
         ),
-        "inference": "No p-values or binomial intervals are computed.",
+        "inference": (
+            "Contrast standard errors pool the within-cell mean variances "
+            "s_i^2/n_i; ci95 uses a normal approximation "
+            "(z=1.959964). No p-values are computed."
+        ),
         "cells": cells,
         "contrasts": contrasts,
     }
@@ -859,7 +927,7 @@ def make_manifest(
         **git,
         "batch_id": BATCH_ID,
         "inventory_kind": "observations",
-        "expected_observation_count": 480,
+        "expected_observation_count": OBSERVATION_COUNT,
         "observation_inventory": canonical_inventory(),
         "attempt_policy": (
             "At most two attempts per observation; attempts are retries and "
@@ -891,16 +959,64 @@ def update_manifest_counts(
     manifest["updated_at"] = utc_now()
 
 
+def require_clean_local() -> dict[str, str]:
+    """Preflight for locally-committed (unpushed) rescue runs.
+
+    Requires that every tracked file match HEAD (nothing staged or dirty),
+    so the commit the manifest records is the code that actually ran, but
+    does not demand that HEAD be pushed upstream and tolerates untracked
+    scratch files left by other workstreams. Use only with
+    --allow-unpushed; the default path still calls require_clean_pushed.
+    """
+    tracked_diff = subprocess.check_output(
+        ["git", "diff", "HEAD", "--name-only"], cwd=ROOT, text=True
+    ).strip()
+    if tracked_diff:
+        raise RuntimeError(
+            "tracked files differ from HEAD; commit them so the "
+            f"manifest commit matches the code that ran:\n{tracked_diff}"
+        )
+    head = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    try:
+        upstream = subprocess.check_output(
+            ["git", "rev-parse", "@{u}"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except subprocess.CalledProcessError:
+        upstream = ""
+    return {
+        "commit": head,
+        "upstream_commit": upstream,
+        "clean_status": "local commit, unpushed (--allow-unpushed)",
+    }
+
+
 def require_resume_preflight(
-    manifest: dict[str, Any], out_dir: Path
+    manifest: dict[str, Any],
+    out_dir: Path,
+    allow_unpushed: bool = False,
 ) -> dict[str, str]:
     head = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
     ).strip()
-    upstream = subprocess.check_output(
-        ["git", "rev-parse", "@{u}"], cwd=ROOT, text=True
-    ).strip()
-    if head != upstream or head != manifest.get("commit"):
+    try:
+        upstream = subprocess.check_output(
+            ["git", "rev-parse", "@{u}"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except subprocess.CalledProcessError:
+        upstream = ""
+    if head != manifest.get("commit"):
+        raise RuntimeError(
+            "resume requires the original experiment commit"
+        )
+    if not allow_unpushed and head != upstream:
         raise RuntimeError(
             "resume requires the original pushed experiment commit"
         )
@@ -993,7 +1109,9 @@ def execute(args: argparse.Namespace) -> int:
             if not manifest_path.is_file():
                 raise RuntimeError("--resume requires an existing manifest")
             manifest = load_json_file(manifest_path)
-            require_resume_preflight(manifest, out_dir)
+            require_resume_preflight(
+                manifest, out_dir, allow_unpushed=args.allow_unpushed
+            )
             if manifest.get("batch_id") != BATCH_ID:
                 raise RuntimeError("foreign factorial manifest")
             if manifest.get("observation_inventory") != canonical_inventory():
@@ -1008,7 +1126,11 @@ def execute(args: argparse.Namespace) -> int:
                 raise RuntimeError(
                     "factorial output is nonempty; pass --resume"
                 )
-            git = require_clean_pushed()
+            git = (
+                require_clean_local()
+                if args.allow_unpushed
+                else require_clean_pushed()
+            )
             manifest = make_manifest(
                 git, provenance(), args.run_timeout_seconds
             )
@@ -1080,7 +1202,7 @@ def execute(args: argparse.Namespace) -> int:
         records.sort(key=attempt_key)
         validate_records(out_dir, records, specs)
         complete = complete_observations(records)
-        if len(complete) != 480:
+        if len(complete) != OBSERVATION_COUNT:
             manifest["status"] = "incomplete"
             manifest["ended_at"] = utc_now()
             update_manifest_counts(manifest, records)
@@ -1106,6 +1228,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--max-parallel", type=int, default=8)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--allow-unpushed",
+        action="store_true",
+        help=(
+            "Permit a locally-committed but unpushed HEAD (rescue reruns). "
+            "Still requires a clean worktree; records the unpushed commit "
+            "honestly in the manifest."
+        ),
+    )
     parser.add_argument(
         "--run-timeout-seconds",
         type=float,

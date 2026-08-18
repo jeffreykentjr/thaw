@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 import time
 import unittest
@@ -44,7 +45,7 @@ class FactorialRunnerTest(unittest.TestCase):
             "total_reward": 1.25,
             "synchronous": True,
             "action_interval_ticks": spec["k"] if spec["k"] else None,
-            "action_interval_jitter_cv": 0.0,
+            "action_interval_jitter_cv": 0.5,
             "reward_attribution": "dispatch_time_v1",
             "outcome": "loss",
             "mode": "endurance",
@@ -67,7 +68,7 @@ class FactorialRunnerTest(unittest.TestCase):
             "synchronous": True,
             "throttle_hz": None,
             "action_interval_ticks": spec["k"] if spec["k"] else None,
-            "action_interval_jitter_cv": 0.0,
+            "action_interval_jitter_cv": 0.5,
             "reward": 0.3,
             "corruption_phase": "clean",
         }
@@ -86,19 +87,24 @@ class FactorialRunnerTest(unittest.TestCase):
             "credited_deposits": 1,
         }
 
-    def test_matrix_is_exactly_eight_by_two_by_thirty(self):
+    def test_matrix_is_exactly_four_by_two_by_thirty(self):
         matrix = runner.matrix()
-        self.assertEqual(len(matrix), 480)
-        self.assertEqual(len({row["run_id"] for row in matrix}), 480)
-        self.assertEqual(len({runner.observation_key(row) for row in matrix}), 480)
+        self.assertEqual(len(matrix), 240)
+        self.assertEqual(runner.OBSERVATION_COUNT, 240)
+        self.assertEqual(runner.CELL_COUNT, 8)
+        self.assertEqual(len({row["run_id"] for row in matrix}), 240)
+        self.assertEqual(len({runner.observation_key(row) for row in matrix}), 240)
         self.assertEqual({row["seed"] for row in matrix}, set(range(30)))
         self.assertEqual({row["k"] for row in matrix}, {0, 10})
         self.assertEqual({row["synchronous"] for row in matrix}, {True})
         self.assertEqual({row["no_realtime"] for row in matrix}, {True})
         self.assertEqual(
-            {row["action_interval_jitter_cv"] for row in matrix}, {0.0}
+            {row["action_interval_jitter_cv"] for row in matrix}, {0.5}
         )
-        self.assertEqual(len({row["config"] for row in matrix}), 8)
+        self.assertEqual(len({row["config"] for row in matrix}), 4)
+        # The dropped graph factor must not reappear anywhere in the matrix.
+        self.assertNotIn("graph", runner.FACTOR_NAMES)
+        self.assertTrue(all("graph" not in row for row in matrix))
 
     def test_command_pins_synchronous_fast_forward_cv_and_k(self):
         for k in runner.K_LEVELS:
@@ -109,7 +115,7 @@ class FactorialRunnerTest(unittest.TestCase):
                 self.assertIn("--no-realtime", command)
                 self.assertIn("--synchronous", command)
                 cv_index = command.index("--action-interval-jitter-cv")
-                self.assertEqual(command[cv_index + 1], "0.0")
+                self.assertEqual(command[cv_index + 1], "0.5")
                 if k == 0:
                     self.assertNotIn("--action-interval-ticks", command)
                 else:
@@ -136,7 +142,7 @@ class FactorialRunnerTest(unittest.TestCase):
             ("config", "route_phased"),
             ("seed", False),
             ("synchronous", 1),
-            ("action_interval_jitter_cv", "0.0"),
+            ("action_interval_jitter_cv", "0.5"),
             ("steps", 1.0),
             ("total_reward", True),
             ("outcome", "incomplete"),
@@ -243,27 +249,35 @@ class FactorialRunnerTest(unittest.TestCase):
             {"runner_sha256": "hash"},
             300.0,
         )
-        self.assertEqual(manifest["expected_observation_count"], 480)
-        self.assertEqual(len(manifest["observation_inventory"]), 480)
+        self.assertEqual(manifest["expected_observation_count"], 240)
+        self.assertEqual(len(manifest["observation_inventory"]), 240)
         self.assertEqual(manifest["attempt_count"], 0)
         self.assertEqual(manifest["valid_observation_count"], 0)
         self.assertIn("not additional observations", manifest["attempt_policy"])
 
     def test_analysis_requires_exact_complete_inventory(self):
-        with self.assertRaisesRegex(RuntimeError, "all 480"):
+        with self.assertRaisesRegex(RuntimeError, "all 240"):
             runner.compute_analysis([self.complete_record()])
 
-    def test_analysis_reports_all_cells_ranges_and_fifteen_contrasts(self):
+    def _factorial_records(self, reward_offsets=None):
+        """Synthetic complete records over the full 3-factor matrix.
+
+        reward_offsets, when given, maps seed -> additive reward offset so
+        a cell gains a controllable within-cell variance for testing the
+        contrast standard errors. Every cell receives the same offsets, so
+        the cell means are unchanged and each cell shares one variance.
+        """
         records = []
         for spec in runner.matrix():
             s_code = -1 if spec["scientists"] == 2 else 1
             d_code = -1 if spec["drains"] == "asymmetric" else 1
-            g_code = -1 if spec["graph"] == "base" else 1
             k_code = -1 if spec["k"] == 0 else 1
             win = s_code == 1
-            survival = 1000 + 2 * d_code + 3 * g_code * k_code
+            survival = 1000 + 2 * d_code
             reward = 10 + 4 * k_code
-            deposits = 20 + 5 * s_code * d_code * g_code * k_code
+            if reward_offsets is not None:
+                reward = reward + reward_offsets[spec["seed"]]
+            deposits = 20 + 5 * s_code * d_code * k_code
             result = self.valid_result(
                 spec,
                 steps=0,
@@ -281,37 +295,72 @@ class FactorialRunnerTest(unittest.TestCase):
                     "credited_deposits": deposits,
                 }
             )
+        return records
 
-        analysis = runner.compute_analysis(records)
-        self.assertEqual(len(analysis["cells"]), 16)
-        self.assertEqual(len(analysis["contrasts"]), 15)
+    def test_analysis_reports_all_cells_and_seven_contrasts(self):
+        analysis = runner.compute_analysis(self._factorial_records())
+        self.assertEqual(len(analysis["cells"]), 8)
+        self.assertEqual(len(analysis["contrasts"]), 7)
+        self.assertEqual(analysis["observation_count"], 240)
+        self.assertEqual(analysis["cell_count"], 8)
+        self.assertEqual(analysis["jitter_cv"], 0.5)
         serialized = json.dumps(analysis)
         self.assertNotIn("p_value", serialized)
-        self.assertNotIn("confidence_interval", serialized)
+        self.assertNotIn("graph", serialized)
+        # This synthetic set is constant within each cell, so every cell is
+        # zero-variance and reports std/sem of 0.
         for cell in analysis["cells"]:
             self.assertEqual(cell["n"], 30)
             for metric in runner.METRIC_NAMES:
+                self.assertEqual(cell["metrics"][metric]["std"], 0.0)
+                self.assertEqual(cell["metrics"][metric]["sem"], 0.0)
                 self.assertEqual(
                     cell["metrics"][metric]["range"][0],
                     cell["metrics"][metric]["range"][1],
                 )
+        self.assertEqual(analysis["cells_with_within_cell_variance"], 0)
 
         contrasts = {
             tuple(row["factors"]): row["metrics"]
             for row in analysis["contrasts"]
         }
-        self.assertEqual(contrasts[("scientists",)]["outcome"], 1.0)
-        self.assertEqual(contrasts[("drains",)]["survival"], 4.0)
+        self.assertEqual(contrasts[("scientists",)]["outcome"]["estimate"], 1.0)
+        self.assertEqual(contrasts[("drains",)]["survival"]["estimate"], 4.0)
+        self.assertEqual(contrasts[("k",)]["reward"]["estimate"], 8.0)
         self.assertEqual(
-            contrasts[("graph", "k")]["survival"], 6.0
-        )
-        self.assertEqual(contrasts[("k",)]["reward"], 8.0)
-        self.assertEqual(
-            contrasts[
-                ("scientists", "drains", "graph", "k")
-            ]["deposits"],
+            contrasts[("scientists", "drains", "k")]["deposits"]["estimate"],
             10.0,
         )
+        # Zero within-cell variance implies zero-width intervals.
+        for row in analysis["contrasts"]:
+            for metric in runner.METRIC_NAMES:
+                cell = row["metrics"][metric]
+                self.assertEqual(cell["standard_error"], 0.0)
+                self.assertEqual(cell["ci95"], [cell["estimate"], cell["estimate"]])
+
+    def test_analysis_contrast_standard_errors_use_within_cell_variance(self):
+        offsets = {seed: float(seed) - 14.5 for seed in range(30)}
+        _, _, sem = runner._sample_moments(list(offsets.values()))
+        self.assertGreater(sem, 0.0)
+        analysis = runner.compute_analysis(
+            self._factorial_records(reward_offsets=offsets)
+        )
+        self.assertEqual(analysis["cells_with_within_cell_variance"], 8)
+        for cell in analysis["cells"]:
+            self.assertAlmostEqual(cell["metrics"]["reward"]["sem"], sem)
+        # Contrast SE = (2/CELL_COUNT) * sqrt(sum_i sem_i^2) over 8 cells.
+        expected_se = (2.0 / runner.CELL_COUNT) * math.sqrt(
+            runner.CELL_COUNT * sem * sem
+        )
+        for row in analysis["contrasts"]:
+            reward = row["metrics"]["reward"]
+            self.assertAlmostEqual(reward["standard_error"], expected_se)
+            lo, hi = reward["ci95"]
+            self.assertAlmostEqual(
+                hi - lo, 2 * runner.Z95 * expected_se
+            )
+            self.assertLess(lo, reward["estimate"])
+            self.assertGreater(hi, reward["estimate"])
 
     def test_finalize_attempt_classifies_bad_result_as_infrastructure(self):
         paths = runner.output_paths(self.out_dir, self.spec, 0)
