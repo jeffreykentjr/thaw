@@ -6,6 +6,15 @@ Continuous-time cooperative multi-agent benchmark. A Bevy ECS simulation runs th
 
 The setting: a research outpost on a thawing alien planet. A team of agents gathers resources, maintains failing subsystems, and contends with hostile fauna, environmental disasters, and a corruption mechanic that can turn teammates against the group. The benchmark tests coordination under real-time pressure, resource logistics, communication under uncertainty, and social deduction.
 
+## Project status
+
+This repo is the benchmark/core-sim documentation home. It contains the Rust simulation, protocol crate, episode configs, agent-facing docs, and the current paper draft.
+
+Two related efforts now live elsewhere:
+
+- **Public web platform**: the human-play deployment at `byplay.ai` is implemented in the sibling `web-client` repo.
+- **Active experiment execution**: the latest campaign definitions, orchestration scripts, and evolving result corpora live in the sibling `thaw` repo.
+
 ## Two ways to connect
 
 **ZMQ (direct)**: Build the sim, connect over ZMQ sockets, receive observations every tick, send actions. Full control, zero latency. For custom agent architectures and research that needs tick-level access.
@@ -148,6 +157,7 @@ openreward/             -- OpenReward environment wrapper (Python)
 episodes/               -- TOML episode configs
 tools/                  -- smoke tests and baseline agents
 docs/                   -- agent author documentation
+paper/                  -- arXiv + NeurIPS paper drafts
 ```
 
 ## Episode configs
@@ -187,10 +197,16 @@ Note: validation configs use 2 agents, not 4.
 
 ## Documentation
 
+- [docs/README.md](docs/README.md) -- docs index and source-of-truth boundaries
 - [docs/rulebook.md](docs/rulebook.md) -- game mechanics: actions, energy, inventory, fauna, corruption, communication, subsystems, scoring, disasters
 - [docs/api.md](docs/api.md) -- ZMQ protocol: socket topology, wire format, handshake sequence, observation/action/state schemas
 - [openreward/README.md](openreward/README.md) -- OpenReward environment card: tool definitions, baselines, reward structure, Tinker RL training
 - [thaw-rules.json](thaw-rules.json) -- machine-readable rulebook served via the control socket (`{"type": "rules"}`)
+
+## Related repos
+
+- `../web-client` -- live public platform, browser play, spectator flows, leaderboard, and deployment to `byplay.ai`
+- `../thaw` -- active experiment repo with campaign definitions, orchestration tools, and current result files
 
 ## Baseline agents
 
