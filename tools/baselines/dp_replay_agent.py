@@ -87,6 +87,7 @@ class ObservationRefreshError(RuntimeError):
 def compute_round_overruns(
     round_last_dispatch: dict[int, int],
     round_end_ticks: list[int],
+    tolerance_ticks: int = 0,
 ) -> tuple[int, int]:
     """Count schedule rounds whose last dispatch exceeded their end tick.
 
@@ -94,6 +95,18 @@ def compute_round_overruns(
     round's end_tick means the executor was still issuing that round's
     planned work after the DP said the round was over: replay divergence,
     gated hard at overrun_rounds == 0 (#197).
+
+    tolerance_ticks admits a declared allowance for the fixed per-action
+    serialization lag (one tick for the sim to process a dispatch, one
+    for the outcome observation, per queued agent). That lag does not
+    shrink with tick_compression while round lengths do, so on
+    compressed configs (phase-1 level configs, rounds of ~40-80 ticks)
+    a benign few-tick tail overrun would otherwise be mislabeled as
+    plan divergence. The default stays 0 (strict); a campaign that
+    relaxes it must preregister the value (docs/experiments/
+    phase1_design.md fixes 3 * agent_count). max_overrun_ticks is
+    always the raw maximum, ignoring the tolerance, so reports stay
+    honest about observed lag.
     """
     overruns = [
         last_tick - round_end_ticks[round_idx]
@@ -101,7 +114,8 @@ def compute_round_overruns(
         if 0 <= round_idx < len(round_end_ticks)
         and last_tick > round_end_ticks[round_idx]
     ]
-    return len(overruns), max(overruns, default=0)
+    beyond_tolerance = [gap for gap in overruns if gap > tolerance_ticks]
+    return len(beyond_tolerance), max(overruns, default=0)
 
 
 def require_registered_duration(
@@ -947,6 +961,7 @@ def run(
     aws_region: str = "us-east-2",
     wall_timeout_seconds: float = 3600.0,
     guidance_adapter_factory=None,
+    overrun_tolerance_ticks: int = 0,
 ) -> int:
     """Run the replay. Returns a process exit code: 0 on a clean replay,
     1 when the divergence gate fired (outcome plan_divergence, #197)."""
@@ -2032,7 +2047,8 @@ def run(
             forced_outcome = "action_budget_exhausted"
         print(f"\nReached max steps ({max_steps}) or sim finished")
         overrun_rounds, max_round_overrun = compute_round_overruns(
-            round_last_dispatch, [rd.end_tick for rd, _ in schedule]
+            round_last_dispatch, [rd.end_tick for rd, _ in schedule],
+            tolerance_ticks=overrun_tolerance_ticks,
         )
         result_obj = _print_summary(
             config, step, final_result_obj, total_reward, seed,
@@ -2052,6 +2068,7 @@ def run(
             guided_mantle=guided_mantle,
             overrun_rounds=overrun_rounds,
             max_round_overrun_ticks=max_round_overrun,
+            overrun_tolerance_ticks=overrun_tolerance_ticks,
         )
         # Hard divergence gate (#197): a replay that skipped planned
         # actions, hit gather/deposit failures, or overran round
@@ -2078,7 +2095,7 @@ def _print_summary(
     action_interval_ticks=None, action_interval_jitter_cv=0.0,
     rate_limit_skips=0, max_ticks=None, gate_metadata=None,
     outcome_override=None, outcome_error=None, guided_mantle=False,
-    overrun_rounds=0, max_round_overrun_ticks=0,
+    overrun_rounds=0, max_round_overrun_ticks=0, overrun_tolerance_ticks=0,
 ):
     # `total_reward` is the raw dispatch-time SHAPING sum. Add the terminal
     # survival reward (A4) so total_reward is commensurable with the LLM/RL
@@ -2129,8 +2146,9 @@ def _print_summary(
     print(f"Gather failures: {dict(gather_failures or {})}")
     print(f"Deposit failures: {dict(deposit_failures or {})}")
     print(
-        f"Round overruns (last dispatch past round end): {overrun_rounds} "
-        f"(max {max_round_overrun_ticks} ticks)"
+        f"Round overruns (last dispatch past round end, beyond "
+        f"{overrun_tolerance_ticks}-tick tolerance): {overrun_rounds} "
+        f"(raw max {max_round_overrun_ticks} ticks)"
     )
 
     # Hard divergence gate (#197). Documented decision: do NOT gate on
@@ -2182,6 +2200,7 @@ def _print_summary(
         "deposit_failures": dict(deposit_failures or {}),
         "overrun_rounds": overrun_rounds,
         "max_round_overrun_ticks": max_round_overrun_ticks,
+        "overrun_tolerance_ticks": overrun_tolerance_ticks,
         "action_interval_ticks": action_interval_ticks,
         "action_interval_jitter_cv": action_interval_jitter_cv,
         "rate_limit_skips": rate_limit_skips,
@@ -2251,6 +2270,15 @@ if __name__ == "__main__":
                              "Jitter RNG is seeded from --seed (default 0 if "
                              "--seed is unset), so reruns are reproducible.")
     parser.add_argument(
+        "--overrun-tolerance-ticks", type=int, default=0,
+        help="Round-overrun allowance for the #197 divergence gate. "
+             "Default 0 (strict). Compressed configs carry a fixed "
+             "per-action serialization lag that does not shrink with "
+             "tick_compression, so phase-1 preregisters 3 * agent_count "
+             "(docs/experiments/phase1_design.md). The raw max overrun "
+             "is always reported regardless of tolerance.",
+    )
+    parser.add_argument(
         "--guided-mantle",
         action="store_true",
         help="Require Terra to reproduce each resolved DP action before dispatch.",
@@ -2281,5 +2309,6 @@ if __name__ == "__main__":
         aws_profile=args.aws_profile,
         aws_region=args.aws_region,
         wall_timeout_seconds=args.wall_timeout,
+        overrun_tolerance_ticks=args.overrun_tolerance_ticks,
     )
     raise SystemExit(exit_code)

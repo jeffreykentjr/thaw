@@ -1,0 +1,141 @@
+"""Tests for tools/levels/level_configs.py (phase-1 workstream S1)."""
+
+from __future__ import annotations
+
+import copy
+import math
+from pathlib import Path
+
+import pytest
+
+from tools.levels import level_configs as lc
+
+
+BASE = lc.load_config(lc.BASE_CONFIG)
+
+
+def numeric_differences(expected, actual, path="$", rel_tol=1e-9):
+    """Structural diff that treats nearly-equal floats as equal.
+
+    The committed _Nx variants were written by hand, so float products
+    (0.0023 * 6 vs the literal 0.0138) can differ in the last ulp.
+    """
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        out = []
+        for key in sorted(set(expected) | set(actual)):
+            if key not in expected or key not in actual:
+                out.append(f"{path}.{key}: missing on one side")
+                continue
+            out.extend(
+                numeric_differences(
+                    expected[key], actual[key], f"{path}.{key}", rel_tol
+                )
+            )
+        return out
+    if isinstance(expected, list) and isinstance(actual, list):
+        out = []
+        if len(expected) != len(actual):
+            return [f"{path}: length {len(expected)} vs {len(actual)}"]
+        for index, (e, a) in enumerate(zip(expected, actual)):
+            out.extend(numeric_differences(e, a, f"{path}[{index}]", rel_tol))
+        return out
+    if isinstance(expected, float) or isinstance(actual, float):
+        if not math.isclose(expected, actual, rel_tol=rel_tol, abs_tol=1e-12):
+            return [f"{path}: {expected!r} vs {actual!r}"]
+        return []
+    if expected != actual:
+        return [f"{path}: {expected!r} vs {actual!r}"]
+    return []
+
+
+@pytest.mark.parametrize("factor", (2, 4, 6))
+def test_compress_reproduces_committed_variants(factor):
+    committed = lc.load_config(
+        lc.ROOT / "episodes" / f"route_phased_{factor}x.toml"
+    )
+    generated = lc.compress(BASE, factor)
+    assert numeric_differences(generated, committed) == []
+
+
+def test_divide_ticks_rounding_matches_variants():
+    assert lc._divide_ticks(15, 6) == 3  # 2.5 rounds up
+    assert lc._divide_ticks(20, 6) == 3  # 3.33 rounds down
+    assert lc._divide_ticks(30, 4) == 8  # 7.5 rounds up
+    assert lc._divide_ticks(15, 12) == 1  # 1.25 rounds down
+    assert lc._divide_ticks(1, 12) == 1  # floor of 1 tick
+
+
+def test_level0_zeroes_thaw_and_nothing_else():
+    compressed = lc.compress(BASE, 6)
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, 6))
+    assert level0["thaw"]["thaw_rate"] == 0.0
+    assert level0["thaw"]["acceleration"] == 0.0
+    expected = copy.deepcopy(compressed)
+    expected["thaw"]["thaw_rate"] = 0.0
+    expected["thaw"]["acceleration"] = 0.0
+    assert numeric_differences(level0, expected) == []
+
+
+def test_level1_scales_only_power_drain():
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, 12))
+    level1 = lc.build_config(BASE, lc.LevelSpec(1, 12))
+    assert math.isclose(
+        level1["outpost"]["power"]["drain_rate"],
+        level0["outpost"]["power"]["drain_rate"] * lc.LAMBDA_1,
+        rel_tol=1e-12,
+    )
+    expected = copy.deepcopy(level0)
+    expected["outpost"]["power"]["drain_rate"] = level1["outpost"]["power"][
+        "drain_rate"
+    ]
+    assert numeric_differences(level1, expected) == []
+
+
+def test_level0_keeps_all_lanes_reachable_without_thaw():
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, 6))
+    ungated_types = {
+        node["resource_type"]
+        for node in level0["resources"]
+        if node.get("requires_thaw_level", 0.0) == 0.0
+    }
+    assert {"geothermal_ore", "cryo_crystal", "xenoflora_sample"} <= (
+        ungated_types
+    )
+
+
+def test_generate_and_verify_round_trip(tmp_path):
+    lc.generate_configs(lc.BASE_CONFIG, tmp_path)
+    verified = lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
+    assert [p.name for p in verified] == sorted(
+        spec.filename for spec in lc.SPECS
+    )
+
+
+def test_verify_rejects_tampered_config(tmp_path):
+    paths = lc.generate_configs(lc.BASE_CONFIG, tmp_path)
+    target = paths[0]
+    text = target.read_text(encoding="utf-8")
+    tampered = text.replace("initial_buffer = 25.0", "initial_buffer = 90.0")
+    assert tampered != text
+    target.write_text(tampered, encoding="utf-8")
+    with pytest.raises(lc.VerificationError):
+        lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
+
+
+def test_verify_rejects_unexpected_file(tmp_path):
+    lc.generate_configs(lc.BASE_CONFIG, tmp_path)
+    (tmp_path / "level0_99x.toml").write_text("# stray\n", encoding="utf-8")
+    with pytest.raises(lc.VerificationError):
+        lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
+
+
+def test_undeclared_spec_rejected():
+    with pytest.raises(lc.VerificationError):
+        lc.build_config(BASE, lc.LevelSpec(7, 6))
+
+
+def test_candidates_are_scratch_only(tmp_path):
+    written = lc.generate_candidates(lc.BASE_CONFIG, tmp_path)
+    assert len(written) == len(lc.COMPRESSIONS) * len(lc.CANDIDATE_LAMBDAS)
+    for path in written:
+        assert path.name.startswith("candidate_")

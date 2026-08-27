@@ -38,4 +38,4 @@ rebuttal/runs/*/*.log
 rebuttal/runs/frontier_band_paused_v1/
 rebuttal/runs/frontier_latency_injection_v1/
 
-experiments/
+/experiments/
