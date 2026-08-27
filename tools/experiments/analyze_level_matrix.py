@@ -1,0 +1,851 @@
+#!/usr/bin/env python3
+"""Phase-1 survival-curve analysis builder (workstream S6).
+
+Reads a level-matrix run's summary.jsonl (one JSON object per attempt, schema
+in docs/experiments/phase1_design.md Section 2.3 and the S4/S5/S6 contract) and
+emits per-cell survival estimands plus the secondary analyses.
+
+Estimation-first (#191): no ANOVA, no omnibus NHST across the 24 cells. Exactly
+four preregistered confirmatory contrasts (paused vs realtime-high per model x
+level), Holm-adjusted; everything else is exploratory.
+
+No heavy dependencies: Wilson via math, bootstrap via random (seeded), patterned
+on tools/rebuttal/analyze_evidence.py. Reads summary.jsonl as plain JSON per the
+contract; does not import the runner.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import statistics
+from collections import defaultdict
+from pathlib import Path
+
+# Normalized outcomes (contract). Capability failures are KEPT: they are the
+# measurement, never excluded (#192 soundness principle). Infra/provider are
+# excluded from denominators but tallied. plan_divergence invalidates a
+# dp_replay episode (roofline suspended, cell flagged; #197).
+CAPABILITY_FAILURES = ("loss", "action_budget_exhausted")
+INFRA_OUTCOMES = ("infrastructure_failure", "provider_failure")
+
+# Cell-invalid threshold: a cell with more than this fraction of unrecoverable
+# infra exclusions is invalid and must be rerun after the infra fix (Section 4).
+INFRA_INVALID_THRESHOLD = 0.20
+
+# Realized-vs-nominal cadence tolerance (#184, design Section 4 / G0 check 4).
+# For the scripted stratum the nominal dispatch gap is K ticks, so the median
+# realized gap must land within this fraction of K or the cell is flagged for
+# relabel. The LLM stratum has no nominal tick-gap (realtime cadence is set by
+# model latency, paused is latency-free), so the check is not applicable there
+# and those cells are labeled by realized cadence only.
+CADENCE_TOLERANCE = 0.20
+
+Z95 = 1.959963984540054
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [
+        json.loads(line)
+        for line in path.read_text().splitlines()
+        if line.strip()
+    ]
+
+
+def mean(values: list[float]) -> float | None:
+    return statistics.mean(values) if values else None
+
+
+def wilson(wins: int, n: int, z: float = Z95) -> list[float]:
+    if n == 0:
+        return [0.0, 1.0]
+    p = wins / n
+    denominator = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / denominator
+    margin = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denominator
+    return [max(0.0, center - margin), min(1.0, center + margin)]
+
+
+def is_zero_variance(values: list[float]) -> bool:
+    """A cell is deterministic when its per-seed S values carry no variance.
+    A single value is trivially zero-variance. Zero-variance cells are flagged
+    and get NO interval (#190)."""
+    if len(values) <= 1:
+        return True
+    first = values[0]
+    return all(value == first for value in values)
+
+
+def cell_rng_seed(base_seed: int, cell_key: tuple) -> int:
+    """Derive an independent, iteration-order-free seed per cell so the same
+    input plus the same base seed always yields the same CI (determinism)."""
+    payload = f"{base_seed}|{'|'.join(str(part) for part in cell_key)}".encode()
+    return int.from_bytes(hashlib.sha256(payload).digest()[:8], "big")
+
+
+def bootstrap_median_ci(
+    values: list[float], repeats: int, seed: int, alpha: float = 0.05
+) -> list[float] | None:
+    """Percentile bootstrap CI for the median, resampling the per-seed S
+    values with replacement (B repeats, seeded rng). Returns None for a
+    zero-variance cell (no interval on a degenerate cell, #190)."""
+    if is_zero_variance(values):
+        return None
+    import random
+
+    rng = random.Random(seed)
+    n = len(values)
+    medians = []
+    for _ in range(repeats):
+        sample = [values[rng.randrange(n)] for _ in range(n)]
+        medians.append(statistics.median(sample))
+    medians.sort()
+    lo = medians[int(round((repeats - 1) * (alpha / 2)))]
+    hi = medians[int(round((repeats - 1) * (1 - alpha / 2)))]
+    return [lo, hi]
+
+
+def km_curve(episodes: list[dict]) -> list[dict]:
+    """Kaplan-Meier survival curve over ticks for one cell.
+
+    An episode is an event (death) at survival_ticks unless it is a win, in
+    which case it is right-censored at max_ticks (survival_ticks == max_ticks).
+    Returns step points {tick, survival, at_risk, deaths}, starting at (0, 1)."""
+    points = [{"tick": 0, "survival": 1.0, "at_risk": len(episodes), "deaths": 0}]
+    if not episodes:
+        return points
+    deaths_at: dict[int, int] = defaultdict(int)
+    leaving_at: dict[int, int] = defaultdict(int)
+    for episode in episodes:
+        tick = int(episode["survival_ticks"])
+        leaving_at[tick] += 1
+        if episode["is_death"]:
+            deaths_at[tick] += 1
+    at_risk = len(episodes)
+    survival = 1.0
+    for tick in sorted(leaving_at):
+        deaths = deaths_at.get(tick, 0)
+        if at_risk > 0 and deaths > 0:
+            survival *= 1 - deaths / at_risk
+            points.append(
+                {
+                    "tick": tick,
+                    "survival": survival,
+                    "at_risk": at_risk,
+                    "deaths": deaths,
+                }
+            )
+        at_risk -= leaving_at[tick]
+    return points
+
+
+def latest_attempts(rows: list[dict]) -> list[dict]:
+    """Keep the latest attempt per (condition_id, seed)."""
+    latest: dict[tuple, dict] = {}
+    for row in rows:
+        key = (row.get("condition_id"), row.get("seed"))
+        current = latest.get(key)
+        if current is None or int(row.get("attempt", 1)) >= int(
+            current.get("attempt", 1)
+        ):
+            latest[key] = row
+    return list(latest.values())
+
+
+def classify(row: dict) -> str:
+    """Partition a row for exclusion accounting. Priority order matters: smoke
+    first (seed 0 never enters any denominator), then infra, then dp_replay
+    plan_divergence, then missing survival, else included."""
+    if row.get("seed") == 0:
+        return "smoke"
+    if row.get("infra_excluded") is True or row.get("outcome") in INFRA_OUTCOMES:
+        return "infra"
+    if row.get("controller") == "dp_replay" and (
+        row.get("plan_divergence") is True
+        or row.get("outcome") == "plan_divergence"
+    ):
+        return "plan_divergence"
+    if row.get("survival_fraction") is None:
+        return "no_survival"
+    return "included"
+
+
+def realized_gap_of(episodes: list[dict]) -> float | None:
+    """Cell realized-cadence label (#184): the median of per-episode realized
+    mean gaps. Cells are labeled from instrumentation, never nominal."""
+    gaps = [
+        float(episode["realized_mean_gap"])
+        for episode in episodes
+        if episode.get("realized_mean_gap") is not None
+    ]
+    if not gaps:
+        return None
+    return statistics.median(gaps)
+
+
+def _first_str_field(rows: list[dict], key: str):
+    for row in rows:
+        value = row.get(key)
+        if isinstance(value, str):
+            return value
+    return None
+
+
+def cadence_tolerance_check(
+    stratum, cadence_nominal, realized_gap
+) -> dict | None:
+    """Realized-vs-nominal cadence guard (#184). Only defined for the scripted
+    stratum, where the nominal dispatch gap is K ticks. Returns None when not
+    applicable (LLM stratum, missing K, K <= 1 where the gate is inactive and
+    realized gap is ~1 by construction, or no realized gap measured)."""
+    if stratum != "scripted" or realized_gap is None:
+        return None
+    if not isinstance(cadence_nominal, dict):
+        return None
+    nominal_k = cadence_nominal.get("interval_k")
+    if not isinstance(nominal_k, (int, float)) or nominal_k <= 1:
+        return None
+    deviation = abs(realized_gap - nominal_k) / nominal_k
+    return {
+        "nominal_k": nominal_k,
+        "realized_gap": realized_gap,
+        "deviation_frac": deviation,
+        "within_tolerance": deviation <= CADENCE_TOLERANCE,
+    }
+
+
+def build_cell(cell_key: tuple, rows: list[dict], base_seed: int, repeats: int) -> dict:
+    controller, level, cadence_arm = cell_key
+    accounting = {
+        "included": 0,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0,
+    }
+    included: list[dict] = []
+    for row in rows:
+        category = classify(row)
+        accounting[category] += 1
+        if category == "included":
+            included.append(row)
+
+    s_values = [float(row["survival_fraction"]) for row in included]
+    seeds = [row.get("seed") for row in included]
+    n = len(s_values)
+
+    non_smoke = sum(v for k, v in accounting.items() if k != "smoke")
+    infra_fraction = accounting["infra"] / non_smoke if non_smoke else 0.0
+
+    # KM death classification: any non-win terminal is treated as a death at
+    # survival_ticks. This deliberately counts an action_budget_exhausted
+    # episode (agent hit its own step cap while the outpost was still alive)
+    # as a death rather than a right-censoring event. That UNDERSTATES
+    # survival, which is the safe (pessimistic) direction under the soundness
+    # principle; treating it as censored would inflate the survival curve
+    # (optimistic). The primary metric (median S, P(S=1)) reads survival_ticks
+    # directly and is unaffected by this KM-only choice. The DoE also sizes
+    # the step budget so it does not bind, so this should not fire on valid
+    # data.
+    km_episodes = [
+        {
+            "survival_ticks": row["survival_ticks"],
+            "is_death": row.get("outcome") != "win",
+        }
+        for row in included
+        if row.get("survival_ticks") is not None
+    ]
+
+    stratum = rows[0].get("stratum")
+    realized_gap = realized_gap_of(included)
+    cadence_nominal = rows[0].get("cadence_nominal")
+    cell: dict = {
+        "controller": controller,
+        "level": level,
+        "cadence_arm": cadence_arm,
+        "stratum": stratum,
+        "realized_gap": realized_gap,
+        "gap_unit": _first_str_field(rows, "gap_unit"),
+        "cadence_mode": _first_str_field(rows, "cadence_mode"),
+        "cadence_tolerance": cadence_tolerance_check(
+            stratum, cadence_nominal, realized_gap
+        ),
+        "n": n,
+        "seeds": sorted(s for s in seeds if s is not None),
+        "s_values_by_seed": {
+            str(row.get("seed")): float(row["survival_fraction"]) for row in included
+        },
+        "accounting": accounting,
+        "infra_fraction": infra_fraction,
+        "cell_invalid_infra": infra_fraction > INFRA_INVALID_THRESHOLD,
+        "plan_divergence_flagged": accounting["plan_divergence"] > 0,
+    }
+
+    if n == 0:
+        cell.update(
+            {
+                "median_s": None,
+                "median_s_ci95": None,
+                "p_s1": None,
+                "p_s1_wilson95": None,
+                "deterministic": None,
+                "km_curve": km_curve(km_episodes),
+            }
+        )
+        return cell
+
+    deterministic = is_zero_variance(s_values)
+    wins = sum(1 for value in s_values if value == 1.0)
+    cell.update(
+        {
+            "median_s": statistics.median(s_values),
+            "median_s_ci95": bootstrap_median_ci(
+                s_values, repeats, cell_rng_seed(base_seed, cell_key)
+            ),
+            "p_s1": wins / n,
+            # Wilson ONLY on stochastic cells; a zero-variance cell is flagged
+            # and carries no interval (#190).
+            "p_s1_wilson95": None if deterministic else wilson(wins, n),
+            "deterministic": deterministic,
+            "km_curve": km_curve(km_episodes),
+        }
+    )
+    return cell
+
+
+def build_cells(rows: list[dict], base_seed: int, repeats: int) -> list[dict]:
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for row in rows:
+        key = (row.get("controller"), row.get("level"), row.get("cadence_arm"))
+        groups[key].append(row)
+    cells = [
+        build_cell(key, groups[key], base_seed, repeats)
+        for key in sorted(groups, key=lambda k: tuple(str(p) for p in k))
+    ]
+    return cells
+
+
+def fall_points(cells: list[dict]) -> list[dict]:
+    """Per (controller, level): the realized-gap value at which median S first
+    drops below 0.5, reported as a bracket between adjacent realized-gap grid
+    points (a short grid does not support a point estimate). Uses the REALIZED
+    gap for the grid, not nominal (#184)."""
+    by_controller_level: dict[tuple, list[dict]] = defaultdict(list)
+    for cell in cells:
+        if cell["n"] == 0 or cell["realized_gap"] is None:
+            continue
+        by_controller_level[(cell["controller"], cell["level"])].append(cell)
+
+    results = []
+    for (controller, level), members in sorted(
+        by_controller_level.items(), key=lambda item: (str(item[0][0]), str(item[0][1]))
+    ):
+        ordered = sorted(members, key=lambda cell: cell["realized_gap"])
+        grid = [
+            {
+                "realized_gap": cell["realized_gap"],
+                "cadence_arm": cell["cadence_arm"],
+                "median_s": cell["median_s"],
+            }
+            for cell in ordered
+        ]
+        bracket: dict | None = None
+        status = "no_crossing"
+        if ordered and ordered[0]["median_s"] < 0.5:
+            # Already fallen at the smallest gap: fall point is below the grid.
+            status = "below_grid"
+            bracket = {
+                "lower_gap": None,
+                "upper_gap": ordered[0]["realized_gap"],
+                "lower_arm": None,
+                "upper_arm": ordered[0]["cadence_arm"],
+            }
+        else:
+            for left, right in zip(ordered, ordered[1:]):
+                if left["median_s"] >= 0.5 and right["median_s"] < 0.5:
+                    status = "bracketed"
+                    bracket = {
+                        "lower_gap": left["realized_gap"],
+                        "upper_gap": right["realized_gap"],
+                        "lower_arm": left["cadence_arm"],
+                        "upper_arm": right["cadence_arm"],
+                    }
+                    break
+            else:
+                # Never crosses: fall point is above the largest grid gap.
+                if ordered:
+                    status = "above_grid"
+                    bracket = {
+                        "lower_gap": ordered[-1]["realized_gap"],
+                        "upper_gap": None,
+                        "lower_arm": ordered[-1]["cadence_arm"],
+                        "upper_arm": None,
+                    }
+        results.append(
+            {
+                "controller": controller,
+                "level": level,
+                "status": status,
+                "bracket": bracket,
+                "grid": grid,
+            }
+        )
+    return results
+
+
+def _is_paused(cell: dict) -> bool:
+    return cell["cadence_arm"] == "paused"
+
+
+def _is_realtime(cell: dict) -> bool:
+    return str(cell["cadence_arm"]).startswith("rt")
+
+
+def _rt_high_cell(realtime_cells: list[dict]) -> dict | None:
+    """Realtime-high is the realtime arm under the most cadence stress: the
+    largest realized gap (ties broken by the highest nominal tick_rate). Chosen
+    from instrumentation, not by arm name (#184)."""
+    if not realtime_cells:
+        return None
+
+    def stress(cell: dict) -> tuple:
+        gap = cell["realized_gap"] if cell["realized_gap"] is not None else -1.0
+        return (gap, str(cell["cadence_arm"]))
+
+    return max(realtime_cells, key=stress)
+
+
+def paired_diffs(paused: dict, rt_high: dict) -> dict:
+    """Seed-paired S difference paused-minus-realtime-high over the common seed
+    subset (#192: identical seed sets across arms)."""
+    paused_by_seed = paused["s_values_by_seed"]
+    rt_by_seed = rt_high["s_values_by_seed"]
+    common = sorted(
+        set(paused_by_seed) & set(rt_by_seed), key=lambda seed: int(seed)
+    )
+    diffs = [paused_by_seed[seed] - rt_by_seed[seed] for seed in common]
+    return {
+        "seeds": [int(seed) for seed in common],
+        "diffs": diffs,
+        "n_pairs": len(diffs),
+        "mean_diff": mean(diffs),
+    }
+
+
+def sign_flip_p_value(diffs: list[float], seed: int, max_exact: int = 20) -> float | None:
+    """Two-sided paired sign-flip (permutation) test on the paired differences.
+    Exact enumeration for small n, else seeded Monte Carlo. No scipy."""
+    non_zero = [d for d in diffs if d != 0.0]
+    n = len(non_zero)
+    if n == 0:
+        return None
+    observed = abs(sum(non_zero))
+    if n <= max_exact:
+        count = 0
+        total = 1 << n
+        for mask in range(total):
+            flipped = sum(
+                d if (mask >> i) & 1 else -d for i, d in enumerate(non_zero)
+            )
+            if abs(flipped) >= observed - 1e-12:
+                count += 1
+        return count / total
+    import random
+
+    rng = random.Random(seed)
+    repeats = 20000
+    count = 0
+    for _ in range(repeats):
+        flipped = sum(d if rng.random() < 0.5 else -d for d in non_zero)
+        if abs(flipped) >= observed - 1e-12:
+            count += 1
+    return count / repeats
+
+
+def holm_adjust(pairs: list[tuple[str, float]]) -> dict[str, float]:
+    """Holm step-down adjustment across the confirmatory family."""
+    m = len(pairs)
+    ordered = sorted(pairs, key=lambda item: item[1])
+    adjusted: dict[str, float] = {}
+    running = 0.0
+    for rank, (name, p_value) in enumerate(ordered):
+        candidate = min(1.0, (m - rank) * p_value)
+        running = max(running, candidate)
+        adjusted[name] = running
+    return adjusted
+
+
+def latency_cost_and_contrasts(
+    cells: list[dict], base_seed: int, repeats: int = 10000
+) -> dict:
+    """Secondary (2) latency cost per model x level (paused minus RT-high) and
+    (3) the four preregistered confirmatory contrasts with Holm adjustment."""
+    by_model_level: dict[tuple, dict[str, list[dict]]] = defaultdict(
+        lambda: {"paused": [], "realtime": []}
+    )
+    for cell in cells:
+        if cell.get("stratum") != "llm" or cell["n"] == 0:
+            continue
+        key = (cell["controller"], cell["level"])
+        if _is_paused(cell):
+            by_model_level[key]["paused"].append(cell)
+        elif _is_realtime(cell):
+            by_model_level[key]["realtime"].append(cell)
+
+    latency_cost = []
+    contrast_pvalues: list[tuple[str, float]] = []
+    contrasts_raw: dict[str, dict] = {}
+    for (model, level), arms in sorted(
+        by_model_level.items(), key=lambda item: (str(item[0][0]), str(item[0][1]))
+    ):
+        if not arms["paused"] or not arms["realtime"]:
+            continue
+        paused = arms["paused"][0]
+        rt_high = _rt_high_cell(arms["realtime"])
+        pairs = paired_diffs(paused, rt_high)
+        name = f"{model}_{level}"
+        contrast_seed = cell_rng_seed(base_seed, ("contrast", model, level))
+        p_value = sign_flip_p_value(pairs["diffs"], contrast_seed)
+        ci = bootstrap_median_ci(
+            pairs["diffs"],
+            repeats,
+            cell_rng_seed(base_seed, ("latency", model, level)),
+        ) if pairs["n_pairs"] > 1 else None
+        entry = {
+            "model": model,
+            "level": level,
+            "rt_high_arm": rt_high["cadence_arm"],
+            "rt_high_realized_gap": rt_high["realized_gap"],
+            "n_pairs": pairs["n_pairs"],
+            "seeds": pairs["seeds"],
+            "mean_paused_minus_rthigh": pairs["mean_diff"],
+            "median_diff_ci95": ci,
+            "p_value_raw": p_value,
+        }
+        latency_cost.append(entry)
+        contrasts_raw[name] = entry
+        # A defined contrast (both arms present) always stays in the Holm
+        # family. When every paired diff is 0 the permutation p is undefined;
+        # it contributes p = 1.0 rather than dropping out, so an all-null
+        # contrast cannot shrink the family and make the surviving contrasts
+        # optimistically less conservative (review finding: family < 4).
+        contrast_pvalues.append(
+            (name, 1.0 if p_value is None else p_value)
+        )
+
+    holm = holm_adjust(contrast_pvalues) if contrast_pvalues else {}
+    confirmatory = []
+    for name, entry in contrasts_raw.items():
+        confirmatory.append(
+            {
+                "contrast": name,
+                "model": entry["model"],
+                "level": entry["level"],
+                "n_pairs": entry["n_pairs"],
+                "mean_paused_minus_rthigh": entry["mean_paused_minus_rthigh"],
+                "p_value_raw": entry["p_value_raw"],
+                "p_value_holm": holm.get(name),
+            }
+        )
+    confirmatory.sort(key=lambda item: item["contrast"])
+    return {
+        "latency_cost": latency_cost,
+        "confirmatory_contrasts": confirmatory,
+        "family_size": len(contrast_pvalues),
+        "note": (
+            "Estimation-first. These four paused-vs-RT-high contrasts (2 models "
+            "x 2 levels) are the only confirmatory tests; Holm-adjusted. Every "
+            "other quantity here is exploratory."
+        ),
+    }
+
+
+def ordering_l1(cells: list[dict]) -> dict:
+    """Descriptive ordering claim (headline figure, exploratory): DP >=
+    heuristic >= LLMs at L1. Pools each controller's L1 median S across arms
+    for a single descriptive ordering, and reports the per-arm breakdown."""
+    by_controller: dict[str, list[dict]] = defaultdict(list)
+    for cell in cells:
+        if cell["level"] != "L1" or cell["n"] == 0:
+            continue
+        by_controller[cell["controller"]].append(cell)
+
+    pooled: dict[str, float | None] = {}
+    breakdown: dict[str, list[dict]] = {}
+    for controller, members in by_controller.items():
+        all_values = [
+            value
+            for cell in members
+            for value in cell["s_values_by_seed"].values()
+        ]
+        pooled[controller] = statistics.median(all_values) if all_values else None
+        breakdown[controller] = [
+            {
+                "cadence_arm": cell["cadence_arm"],
+                "realized_gap": cell["realized_gap"],
+                "median_s": cell["median_s"],
+            }
+            for cell in sorted(members, key=lambda c: str(c["cadence_arm"]))
+        ]
+
+    dp = pooled.get("dp_replay")
+    heuristic = pooled.get("heuristic")
+    llms = [pooled[c] for c in ("terra", "luna") if pooled.get(c) is not None]
+    holds: bool | None = None
+    if dp is not None and heuristic is not None and llms:
+        holds = dp >= heuristic >= max(llms)
+    return {
+        "pooled_median_s_l1": pooled,
+        "per_arm": breakdown,
+        "ordering_dp_ge_heuristic_ge_llms": holds,
+        "note": (
+            "Descriptive and exploratory (not a confirmatory test). Medians "
+            "pooled across arms per controller at L1."
+        ),
+    }
+
+
+def build_analysis(
+    summary_path: Path, base_seed: int, repeats: int
+) -> dict:
+    raw_rows = read_jsonl(summary_path)
+    rows = latest_attempts(raw_rows)
+    cells = build_cells(rows, base_seed, repeats)
+    return {
+        "source": str(summary_path),
+        "raw_attempts": len(raw_rows),
+        "latest_attempts": len(rows),
+        "bootstrap": {"repeats": repeats, "seed": base_seed, "method": "percentile"},
+        "cells": cells,
+        "fall_points": fall_points(cells),
+        "latency_and_contrasts": latency_cost_and_contrasts(
+            cells, base_seed, repeats
+        ),
+        "ordering_l1": ordering_l1(cells),
+    }
+
+
+def _fmt(value, spec: str = ".3f") -> str:
+    if value is None:
+        return "-"
+    return format(value, spec)
+
+
+def _median_ci_cell(cell: dict) -> str:
+    ci = cell.get("median_s_ci95")
+    if ci is None:
+        if cell.get("deterministic"):
+            return "deterministic"
+        return f"no interval (n={cell.get('n', 0)})"
+    return f"[{ci[0]:.3f}, {ci[1]:.3f}]"
+
+
+def _p_s1_cell(cell: dict) -> str:
+    """P(S=1) with a Wilson interval where variance exists, else a marker
+    saying why no interval is shown (#190)."""
+    ci = cell.get("p_s1_wilson95")
+    if ci is None:
+        if cell.get("deterministic"):
+            return f"deterministic ({_fmt(cell.get('p_s1'), '.2f')})"
+        return f"no interval (n={cell.get('n', 0)})"
+    return f"[{ci[0]:.2f}, {ci[1]:.2f}]"
+
+
+def _cell_label(cell: dict) -> str:
+    gap = cell.get("realized_gap")
+    unit = cell.get("gap_unit")
+    if gap is not None:
+        gap_str = f"realized gap {gap:.1f}"
+        if unit:
+            gap_str += f" {unit}"
+    else:
+        gap_str = "realized gap n/a"
+    return f"{cell['controller']}/{cell['level']}/{cell['cadence_arm']} ({gap_str})"
+
+
+def render_report(analysis: dict) -> str:
+    lines = [
+        "# Phase-1 level-matrix survival analysis",
+        "",
+        f"Source: {analysis['source']}",
+        f"Raw attempts: {analysis['raw_attempts']}; "
+        f"latest-attempt rows: {analysis['latest_attempts']}",
+        f"Bootstrap: percentile, B={analysis['bootstrap']['repeats']}, "
+        f"seed={analysis['bootstrap']['seed']} (resample seeds).",
+        "",
+        "Cells are labeled by REALIZED cadence, not nominal (#184). Wilson and "
+        "bootstrap intervals are shown only on stochastic cells; zero-variance "
+        "cells are flagged with no interval (#190). Estimation-first: no ANOVA "
+        "across cells (#191); only the four Holm-adjusted contrasts are "
+        "confirmatory.",
+        "",
+        "## Per-cell survival",
+        "",
+        "| Cell (realized cadence) | n | median S | median S 95% CI | P(S=1) | "
+        "P(S=1) 95% | flags |",
+        "|---|---:|---:|---|---:|---|---|",
+    ]
+    for cell in analysis["cells"]:
+        flags = []
+        if cell.get("deterministic"):
+            flags.append("deterministic")
+        if cell.get("plan_divergence_flagged"):
+            flags.append("plan_divergence")
+        if cell.get("cell_invalid_infra"):
+            flags.append("infra_invalid")
+        tol = cell.get("cadence_tolerance")
+        if tol is not None and not tol["within_tolerance"]:
+            flags.append(
+                f"cadence_off_{tol['deviation_frac'] * 100:.0f}pct"
+            )
+        lines.append(
+            f"| {_cell_label(cell)} | {cell['n']} | {_fmt(cell.get('median_s'))} | "
+            f"{_median_ci_cell(cell)} | {_fmt(cell.get('p_s1'), '.2f')} | "
+            f"{_p_s1_cell(cell)} | {', '.join(flags) or '-'} |"
+        )
+
+    lines += [
+        "",
+        "## Exclusion accounting",
+        "",
+        "infra_excluded and seed-0 (smoke) rows are excluded from denominators "
+        "but tallied here; dp_replay plan_divergence episodes are excluded from "
+        "the roofline estimand and flag the cell (#197). Capability failures "
+        "(loss, action budget) are KEPT as the measurement.",
+        "",
+        "| Cell | included | infra | smoke | plan_div | no_survival | "
+        "infra frac | invalid |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for cell in analysis["cells"]:
+        acc = cell["accounting"]
+        lines.append(
+            f"| {cell['controller']}/{cell['level']}/{cell['cadence_arm']} | "
+            f"{acc['included']} | {acc['infra']} | {acc['smoke']} | "
+            f"{acc['plan_divergence']} | {acc['no_survival']} | "
+            f"{cell['infra_fraction']:.2f} | "
+            f"{'YES' if cell['cell_invalid_infra'] else '-'} |"
+        )
+
+    lines += ["", "## Fall points (median S < 0.5, realized-gap bracket)", ""]
+    lines += [
+        "| Controller | Level | status | bracket (realized gap) |",
+        "|---|---|---|---|",
+    ]
+    for entry in analysis["fall_points"]:
+        bracket = entry["bracket"]
+        if bracket is None:
+            bracket_str = "-"
+        else:
+            lo = bracket["lower_gap"]
+            hi = bracket["upper_gap"]
+            lo_str = f"{lo:.1f}" if lo is not None else "below"
+            hi_str = f"{hi:.1f}" if hi is not None else "above"
+            bracket_str = f"[{lo_str}, {hi_str}]"
+        lines.append(
+            f"| {entry['controller']} | {entry['level']} | {entry['status']} | "
+            f"{bracket_str} |"
+        )
+
+    lc = analysis["latency_and_contrasts"]
+    lines += [
+        "",
+        "## Latency cost and confirmatory contrasts",
+        "",
+        lc["note"],
+        "",
+        "| Contrast | n pairs | mean (paused - RT-high) | p raw | p Holm |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for entry in lc["confirmatory_contrasts"]:
+        lines.append(
+            f"| {entry['contrast']} | {entry['n_pairs']} | "
+            f"{_fmt(entry['mean_paused_minus_rthigh'])} | "
+            f"{_fmt(entry['p_value_raw'])} | {_fmt(entry['p_value_holm'])} |"
+        )
+
+    ordering = analysis["ordering_l1"]
+    holds = ordering["ordering_dp_ge_heuristic_ge_llms"]
+    holds_str = {True: "holds", False: "does not hold", None: "insufficient data"}[
+        holds
+    ]
+    lines += [
+        "",
+        "## Ordering claim at L1 (descriptive)",
+        "",
+        ordering["note"],
+        "",
+        f"DP >= heuristic >= LLMs at L1: {holds_str}.",
+        "",
+        "| Controller | pooled median S (L1) |",
+        "|---|---:|",
+    ]
+    for controller in sorted(ordering["pooled_median_s_l1"]):
+        lines.append(
+            f"| {controller} | "
+            f"{_fmt(ordering['pooled_median_s_l1'][controller])} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def resolve_summary_path(target: Path) -> Path:
+    if target.is_dir():
+        return target / "summary.jsonl"
+    return target
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "run",
+        type=Path,
+        help="run directory containing summary.jsonl, or the summary.jsonl path",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="output directory for analysis.json and report.md "
+        "(default: <run>/analysis)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="base rng seed for the bootstrap and permutation tests "
+        "(determinism)",
+    )
+    parser.add_argument(
+        "--bootstrap",
+        type=int,
+        default=10000,
+        help="bootstrap resample count B (default 10000)",
+    )
+    args = parser.parse_args()
+
+    summary_path = resolve_summary_path(args.run)
+    if not summary_path.exists():
+        parser.error(f"summary.jsonl not found: {summary_path}")
+
+    out_dir = args.out_dir
+    if out_dir is None:
+        base = args.run if args.run.is_dir() else summary_path.parent
+        out_dir = base / "analysis"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    analysis = build_analysis(summary_path, args.seed, args.bootstrap)
+    (out_dir / "analysis.json").write_text(
+        json.dumps(analysis, indent=2, sort_keys=False) + "\n"
+    )
+    report_path = out_dir / "report.md"
+    report_path.write_text(render_report(analysis))
+    print(report_path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

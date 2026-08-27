@@ -15,6 +15,16 @@ _OFFLINE_CONSEQUENCE = {
     "Biofilter": "contamination rises",
 }
 
+# Sim-mirrored constants used by both the text and JSON observation surfaces.
+# These are NOT tunable episode params; they mirror fixed rates baked into
+# thaw-sim/src/systems/simulation.rs. The only config-dependent scaling is
+# tick_compression, applied at render time exactly as the sim applies it. Every
+# per-episode number (durations, movement speed, drain rates) MUST come from
+# episode_info["params"], never from a literal here -- see #186/#187.
+_OFFLINE_INTEGRITY_DRAIN_UNIT = 0.05  # OFFLINE_INTEGRITY_DRAIN_UNIT, scaled by tick_compression
+_THERMAL_OFFLINE_REGEN_MULTIPLIER = 0.25  # thermal offline throttles outpost energy regen
+_POWER_OFFLINE_PROCESS_MULTIPLIER = 2  # power offline doubles process duration
+
 
 def _subsystem_status_str(buffer, buffer_max):
     """Return a human-readable status label for a subsystem buffer level."""
@@ -647,6 +657,329 @@ def format_observation(
             lines.append(f"  agent {aid} {kind} {sign}{value:.3f}")
 
     return "\n".join(lines)
+
+
+def _subsystem_json(name, sub):
+    """Structured subsystem state for the JSON observation surface."""
+    buf = float(sub.get("buffer", 0.0) or 0.0)
+    bmax = float(sub.get("buffer_max", 100.0) or 100.0)
+    health = float(sub.get("health", 0.0) or 0.0)
+    operational = bool(sub.get("operational", True))
+    return {
+        "buffer": buf,
+        "buffer_max": bmax,
+        "health": health,
+        "operational": operational,
+        "status": _subsystem_status_str(buf, bmax),
+        "offline_effect": _OFFLINE_CONSEQUENCE.get(name),
+    }
+
+
+def _mechanics_json(episode_info):
+    """Config-derived numeric reference block for the JSON observation.
+
+    Every value is read from episode_info (params or top-level) and scaled
+    exactly as the sim scales it, so the model is never told one rate while
+    the sim runs another (#186/#187). The two sim-mirrored constants
+    (integrity-drain unit, thermal-offline regen multiplier, power-offline
+    process multiplier) are the only literals, and they carry the same
+    tick_compression scaling the text GAME SUMMARY and the rulebook use.
+    """
+    params = (episode_info or {}).get("params") or {}
+    gather_duration = int(params.get("gather_duration", 0) or 0)
+    process_duration = int(params.get("process_duration", 0) or 0)
+    tick_compression = float(params.get("tick_compression", 1.0) or 1.0)
+    max_energy = episode_info.get("max_energy") if episode_info else None
+    energy_regen_rate = episode_info.get("energy_regen_rate") if episode_info else None
+    return {
+        "gather_duration_ticks": gather_duration,
+        "process_duration_ticks": process_duration,
+        "process_duration_ticks_power_offline": (
+            process_duration * _POWER_OFFLINE_PROCESS_MULTIPLIER
+        ),
+        "tick_compression": tick_compression,
+        # OFFLINE_INTEGRITY_DRAIN_UNIT * tick_compression -- the per-tick
+        # integrity drain contributed by a single offline subsystem before
+        # the quadratic n_offline^2 term. Rounded to kill float noise so the
+        # 6x config reads 0.6, not 0.6000000000000001.
+        "integrity_drain_per_offline_unit": round(
+            _OFFLINE_INTEGRITY_DRAIN_UNIT * tick_compression, 6
+        ),
+        "movement_speed_units_per_tick": float(params.get("movement_speed", 0.0) or 0.0),
+        "base_move_cost": float(params.get("base_move_cost", 0.0) or 0.0),
+        "base_gather_cost": float(params.get("base_gather_cost", 0.0) or 0.0),
+        "base_process_cost": float(params.get("base_process_cost", 0.0) or 0.0),
+        "thermal_offline_energy_regen_multiplier": _THERMAL_OFFLINE_REGEN_MULTIPLIER,
+        "max_ticks": (episode_info or {}).get("max_ticks"),
+        "max_energy": (float(max_energy) if max_energy is not None else None),
+        "energy_regen_rate": (
+            float(energy_regen_rate) if energy_regen_rate is not None else None
+        ),
+    }
+
+
+def _available_actions_json(aa):
+    """Structured available-actions block. can_gather is truncated to 5
+    entries in stable node_id order, mirroring the text surface."""
+    gather = sorted(
+        aa.get("can_gather", []) or [],
+        key=lambda g: g.get("node_id", 0),
+    )[:5]
+    return {
+        "can_gather": [
+            {
+                "node_id": g.get("node_id"),
+                "resource_type": g.get("resource_type"),
+                "estimated_quantity": g.get("estimated_quantity"),
+                "estimated_quality": g.get("estimated_quality"),
+            }
+            for g in gather
+        ],
+        "can_process": list(aa.get("can_process", []) or []),
+        "can_deposit": list(aa.get("can_deposit", []) or []),
+        "can_move": bool(aa.get("can_move", False)),
+        "can_repel": aa.get("can_repel"),
+    }
+
+
+def _location_json(ss, episode_info):
+    """Structured graph-topology location (in_zone vs on_route)."""
+    location = ss.get("location") or {}
+    kind = location.get("kind")
+    if kind == "in_zone":
+        return {"kind": "in_zone", "zone_id": location.get("zone_id")}
+    if kind == "on_route":
+        route_id = location.get("route_id")
+        heading_to = None
+        from_zone = ss.get("current_zone")
+        for route in (episode_info or {}).get("routes", []) or []:
+            if route.get("route_id") == route_id:
+                zone_a = route.get("zone_a")
+                zone_b = route.get("zone_b")
+                if from_zone == zone_a:
+                    heading_to = zone_b
+                elif from_zone == zone_b:
+                    heading_to = zone_a
+                break
+        return {
+            "kind": "on_route",
+            "route_id": route_id,
+            "progress": location.get("progress"),
+            "heading_to_zone": heading_to,
+        }
+    return None
+
+
+def _team_json(agent_id, all_obs, obs):
+    """Structured teammate roster, mirroring the text TEAM STATUS block."""
+    team = []
+    all_agent_ids = sorted(int(k) for k in all_obs.keys())
+    for aid in all_agent_ids:
+        if aid == int(agent_id):
+            continue
+        other = all_obs.get(aid, all_obs.get(str(aid), {}))
+        oss = other.get("self_state") or {}
+        oloc = oss.get("location") or {}
+        entry = {
+            "agent_id": aid,
+            "energy": float(oss.get("energy", 0.0) or 0.0),
+            "max_energy": float(oss.get("max_energy", 100.0) or 100.0),
+            "corruption_phase": oss.get("corruption_phase"),
+        }
+        if oloc.get("kind") == "on_route":
+            entry["route_id"] = oloc.get("route_id")
+            entry["zone"] = None
+        else:
+            entry["zone"] = oss.get("current_zone")
+            entry["route_id"] = None
+        olao = other.get("last_action_outcome")
+        if olao:
+            entry["action"] = (olao.get("action_executed") or {}).get("action_type")
+        else:
+            entry["action"] = None
+        team.append(entry)
+    if not team:
+        # Single-observation fallback: surface visible_agents like the text.
+        for va in obs.get("visible_agents", []) or []:
+            team.append(
+                {
+                    "agent_id": va.get("agent_id"),
+                    "action": va.get("apparent_action"),
+                    "is_exhausted": bool(va.get("is_exhausted")),
+                }
+            )
+    return team
+
+
+def render_observation_json(
+    agent_id,
+    obs,
+    all_obs,
+    episode_info,
+    *,
+    last_action_metadata=None,
+):
+    """Render a structured JSON-serializable observation for the LLM path.
+
+    This is the machine-readable counterpart to format_observation. It draws
+    from the same structured state (self_state, base_status, available_actions,
+    all_obs, episode_info) but emits a dict instead of prose so the model reads
+    unambiguous fields instead of parsing text. format_observation is kept
+    intact for every other consumer; this function is additive.
+
+    Truth invariant (#186/#187): every numeric field under "mechanics" and the
+    integrity-drain hint under "base" is derived from episode_info, scaled by
+    tick_compression exactly as the sim scales it. No duration or rate literal
+    is hardcoded here.
+
+    last_action_metadata, when provided, is the ToolOutput.metadata dict from
+    the dispatched action (tick_before/tick_after/action_result/action_type/
+    action_elapsed_ticks). It is surfaced under "action" so the model sees the
+    outcome of the call it just made without parsing a text header.
+    """
+    ss = obs.get("self_state") or {}
+    tick = obs.get("tick", 0)
+
+    agent = {
+        "id": int(agent_id),
+        "zone": ss.get("current_zone"),
+        "zone_terrain": ss.get("zone_terrain"),
+        "zone_thaw_level": ss.get("zone_thaw_level"),
+        "energy": float(ss.get("energy", 0.0) or 0.0),
+        "max_energy": float(ss.get("max_energy", 100.0) or 100.0),
+        "location": _location_json(ss, episode_info),
+        "inventory": [
+            {
+                "slot": slot.get("slot_index", 0),
+                "item": slot.get("item_type"),
+                "quantity": slot.get("quantity", 0),
+                "quality": slot.get("quality", 0.0),
+            }
+            for slot in ss.get("inventory", []) or []
+        ],
+        "corruption_phase": ss.get("corruption_phase", "clean"),
+        "biosphere_exposure": float(ss.get("biosphere_exposure", 0.0) or 0.0),
+        "last_action_outcome": obs.get("last_action_outcome"),
+    }
+
+    bs = obs.get("base_status", {}) or {}
+    thermal = bs.get("thermal", {}) or {}
+    power = bs.get("power", {}) or {}
+    biofilter = bs.get("biofilter", {}) or {}
+    integrity = float(bs.get("integrity", 0.0) or 0.0)
+    n_offline = sum(
+        1
+        for sub in (thermal, power, biofilter)
+        if not bool(sub.get("operational", True))
+    )
+    tick_compression = float(
+        ((episode_info or {}).get("params") or {}).get("tick_compression", 1.0) or 1.0
+    )
+    drain_unit = _OFFLINE_INTEGRITY_DRAIN_UNIT * tick_compression
+    # Same value the text surface prints, but it is only the quadratic FLOOR
+    # (unit * n_offline^2). While thermal is offline COLD_DAMAGE_RATE adds
+    # more, and while biofilter is offline contamination adds more (see
+    # simulation.rs integrity drain). The field name and the accompanying
+    # is_floor flag say so, so a model reading the JSON does not treat the
+    # floor as the true drain and under-react (#186 truthfulness).
+    integrity_drain_floor_when_offline = (
+        round(drain_unit * n_offline * n_offline, 6) if n_offline > 0 else None
+    )
+    # Power-recovery window: buffer empty but health still > 0 is the only
+    # window a FuelRod deposit can restore Power before health decays to 0.
+    power_recovery_window = (
+        float(power.get("buffer", 0.0) or 0.0) <= 0.0
+        and float(power.get("health", 0.0) or 0.0) > 0.0
+    )
+    base = {
+        "integrity": integrity,
+        "integrity_state": "cascade" if integrity <= 0 else "ok",
+        "subsystems": {
+            "thermal": _subsystem_json("Thermal", thermal),
+            "power": _subsystem_json("Power", power),
+            "biofilter": _subsystem_json("Biofilter", biofilter),
+        },
+        "n_offline": n_offline,
+        "integrity_drain_floor_when_offline_per_tick": (
+            integrity_drain_floor_when_offline
+        ),
+        "integrity_drain_floor_is_lower_bound": (
+            n_offline > 0
+        ),
+        "power_recovery_window": power_recovery_window,
+    }
+
+    depot = bs.get("extraction_depot")
+    extraction = None
+    if depot:
+        extraction = {
+            "heat_cells": depot.get("heat_cells"),
+            "fuel_rods": depot.get("fuel_rods"),
+            "filter_compound": depot.get("filter_compound"),
+            "ticks_until_extraction": depot.get("ticks_until_extraction"),
+        }
+
+    result = {
+        "tick": tick,
+        "sim_time": obs.get("sim_time", 0.0),
+        "agent": agent,
+        "available_actions": _available_actions_json(
+            obs.get("available_actions", {}) or {}
+        ),
+        "base": base,
+        "team": _team_json(agent_id, all_obs, obs),
+    }
+    if extraction is not None:
+        result["extraction"] = extraction
+
+    visible_routes = obs.get("visible_routes", []) or []
+    if visible_routes:
+        result["visible_routes"] = [
+            {
+                "route_id": r.get("route_id"),
+                "traversable": bool(r.get("traversable", True)),
+                "terrain": r.get("terrain"),
+            }
+            for r in sorted(visible_routes, key=lambda r: r.get("route_id", 0))
+        ]
+
+    fauna = obs.get("visible_fauna", []) or []
+    if fauna:
+        result["visible_fauna"] = [
+            {
+                "fauna_type": f.get("fauna_type"),
+                "behavior_state": f.get("behavior_state"),
+                "apparent_target": f.get("apparent_target"),
+            }
+            for f in fauna
+        ]
+
+    messages = obs.get("messages", []) or []
+    if messages:
+        result["messages"] = [
+            {
+                "tick": m.get("tick"),
+                "sender": m.get("sender"),
+                "payload": m.get("payload"),
+            }
+            for m in messages[-10:]
+        ]
+
+    events = obs.get("events", []) or []
+    if events:
+        result["events"] = [str(e) for e in events[-5:]]
+
+    if last_action_metadata:
+        result["action"] = {
+            "type": last_action_metadata.get("action_type"),
+            "result": last_action_metadata.get("action_result"),
+            "elapsed_ticks": last_action_metadata.get("action_elapsed_ticks"),
+            "tick_before": last_action_metadata.get("tick_before"),
+            "tick_after": last_action_metadata.get("tick_after"),
+        }
+
+    result["mechanics"] = _mechanics_json(episode_info)
+    return result
 
 
 def _resource_availability_hint(episode_info):

@@ -149,6 +149,140 @@ class LlmAgentIntegrityTest(unittest.TestCase):
         self.assertIn("~60 ticks instead of 30", default_msg)
         self.assertIn("0.050 * n_offline^2", default_msg)
 
+    def test_realized_cadence_computes_gap_and_cv(self):
+        """S4/#209: realized mean gap and cv come from the deltas between
+        successive dispatch ticks."""
+        # dispatch ticks 10, 20, 35, 45 -> gaps 10, 15, 10.
+        mean_gap, cv, count = llm_agent.realized_cadence_from_dispatch_ticks(
+            [10, 20, 35, 45]
+        )
+        self.assertEqual(count, 4)
+        self.assertAlmostEqual(mean_gap, 35.0 / 3.0)
+        # pstdev([10,15,10]) / mean.
+        import statistics
+
+        expected_cv = statistics.pstdev([10, 15, 10]) / (35.0 / 3.0)
+        self.assertAlmostEqual(cv, expected_cv)
+
+    def test_realized_cadence_single_dispatch_yields_null_cv(self):
+        """S4/#209: a single-dispatch episode must not crash and yields no gap
+        and no cv (both None), count 1."""
+        mean_gap, cv, count = llm_agent.realized_cadence_from_dispatch_ticks([5])
+        self.assertIsNone(mean_gap)
+        self.assertIsNone(cv)
+        self.assertEqual(count, 1)
+
+    def test_realized_cadence_zero_dispatch_yields_nulls(self):
+        mean_gap, cv, count = llm_agent.realized_cadence_from_dispatch_ticks([])
+        self.assertIsNone(mean_gap)
+        self.assertIsNone(cv)
+        self.assertEqual(count, 0)
+
+    def test_realized_cadence_two_dispatches_gap_but_null_cv(self):
+        """One gap gives a mean but cv is undefined (needs >= 2 gaps), matching
+        LatencyGate.realized_cv."""
+        mean_gap, cv, count = llm_agent.realized_cadence_from_dispatch_ticks(
+            [3, 11]
+        )
+        self.assertEqual(mean_gap, 8.0)
+        self.assertIsNone(cv)
+        self.assertEqual(count, 2)
+
+    def test_llm_gate_metadata_shares_scripted_gate_keys(self):
+        """S4/#209: the LLM gate dict carries every key the scripted agents'
+        LatencyGate.result_metadata emits, so downstream analysis reads one
+        cadence schema across strata."""
+        import _latency_gate
+
+        scripted_keys = set(
+            _latency_gate.LatencyGate(8, 0.5, 1).result_metadata().keys()
+        )
+        gate = llm_agent.build_llm_gate_metadata(
+            [10, 20, 35], realtime=False, tick_rate=None
+        )
+        self.assertTrue(
+            scripted_keys.issubset(set(gate.keys())),
+            f"missing keys: {scripted_keys - set(gate.keys())}",
+        )
+        # LLM has no LatencyGate: nominal fields null, gate inactive.
+        self.assertFalse(gate["gate_active"])
+        self.assertIsNone(gate["nominal_interval_k"])
+        self.assertIsNone(gate["requested_interval_k"])
+        self.assertIsNone(gate["nominal_jitter_cv"])
+        self.assertIsNone(gate["jitter_seed"])
+        self.assertFalse(gate["k0_k1_identical_by_design"])
+        # Realized fields populated from the trace.
+        self.assertAlmostEqual(gate["realized_mean_gap"], 12.5)
+        self.assertEqual(gate["realized_dispatch_count"], 3)
+
+    def test_llm_gate_metadata_paused_vs_realtime_descriptors(self):
+        """S4/#209: gap_unit and tick_rate describe the arm. Paused reports
+        advanced-tick gaps with no tick rate; realtime reports sim-tick gaps."""
+        paused = llm_agent.build_llm_gate_metadata(
+            [1, 2], realtime=False, tick_rate=4.0
+        )
+        self.assertEqual(paused["mode"], "paused")
+        self.assertEqual(paused["gap_unit"], "advanced_ticks")
+        self.assertIsNone(paused["tick_rate"])
+
+        realtime = llm_agent.build_llm_gate_metadata(
+            [1, 2], realtime=True, tick_rate=4.0
+        )
+        self.assertEqual(realtime["mode"], "realtime")
+        self.assertEqual(realtime["gap_unit"], "sim_ticks")
+        self.assertEqual(realtime["tick_rate"], 4.0)
+        # Gate dict must be JSON-serializable for RESULT_JSON.
+        json.dumps(realtime)
+
+    def test_fit_observation_json_always_valid_and_keeps_core(self):
+        """S3/#208: over-budget observations are trimmed structurally, never by
+        a mid-JSON string slice, so the payload always parses and the core
+        (agent, base, mechanics) survives."""
+        obs_json = {
+            "tick": 100,
+            "agent": {"id": 0, "energy": 50.0},
+            "base": {"integrity": 90.0, "n_offline": 0},
+            "mechanics": {"gather_duration_ticks": 3, "process_duration_ticks": 5},
+            "team": [{"agent_id": i, "energy": 10.0} for i in range(10)],
+            "messages": [{"tick": t, "sender": 1, "payload": "x" * 50} for t in range(20)],
+            "events": ["evt" * 20 for _ in range(10)],
+            "visible_fauna": [{"fauna_type": "grazer"} for _ in range(10)],
+            "visible_routes": [{"route_id": i} for i in range(10)],
+        }
+        full = len(json.dumps(obs_json, separators=(",", ":")))
+        # Budget above the irreducible core but well below the full payload:
+        # the ladder must drop whole sections and land under budget.
+        fitted = llm_agent._fit_observation_json(obs_json, 300)
+        self.assertLess(len(fitted), full)
+        self.assertLessEqual(len(fitted), 300)
+        parsed = json.loads(fitted)  # must not raise
+        # Core control state is never dropped.
+        self.assertIn("agent", parsed)
+        self.assertIn("base", parsed)
+        self.assertIn("mechanics", parsed)
+        self.assertIn("_truncated", parsed)
+
+    def test_fit_observation_json_best_effort_floor_stays_valid(self):
+        """Even below the irreducible core budget, the result is valid JSON
+        with the core preserved (best-effort floor, never a broken slice)."""
+        obs_json = {
+            "tick": 1,
+            "agent": {"id": 0, "energy": 50.0},
+            "base": {"integrity": 90.0},
+            "mechanics": {"gather_duration_ticks": 3},
+            "team": [{"agent_id": i} for i in range(10)],
+        }
+        fitted = llm_agent._fit_observation_json(obs_json, 10)
+        parsed = json.loads(fitted)  # must not raise despite impossible budget
+        self.assertIn("agent", parsed)
+        self.assertIn("mechanics", parsed)
+
+    def test_fit_observation_json_no_op_when_under_budget(self):
+        obs_json = {"tick": 1, "agent": {"id": 0}, "mechanics": {"gather_duration_ticks": 3}}
+        fitted = llm_agent._fit_observation_json(obs_json, 10000)
+        self.assertEqual(json.loads(fitted), obs_json)
+        self.assertNotIn("_truncated", json.loads(fitted))
+
     def test_step_logger_persists_run_and_api_model(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "trace.jsonl"
