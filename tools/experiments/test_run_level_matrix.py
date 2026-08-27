@@ -80,17 +80,32 @@ def build_row(cell, result, **kwargs):
 # --------------------------------------------------------------------------- #
 # Cell enumeration and plan-only
 # --------------------------------------------------------------------------- #
-def test_default_matrix_is_24_cells():
+def test_default_matrix_cell_counts():
+    # dp_replay is the latency-free roofline (K=1 only), so the scripted
+    # stratum is heuristic across the full K grid (2 levels x 3 K = 6) plus
+    # dp_replay at K=1 on each level (2), = 8; LLM = 2 models x 2 levels x
+    # 3 arms = 12; total 20.
     cells = rlm.enumerate_cells(
         batch_id="b", family="6x",
         k_grid=rlm.DEFAULT_SCRIPTED_K_GRID, rt_rates=rlm.DEFAULT_LLM_RT_RATES,
     )
-    assert len(cells) == 24
+    assert len(cells) == 20
     scripted = [c for c in cells if c["stratum"] == "scripted"]
     llm = [c for c in cells if c["stratum"] == "llm"]
-    assert len(scripted) == 12
+    assert len(scripted) == 8
     assert len(llm) == 12
-    assert len({c["condition_id"] for c in cells}) == 24
+    assert len({c["condition_id"] for c in cells}) == 20
+
+
+def test_dp_replay_is_roofline_k1_only():
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1, 8, 24), rt_rates=(2.0, 4.0),
+    )
+    dp = [c for c in cells if c["controller"] == "dp_replay"]
+    heur = [c for c in cells if c["controller"] == "heuristic"]
+    assert {c["interval_k"] for c in dp} == {rlm.ROOFLINE_K}
+    assert len(dp) == 2  # one per level
+    assert {c["interval_k"] for c in heur} == {1, 8, 24}
 
 
 def test_condition_id_labels():
@@ -99,10 +114,13 @@ def test_condition_id_labels():
     )
     ids = {c["condition_id"] for c in cells}
     for expected in (
-        "heuristic_L0_k1", "dp_replay_L1_k24",
+        "heuristic_L0_k1", "heuristic_L1_k24", "dp_replay_L1_k1",
         "terra_L1_paused", "luna_L0_rt_f1", "luna_L0_rt_f2",
     ):
         assert expected in ids
+    # dp_replay never appears at a throttled cadence.
+    assert "dp_replay_L1_k24" not in ids
+    assert "dp_replay_L0_k8" not in ids
 
 
 def test_cadence_nominal_shapes():
@@ -128,8 +146,9 @@ def test_plan_only_enumerates_expected_cells(tmp_path, capsys):
     rc = rlm.run(args)
     assert rc == 0
     out = capsys.readouterr().out
-    # 2 levels x (2 scripted x 2 K + 2 llm x (1 paused + 1 rt)) = 16 cells.
-    assert "cells: 16 (8 scripted, 8 llm)" in out
+    # heuristic 2 levels x 2 K = 4, dp_replay 2 levels x 1 (roofline) = 2 ->
+    # 6 scripted; llm 2 models x 2 levels x (paused + 1 rt) = 8; total 14.
+    assert "cells: 14 (6 scripted, 8 llm)" in out
     assert "heuristic_L0_k1" in out
     assert "terra_L1_paused" in out
     # No summary.jsonl is written in plan-only mode.

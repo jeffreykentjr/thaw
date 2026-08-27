@@ -329,14 +329,24 @@ def build_cells(rows: list[dict], base_seed: int, repeats: int) -> list[dict]:
     return cells
 
 
+# dp_replay is the latency-free roofline (K=1 only); it is not swept on the
+# latency axis, so it never appears in latency-axis figures (fall points,
+# cadence-degradation ordering). Including it would let a single best-case
+# point masquerade as "never falls" (an optimistic artifact).
+ROOFLINE_CONTROLLER = "dp_replay"
+
+
 def fall_points(cells: list[dict]) -> list[dict]:
     """Per (controller, level): the realized-gap value at which median S first
     drops below 0.5, reported as a bracket between adjacent realized-gap grid
     points (a short grid does not support a point estimate). Uses the REALIZED
-    gap for the grid, not nominal (#184)."""
+    gap for the grid, not nominal (#184). Excludes the roofline controller,
+    which is measured at one cadence only and has no fall point on this axis."""
     by_controller_level: dict[tuple, list[dict]] = defaultdict(list)
     for cell in cells:
         if cell["n"] == 0 or cell["realized_gap"] is None:
+            continue
+        if cell["controller"] == ROOFLINE_CONTROLLER:
             continue
         by_controller_level[(cell["controller"], cell["level"])].append(cell)
 
@@ -564,47 +574,65 @@ def latency_cost_and_contrasts(
     }
 
 
+def _latency_free_arm(cell: dict) -> bool:
+    """The least-latency arm of a controller: K=1 for scripted, paused for
+    LLM. Comparing controllers here is a MATCHED-cadence comparison, which the
+    ordering claim requires -- pooling a K=1-only roofline against a
+    cadence-swept heuristic would compare the roofline at its best case
+    against the heuristic dragged down by its high-latency arms (an optimistic
+    bias toward the roofline)."""
+    if cell.get("stratum") == "llm":
+        return cell.get("cadence_arm") == "paused"
+    nominal = cell.get("cadence_nominal") or {}
+    return nominal.get("interval_k") == 1 or cell.get("cadence_arm") == "k1"
+
+
 def ordering_l1(cells: list[dict]) -> dict:
-    """Descriptive ordering claim (headline figure, exploratory): DP >=
-    heuristic >= LLMs at L1. Pools each controller's L1 median S across arms
-    for a single descriptive ordering, and reports the per-arm breakdown."""
-    by_controller: dict[str, list[dict]] = defaultdict(list)
+    """Descriptive ordering claim (headline figure, exploratory): at L1, in
+    the LATENCY-FREE condition, DP >= heuristic >= LLMs. Compared at MATCHED
+    cadence (each controller's least-latency arm), never pooled across arms:
+    the roofline is measured only at K=1, so a pooled comparison would be
+    structurally biased toward it. The latency AXIS is told separately by the
+    per-controller fall points; the roofline is the flat ceiling, not a point
+    on that axis."""
+    latency_free: dict[str, dict] = {}
+    breakdown: dict[str, list[dict]] = defaultdict(list)
     for cell in cells:
         if cell["level"] != "L1" or cell["n"] == 0:
             continue
-        by_controller[cell["controller"]].append(cell)
-
-    pooled: dict[str, float | None] = {}
-    breakdown: dict[str, list[dict]] = {}
-    for controller, members in by_controller.items():
-        all_values = [
-            value
-            for cell in members
-            for value in cell["s_values_by_seed"].values()
-        ]
-        pooled[controller] = statistics.median(all_values) if all_values else None
-        breakdown[controller] = [
+        breakdown[cell["controller"]].append(
             {
                 "cadence_arm": cell["cadence_arm"],
                 "realized_gap": cell["realized_gap"],
                 "median_s": cell["median_s"],
             }
-            for cell in sorted(members, key=lambda c: str(c["cadence_arm"]))
-        ]
+        )
+        if _latency_free_arm(cell):
+            latency_free[cell["controller"]] = cell
 
-    dp = pooled.get("dp_replay")
-    heuristic = pooled.get("heuristic")
-    llms = [pooled[c] for c in ("terra", "luna") if pooled.get(c) is not None]
+    matched: dict[str, float | None] = {
+        controller: cell["median_s"]
+        for controller, cell in latency_free.items()
+    }
+    dp = matched.get("dp_replay")
+    heuristic = matched.get("heuristic")
+    llms = [matched[c] for c in ("terra", "luna") if matched.get(c) is not None]
     holds: bool | None = None
     if dp is not None and heuristic is not None and llms:
         holds = dp >= heuristic >= max(llms)
     return {
-        "pooled_median_s_l1": pooled,
-        "per_arm": breakdown,
+        "matched_cadence_arm": {
+            controller: cell["cadence_arm"]
+            for controller, cell in latency_free.items()
+        },
+        "latency_free_median_s_l1": matched,
+        "per_arm": {k: sorted(v, key=lambda c: str(c["cadence_arm"]))
+                    for k, v in breakdown.items()},
         "ordering_dp_ge_heuristic_ge_llms": holds,
         "note": (
-            "Descriptive and exploratory (not a confirmatory test). Medians "
-            "pooled across arms per controller at L1."
+            "Descriptive and exploratory (not a confirmatory test). Compared "
+            "at each controller's latency-free arm (scripted K=1, LLM paused); "
+            "the roofline is not swept on the latency axis (see fall points)."
         ),
     }
 
@@ -682,6 +710,11 @@ def render_report(analysis: dict) -> str:
         "cells are flagged with no interval (#190). Estimation-first: no ANOVA "
         "across cells (#191); only the four Holm-adjusted contrasts are "
         "confirmatory.",
+        "",
+        "dp_replay is the LATENCY-FREE roofline: it appears only at K=1 (its "
+        "native cadence) and is the ceiling across the latency axis, not a "
+        "point on it (design 2.1 / 6.1). The heuristic carries the full K "
+        "sweep.",
         "",
         "## Per-cell survival",
         "",
@@ -773,21 +806,22 @@ def render_report(analysis: dict) -> str:
     holds_str = {True: "holds", False: "does not hold", None: "insufficient data"}[
         holds
     ]
+    matched_arm = ordering["matched_cadence_arm"]
     lines += [
         "",
-        "## Ordering claim at L1 (descriptive)",
+        "## Ordering claim at L1 (descriptive, latency-free)",
         "",
         ordering["note"],
         "",
-        f"DP >= heuristic >= LLMs at L1: {holds_str}.",
+        f"DP >= heuristic >= LLMs at L1 (latency-free arms): {holds_str}.",
         "",
-        "| Controller | pooled median S (L1) |",
-        "|---|---:|",
+        "| Controller | latency-free arm | median S (L1) |",
+        "|---|---|---:|",
     ]
-    for controller in sorted(ordering["pooled_median_s_l1"]):
+    for controller in sorted(ordering["latency_free_median_s_l1"]):
         lines.append(
-            f"| {controller} | "
-            f"{_fmt(ordering['pooled_median_s_l1'][controller])} |"
+            f"| {controller} | {matched_arm.get(controller, '-')} | "
+            f"{_fmt(ordering['latency_free_median_s_l1'][controller])} |"
         )
     return "\n".join(lines) + "\n"
 

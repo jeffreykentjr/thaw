@@ -65,7 +65,7 @@ def test_divide_ticks_rounding_matches_variants():
     assert lc._divide_ticks(1, 12) == 1  # floor of 1 tick
 
 
-def test_level0_zeroes_thaw_and_nothing_else():
+def test_level0_zeroes_thaw_and_relaxes_drains_only():
     compressed = lc.compress(BASE, 6)
     level0 = lc.build_config(BASE, lc.LevelSpec(0, 6))
     assert level0["thaw"]["thaw_rate"] == 0.0
@@ -73,7 +73,24 @@ def test_level0_zeroes_thaw_and_nothing_else():
     expected = copy.deepcopy(compressed)
     expected["thaw"]["thaw_rate"] = 0.0
     expected["thaw"]["acceleration"] = 0.0
+    # L0 = compress -> zero thaw -> relax all three drains by the holdability
+    # factor, and nothing else.
+    for lane in lc.LANES:
+        expected["outpost"][lane]["drain_rate"] *= lc.LEVEL0_DRAIN_RELAX
     assert numeric_differences(level0, expected) == []
+
+
+def test_level0_drains_relaxed_below_naive_compression():
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, 6))
+    naive = lc.compress(BASE, 6)
+    for lane in lc.LANES:
+        assert level0["outpost"][lane]["drain_rate"] == pytest.approx(
+            naive["outpost"][lane]["drain_rate"] * lc.LEVEL0_DRAIN_RELAX
+        )
+        assert (
+            level0["outpost"][lane]["drain_rate"]
+            < naive["outpost"][lane]["drain_rate"]
+        )
 
 
 def test_level1_scales_only_power_drain():

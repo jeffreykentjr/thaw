@@ -44,12 +44,27 @@ OUTPUT_DIR = ROOT / "episodes"
 FILE_PREFIX = "level"
 
 COMPRESSIONS = (6, 12)
-# Fixed by pilot P2 (2026-08-27): largest candidate lambda with a DP
-# constructive certificate at K = 1. At 6x: dp_min 0.43 at 1.10, no
-# certificate found at 1.15+. The static analyzer's supply ceiling
-# (lambda < ~1.33) does not bind; the DP end-of-round model does.
-LAMBDA_1 = 1.1
-CANDIDATE_LAMBDAS = (1.05, 1.1, 1.15, 1.2, 1.25, 1.3)
+# Level-0 drain relaxation (fixed by pilot re-tune 2026-08-27). The naive _Nx
+# compression multiplies drain by N but leaves the route geometry unchanged,
+# so a servicing cycle (move-gather-move-deposit) costs the same ticks while
+# the drain runs N times faster -- the compressed level is far tighter than
+# the base for a per-tick-serial controller. The greedy heuristic, our
+# competent-player proxy, then dies at ~0.73 of the horizon at every
+# compression (a steady-state deficit, not a startup one), so the level is
+# NOT "comfortably holdable" (design 6.2). Relaxing all three drains by this
+# factor after compression restores holdability: the heuristic wins L0 at
+# K=1 with dp_min ~15 of slack, while a passive agent still dies at ~0.27 of
+# the horizon (a genuine test, within the relaxed <=0.30 Trap-A bound). This
+# is the drain re-tune design 5.3 explicitly anticipates.
+LEVEL0_DRAIN_RELAX = 0.80
+# Fixed by the same re-tune: L1 multiplies the relaxed power-lane drain by
+# this. The relaxed base is looser, so the escalation that drops the greedy
+# heuristic while the DP roofline still holds sits higher than the pre-relax
+# 1.1. At 1.30 the heuristic falls to ~0.84 survival on L1 while L0 is a win,
+# giving the intended spread; DP-feasibility is certified by the real-sim
+# replay witness, not the dp_min number.
+LAMBDA_1 = 1.30
+CANDIDATE_LAMBDAS = (1.2, 1.3, 1.4, 1.5)
 
 LANES = ("thermal", "power", "biofilter")
 
@@ -192,6 +207,16 @@ def scale_power_drain(config: dict[str, Any], lam: float) -> dict[str, Any]:
     return result
 
 
+def relax_drains(config: dict[str, Any], factor: float) -> dict[str, Any]:
+    """Scale all three subsystem drains by factor (the Level-0 holdability
+    re-tune, applied to every level so the whole ladder shares one relaxed
+    base). Applied after compression and before the L1 power escalation."""
+    result = copy.deepcopy(config)
+    for lane in LANES:
+        result["outpost"][lane]["drain_rate"] *= factor
+    return result
+
+
 def build_config(
     base: dict[str, Any],
     spec: LevelSpec,
@@ -200,7 +225,9 @@ def build_config(
     if spec not in SPECS:
         raise VerificationError(f"undeclared level specification: {spec}")
     validate_base(base)
-    config = zero_thaw(compress(base, spec.compression))
+    config = relax_drains(
+        zero_thaw(compress(base, spec.compression)), LEVEL0_DRAIN_RELAX
+    )
     if spec.level == 1:
         config = scale_power_drain(config, lam)
     return config

@@ -8,6 +8,7 @@ gather-process-deposit pipeline with energy management.
 
 import argparse
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 import sys
@@ -89,9 +90,37 @@ NOOP_SKIP_TICKS = 12
 # dispatch (a safety cap so a genuinely stuck action cannot stall the episode).
 COMMIT_WINDOW_POLL_TICKS = 5
 COMMIT_WINDOW_MAX_TICKS = 300
-# Move duration is dynamic, so we poll and re-issue every ~1 s at 60 Hz.
-# Re-issue is idempotent per simulation.rs.
+# Move duration is dynamic (distance / movement_speed), so we poll and
+# re-issue rather than assume a fixed completion tick. MOVE_POLL_INTERVAL is
+# the BASE poll cadence, tuned for the base movement_speed below; it is
+# scaled DOWN at runtime in proportion to the config's movement_speed
+# (move_poll_interval_for) so a compressed config, whose moves finish in a
+# fraction of the ticks, is not polled at a cadence longer than the move
+# itself -- which would idle the agent for most of every trip and sink its
+# survival curve (phase-1 heuristic-at-K1 blocker). Re-issue is idempotent
+# per simulation.rs.
 MOVE_POLL_INTERVAL = 60
+# movement_speed the base MOVE_POLL_INTERVAL was tuned against (route_phased
+# base). The runtime poll scales as base_speed / movement_speed.
+MOVE_POLL_BASE_MOVEMENT_SPEED = 0.5
+# Never poll more often than this, to bound observation overhead.
+MOVE_POLL_FLOOR_TICKS = 3
+
+
+def move_poll_interval_for(movement_speed: float | None) -> int:
+    """Config-scaled move re-poll cadence. A move of fixed geometry takes
+    ticks proportional to 1 / movement_speed, so the poll must scale the same
+    way to stay a bounded fraction of the move duration across compression
+    levels. Falls back to the base cadence when movement_speed is missing or
+    non-positive."""
+    try:
+        speed = float(movement_speed)
+    except (TypeError, ValueError):
+        speed = 0.0
+    if speed <= 0.0:
+        return MOVE_POLL_INTERVAL
+    scaled = round(MOVE_POLL_INTERVAL * MOVE_POLL_BASE_MOVEMENT_SPEED / speed)
+    return max(MOVE_POLL_FLOOR_TICKS, scaled)
 # Periodic OBS snapshot cadence during long pending stretches.
 OBS_SNAPSHOT_TICK_BUCKET = 500
 # Energy thresholds used by pick_action's return-to-outpost / regen-at-outpost
@@ -432,6 +461,38 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             ),
             "repair":  _duration("repair_duration",  "repair"),
         }
+
+        movement_speed = float(
+            ep_params.get("movement_speed", MOVE_POLL_BASE_MOVEMENT_SPEED)
+            or MOVE_POLL_BASE_MOVEMENT_SPEED
+        )
+        move_poll_interval = move_poll_interval_for(
+            ep_params.get("movement_speed")
+        )
+        # Idle-skip span, scaled the same way as the move poll so a compressed
+        # config does not idle-advance a large fraction of an agent's trip
+        # when the population briefly has no queued work.
+        noop_skip_ticks = max(
+            1,
+            round(NOOP_SKIP_TICKS * MOVE_POLL_BASE_MOVEMENT_SPEED / movement_speed),
+        )
+
+        def move_arrival_estimate(start_pos, payload, dispatched_tick):
+            """Expected completion tick for a move: straight-line distance to
+            the target over movement_speed. Routes are >= straight line, so
+            this is a lower bound and may poll slightly early, which the
+            re-issue path handles by extending; it removes the flat-interval
+            idle that sinks survival on compressed configs. Falls back to the
+            poll interval when positions are unavailable."""
+            try:
+                target = payload["Move"]["target"]
+                dx = float(target["x"]) - float(start_pos["x"])
+                dy = float(target["y"]) - float(start_pos["y"])
+            except (KeyError, TypeError, ValueError):
+                return dispatched_tick + move_poll_interval
+            dist = math.hypot(dx, dy)
+            ticks = math.ceil(dist / movement_speed) if movement_speed > 0 else 0
+            return dispatched_tick + max(1, ticks)
 
         agent_count = env._agent_count
         step = 0
@@ -814,12 +875,14 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
 
                 req_name = _action_request_name(payload)
                 if req_name in _BLOCKING_ACTION_TYPES:
+                    start_pos = (obs.get("self_state") or {}).get("position")
                     if req_name == "move":
-                        expected = cur_tick + MOVE_POLL_INTERVAL
+                        expected = move_arrival_estimate(
+                            start_pos, payload, cur_tick
+                        )
                     else:
                         dur = require_registered_duration(req_name, ACTION_DURATIONS)
                         expected = cur_tick + dur
-                    start_pos = (obs.get("self_state") or {}).get("position")
                     pending[next_aid] = {
                         "requested": req_name,
                         "dispatched_tick": cur_tick,
@@ -870,7 +933,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 # the fresh gap (== K at cv=0). Capping here keeps the
                 # realized inter-dispatch cadence at K for small K instead
                 # of flooring it at NOOP_SKIP_TICKS (A2, issue #184).
-                skip = NOOP_SKIP_TICKS
+                skip = noop_skip_ticks
                 if gate.is_active():
                     skip = min(skip, gate.advance_n_for_skip(cur_tick))
                 advance_n = max(1, min(skip, max_steps - step))
@@ -1047,7 +1110,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                         # action_buffer.0 each tick (simulation.rs:398-517).
                         env.bridge.send_action(aid, entry["payload"])
                         entry["start_pos"] = cur_pos
-                        entry["expected_tick"] = new_tick + MOVE_POLL_INTERVAL
+                        entry["expected_tick"] = new_tick + move_poll_interval
                     else:
                         del pending[aid]
                         idle_agents.append(aid)
