@@ -60,6 +60,21 @@ encode K, the replayed result is a conservative (lower-bound) roofline and is
 labeled as such in every figure. Resolution of planner-side K support is an
 S2 work item; either outcome is sound (pessimistic-only).
 
+Harness-confirmed (2026-08-27, scripted validation of the S5/S6 runner):
+under a K > 1 LatencyGate the current DP replay of the K = 1 schedule
+overruns round boundaries and is labeled plan_divergence by the #197 gate,
+so those episodes are excluded from the roofline estimand (the runner
+refuses to count a divergent replay as a feasibility witness). Consequence
+for the ladder: the DP roofline is only directly measured at K = 1 unless a
+K-aware plan is produced per (level, K) cell (or the K > 1 roofline is
+reported as the K = 1 witness carried across, explicitly labeled
+conservative). This must be resolved in the pilot phase (issues #207, #212)
+before a K > 1 "DP falls last" claim is made. The scripted heuristic is
+unaffected (it re-plans every dispatch), but see the MOVE_POLL_INTERVAL
+hazard below: at 6x compression the heuristic loses even at K = 1, so the
+baseline needs the poll-interval scaling fix before it can serve as the
+economy-channel roofline (fails G0 check 3 as-is).
+
 ### 2.2 Replication and seeds
 
 - Scripted stratum: seeds 1-30 per cell. Across-seed variance comes from

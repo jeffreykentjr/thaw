@@ -6,15 +6,21 @@ Does not require the openreward package to be installed.
 """
 
 import asyncio
+import json
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
 
 from sim_manager import SimManager
 from zmq_bridge import ZmqBridge
-from observation import format_observation, format_initial_prompt
+from observation import (
+    format_observation,
+    format_initial_prompt,
+    render_observation_json,
+)
 from reward import compute_step_reward, compute_terminal_reward
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -2983,6 +2989,169 @@ for _name in _LIVE_SIM_TESTS:
     _fn = globals().get(_name)
     if _fn is not None:
         _fn.pytestmark = list(getattr(_fn, "pytestmark", [])) + [requires_sim]
+
+
+def _minimal_episode_info_from_toml(config_name):
+    """Build an episode_info skeleton from a committed episode TOML.
+
+    Only the fields render_observation_json reads (params sub-table, max_ticks,
+    plus best-effort energy top-levels) are populated. This lets the
+    cross-surface truth test run without booting the sim: it asserts the JSON
+    renderer echoes config-derived values, so a future rescale of durations or
+    tick_compression cannot silently desync the LLM-facing numbers (#186/#187).
+    """
+    cfg_path = PROJECT_ROOT / "episodes" / f"{config_name}.toml"
+    with open(cfg_path, "rb") as fh:
+        toml = tomllib.load(fh)
+    episode_info = {
+        "params": toml.get("params", {}),
+        "max_ticks": toml.get("max_ticks"),
+        # Not present in every TOML; the renderer tolerates None.
+        "max_energy": toml.get("max_energy"),
+        "energy_regen_rate": toml.get("energy_regen_rate"),
+    }
+    return episode_info, toml.get("params", {})
+
+
+def _minimal_obs(base_overrides=None):
+    """A minimal single-agent observation dict for the JSON renderer."""
+    base = {
+        "integrity": 100.0,
+        "thermal": {"buffer": 60.0, "buffer_max": 100.0, "health": 100.0, "operational": True},
+        "power": {"buffer": 60.0, "buffer_max": 100.0, "health": 100.0, "operational": True},
+        "biofilter": {"buffer": 60.0, "buffer_max": 100.0, "health": 100.0, "operational": True},
+    }
+    if base_overrides:
+        for sub, fields in base_overrides.items():
+            base[sub] = {**base[sub], **fields}
+    return {
+        "tick": 42,
+        "sim_time": 21.0,
+        "self_state": {
+            "current_zone": 0,
+            "zone_terrain": "frozen",
+            "zone_thaw_level": 0.1,
+            "energy": 80.0,
+            "max_energy": 100.0,
+            "location": {"kind": "in_zone", "zone_id": 0},
+            "inventory": [],
+            "corruption_phase": "clean",
+            "biosphere_exposure": 0.0,
+        },
+        "base_status": base,
+        "available_actions": {},
+    }
+
+
+def test_observation_json_mechanics_derive_from_config_params():
+    """S3/#208: every numeric field under mechanics is read from the episode
+    params, not a hardcoded default. Uses the scaled route_phased_6x config so
+    a rescale that forgot to update the LLM surface would flip these values."""
+    print("test_observation_json_mechanics_derive_from_config_params ... ", end="", flush=True)
+    episode_info, params = _minimal_episode_info_from_toml("route_phased_6x")
+    obs = _minimal_obs()
+    j = render_observation_json(0, obs, {0: obs}, episode_info)
+
+    # Must be JSON-serializable end to end.
+    json.dumps(j)
+
+    mech = j["mechanics"]
+    assert mech["gather_duration_ticks"] == int(params["gather_duration"]), mech
+    assert mech["process_duration_ticks"] == int(params["process_duration"]), mech
+    assert (
+        mech["process_duration_ticks_power_offline"]
+        == int(params["process_duration"]) * 2
+    ), mech
+    assert mech["tick_compression"] == float(params["tick_compression"]), mech
+    # integrity drain unit = 0.05 * tick_compression, scaled exactly as the sim.
+    assert mech["integrity_drain_per_offline_unit"] == round(
+        0.05 * float(params["tick_compression"]), 6
+    ), mech
+    assert mech["movement_speed_units_per_tick"] == float(params["movement_speed"]), mech
+    assert mech["base_move_cost"] == float(params["base_move_cost"]), mech
+    assert mech["base_gather_cost"] == float(params["base_gather_cost"]), mech
+    assert mech["base_process_cost"] == float(params["base_process_cost"]), mech
+    assert mech["max_ticks"] == episode_info["max_ticks"], mech
+
+    # Guard against the specific #186/#187 regression: the old hardcoded
+    # 15/30/60 defaults. route_phased_6x uses 3/5, so a leak would show here.
+    assert mech["gather_duration_ticks"] != 15, mech
+    assert mech["process_duration_ticks"] != 30, mech
+    assert mech["process_duration_ticks_power_offline"] != 60, mech
+    print("PASS")
+    return True
+
+
+def test_observation_json_integrity_drain_scales_with_offline_count():
+    """S3/#208: the per-tick integrity-drain hint under base is the same
+    tick_compression-scaled quadratic (unit * n_offline^2) the text surface
+    prints -- never an un-scaled literal."""
+    print("test_observation_json_integrity_drain_scales_with_offline_count ... ", end="", flush=True)
+    episode_info, params = _minimal_episode_info_from_toml("route_phased_6x")
+    tc = float(params["tick_compression"])
+    unit = round(0.05 * tc, 6)
+
+    # All online: no cascade drain term.
+    obs_ok = _minimal_obs()
+    j_ok = render_observation_json(0, obs_ok, {0: obs_ok}, episode_info)
+    assert j_ok["base"]["n_offline"] == 0
+    assert j_ok["base"]["integrity_drain_floor_when_offline_per_tick"] is None
+    assert j_ok["base"]["integrity_drain_floor_is_lower_bound"] is False
+
+    # Two subsystems offline: unit * 2^2.
+    obs2 = _minimal_obs(
+        base_overrides={
+            "power": {"buffer": 0.0, "operational": False},
+            "biofilter": {"buffer": 0.0, "operational": False},
+        }
+    )
+    j2 = render_observation_json(0, obs2, {0: obs2}, episode_info)
+    assert j2["base"]["n_offline"] == 2, j2["base"]
+    assert j2["base"]["integrity_drain_floor_when_offline_per_tick"] == round(unit * 4, 6), j2["base"]
+    assert j2["base"]["integrity_drain_floor_is_lower_bound"] is True, j2["base"]
+    # Power buffer empty with health > 0 must surface the recovery window.
+    assert j2["base"]["power_recovery_window"] is True, j2["base"]
+    print("PASS")
+    return True
+
+
+@requires_sim
+def test_observation_json_matches_text_surface_on_scaled_config():
+    """S3/#208: on a live scaled config the JSON mechanics equal the sim's
+    episode_info params AND the durations quoted in the text initial prompt --
+    the two prompt surfaces cannot desync."""
+    print("test_observation_json_matches_text_surface_on_scaled_config ... ", end="", flush=True)
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased_6x",
+        "tick_rate": 2,
+        "realtime": False,
+        "seed": 7,
+        "synchronous": True,
+    })
+    env.setup()
+    try:
+        all_obs = env.bridge.get_all_latest()
+        assert all_obs, "expected initial observations"
+        params = (env.episode_info or {}).get("params") or {}
+        j = render_observation_json(0, all_obs[0], all_obs, env.episode_info)
+        json.dumps(j)
+        mech = j["mechanics"]
+        gd = int(params["gather_duration"])
+        pd = int(params["process_duration"])
+        assert mech["gather_duration_ticks"] == gd, mech
+        assert mech["process_duration_ticks"] == pd, mech
+        assert mech["tick_compression"] == float(params["tick_compression"]), mech
+
+        prompt = format_initial_prompt(
+            all_obs, env.episode_info,
+            parsed_resources=env.sim.parsed_resources,
+        )
+        assert f"Gathering takes {gd} ticks" in prompt, prompt
+        assert f"Processing takes {pd} ticks" in prompt, prompt
+    finally:
+        env.teardown()
+    print("PASS")
+    return True
 
 
 def main():

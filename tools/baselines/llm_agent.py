@@ -7,6 +7,7 @@ import copy
 import json
 import os
 import re
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -34,6 +35,7 @@ from llm_providers import (
     MantleProvider,
     ProviderRequestError,
 )
+from openreward.observation import render_observation_json
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
@@ -363,6 +365,167 @@ def dispatch_tool_call(env, name, args):
         result = asyncio.run(result)
     text = result.blocks[0].text if result.blocks else "(no output)"
     return result, text
+
+
+# Tools whose result is an agent observation: the LLM receives these as
+# structured JSON (S3, #208). get_rules returns a rules reference, not an
+# observation, so it keeps its text payload.
+_OBSERVATION_TOOLS = frozenset(
+    {"observe", "move_to", "gather", "process", "deposit", "repel"}
+)
+
+# Tools that actually dispatch an action to the sim (a decision that consumes
+# the control loop). observe and get_rules are free/no-action and are excluded
+# from the realized-cadence measurement (S4, #209).
+_DISPATCH_ACTION_TOOLS = frozenset(
+    {"move_to", "gather", "process", "deposit", "repel"}
+)
+
+
+def _observation_json_content(env, agent_id, metadata, char_limit):
+    """Build the JSON tool-result content for an observation-returning tool.
+
+    Reads the current structured state from the environment bridge and renders
+    it through openreward.observation.render_observation_json, then fits it to
+    the char budget structurally (never a mid-JSON string slice) so the payload
+    is always valid JSON. Returns a JSON string.
+    """
+    all_obs = {}
+    if env.bridge is not None:
+        all_obs = env.bridge.get_all_latest() or {}
+    obs_for_agent = all_obs.get(agent_id)
+    if obs_for_agent is None:
+        obs_for_agent = all_obs.get(str(agent_id), {})
+    obs_json = render_observation_json(
+        agent_id,
+        obs_for_agent,
+        all_obs,
+        env.episode_info,
+        last_action_metadata=(metadata or None),
+    )
+    return _fit_observation_json(obs_json, char_limit)
+
+
+# Sections dropped, in order, to fit the char budget. self/base/mechanics/action
+# are never dropped -- they carry the immediate control state and the
+# config-derived truth block. available_actions is reduced to a compact form
+# only as a last resort.
+_JSON_TRUNCATION_ORDER = (
+    "events",
+    "messages",
+    "visible_fauna",
+    "visible_routes",
+    "team",
+)
+
+
+def _fit_observation_json(obs_json, char_limit):
+    """Serialize obs_json to at most char_limit chars, always valid JSON.
+
+    Overflow is handled by dropping whole optional sections in priority order
+    (least useful first), then by compacting available_actions, and finally by
+    marking the payload truncated. The core (tick, agent, base, mechanics,
+    action) is preserved so the #186/#187 truth block always survives.
+    """
+    def dump(d):
+        return json.dumps(d, separators=(",", ":"))
+
+    payload = dict(obs_json)
+    text = dump(payload)
+    if len(text) <= char_limit:
+        return text
+
+    dropped = []
+    for key in _JSON_TRUNCATION_ORDER:
+        if key in payload:
+            payload.pop(key, None)
+            dropped.append(key)
+            text = dump(payload)
+            if len(text) <= char_limit:
+                payload["_truncated"] = dropped
+                return dump(payload)
+
+    # Last resort: compact available_actions to counts + can_move only.
+    aa = payload.get("available_actions")
+    if isinstance(aa, dict):
+        payload["available_actions"] = {
+            "can_gather_count": len(aa.get("can_gather", []) or []),
+            "can_process_count": len(aa.get("can_process", []) or []),
+            "can_deposit_count": len(aa.get("can_deposit", []) or []),
+            "can_move": bool(aa.get("can_move", False)),
+            "can_repel": aa.get("can_repel"),
+        }
+        dropped.append("available_actions_detail")
+    payload["_truncated"] = dropped
+    return dump(payload)
+
+
+def realized_cadence_from_dispatch_ticks(dispatch_ticks):
+    """Realized cadence stats from the ordered dispatch ticks.
+
+    dispatch_ticks is the sim/advanced tick at which each successive DISPATCHED
+    action was issued (the tick_before of that step). The realized gap is the
+    delta between consecutive dispatch ticks, mirroring LatencyGate's
+    realized_mean_gap / realized_cv semantics exactly:
+
+      - mean_gap: mean of the inter-dispatch deltas, or None when fewer than
+        two dispatches were recorded (no gap exists).
+      - cv: population stdev / mean of the deltas, or None when fewer than two
+        deltas exist (a single-dispatch or two-dispatch episode). This is why a
+        single-dispatch episode yields cv None rather than crashing.
+
+    Returns (mean_gap, cv, dispatch_count).
+    """
+    gaps = [
+        dispatch_ticks[i] - dispatch_ticks[i - 1]
+        for i in range(1, len(dispatch_ticks))
+    ]
+    mean_gap = statistics.fmean(gaps) if gaps else None
+    if len(gaps) >= 2 and mean_gap:
+        cv = statistics.pstdev(gaps) / mean_gap
+    else:
+        cv = None
+    return mean_gap, cv, len(dispatch_ticks)
+
+
+def build_llm_gate_metadata(dispatch_ticks, *, realtime, tick_rate):
+    """Build the RESULT_JSON "gate" dict for the LLM stratum (S4, #209).
+
+    Shape-compatible with the scripted agents' LatencyGate.result_metadata so
+    downstream analysis reads one cadence schema across strata. The LLM has no
+    LatencyGate, so every nominal field is null and gate_active is False; the
+    realized_* fields are computed from the trace of dispatched actions.
+
+    Gap units differ by arm and are recorded in gap_unit: realtime measures the
+    gap in sim ticks that elapsed between dispatches while the model was
+    thinking; paused (synchronous, no-realtime) measures the advanced ticks the
+    bridge stepped between dispatches. In both, the gap is tick_before[i] -
+    tick_before[i-1] over successive dispatched actions.
+    """
+    mean_gap, cv, dispatch_count = realized_cadence_from_dispatch_ticks(
+        dispatch_ticks
+    )
+    return {
+        # Shared keys (mirror _latency_gate.result_metadata):
+        "gate_active": False,
+        "requested_interval_k": None,
+        "nominal_interval_k": None,
+        "nominal_jitter_cv": None,
+        "jitter_seed": None,
+        "realized_mean_gap": mean_gap,
+        "realized_cv": cv,
+        "realized_dispatch_count": dispatch_count,
+        # No K-gate boundary mechanism exists for the LLM path, so these gate
+        # counters have no analog. Null (not 0) signals not-applicable rather
+        # than "measured zero".
+        "missed_boundary_redraws": None,
+        "rate_limit_skips": None,
+        "k0_k1_identical_by_design": False,
+        # LLM-specific descriptors of the cadence arm:
+        "mode": "realtime" if realtime else "paused",
+        "tick_rate": tick_rate if realtime else None,
+        "gap_unit": "sim_ticks" if realtime else "advanced_ticks",
+    }
 
 
 # -- Context management --
@@ -882,6 +1045,9 @@ def run_agent(args):
         })
 
         total_reward = 0.0
+        # Sim/advanced tick at which each dispatched action was issued, in
+        # order. Feeds the realized-cadence "gate" dict (S4, #209).
+        dispatch_ticks = []
         step = 0
         finished = False
         wall_start = time.monotonic()
@@ -1399,19 +1565,42 @@ def run_agent(args):
                 }
                 ctx.summary.update(step, tick, name, agent_id, summary_line)
 
-                # Truncate observation text using context-aware budget.
-                # Use the smaller of 1200 or the available budget converted to chars.
+                # Record the dispatch tick for realized-cadence measurement
+                # (S4, #209). Only real actions dispatched to the sim count:
+                # observe/get_rules are free, and malformed commands (e.g. an
+                # invalid move target) return without tick metadata and never
+                # reach send_action, so both are excluded. tick_before is the
+                # tick at which the action was issued (the dispatch instant),
+                # mirroring LatencyGate.on_dispatch(cur_tick).
+                if (
+                    name in _DISPATCH_ACTION_TOOLS
+                    and metadata.get("tick_after") is not None
+                ):
+                    dispatch_ticks.append(tick_before)
+
+                # Context-aware char budget (inverse of the token estimate).
                 available_tokens = ctx.available_budget_for_content()
-                # Convert token budget back to approximate chars (inverse of estimate)
-                char_limit = min(1200, int(available_tokens * CHARS_PER_TOKEN))
-                char_limit = max(400, char_limit)  # never go below 400 chars
-                truncated = text[:char_limit] if len(text) > char_limit else text
+                if name in _OBSERVATION_TOOLS:
+                    # Structured JSON observation (S3, #208). JSON is denser
+                    # than the old prose, so give it a slightly wider floor;
+                    # overflow is trimmed structurally so the payload is always
+                    # valid JSON (never a mid-JSON string slice).
+                    json_char_limit = min(2200, int(available_tokens * CHARS_PER_TOKEN))
+                    json_char_limit = max(900, json_char_limit)
+                    content = _observation_json_content(
+                        env, agent_id, metadata, json_char_limit
+                    )
+                else:
+                    # get_rules and any other text-returning tool keep prose.
+                    char_limit = min(1200, int(available_tokens * CHARS_PER_TOKEN))
+                    char_limit = max(400, char_limit)  # never go below 400 chars
+                    content = text[:char_limit] if len(text) > char_limit else text
                 ctx.add_message({
                     "role": "tool",
                     "tool_call_id": tc.id,
-                    "content": truncated,
+                    "content": content,
                 })
-                model_provider.record_tool_output(tc.id, truncated)
+                model_provider.record_tool_output(tc.id, content)
 
                 step_wall_ms = (time.monotonic() - step_wall_start) * 1000
                 step_logger.log(
@@ -1528,6 +1717,14 @@ def run_agent(args):
             "injected_delay_ms": injected_delay_ms,
             "condition_id": args.condition_id,
             "run_id": args.run_id,
+            # Realized-cadence metadata, shape-compatible with the scripted
+            # agents' LatencyGate "gate" dict so S6 reads one schema across
+            # strata. Analysis keys on realized_*, never nominal (#184).
+            "gate": build_llm_gate_metadata(
+                dispatch_ticks,
+                realtime=args.realtime,
+                tick_rate=args.tick_rate,
+            ),
         }
         if provider_error and not terminal_data:
             result_obj["provider_error"] = provider_error
