@@ -62,6 +62,23 @@ from planner_guidance import GuidedMantleAdapter, expected_action_arguments
 # Sim-side blocking action types (shared with heuristic).
 _BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repair", "repel"})
 MOVE_POLL_INTERVAL = 60
+# movement_speed the base MOVE_POLL_INTERVAL was tuned against; the runtime
+# poll cadence scales as base_speed / movement_speed so a compressed config's
+# short moves are not polled at a cadence longer than the move itself (same
+# fix as heuristic_agent.move_poll_interval_for).
+MOVE_POLL_BASE_MOVEMENT_SPEED = 0.5
+MOVE_POLL_FLOOR_TICKS = 3
+
+
+def move_poll_interval_for(movement_speed) -> int:
+    try:
+        speed = float(movement_speed)
+    except (TypeError, ValueError):
+        speed = 0.0
+    if speed <= 0.0:
+        return MOVE_POLL_INTERVAL
+    scaled = round(MOVE_POLL_INTERVAL * MOVE_POLL_BASE_MOVEMENT_SPEED / speed)
+    return max(MOVE_POLL_FLOOR_TICKS, scaled)
 NOOP_SKIP_TICKS = 12
 OBS_SNAPSHOT_TICK_BUCKET = 500
 DRIFT_THRESHOLD_TICKS = 5
@@ -938,6 +955,9 @@ def _prepare_replay_runtime(
         "agent_count": agent_count,
         "agent_queues": agent_queues,
         "action_durations": action_durations,
+        "move_poll_interval": move_poll_interval_for(
+            ep_params.get("movement_speed")
+        ),
     }
 
 
@@ -1061,6 +1081,7 @@ def run(
     agent_count = runtime["agent_count"]
     agent_queues = runtime["agent_queues"]
     ACTION_DURATIONS = runtime["action_durations"]
+    move_poll_interval = runtime["move_poll_interval"]
 
     step = 0
     total_reward = 0.0
@@ -1704,7 +1725,7 @@ def run(
                 req_name = _action_request_name(payload)
                 if req_name in _BLOCKING_ACTION_TYPES:
                     if req_name == "move":
-                        expected = cur_tick + MOVE_POLL_INTERVAL
+                        expected = cur_tick + move_poll_interval
                     else:
                         dur = require_registered_duration(req_name, ACTION_DURATIONS)
                         # + 1 tick safety: the sim processes the ZMQ dispatch

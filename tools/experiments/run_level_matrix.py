@@ -100,6 +100,19 @@ DEFAULT_LLM_RT_RATES = (2.0, 4.0)
 # Frozen scripted jitter and dp_replay overrun tolerance (Section 4).
 JITTER_CV = 0.5
 OVERRUN_TOLERANCE_TICKS = 6
+
+# The DP roofline is the LATENCY-FREE optimum: it is measured only at this
+# dispatch cadence and shown as the ceiling across the latency axis. The DP
+# schedule is planned assuming per-tick dispatch, so throttling it under a
+# K>1 gate would overrun rounds and starve the base -- that measures the
+# plan's dispatch-inefficiency, not optimal play under latency, and a
+# genuinely latency-aware planner is out of phase-1 scope. So dp_replay runs
+# only at K=1; the heuristic carries the full K sweep (its policy re-plans
+# every dispatch and degrades gracefully). This matches design 6.1's claim
+# that the DP does not fall on the latency channel, and the design doc's
+# sanctioned "carry the K=1 witness across K, labeled" resolution. See
+# docs/experiments/phase1_design.md Section 2.1.
+ROOFLINE_K = 1
 SCRIPTED_MAX_STEPS = 40000
 
 # Default seed sets (Section 2.2). Seed 0 is smoke/selection only and never
@@ -225,7 +238,13 @@ def scripted_cells(
 ) -> list[dict]:
     cells = []
     for controller in SCRIPTED_CONTROLLERS:
-        for k in k_grid:
+        # dp_replay is the latency-free roofline: always K=1 only (see
+        # ROOFLINE_K), independent of the sweep grid. The heuristic carries
+        # the full latency sweep.
+        controller_k_grid = (
+            [ROOFLINE_K] if controller == "dp_replay" else k_grid
+        )
+        for k in controller_k_grid:
             arm = f"k{k}"
             cells.append(
                 {

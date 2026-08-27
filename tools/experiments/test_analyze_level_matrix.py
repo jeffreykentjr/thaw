@@ -267,7 +267,7 @@ def test_fall_point_bracket_on_monotone_grid(tmp_path):
 def test_fall_point_above_grid_when_never_crosses(tmp_path):
     def cell_rows(arm, gap, s):
         return [
-            _row("dp_replay", "L0", arm, seed, "win", round(s * MAX_TICKS),
+            _row("heuristic", "L0", arm, seed, "win", round(s * MAX_TICKS),
                  realized_mean_gap=gap)
             for seed in range(1, 4)
         ]
@@ -276,11 +276,29 @@ def test_fall_point_above_grid_when_never_crosses(tmp_path):
     analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
     fp = [
         e for e in analysis["fall_points"]
-        if e["controller"] == "dp_replay"
+        if e["controller"] == "heuristic"
     ][0]
     assert fp["status"] == "above_grid"
     assert fp["bracket"]["lower_gap"] == 8.0
     assert fp["bracket"]["upper_gap"] is None
+
+
+def test_roofline_excluded_from_fall_points(tmp_path):
+    # dp_replay (the roofline) is measured at K=1 only and must never appear
+    # on the latency-axis fall points -- a single best-case point would read
+    # as "never falls" (optimistic artifact). Heuristic still appears.
+    rows = [
+        _row("dp_replay", "L1", "k1", seed, "win", MAX_TICKS,
+             realized_mean_gap=1.0)
+        for seed in range(1, 4)
+    ] + [
+        _row("heuristic", "L1", "k8", seed, "loss", 900, realized_mean_gap=8.0)
+        for seed in range(1, 4)
+    ]
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
+    controllers = {e["controller"] for e in analysis["fall_points"]}
+    assert "dp_replay" not in controllers
+    assert "heuristic" in controllers
 
 
 def test_confirmatory_contrasts_holm(tmp_path):
@@ -402,20 +420,39 @@ def test_km_curve_step_function():
     assert abs(curve[2]["survival"] - 0.25) < 1e-9
 
 
-def test_ordering_l1_descriptive(tmp_path):
+def test_ordering_l1_matched_cadence_not_pooled(tmp_path):
+    # The real 20-cell asymmetry: dp_replay at K=1 only; heuristic swept
+    # k1/k8/k24; LLMs paused + realtime. The ordering must compare at each
+    # controller's LATENCY-FREE arm (scripted k1, LLM paused), never pool the
+    # heuristic's degraded high-K arms against the roofline's single best-case
+    # point -- that pooling was the optimistic bias the review caught.
     rows = []
     for seed in range(1, 4):
-        rows.append(_row("dp_replay", "L1", "k1", seed, "win", MAX_TICKS))
-        rows.append(_row("heuristic", "L1", "k1", seed, "loss", 2100))
-        rows.append(
-            _row("terra", "L1", "paused", seed, "loss", 900, stratum="llm")
-        )
-        rows.append(
-            _row("luna", "L1", "paused", seed, "loss", 600, stratum="llm")
-        )
+        rows.append(_row("dp_replay", "L1", "k1", seed, "win", MAX_TICKS,
+                         cadence_nominal={"interval_k": 1}))
+        # heuristic: strong at k1 (0.90), collapses at k8/k24 (would drag a
+        # pooled median well below the roofline if included).
+        rows.append(_row("heuristic", "L1", "k1", seed, "loss", 2700,
+                         cadence_nominal={"interval_k": 1}))
+        rows.append(_row("heuristic", "L1", "k8", seed, "loss", 300,
+                         cadence_nominal={"interval_k": 8}, realized_mean_gap=8.0))
+        rows.append(_row("heuristic", "L1", "k24", seed, "loss", 150,
+                         cadence_nominal={"interval_k": 24}, realized_mean_gap=24.0))
+        rows.append(_row("terra", "L1", "paused", seed, "loss", 900,
+                         stratum="llm", cadence_nominal={"mode": "paused"}))
+        rows.append(_row("terra", "L1", "rt_f2", seed, "loss", 300,
+                         stratum="llm",
+                         cadence_nominal={"mode": "realtime", "tick_rate": 4.0},
+                         realized_mean_gap=8.0))
     analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
     ordering = analysis["ordering_l1"]
+    # Compared at the latency-free arms: dp k1 (1.0), heuristic k1 (0.90),
+    # terra paused (0.30). Ordering holds on a fair, matched comparison.
+    matched = ordering["latency_free_median_s_l1"]
+    assert matched["dp_replay"] == 1.0
+    assert matched["heuristic"] == pytest.approx(2700 / MAX_TICKS)
+    assert matched["terra"] == pytest.approx(900 / MAX_TICKS)
+    assert ordering["matched_cadence_arm"]["heuristic"] == "k1"
+    assert ordering["matched_cadence_arm"]["terra"] == "paused"
     assert ordering["ordering_dp_ge_heuristic_ge_llms"] is True
-    pooled = ordering["pooled_median_s_l1"]
-    assert pooled["dp_replay"] == 1.0
-    assert pooled["dp_replay"] >= pooled["heuristic"] >= pooled["terra"]
+    assert "pooled_median_s_l1" not in ordering

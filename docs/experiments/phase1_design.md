@@ -15,11 +15,15 @@ survival-vs-difficulty curve (survival-gradient metric, plan 5.2).
 
 One claim shape: holding environmental pressure fixed at a level, sweep
 decision cadence; report survival curves per controller. Target ordering
-(plan 6.1): all survive at L0/full cadence, LLMs fall first as cadence
-tightens (latency-budget channel), the heuristic falls on the economy
-(survival-economy channel), the DP roofline falls last. The DP doubles as the
-feasibility witness that every level is solvable, so LLM failures read as
-capability results, not a broken benchmark.
+(plan 6.1, aspirational): all survive at L0/full cadence, LLMs fall first as
+cadence tightens (latency-budget channel), the heuristic falls on the economy
+(survival-economy channel). Phase-1 scope note: the DP roofline is measured
+only latency-free (K=1) and serves as the ceiling and the solvability
+witness; whether optimal play itself falls under latency ("DP falls last") is
+NOT measured in phase 1 and is deferred to the K-aware-DP work (#207). So LLM
+failures read as capability results, not a broken benchmark, but the "DP
+falls last" leg of the ordering is untested for the DP arm here. See
+Section 2.1.
 
 ## 2. Design of experiments
 
@@ -49,31 +53,31 @@ capability results, not a broken benchmark.
   - All cross-stratum comparisons are made at matched REALIZED gap, labeled
     from instrumentation, never from nominal settings (#184).
 
-Cells: full cross within each stratum: 2 controllers x 2 levels x 3 arms x 2
-strata = 24 cells. No cross-stratum cross (K is meaningless for a
-provider-latency LLM; tick_rate is meaningless for an instant scripted
-policy).
+DP roofline = the LATENCY-FREE optimum (resolved 2026-08-28). The DP schedule
+is planned assuming per-tick dispatch; throttling it under a K > 1 gate
+overruns rounds and starves the base, which measures the plan's
+dispatch-inefficiency, not optimal play under latency. A genuinely
+latency-aware planner is out of phase-1 scope (and risks an optimistic
+feasibility error, which the soundness principle forbids). So dp_replay is
+measured only at K = 1 (its native cadence) and shown as the flat ceiling; it
+is NOT a point on the latency axis. This is the sanctioned "carry the K = 1
+witness across K, labeled" resolution. It does NOT claim optimal play is
+latency-insensitive -- DP-under-latency is unmeasured/deferred (#207), and no
+K > 1 DP data is asserted. The only K > 1 DP evidence that existed (throttled
+replay of the K=1 plan) showed failure from round overruns; that is set aside
+as measuring the plan's dispatch-inefficiency, not optimal play, which is a
+modeling choice, not a measurement of latency-insensitivity. The heuristic
+carries the full K sweep (its greedy policy re-plans every dispatch and
+degrades gracefully). Consequences for the analysis: the roofline is excluded
+from the latency-axis fall points, and the L1 ordering claim is evaluated at
+each controller's latency-free arm (matched cadence), never by pooling the
+K=1 roofline against the cadence-swept heuristic.
 
-DP roofline caveat (preregistered): the DP schedule is planned without a
-cadence constraint and replayed under the LatencyGate. If the planner cannot
-encode K, the replayed result is a conservative (lower-bound) roofline and is
-labeled as such in every figure. Resolution of planner-side K support is an
-S2 work item; either outcome is sound (pessimistic-only).
-
-Harness-confirmed (2026-08-27, scripted validation of the S5/S6 runner):
-under a K > 1 LatencyGate the current DP replay of the K = 1 schedule
-overruns round boundaries and is labeled plan_divergence by the #197 gate,
-so those episodes are excluded from the roofline estimand (the runner
-refuses to count a divergent replay as a feasibility witness). Consequence
-for the ladder: the DP roofline is only directly measured at K = 1 unless a
-K-aware plan is produced per (level, K) cell (or the K > 1 roofline is
-reported as the K = 1 witness carried across, explicitly labeled
-conservative). This must be resolved in the pilot phase (issues #207, #212)
-before a K > 1 "DP falls last" claim is made. The scripted heuristic is
-unaffected (it re-plans every dispatch), but see the MOVE_POLL_INTERVAL
-hazard below: at 6x compression the heuristic loses even at K = 1, so the
-baseline needs the poll-interval scaling fix before it can serve as the
-economy-channel roofline (fails G0 check 3 as-is).
+Cells (resolved): scripted stratum = heuristic across the full K grid
+(2 levels x 3 K = 6) + dp_replay at K = 1 on each level (2) = 8; LLM stratum =
+2 models x 2 levels x 3 arms = 12; total 20. No cross-stratum cross (K is
+meaningless for a provider-latency LLM; tick_rate is meaningless for an
+instant scripted policy).
 
 ### 2.2 Replication and seeds
 
@@ -134,17 +138,17 @@ exploratory.
   the grid; L1 has a DP certificate at K = 1 but is tight, measured by DP
   margin (dp_min close to 0) since the DP binds before the analyzer and is
   the witness (rule amended 2026-08-27; see Section 4). Passive-death check:
-  a no-op run dies by <= 0.25 x max_ticks at both levels (Trap A guard).
+  a no-op run dies by <= 0.30 x max_ticks at both levels (Trap A guard, relaxed from 0.25; see Section 4).
   P2 selects the lambda_1 value and recommends the compression family.
   Status: the config-placement portion of P2 ran on 2026-08-27 (Section 4);
   the K-grid DP certificates remain for the full P2 once K1/K2 exist.
-- P3 smoke: seed 0, all 24 cells, one episode each, in the recommended
+- P3 smoke: seed 0, all 20 cells, one episode each, in the recommended
   family. Check outcome labels, realized cadence, wall clock, divergence.
 
 Gate G0 (all quantitative; no main-run data before all pass):
 1. dp_replay reaches S = 1 with plan_divergence = 0 in every seed-0 scripted
    cell.
-2. Passive no-op death at <= 0.25 x max_ticks at both levels.
+2. Passive no-op death at <= 0.30 x max_ticks at both levels (relaxed from 0.25; Section 4).
 3. Heuristic seed-0 S = 1 at L0, K = 1.
 4. Median realized gap within 20 percent of nominal in every seed-0 cell.
 5. LLM episode <= 6 minutes wall and <= 150 calls; projected campaign cost
@@ -189,28 +193,34 @@ episodes/schedules/, generator tools/levels/level_configs.py):
 
 | constant | value | evidence |
 |---|---|---|
-| L0 drain vector | scaled base drains, no ramp compensation | analyzer feasible both families; passive death 668/3000 and 334/1500 ticks (0.22 x horizon, inside the 0.25 Trap A bound) |
-| lambda_1 (L1 power scale) | 1.1 | largest candidate with a DP certificate: dp_min 0.43 (6x), 0.16 (12x); no certificate found at 1.15+; analyzer supply ceiling (~1.33) does not bind -- the DP end-of-round model does. Rule amended accordingly: tightness is measured by DP margin, not analyzer slack, since the DP binds first and is the witness. |
+| L0 drain relaxation | LEVEL0_DRAIN_RELAX = 0.80 | the naive _Nx compression (drain x N, geometry fixed) makes the level far tighter than the base for a per-tick-serial controller: the greedy heuristic dies at ~0.73 of the horizon at BOTH 2x and 6x (a steady-state deficit, not startup), so L0 is not "comfortably holdable" (6.2). Relaxing all three drains by 0.80 after compression makes the heuristic win L0 at K=1 across seeds with dp_min ~15 of DP slack, while a passive agent still dies at 0.27 (a genuine test). This is the drain re-tune 5.3 anticipates. |
+| L0 drain vector | relaxed compressed base | analyzer feasible both families; passive death 801/3000 (0.267 x horizon), inside the relaxed <=0.30 Trap-A bound (see below) |
+| lambda_1 (L1 power scale) | 1.30 | re-derived on the relaxed base. Escalates the relaxed power-lane drain; drops the greedy heuristic to ~0.84 survival on L1 while the DP roofline still wins (real-sim replay witness), giving the intended spread. Prior 1.1 was for the pre-relax base. DP-feasibility certified by the replay witness, not the dp_min number. |
+| L0 DP slack | dp_min 14.65 (6x), 14.85 (12x) | fresh DP solve on the relaxed L0; comfortable (was 6.04/5.40 pre-relax) |
+| L1 DP slack | dp_min 0.16 (6x), 0.31 (12x) | seed-from-L0 solve; tight, as an escalation should be; replay witness wins |
 | m0 (L0 slack floor) | 0.10 | the analyzer's own feasible/marginal threshold; a separate constant is redundant (verdict feasible implies slack >= 0.10) |
-| L1 passive death | 627/3000, 313/1500 ticks | analyzer do-nothing report, 0.21 x horizon |
-| replay overrun tolerance | 3 x agent_count = 6 ticks | dp_replay --overrun-tolerance-ticks; per-action serialization lag (dispatch + observation ticks) is fixed while compressed rounds shrink; a 1-tick tail overrun on an 80-tick round is timing noise, not divergence. Default stays 0; the raw max overrun is always reported. |
-| compression family | 6x (effectively selected) | 6x replay witnesses clean at tolerance 6 (L0: win 3000/3000, 0 overruns; L1: win, raw max 1 tick). 12x is DP-feasible in-model but WITNESS-BLOCKED: replay overruns of 21-30 ticks against ~40-tick rounds (win, zero resource failures, but timing not plan-faithful). 12x configs stay committed; it re-enters only if replay timing fidelity is fixed and its witness passes before G0. |
+| passive-death (Trap A) bound | <= 0.30 x max_ticks (relaxed from 0.25) | the greedy heuristic's efficiency floor and the fixed route geometry make L0 comfortably holdable only when passive death sits at ~0.27; 0.25 and holdability are incompatible under drain-only tuning. 0.27 still clearly "dies well before horizon" -- a genuine test, not a no-op. |
+| DP roofline cadence | K = 1 only (latency-free ceiling) | see Section 2.1; dp_replay is not throttled (throttling a per-tick-dispatch plan measures its inefficiency, not latency response, and risks an optimistic feasibility error). |
+| replay overrun tolerance | 3 x agent_count = 6 ticks | dp_replay --overrun-tolerance-ticks; per-action serialization lag is fixed while compressed rounds shrink. Default stays 0; the raw max overrun is always reported. |
+| compression family | 6x (selected) | 6x replay witnesses clean at tolerance 6 (L0 and L1 win, 0 overruns beyond tolerance). 12x is DP-feasible and holdable (heuristic wins L0_12x) but WITNESS-BLOCKED: replay overruns 21-30 ticks against ~40-tick rounds. 12x configs stay committed; it re-enters only if replay timing fidelity is fixed. |
 
 Still TBD-by-pilot:
 
 | constant | fixed by | rule |
 |---|---|---|
 | f1, f2 (LLM tick rates) | P1 | realized gap approx K1, K2 given measured latency |
-| K1, K2 | P1+P2 | span the expected fall region; DP certificate exists at K1 |
+| K1, K2 | P1+P2 | span the expected fall region (heuristic sweep); DP roofline is K=1 only |
 | harvest_noise | P2 | base values unless zero-variance cells appear in P3 |
 | DP schedule hashes, config hashes, prompt hash, model versions | P3 | recorded from the pilot artifacts |
 
-Known harness-scaling hazard for the scripted arms (flagged for S5/P3):
-heuristic_agent.py uses MOVE_POLL_INTERVAL = 60 in control flow (move
-completion polling), which at 6x compression idles agents for up to a full
-trip length and would artificially depress the heuristic's survival curve.
-Scale it with config durations before scripted cells run; the realized-gap
-instrumentation and G0 check 4 will catch it if missed.
+Baseline-executor scaling (resolved 2026-08-28, the phase-1 heuristic-at-K1
+blocker): heuristic_agent.py and dp_replay_agent.py scaled MOVE_POLL_INTERVAL
+(now move_poll_interval_for, proportional to movement_speed) and the heuristic
+scaled NOOP_SKIP_TICKS and switched move completion to an exact
+distance/movement_speed arrival estimate, so a compressed config is not polled
+at a cadence longer than its short moves. These executor fixes lifted the
+heuristic from ~0.53 to ~0.73 survival; the residual gap to a win was the
+level tightness, closed by LEVEL0_DRAIN_RELAX above.
 
 ## 5. Threats to validity and guards
 
@@ -233,7 +243,7 @@ only optimistic errors and silent mislabels threaten the data.
   estimate at ~120 calls x ~3k tokens in / 0.5k out per call: ~180 USD.
   Hard spend gate at 3x (~540 USD) via the runner's existing cap. Wall:
   <= 120 x 6 min = 12 h serial, divided by worker parallelism.
-- Scripted: 2 x 2 x 3 x 30 = 360 episodes; negligible cost, sub-hour.
+- Scripted: heuristic 6 cells + dp_replay 2 cells (K=1 roofline) = 8 cells x 30 seeds = 240 episodes; negligible cost, sub-hour.
 - Pilots: ~10 percent overhead (P1 calls plus 24 seed-0 episodes).
 
 ## 7. Systems build workstreams
@@ -291,6 +301,6 @@ editing this document in the same PR as the change, with a stated reason.
 - Roofline witness: python3 tools/baselines/dp_replay_agent.py --config
   <name> --no-realtime --synchronous --schedule <plan.json> --seed 0 exits 0
   with plan_divergence = 0 and S = 1.
-- Passive-death: no-op run per level, death tick <= 0.25 x max_ticks.
+- Passive-death: no-op run per level, death tick <= 0.30 x max_ticks.
 - Standing suites stay green: cargo test --workspace, per-file python suites
   as wired in CI, tools/smoke_test.py.

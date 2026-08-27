@@ -264,17 +264,17 @@ y = 0.0
 [outpost.thermal]
 initial_buffer = 20.0
 buffer_max = 100.0
-drain_rate = 0.06
+drain_rate = 0.048
 
 [outpost.power]
 initial_buffer = 25.0
 buffer_max = 100.0
-drain_rate = 0.09840000000000002
+drain_rate = 0.07872000000000001
 
 [outpost.biofilter]
 initial_buffer = 20.0
 buffer_max = 100.0
-drain_rate = 0.0276
+drain_rate = 0.022080000000000002
 
 [agents.bandwidth]
 max = 10
