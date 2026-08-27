@@ -156,6 +156,25 @@ class DivergenceGateTest(unittest.TestCase):
             replay.compute_round_overruns({}, round_ends), (0, 0)
         )
 
+    def test_compute_round_overruns_tolerance(self):
+        # Preregistered phase-1 allowance for per-action serialization lag
+        # on compressed configs: overruns within tolerance do not count
+        # toward the gate, but the raw max is still reported.
+        round_ends = [800, 1600, 2400]
+        last_dispatch = {0: 805, 1: 1601, 2: 2450}
+        self.assertEqual(
+            replay.compute_round_overruns(
+                last_dispatch, round_ends, tolerance_ticks=6
+            ),
+            (1, 50),
+        )
+        self.assertEqual(
+            replay.compute_round_overruns(
+                last_dispatch, round_ends, tolerance_ticks=0
+            ),
+            (3, 50),
+        )
+
     def test_planned_tick_zero_is_not_exempt(self):
         # #197: planned_tick 0 is a real plan time (round 0 starts at
         # tick 0); only None means "no planned tick recorded".
