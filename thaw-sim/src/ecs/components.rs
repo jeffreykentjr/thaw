@@ -270,6 +270,43 @@ pub struct OngoingAction {
     pub action: Action,
     pub ticks_remaining: u32,
     pub target_entity: Option<Entity>,
+    /// Tick the action was accepted (its Started outcome). Used to report
+    /// ticks_elapsed when the action is interrupted (issue #182).
+    pub started_tick: u64,
+}
+
+/// Sidecar record of an ActionResult::Interrupted written this tick. Lives
+/// outside ActionOutcome so a later system in the deterministically ordered
+/// apply_* chain (issue #185) overwriting the outcome in the same tick
+/// cannot erase the interrupt. Output publishes it on the wire outcome only
+/// for the tick it was recorded (recorded_tick), which also implements the
+/// next-tick clear. (issue #182)
+#[derive(Debug, Clone, Component, Default)]
+pub struct InterruptedPrior(pub Option<InterruptedPriorRecord>);
+
+#[derive(Debug, Clone)]
+pub struct InterruptedPriorRecord {
+    pub kind: String,
+    pub ticks_elapsed: u32,
+    /// "redispatch" or "sim"; see InterruptedPriorWire.
+    pub cause: String,
+    /// Tick the interrupt was recorded; gates wire publication.
+    pub recorded_tick: u64,
+}
+
+impl InterruptedPrior {
+    /// Wire form of the record if it was written on `tick`, None otherwise.
+    /// Interrupts are published exactly once, on the tick they occurred.
+    pub fn wire_for_tick(&self, tick: u64) -> Option<thaw_protocol::InterruptedPriorWire> {
+        self.0
+            .as_ref()
+            .filter(|r| r.recorded_tick == tick)
+            .map(|r| thaw_protocol::InterruptedPriorWire {
+                kind: r.kind.clone(),
+                ticks_elapsed: r.ticks_elapsed,
+                cause: r.cause.clone(),
+            })
+    }
 }
 
 // -- Corruption --

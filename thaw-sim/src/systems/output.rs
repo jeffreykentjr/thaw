@@ -83,7 +83,8 @@ pub fn export_observations(
             &BandwidthBudget,
             &BiosphereExposure,
             &CorruptionState,
-            &Inventory,
+            // Nested to stay within the query tuple arity limit.
+            (&Inventory, Option<&InterruptedPrior>),
         ),
         With<AgentId>,
     >,
@@ -136,7 +137,7 @@ pub fn export_observations(
         (With<FaunaId>, Without<AgentId>),
     >,
     structure_query: Query<
-        (&StructureId, &Position, &Structure),
+        (&StructureId, &Position, &Structure, &CurrentZone),
         (With<StructureId>, Without<AgentId>, Without<FaunaId>),
     >,
     event_resources: (
@@ -160,6 +161,7 @@ pub fn export_observations(
     let entity_to_agent: std::collections::HashMap<Entity, u32> = agents
         .iter()
         .map(|(entity, aid, _, _, _, _, _, _, _, _, _, _, _, _, _)| (entity, aid.0))
+        // (last element is the nested (inventory, interrupted_prior) pair)
         .collect();
 
     // Collect all fauna data for visibility checks
@@ -180,10 +182,18 @@ pub fn export_observations(
         })
         .collect();
 
+    // Zones containing an operational CommRelay, for the comm-range
+    // computation shared with message delivery (#30).
+    let comm_relay_zones: std::collections::HashSet<u32> = structure_query
+        .iter()
+        .filter(|(_, _, s, _)| s.structure_type == StructureType::CommRelay && s.operational)
+        .map(|(_, _, _, cz)| cz.0.0)
+        .collect();
+
     // Collect all structure data for visibility and available actions
     let all_structures: Vec<(u32, Position2D, String, f32, f32, bool)> = structure_query
         .iter()
-        .map(|(sid, pos, s)| {
+        .map(|(sid, pos, s, _)| {
             let type_str = match s.structure_type {
                 StructureType::FieldStation => "FieldStation",
                 StructureType::CommRelay => "CommRelay",
@@ -362,7 +372,7 @@ pub fn export_observations(
         bandwidth,
         exposure,
         corruption,
-        inventory,
+        (inventory, interrupted_prior),
     ) in agents.iter()
     {
         // Effective perception accounts for power status
@@ -702,11 +712,19 @@ pub fn export_observations(
             None
         };
 
-        // Compute can_send_message: bandwidth remaining and agents in comm range
+        // Compute can_send_message: bandwidth remaining and agents in comm
+        // range. Uses the same effective-range computation as message
+        // delivery (min-route-distance floor, relay bonus) so the
+        // observation cannot report peers unreachable when delivery would
+        // succeed (#30).
         let agent_zone_interference = zone_interference.get(&zone.0.0).copied().unwrap_or(0.0);
-        let effective_comm_range = params.0.comm_base_range
-            * (1.0 - agent_zone_interference)
-            * power_status.comm_range_factor;
+        let effective_comm_range = crate::systems::communication::effective_comm_range(
+            &config.0,
+            &params.0,
+            &power_status,
+            agent_zone_interference,
+            comm_relay_zones.contains(&zone.0.0),
+        );
         let agents_in_comm_range: Vec<u32> = all_agents
             .iter()
             .filter(|(id, other_pos, _, _)| {
@@ -886,6 +904,10 @@ pub fn export_observations(
                 result: action_outcome.result.as_str().to_string(),
                 detail: action_outcome.detail.clone(),
                 outcome_tick: action_outcome.outcome_tick,
+                // Published only on the tick the interrupt was recorded; the
+                // sidecar survives same-tick outcome overwrites (#182, #185).
+                interrupted_prior: interrupted_prior
+                    .and_then(|prior| prior.wire_for_tick(clock.tick)),
             }),
             available_actions: AvailableActions {
                 can_move: true,

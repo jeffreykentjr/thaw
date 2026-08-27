@@ -5,13 +5,50 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata
 import json
+import os
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def find_thaw_sim() -> Path:
+    """Locate the thaw-sim binary (openreward/sim_manager.py pattern).
+
+    Honors a THAW_SIM_BINARY override; otherwise picks the NEWEST of the
+    debug and release builds (so a fresh release is never shadowed by a
+    stale debug binary, and vice versa), warning on stderr when both exist,
+    then falls back to PATH. If nothing is found, returns the release path
+    so callers' run-time existence checks report a sensible location
+    instead of raising at import time.
+    """
+    override = os.environ.get("THAW_SIM_BINARY")
+    if override:
+        return Path(override).resolve()
+    candidates = [
+        c
+        for profile in ("debug", "release")
+        if (c := (ROOT / "target" / profile / "thaw-sim").resolve()).is_file()
+        and os.access(c, os.X_OK)
+    ]
+    if len(candidates) == 2:
+        chosen = max(candidates, key=lambda c: c.stat().st_mtime)
+        print(
+            f"note: both debug and release thaw-sim exist; using newest: "
+            f"{chosen} (set THAW_SIM_BINARY to override)",
+            file=sys.stderr,
+        )
+        return chosen
+    if candidates:
+        return candidates[0]
+    found = shutil.which("thaw-sim")
+    if found:
+        return Path(found).resolve()
+    return (ROOT / "target" / "release" / "thaw-sim").resolve()
 
 
 def git_output(*args: str) -> str:
@@ -87,14 +124,41 @@ def package_versions() -> dict[str, str]:
     )
 
 
-def runtime_provenance(simulator: Path) -> dict:
-    return {
+def runtime_provenance(
+    simulator: Path,
+    *,
+    tick_rate: float | None = None,
+    tick_compression: float | None = None,
+    clock_mode: str | None = None,
+) -> dict:
+    """Runtime identity for run manifests.
+
+    The base keys are frozen: resume preflights compare them for exact
+    equality against previously written manifests (see
+    run_guided_matrix.require_resume_preflight), so the run-condition
+    fields below are OPTIONAL and omitted when not supplied -- a
+    manifest written by older code resumes cleanly under newer code and
+    vice versa (#193).
+    """
+    provenance = {
         "python": sys.version,
         "platform": platform.platform(),
         "packages": package_versions(),
         "simulator_path": str(simulator),
         "simulator_sha256": sha256_file(simulator),
     }
+    if tick_rate is not None:
+        provenance["tick_rate"] = tick_rate
+    if tick_compression is not None:
+        provenance["tick_compression"] = tick_compression
+    if clock_mode is not None:
+        if clock_mode not in ("synchronous", "realtime"):
+            raise ValueError(
+                f"clock_mode must be 'synchronous' or 'realtime', "
+                f"got {clock_mode!r}"
+            )
+        provenance["clock_mode"] = clock_mode
+    return provenance
 
 
 def write_json(path: Path, value: object) -> None:

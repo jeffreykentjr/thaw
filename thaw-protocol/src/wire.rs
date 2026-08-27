@@ -337,6 +337,29 @@ pub struct ActionOutcomeWire {
     /// backward compatibility with rollouts predating this field.
     #[serde(default)]
     pub outcome_tick: u64,
+    /// Present only on the tick an in-flight action was interrupted. The
+    /// apply_* system chain is deterministically ordered (issue #185), so a
+    /// redispatch that cancels an in-flight action of a different type can
+    /// have its Interrupted result overwritten in the same tick by the
+    /// system handling the new action; without this field that interrupt is
+    /// never published (issue #182). Cleared again on the following tick.
+    /// Absent on rollouts predating this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interrupted_prior: Option<InterruptedPriorWire>,
+}
+
+/// Description of an action interrupted mid-flight, published alongside the
+/// outcome that displaced it (see ActionOutcomeWire::interrupted_prior).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InterruptedPriorWire {
+    /// Action type that was interrupted ("gather", "process", ...).
+    pub kind: String,
+    /// Ticks between the interrupted action's start and the interrupt.
+    pub ticks_elapsed: u32,
+    /// "redispatch" when a newly dispatched action cancelled the in-flight
+    /// one; "sim" when the environment cancelled it (e.g. the agent was
+    /// pushed out of range or the target became blocked).
+    pub cause: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

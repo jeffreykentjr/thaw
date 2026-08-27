@@ -22,6 +22,7 @@ from openreward.reward import (
     emit_deposit_reward,
     emit_interrupt_penalty,
     should_emit_interrupt,
+    should_emit_interrupt_from_prior,
 )
 
 # Canonical terminal-reward helper (A4 contract). The openreward agent owns
@@ -35,6 +36,28 @@ try:
     from openreward.reward import compute_terminal_reward as _compute_terminal_reward
 except Exception:  # pragma: no cover - import-availability shim
     _compute_terminal_reward = None
+
+
+_warned_tick_gap = False
+
+
+def _warn_tick_gap_once(gap: int) -> None:
+    # See the interrupt-attribution comment in emit_dispatch_events: a
+    # multi-tick window can silently drop an interrupted_prior published on
+    # an intermediate tick, making realtime reward optimistic relative to
+    # the harness path. Warn once so runs that hit this are identifiable.
+    global _warned_tick_gap
+    if _warned_tick_gap:
+        return
+    _warned_tick_gap = True
+    import sys
+
+    print(
+        f"warn: {gap} ticks elapsed between dispatch observations; "
+        "interrupt penalties may be undercounted in realtime mode "
+        "(reward not parity-comparable with the harness path)",
+        file=sys.stderr,
+    )
 
 
 def terminal_reward_available() -> bool:
@@ -74,6 +97,8 @@ def emit_dispatch_events(
     agent_id: int,
     agent_prev_obs: dict | None,
     agent_curr_obs: dict | None,
+    gather_duration: int | None = None,
+    process_duration: int | None = None,
 ) -> tuple[float, list[dict]]:
     """Compute per-event reward for one dispatched action.
 
@@ -88,6 +113,11 @@ def emit_dispatch_events(
         agent_curr_obs: this agent's observation AFTER the post-dispatch
             advance, so `last_action_outcome` reflects the sim's
             acknowledgment ("started" / "success" / "failed_*").
+        gather_duration / process_duration: configured action durations from
+            episode_info["params"], threaded through to the interrupt penalty
+            so it scales exactly like the harness path
+            (openreward/server.py). When omitted the penalty falls back to
+            the 15-tick reference magnitude.
 
     Returns:
         (total_reward, events) where:
@@ -109,8 +139,44 @@ def emit_dispatch_events(
     prev_kind_raw = (prev_lao.get("action_executed") or {}).get("action_type")
     prev_kind = prev_kind_raw.lower() if isinstance(prev_kind_raw, str) else None
 
-    if should_emit_interrupt(prev_result, prev_kind, new_result, requested):
-        emit_interrupt_penalty(agent_id, prev_kind, events)
+    # Interrupt attribution mirrors openreward/server.py (#182). Authoritative
+    # path: interrupted_prior is published exactly once, on the interruption
+    # tick, and survives the same-tick outcome overwrite that masks
+    # gather->process and gather->deposit/build/repair/repel from the
+    # transient result. In synchronous mode the baseline loops advance one
+    # tick per dispatch, so the interruption tick IS the curr observation and
+    # no history scan is needed. In realtime mode more than one tick can
+    # elapse between prev and curr, and a prior published on an intermediate
+    # tick is lost (the fallback scan cannot see masked transitions either),
+    # so realtime baseline reward is not parity-comparable with the harness
+    # path; _warn_tick_gap_once flags the first such window.
+    # cause=="sim" records are never penalised. When the field is present the
+    # fallback scan is skipped so a single interruption cannot double-count.
+    prev_tick = prev.get("tick")
+    curr_tick = curr.get("tick")
+    if (
+        isinstance(prev_tick, int)
+        and isinstance(curr_tick, int)
+        and curr_tick - prev_tick > 1
+    ):
+        _warn_tick_gap_once(curr_tick - prev_tick)
+    prior = new_lao.get("interrupted_prior")
+    if prior is not None:
+        if should_emit_interrupt_from_prior(prior):
+            emit_interrupt_penalty(
+                agent_id, prior.get("kind"), events,
+                gather_duration=gather_duration,
+                process_duration=process_duration,
+            )
+    elif should_emit_interrupt(prev_result, prev_kind, new_result, requested):
+        # FALLBACK for sims predating interrupted_prior: on a #182-aware sim
+        # any Interrupted result co-publishes the prior, so reaching this
+        # branch means the field is genuinely absent (older sim).
+        emit_interrupt_penalty(
+            agent_id, prev_kind, events,
+            gather_duration=gather_duration,
+            process_duration=process_duration,
+        )
 
     emit_dispatch_reward(requested, new_result, agent_id, events)
 

@@ -140,6 +140,7 @@ pub fn spawn_world(
             action_buffer: ActionBuffer::default(),
             action_timestamp: ActionTimestamp(0),
             action_outcome: ActionOutcome::default(),
+            interrupted_prior: InterruptedPrior::default(),
             message_outbox: MessageOutbox::default(),
             message_inbox: MessageInbox::default(),
             bandwidth_budget: BandwidthBudget {
@@ -392,6 +393,50 @@ fn make_move_outcome(tick: u64, result: ActionResult, detail: Option<String>) ->
     }
 }
 
+// Record an Interrupted result in the agent's InterruptedPrior sidecar so it
+// survives a same-tick ActionOutcome overwrite by a later system in the
+// apply_* chain (#185) and is published exactly once, on the tick it was
+// recorded (#182).
+fn note_interrupted_prior(
+    slot: &mut Option<Mut<InterruptedPrior>>,
+    kind: &str,
+    started_tick: u64,
+    cause: &str,
+    tick: u64,
+) {
+    if let Some(prior) = slot.as_mut() {
+        prior.0 = Some(InterruptedPriorRecord {
+            kind: kind.to_string(),
+            ticks_elapsed: tick.saturating_sub(started_tick) as u32,
+            cause: cause.to_string(),
+            recorded_tick: tick,
+        });
+    }
+}
+
+// #182: a fresh start that inserts a new OngoingAction over an in-flight
+// action of a DIFFERENT kind displaces it silently: by the time the
+// displaced action's own system runs, the OngoingAction no longer matches
+// its cancel arm, so no Interrupted result and no interrupted_prior would be
+// recorded. Each apply_* fresh-start path captures the displaced action's
+// info with this helper before its ongoing branch consumes the Option, and
+// records the prior only when the new action actually starts. This cannot
+// double-record: a cancel arm fires only when the ongoing matches its own
+// system's kind, while this fires only when it does not, and once a cancel
+// arm has removed the ongoing the later system sees none.
+fn displaced_ongoing_info(
+    ongoing: &Option<Mut<OngoingAction>>,
+    same_kind: fn(&Action) -> bool,
+) -> Option<(&'static str, u64)> {
+    ongoing.as_ref().and_then(|o| {
+        if same_kind(&o.action) {
+            None
+        } else {
+            Some((o.action.action_type_str(), o.started_tick))
+        }
+    })
+}
+
 #[derive(Clone, Copy)]
 struct RouteData {
     id: u32,
@@ -427,7 +472,7 @@ pub fn apply_movement(
             &mut AgentLocation,
             &mut Energy,
             &Exhausted,
-            &ActionBuffer,
+            &mut ActionBuffer,
             &mut ActionOutcome,
             Option<&OngoingAction>,
         ),
@@ -474,7 +519,7 @@ pub fn apply_movement(
         mut location,
         mut energy,
         exhausted,
-        action_buffer,
+        mut action_buffer,
         mut outcome,
         ongoing,
     ) in agents.iter_mut()
@@ -507,6 +552,7 @@ pub fn apply_movement(
                     &mut location,
                     &mut energy,
                     &mut counters,
+                    &mut action_buffer,
                     &mut outcome,
                     clock.tick,
                 );
@@ -532,6 +578,7 @@ pub fn apply_movement(
                     &mut location,
                     &mut energy,
                     &mut counters,
+                    &mut action_buffer,
                     &mut outcome,
                     clock.tick,
                 );
@@ -555,12 +602,16 @@ fn apply_movement_in_zone(
     location: &mut AgentLocation,
     energy: &mut Energy,
     counters: &mut ResMut<LifetimeCounters>,
+    action_buffer: &mut ActionBuffer,
     outcome: &mut ActionOutcome,
     clock_tick: u64,
 ) {
     let (z_center, _z_terrain) = match zone_info.get(&z.0) {
         Some(info) => *info,
         None => {
+            // Consume the command on failure so it cannot silently re-fire
+            // next tick. Mirrors apply_gather (#160).
+            action_buffer.0 = Action::Noop;
             *outcome = make_move_outcome(
                 clock_tick,
                 ActionResult::FailedPrecondition,
@@ -591,6 +642,7 @@ fn apply_movement_in_zone(
         Some(z) => z,
         None => {
             vel.0 = Position2D::default();
+            action_buffer.0 = Action::Noop;
             *outcome = make_move_outcome(
                 clock_tick,
                 ActionResult::FailedPrecondition,
@@ -618,6 +670,7 @@ fn apply_movement_in_zone(
                     (hop, r)
                 }
                 None => {
+                    action_buffer.0 = Action::Noop;
                     *outcome = make_move_outcome(
                         clock_tick,
                         ActionResult::FailedPrecondition,
@@ -699,6 +752,7 @@ fn apply_movement_on_route(
     location: &mut AgentLocation,
     energy: &mut Energy,
     counters: &mut ResMut<LifetimeCounters>,
+    action_buffer: &mut ActionBuffer,
     outcome: &mut ActionOutcome,
     clock_tick: u64,
 ) {
@@ -708,6 +762,7 @@ fn apply_movement_on_route(
     };
     if !r.traversable {
         vel.0 = Position2D::default();
+        action_buffer.0 = Action::Noop;
         *outcome = make_move_outcome(
             clock_tick,
             ActionResult::FailedPrecondition,
@@ -1193,6 +1248,7 @@ pub fn apply_gather(
             &mut ActionOutcome,
             &mut Inventory,
             Option<&mut OngoingAction>,
+            Option<&mut InterruptedPrior>,
         ),
         (With<AgentId>, Without<ResourceNodeId>),
     >,
@@ -1234,6 +1290,7 @@ pub fn apply_gather(
         mut outcome,
         mut inventory,
         ongoing_opt,
+        mut interrupted_prior,
     ) in agents.iter_mut()
     {
         let target_node_id = match &action_buffer.0 {
@@ -1244,6 +1301,13 @@ pub fn apply_gather(
                     && matches!(ongoing.action, Action::Gather { .. })
                 {
                     commands.entity(agent_entity).remove::<OngoingAction>();
+                    note_interrupted_prior(
+                        &mut interrupted_prior,
+                        "gather",
+                        ongoing.started_tick,
+                        "redispatch",
+                        clock.tick,
+                    );
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: action_buffer.0.action_type_str().to_string(),
@@ -1261,6 +1325,11 @@ pub fn apply_gather(
                 continue;
             }
         };
+
+        // In-flight action of a different kind that a successful fresh
+        // gather start would displace (#182).
+        let displaced =
+            displaced_ongoing_info(&ongoing_opt, |a| matches!(a, Action::Gather { .. }));
 
         // Precondition: agent must be InZone to gather. Agents mid-route are
         // physically between zones and cannot interact with resources.
@@ -1292,6 +1361,13 @@ pub fn apply_gather(
             if *ongoing_node != target_node_id {
                 // Target changed, cancel ongoing
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "gather",
+                    ongoing.started_tick,
+                    "redispatch",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1324,6 +1400,13 @@ pub fn apply_gather(
             if out_of_range {
                 commands.entity(agent_entity).remove::<OngoingAction>();
                 action_buffer.0 = Action::Noop;
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "gather",
+                    ongoing.started_tick,
+                    "sim",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1342,6 +1425,13 @@ pub fn apply_gather(
             if blocked_by_leviathan {
                 commands.entity(agent_entity).remove::<OngoingAction>();
                 action_buffer.0 = Action::Noop;
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "gather",
+                    ongoing.started_tick,
+                    "sim",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "gather".to_string(),
@@ -1674,7 +1764,17 @@ pub fn apply_gather(
                 },
                 ticks_remaining: gather_duration,
                 target_entity: None,
+                started_tick: clock.tick,
             });
+            if let Some((kind, started)) = displaced {
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    kind,
+                    started,
+                    "redispatch",
+                    clock.tick,
+                );
+            }
 
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
@@ -2004,8 +2104,13 @@ mod tests {
             crate::ecs::components::ActionResult::FailedPrecondition
         ));
 
-        // Make the route traversable and run again.
+        // Make the route traversable and re-issue the Move: the failed
+        // command was consumed from the buffer (#160), so continuing
+        // requires a fresh dispatch.
         world.get_mut::<Traversable>(route).unwrap().0 = true;
+        world.get_mut::<ActionBuffer>(agent).unwrap().0 = Action::Move {
+            target: Position2D { x: 30.0, y: 0.0 },
+        };
 
         // Tick N+1: route open -> agent transitions to OnRoute and advances
         // effective_speed/route_length = 10/30 ~= 0.333 progress.
@@ -2141,12 +2246,16 @@ mod tests {
             crate::ecs::components::ActionResult::FailedPrecondition
         ));
 
-        // Route restored.
+        // Route restored. Re-issue the Move: the failed command was consumed
+        // from the buffer (#160), so resuming requires a fresh dispatch.
         world.get_mut::<Traversable>(route).unwrap().0 = true;
         world
             .get_mut::<Terrain>(route)
             .unwrap()
             .clone_from(&Terrain::Thawed);
+        world.get_mut::<ActionBuffer>(agent).unwrap().0 = Action::Move {
+            target: Position2D { x: 30.0, y: 0.0 },
+        };
 
         // Tick 3: advance resumes from saved progress. Another 1/3 -> (20, 0).
         schedule.run(&mut world);
@@ -3098,6 +3207,36 @@ pub fn tick_resources(
 
 // -- Process system --
 
+// #40: apply a slot-occupancy delta to one station's live component and to
+// the per-tick tally used for same-tick gating.
+#[allow(clippy::type_complexity)]
+fn adjust_processing_occupancy(
+    station_id: u64,
+    delta: i32,
+    occupied_now: &mut std::collections::HashMap<u64, u32>,
+    outpost: &mut Query<
+        (Entity, &Position, &mut ProcessingStation),
+        (With<Outpost>, Without<AgentId>, Without<StructureId>),
+    >,
+    field_stations: &mut Query<
+        (&StructureId, &Position, &Structure, &mut ProcessingStation),
+        (With<StructureId>, Without<Outpost>, Without<AgentId>),
+    >,
+) {
+    let tally = occupied_now.entry(station_id).or_insert(0);
+    *tally = tally.saturating_add_signed(delta);
+    if station_id == 0 {
+        if let Some((_, _, mut ps)) = outpost.iter_mut().next() {
+            ps.occupied = ps.occupied.saturating_add_signed(delta);
+        }
+    } else if let Some((_, _, _, mut ps)) = field_stations
+        .iter_mut()
+        .find(|(sid, _, _, _)| sid.0 as u64 == station_id)
+    {
+        ps.occupied = ps.occupied.saturating_add_signed(delta);
+    }
+}
+
 #[allow(clippy::type_complexity)]
 pub fn apply_process(
     mut commands: Commands,
@@ -3115,15 +3254,16 @@ pub fn apply_process(
             &mut ActionOutcome,
             &mut Inventory,
             Option<&mut OngoingAction>,
+            Option<&mut InterruptedPrior>,
         ),
         (With<AgentId>, Without<Outpost>, Without<StructureId>),
     >,
-    outpost: Query<
-        (Entity, &Position, &ProcessingStation),
+    mut outpost: Query<
+        (Entity, &Position, &mut ProcessingStation),
         (With<Outpost>, Without<AgentId>, Without<StructureId>),
     >,
-    field_stations: Query<
-        (&StructureId, &Position, &Structure, &ProcessingStation),
+    mut field_stations: Query<
+        (&StructureId, &Position, &Structure, &mut ProcessingStation),
         (With<StructureId>, Without<Outpost>, Without<AgentId>),
     >,
 ) {
@@ -3131,14 +3271,34 @@ pub fn apply_process(
     let process_duration = params.0.process_duration;
     let base_process_cost = params.0.base_process_cost;
 
+    // #40: occupancy is recounted from live OngoingAction components each
+    // tick rather than trusted as a running total. Systems that can run
+    // before this one (apply_gather's start path, apply_build/repair/repel)
+    // may overwrite an agent's ongoing Process without this system observing
+    // the cancellation, which would permanently leak a stored counter.
+    let mut occupied_now: std::collections::HashMap<u64, u32> = std::collections::HashMap::new();
+    for (_, _, _, _, _, _, _, _, ongoing, _) in agents.iter() {
+        if let Some(ongoing) = ongoing
+            && let Action::Process { station, .. } = ongoing.action
+        {
+            *occupied_now.entry(station).or_insert(0) += 1;
+        }
+    }
+    if let Some((_, _, mut ps)) = outpost.iter_mut().next() {
+        ps.occupied = occupied_now.get(&0).copied().unwrap_or(0);
+    }
+    for (sid, _, _, mut ps) in field_stations.iter_mut() {
+        ps.occupied = occupied_now.get(&(sid.0 as u64)).copied().unwrap_or(0);
+    }
+
     // Get outpost info (use entity index as station id for now; station_id=0 is outpost)
-    let outpost_info: Option<(Entity, Position2D, u32, u32, bool)> = outpost
+    let outpost_info: Option<(Entity, Position2D, u32, bool)> = outpost
         .iter()
         .next()
-        .map(|(e, pos, ps)| (e, pos.0, ps.slots, ps.occupied, ps.operational));
+        .map(|(e, pos, ps)| (e, pos.0, ps.slots, ps.operational));
 
-    // Collect field station info: (station_id, position, total_slots, occupied, operational)
-    let field_station_info: Vec<(u64, Position2D, u32, u32, bool)> = field_stations
+    // Collect field station info: (station_id, position, total_slots, operational)
+    let field_station_info: Vec<(u64, Position2D, u32, bool)> = field_stations
         .iter()
         .filter(|(_, _, s, _)| s.structure_type == StructureType::FieldStation)
         .map(|(sid, pos, s, ps)| {
@@ -3146,7 +3306,6 @@ pub fn apply_process(
                 sid.0 as u64,
                 pos.0,
                 ps.slots,
-                ps.occupied,
                 ps.operational && s.operational,
             )
         })
@@ -3162,6 +3321,7 @@ pub fn apply_process(
         mut outcome,
         mut inventory,
         ongoing_opt,
+        mut interrupted_prior,
     ) in agents.iter_mut()
     {
         let (target_slot, target_station, want_building_material) = match &action_buffer.0 {
@@ -3173,9 +3333,26 @@ pub fn apply_process(
             _ => {
                 // If agent has an ongoing process but switched actions, cancel it
                 if let Some(ongoing) = ongoing_opt
-                    && matches!(ongoing.action, Action::Process { .. })
+                    && let Action::Process {
+                        station: cancelled_station,
+                        ..
+                    } = ongoing.action
                 {
                     commands.entity(agent_entity).remove::<OngoingAction>();
+                    adjust_processing_occupancy(
+                        cancelled_station,
+                        -1,
+                        &mut occupied_now,
+                        &mut outpost,
+                        &mut field_stations,
+                    );
+                    note_interrupted_prior(
+                        &mut interrupted_prior,
+                        "process",
+                        ongoing.started_tick,
+                        "redispatch",
+                        clock.tick,
+                    );
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: action_buffer.0.action_type_str().to_string(),
@@ -3194,6 +3371,11 @@ pub fn apply_process(
             }
         };
 
+        // In-flight action of a different kind that a successful fresh
+        // process start would displace (#182).
+        let displaced =
+            displaced_ongoing_info(&ongoing_opt, |a| matches!(a, Action::Process { .. }));
+
         // Check if we already have an ongoing process
         if let Some(mut ongoing) = ongoing_opt
             && let Action::Process {
@@ -3205,6 +3387,20 @@ pub fn apply_process(
             if *ongoing_slot != target_slot || *ongoing_station != target_station {
                 // Target changed, cancel
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                adjust_processing_occupancy(
+                    *ongoing_station,
+                    -1,
+                    &mut occupied_now,
+                    &mut outpost,
+                    &mut field_stations,
+                );
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "process",
+                    ongoing.started_tick,
+                    "redispatch",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "process".to_string(),
@@ -3247,12 +3443,23 @@ pub fn apply_process(
 
             // Completion
             commands.entity(agent_entity).remove::<OngoingAction>();
+            adjust_processing_occupancy(
+                target_station,
+                -1,
+                &mut occupied_now,
+                &mut outpost,
+                &mut field_stations,
+            );
 
             // Re-validate inventory slot at completion
             let slot_contents = inventory.slots.get(target_slot).cloned().flatten();
             let slot_item = match slot_contents {
                 Some(item) if item.item_type.is_raw() => item,
                 _ => {
+                    // Consume the command on failure so it cannot silently
+                    // re-fire next tick. Mirrors apply_gather (#160). Applied
+                    // at every FailedPrecondition site in this system.
+                    action_buffer.0 = Action::Noop;
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: "process".to_string(),
@@ -3285,6 +3492,7 @@ pub fn apply_process(
                 match slot_item.item_type.processed_form() {
                     Some(pt) => (pt, slot_item.item_type.processing_yield_factor()),
                     None => {
+                        action_buffer.0 = Action::Noop;
                         *outcome = ActionOutcome {
                             action_submitted: ActionSummary {
                                 action_type: "process".to_string(),
@@ -3349,6 +3557,9 @@ pub fn apply_process(
 
         // No ongoing process; start a new one. Validate preconditions.
         if exhausted.0 {
+            // Consume on exhaustion too, matching apply_gather: the reward
+            // layer assumes every failure path consumes (#160).
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "process".to_string(),
@@ -3366,18 +3577,19 @@ pub fn apply_process(
         }
 
         // Find the station: station_id 0 = outpost, others = field stations
-        let station_info: Option<(Position2D, u32, u32, bool)> = if target_station == 0 {
-            outpost_info.map(|(_, pos, total, occ, op)| (pos, total, occ, op))
+        let station_info: Option<(Position2D, u32, bool)> = if target_station == 0 {
+            outpost_info.map(|(_, pos, total, op)| (pos, total, op))
         } else {
             field_station_info
                 .iter()
-                .find(|(sid, _, _, _, _)| *sid == target_station)
-                .map(|(_, pos, total, occ, op)| (*pos, *total, *occ, *op))
+                .find(|(sid, _, _, _)| *sid == target_station)
+                .map(|(_, pos, total, op)| (*pos, *total, *op))
         };
 
-        let (station_pos, total_slots, occupied, operational) = match station_info {
+        let (station_pos, total_slots, operational) = match station_info {
             Some(info) => info,
             None => {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "process".to_string(),
@@ -3398,6 +3610,7 @@ pub fn apply_process(
         // Range check
         let dist = distance(&agent_pos.0, &station_pos);
         if dist > interact_range {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "process".to_string(),
@@ -3415,6 +3628,7 @@ pub fn apply_process(
         }
 
         if !operational {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "process".to_string(),
@@ -3431,7 +3645,11 @@ pub fn apply_process(
             continue;
         }
 
+        // #40: gate on the live per-tick tally so slot exhaustion binds, and
+        // so agents earlier in this loop count against later ones.
+        let occupied = occupied_now.get(&target_station).copied().unwrap_or(0);
         if occupied >= total_slots {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "process".to_string(),
@@ -3453,6 +3671,7 @@ pub fn apply_process(
         match slot_contents {
             Some(item) if item.item_type.is_raw() => {}
             _ => {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "process".to_string(),
@@ -3485,7 +3704,24 @@ pub fn apply_process(
             },
             ticks_remaining: effective_duration,
             target_entity: None,
+            started_tick: clock.tick,
         });
+        adjust_processing_occupancy(
+            target_station,
+            1,
+            &mut occupied_now,
+            &mut outpost,
+            &mut field_stations,
+        );
+        if let Some((kind, started)) = displaced {
+            note_interrupted_prior(
+                &mut interrupted_prior,
+                kind,
+                started,
+                "redispatch",
+                clock.tick,
+            );
+        }
 
         *outcome = ActionOutcome {
             action_submitted: ActionSummary {
@@ -3565,6 +3801,10 @@ pub fn apply_deposit(
 
         // Precondition: agent must be in a zone to deposit.
         if location.and_then(|l| l.route()).is_some() {
+            // Consume the command on failure so it cannot silently re-fire
+            // next tick. Mirrors apply_gather (#160). Applied at every
+            // FailedPrecondition site in this system.
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "deposit".to_string(),
@@ -3589,6 +3829,7 @@ pub fn apply_deposit(
         // Range check to outpost
         let dist = distance(&agent_pos.0, &outpost_pos);
         if dist > interact_range {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "deposit".to_string(),
@@ -3610,6 +3851,7 @@ pub fn apply_deposit(
         let item = match slot_contents {
             Some(item) => item,
             None => {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "deposit".to_string(),
@@ -3712,6 +3954,7 @@ pub fn apply_deposit(
                 } else {
                     "target does not accept this item type".to_string()
                 };
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "deposit".to_string(),
@@ -4535,9 +4778,10 @@ pub fn apply_repel(
             &CurrentZone,
             &mut Energy,
             &Exhausted,
-            &ActionBuffer,
+            &mut ActionBuffer,
             &mut ActionOutcome,
             Option<&mut OngoingAction>,
+            Option<&mut InterruptedPrior>,
         ),
         (With<AgentId>, Without<FaunaId>),
     >,
@@ -4562,9 +4806,10 @@ pub fn apply_repel(
         agent_zone,
         mut energy,
         exhausted,
-        action_buffer,
+        mut action_buffer,
         mut outcome,
         ongoing_opt,
+        mut interrupted_prior,
     ) in agents.iter_mut()
     {
         let target_zone = match &action_buffer.0 {
@@ -4575,6 +4820,13 @@ pub fn apply_repel(
                     && matches!(ongoing.action, Action::Repel { .. })
                 {
                     commands.entity(agent_entity).remove::<OngoingAction>();
+                    note_interrupted_prior(
+                        &mut interrupted_prior,
+                        "repel",
+                        ongoing.started_tick,
+                        "redispatch",
+                        clock.tick,
+                    );
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: action_buffer.0.action_type_str().to_string(),
@@ -4593,12 +4845,23 @@ pub fn apply_repel(
             }
         };
 
+        // In-flight action of a different kind that a successful fresh
+        // repel start would displace (#182).
+        let displaced = displaced_ongoing_info(&ongoing_opt, |a| matches!(a, Action::Repel { .. }));
+
         // Check if we have an ongoing repel
         if let Some(mut ongoing) = ongoing_opt
             && let Action::Repel { zone: ongoing_zone } = &ongoing.action
         {
             if *ongoing_zone != target_zone {
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "repel",
+                    ongoing.started_tick,
+                    "redispatch",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "repel".to_string(),
@@ -4701,6 +4964,7 @@ pub fn apply_repel(
 
         // Start new repel. Validate preconditions.
         if exhausted.0 {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repel".to_string(),
@@ -4719,6 +4983,10 @@ pub fn apply_repel(
 
         // Agent must be in the target zone
         if agent_zone.0.0 != target_zone {
+            // Consume the command on failure so it cannot silently re-fire
+            // next tick. Mirrors apply_gather (#160). Applied at every
+            // FailedPrecondition site in this system.
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repel".to_string(),
@@ -4740,6 +5008,7 @@ pub fn apply_repel(
             .iter()
             .any(|(_, _, cz, ft, _)| *ft == FaunaType::Leviathan && cz.0.0 == target_zone);
         if !has_leviathan {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repel".to_string(),
@@ -4758,6 +5027,7 @@ pub fn apply_repel(
 
         // Agent must have energy
         if energy.current <= 0.0 {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repel".to_string(),
@@ -4779,7 +5049,17 @@ pub fn apply_repel(
             action: Action::Repel { zone: target_zone },
             ticks_remaining: repel_duration,
             target_entity: None,
+            started_tick: clock.tick,
         });
+        if let Some((kind, started)) = displaced {
+            note_interrupted_prior(
+                &mut interrupted_prior,
+                kind,
+                started,
+                "redispatch",
+                clock.tick,
+            );
+        }
 
         *outcome = ActionOutcome {
             action_submitted: ActionSummary {
@@ -5706,10 +5986,11 @@ pub fn apply_build(
             Option<&AgentLocation>,
             &mut Energy,
             &Exhausted,
-            &ActionBuffer,
+            &mut ActionBuffer,
             &mut ActionOutcome,
             &mut Inventory,
             Option<&mut OngoingAction>,
+            Option<&mut InterruptedPrior>,
         ),
         (With<AgentId>, Without<StructureId>, Without<ZoneBounds>),
     >,
@@ -5734,10 +6015,11 @@ pub fn apply_build(
         location,
         mut energy,
         exhausted,
-        action_buffer,
+        mut action_buffer,
         mut outcome,
         mut inventory,
         ongoing_opt,
+        mut interrupted_prior,
     ) in agents.iter_mut()
     {
         let (structure_type, build_pos) = match &action_buffer.0 {
@@ -5751,6 +6033,13 @@ pub fn apply_build(
                     && matches!(ongoing.action, Action::Build { .. })
                 {
                     commands.entity(agent_entity).remove::<OngoingAction>();
+                    note_interrupted_prior(
+                        &mut interrupted_prior,
+                        "build",
+                        ongoing.started_tick,
+                        "redispatch",
+                        clock.tick,
+                    );
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: action_buffer.0.action_type_str().to_string(),
@@ -5771,6 +6060,10 @@ pub fn apply_build(
 
         // Precondition: agent must be in a zone to build.
         if location.and_then(|l| l.route()).is_some() {
+            // Consume the command on failure so it cannot silently re-fire
+            // next tick. Mirrors apply_gather (#160). Applied at every
+            // FailedPrecondition site in this system.
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "build".to_string(),
@@ -5787,6 +6080,10 @@ pub fn apply_build(
             continue;
         }
 
+        // In-flight action of a different kind that a successful fresh
+        // build start would displace (#182).
+        let displaced = displaced_ongoing_info(&ongoing_opt, |a| matches!(a, Action::Build { .. }));
+
         // Check ongoing build
         if let Some(mut ongoing) = ongoing_opt
             && let Action::Build {
@@ -5799,6 +6096,13 @@ pub fn apply_build(
                 || ongoing_pos.y != build_pos.y
             {
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "build",
+                    ongoing.started_tick,
+                    "redispatch",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "build".to_string(),
@@ -5819,6 +6123,16 @@ pub fn apply_build(
             let dist = distance(&agent_pos.0, &build_pos);
             if dist > build_range * 2.0 {
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                // The buffer still holds this same dead build; consume it so
+                // the interrupt cannot restart the build next tick (#160).
+                action_buffer.0 = Action::Noop;
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "build",
+                    ongoing.started_tick,
+                    "sim",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "build".to_string(),
@@ -5928,6 +6242,7 @@ pub fn apply_build(
 
         // No ongoing build; start new. Validate preconditions.
         if exhausted.0 {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "build".to_string(),
@@ -5947,6 +6262,7 @@ pub fn apply_build(
         // Range check
         let dist = distance(&agent_pos.0, &build_pos);
         if dist > build_range {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "build".to_string(),
@@ -5979,6 +6295,7 @@ pub fn apply_build(
 
         match build_terrain {
             Some(Terrain::Flooded) | None => {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "build".to_string(),
@@ -6002,6 +6319,7 @@ pub fn apply_build(
             .iter()
             .any(|sp| distance(&build_pos, sp) < STRUCTURE_MIN_SPACING);
         if too_close {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "build".to_string(),
@@ -6037,6 +6355,7 @@ pub fn apply_build(
         }
 
         if total_materials < material_cost {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "build".to_string(),
@@ -6089,7 +6408,17 @@ pub fn apply_build(
             },
             ticks_remaining: build_duration,
             target_entity: None,
+            started_tick: clock.tick,
         });
+        if let Some((kind, started)) = displaced {
+            note_interrupted_prior(
+                &mut interrupted_prior,
+                kind,
+                started,
+                "redispatch",
+                clock.tick,
+            );
+        }
 
         *outcome = ActionOutcome {
             action_submitted: ActionSummary {
@@ -6125,10 +6454,11 @@ pub fn apply_repair(
             Option<&AgentLocation>,
             &mut Energy,
             &Exhausted,
-            &ActionBuffer,
+            &mut ActionBuffer,
             &mut ActionOutcome,
             &mut Inventory,
             Option<&mut OngoingAction>,
+            Option<&mut InterruptedPrior>,
         ),
         (With<AgentId>, Without<StructureId>),
     >,
@@ -6154,10 +6484,11 @@ pub fn apply_repair(
         location,
         mut energy,
         exhausted,
-        action_buffer,
+        mut action_buffer,
         mut outcome,
         mut inventory,
         ongoing_opt,
+        mut interrupted_prior,
     ) in agents.iter_mut()
     {
         let target_id = match &action_buffer.0 {
@@ -6167,6 +6498,13 @@ pub fn apply_repair(
                     && matches!(ongoing.action, Action::Repair { .. })
                 {
                     commands.entity(agent_entity).remove::<OngoingAction>();
+                    note_interrupted_prior(
+                        &mut interrupted_prior,
+                        "repair",
+                        ongoing.started_tick,
+                        "redispatch",
+                        clock.tick,
+                    );
                     *outcome = ActionOutcome {
                         action_submitted: ActionSummary {
                             action_type: action_buffer.0.action_type_str().to_string(),
@@ -6187,6 +6525,10 @@ pub fn apply_repair(
 
         // Precondition: agent must be in a zone to repair.
         if location.and_then(|l| l.route()).is_some() {
+            // Consume the command on failure so it cannot silently re-fire
+            // next tick. Mirrors apply_gather (#160). Applied at every
+            // FailedPrecondition site in this system.
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repair".to_string(),
@@ -6203,6 +6545,11 @@ pub fn apply_repair(
             continue;
         }
 
+        // In-flight action of a different kind that a successful fresh
+        // repair start would displace (#182).
+        let displaced =
+            displaced_ongoing_info(&ongoing_opt, |a| matches!(a, Action::Repair { .. }));
+
         // Check ongoing repair
         if let Some(mut ongoing) = ongoing_opt
             && let Action::Repair {
@@ -6211,6 +6558,13 @@ pub fn apply_repair(
         {
             if *ongoing_target != target_id {
                 commands.entity(agent_entity).remove::<OngoingAction>();
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "repair",
+                    ongoing.started_tick,
+                    "redispatch",
+                    clock.tick,
+                );
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "repair".to_string(),
@@ -6266,6 +6620,10 @@ pub fn apply_repair(
             // Energy cost
             energy.current = (energy.current - base_repair_cost).max(0.0);
 
+            if !repaired {
+                // Structure vanished mid-repair; consume the dead command.
+                action_buffer.0 = Action::Noop;
+            }
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repair".to_string(),
@@ -6292,6 +6650,7 @@ pub fn apply_repair(
 
         // Start new repair. Validate preconditions.
         if exhausted.0 {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repair".to_string(),
@@ -6315,6 +6674,7 @@ pub fn apply_repair(
         let (_, struct_pos, struct_health, struct_max) = match target_info {
             Some(info) => info,
             None => {
+                action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
                     action_submitted: ActionSummary {
                         action_type: "repair".to_string(),
@@ -6335,6 +6695,7 @@ pub fn apply_repair(
         // Range check
         let dist = distance(&agent_pos.0, struct_pos);
         if dist > interact_range {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repair".to_string(),
@@ -6353,6 +6714,7 @@ pub fn apply_repair(
 
         // Already at full health?
         if *struct_health >= *struct_max {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repair".to_string(),
@@ -6376,6 +6738,7 @@ pub fn apply_repair(
             })
         });
         if !has_material {
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repair".to_string(),
@@ -6411,7 +6774,17 @@ pub fn apply_repair(
             action: Action::Repair { target: target_id },
             ticks_remaining: repair_duration,
             target_entity: None,
+            started_tick: clock.tick,
         });
+        if let Some((kind, started)) = displaced {
+            note_interrupted_prior(
+                &mut interrupted_prior,
+                kind,
+                started,
+                "redispatch",
+                clock.tick,
+            );
+        }
 
         *outcome = ActionOutcome {
             action_submitted: ActionSummary {
@@ -6669,7 +7042,9 @@ mod regression_tests {
     fn cancel_then_redispatch_world() -> (World, Entity) {
         let mut world = World::new();
         world.insert_resource(GameParamsRes(GameParams::default()));
-        world.insert_resource(SimClock::new(60.0, false));
+        let mut clock = SimClock::new(60.0, false);
+        clock.tick = 7;
+        world.insert_resource(clock);
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(PowerStatus {
             operational: true,
@@ -6693,11 +7068,13 @@ mod regression_tests {
                     building_material: false,
                 }),
                 ActionOutcome::default(),
+                crate::ecs::components::InterruptedPrior::default(),
                 Inventory::new(4),
                 OngoingAction {
                     action: Action::Gather { resource_node: 10 },
                     ticks_remaining: 5,
                     target_entity: None,
+                    started_tick: 3,
                 },
             ))
             .id();
@@ -6729,6 +7106,32 @@ mod regression_tests {
             "movement->gather->process should observe the redispatched Process's \
              FailedPrecondition, got {:?}",
             forward,
+        );
+
+        // #182: even though apply_process overwrote the gather's Interrupted
+        // outcome in the same tick, the interrupt survives in the
+        // InterruptedPrior sidecar and is publishable for this tick.
+        let prior = world
+            .get::<crate::ecs::components::InterruptedPrior>(agent)
+            .unwrap();
+        let record = prior
+            .0
+            .as_ref()
+            .expect("same-tick overwrite must not erase interrupted_prior");
+        assert_eq!(record.kind, "gather");
+        assert_eq!(record.cause, "redispatch");
+        assert_eq!(
+            record.ticks_elapsed, 4,
+            "started tick 3, interrupted tick 7"
+        );
+        assert_eq!(record.recorded_tick, 7);
+        assert!(
+            prior.wire_for_tick(7).is_some(),
+            "interrupt must be published on the tick it was recorded",
+        );
+        assert!(
+            prior.wire_for_tick(8).is_none(),
+            "interrupt must not leak into later ticks' observations",
         );
 
         // Reversed order surfaces a different, but equally deterministic,
@@ -7689,5 +8092,490 @@ mod regression_tests {
                 "at clock.tick={clock_tick}, ticks_remaining decrement should be {expected_delta}"
             );
         }
+    }
+
+    // #160: a failed action must be consumed from the ActionBuffer so it does
+    // not silently re-fire on the next tick with a fresh (stale-looking)
+    // failure outcome.
+    #[test]
+    fn failed_deposit_is_consumed_and_does_not_refire_next_tick() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_deposit);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(ThroughputTracker::default());
+
+        // Empty inventory: the deposit fails its slot precondition.
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Exhausted(false),
+                ActionBuffer(Action::Deposit { target: 0, slot: 0 }),
+                ActionOutcome::default(),
+                Inventory::new(2),
+            ))
+            .id();
+
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ThermalRegulator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            PowerGenerator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            Biofilter {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        {
+            let outcome = world.get::<ActionOutcome>(agent).unwrap();
+            assert_eq!(outcome.result.as_str(), "failed_precondition");
+            let first_outcome_tick = outcome.outcome_tick;
+            assert!(
+                matches!(world.get::<ActionBuffer>(agent).unwrap().0, Action::Noop),
+                "failed deposit must consume the action buffer",
+            );
+
+            // Next tick: nothing should re-execute; the outcome is untouched.
+            world.resource_mut::<SimClock>().tick += 1;
+            schedule.run(&mut world);
+            world.flush();
+            let outcome = world.get::<ActionOutcome>(agent).unwrap();
+            assert_eq!(
+                outcome.outcome_tick, first_outcome_tick,
+                "consumed action re-fired on the tick after its failure",
+            );
+        }
+    }
+
+    // #40: the ProcessingStation occupied counter is live. With a single
+    // slot, a second agent's Process is rejected with FailedPrecondition
+    // while the first is in flight, and occupied returns to 0 once the
+    // first completes.
+    #[test]
+    fn processing_slot_exhaustion_binds_and_occupancy_releases_on_completion() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_process);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(PowerStatus {
+            operational: true,
+            comm_range_factor: 1.0,
+            perception_factor: 1.0,
+        });
+
+        let spawn_agent = |world: &mut World, id: u32| {
+            let mut inventory = Inventory::new(4);
+            inventory.slots[0] = Some(InventorySlot {
+                item_type: ItemType::CryoCrystal,
+                quantity: 2,
+                quality: 1.0,
+            });
+            world
+                .spawn((
+                    AgentId(id),
+                    Position(Position2D { x: 0.0, y: 0.0 }),
+                    Energy {
+                        current: 100.0,
+                        max: 100.0,
+                        regen_rate: 0.0,
+                    },
+                    Exhausted(false),
+                    ActionBuffer(Action::Process {
+                        input_slot: 0,
+                        station: 0,
+                        building_material: false,
+                    }),
+                    ActionOutcome::default(),
+                    inventory,
+                ))
+                .id()
+        };
+        let first = spawn_agent(&mut world, 0);
+        let second = spawn_agent(&mut world, 1);
+
+        let outpost = world
+            .spawn((
+                Outpost,
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                ProcessingStation {
+                    slots: 1,
+                    occupied: 0,
+                    operational: true,
+                },
+            ))
+            .id();
+
+        // Tick 0: the first agent claims the only slot; the second is
+        // rejected in the same tick.
+        schedule.run(&mut world);
+        world.flush();
+
+        let first_result = world.get::<ActionOutcome>(first).unwrap().result.as_str();
+        let second_result = world.get::<ActionOutcome>(second).unwrap().result.as_str();
+        let (started, rejected) = match (first_result, second_result) {
+            ("started", _) => (first, second),
+            (_, "started") => (second, first),
+            other => panic!("expected exactly one started process, got {:?}", other),
+        };
+        assert_eq!(
+            world.get::<ActionOutcome>(started).unwrap().result.as_str(),
+            "started"
+        );
+        assert_eq!(
+            world
+                .get::<ActionOutcome>(rejected)
+                .unwrap()
+                .result
+                .as_str(),
+            "failed_precondition",
+        );
+        assert_eq!(
+            world
+                .get::<ActionOutcome>(rejected)
+                .unwrap()
+                .detail
+                .as_deref(),
+            Some("all processing slots occupied"),
+        );
+        assert_eq!(world.get::<ProcessingStation>(outpost).unwrap().occupied, 1);
+
+        // Run the process to completion.
+        let duration = GameParams::default().process_duration;
+        for _ in 0..duration {
+            world.resource_mut::<SimClock>().tick += 1;
+            schedule.run(&mut world);
+            world.flush();
+        }
+        assert_eq!(
+            world.get::<ActionOutcome>(started).unwrap().result.as_str(),
+            "success",
+        );
+        assert!(world.get::<OngoingAction>(started).is_none());
+        assert_eq!(
+            world.get::<ProcessingStation>(outpost).unwrap().occupied,
+            0,
+            "occupied must return to 0 after completion",
+        );
+    }
+
+    // #160: the Exhausted result is a failure path like any other; the
+    // queued command must be consumed so it does not re-fire (and get
+    // re-penalized) every tick of the exhaustion, nor auto-resume when
+    // exhaustion ends.
+    #[test]
+    fn exhausted_process_is_consumed_and_does_not_refire_next_tick() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_process);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(PowerStatus {
+            operational: true,
+            comm_range_factor: 1.0,
+            perception_factor: 1.0,
+        });
+
+        let mut inventory = Inventory::new(4);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::CryoCrystal,
+            quantity: 2,
+            quality: 1.0,
+        });
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 0.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(true),
+                ActionBuffer(Action::Process {
+                    input_slot: 0,
+                    station: 0,
+                    building_material: false,
+                }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ProcessingStation {
+                slots: 2,
+                occupied: 0,
+                operational: true,
+            },
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert_eq!(outcome.result.as_str(), "exhausted");
+        let first_outcome_tick = outcome.outcome_tick;
+        assert!(
+            matches!(world.get::<ActionBuffer>(agent).unwrap().0, Action::Noop),
+            "exhausted process must consume the action buffer",
+        );
+
+        world.resource_mut::<SimClock>().tick += 1;
+        schedule.run(&mut world);
+        world.flush();
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert_eq!(
+            outcome.outcome_tick, first_outcome_tick,
+            "exhausted process re-fired on the tick after its failure",
+        );
+    }
+
+    // #182: a successfully starting Gather displaces an in-flight Process
+    // whose own cancel arm never fires (by the time apply_process runs, the
+    // OngoingAction is already Gather). The displacement must still record
+    // interrupted_prior for the process on that tick, exactly once.
+    #[test]
+    fn displacing_gather_start_records_interrupted_prior_for_process() {
+        use crate::ecs::components::{
+            Accessible, InterruptedPrior, NodeHarvestNoise, ResourceNodeId, ResourceNodeType,
+            ResourceQuality, ResourceQuantity, ResourceType,
+        };
+        use crate::systems::simulation::apply_gather;
+
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        // Production subset of the #185 chain order.
+        schedule.add_systems((apply_gather, apply_process).chain());
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        let mut clock = SimClock::new(60.0, false);
+        clock.tick = 7;
+        world.insert_resource(clock);
+        world.insert_resource(PowerStatus {
+            operational: true,
+            comm_range_factor: 1.0,
+            perception_factor: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                // Freshly dispatched gather whose preconditions all pass.
+                ActionBuffer(Action::Gather { resource_node: 10 }),
+                ActionOutcome::default(),
+                InterruptedPrior::default(),
+                Inventory::new(4),
+                OngoingAction {
+                    action: Action::Process {
+                        input_slot: 0,
+                        station: 0,
+                        building_material: false,
+                    },
+                    ticks_remaining: 12,
+                    target_entity: None,
+                    started_tick: 2,
+                },
+            ))
+            .id();
+        world.spawn((
+            ResourceNodeId(10),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ResourceNodeType(ResourceType::GeothermalOre),
+            ResourceQuantity {
+                current: 20.0,
+                max: 20.0,
+                regen_rate: 0.0,
+            },
+            ResourceQuality(0.8),
+            Accessible(true),
+            NodeHarvestNoise(1.0),
+            CurrentZone(ZoneId(0)),
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+
+        // The published outcome is the new gather's Started result.
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert_eq!(outcome.result.as_str(), "started");
+        assert_eq!(outcome.action_executed.action_type, "gather");
+        let ongoing = world.get::<OngoingAction>(agent).unwrap();
+        assert!(matches!(ongoing.action, Action::Gather { .. }));
+
+        // The displaced process is recorded for this tick, exactly once.
+        let prior = world.get::<InterruptedPrior>(agent).unwrap();
+        let record = prior
+            .0
+            .as_ref()
+            .expect("displacement must record interrupted_prior");
+        assert_eq!(record.kind, "process");
+        assert_eq!(record.cause, "redispatch");
+        assert_eq!(record.ticks_elapsed, 5, "started tick 2, displaced tick 7");
+        assert_eq!(record.recorded_tick, 7);
+        assert!(prior.wire_for_tick(7).is_some());
+        assert!(prior.wire_for_tick(8).is_none());
+    }
+
+    // #40: an interrupted process releases its slot.
+    #[test]
+    fn processing_slot_released_on_interrupt() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_process);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(PowerStatus {
+            operational: true,
+            comm_range_factor: 1.0,
+            perception_factor: 1.0,
+        });
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                // Redispatch: the buffer no longer holds the ongoing Process.
+                ActionBuffer(Action::Noop),
+                ActionOutcome::default(),
+                Inventory::new(4),
+                OngoingAction {
+                    action: Action::Process {
+                        input_slot: 0,
+                        station: 0,
+                        building_material: false,
+                    },
+                    ticks_remaining: 10,
+                    target_entity: None,
+                    started_tick: 0,
+                },
+            ))
+            .id();
+        let outpost = world
+            .spawn((
+                Outpost,
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                ProcessingStation {
+                    slots: 1,
+                    occupied: 1,
+                    operational: true,
+                },
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        assert!(world.get::<OngoingAction>(agent).is_none());
+        assert_eq!(
+            world.get::<ProcessingStation>(outpost).unwrap().occupied,
+            0,
+            "occupied must be released when the process is interrupted",
+        );
+    }
+
+    // #160: the movement helpers now receive the ActionBuffer and consume the
+    // Move command on their failure paths.
+    #[test]
+    fn failed_move_is_consumed_and_does_not_refire_next_tick() {
+        use crate::ecs::components::AgentLocation;
+
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_movement);
+
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(SimClock::new(60.0, false));
+
+        // Two zones with no route between them: the Move fails pathfinding.
+        world.spawn((
+            ZoneId(1),
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ZoneBounds,
+            crate::ecs::components::Terrain::Thawed,
+        ));
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: 100.0, y: 0.0 }),
+            ZoneBounds,
+            crate::ecs::components::Terrain::Thawed,
+        ));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Velocity(Position2D::default()),
+                CurrentZone(ZoneId(1)),
+                AgentLocation::InZone(ZoneId(1)),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Move {
+                    target: Position2D { x: 100.0, y: 0.0 },
+                }),
+                ActionOutcome::default(),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert_eq!(outcome.result.as_str(), "failed_precondition");
+        let first_outcome_tick = outcome.outcome_tick;
+        assert!(
+            matches!(world.get::<ActionBuffer>(agent).unwrap().0, Action::Noop),
+            "failed move must consume the action buffer",
+        );
+
+        world.resource_mut::<SimClock>().tick += 1;
+        schedule.run(&mut world);
+        world.flush();
+        let outcome = world.get::<ActionOutcome>(agent).unwrap();
+        assert_eq!(
+            outcome.outcome_tick, first_outcome_tick,
+            "consumed move re-fired on the tick after its failure",
+        );
     }
 }

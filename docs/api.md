@@ -406,7 +406,7 @@ All actions are externally tagged JSON/msgpack. Examples:
 {"Process": {"input_slot": 0, "station": 0}}
 ```
 
-`station` is the `station_id` from `available_actions.can_process`. Station 0 is the outpost. Set `building_material: true` to produce BuildingMaterial instead of the normal processed good:
+`station` is the `station_id` from `available_actions.can_process`. Station 0 is the outpost. Stations have a finite number of processing slots: each in-flight Process occupies one slot for its full duration (`base_status.processing_station.occupied_slots` counts them), and dispatching Process at a station with no open slot fails with `failed_precondition` ("all processing slots occupied"). Slots free when the process completes or is interrupted. Set `building_material: true` to produce BuildingMaterial instead of the normal processed good:
 
 ```json
 {"Process": {"input_slot": 0, "station": 0, "building_material": true}}

@@ -28,12 +28,18 @@ import json
 import sys
 from pathlib import Path
 
-import matplotlib
-import matplotlib.colors
-import matplotlib.patches
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+
+
+def _import_matplotlib():
+    """Import matplotlib lazily so load_sweep and the label helpers stay
+    usable (and unit-testable) without a plotting stack installed."""
+    import matplotlib
+    import matplotlib.colors
+    import matplotlib.patches
+    import matplotlib.pyplot as plt
+    return matplotlib, plt
 
 
 def load_sweep(sweep_dir: Path) -> pd.DataFrame:
@@ -60,12 +66,22 @@ def load_sweep(sweep_dir: Path) -> pd.DataFrame:
                 "elapsed_s": rec.get("elapsed_seconds"),
             }
             res = rec.get("result") or {}
+            gate = res.get("gate")
+            gate = gate if isinstance(gate, dict) else {}
             base.update({
                 "outcome": res.get("outcome"),
                 "survival_ticks": res.get("survival_ticks"),
                 "total_reward": res.get("total_reward"),
                 "mean_throughput": res.get("mean_throughput"),
                 "rate_limit_skips": res.get("rate_limit_skips", 0),
+                # Realized-cadence metrics (#184): the gate's max(1, round())
+                # clamp means the requested (K, cv) is not what was actually
+                # delivered, so figures must carry the realized values.
+                # Records from before the gate instrumentation lack
+                # result.gate and yield None here (handled at plot time).
+                "realized_mean_gap": gate.get("realized_mean_gap"),
+                "realized_cv": gate.get("realized_cv"),
+                "missed_boundary_redraws": gate.get("missed_boundary_redraws"),
             })
             rows.append(base)
     df = pd.DataFrame(rows)
@@ -129,13 +145,37 @@ def _facets(df: pd.DataFrame) -> list[tuple[str, str, str]]:
 
 
 def _cv_palette(cvs: list[float]) -> dict[float, tuple]:
+    matplotlib, _ = _import_matplotlib()
     cmap = matplotlib.colormaps.get_cmap("viridis")
     return {cv: cmap(i / max(1, len(cvs) - 1))
             for i, cv in enumerate(sorted(cvs))}
 
 
+def _cv_labels(df: pd.DataFrame) -> dict[float, str]:
+    """Legend labels per nominal cv, annotated with the realized jitter
+    actually delivered (#184). The gate's max(1, round()) clamp means high
+    nominal cv is not realized at small K, so the nominal number alone
+    mislabels the condition. Realized cv is strongly K-dependent for the
+    same reason, so the label shows the min-max range across K rather than
+    a pooled mean (per-cell values are in the heatmap). Records without
+    gate metadata (old sweeps) keep the plain nominal label."""
+    labels = {}
+    for cv in sorted(df["cv"].unique()):
+        realized = df[df["cv"] == cv]["realized_cv"].dropna()
+        if len(realized):
+            lo, hi = realized.min(), realized.max()
+            if f"{lo:.2f}" == f"{hi:.2f}":
+                labels[cv] = f"cv={cv:g} (realized {lo:.2f})"
+            else:
+                labels[cv] = f"cv={cv:g} (realized {lo:.2f}-{hi:.2f})"
+        else:
+            labels[cv] = f"cv={cv:g}"
+    return labels
+
+
 def _plot_metric_vs_K(df: pd.DataFrame, out_path: Path, *, metric: str,
                       ylabel: str, title: str) -> None:
+    _, plt = _import_matplotlib()
     facets = _facets(df)
     rows = 2  # one per episode (route_phased, route_interconnected)
     cols = 3  # heuristic, dp_replay/first_feasible, dp_replay/exhaustive
@@ -145,6 +185,7 @@ def _plot_metric_vs_K(df: pd.DataFrame, out_path: Path, *, metric: str,
     )
     cvs = sorted(df["cv"].unique())
     palette = _cv_palette(cvs)
+    cv_labels = _cv_labels(df)
 
     for idx, (agent, episode, mode) in enumerate(facets):
         ax = axes[idx // cols][idx % cols]
@@ -160,7 +201,7 @@ def _plot_metric_vs_K(df: pd.DataFrame, out_path: Path, *, metric: str,
             means_arr = np.asarray(means, dtype=float)
             stds_arr = np.asarray(stds, dtype=float)
             ax.plot(Ks, means_arr, "o-",
-                    color=palette[cv], label=f"cv={cv}")
+                    color=palette[cv], label=cv_labels[cv])
             if (stds_arr > 0).any():
                 ax.fill_between(Ks, means_arr - stds_arr, means_arr + stds_arr,
                                 color=palette[cv], alpha=0.18, linewidth=0)
@@ -168,7 +209,7 @@ def _plot_metric_vs_K(df: pd.DataFrame, out_path: Path, *, metric: str,
                 if lost:
                     ax.scatter([K], [m], marker="x", color="red", s=70, zorder=5)
         ax.set_title(_facet_label(agent, episode, mode), fontsize=10)
-        ax.set_xlabel("K (action interval ticks)")
+        ax.set_xlabel("K (requested action interval ticks)")
         ax.set_ylabel(ylabel)
         ax.grid(alpha=0.3)
     # Linear x-axis covering the active range; K=0 anchors the left.
@@ -212,6 +253,7 @@ def plot_survival_vs_K(df: pd.DataFrame, out_path: Path) -> None:
     Each row shares y so the cliff after K_max is visible at the same
     scale across columns. Episode horizon is marked as a dashed line.
     """
+    _, plt = _import_matplotlib()
     facets = _facets(df)
     rows = 2
     cols = 3
@@ -221,6 +263,7 @@ def plot_survival_vs_K(df: pd.DataFrame, out_path: Path) -> None:
     )
     cvs = sorted(df["cv"].unique())
     palette = _cv_palette(cvs)
+    cv_labels = _cv_labels(df)
 
     for idx, (agent, episode, mode) in enumerate(facets):
         ax = axes[idx // cols][idx % cols]
@@ -235,7 +278,8 @@ def plot_survival_vs_K(df: pd.DataFrame, out_path: Path) -> None:
                 continue
             means_arr = np.asarray(means, dtype=float)
             stds_arr = np.asarray(stds, dtype=float)
-            ax.plot(Ks, means_arr, "o-", color=palette[cv], label=f"cv={cv}")
+            ax.plot(Ks, means_arr, "o-", color=palette[cv],
+                    label=cv_labels[cv])
             if (stds_arr > 0).any():
                 ax.fill_between(Ks, means_arr - stds_arr, means_arr + stds_arr,
                                 color=palette[cv], alpha=0.18, linewidth=0)
@@ -246,7 +290,7 @@ def plot_survival_vs_K(df: pd.DataFrame, out_path: Path) -> None:
                 ax.axhline(horizon, color="gray", linestyle=":", alpha=0.6,
                            label=f"horizon ({horizon})")
         ax.set_title(_facet_label(agent, episode, mode), fontsize=10)
-        ax.set_xlabel("K (action interval ticks)")
+        ax.set_xlabel("K (requested action interval ticks)")
         ax.set_ylabel("survival ticks")
         ax.grid(alpha=0.3)
     Ks_all = sorted(df["K"].unique())
@@ -276,6 +320,7 @@ def plot_outcome_heatmap(df: pd.DataFrame, out_path: Path) -> None:
     on bottom), 3 columns (heuristic, dp_replay/first_feasible,
     dp_replay/exhaustive).
     """
+    matplotlib, plt = _import_matplotlib()
     facets = _facets(df)
     rows = 2
     cols = 3
@@ -313,8 +358,11 @@ def plot_outcome_heatmap(df: pd.DataFrame, out_path: Path) -> None:
 
         ax.imshow(grid, cmap=cmap, vmin=0, vmax=2, aspect="auto",
                   origin="lower")
-        # Annotate each cell with mean(total_reward) over seeds; second line
-        # shows wins/total when not unanimous.
+        # Annotate each cell with mean(total_reward) over seeds; a second
+        # line shows wins/total when not unanimous; a final line carries
+        # the realized cadence (#184): g = realized mean gap in ticks,
+        # mb = missed-boundary redraws summed over seeds. Cells from old
+        # records without gate metadata omit that line.
         for i, cv in enumerate(cvs):
             for j, K in enumerate(Ks):
                 cell = sub[(sub["cv"] == cv) & (sub["K"] == K)]
@@ -328,14 +376,20 @@ def plot_outcome_heatmap(df: pd.DataFrame, out_path: Path) -> None:
                 label = f"{rew:.1f}"
                 if 0 < wins < len(outcomes):
                     label += f"\n{wins}/{len(outcomes)}w"
+                realized = cell["realized_mean_gap"].dropna()
+                if len(realized):
+                    label += f"\ng={realized.mean():.1f}"
+                    missed = cell["missed_boundary_redraws"].dropna()
+                    if len(missed):
+                        label += f" mb={missed.sum():.0f}"
                 ax.text(j, i, label, ha="center", va="center",
                         fontsize=7, color="white")
         ax.set_xticks(range(len(Ks)))
         ax.set_xticklabels(Ks)
         ax.set_yticks(range(len(cvs)))
         ax.set_yticklabels([f"{cv:g}" for cv in cvs])
-        ax.set_xlabel("K")
-        ax.set_ylabel("cv")
+        ax.set_xlabel("K (requested)")
+        ax.set_ylabel("cv (nominal)")
         ax.set_title(_facet_label(agent, episode, mode), fontsize=10)
     for j in range(len(facets), rows * cols):
         axes[j // cols][j % cols].set_visible(False)
@@ -349,7 +403,11 @@ def plot_outcome_heatmap(df: pd.DataFrame, out_path: Path) -> None:
     ]
     fig.legend(handles=legend_handles, loc="lower center", ncol=3,
                frameon=False, bbox_to_anchor=(0.5, -0.02))
-    fig.suptitle("Outcome heatmap (cell label = total_reward)", fontsize=12)
+    fig.suptitle(
+        "Outcome heatmap (cell: total_reward; g = realized mean gap ticks, "
+        "mb = missed boundary redraws)",
+        fontsize=12,
+    )
     fig.tight_layout(rect=(0.0, 0.03, 1.0, 0.97))
     fig.savefig(str(out_path), dpi=120, bbox_inches="tight")
     plt.close(fig)
@@ -358,6 +416,7 @@ def plot_outcome_heatmap(df: pd.DataFrame, out_path: Path) -> None:
 
 def plot_cv_effect(df: pd.DataFrame, out_path: Path) -> None:
     """One subplot per K (only Ks where any facet wins); reward vs cv."""
+    matplotlib, plt = _import_matplotlib()
     facets = _facets(df)
     Ks = sorted(df["K"].unique())
     # Only include Ks where at least one facet won, to focus the view.
@@ -413,7 +472,8 @@ def plot_cv_effect(df: pd.DataFrame, out_path: Path) -> None:
                     ax.scatter([c], [cg["total_reward"].mean()],
                                marker="x", color="red", s=80, zorder=5)
         ax.set_title(f"K={K}", fontsize=10)
-        ax.set_xlabel("cv (jitter coefficient of variation)")
+        ax.set_xlabel("nominal cv (jitter CoV; realized cv is lower at "
+                      "small K, see heatmap)")
         ax.set_ylabel("total reward")
         ax.grid(alpha=0.3)
     for j in range(len(interesting_Ks), rows * cols):

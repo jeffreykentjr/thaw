@@ -38,6 +38,7 @@ except ModuleNotFoundError:  # pragma: no cover - environment shim
 import config_feasibility as cf
 import dp_schedule_optimizer as dp
 import dp_replay_agent as replay
+import heuristic_agent as heuristic
 from dp_schedule_optimizer import LaneTrip, ComboTrip, RoundInfo, RoundAction
 from dp_replay_agent import (
     lane_trip_actions,
@@ -53,6 +54,116 @@ from dp_replay_agent import (
     ObservationRefreshError,
     ActionSpec,
 )
+
+
+class RegisteredDurationTest(unittest.TestCase):
+    """#139: unknown blocking action types fail loud instead of silently
+    inheriting a 2000-tick watchdog deadline."""
+
+    def test_known_type_returns_registered_duration(self):
+        durations = {"gather": 5, "process": 7}
+        self.assertEqual(
+            replay.require_registered_duration("process", durations), 7
+        )
+        self.assertEqual(
+            heuristic.require_registered_duration("gather", durations), 5
+        )
+
+    def test_unknown_type_raises_and_names_the_type(self):
+        for module in (replay, heuristic):
+            with self.subTest(module=module.__name__):
+                with self.assertRaisesRegex(ValueError, "teleport"):
+                    module.require_registered_duration(
+                        "teleport", {"gather": 5}
+                    )
+
+    def test_silent_fallback_constant_is_gone(self):
+        for module in (replay, heuristic):
+            self.assertFalse(
+                hasattr(module, "DEFAULT_ACTION_DURATION_TICKS"),
+                f"{module.__name__} still has the silent fallback constant",
+            )
+
+
+class DivergenceGateTest(unittest.TestCase):
+    """#197: replay divergence gates hard with outcome plan_divergence."""
+
+    def summary(self, **kwargs):
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            result = replay._print_summary(
+                "route_phased", 10, None, 0.0, seed=0, **kwargs
+            )
+        return result, stdout.getvalue()
+
+    def test_clean_run_is_not_divergent(self):
+        result, _ = self.summary()
+        self.assertEqual(result["outcome"], "incomplete")
+        self.assertEqual(result["gather_failures"], {})
+        self.assertEqual(result["deposit_failures"], {})
+        self.assertEqual(result["overrun_rounds"], 0)
+        self.assertEqual(result["max_round_overrun_ticks"], 0)
+
+    def test_skipped_unresolved_gates(self):
+        result, _ = self.summary(skipped_unresolved=2)
+        self.assertEqual(result["outcome"], "plan_divergence")
+        self.assertFalse(result["win"])
+        self.assertIn("skipped_unresolved=2", result["outcome_error"])
+
+    def test_gather_and_deposit_failures_gate(self):
+        result, _ = self.summary(gather_failures={"no node": 3})
+        self.assertEqual(result["outcome"], "plan_divergence")
+        self.assertEqual(result["gather_failures"], {"no node": 3})
+        result, _ = self.summary(deposit_failures={"buffer full": 1})
+        self.assertEqual(result["outcome"], "plan_divergence")
+        self.assertEqual(result["deposit_failures"], {"buffer full": 1})
+
+    def test_round_overrun_gates_and_reports_max(self):
+        result, _ = self.summary(
+            overrun_rounds=1, max_round_overrun_ticks=37
+        )
+        self.assertEqual(result["outcome"], "plan_divergence")
+        self.assertEqual(result["overrun_rounds"], 1)
+        self.assertEqual(result["max_round_overrun_ticks"], 37)
+        self.assertIn("max 37 ticks", result["outcome_error"])
+
+    def test_move_mismatches_do_not_gate(self):
+        # Documented decision (docs/plan_workstream_B3_handoff.md): the
+        # within-round drift count is the known synchronized-round model
+        # gap and must not trip the divergence gate.
+        result, out = self.summary(move_mismatches=400)
+        self.assertNotEqual(result["outcome"], "plan_divergence")
+        self.assertEqual(result["move_mismatches"], 400)
+        self.assertIn("Within-round drift", out)
+
+    def test_forced_outcome_takes_precedence(self):
+        result, _ = self.summary(
+            skipped_unresolved=1,
+            outcome_override="infrastructure_failure",
+            outcome_error="synthetic bridge failure",
+        )
+        self.assertEqual(result["outcome"], "infrastructure_failure")
+
+    def test_compute_round_overruns(self):
+        round_ends = [800, 1600, 2400]
+        self.assertEqual(
+            replay.compute_round_overruns(
+                {0: 700, 1: 1620, 2: 2450}, round_ends
+            ),
+            (2, 50),
+        )
+        self.assertEqual(
+            replay.compute_round_overruns({}, round_ends), (0, 0)
+        )
+
+    def test_planned_tick_zero_is_not_exempt(self):
+        # #197: planned_tick 0 is a real plan time (round 0 starts at
+        # tick 0); only None means "no planned tick recorded".
+        spec = ActionSpec(action_name="move_to", kind="move", planned_tick=0)
+        self.assertIsNotNone(spec.planned_tick)
+        self.assertIsNone(
+            ActionSpec(action_name="move_to", kind="move").planned_tick
+        )
 
 
 class LaneTripActionsTest(unittest.TestCase):

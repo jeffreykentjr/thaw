@@ -22,6 +22,7 @@ import itertools
 import json
 import math
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -33,19 +34,28 @@ from typing import Any
 
 try:
     from . import factorial_configs
-    from .common import ROOT, require_clean_pushed, sha256_file, write_json
+    from .common import ROOT, find_thaw_sim, require_clean_pushed, sha256_file, write_json
 except ImportError:
     import factorial_configs
-    from common import ROOT, require_clean_pushed, sha256_file, write_json
+    from common import ROOT, find_thaw_sim, require_clean_pushed, sha256_file, write_json
 
 
 BATCH_ID = "factorial-v2"
 CANONICAL_OUT_DIR = (
     ROOT / "rebuttal" / "runs" / "factorial_v2"
 ).resolve()
-PYTHON = (ROOT / ".venv" / "bin" / "python").resolve()
+def _resolve_simulator() -> Path:
+    """Locate thaw-sim via the shared helper (THAW_SIM_BINARY override,
+    newest of debug/release, then PATH; see common.find_thaw_sim)."""
+    return find_thaw_sim()
+
+
+
+# sys.executable verbatim: resolving it would dereference a venv symlink to
+# the base interpreter and drop the venv's site-packages in children.
+PYTHON = Path(sys.executable)
 AGENT = (ROOT / "tools" / "baselines" / "heuristic_agent.py").resolve()
-SIMULATOR = (ROOT / "target" / "release" / "thaw-sim").resolve()
+SIMULATOR = _resolve_simulator()
 RUNNER = Path(__file__).resolve()
 TICK_RATE = 60
 MAX_STEPS = 40_000
@@ -1106,7 +1116,9 @@ def execute(args: argparse.Namespace) -> int:
         raise RuntimeError("--run-timeout-seconds must be positive")
     factorial_configs.verify_matrix()
     if not SIMULATOR.is_file() or not os.access(SIMULATOR, os.X_OK):
-        raise RuntimeError("build target/release/thaw-sim before running")
+        raise RuntimeError(
+            f"thaw-sim binary not found or not executable: {SIMULATOR}"
+        )
 
     with batch_lock(out_dir):
         manifest_path = out_dir / "manifest.json"

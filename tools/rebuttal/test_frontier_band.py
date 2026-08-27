@@ -61,7 +61,9 @@ class ConditionMatrixTest(unittest.TestCase):
 class OutputLayoutTest(unittest.TestCase):
     def test_condition_output_paths_and_run_id(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out_dir = Path(tmp) / "frontier_band_v1"
+            # resolve() so the expectation matches output_paths on platforms
+            # where the tempdir is a symlink (macOS /var -> /private/var).
+            out_dir = Path(tmp).resolve() / "frontier_band_v1"
             condition_dir = out_dir / "terra_24hz"
             spec = band.condition_specs("terra_24hz", band.DEFAULT_MAX_STEPS)[3]
             self.assertEqual(spec["seed"], 3)

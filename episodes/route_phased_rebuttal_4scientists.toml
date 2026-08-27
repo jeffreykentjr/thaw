@@ -201,7 +201,7 @@ y = 0.0
 [outpost]
 zone_id = 0
 initial_integrity = 100.0
-processing_slots = 2
+processing_slots = 4
 
 [agents]
 count = 4
@@ -213,11 +213,11 @@ perception_range = 10000.0
 inventory_slots = 4
 
 [fauna]
-grazer_noise_threshold = 999.0
+grazer_noise_threshold = 999999.0
 grazer_pack_size_min = 1
 grazer_pack_size_max = 1
-stalker_stationary_threshold = 999
-stalker_biosphere_threshold = 0.99
+stalker_stationary_threshold = 999999999
+stalker_biosphere_threshold = 999.0
 leviathan_biosphere_threshold = 0.99
 leviathan_spawn_chance_per_tick = 0.0
 leviathan_departure_ticks = 300

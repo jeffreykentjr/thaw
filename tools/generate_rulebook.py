@@ -4,8 +4,18 @@
 from __future__ import annotations
 
 import argparse
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib
+
+    def _load_toml_text(text: str) -> dict:
+        return tomllib.loads(text)
+except ModuleNotFoundError:  # Python < 3.11: fall back to the toml package
+    import toml as _toml
+
+    def _load_toml_text(text: str) -> dict:
+        return _toml.loads(text)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -40,18 +50,32 @@ MOVEMENT_LINES = [
     "- Watch the LOCATION line in each observation: kind=in_zone vs kind=on_route tells you which actions are valid.",
 ]
 
-def _integrity_lines(process_duration: int) -> list[str]:
-    """Subsystem failure-model lines, with the process-duration example derived
-    from the loaded config so it stays correct for mini variants that divide
-    the durations down."""
+def _integrity_lines(process_duration: int, tick_compression: float = 1.0) -> list[str]:
+    """Subsystem failure-model lines, with the process-duration example and the
+    per-tick rates derived from the loaded config so they stay correct for
+    mini variants that divide the durations down and for configs whose
+    tick_compression scales the sim's hardcoded per-tick rates (the same
+    scaling the sim applies: OFFLINE_INTEGRITY_DRAIN_UNIT * tc,
+    SUBSYSTEM_HEALTH_DEGRADE_RATE * tc)."""
+    tc = float(tick_compression or 1.0)
+    base = 0.05 * tc
+    health_decay = (1.0 / 60.0) * tc
+
+    def _ticks_per_point(rate: float) -> str:
+        ticks = 1.0 / rate
+        if ticks >= 2.0:
+            return f"1% integrity per {ticks:.0f} ticks"
+        return f"{ticks:.1f} ticks per 1%"
+
     return [
         "- Each subsystem has two values: buffer (depleted by drain, refilled by deposit) and health (decays only when the subsystem is non-operational).",
-        "- A subsystem becomes non-operational when its buffer reaches 0 OR its health reaches 0. While non-operational, health decays at 1/60 per tick (~0.017/tick).",
+        f"- A subsystem becomes non-operational when its buffer reaches 0 OR its health reaches 0. While non-operational, health decays at {health_decay:.3f}/tick.",
         "- Refilling the buffer before health reaches 0 restores the subsystem; an empty buffer is recoverable, an empty health is terminal.",
-        "- Base outpost integrity drain is 0 when all subsystems are operational. Each offline subsystem adds 0.05 * n_offline^2 per tick:",
-        "    n_offline=1 -> 0.05/tick (1% integrity per 20 ticks)",
-        "    n_offline=2 -> 0.20/tick (1% integrity per 5 ticks; cascade!)",
-        "    n_offline=3 -> 0.45/tick (~2 ticks per 1%; terminal in seconds)",
+        f"- Base outpost integrity drain is 0 when all subsystems are operational. Each offline subsystem adds {base:.3g} * n_offline^2 per tick:",
+        f"    n_offline=1 -> {base:.2f}/tick ({_ticks_per_point(base)})",
+        f"    n_offline=2 -> {base * 4:.2f}/tick ({_ticks_per_point(base * 4)}; cascade!)",
+        f"    n_offline=3 -> {base * 9:.2f}/tick ({_ticks_per_point(base * 9)}; terminal fast)",
+        "- Those rates are a floor: cold damage (thermal offline) and contamination (biofilter offline) add further integrity drain on top.",
         "- Thermal offline throttles outpost energy regen to 25% of nominal.",
         f"- Power offline doubles processing duration (a {process_duration}-tick Process becomes {process_duration * 2} ticks).",
         "- Priority: refill the buffer that is closest to 0. Once two subsystems go offline at once the cascade is fast.",
@@ -89,14 +113,25 @@ def _availability_lines(raw: dict) -> list[str]:
 
 
 def build_rulebook(config_path: Path) -> str:
-    raw = tomllib.loads(config_path.read_text())
+    """Build the rulebook text from a config file path (CLI entry point)."""
+    raw = _load_toml_text(config_path.read_text())
+    return build_rulebook_text(raw, config_path.stem)
+
+
+def build_rulebook_text(raw: dict, config_label: str) -> str:
+    """Build the rulebook text from an already-parsed episode config dict.
+
+    Split out from build_rulebook so in-process consumers holding a parsed
+    TOML (openreward/server.py generates the SOP rulebook per episode at
+    setup()) can share the exact builder the CLI uses.
+    """
     outpost = raw.get("outpost", {})
     thermal = float(outpost.get("thermal", {}).get("drain_rate", 0.0) or 0.0)
     power = float(outpost.get("power", {}).get("drain_rate", 0.0) or 0.0)
     biofilter = float(outpost.get("biofilter", {}).get("drain_rate", 0.0) or 0.0)
     params = raw.get("params", {}) or {}
     process_duration = int(params.get("process_duration", 30) or 30)
-    config_label = config_path.stem
+    tick_compression = float(params.get("tick_compression", 1.0) or 1.0)
 
     lines = [
         "THAW SOP RULEBOOK",
@@ -113,7 +148,7 @@ def build_rulebook(config_path: Path) -> str:
         *MOVEMENT_LINES,
         "",
         "Subsystem failure model:",
-        *_integrity_lines(process_duration),
+        *_integrity_lines(process_duration, tick_compression),
         "",
         "Resource availability:",
         *_availability_lines(raw),

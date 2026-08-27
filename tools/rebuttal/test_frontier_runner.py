@@ -988,6 +988,10 @@ class FrontierRunnerTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "foreign run"):
                 runner.terminate_recovered_child(running)
 
+    @unittest.skipUnless(
+        sys.platform.startswith("linux"),
+        "child_supervisor journals /proc start ticks; Linux only",
+    )
     def test_supervisor_cannot_execute_before_durable_release(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -1028,6 +1032,10 @@ class FrontierRunnerTest(unittest.TestCase):
             self.assertEqual(process.wait(timeout=5), 0)
             self.assertEqual(marker.read_text(), "ok")
 
+    @unittest.skipUnless(
+        sys.platform.startswith("linux"),
+        "process_group_members scans /proc; Linux only",
+    )
     def test_live_cleanup_reaps_descendant_after_leader_exits(self):
         script = (
             "import signal,subprocess,sys,time;"

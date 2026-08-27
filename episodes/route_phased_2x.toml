@@ -262,14 +262,14 @@ regen_rate = 0.005
 requires_thaw_level = 0.5
 harvest_noise = 2.5
 
-# -- Fauna: disabled-ish (thresholds cranked). --
+# -- Fauna: disabled. Thresholds set to the route_interconnected unreachable values. --
 
 [fauna]
-grazer_noise_threshold = 999.0
+grazer_noise_threshold = 999999.0
 grazer_pack_size_min = 1
 grazer_pack_size_max = 1
-stalker_stationary_threshold = 999
-stalker_biosphere_threshold = 0.99
+stalker_stationary_threshold = 999999999
+stalker_biosphere_threshold = 999.0
 leviathan_biosphere_threshold = 0.99
 leviathan_spawn_chance_per_tick = 0.0
 leviathan_departure_ticks = 150

@@ -80,6 +80,7 @@ from .reward import (
     emit_dispatch_reward,
     emit_interrupt_penalty,
     should_emit_interrupt,
+    should_emit_interrupt_from_prior,
 )
 from . import tasks as task_module
 
@@ -121,9 +122,52 @@ _STREAM_PROGRESS_CHANNELS: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Qu
 
 
 def _load_rulebook_text() -> str:
+    """Static repo-root rulebook.txt (generated from route_phased).
+
+    LEGACY FALLBACK ONLY: setup() generates the rulebook per-episode from the
+    loaded config via tools/generate_rulebook (#187); this file is read only
+    when that in-process build fails, and its numbers are then only correct
+    for route_phased-shaped configs.
+    """
     if not _RULEBOOK_PATH.exists():
         return ""
     return _RULEBOOK_PATH.read_text().strip()
+
+
+def _generate_rulebook_text(config_name: str) -> str | None:
+    """Build the SOP rulebook for the named episode config in-process (#187).
+
+    Imports tools/generate_rulebook.py by file path (tools/ is not a package)
+    and runs the same builder the CLI uses against the same TOML SimManager
+    loads, so the injected rulebook always reflects the active episode's
+    durations, drain rates, and tick_compression instead of the static
+    route_phased snapshot in rulebook.txt. Returns None on any failure so the
+    caller can fall back to the static file.
+    """
+    candidates = [
+        _PROJECT_ROOT / "episodes" / f"{config_name}.toml",
+        _PROJECT_ROOT / "episodes" / "demand" / f"{config_name}.toml",
+    ]
+    config_path = next((p for p in candidates if p.is_file()), None)
+    if config_path is None:
+        return None
+    try:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "thaw_generate_rulebook",
+            _PROJECT_ROOT / "tools" / "generate_rulebook.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.build_rulebook(config_path).strip()
+    except Exception as e:
+        print(
+            f"warn: per-episode rulebook generation failed for "
+            f"{config_name!r}: {e!r}; falling back to static rulebook.txt",
+            file=sys.stderr,
+        )
+        return None
 
 
 def _normalize_action_name(name: str | None) -> str | None:
@@ -433,6 +477,8 @@ class ThawEnvironment(Environment):
         self._action_lock = threading.Lock()
         self._synchronous = False
         self._prompt_variant = "default"
+        # Per-episode SOP rulebook text, generated at setup() (#187).
+        self._rulebook_text = None
         self._condition_id = None
         self._grounded_observation = True
         self._legacy_early_game_hint = False
@@ -516,6 +562,14 @@ class ThawEnvironment(Environment):
         self._process_duration = int(params.get("process_duration", 30) or 30)
         self._apply_config_derived_tool_docs()
 
+        # Per-episode SOP rulebook (#187): generate from the loaded config so
+        # the sop prompt variant reflects the active episode's durations,
+        # drain rates, and tick_compression. The static rulebook.txt (a
+        # route_phased snapshot) is only a fallback if generation fails.
+        self._rulebook_text = (
+            _generate_rulebook_text(config_name) or _load_rulebook_text()
+        )
+
         # Wait briefly for first observations to arrive
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
@@ -554,7 +608,9 @@ class ThawEnvironment(Environment):
             f"{'synchronous' if self._synchronous else 'continuous'}"
         )
         if self._prompt_variant == "sop":
-            rulebook = _load_rulebook_text()
+            # Generated per-episode at setup(); static-file fallback covers
+            # tests that call get_prompt() without a full setup().
+            rulebook = self._rulebook_text or _load_rulebook_text()
             if rulebook:
                 prompt_text = (
                     "\n".join(header_lines)
@@ -607,10 +663,39 @@ class ThawEnvironment(Environment):
         }
         return self._tool_doc_overrides
 
+    def _interrupted_priors_since(self, agent_id, after_tick):
+        """Sim-authoritative interrupt records for this agent since `after_tick`.
+
+        Returns a list of interrupted_prior dicts ({kind, ticks_elapsed,
+        cause}), one per interruption tick, in tick order. The sim publishes
+        last_action_outcome.interrupted_prior exactly once, on the tick the
+        interruption happened (#182), so deduplicating on tick guards against
+        the same interruption being counted twice if the history ever held
+        more than one snapshot of a tick. An empty list means either no
+        interruption happened in the window or the sim predates the field --
+        callers fall back to the transient-result scan in that case.
+        """
+        if self.bridge is None:
+            return []
+        priors = []
+        seen_ticks = set()
+        for obs in self.bridge.recent_observations(agent_id):
+            tick = obs.get("tick", 0)
+            if tick <= after_tick or tick in seen_ticks:
+                continue
+            lao = obs.get("last_action_outcome") or {}
+            prior = lao.get("interrupted_prior")
+            if prior:
+                seen_ticks.add(tick)
+                priors.append(prior)
+        return priors
+
     def _interrupt_observed_since(self, agent_id, after_tick):
         """True if the sim reported an Interrupted outcome on a productive
         (gather/process) action for this agent on any tick after `after_tick`.
 
+        FALLBACK for sims predating the interrupted_prior field (#182): only
+        consulted when _interrupted_priors_since found nothing in the window.
         Scans the bridge's buffered observation history rather than a single
         latest observation, so a transient Interrupted result on the cancelling
         tick is still caught even when a fresh action has already started by the
@@ -1012,36 +1097,6 @@ class ThawEnvironment(Environment):
             reward_events: list[dict] = []
             new_lao = (agent_obs.get("last_action_outcome") or {})
             new_result = new_lao.get("result")
-            # Interrupt detection: if the agent had a productive (gather/
-            # process) action started/pending in its prior observation and
-            # this new dispatch actually started a different productive
-            # action, credit INTERRUPT_PENALTY. should_emit_interrupt
-            # excludes the same-kind continuation case (sim returns
-            # "pending" for re-dispatch of the same action) so a model that
-            # spams gather doesn't accumulate false-interrupt penalties.
-            #
-            # KNOWN LIMITATIONS handled by a future sim-authoritative
-            # `interrupted_prior` wire field (the sim is the only authority
-            # on same-tick ordering and same-kind cross-target dispatch):
-            #   1. Off-by-one at the natural-completion tick: a gather
-            #      that completed on the same tick a new dispatch arrives
-            #      may briefly false-positive as Pending in the OR's
-            #      prior-obs snapshot. Currently mitigated by gating on
-            #      new_result == "started" only.
-            #   2. Same-kind cross-target dispatch (gather A -> gather B
-            #      with different node_id) is a real interrupt at the sim
-            #      level but should_emit_interrupt skips it because the
-            #      kind matches. Without sim-authoritative target info we
-            #      under-count rather than risk false positives on
-            #      same-target re-dispatch (the more common case).
-            #   3. Sim-induced interruption (gather aborted by leviathan,
-            #      out-of-range, target depleted): the dispatch was
-            #      already credited at Started, but the sim later resolves
-            #      to Interrupted with no resource produced. The agent
-            #      keeps the +0.05/+0.10 dispatch reward unjustly. A
-            #      clawback could fire on the next dispatch where prev_lao
-            #      shows result=="interrupted", but is not implemented in
-            #      this PR (deferred with the wire-field plumbing).
             prev_agent_obs = (
                 self.prev_all_obs.get(agent_id) if self.prev_all_obs else None
             )
@@ -1050,30 +1105,50 @@ class ThawEnvironment(Environment):
             prev_kind = _normalize_action_name(
                 (prev_lao.get("action_executed") or {}).get("action_type")
             )
-            # Interrupt detection keys off the sim's DETERMINISTIC Interrupted
-            # ActionResult (A3 / #182). The sim emits result=="interrupted" on
-            # the tick a new dispatch cancels an in-flight gather/process. We
-            # look for that result either directly on the resolved observation
-            # (new_result) or anywhere in the ticks that elapsed during this
-            # dispatch (so we don't depend on which observation was latest when
-            # the poll loop exited). This closes the reward hole for same-kind
-            # switches (gather->gather different target, process->process) and
-            # for move/observe cancelling a gather/process, all of which used
-            # to net 0.0.
-            interrupted_signal = (
-                new_result == "interrupted"
-                or self._interrupt_observed_since(agent_id, tick_before)
-            )
-            if should_emit_interrupt(
-                prev_result, prev_kind,
-                "interrupted" if interrupted_signal else new_result,
-                requested_action,
-            ):
-                emit_interrupt_penalty(
-                    agent_id, prev_kind, reward_events,
-                    gather_duration=self._gather_duration,
-                    process_duration=self._process_duration,
+            # Interrupt attribution (#182). Authoritative path: the sim
+            # publishes last_action_outcome.interrupted_prior exactly once, on
+            # the tick an in-flight action was interrupted, even when a later
+            # apply_* system overwrote the visible Interrupted result in the
+            # same tick (#185). Scanning the elapsed ticks for that record
+            # covers the previously masked transitions (gather->process,
+            # gather->deposit/build/repair/repel) as well as everything the
+            # old transient scan saw. cause=="sim" records are surfaced but
+            # never penalised (environment-caused; punishing the victim), and
+            # a window that carries any prior skips the fallback so the same
+            # interruption can never be counted twice.
+            priors = self._interrupted_priors_since(agent_id, tick_before)
+            if priors:
+                for prior in priors:
+                    if should_emit_interrupt_from_prior(prior):
+                        emit_interrupt_penalty(
+                            agent_id, prior.get("kind"), reward_events,
+                            gather_duration=self._gather_duration,
+                            process_duration=self._process_duration,
+                        )
+                        # A single dispatch cancels at most one in-flight
+                        # action; emit at most one penalty per window.
+                        break
+            else:
+                # FALLBACK for sims predating interrupted_prior: key off the
+                # sim's deterministic Interrupted ActionResult, either on the
+                # resolved observation or anywhere in the elapsed ticks. On a
+                # #182-aware sim any Interrupted result co-publishes an
+                # interrupted_prior, so this branch is only reached when the
+                # field is genuinely absent (older sim) -- no double-count.
+                interrupted_signal = (
+                    new_result == "interrupted"
+                    or self._interrupt_observed_since(agent_id, tick_before)
                 )
+                if should_emit_interrupt(
+                    prev_result, prev_kind,
+                    "interrupted" if interrupted_signal else new_result,
+                    requested_action,
+                ):
+                    emit_interrupt_penalty(
+                        agent_id, prev_kind, reward_events,
+                        gather_duration=self._gather_duration,
+                        process_duration=self._process_duration,
+                    )
             # Per-action dispatch reward / failure penalty.
             # Deposit's success path is intentionally a no-op here: deposit
             # has no entry in _DISPATCH_REWARD_BY_KIND because its value

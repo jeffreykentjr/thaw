@@ -10,6 +10,7 @@ import json
 import math
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -23,6 +24,7 @@ from pathlib import Path
 try:
     from .common import (
         ROOT,
+        find_thaw_sim,
         require_clean_pushed,
         sha256_file,
         write_json,
@@ -30,14 +32,24 @@ try:
 except ImportError:
     from common import (
         ROOT,
+        find_thaw_sim,
         require_clean_pushed,
         sha256_file,
         write_json,
     )
 
-PYTHON = (ROOT / ".venv" / "bin" / "python").resolve()
+def _resolve_simulator() -> Path:
+    """Locate thaw-sim via the shared helper (THAW_SIM_BINARY override,
+    newest of debug/release, then PATH; see common.find_thaw_sim)."""
+    return find_thaw_sim()
+
+
+
+# sys.executable verbatim: resolving it would dereference a venv symlink to
+# the base interpreter and drop the venv's site-packages in children.
+PYTHON = Path(sys.executable)
 AGENT = (ROOT / "tools" / "baselines" / "llm_agent.py").resolve()
-SIMULATOR = (ROOT / "target" / "release" / "thaw-sim").resolve()
+SIMULATOR = _resolve_simulator()
 RUNNER = Path(__file__).resolve()
 CHILD_SUPERVISOR = (
     ROOT / "tools" / "rebuttal" / "child_supervisor.py"
@@ -1690,7 +1702,9 @@ def _execute_condition_locked(args) -> int:
             )
         git = require_clean_pushed()
     if not SIMULATOR.is_file() or not os.access(SIMULATOR, os.X_OK):
-        raise RuntimeError("build executable target/release/thaw-sim before running")
+        raise RuntimeError(
+            f"thaw-sim binary not found or not executable: {SIMULATOR}"
+        )
     specs = condition_specs(args.condition)
     new_manifest = None
     if existing_manifest is None:

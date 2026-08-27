@@ -50,6 +50,7 @@ pub struct AgentBundle {
     pub action_buffer: ActionBuffer,
     pub action_timestamp: ActionTimestamp,
     pub action_outcome: ActionOutcome,
+    pub interrupted_prior: InterruptedPrior,
     pub message_outbox: MessageOutbox,
     pub message_inbox: MessageInbox,
     pub bandwidth_budget: BandwidthBudget,
