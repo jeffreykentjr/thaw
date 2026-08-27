@@ -64,7 +64,6 @@ _BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repai
 MOVE_POLL_INTERVAL = 60
 NOOP_SKIP_TICKS = 12
 OBS_SNAPSHOT_TICK_BUCKET = 500
-DEFAULT_ACTION_DURATION_TICKS = 2000
 DRIFT_THRESHOLD_TICKS = 5
 GUIDED_SCHEDULE_SHA256 = (
     "31087804ef10f67782c75ada7b1a4701578baa714b583176cdb9ba972423a2d9"
@@ -83,6 +82,43 @@ _FALLBACK_ACTION_DURATIONS = {
 
 class ObservationRefreshError(RuntimeError):
     """Raised when the simulator bridge cannot provide a complete fresh view."""
+
+
+def compute_round_overruns(
+    round_last_dispatch: dict[int, int],
+    round_end_ticks: list[int],
+) -> tuple[int, int]:
+    """Count schedule rounds whose last dispatch exceeded their end tick.
+
+    Returns (overrun_rounds, max_overrun_ticks). A dispatch past the
+    round's end_tick means the executor was still issuing that round's
+    planned work after the DP said the round was over: replay divergence,
+    gated hard at overrun_rounds == 0 (#197).
+    """
+    overruns = [
+        last_tick - round_end_ticks[round_idx]
+        for round_idx, last_tick in round_last_dispatch.items()
+        if 0 <= round_idx < len(round_end_ticks)
+        and last_tick > round_end_ticks[round_idx]
+    ]
+    return len(overruns), max(overruns, default=0)
+
+
+def require_registered_duration(
+    req_name: str, action_durations: dict[str, int]
+) -> int:
+    """Fail loud on blocking action types with no registered duration.
+
+    A new blocking action type that silently fell back to a fixed
+    watchdog deadline would stall pending-outcome polling for ~2000
+    ticks before resolving (#139). Mirrored by heuristic_agent.py.
+    """
+    if req_name not in action_durations:
+        raise ValueError(
+            f"blocking action type '{req_name}' has no registered "
+            f"duration; register it in the action_durations table"
+        )
+    return action_durations[req_name]
 
 
 def validate_observation_snapshot(
@@ -225,7 +261,10 @@ class ActionSpec:
     target_x: float = 0.0
     target_y: float = 0.0
     dp_node_id: str = ""     # e.g. "config:3"
-    planned_tick: int = 0    # absolute, for drift diagnostics
+    # Absolute planned start tick, for drift diagnostics. None means "no
+    # planned tick recorded"; 0 is a real plan time (round 0 starts at
+    # tick 0), so guards must use `is not None`, never `> 0` (#197).
+    planned_tick: int | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -808,8 +847,10 @@ def validate_guided_settings(
     allowed_rates = {8, 12, 16, 24, 32, 40, 48, 60}
     if tick_rate not in allowed_rates:
         raise ValueError(f"unsupported guided tick rate: {tick_rate}")
-    if synchronous and tick_rate != 60:
-        raise ValueError("paused guided controls require 60 Hz")
+    # Paused (synchronous) guided runs are parameterized over the same
+    # rate grid as the continuous arm (#192); the old 60 Hz-only paused
+    # restriction was the confound that welded the paused control to a
+    # single cadence.
 
 
 def _prepare_replay_runtime(
@@ -852,10 +893,20 @@ def _prepare_replay_runtime(
     )
     ep_params = info.get("params", {})
 
+    # Missing keys fall back to _FALLBACK_ACTION_DURATIONS and emit a
+    # one-time stderr warning so typos/renames don't silently force-
+    # clear a still-running action via the past-deadline path (#139;
+    # same pattern as heuristic_agent._duration).
     def duration(ep_key: str, fallback_key: str) -> int:
         if ep_key in ep_params:
             return int(ep_params[ep_key])
-        return int(_FALLBACK_ACTION_DURATIONS[fallback_key])
+        fb = _FALLBACK_ACTION_DURATIONS[fallback_key]
+        print(
+            f"warn: episode_info.params missing '{ep_key}'; "
+            f"falling back to {fb} ticks",
+            file=sys.stderr,
+        )
+        return int(fb)
 
     action_durations = {
         "gather": duration("gather_duration", "gather"),
@@ -896,7 +947,9 @@ def run(
     aws_region: str = "us-east-2",
     wall_timeout_seconds: float = 3600.0,
     guidance_adapter_factory=None,
-) -> None:
+) -> int:
+    """Run the replay. Returns a process exit code: 0 on a clean replay,
+    1 when the divergence gate fired (outcome plan_divergence, #197)."""
     run_wall_start = _time.monotonic()
     if guided_mantle:
         validate_guided_settings(
@@ -1067,7 +1120,7 @@ def run(
         round_idx = _round_idx_for_tick(tick)
         rd_start = schedule[round_idx][0].start_tick if 0 <= round_idx < len(schedule) else 0
         rd_end = schedule[round_idx][0].end_tick if 0 <= round_idx < len(schedule) else 0
-        planned = spec.planned_tick if spec else (head.planned_tick if head else 0)
+        planned = spec.planned_tick if spec else (head.planned_tick if head else None)
 
         thermal = bs.get("thermal", {}) or {}
         power = bs.get("power", {}) or {}
@@ -1234,7 +1287,7 @@ def run(
                 "round_start_tick": rd_start,
                 "round_end_tick": rd_end,
                 "planned_tick": planned,
-                "drift_ticks": int(tick) - planned if planned > 0 else 0,
+                "drift_ticks": int(tick) - planned if planned is not None else 0,
             },
         }
         jsonl_fh.write(json.dumps(record) + "\n")
@@ -1244,6 +1297,10 @@ def run(
     gather_failures: dict[str, int] = {}
     move_mismatches = 0
     skipped_unresolved = 0
+    # Round-overrun tracking (#197): per planned round, the latest tick at
+    # which one of its actions was actually dispatched. A round whose last
+    # dispatch lands past its end_tick has overrun the DP plan.
+    round_last_dispatch: dict[int, int] = {}
     # Latency ablation: GLOBAL K-tick rate limit. Across the whole
     # population, at most one dispatch every K ticks. After dispatching at
     # tick T, the next dispatch is allowed at T + K. Between dispatches no
@@ -1439,7 +1496,10 @@ def run(
                             max_e = ss.get("max_energy", energy)
                             if energy < max_e - 1e-6:
                                 gate_reason = "energy_recharge"
-                            elif cur_tick < spec.planned_tick:
+                            elif (
+                                spec.planned_tick is not None
+                                and cur_tick < spec.planned_tick
+                            ):
                                 gate_reason = "planned_tick"
 
                     if gate_reason is None:
@@ -1631,7 +1691,7 @@ def run(
                     if req_name == "move":
                         expected = cur_tick + MOVE_POLL_INTERVAL
                     else:
-                        dur = ACTION_DURATIONS.get(req_name, DEFAULT_ACTION_DURATION_TICKS)
+                        dur = require_registered_duration(req_name, ACTION_DURATIONS)
                         # + 1 tick safety: the sim processes the ZMQ dispatch
                         # in its next sim step and exports obs at the end of
                         # that step, so the first obs reflecting our new
@@ -1650,10 +1710,22 @@ def run(
                 else:
                     idle_agents.append(next_aid)
 
-                # Drift diagnostic: if we're more than N ticks past the planned tick,
-                # count it.
-                if spec.planned_tick > 0 and cur_tick - spec.planned_tick > DRIFT_THRESHOLD_TICKS:
+                # Drift diagnostic: if we're more than N ticks past the planned
+                # tick, count it. `is not None`, not `> 0`: round 0 starts at
+                # planned_tick 0 and its actions must not be exempt (#197).
+                if (
+                    spec.planned_tick is not None
+                    and cur_tick - spec.planned_tick > DRIFT_THRESHOLD_TICKS
+                ):
                     move_mismatches += 1
+
+                # Round-overrun tracking (#197): remember the last dispatch
+                # tick for the round each spec was planned in.
+                if spec.planned_tick is not None and spec.kind != "noop":
+                    planned_round = _round_idx_for_tick(spec.planned_tick)
+                    previous = round_last_dispatch.get(planned_round)
+                    if previous is None or cur_tick > previous:
+                        round_last_dispatch[planned_round] = cur_tick
 
                 dispatched_aid = next_aid
                 dispatched_action_name = action_name
@@ -1749,6 +1821,8 @@ def run(
                     agent_id=dispatched_aid,
                     agent_prev_obs=dispatched_obs,
                     agent_curr_obs=all_obs.get(dispatched_aid),
+                    gather_duration=ACTION_DURATIONS["gather"],
+                    process_duration=ACTION_DURATIONS["process"],
                 )
                 total_reward += reward_this_tick
 
@@ -1815,8 +1889,8 @@ def run(
                         str(it.get("item_type", "?"))[:3] for it in inv
                         if it.get("item_type")
                     ) or "-"
-                    planned = dispatched_spec.planned_tick if dispatched_spec else 0
-                    drift = cur_tick - planned if planned > 0 else 0
+                    planned = dispatched_spec.planned_tick if dispatched_spec else None
+                    drift = cur_tick - planned if planned is not None else 0
                     print(
                         f"step={step:5d} tick={cur_tick:>6} "
                         f"a={dispatched_aid} {dispatched_action_name:8s} "
@@ -1835,7 +1909,7 @@ def run(
                     "config": config,
                     "seed": seed,
                     "synchronous": synchronous,
-                    "planned_tick": dispatched_spec.planned_tick if dispatched_spec else 0,
+                    "planned_tick": dispatched_spec.planned_tick if dispatched_spec else None,
                     "reward": reward_this_tick,
                 }
                 log_action(record)
@@ -1957,7 +2031,10 @@ def run(
         ):
             forced_outcome = "action_budget_exhausted"
         print(f"\nReached max steps ({max_steps}) or sim finished")
-        _print_summary(
+        overrun_rounds, max_round_overrun = compute_round_overruns(
+            round_last_dispatch, [rd.end_tick for rd, _ in schedule]
+        )
+        result_obj = _print_summary(
             config, step, final_result_obj, total_reward, seed,
             synchronous=synchronous,
             dp_min=dp_min,
@@ -1973,7 +2050,13 @@ def run(
             outcome_override=forced_outcome,
             outcome_error=forced_error,
             guided_mantle=guided_mantle,
+            overrun_rounds=overrun_rounds,
+            max_round_overrun_ticks=max_round_overrun,
         )
+        # Hard divergence gate (#197): a replay that skipped planned
+        # actions, hit gather/deposit failures, or overran round
+        # boundaries is not a valid DP feasibility witness.
+        return 1 if result_obj.get("outcome") == "plan_divergence" else 0
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
@@ -1995,6 +2078,7 @@ def _print_summary(
     action_interval_ticks=None, action_interval_jitter_cv=0.0,
     rate_limit_skips=0, max_ticks=None, gate_metadata=None,
     outcome_override=None, outcome_error=None, guided_mantle=False,
+    overrun_rounds=0, max_round_overrun_ticks=0,
 ):
     # `total_reward` is the raw dispatch-time SHAPING sum. Add the terminal
     # survival reward (A4) so total_reward is commensurable with the LLM/RL
@@ -2004,9 +2088,6 @@ def _print_summary(
     terminal_data = None
     if final_result and final_result.metadata:
         terminal_data = final_result.metadata
-        if terminal_data.get("outcome") == "died_unexpectedly":
-            outcome_override = "infrastructure_failure"
-            outcome_error = "simulator exited without terminal data"
 
     survival_ticks = terminal_data.get("survival_ticks") if terminal_data else None
     outcome = terminal_data.get("outcome", "unknown") if terminal_data else "incomplete"
@@ -2040,9 +2121,43 @@ def _print_summary(
     print(f"\n--- DP replay diagnostics ---")
     print(f"DP planned min-buffer: {dp_min:.2f}" if dp_min is not None else "DP planned min-buffer: n/a")
     print(f"Skipped (unresolved node IDs): {skipped_unresolved}")
-    print(f"Move actions dispatched >{DRIFT_THRESHOLD_TICKS} ticks past plan: {move_mismatches}")
+    print(
+        f"Within-round drift (dispatches >{DRIFT_THRESHOLD_TICKS} ticks "
+        f"past planned round start, oscillates without accumulating): "
+        f"{move_mismatches}"
+    )
     print(f"Gather failures: {dict(gather_failures or {})}")
     print(f"Deposit failures: {dict(deposit_failures or {})}")
+    print(
+        f"Round overruns (last dispatch past round end): {overrun_rounds} "
+        f"(max {max_round_overrun_ticks} ticks)"
+    )
+
+    # Hard divergence gate (#197). Documented decision: do NOT gate on
+    # move_mismatches (within-round drift is the known synchronized-round
+    # model gap, #49/#82; it oscillates within rounds without
+    # accumulating). Everything below IS accumulating divergence from the
+    # planned schedule and invalidates the feasibility witness. An
+    # already-forced outcome (infrastructure/provider/wall failures) keeps
+    # its label; those runs are discarded upstream anyway.
+    gather_failure_count = sum((gather_failures or {}).values())
+    deposit_failure_count = sum((deposit_failures or {}).values())
+    divergence_reasons = []
+    if skipped_unresolved > 0:
+        divergence_reasons.append(f"skipped_unresolved={skipped_unresolved}")
+    if gather_failure_count > 0:
+        divergence_reasons.append(f"gather_failures={gather_failure_count}")
+    if deposit_failure_count > 0:
+        divergence_reasons.append(f"deposit_failures={deposit_failure_count}")
+    if overrun_rounds > 0:
+        divergence_reasons.append(
+            f"overrun_rounds={overrun_rounds} "
+            f"(max {max_round_overrun_ticks} ticks)"
+        )
+    if outcome_override is None and divergence_reasons:
+        outcome_override = "plan_divergence"
+        outcome_error = "; ".join(divergence_reasons)
+        print(f"PLAN DIVERGENCE: {outcome_error}")
 
     result_obj = {
         "agent": "dp_replay",
@@ -2063,6 +2178,10 @@ def _print_summary(
         "dp_min": dp_min,
         "skipped_unresolved": skipped_unresolved,
         "move_mismatches": move_mismatches,
+        "gather_failures": dict(gather_failures or {}),
+        "deposit_failures": dict(deposit_failures or {}),
+        "overrun_rounds": overrun_rounds,
+        "max_round_overrun_ticks": max_round_overrun_ticks,
         "action_interval_ticks": action_interval_ticks,
         "action_interval_jitter_cv": action_interval_jitter_cv,
         "rate_limit_skips": rate_limit_skips,
@@ -2088,6 +2207,7 @@ def _print_summary(
             if k not in result_obj:
                 result_obj[k] = v
     print(f"RESULT_JSON: {json.dumps(result_obj)}")
+    return result_obj
 
 
 if __name__ == "__main__":
@@ -2144,7 +2264,7 @@ if __name__ == "__main__":
     parser.add_argument("--aws-region", default="us-east-2")
     parser.add_argument("--wall-timeout", type=float, default=3600.0)
     args = parser.parse_args()
-    run(
+    exit_code = run(
         args.config, args.tick_rate, args.max_steps,
         realtime=not args.no_realtime,
         seed=args.seed,
@@ -2162,3 +2282,4 @@ if __name__ == "__main__":
         aws_region=args.aws_region,
         wall_timeout_seconds=args.wall_timeout,
     )
+    raise SystemExit(exit_code)

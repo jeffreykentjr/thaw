@@ -293,7 +293,8 @@ def _format_map_geometry(episode_info):
     lines.append(
         f"  Action scale: move_speed={move_speed:.3f} units/tick "
         f"| gather={gather_duration} ticks "
-        f"| process={process_duration} ticks (60 if power offline)"
+        f"| process={process_duration} ticks "
+        f"({process_duration * 2} if power offline)"
     )
     if max_energy or energy_regen_rate or base_move_cost:
         lines.append(
@@ -545,18 +546,27 @@ def format_observation(
         f"| {_sub_str('Biofilter', biofilter)}"
     )
 
-    # Quadratic-cascade integrity-drain hint and recovery cues.
+    # Quadratic-cascade integrity-drain hint and recovery cues. The base
+    # 0.05/tick unit is scaled by the config's tick_compression, exactly as
+    # the sim scales it (OFFLINE_INTEGRITY_DRAIN_UNIT * tc), so this live
+    # hint always matches the GAME SUMMARY and the generated rulebook.
     n_offline = sum(
         1
         for sub in (thermal, power, biofilter)
         if not bool(sub.get("operational", True))
     )
     if n_offline > 0:
-        per_tick = 0.05 * n_offline * n_offline
+        params = (episode_info or {}).get("params") or {}
+        tick_compression = float(params.get("tick_compression", 1.0) or 1.0)
+        base_per_offline = 0.05 * tick_compression
+        per_tick = base_per_offline * n_offline * n_offline
         lines.append(
-            f"  Subsystems offline: {n_offline} -- integrity drains "
-            f"~{per_tick:.2f}/tick (formula: 0.05 * n_offline^2). "
-            f"Restore at least one to halt the cascade."
+            f"  Subsystems offline: {n_offline} -- integrity drains at least "
+            f"~{per_tick:.2f}/tick (formula: {base_per_offline:.3f} * "
+            f"n_offline^2; cold damage and contamination add more while "
+            f"thermal/biofilter are down). Each subsystem restored cuts the "
+            f"drain sharply (quadratic); it stops only when all three are "
+            f"back online."
         )
     # Power-recovery cue: an empty buffer with health still > 0 is the only
     # window in which a FuelRod deposit can restore the subsystem before
@@ -746,7 +756,7 @@ def _build_game_summary(
     return f"""GAME SUMMARY:
 You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you think and respond.{clock} You must balance how much time you spend thinking with how quickly you need to act.
 
-OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (drains every tick, refilled by depositing the matching processed good) and a health value. A subsystem goes OFFLINE the moment its buffer hits 0 (it stops operating even while health is still above 0); once offline, its health decays each tick until you refill the buffer. The outpost itself has integrity 100 which drains whenever one or more subsystems are offline -- that is, whenever a subsystem buffer is empty (the failure cascade), not only when health has reached 0. Win by surviving {duration} ticks. Lose if integrity reaches 0.{tc_note}
+OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (drains every tick, refilled by depositing the matching processed good) and a health value. A subsystem goes OFFLINE the moment its buffer hits 0 (its offline effect applies even while health is still above 0 -- e.g. power offline does not stop processing, it doubles the process duration); once offline, its health decays each tick until you refill the buffer. The outpost itself has integrity 100 which drains whenever one or more subsystems are offline -- that is, whenever a subsystem buffer is empty (the failure cascade), not only when health has reached 0. Win by surviving {duration} ticks. Lose if integrity reaches 0.{tc_note}
 
 RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
 
@@ -758,7 +768,7 @@ ACTIONS: Observe (free, no-action; lists every gatherable node in the agent's cu
 
 ENERGY: Actions cost energy. Agents regenerate in the outpost zone (throttled to 25% if thermal is offline). At 0 energy an agent is exhausted and can only move at half speed.
 
-SUBSYSTEMS: Thermal (refilled by HeatCell; offline throttles outpost energy regen to 25%). Power (refilled by FuelRod; offline doubles processing duration). Biofilter (refilled by FilterCompound; affects contamination/exposure). A subsystem is offline whenever its buffer is empty (or its health has reached 0); refilling the buffer before health reaches 0 fully recovers it. Each offline subsystem adds {base_per_offline:.3f}/tick of integrity drain (formula: {base_per_offline:.3f} * n_offline^2, where n_offline counts subsystems with an empty buffer or zero health), so two offline = {two_offline_drain:.2f}/tick.
+SUBSYSTEMS: Thermal (refilled by HeatCell; offline throttles outpost energy regen to 25%). Power (refilled by FuelRod; offline doubles processing duration). Biofilter (refilled by FilterCompound; affects contamination/exposure). A subsystem is offline whenever its buffer is empty (or its health has reached 0); refilling the buffer before health reaches 0 fully recovers it. Each offline subsystem adds {base_per_offline:.3f}/tick of integrity drain (formula: {base_per_offline:.3f} * n_offline^2, where n_offline counts subsystems with an empty buffer or zero health), so two offline = {two_offline_drain:.2f}/tick. That quadratic rate is a floor: cold damage (while thermal is offline) and contamination (while biofilter is offline) add further integrity drain on top.
 
 CORRUPTION: Agents in high-biosphere zones accumulate exposure. Phases: clean -> blending (actions may be deflected, messages unreliable) -> assimilated (fully corrupted). Monitor teammate behavior for signs of corruption.
 

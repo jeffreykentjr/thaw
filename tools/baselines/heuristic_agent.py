@@ -94,9 +94,6 @@ COMMIT_WINDOW_MAX_TICKS = 300
 MOVE_POLL_INTERVAL = 60
 # Periodic OBS snapshot cadence during long pending stretches.
 OBS_SNAPSHOT_TICK_BUCKET = 500
-# Watchdog fallback for unknown / fallback-duration action types: poll for
-# resolution after this many ticks even if the sim never reports completion.
-DEFAULT_ACTION_DURATION_TICKS = 2000
 # Energy thresholds used by pick_action's return-to-outpost / regen-at-outpost
 # policy. Fractions of max_energy.
 LOW_ENERGY_FRACTION = 0.20
@@ -111,6 +108,21 @@ _FALLBACK_ACTION_DURATIONS = {
     "build_comm_relay": 120,
     "repair": 60,
 }
+
+
+def require_registered_duration(req_name, action_durations):
+    """Fail loud on blocking action types with no registered duration.
+
+    A new blocking action type that silently fell back to a fixed
+    watchdog deadline would stall pending-outcome polling for ~2000
+    ticks before resolving (#139). Mirrored by dp_replay_agent.py.
+    """
+    if req_name not in action_durations:
+        raise ValueError(
+            f"blocking action type '{req_name}' has no registered "
+            f"duration; register it in the action_durations table"
+        )
+    return action_durations[req_name]
 
 
 def _action_request_name(payload):
@@ -805,7 +817,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     if req_name == "move":
                         expected = cur_tick + MOVE_POLL_INTERVAL
                     else:
-                        dur = ACTION_DURATIONS.get(req_name, DEFAULT_ACTION_DURATION_TICKS)
+                        dur = require_registered_duration(req_name, ACTION_DURATIONS)
                         expected = cur_tick + dur
                     start_pos = (obs.get("self_state") or {}).get("position")
                     pending[next_aid] = {
@@ -887,6 +899,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     agent_id=dispatched_aid,
                     agent_prev_obs=dispatched_obs,
                     agent_curr_obs=all_obs.get(dispatched_aid),
+                    gather_duration=ACTION_DURATIONS["gather"],
+                    process_duration=ACTION_DURATIONS["process"],
                 )
                 total_reward += reward_this_tick
 

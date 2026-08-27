@@ -10,6 +10,7 @@ import json
 import math
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from pathlib import Path
 try:
     from .common import (
         ROOT,
+        find_thaw_sim,
         require_clean_pushed,
         runtime_provenance,
         sha256_file,
@@ -29,19 +31,29 @@ try:
 except ImportError:
     from common import (
         ROOT,
+        find_thaw_sim,
         require_clean_pushed,
         runtime_provenance,
         sha256_file,
         write_json,
     )
 
-PYTHON = (ROOT / ".venv" / "bin" / "python").resolve()
+def _resolve_simulator() -> Path:
+    """Locate thaw-sim via the shared helper (THAW_SIM_BINARY override,
+    newest of debug/release, then PATH; see common.find_thaw_sim)."""
+    return find_thaw_sim()
+
+
+
+# sys.executable verbatim: resolving it would dereference a venv symlink to
+# the base interpreter and drop the venv's site-packages in children.
+PYTHON = Path(sys.executable)
 AGENT = (ROOT / "tools" / "baselines" / "dp_replay_agent.py").resolve()
 SCHEDULE = (
     ROOT
     / "rebuttal/runs/scripted_30seed/schedule_route_phased_exhaustive.json"
 ).resolve()
-SIMULATOR = (ROOT / "target/release/thaw-sim").resolve()
+SIMULATOR = _resolve_simulator()
 SCHEDULE_SHA256 = (
     "31087804ef10f67782c75ada7b1a4701578baa714b583176cdb9ba972423a2d9"
 )
@@ -55,11 +67,19 @@ EPISODE = "route_phased"
 INITIAL_RATES = (16, 24, 32, 40)
 HIGH_EXTENSION_RATES = (48, 60)
 LOW_EXTENSION_RATES = (12, 8)
+# Preregistered confirmation rates (#192). Fixed here, before any
+# confirmation data exists, instead of being derived at run time from the
+# n=1 seed-0 pilot outcomes (the old design's multiplicity problem). The
+# exploratory seed-0 pilot/extension phases remain selection-only
+# machinery; seed 0 never enters any estimand denominator, and numbers
+# from the superseded guided_v1 design are never reused.
+CONFIRMATION_RATES = (32, 40)
 VALID_OUTCOMES = {
     "win",
     "loss",
     "provider_failure",
     "planner_adherence_failure",
+    "plan_divergence",
     "action_budget_exhausted",
     "wall_budget_exhausted",
     "infrastructure_failure",
@@ -101,8 +121,11 @@ def utc_now() -> str:
 
 
 def condition_id(rate: int, synchronous: bool) -> str:
+    # Rate-parameterized for BOTH arms (#192): the paused arm runs the
+    # same rate grid as the continuous arm, so its condition ids carry
+    # the rate too.
     if synchronous:
-        return "terra_dp_guided_60hz_paused"
+        return f"terra_dp_guided_{rate}hz_paused"
     return f"terra_dp_guided_{rate}hz_continuous"
 
 
@@ -175,7 +198,13 @@ def result_validation_error(result: object, spec) -> str | None:
         return f"invalid guided outcome: {result.get('outcome')!r}"
     if type(result.get("steps")) is not int or result["steps"] < 0:
         return f"invalid guided steps: {result.get('steps')!r}"
-    for field in ("skipped_unresolved", "move_mismatches", "rate_limit_skips"):
+    for field in (
+        "skipped_unresolved",
+        "move_mismatches",
+        "rate_limit_skips",
+        "overrun_rounds",
+        "max_round_overrun_ticks",
+    ):
         if type(result.get(field)) is not int or result[field] < 0:
             return f"invalid guided {field}: {result.get(field)!r}"
     for field in ("total_reward", "dp_min", "action_interval_jitter_cv"):
@@ -264,29 +293,15 @@ def next_extension_specs(out_dir: Path) -> list[tuple[int, int, bool]]:
     return pending
 
 
-def confirmation_rates(out_dir: Path) -> tuple[int, int]:
-    require_completed_phase(out_dir, "pilot")
-    current = rate_outcomes(out_dir)
-    initial = {rate: current[rate] for rate in INITIAL_RATES if rate in current}
-    direction = extension_direction(initial)
-    if direction is not None:
-        require_completed_phase(out_dir, "extension")
-        candidates = (
-            HIGH_EXTENSION_RATES if direction == "high" else LOW_EXTENSION_RATES
-        )
-        if any(rate not in current for rate in candidates):
-            if selected_transition(current) is None:
-                raise RuntimeError("required cadence extension is incomplete")
-    transition = selected_transition(current)
-    if transition is None:
-        raise RuntimeError("pilot produced no eligible cadence transition")
-    return transition
-
-
 def validate_phase_preconditions(args, out_dir: Path) -> None:
     if args.phase == "smoke":
         return
-    if args.phase in {"pilot", "paused"}:
+    if args.phase == "confirmation" and args.rates:
+        raise ValueError(
+            "confirmation rates are preregistered constants; "
+            "do not pass --rates"
+        )
+    if args.phase in {"pilot", "paused", "confirmation"}:
         smoke = require_completed_phase(out_dir, "smoke")
         smoke_records = final_complete_records(
             phase_records(out_dir, "smoke")
@@ -305,14 +320,6 @@ def validate_phase_preconditions(args, out_dir: Path) -> None:
         if not args.resume and not next_extension_specs(out_dir):
             raise RuntimeError("no cadence extension is currently required")
         return
-    if args.phase == "confirmation":
-        if args.rates:
-            raise ValueError(
-                "confirmation rates are derived from pilot artifacts; "
-                "do not pass --rates"
-            )
-        confirmation_rates(out_dir)
-        return
     raise ValueError(args.phase)
 
 
@@ -328,25 +335,38 @@ def phase_specs(args, out_dir: Path | None = None) -> list[tuple[int, int, bool]
             return [(rate, 0, False) for rate in args.rates]
         return extension_plan(out_dir)
     if args.phase == "confirmation":
-        rates = (
-            confirmation_rates(out_dir)
-            if out_dir is not None
-            else tuple(args.rates or ())
-        )
-        if len(rates) != 2:
-            raise ValueError("confirmation requires exactly two derived rates")
+        # Preregistered constants (#192); never derived from run outcomes.
+        # Seeds 1..10 are the held-out estimand seeds; seed 0 is
+        # selection-only and never appears here.
         return [
             (rate, seed, False)
-            for rate in rates
+            for rate in CONFIRMATION_RATES
             for seed in range(1, 11)
         ]
     if args.phase == "paused":
-        return [(60, seed, True) for seed in range(1, 10)]
+        # Matched to the continuous confirmation arm (#192): the SAME
+        # preregistered CONFIRMATION_RATES grid and the SAME held-out
+        # seeds, so every paused cell has a matched continuous cell and
+        # the paused-vs-continuous contrast is not confounded by rate or
+        # seed set. Seed 0 remains the selection-only smoke gate.
+        return [
+            (rate, seed, True)
+            for rate in CONFIRMATION_RATES
+            for seed in range(1, 11)
+        ]
     raise ValueError(args.phase)
 
 
 def command(spec, paths: dict[str, Path]) -> list[str]:
     rate, seed, synchronous = spec
+    # Mode invariant copied from run_frontier_band.band_command
+    # (:218-219): the only supported clocks are continuous
+    # realtime-async and paused synchronous; a paused-realtime or
+    # continuous-non-realtime hybrid is a spec bug.
+    realtime = not synchronous
+    assert (synchronous, realtime) in {(False, True), (True, False)}, (
+        f"unsupported mode (synchronous={synchronous}, realtime={realtime})"
+    )
     cmd = [
         str(PYTHON),
         str(AGENT),
@@ -375,7 +395,9 @@ def command(spec, paths: dict[str, Path]) -> list[str]:
         str(paths["guidance"]),
     ]
     if synchronous:
-        cmd.extend(["--synchronous", "--no-realtime"])
+        cmd.append("--synchronous")
+    if not realtime:
+        cmd.append("--no-realtime")
     return cmd
 
 
@@ -570,10 +592,19 @@ def build_attempt_record(
         except (json.JSONDecodeError, DuplicateResultKeyError, ValueError) as exc:
             parse_error = f"malformed RESULT_JSON: {exc}"
     result_error = parse_error or result_validation_error(result, spec)
+    # plan_divergence is the dp_replay hard gate (#197): the agent exits
+    # non-zero on purpose while emitting a valid RESULT_JSON. That is a
+    # complete (non-win) observation, not an infrastructure failure to
+    # retry.
+    divergence = (
+        result is not None
+        and result_error is None
+        and result.get("outcome") == "plan_divergence"
+    )
     infrastructure = (
         timed_out
         or interrupted_signal is not None
-        or returncode != 0
+        or (returncode != 0 and not divergence)
         or result is None
         or result_error is not None
         or result.get("outcome") == "infrastructure_failure"
@@ -877,7 +908,9 @@ def _execute_phase_locked(args) -> int:
     if sha256_file(SCHEDULE) != SCHEDULE_SHA256:
         raise RuntimeError("frozen schedule SHA-256 mismatch")
     if not SIMULATOR.is_file() or not os.access(SIMULATOR, os.X_OK):
-        raise RuntimeError("build executable target/release/thaw-sim before running")
+        raise RuntimeError(
+            f"thaw-sim binary not found or not executable: {SIMULATOR}"
+        )
     validate_phase_preconditions(args, out_dir)
     specs = phase_specs(args, out_dir)
     for child in ("logs", "actions", "traces", "guidance", "attempts"):
@@ -1013,7 +1046,9 @@ def main() -> int:
         "--rates",
         type=int,
         nargs="*",
-        help="Test-only fallback; production rates are protocol-derived.",
+        help="Test-only fallback for the extension phase; pilot/paused "
+             "rates are preregistered constants and confirmation uses "
+             "CONFIRMATION_RATES (never pass --rates there).",
     )
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")

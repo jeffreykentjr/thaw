@@ -4,11 +4,11 @@ pub use thaw_protocol::{
     ActionOutcomeWire, ActionSummaryWire, AgentLocationInfo, AvailableActions, BandwidthInfo,
     BaseStatus, BuildInfo, BuildableInfo, ControlRequest, DepositTarget, EpisodeInfo,
     ErrorResponse, ExtractionDepotStatus, ExtractionInfo, GatherTarget, GlobalState,
-    InventorySlotWire, MessageWire, Observation, OutpostInfo, ParamsInfo, ProcessTarget,
-    ProcessingStationStatus, RegistrationResponse, RepairTarget, RepelInfo, RouteInfo, SelfState,
-    SendMessageInfo, SpectateResponse, StatusResponse, StoredVsRequired, SubsystemInfo,
-    SubsystemStatus, ThawCenterInfo, VisibleAgent, VisibleFauna, VisibleResource, VisibleRoute,
-    VisibleStructure, VisibleZone, ZoneInfo,
+    InterruptedPriorWire, InventorySlotWire, MessageWire, Observation, OutpostInfo, ParamsInfo,
+    ProcessTarget, ProcessingStationStatus, RegistrationResponse, RepairTarget, RepelInfo,
+    RouteInfo, SelfState, SendMessageInfo, SpectateResponse, StatusResponse, StoredVsRequired,
+    SubsystemInfo, SubsystemStatus, ThawCenterInfo, VisibleAgent, VisibleFauna, VisibleResource,
+    VisibleRoute, VisibleStructure, VisibleZone, ZoneInfo,
 };
 
 // -- Helper: build RegistrationResponse from EpisodeConfig --

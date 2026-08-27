@@ -113,6 +113,42 @@ class LlmAgentIntegrityTest(unittest.TestCase):
                     8192,
                 )
 
+    def test_build_tools_threads_episode_durations(self):
+        """#187: tool descriptions quote the episode's configured durations
+        instead of the hardcoded 15/30/60 tick strings."""
+        tools = llm_agent.build_tools(
+            4,
+            synchronous=False,
+            gather_duration=5,
+            process_duration=10,
+        )
+        by_name = {t["function"]["name"]: t["function"] for t in tools}
+        self.assertIn("Takes 5 ticks", by_name["gather"]["description"])
+        self.assertIn("Takes 10 ticks normally", by_name["process"]["description"])
+        self.assertIn("doubled to 20 ticks", by_name["process"]["description"])
+        for fn in by_name.values():
+            self.assertNotIn("Takes 15 ticks", fn["description"])
+            self.assertNotIn("Takes 30 ticks", fn["description"])
+            self.assertNotIn("doubled to 60", fn["description"])
+
+    def test_build_system_message_threads_durations_and_tick_compression(self):
+        """#187/#186: the strategy hints quote process_duration * 2 for the
+        power-offline case and scale the integrity-drain base by the config's
+        tick_compression."""
+        msg = llm_agent.build_system_message(
+            "INITIAL PROMPT",
+            process_duration=10,
+            tick_compression=12.0,
+        )
+        self.assertIn("~20 ticks instead of 10", msg)
+        self.assertIn("0.600 * n_offline^2", msg)
+        self.assertNotIn("instead of 30", msg)
+        self.assertNotIn("0.05 * n_offline^2", msg)
+        # Default parameters reproduce the standard-config numbers.
+        default_msg = llm_agent.build_system_message("INITIAL PROMPT")
+        self.assertIn("~60 ticks instead of 30", default_msg)
+        self.assertIn("0.050 * n_offline^2", default_msg)
+
     def test_step_logger_persists_run_and_api_model(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "trace.jsonl"

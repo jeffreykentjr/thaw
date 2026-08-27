@@ -98,6 +98,13 @@ def build_config(
     config = copy.deepcopy(base)
 
     config["agents"]["count"] = spec.scientists
+    # Slots scale with the scientists level so the processing-slot gate
+    # (live since #40) never binds; before #40 the gate was dead, so this
+    # preserves the effective dynamics of the archived factorial runs.
+    config["outpost"]["processing_slots"] = max(
+        int(config["outpost"].get("processing_slots", spec.scientists)),
+        spec.scientists,
+    )
     if spec.drains == "symmetric":
         for lane in LANES:
             config["outpost"][lane]["drain_rate"] = SYMMETRIC_DRAIN_RATE

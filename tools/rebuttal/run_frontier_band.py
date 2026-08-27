@@ -39,6 +39,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import signal
 import sys
 from collections import Counter
@@ -49,6 +50,7 @@ try:
     from tools.rebuttal import run_frontier_matrix as frontier
     from tools.rebuttal.common import (
         ROOT,
+        find_thaw_sim,
         require_clean_head,
         sha256_file,
         write_json,
@@ -58,6 +60,7 @@ except ImportError:  # pragma: no cover - script invocation
     import run_frontier_matrix as frontier
     from common import (
         ROOT,
+        find_thaw_sim,
         require_clean_head,
         sha256_file,
         write_json,
@@ -426,12 +429,9 @@ def compute_accounting(records, specs) -> dict:
 # Provenance / locking / artifacts
 # --------------------------------------------------------------------------- #
 def resolve_simulator() -> Path:
-    override = os.environ.get("THAW_SIM_BINARY")
-    simulator = (
-        Path(override).resolve()
-        if override
-        else (ROOT / "target" / "release" / "thaw-sim").resolve()
-    )
+    """Locate thaw-sim via the shared helper (THAW_SIM_BINARY override,
+    newest of debug/release, then PATH); raise if unresolvable."""
+    simulator = find_thaw_sim()
     if not simulator.is_file() or not os.access(simulator, os.X_OK):
         raise RuntimeError(
             f"thaw-sim binary not found or not executable: {simulator}"

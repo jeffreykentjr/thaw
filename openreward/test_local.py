@@ -733,49 +733,52 @@ def test_step_reward_failure_after_pending_credits_once():
     return True
 
 
-def test_step_reward_calling_agent_retry_same_failing_action_credits_each_attempt():
-    """Edge case: a single agent retrying the same failing action with the
-    same params produces a byte-identical last_action_outcome (the wire
-    format carries no monotonic sequence/tick differentiator). With the
-    bare dict-equality stale gate, the second attempt would be silently
-    dropped. Passing acting_agent_id lets the reward function know "this
-    agent just dispatched, so treat curr_lao as fresh even if it matches
-    prev exactly."
+def test_step_reward_retry_distinguished_by_outcome_tick():
+    """A retry of the same failing action with the same params is credited
+    because outcome_tick differs. Since the sim consumes the action_buffer on
+    failure paths (#160), outcome_tick is stamped only when an outcome
+    resolves, so it is a reliable monotonic differentiator: two resolutions of
+    the same failure carry different ticks and each is credited, while a
+    truly stale (unchanged) outcome compares equal and is not. This replaces
+    the pre-#160 acting_agent_id carve-out.
     """
-    print("test_step_reward_calling_agent_retry ... ", end="", flush=True)
+    print("test_step_reward_retry_outcome_tick ... ", end="", flush=True)
     from reward import ACTION_FAILURE_PENALTY
-    fail_lao = {
+    fail_lao_t10 = {
         "action_executed": {"action_type": "process", "input_slot": 0, "station": 0},
         "result": "failed_precondition",
         "detail": "no item to process",
+        "outcome_tick": 10,
     }
-    # Both prev and curr have agent 0's lao set to the SAME failure dict.
-    prev = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao)}
-    curr = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao)}
-    # Without acting_agent_id: dict-equal, no credit (the stale-detection
-    # path -- correct for non-acting agents).
-    r_idle = compute_step_reward(prev, curr)
-    assert abs(r_idle - 0.0) < 1e-9, f"idle (no acting agent): {r_idle}"
-    # With acting_agent_id=0: the calling agent just dispatched, treat as fresh.
-    r_acting = compute_step_reward(prev, curr, acting_agent_id=0)
-    assert abs(r_acting - ACTION_FAILURE_PENALTY) < 1e-9, (
-        f"calling agent retry should credit: {r_acting}"
+    fail_lao_t14 = dict(fail_lao_t10, outcome_tick=14)
+    # Same failure re-resolved at a later tick: a genuine retry, credited.
+    prev = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao_t10)}
+    curr = {0: _agent_obs([None, None, None, None], last_action_outcome=fail_lao_t14)}
+    r_retry = compute_step_reward(prev, curr)
+    assert abs(r_retry - ACTION_FAILURE_PENALTY) < 1e-9, (
+        f"retry with new outcome_tick should credit: {r_retry}"
     )
-    print(f"r_idle={r_idle:.3f} r_acting={r_acting:.3f} PASS")
+    # Identical dict (same outcome_tick): stale, not re-credited.
+    curr_stale = {0: _agent_obs([None, None, None, None], last_action_outcome=dict(fail_lao_t10))}
+    r_stale = compute_step_reward(prev, curr_stale)
+    assert abs(r_stale - 0.0) < 1e-9, f"stale failure must not re-credit: {r_stale}"
+    print(f"r_retry={r_retry:.3f} r_stale={r_stale:.3f} PASS")
     return True
 
 
-def test_step_reward_acting_agent_does_not_re_credit_other_agents_stale_failures():
-    """acting_agent_id only carves out the calling agent. Other agents'
-    stale failures must still be filtered by dict-equality."""
-    print("test_step_reward_acting_agent_does_not_releak_others ... ", end="", flush=True)
+def test_step_reward_does_not_re_credit_other_agents_stale_failures():
+    """A window where one agent has a new failure and another agent's stale
+    failure is unchanged credits only the new failure -- the full-dict stale
+    gate filters the unchanged one."""
+    print("test_step_reward_does_not_releak_others ... ", end="", flush=True)
     from reward import ACTION_FAILURE_PENALTY
     other_fail = {
         "action_executed": {"action_type": "gather", "node": 25},
         "result": "failed_precondition",
+        "outcome_tick": 7,
     }
     # Agent 1 has the same stale failure in prev and curr (didn't act).
-    # Agent 0 (acting) has a new failure.
+    # Agent 0 has a new failure.
     prev_a0_lao = {"action_executed": {"action_type": "noop"}, "result": "success"}
     curr_a0_lao = {"action_executed": {"action_type": "process"},
                    "result": "failed_precondition"}
@@ -785,11 +788,11 @@ def test_step_reward_acting_agent_does_not_re_credit_other_agents_stale_failures
     }
     curr = {
         0: _agent_obs([None, None, None, None], last_action_outcome=curr_a0_lao),
-        1: _agent_obs([None, None, None, None], last_action_outcome=other_fail),
+        1: _agent_obs([None, None, None, None], last_action_outcome=dict(other_fail)),
     }
-    r = compute_step_reward(prev, curr, acting_agent_id=0)
+    r = compute_step_reward(prev, curr)
     # Agent 0: new failure transition, credit -0.01.
-    # Agent 1: stale failure (same dict), not acting, no credit.
+    # Agent 1: stale failure (same dict, same outcome_tick), no credit.
     expected = ACTION_FAILURE_PENALTY
     assert abs(r - expected) < 1e-9, (
         f"reward should be -0.01 (only agent 0's new failure): {r}"
@@ -848,11 +851,10 @@ def test_step_reward_stale_failure_does_not_repeat_across_tool_calls_integration
         )
 
         # Agent 0 retries the same failing action with the same params. The
-        # sim's last_action_outcome may end up byte-identical to its post-call-1
-        # state (action_executed and result both unchanged; the wire format
-        # carries no monotonic differentiator). The acting_agent_id carve-out
-        # makes sure the second failure still credits -0.01 even when
-        # dict-equality would have masked it.
+        # dispatch-path penalty (emit_dispatch_reward) charges each rejected
+        # dispatch unconditionally, and since the sim consumes the action
+        # buffer on failure (#160) the retry resolves as a fresh outcome with
+        # a new outcome_tick rather than a re-fired stale one.
         result0b = asyncio.run(env.process(ProcessParams(agent_id=0, input_slot=0, station=0)))
         assert result0b.reward is not None, "agent 0 retry reward missing"
         assert -0.011 < result0b.reward < -0.009, (
@@ -1646,11 +1648,13 @@ def test_deposit_tool_schema_drops_extraction_depot():
     try:
         try:
             from llm_agent import build_tools, TOOLS
-        except ImportError as exc:
+        except (ImportError, TypeError) as exc:
             # The baseline agent pulls optional deps (e.g. openai) that are not
-            # part of the openreward runtime. Skip rather than fail when they
-            # are absent; the schema assertion is exercised wherever the
-            # baseline stack is installed.
+            # part of the openreward runtime, and its trace_schema dependency
+            # uses PEP 604 annotations that Python < 3.10 cannot evaluate
+            # (TypeError at import; the tools target 3.11+). Skip rather than
+            # fail; the schema assertion is exercised wherever the baseline
+            # stack is installed.
             pytest.skip(f"baseline llm_agent unavailable: {exc}")
     finally:
         # Don't pollute path for other tests.
@@ -2114,18 +2118,19 @@ def test_should_emit_interrupt_same_kind_continuation_no_false_positive():
 
 
 def test_should_emit_interrupt_fires_on_interrupted_result():
-    """A dispatch that cancels an in-flight gather/process is signalled by the
-    sim's deterministic Interrupted ActionResult. should_emit_interrupt fires
-    whenever the prior action was a productive (gather/process) started/pending
-    action and the new result is 'interrupted' -- INCLUDING same-kind switches
-    and move/observe cancels (the A3 reward-hole cases that used to net 0.0)."""
+    """Fallback path (sims predating interrupted_prior): a cancel whose
+    Interrupted ActionResult stays visible fires the penalty. Only the
+    transitions where the Interrupted result is NOT overwritten in the same
+    tick are asserted here -- the apply_* chain (#185) masks gather->process
+    and gather->deposit/build/repair/repel, which are covered by the
+    interrupted_prior tests below, not by this scan."""
     print("test_should_emit_interrupt_fires_on_interrupted ... ", end="", flush=True)
     from openreward.reward import should_emit_interrupt
-    # different-kind: gather -> process, process -> gather.
-    assert should_emit_interrupt("pending", "gather", "interrupted", "process")
+    # process -> gather: apply_process runs after apply_gather, so the
+    # Interrupted result it writes survives the tick.
     assert should_emit_interrupt("started", "process", "interrupted", "gather")
-    # same-kind switch: gather A -> gather B (different target). Previously
-    # exempted; now penalised because the sim reports Interrupted.
+    # same-kind switch: gather A -> gather B (different target),
+    # process -> process. The interrupting system writes both outcomes.
     assert should_emit_interrupt("pending", "gather", "interrupted", "gather")
     assert should_emit_interrupt("started", "process", "interrupted", "process")
     # move / observe cancelling a productive action.
@@ -2137,6 +2142,277 @@ def test_should_emit_interrupt_fires_on_interrupted_result():
     assert not should_emit_interrupt("pending", "gather", "started", "process")
     # Prior action was not productive -> never an interrupt.
     assert not should_emit_interrupt("started", "move", "interrupted", "gather")
+    print("PASS")
+    return True
+
+
+def _dispatch_reward_module():
+    """Import tools/baselines/_dispatch_reward.py (shared baseline reward
+    emission) for the harness/baseline parity tests."""
+    baselines_dir = PROJECT_ROOT / "tools" / "baselines"
+    if str(baselines_dir) not in sys.path:
+        sys.path.insert(0, str(baselines_dir))
+    import _dispatch_reward
+    return _dispatch_reward
+
+
+def test_should_emit_interrupt_from_prior_gates():
+    """Authoritative interrupt gate (#182): penalise redispatch cancels of
+    productive actions only; never sim-caused interrupts, never move/repel."""
+    print("test_should_emit_interrupt_from_prior_gates ... ", end="", flush=True)
+    from openreward.reward import should_emit_interrupt_from_prior
+    # Redispatch cancels of productive actions are penalised.
+    assert should_emit_interrupt_from_prior(
+        {"kind": "gather", "ticks_elapsed": 5, "cause": "redispatch"}
+    )
+    assert should_emit_interrupt_from_prior(
+        {"kind": "process", "ticks_elapsed": 12, "cause": "redispatch"}
+    )
+    # Environment-caused interrupts are never penalised (punishing the victim).
+    assert not should_emit_interrupt_from_prior(
+        {"kind": "gather", "ticks_elapsed": 5, "cause": "sim"}
+    )
+    # Non-productive kinds stay free to cancel.
+    for kind in ("move", "repel", "build", "repair"):
+        assert not should_emit_interrupt_from_prior(
+            {"kind": kind, "ticks_elapsed": 3, "cause": "redispatch"}
+        ), kind
+    # Absent / empty record -> no penalty.
+    assert not should_emit_interrupt_from_prior(None)
+    assert not should_emit_interrupt_from_prior({})
+    print("PASS")
+    return True
+
+
+def test_interrupted_prior_masked_gather_to_process_penalized_once():
+    """#182 reward-hole regression: a process dispatch that cancels an
+    in-flight gather has its Interrupted result overwritten in the same tick
+    (apply_process runs after apply_gather), so the visible result is the
+    process's own 'started'. The penalty must still fire -- exactly once --
+    from the co-published interrupted_prior record."""
+    print("test_interrupted_prior_masked_gather_to_process ... ", end="", flush=True)
+    from reward import PROCESS_REWARD, interrupt_penalty_for
+    dr = _dispatch_reward_module()
+    prev = _agent_obs(
+        [None, None, None, None],
+        last_action_outcome={
+            "action_executed": {"action_type": "gather"}, "result": "pending",
+        },
+    )
+    # The overwriting outcome is the new process's 'started'; the gather's
+    # interrupt survives only as interrupted_prior (single-tick publication).
+    curr = _agent_obs(
+        [None, None, None, None],
+        last_action_outcome={
+            "action_executed": {"action_type": "process"},
+            "result": "started",
+            "interrupted_prior": {
+                "kind": "gather", "ticks_elapsed": 6, "cause": "redispatch",
+            },
+        },
+    )
+    total, events = dr.emit_dispatch_events(
+        requested="process", agent_id=0,
+        agent_prev_obs=prev, agent_curr_obs=curr,
+        gather_duration=15, process_duration=30,
+    )
+    interrupts = [e for e in events if e["kind"] == "interrupt"]
+    assert len(interrupts) == 1, events
+    assert interrupts[0]["interrupted"] == "gather", interrupts
+    expected_penalty = interrupt_penalty_for(
+        "gather", gather_duration=15, process_duration=30,
+    )
+    assert abs(interrupts[0]["value"] - expected_penalty) < 1e-9, interrupts
+    assert abs(total - (PROCESS_REWARD + expected_penalty)) < 1e-9, total
+    # Next window: the prior is published on exactly one tick, so the
+    # continuation observation no longer carries it -- no second penalty.
+    followup = _agent_obs(
+        [None, None, None, None],
+        last_action_outcome={
+            "action_executed": {"action_type": "process"}, "result": "pending",
+        },
+    )
+    _, events2 = dr.emit_dispatch_events(
+        requested="process", agent_id=0,
+        agent_prev_obs=curr, agent_curr_obs=followup,
+        gather_duration=15, process_duration=30,
+    )
+    assert not [e for e in events2 if e["kind"] == "interrupt"], events2
+    print("PASS")
+    return True
+
+
+def test_interrupted_prior_deposit_interleaved_penalized_once():
+    """#182: a deposit interleaved into an in-flight gather (instant action,
+    same-tick overwrite of the Interrupted result with 'success') is charged
+    exactly one interrupt penalty via interrupted_prior."""
+    print("test_interrupted_prior_deposit_interleaved ... ", end="", flush=True)
+    from reward import interrupt_penalty_for
+    dr = _dispatch_reward_module()
+    prev = _agent_obs(
+        [_slot("HeatCell", 10), None, None, None],
+        _bs(thermal=50.0),
+        last_action_outcome={
+            "action_executed": {"action_type": "gather"}, "result": "pending",
+        },
+    )
+    curr = _agent_obs(
+        [None, None, None, None],
+        _bs(thermal=60.0),
+        last_action_outcome={
+            "action_executed": {"action_type": "deposit"},
+            "result": "success",
+            "interrupted_prior": {
+                "kind": "gather", "ticks_elapsed": 4, "cause": "redispatch",
+            },
+        },
+    )
+    total, events = dr.emit_dispatch_events(
+        requested="deposit", agent_id=0,
+        agent_prev_obs=prev, agent_curr_obs=curr,
+        gather_duration=15, process_duration=30,
+    )
+    interrupts = [e for e in events if e["kind"] == "interrupt"]
+    assert len(interrupts) == 1, events
+    expected_penalty = interrupt_penalty_for(
+        "gather", gather_duration=15, process_duration=30,
+    )
+    assert abs(interrupts[0]["value"] - expected_penalty) < 1e-9, interrupts
+    # Deposit credit still flows alongside the penalty.
+    deposits = [e for e in events if e["kind"] == "deposit"]
+    assert len(deposits) == 1, events
+    print("PASS")
+    return True
+
+
+def test_interrupted_prior_move_interleaved_penalized_once():
+    """#182: a move interleaved into an in-flight gather is charged exactly
+    one interrupt penalty, sourced from interrupted_prior rather than the
+    transient Interrupted result."""
+    print("test_interrupted_prior_move_interleaved ... ", end="", flush=True)
+    from reward import interrupt_penalty_for
+    dr = _dispatch_reward_module()
+    prev = _agent_obs(
+        [None, None, None, None],
+        last_action_outcome={
+            "action_executed": {"action_type": "gather"}, "result": "started",
+        },
+    )
+    curr = _agent_obs(
+        [None, None, None, None],
+        last_action_outcome={
+            "action_executed": {"action_type": "gather"},
+            "result": "interrupted",
+            "interrupted_prior": {
+                "kind": "gather", "ticks_elapsed": 1, "cause": "redispatch",
+            },
+        },
+    )
+    total, events = dr.emit_dispatch_events(
+        requested="move_to", agent_id=1,
+        agent_prev_obs=prev, agent_curr_obs=curr,
+        gather_duration=15, process_duration=30,
+    )
+    interrupts = [e for e in events if e["kind"] == "interrupt"]
+    assert len(interrupts) == 1, events
+    expected_penalty = interrupt_penalty_for(
+        "gather", gather_duration=15, process_duration=30,
+    )
+    # The fallback scan must NOT stack a second penalty on top even though
+    # new_result=='interrupted' would also satisfy should_emit_interrupt.
+    assert abs(total - expected_penalty) < 1e-9, (total, events)
+    print("PASS")
+    return True
+
+
+def test_interrupted_prior_sim_cause_not_penalized():
+    """#182: environment-caused interrupts (cause=='sim') are surfaced but
+    never penalised -- and their presence suppresses the fallback scan so
+    the old path cannot penalise them either."""
+    print("test_interrupted_prior_sim_cause_not_penalized ... ", end="", flush=True)
+    dr = _dispatch_reward_module()
+    prev = _agent_obs(
+        [None, None, None, None],
+        last_action_outcome={
+            "action_executed": {"action_type": "gather"}, "result": "pending",
+        },
+    )
+    curr = _agent_obs(
+        [None, None, None, None],
+        last_action_outcome={
+            "action_executed": {"action_type": "gather"},
+            "result": "interrupted",
+            "detail": "moved out of gather range",
+            "interrupted_prior": {
+                "kind": "gather", "ticks_elapsed": 9, "cause": "sim",
+            },
+        },
+    )
+    total, events = dr.emit_dispatch_events(
+        requested="move_to", agent_id=0,
+        agent_prev_obs=prev, agent_curr_obs=curr,
+        gather_duration=15, process_duration=30,
+    )
+    assert not [e for e in events if e["kind"] == "interrupt"], events
+    assert abs(total - 0.0) < 1e-9, (total, events)
+    print("PASS")
+    return True
+
+
+def test_baseline_and_harness_interrupt_penalties_identical():
+    """#182(c): the baseline path (emit_dispatch_events with durations) and
+    the harness path (should_emit_interrupt_from_prior + emit_interrupt_penalty
+    with the same durations, as wired in openreward/server.py) must produce
+    identical interrupt events on the same trace."""
+    print("test_baseline_and_harness_interrupt_parity ... ", end="", flush=True)
+    from reward import (
+        emit_interrupt_penalty, should_emit_interrupt_from_prior,
+    )
+    dr = _dispatch_reward_module()
+    gather_duration, process_duration = 5, 10  # mini-config durations
+    for prior in (
+        {"kind": "gather", "ticks_elapsed": 3, "cause": "redispatch"},
+        {"kind": "process", "ticks_elapsed": 7, "cause": "redispatch"},
+        {"kind": "gather", "ticks_elapsed": 3, "cause": "sim"},
+        {"kind": "move", "ticks_elapsed": 2, "cause": "redispatch"},
+    ):
+        # Harness path: exactly what _execute_action_sync does with the
+        # priors found in the dispatch window.
+        harness_events = []
+        if should_emit_interrupt_from_prior(prior):
+            emit_interrupt_penalty(
+                0, prior.get("kind"), harness_events,
+                gather_duration=gather_duration,
+                process_duration=process_duration,
+            )
+        # Baseline path: same trace via emit_dispatch_events.
+        prev = _agent_obs(
+            [None, None, None, None],
+            last_action_outcome={
+                "action_executed": {"action_type": prior["kind"]},
+                "result": "pending",
+            },
+        )
+        curr = _agent_obs(
+            [None, None, None, None],
+            last_action_outcome={
+                "action_executed": {"action_type": "process"},
+                "result": "started",
+                "interrupted_prior": prior,
+            },
+        )
+        _, baseline_events = dr.emit_dispatch_events(
+            requested="process", agent_id=0,
+            agent_prev_obs=prev, agent_curr_obs=curr,
+            gather_duration=gather_duration,
+            process_duration=process_duration,
+        )
+        baseline_interrupts = [
+            e for e in baseline_events if e["kind"] == "interrupt"
+        ]
+        assert baseline_interrupts == harness_events, (
+            prior, baseline_interrupts, harness_events,
+        )
     print("PASS")
     return True
 
@@ -2405,6 +2681,123 @@ def test_game_summary_integrity_is_buffer_gated_and_config_derived():
     return True
 
 
+def test_integrity_rate_consistent_across_surfaces_with_tick_compression():
+    """#186: the three prompt surfaces that quote the integrity-drain rate
+    (GAME SUMMARY, the live per-tick hint, and the generated SOP rulebook)
+    must all scale the 0.05 * n_offline^2 base by the config's
+    tick_compression. Uses route_phased_6x (tick_compression != 1), where the
+    unscaled live hint used to contradict the GAME SUMMARY by 12x."""
+    print("test_integrity_rate_cross_surface_consistency ... ", end="", flush=True)
+    import toml as toml_pkg
+    from observation import _build_game_summary
+    config = toml_pkg.loads(
+        (PROJECT_ROOT / "episodes" / "route_phased_6x.toml").read_text()
+    )
+    params = config.get("params") or {}
+    tc = float(params.get("tick_compression", 1.0) or 1.0)
+    assert abs(tc - 1.0) > 1e-6, f"test needs a tick_compression != 1 config, got {tc}"
+    expected_base = 0.05 * tc
+
+    # Surface 1: GAME SUMMARY.
+    summary = _build_game_summary(
+        int(config.get("max_ticks", 0) or 0),
+        tick_rate=2,
+        gather_duration=int(params.get("gather_duration", 15) or 15),
+        process_duration=int(params.get("process_duration", 30) or 30),
+        tick_compression=tc,
+    )
+    assert f"adds {expected_base:.3f}/tick" in summary, summary
+    assert f"{expected_base:.3f} * n_offline^2" in summary, summary
+    # The floor caveat (additive cold-damage/contamination terms) is stated.
+    assert "floor" in summary, summary
+
+    # Surface 2: the live per-tick hint in format_observation.
+    episode_info = {"params": {"tick_compression": tc}, "zones": [], "routes": []}
+    obs = {
+        "tick": 100,
+        "sim_time": 50.0,
+        "self_state": {"inventory": []},
+        "base_status": {
+            "thermal": {
+                "buffer": 0.0, "buffer_max": 100.0,
+                "health": 50.0, "operational": False,
+            },
+            "power": {
+                "buffer": 40.0, "buffer_max": 100.0,
+                "health": 100.0, "operational": True,
+            },
+            "biofilter": {
+                "buffer": 40.0, "buffer_max": 100.0,
+                "health": 100.0, "operational": True,
+            },
+        },
+    }
+    obs_text = format_observation(0, obs, {0: obs}, episode_info)
+    n_offline = 1
+    expected_hint_rate = expected_base * n_offline * n_offline
+    assert f"~{expected_hint_rate:.2f}/tick" in obs_text, obs_text
+    assert f"{expected_base:.3f} * n_offline^2" in obs_text, obs_text
+    # The old wrong claims must be gone: unscaled 0.05 and "halt the cascade"
+    # (restoring one of two reduces the drain 4x; it does not halt it).
+    assert "0.05 * n_offline^2" not in obs_text, obs_text
+    assert "halt the cascade" not in obs_text, obs_text
+
+    # Surface 3: the generated SOP rulebook.
+    sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+    from generate_rulebook import build_rulebook_text
+    rulebook = build_rulebook_text(config, "route_phased_6x")
+    assert f"adds {expected_base:.3g} * n_offline^2" in rulebook, rulebook
+    assert f"n_offline=1 -> {expected_base:.2f}/tick" in rulebook, rulebook
+    assert "floor" in rulebook, rulebook
+    print("PASS")
+    return True
+
+
+def test_rulebook_generated_per_episode():
+    """#187: the SOP rulebook is generated in-process from the loaded episode
+    config, not read from the static route_phased snapshot, so its rates and
+    durations track the active config (including tick_compression)."""
+    print("test_rulebook_generated_per_episode ... ", end="", flush=True)
+    from openreward.server import _generate_rulebook_text
+    text_std = _generate_rulebook_text("route_phased")
+    assert text_std is not None
+    assert "route_phased subsystem drain rates" in text_std, text_std
+    # route_phased has tick_compression=2 -> 0.05 * 2 = 0.1 base.
+    assert "0.1 * n_offline^2" in text_std, text_std
+    text_6x = _generate_rulebook_text("route_phased_6x")
+    assert text_6x is not None
+    assert "route_phased_6x subsystem drain rates" in text_6x, text_6x
+    # route_phased_6x has tick_compression=12 -> 0.6 base; the static
+    # rulebook.txt could never carry this number.
+    assert "0.6 * n_offline^2" in text_6x, text_6x
+    assert text_6x != text_std
+    # Unknown configs fall back (caller then uses the static file).
+    assert _generate_rulebook_text("no_such_config") is None
+    print("PASS")
+    return True
+
+
+def test_map_geometry_process_offline_uses_doubled_duration():
+    """#187: the Action scale line derives the power-offline processing time
+    from process_duration * 2 instead of a literal 60."""
+    print("test_map_geometry_doubled_process_duration ... ", end="", flush=True)
+    from observation import _format_map_geometry
+    episode_info = {
+        "params": {
+            "movement_speed": 0.033,
+            "gather_duration": 5,
+            "process_duration": 10,
+        },
+        "zones": [],
+        "routes": [],
+    }
+    lines = "\n".join(_format_map_geometry(episode_info))
+    assert "process=10 ticks (20 if power offline)" in lines, lines
+    assert "(60 if power offline)" not in lines, lines
+    print("PASS")
+    return True
+
+
 def test_compute_poll_timeout_scales_with_tick_period():
     """A6 (#188): the observation-poll deadline must span at least one true
     tick period so sub-1Hz clocks don't read a stale observation."""
@@ -2430,6 +2823,139 @@ def test_compute_poll_timeout_scales_with_tick_period():
     return True
 
 
+def test_dropped_sub_terminal_message_label_unchanged_unit():
+    """#181 fault injection (harness level): the lossy state-SUB socket drops
+    the terminal EpisodeScore message entirely. The final outcome label must
+    be resolved unchanged via the control-channel final_score path -- never
+    died_unexpectedly, and not infrastructure_error while the sim is alive
+    to answer."""
+    print("test_dropped_sub_terminal_label_unit ... ", end="", flush=True)
+    authoritative = {
+        "outcome": "loss",
+        "survival_ticks": 480,
+        "final_tick": 480,
+    }
+
+    class _FakeBridge:
+        # SUB terminal message dropped: neither flag nor payload ever set.
+        episode_finished = False
+        terminal_data = None
+
+        def __init__(self):
+            self.final_score_calls = 0
+
+        def request_final_score(self):
+            self.final_score_calls += 1
+            return dict(authoritative)
+
+        def get_all_latest(self):
+            return {}
+
+        def request_advance_ticks(self, count=1):
+            return {"status": "ok"}
+
+    class _FakeSim:
+        process = None
+
+    env = ThawEnvironment(task_spec={"config": "route_phased"})
+    env.episode_info = {"max_ticks": 600}
+    env.bridge = _FakeBridge()
+    env.sim = _FakeSim()
+    env._tick_rate = 2  # normally set in setup(); needed for metadata
+    env._finalize_episode()
+    out = env._make_terminal_output()
+    label = (out.metadata or {}).get("outcome")
+    assert env.bridge.final_score_calls >= 1, "control-channel path not used"
+    assert label == "loss", f"label changed by the dropped SUB message: {label}"
+    assert label != "died_unexpectedly", label
+    assert label != "infrastructure_error", label
+    # Terminal reward derives from the authoritative survival_ticks.
+    expected = compute_terminal_reward(480, 600)
+    assert abs((out.metadata or {}).get("terminal_reward") - expected) < 1e-9, out.metadata
+    print("PASS")
+    return True
+
+
+def test_dropped_sub_terminal_message_label_unchanged_live():
+    """#181 fault injection (live sim): suppress the bridge's recording of the
+    terminal EpisodeScore SUB message and drive a short episode to its end.
+    The outcome label must still resolve, unchanged, through the reliable
+    control-channel final_score request -- never died_unexpectedly."""
+    print("test_dropped_sub_terminal_label_live ... ", end="", flush=True)
+    import openreward.server as server_mod
+    import openreward.zmq_bridge as bridge_mod
+
+    class _SubTerminalDropBridge(bridge_mod.ZmqBridge):
+        """Discards the drain thread's terminal recording, simulating the
+        lossy SUB socket dropping the terminal EpisodeScore message."""
+
+        @property
+        def episode_finished(self):
+            return False
+
+        @episode_finished.setter
+        def episode_finished(self, value):
+            pass
+
+        @property
+        def terminal_data(self):
+            return None
+
+        @terminal_data.setter
+        def terminal_data(self, value):
+            pass
+
+    original_bridge_cls = server_mod.ZmqBridge
+    server_mod.ZmqBridge = _SubTerminalDropBridge
+    env = None
+    try:
+        # validation_extraction_demand is the shortest episode (600 ticks).
+        env = ThawEnvironment(task_spec={
+            "config": "validation_extraction_demand",
+            "tick_rate": 60,
+            "realtime": False,
+            "seed": 42,
+            "synchronous": True,
+        })
+        env.setup()
+        bridge = env.bridge
+        assert isinstance(bridge, _SubTerminalDropBridge)
+        max_ticks = int((env.episode_info or {}).get("max_ticks") or 600)
+
+        # Queue enough ticks to cross the episode end (advance_ticks returns
+        # immediately; the manual-step scheduler consumes pending ticks per
+        # frame), then poll the control channel so the authoritative fetch
+        # lands while the sim is still alive.
+        resp = bridge.request_advance_ticks(max_ticks + 50)
+        assert resp.get("status") == "ok", resp
+        score = None
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            score = bridge.request_final_score()
+            if score is not None:
+                break
+            time.sleep(0.02)
+        assert score is not None, "episode never finalized via final_score"
+        # The fault injection held: the SUB fast-path never saw the terminal.
+        assert bridge.terminal_data is None
+        assert bridge.episode_finished is False
+
+        env._finalize_episode()
+        out = env._make_terminal_output()
+        label = (out.metadata or {}).get("outcome")
+        assert label == score.get("outcome"), (
+            f"label {label!r} != authoritative {score.get('outcome')!r}"
+        )
+        assert label != "died_unexpectedly", label
+        assert label != "infrastructure_error", label
+        print(f"outcome={label} PASS")
+        return True
+    finally:
+        server_mod.ZmqBridge = original_bridge_cls
+        if env is not None:
+            env.teardown()
+
+
 # Auto-skip the live-sim tests when the thaw-sim binary is not built, so
 # `pytest openreward/` passes on a Python-only checkout while still exercising
 # them in CI where the binary exists. Applied centrally to avoid decorating
@@ -2451,6 +2977,7 @@ _LIVE_SIM_TESTS = [
     "test_gather_handler_returns_zone_aware_error_for_other_zone_node",
     "test_observe_with_out_of_range_agent_id_returns_tool_error",
     "test_move_to_with_out_of_range_agent_id_returns_tool_error",
+    "test_dropped_sub_terminal_message_label_unchanged_live",
 ]
 for _name in _LIVE_SIM_TESTS:
     _fn = globals().get(_name)
@@ -2471,6 +2998,12 @@ def main():
         test_emit_dispatch_reward_canonicalises_move_to_to_move,
         test_should_emit_interrupt_same_kind_continuation_no_false_positive,
         test_should_emit_interrupt_fires_on_interrupted_result,
+        test_should_emit_interrupt_from_prior_gates,
+        test_interrupted_prior_masked_gather_to_process_penalized_once,
+        test_interrupted_prior_deposit_interleaved_penalized_once,
+        test_interrupted_prior_move_interleaved_penalized_once,
+        test_interrupted_prior_sim_cause_not_penalized,
+        test_baseline_and_harness_interrupt_penalties_identical,
         test_should_emit_interrupt_completion_does_not_fire,
         test_should_emit_interrupt_failure_does_not_fire,
         test_emit_interrupt_penalty_only_for_gather_or_process,
@@ -2480,6 +3013,11 @@ def main():
         test_reward_component_bounds_assertion_fires,
         test_compute_episode_reward_is_shaping_plus_terminal,
         test_game_summary_integrity_is_buffer_gated_and_config_derived,
+        test_integrity_rate_consistent_across_surfaces_with_tick_compression,
+        test_rulebook_generated_per_episode,
+        test_map_geometry_process_offline_uses_doubled_duration,
+        test_dropped_sub_terminal_message_label_unchanged_unit,
+        test_dropped_sub_terminal_message_label_unchanged_live,
         test_compute_poll_timeout_scales_with_tick_period,
         test_compute_step_reward_total_equals_event_sum,
         test_terminal_reward,
@@ -2500,8 +3038,8 @@ def main():
         test_format_observation_omits_breakdown_block_when_empty,
         test_step_reward_interrupted_gather_no_reward,
         test_step_reward_interrupted_process_no_reward,
-        test_step_reward_calling_agent_retry_same_failing_action_credits_each_attempt,
-        test_step_reward_acting_agent_does_not_re_credit_other_agents_stale_failures,
+        test_step_reward_retry_distinguished_by_outcome_tick,
+        test_step_reward_does_not_re_credit_other_agents_stale_failures,
         test_step_reward_stale_failure_does_not_repeat_across_tool_calls_integration,
         test_step_reward_observe_only_credits_zero,
         test_step_reward_first_step_no_prev_credits_zero,

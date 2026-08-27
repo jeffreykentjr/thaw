@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import signal
+import sys
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -64,6 +65,8 @@ class GuidedRunnerTest(unittest.TestCase):
             "skipped_unresolved": 0,
             "move_mismatches": 0,
             "rate_limit_skips": 0,
+            "overrun_rounds": 0,
+            "max_round_overrun_ticks": 0,
             "total_reward": 0.0,
             "dp_min": 1.0,
             "action_interval_jitter_cv": 0.0,
@@ -93,6 +96,11 @@ class GuidedRunnerTest(unittest.TestCase):
         self.assertEqual(
             runner.condition_id(60, True), "terra_dp_guided_60hz_paused"
         )
+        # The paused arm is rate-parameterized like the continuous arm
+        # (#192); paused condition ids carry the rate.
+        self.assertEqual(
+            runner.condition_id(24, True), "terra_dp_guided_24hz_paused"
+        )
         self.assertEqual(
             runner.condition_id(24, False), "terra_dp_guided_24hz_continuous"
         )
@@ -113,18 +121,61 @@ class GuidedRunnerTest(unittest.TestCase):
             ],
         )
 
-    def test_paused_expansion_retains_smoke_and_runs_seeds_one_to_nine(self):
+    def test_paused_matches_continuous_rates_and_holdout_seeds(self):
+        # #192: the paused arm runs the SAME preregistered confirmation
+        # rate grid and the SAME held-out seeds as the continuous arm, so
+        # every paused cell has a matched continuous cell; no more welding
+        # the paused control to a single 60 Hz cell.
         specs = runner.phase_specs(self.args("paused"))
-        self.assertEqual(specs, [(60, seed, True) for seed in range(1, 10)])
+        self.assertEqual(
+            specs,
+            [
+                (rate, seed, True)
+                for rate in runner.CONFIRMATION_RATES
+                for seed in range(1, 11)
+            ],
+        )
 
-    def test_confirmation_is_two_rates_and_ten_held_out_seeds(self):
-        specs = runner.phase_specs(self.args("confirmation", [24, 32]))
-        self.assertEqual(len(specs), 20)
-        self.assertEqual({seed for _, seed, _ in specs}, set(range(1, 11)))
+    def test_confirmation_is_preregistered_rates_and_ten_held_out_seeds(self):
+        specs = runner.phase_specs(self.args("confirmation"))
+        self.assertEqual(
+            specs,
+            [
+                (rate, seed, False)
+                for rate in runner.CONFIRMATION_RATES
+                for seed in range(1, 11)
+            ],
+        )
 
-    def test_confirmation_rejects_wrong_rate_count(self):
-        with self.assertRaisesRegex(ValueError, "exactly two"):
-            runner.phase_specs(self.args("confirmation", [24]))
+    def test_confirmation_rates_are_preregistered_constants(self):
+        self.assertEqual(len(runner.CONFIRMATION_RATES), 2)
+        self.assertTrue(
+            set(runner.CONFIRMATION_RATES) <= set(runner.INITIAL_RATES)
+        )
+
+    def test_seed_zero_never_enters_estimand_phases(self):
+        # Seed 0 is the selection-only smoke gate; it must not appear in
+        # any phase whose runs feed an estimand denominator (#192).
+        for phase in ("confirmation", "paused"):
+            with self.subTest(phase=phase):
+                seeds = {
+                    seed
+                    for _, seed, _ in runner.phase_specs(self.args(phase))
+                }
+                self.assertNotIn(0, seeds)
+
+    def test_command_emits_matched_mode_flags(self):
+        paths = {
+            key: Path(self.tmp.name) / key
+            for key in ("log", "actions", "trace", "guidance")
+        }
+        paused = runner.command((24, 1, True), paths)
+        self.assertIn("--synchronous", paused)
+        self.assertIn("--no-realtime", paused)
+        self.assertIn("24", paused)
+        continuous = runner.command((24, 1, False), paths)
+        self.assertNotIn("--synchronous", continuous)
+        self.assertNotIn("--no-realtime", continuous)
 
     def test_high_extension_stops_after_first_boundary(self):
         self.write_phase(
@@ -144,7 +195,6 @@ class GuidedRunnerTest(unittest.TestCase):
             runner.phase_specs(self.args("extension"), self.out_dir),
             [(48, 0, False), (60, 0, False)],
         )
-        self.assertEqual(runner.confirmation_rates(self.out_dir), (40, 48))
 
     def test_low_extension_stops_after_first_boundary(self):
         self.write_phase(
@@ -155,7 +205,7 @@ class GuidedRunnerTest(unittest.TestCase):
             runner.next_extension_specs(self.out_dir), [(12, 0, False)]
         )
         self.write_phase("extension", [self.record(12, "win")])
-        self.assertEqual(runner.confirmation_rates(self.out_dir), (12, 16))
+        self.assertEqual(runner.next_extension_specs(self.out_dir), [])
 
     def test_phase_lock_rejects_concurrent_runner(self):
         with runner.phase_execution_lock(self.out_dir, "smoke"):
@@ -163,14 +213,22 @@ class GuidedRunnerTest(unittest.TestCase):
                 with runner.phase_execution_lock(self.out_dir, "smoke"):
                     self.fail("concurrent lock unexpectedly acquired")
 
-    def test_nonmonotonic_pilot_has_no_confirmation_pair(self):
+    def test_confirmation_specs_ignore_pilot_outcomes(self):
+        # #192: confirmation rates are preregistered constants, not a
+        # quantity derived from n=1 seed-0 pilot outcomes.
         outcomes = {16: "loss", 24: "loss", 32: "win", 40: "win"}
         self.write_phase(
             "pilot",
             [self.record(rate, value) for rate, value in outcomes.items()],
         )
-        with self.assertRaisesRegex(RuntimeError, "no eligible"):
-            runner.confirmation_rates(self.out_dir)
+        self.assertEqual(
+            runner.phase_specs(self.args("confirmation"), self.out_dir),
+            [
+                (rate, seed, False)
+                for rate in runner.CONFIRMATION_RATES
+                for seed in range(1, 11)
+            ],
+        )
 
     def test_pilot_requires_winning_smoke(self):
         with self.assertRaisesRegex(RuntimeError, "smoke"):
@@ -188,19 +246,78 @@ class GuidedRunnerTest(unittest.TestCase):
             )
 
     def test_confirmation_rejects_user_selected_rates(self):
-        self.write_phase(
-            "pilot",
-            [
-                self.record(16, "win"),
-                self.record(24, "win"),
-                self.record(32, "loss"),
-                self.record(40, "loss"),
-            ],
-        )
-        with self.assertRaisesRegex(ValueError, "derived"):
+        with self.assertRaisesRegex(ValueError, "preregistered"):
             runner.validate_phase_preconditions(
                 self.args("confirmation", [16, 24]), self.out_dir
             )
+
+    def test_confirmation_requires_winning_smoke(self):
+        with self.assertRaisesRegex(RuntimeError, "smoke"):
+            runner.validate_phase_preconditions(
+                self.args("confirmation"), self.out_dir
+            )
+        self.write_winning_smoke()
+        self.assertIsNone(
+            runner.validate_phase_preconditions(
+                self.args("confirmation"), self.out_dir
+            )
+        )
+
+    def test_plan_divergence_exit_is_complete_observation(self):
+        # dp_replay exits non-zero on its #197 hard gate while emitting a
+        # valid RESULT_JSON with outcome plan_divergence. The runner must
+        # keep that as a complete (non-win) observation, not retry it as
+        # an infrastructure failure.
+        phase_dir = self.out_dir / "confirmation"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+        paths = runner.output_paths(phase_dir, (32, 1, False), 0)
+        result = self.valid_result(seed=1, outcome="plan_divergence")
+        record = runner.build_attempt_record(
+            out_dir=phase_dir,
+            spec=(32, 1, False),
+            attempt=0,
+            paths=paths,
+            cmd=["agent"],
+            started_at="2026-08-27T00:00:00+00:00",
+            started=runner.time.monotonic(),
+            output=f"RESULT_JSON: {json.dumps(result)}\n",
+            returncode=1,
+            timed_out=False,
+            interrupted_signal=None,
+        )
+        self.assertEqual(record["status"], "complete")
+
+    def test_nonzero_exit_without_divergence_stays_infrastructure(self):
+        phase_dir = self.out_dir / "confirmation"
+        for child in ("logs", "actions", "traces", "guidance"):
+            (phase_dir / child).mkdir(parents=True, exist_ok=True)
+        paths = runner.output_paths(phase_dir, (32, 1, False), 0)
+        result = self.valid_result(seed=1)
+        record = runner.build_attempt_record(
+            out_dir=phase_dir,
+            spec=(32, 1, False),
+            attempt=0,
+            paths=paths,
+            cmd=["agent"],
+            started_at="2026-08-27T00:00:00+00:00",
+            started=runner.time.monotonic(),
+            output=f"RESULT_JSON: {json.dumps(result)}\n",
+            returncode=1,
+            timed_out=False,
+            interrupted_signal=None,
+        )
+        self.assertEqual(record["status"], "infrastructure_failure")
+
+    def test_result_schema_requires_overrun_fields(self):
+        for field in ("overrun_rounds", "max_round_overrun_ticks"):
+            result = self.valid_result()
+            result.pop(field)
+            with self.subTest(field=field):
+                self.assertIn(
+                    field,
+                    runner.result_validation_error(result, (24, 0, False)),
+                )
 
     def test_smoke_loss_blocks_phase_and_process_exit(self):
         loss = self.record(60, "loss", synchronous=True)
@@ -211,7 +328,7 @@ class GuidedRunnerTest(unittest.TestCase):
                 return_value={"commit": "abc", "upstream_commit": "abc"},
             ),
             mock.patch.object(runner, "run_attempt", return_value=loss),
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
         ):
             code = runner.execute_phase(self.args("smoke"))
         self.assertEqual(code, 3)
@@ -236,7 +353,7 @@ class GuidedRunnerTest(unittest.TestCase):
             mock.patch.object(
                 runner, "run_attempt", side_effect=[failed, won]
             ) as run,
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
         ):
             code = runner.execute_phase(self.args("smoke"))
         self.assertEqual(code, 0)
@@ -266,7 +383,7 @@ class GuidedRunnerTest(unittest.TestCase):
                 return_value={"commit": "abc", "upstream_commit": "abc"},
             ),
             mock.patch.object(runner, "run_attempt") as run,
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
             mock.patch.object(
                 runner,
                 "require_resume_preflight",
@@ -307,7 +424,7 @@ class GuidedRunnerTest(unittest.TestCase):
                 },
             ),
             mock.patch.object(runner, "run_attempt") as run,
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
         ):
             code = runner.execute_phase(self.args("smoke", resume=True))
         self.assertEqual(code, 3)
@@ -342,7 +459,7 @@ class GuidedRunnerTest(unittest.TestCase):
         with (
             mock.patch.object(runner.subprocess, "Popen", return_value=fake),
             mock.patch.object(runner, "terminate_process_group"),
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
         ):
             result = runner.run_attempt(
                 phase_dir, (60, 0, True), attempt=0
@@ -363,7 +480,7 @@ class GuidedRunnerTest(unittest.TestCase):
                 "Popen",
                 side_effect=OSError("cannot exec"),
             ),
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
         ):
             result = runner.run_attempt(
                 phase_dir, (60, 0, True), attempt=0
@@ -394,7 +511,7 @@ class GuidedRunnerTest(unittest.TestCase):
                 "build_attempt_record",
                 side_effect=runner.RunnerSignal(signal.SIGTERM),
             ),
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
         ):
             with self.assertRaises(runner.RunnerSignal):
                 runner.run_attempt(phase_dir, (60, 0, True), attempt=0)
@@ -437,7 +554,7 @@ class GuidedRunnerTest(unittest.TestCase):
             mock.patch.object(
                 runner, "terminate_process_group"
             ) as terminate,
-            mock.patch.object(runner, "SIMULATOR", runner.PYTHON),
+            mock.patch.object(runner, "SIMULATOR", Path(sys.executable)),
         ):
             result = runner.run_attempt(
                 phase_dir, (60, 0, True), attempt=0
@@ -692,6 +809,54 @@ class GuidedRunnerTest(unittest.TestCase):
         self.assertEqual(manifest["provider"], runner.PROVIDER)
         self.assertEqual(manifest["model"], runner.MODEL)
         self.assertTrue(Path(manifest["simulator_path"]).is_absolute())
+
+
+class RuntimeProvenanceTest(unittest.TestCase):
+    """#193: optional run-condition fields extend runtime_provenance
+    without disturbing the frozen base keys the resume preflight compares
+    against previously written manifests."""
+
+    BASE_KEYS = (
+        "python",
+        "platform",
+        "packages",
+        "simulator_path",
+        "simulator_sha256",
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.simulator = Path(self.tmp.name) / "thaw-sim"
+        self.simulator.write_bytes(b"binary")
+
+    def test_base_keys_are_unchanged_without_options(self):
+        provenance = runner.runtime_provenance(self.simulator)
+        self.assertEqual(set(provenance), set(self.BASE_KEYS))
+
+    def test_optional_run_condition_fields_are_recorded(self):
+        provenance = runner.runtime_provenance(
+            self.simulator,
+            tick_rate=24,
+            tick_compression=6.0,
+            clock_mode="synchronous",
+        )
+        self.assertEqual(provenance["tick_rate"], 24)
+        self.assertEqual(provenance["tick_compression"], 6.0)
+        self.assertEqual(provenance["clock_mode"], "synchronous")
+
+    def test_invalid_clock_mode_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "clock_mode"):
+            runner.runtime_provenance(self.simulator, clock_mode="paused")
+
+    def test_old_manifest_base_fields_match_new_code(self):
+        # A manifest written before the optional fields existed carries
+        # exactly the frozen base keys; the resume preflight compares
+        # only those, so old and new provenance must agree on them.
+        old_manifest = dict(runner.runtime_provenance(self.simulator))
+        current = runner.runtime_provenance(self.simulator)
+        for field in self.BASE_KEYS:
+            self.assertEqual(current[field], old_manifest[field])
 
 
 if __name__ == "__main__":

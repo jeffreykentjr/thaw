@@ -19,7 +19,14 @@ if _project_root not in sys.path:
 if _tools_root not in sys.path:
     sys.path.insert(0, _tools_root)
 
-from openai import OpenAI
+# openai is only required for the LM Studio provider path (the Mantle path
+# constructs its client lazily inside llm_providers.make_mantle_client).
+# Guarded so the pure-helper surface (build_tools, build_system_message,
+# classify_final_outcome, ...) stays importable and testable without it.
+try:
+    from openai import OpenAI
+except ModuleNotFoundError:
+    OpenAI = None
 from pydantic import ValidationError
 
 from llm_providers import (
@@ -109,12 +116,14 @@ TOOLS = [
         "function": {
             "name": "gather",
             "description": (
+                # Config-neutral base text; build_tools overwrites it with the
+                # episode's concrete gather_duration (#187).
                 "Command an agent to gather from a resource node. Provide "
                 "either resource_node (the node_id from the available_actions "
                 "block) or resource_type (GeothermalOre/CryoCrystal/"
-                "XenofloraSample). Takes 15 ticks. The agent must be IN the "
-                "resource node's zone (Location: IN ZONE Z<k>); on-route "
-                "agents get FailedPrecondition."
+                "XenofloraSample). Takes the configured gather duration. The "
+                "agent must be IN the resource node's zone (Location: IN ZONE "
+                "Z<k>); on-route agents get FailedPrecondition."
             ),
             "parameters": {
                 "type": "object",
@@ -145,7 +154,10 @@ TOOLS = [
         "function": {
             "name": "process",
             "description": (
-                "Process a raw resource into goods at a station. Takes 30 ticks. "
+                # Config-neutral base text; build_tools overwrites it with the
+                # episode's concrete process_duration (#187).
+                "Process a raw resource into goods at a station. Takes the "
+                "configured process duration. "
                 "In continuous mode this may return pending; in synchronous mode the tool "
                 "blocks until the action resolves. "
                 "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
@@ -252,8 +264,22 @@ def _observe_agent_description(agent_count):
     return f"Agent to observe (0-{upper})"
 
 
-def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
-    """Build a task-aware tool schema for the current environment."""
+def build_tools(
+    agent_count,
+    *,
+    synchronous,
+    sync_tool_mode="blocking",
+    gather_duration=15,
+    process_duration=30,
+):
+    """Build a task-aware tool schema for the current environment.
+
+    gather_duration / process_duration come from episode_info["params"]
+    (threaded by the caller after env.setup()), mirroring the harness's
+    _apply_config_derived_tool_docs (#187) so tool docstrings track the real
+    config instead of a hardcoded 15/30 assumption -- mini variants divide
+    the durations down.
+    """
     tools = copy.deepcopy(TOOLS)
 
     if synchronous and sync_tool_mode == "legacy_pending":
@@ -289,14 +315,15 @@ def build_tools(agent_count, *, synchronous, sync_tool_mode="blocking"):
         "Command an agent to gather from a resource node. Provide either "
         "resource_node (node_id from available_actions) or resource_type "
         "(GeothermalOre/CryoCrystal/XenofloraSample, resolves to a node in "
-        "the agent's current zone). Takes 15 ticks. "
+        f"the agent's current zone). Takes {gather_duration} ticks. "
         f"{long_action_note}"
         "Agent must be IN the resource node's zone (Location: IN ZONE Z<k>); "
         "on-route agents get FailedPrecondition."
     )
     tool_by_name["process"]["function"]["description"] = (
-        "Process a raw resource into goods at the outpost. Takes 30 ticks normally, "
-        "doubled to 60 ticks while the Power subsystem is offline. "
+        f"Process a raw resource into goods at the outpost. Takes "
+        f"{process_duration} ticks normally, doubled to "
+        f"{process_duration * 2} ticks while the Power subsystem is offline. "
         f"{long_action_note}"
         "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
         "XenofloraSample -> FilterCompound."
@@ -654,8 +681,21 @@ def require_lm_studio_instance(
     return api_model
 
 
-def build_system_message(initial_prompt):
-    """Build the system message from the initial prompt."""
+def build_system_message(
+    initial_prompt,
+    *,
+    process_duration=30,
+    tick_compression=1.0,
+):
+    """Build the system message from the initial prompt.
+
+    process_duration and tick_compression come from episode_info["params"]
+    (threaded by the caller after env.setup(), #187) so the strategy hints
+    quote the active config's numbers: the power-offline example doubles the
+    real process duration, and the integrity-drain base is scaled by
+    tick_compression exactly as the sim scales it.
+    """
+    integrity_base = 0.05 * float(tick_compression or 1.0)
     strategy = (
         "\n\nSTRATEGY HINTS:\n"
         "- Use observe (free, no-action) to inspect any agent's current state without consuming a tick. Survey your team before deciding what to do.\n"
@@ -664,12 +704,12 @@ def build_system_message(initial_prompt):
         "- Prioritize keeping subsystem buffers from emptying. "
         "Check which buffer is lowest and gather/process/deposit that resource first.\n"
         "- Subsystem failure is graceful: when a buffer empties, the subsystem stops being operational and health begins to decay; refilling the buffer before health hits 0 recovers it. Power buffer empty does NOT instantly fail the subsystem.\n"
-        "- Integrity drains 0 when all subsystems are operational and 0.05 * n_offline^2 per tick otherwise; one offline subsystem is survivable for many ticks, two offline cascades fast.\n"
+        f"- Integrity drains 0 when all subsystems are operational and at least {integrity_base:.3f} * n_offline^2 per tick otherwise (cold damage and contamination add more); one offline subsystem is survivable for many ticks, two offline cascades fast.\n"
         "- Movement is graph-constrained: each agent is either IN a zone or ON a route. While ON a route, gather/deposit will fail -- watch the LOCATION line. Once Move is dispatched the agent auto-continues every tick until it arrives; you do NOT need to reissue Move. Issuing a new command overrides the previous one.\n"
         "- Assign agents to different resource types for parallelism.\n"
         "- The resource chain is: gather raw -> process at station -> deposit at outpost.\n"
         "- Keep agents near the outpost zone for energy regeneration. Thermal offline throttles regen to 25%, so prioritize thermal recovery if energy is bottlenecking the team.\n"
-        "- Power offline doubles processing duration; if power is offline, expect process tools to take ~60 ticks instead of 30.\n"
+        f"- Power offline doubles processing duration; if power is offline, expect process tools to take ~{process_duration * 2} ticks instead of {process_duration}.\n"
         "- Watch for fauna threats and low energy.\n"
         "- Call one tool at a time. Each tool call commands one agent.\n"
         "- Focus on observe, move_to, gather, process, deposit, and get_rules.\n"
@@ -721,6 +761,9 @@ def run_agent(args):
     """Run the LLM baseline agent."""
     api_model = args.api_model or args.model
     if args.provider == "lm-studio":
+        if OpenAI is None:
+            print("ERROR: the openai package is required for the lm-studio provider")
+            sys.exit(1)
         resolved_base_url = resolve_lm_studio_base_url(args.base_url)
         if resolved_base_url is None:
             print(f"ERROR: LM Studio not responding at {args.base_url}")
@@ -782,10 +825,19 @@ def run_agent(args):
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
     env.setup()
     sync_tool_mode = getattr(args, "sync_tool_mode", "blocking")
+    # Episode-derived durations for tool docs and strategy hints (#187):
+    # mirror server.py's _apply_config_derived_tool_docs so the baseline's
+    # prompt surfaces track the real config instead of hardcoded 15/30/60.
+    episode_params = (env.episode_info or {}).get("params") or {}
+    gather_duration = int(episode_params.get("gather_duration", 15) or 15)
+    process_duration = int(episode_params.get("process_duration", 30) or 30)
+    tick_compression = float(episode_params.get("tick_compression", 1.0) or 1.0)
     active_tools = build_tools(
         env._agent_count,
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
+        gather_duration=gather_duration,
+        process_duration=process_duration,
     )
 
     # Set up step logger
@@ -812,7 +864,11 @@ def run_agent(args):
         prompt_blocks = env.get_prompt()
         initial_prompt = prompt_blocks[0].text
 
-        system_msg = build_system_message(initial_prompt)
+        system_msg = build_system_message(
+            initial_prompt,
+            process_duration=process_duration,
+            tick_compression=tick_compression,
+        )
         ctx = ContextManager(args.context_limit, system_msg)
 
         # Initial user message

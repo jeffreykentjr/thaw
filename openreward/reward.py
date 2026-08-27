@@ -122,6 +122,11 @@ _REJECT_RESULTS = frozenset(
 # tick a new dispatch cancels a still-running gather/process for that agent.
 _INTERRUPTED_RESULT = "interrupted"
 
+# interrupted_prior cause value for environment-caused interrupts (agent pushed
+# out of range, target blocked by a leviathan, ...). Never penalised --
+# penalizing an interrupt the agent did not choose would punish the victim.
+_INTERRUPT_CAUSE_SIM = "sim"
+
 
 # -- Reward attribution + bounds enforcement ----------------------------------
 
@@ -301,6 +306,37 @@ def emit_interrupt_penalty(
     return value
 
 
+def should_emit_interrupt_from_prior(interrupted_prior):
+    """Authoritative interrupt gate: True iff the sim-published
+    `interrupted_prior` record describes a penalizable interruption.
+
+    The sim publishes last_action_outcome.interrupted_prior (#182) exactly once,
+    on the tick an in-flight action was interrupted, even when a later system
+    in the apply_* chain overwrote the visible Interrupted result in the same
+    tick (#185). It is therefore the authoritative signal for the transitions
+    the transient-result scan cannot see (gather->process and
+    gather->deposit/build/repair/repel, where the new action's outcome masks
+    the Interrupted result).
+
+    Penalty conditions:
+    - the interrupted kind is a productive action (gather/process); cancelling
+      a move or repel mid-flight stays free, and
+    - the cause is NOT "sim". Environment-caused interrupts (agent pushed out
+      of range, leviathan block) are never penalised -- that would punish the
+      victim. Only redispatch cancels (the agent's own choice) are charged.
+
+    Callers that find an interrupted_prior anywhere in the dispatch window must
+    NOT also run the transient-result fallback scan for that window -- the sim
+    has already said authoritatively what (if anything) was interrupted, and
+    running both paths could double-count the penalty.
+    """
+    if not interrupted_prior:
+        return False
+    if interrupted_prior.get("cause") == _INTERRUPT_CAUSE_SIM:
+        return False
+    return interrupted_prior.get("kind") in _INTERRUPTIBLE_KINDS
+
+
 def should_emit_interrupt(
     prev_result,
     prev_kind,
@@ -310,13 +346,23 @@ def should_emit_interrupt(
     """Return True iff this dispatch cancelled a productive in-flight action
     and should therefore emit the interrupt penalty.
 
-    The sim now emits an Interrupted ActionResult deterministically on the tick
+    FALLBACK PATH for observations that lack the sim-authoritative
+    `interrupted_prior` field (sims predating #182). When any observation in
+    the dispatch window carries interrupted_prior, callers must use
+    should_emit_interrupt_from_prior instead and skip this scan entirely --
+    on a #182-aware sim every Interrupted write site also records
+    interrupted_prior, so running both paths would double-count.
+
+    The sim emits an Interrupted ActionResult deterministically on the tick
     a new dispatch cancels a running gather/process for that agent, so we key
-    off that authoritative signal instead of the previous
-    `new_result == "started"` ordering heuristic. This fixes the reward hole:
-    the penalty now fires for INTERRUPTED outcomes INCLUDING same-kind switches
-    (gather->gather different target, process->process) and move/observe
-    cancelling a gather/process -- all of which previously netted 0.0.
+    off that signal instead of the previous `new_result == "started"` ordering
+    heuristic. This fixes the reward hole for the transitions where the
+    Interrupted result stays visible: same-kind switches (gather->gather
+    different target, process->process) and move/observe cancelling a
+    gather/process -- all of which previously netted 0.0. Transitions whose
+    Interrupted result is overwritten in the same tick by a later apply_*
+    system (gather->process, gather->deposit/build/repair/repel) are invisible
+    to this scan; only interrupted_prior covers those.
 
     Conditions for the penalty to fire:
     - The prior outcome shows the agent was actively running gather/process
@@ -386,30 +432,10 @@ def emit_deposit_reward(agent_intents, prev_obs, curr_obs, events_out):
     return total_emitted
 
 
-_LAO_STALE_GATE_FIELDS = ("action_submitted", "action_executed", "result", "detail")
-
-
-def _lao_changed_ignoring_tick(prev_lao, curr_lao):
-    """Compare two last_action_outcome dicts on the fields that matter for
-    stale detection. Excludes outcome_tick because the sim re-stamps it on
-    every tick a failed action is in the buffer (apply_* failure paths
-    don't consume the action_buffer; only success paths do). With
-    outcome_tick included, two consecutive observations of the same failure
-    would compare unequal and the failure would be re-credited every tick.
-    With outcome_tick excluded, the comparison only fires on genuine
-    action / result / detail changes.
-    """
-    return any(
-        prev_lao.get(field) != curr_lao.get(field)
-        for field in _LAO_STALE_GATE_FIELDS
-    )
-
-
 def compute_step_reward(
     prev_all_obs,
     curr_all_obs,
     *,
-    acting_agent_id=None,
     events_out=None,
 ):
     """Compute team-level dense reward for one step.
@@ -418,15 +444,6 @@ def compute_step_reward(
         prev_all_obs: Dict mapping agent_id -> observation from previous step,
                       or None for the first step.
         curr_all_obs: Dict mapping agent_id -> observation for current step.
-        acting_agent_id: Optional id of the agent whose tool call triggered
-                      this reward computation. For that agent, the action-
-                      failure check skips the prev/curr lao dict-equality
-                      stale gate -- we know that agent just dispatched, so
-                      a byte-identical lao (e.g. retrying the same failing
-                      action with the same params) is still a fresh failure
-                      that should be credited. Other agents continue to use
-                      dict equality (their lao only changes when their queued
-                      action resolves between observations).
         events_out: Optional list to append per-event reward records to.
                       Each entry is a dict:
                           {"agent_id": int,
@@ -546,35 +563,29 @@ def compute_step_reward(
         # until that agent issues a new action. Checking the current state
         # alone would re-credit the same failure on every subsequent step
         # (potentially hundreds of ticks of stale -0.01 signal). Detect a
-        # genuine state change instead by comparing prev/curr lao while
-        # ignoring outcome_tick.
+        # genuine state change instead by comparing the full prev/curr lao
+        # dicts, outcome_tick included.
         #
-        # Why exclude outcome_tick from the equality check: the sim re-fires
-        # a failed action's outcome every tick (the action_buffer is only
-        # consumed on success), so outcome_tick advances each tick even when
-        # the agent didn't dispatch anything new. We want stale detection
-        # to be based on whether action / result / detail actually changed,
-        # not on whether the sim re-stamped the tick. outcome_tick is still
-        # useful as a wire-level monotonic differentiator (any downstream
-        # consumer that wants to detect distinct retries can read it
-        # directly), but the dict-equality gate here ignores it.
-        #
-        # Exception: the calling agent (acting_agent_id) just dispatched a
-        # new action -- treat their lao as fresh even if action/result/detail
-        # are byte-identical to prev (an agent retrying the same failing
-        # action with identical params; without this carve-out, the second
-        # failure would be silently dropped).
+        # Why plain dict inequality is now sufficient: the sim consumes the
+        # action_buffer on apply_* failure paths as well as success (#160),
+        # so a resolved outcome is written exactly once and outcome_tick is
+        # stamped only at resolution -- it no longer advances every tick a
+        # failed action sat in the buffer. That makes outcome_tick a
+        # reliable monotonic differentiator: a genuine retry of the same
+        # failing action carries a new outcome_tick and is credited, while
+        # a stale (unchanged) outcome compares equal and is not. The
+        # previous _lao_changed_ignoring_tick shim and the acting_agent_id
+        # carve-out existed only to compensate for the pre-#160 re-stamping
+        # and are gone.
         prev_lao = (prev_obs.get("last_action_outcome") if prev_obs else None) or {}
         curr_lao = curr_obs.get("last_action_outcome") or {}
-        if curr_lao:
-            is_calling_agent = acting_agent_id is not None and aid == acting_agent_id
-            if is_calling_agent or _lao_changed_ignoring_tick(prev_lao, curr_lao):
-                curr_result = curr_lao.get("result")
-                # "started" is a fresh dispatch acceptance (PR adding
-                # ActionResult::Started); treat it like "success"/"pending"
-                # for the purpose of action_failure detection.
-                if curr_result and curr_result not in ("success", "started", "pending"):
-                    _emit(aid, "action_failure", ACTION_FAILURE_PENALTY)
+        if curr_lao and prev_lao != curr_lao:
+            curr_result = curr_lao.get("result")
+            # "started" is a fresh dispatch acceptance (PR adding
+            # ActionResult::Started); treat it like "success"/"pending"
+            # for the purpose of action_failure detection.
+            if curr_result and curr_result not in ("success", "started", "pending"):
+                _emit(aid, "action_failure", ACTION_FAILURE_PENALTY)
 
     # Second pass: per-subsystem deposit attribution.
     if deposit_intents_by_field:

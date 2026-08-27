@@ -35,7 +35,7 @@ Move toward a target position.
 Harvest raw resources from a resource node.
 
 - Energy cost: `base_gather_cost * node.harvest_noise`
-- Duration: `gather_duration` (15) ticks
+- Duration: the config's `gather_duration` ticks
 - Range: `gather_range` (15.0 units)
 - Preconditions: within range of an accessible node with quantity > 0; zone is not blocked by a leviathan; agent has an empty inventory slot; not exhausted
 - Yields: up to 5 units of the raw resource type per completion
@@ -46,7 +46,7 @@ Harvest raw resources from a resource node.
 Convert raw resources into processed goods at a processing station (outpost or field station).
 
 - Energy cost: `base_process_cost` (2.0)
-- Duration: `process_duration` (30) ticks
+- Duration: the config's `process_duration` ticks (doubled while power is offline)
 - Range: `interact_range` (10.0 units) from station
 - Preconditions: station has an open processing slot; agent has a raw resource in the specified inventory slot; agent has an empty slot for output; not exhausted
 
@@ -99,7 +99,7 @@ Construct a field station or comm relay.
 Repair a damaged structure (field station or comm relay).
 
 - Energy cost: `base_repair_cost` (1.5)
-- Duration: `repair_duration` (20) ticks
+- Duration: the config's `repair_duration` ticks
 - Range: `interact_range` (10.0 units)
 - Preconditions: within range of a damaged structure; agent has BuildingMaterial; not exhausted
 - Consumes 1 BuildingMaterial per repair action
@@ -109,7 +109,7 @@ Repair a damaged structure (field station or comm relay).
 Contribute to repelling a leviathan from a zone.
 
 - Energy cost: `base_repel_cost` (5.0)
-- Duration: `repel_duration` (30) ticks
+- Duration: the config's `repel_duration` ticks
 - Preconditions: agent is in a zone occupied by a leviathan; not exhausted
 
 Repel is cooperative. When `repel_threshold` (default 3) distinct agents each complete a Repel action within `repel_window` (default 120) ticks, the leviathan departs. A single agent cannot repel a leviathan alone.

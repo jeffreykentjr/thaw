@@ -21,12 +21,13 @@ Movement (graph topology):
 
 Subsystem failure model:
 - Each subsystem has two values: buffer (depleted by drain, refilled by deposit) and health (decays only when the subsystem is non-operational).
-- A subsystem becomes non-operational when its buffer reaches 0 OR its health reaches 0. While non-operational, health decays at 1/60 per tick (~0.017/tick).
+- A subsystem becomes non-operational when its buffer reaches 0 OR its health reaches 0. While non-operational, health decays at 0.033/tick.
 - Refilling the buffer before health reaches 0 restores the subsystem; an empty buffer is recoverable, an empty health is terminal.
-- Base outpost integrity drain is 0 when all subsystems are operational. Each offline subsystem adds 0.05 * n_offline^2 per tick:
-    n_offline=1 -> 0.05/tick (1% integrity per 20 ticks)
-    n_offline=2 -> 0.20/tick (1% integrity per 5 ticks; cascade!)
-    n_offline=3 -> 0.45/tick (~2 ticks per 1%; terminal in seconds)
+- Base outpost integrity drain is 0 when all subsystems are operational. Each offline subsystem adds 0.1 * n_offline^2 per tick:
+    n_offline=1 -> 0.10/tick (1% integrity per 10 ticks)
+    n_offline=2 -> 0.40/tick (1% integrity per 2 ticks; cascade!)
+    n_offline=3 -> 0.90/tick (1.1 ticks per 1%; terminal fast)
+- Those rates are a floor: cold damage (thermal offline) and contamination (biofilter offline) add further integrity drain on top.
 - Thermal offline throttles outpost energy regen to 25% of nominal.
 - Power offline doubles processing duration (a 30-tick Process becomes 60 ticks).
 - Priority: refill the buffer that is closest to 0. Once two subsystems go offline at once the cascade is fast.
