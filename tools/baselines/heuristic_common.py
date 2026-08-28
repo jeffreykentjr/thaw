@@ -35,8 +35,42 @@ def buf_ratio(sub):
     return sub.get("buffer", 0) / bmax if bmax > 0 else 1.0
 
 
+LANES = ("thermal", "power", "biofilter")
+
+
 def most_critical(bs):
-    ratios = {s: buf_ratio(bs.get(s, {})) for s in ("thermal", "power", "biofilter")}
+    ratios = {s: buf_ratio(bs.get(s, {})) for s in LANES}
+    return min(ratios, key=ratios.get)
+
+
+def lanes_for_agent(agent_id, n_agents=2):
+    """Static division of labor for heuristic-v2 (phase 3 R2, #219).
+
+    v1 has every scientist compute the same single critical lane and converge
+    on the same node, duplicating work. v2 partitions the lanes so the
+    scientists target DIFFERENT lanes and never duplicate. With 2 scientists
+    and 3 lanes it dedicates the last scientist to the power lane (the binding,
+    highest-throughput lane, and geographically the separate cluster) and gives
+    the other scientist thermal+biofilter (the co-located cluster). This is a
+    disjoint partition: the two never target the same lane at once. Falls back
+    to a round-robin partition for other agent counts, and to all lanes for a
+    single agent."""
+    if n_agents <= 1:
+        return LANES
+    if n_agents == 2:
+        return ("power",) if agent_id % 2 == 1 else ("thermal", "biofilter")
+    assigned = tuple(
+        lane for i, lane in enumerate(LANES)
+        if i % n_agents == agent_id % n_agents
+    )
+    return assigned or ("power",)
+
+
+def most_critical_among(bs, lanes):
+    """The most-critical (lowest buffer ratio) lane among a scientist's
+    assigned subset. Empty subset falls back to the global most-critical."""
+    lanes = tuple(lanes) or LANES
+    ratios = {s: buf_ratio(bs.get(s, {})) for s in lanes}
     return min(ratios, key=ratios.get)
 
 
