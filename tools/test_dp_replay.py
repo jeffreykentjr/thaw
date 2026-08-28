@@ -144,6 +144,33 @@ class DivergenceGateTest(unittest.TestCase):
         )
         self.assertEqual(result["outcome"], "infrastructure_failure")
 
+    def test_report_policy_preserves_outcome(self):
+        # Cadence-ablation arms (K > 1) run with divergence_policy="report":
+        # the sim's true outcome survives, and the divergence evidence is
+        # carried as counters plus divergence_reasons instead of an
+        # outcome override.
+        result, out = self.summary(
+            overrun_rounds=3, max_round_overrun_ticks=90,
+            gather_failures={"node depleted": 2},
+            divergence_policy="report",
+        )
+        self.assertEqual(result["outcome"], "incomplete")
+        self.assertNotIn("outcome_error", result)
+        self.assertEqual(result["divergence_policy"], "report")
+        self.assertIn("overrun_rounds=3", result["divergence_reasons"])
+        self.assertIn("gather_failures=2", result["divergence_reasons"])
+        self.assertIn("report mode, outcome preserved", out)
+
+    def test_report_policy_clean_run_has_no_reasons(self):
+        result, _ = self.summary(divergence_policy="report")
+        self.assertEqual(result["divergence_policy"], "report")
+        self.assertNotIn("divergence_reasons", result)
+
+    def test_gate_is_default_policy(self):
+        result, _ = self.summary(overrun_rounds=1)
+        self.assertEqual(result["divergence_policy"], "gate")
+        self.assertEqual(result["outcome"], "plan_divergence")
+
     def test_compute_round_overruns(self):
         round_ends = [800, 1600, 2400]
         self.assertEqual(

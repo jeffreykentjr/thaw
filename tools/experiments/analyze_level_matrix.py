@@ -330,10 +330,12 @@ def build_cells(rows: list[dict], base_seed: int, repeats: int) -> list[dict]:
     return cells
 
 
-# dp_replay is the latency-free roofline (K=1 only); it is not swept on the
-# latency axis, so it never appears in latency-axis figures (fall points,
-# cadence-degradation ordering). Including it would let a single best-case
-# point masquerade as "never falls" (an optimistic artifact).
+# dp_replay's K=1 cell is the latency-free roofline certification and is
+# excluded from latency-axis fall points (a single best-case point would
+# masquerade as "never falls"). dp_replay CAN also run as a measured cadence
+# arm at K>1 (divergence-policy report, --dp-k-grid); those cells are
+# summarized separately in dp_replay_under_k rather than mixed into the
+# heuristic's fall-point figures.
 ROOFLINE_CONTROLLER = "dp_replay"
 
 
@@ -644,12 +646,36 @@ def matched_cadence_comparison(cells: list[dict]) -> dict:
                 continue
             matched = interp_median_s(curve, c["realized_gap"])
             heur_s = matched[2] if matched else None
+            lo_pt = matched[0] if matched else None
+            hi_pt = matched[1] if matched else None
+            # Trust label for the interpolated value: the audit showed the
+            # gap-vs-S curve has cliffs, so an interpolation across a wide
+            # unmeasured segment is not evidence. Report the measured bracket
+            # (nearest curve points below/above the LLM's gap) and the
+            # segment width so readers can see how far the interpolation
+            # reaches; prefer quoting the bracket over the point estimate
+            # whenever the segment is wide.
+            segment_width = (
+                round(hi_pt[0] - lo_pt[0], 1)
+                if lo_pt is not None and hi_pt is not None else None
+            )
             llm_rows.append({
                 "controller": c["controller"],
                 "cadence_arm": c["cadence_arm"],
                 "realized_gap": c["realized_gap"],
                 "llm_median_s": c["median_s"],
                 "heuristic_matched_median_s": heur_s,
+                "heuristic_bracket_below": (
+                    {"realized_gap": round(lo_pt[0], 1),
+                     "median_s": round(lo_pt[1], 3)}
+                    if lo_pt is not None else None
+                ),
+                "heuristic_bracket_above": (
+                    {"realized_gap": round(hi_pt[0], 1),
+                     "median_s": round(hi_pt[1], 3)}
+                    if hi_pt is not None else None
+                ),
+                "interp_segment_width": segment_width,
                 "llm_at_or_below_heuristic": (
                     None if heur_s is None
                     else c["median_s"] <= heur_s + 1e-9),
@@ -674,11 +700,84 @@ def matched_cadence_comparison(cells: list[dict]) -> dict:
         "per_level": per_level,
         "note": (
             "Descriptive/exploratory. Each LLM cell is compared to the "
-            "heuristic AT THE LLM'S OWN realized gap (interpolated), not at "
-            "the heuristic's best cadence. holdable_gap_threshold is the "
-            "largest realized gap where the heuristic still holds (median S "
-            f">= {HOLDABLE_WIN_THRESHOLD}); the level is holdable only below "
-            "it, and the LLM's blocking-dispatch cadence floor sits above it."
+            "heuristic AT THE LLM'S OWN realized gap. The gap-vs-S curve has "
+            "cliffs, so the measured bracket (nearest curve points below and "
+            "above the LLM's gap) is the evidence; the interpolated point is "
+            "quotable only when interp_segment_width is small (the audit's "
+            "K=12/16/20 fill keeps segments narrow near the LLM gaps). "
+            "holdable_gap_threshold is the largest realized gap where the "
+            f"heuristic still holds (median S >= {HOLDABLE_WIN_THRESHOLD}); "
+            "the level is holdable only below it, and the LLM's "
+            "blocking-dispatch cadence floor sits above it."
+        ),
+    }
+
+
+def dp_replay_under_k(rows: list[dict]) -> dict:
+    """dp_replay as a measured cadence arm (divergence-policy report,
+    K > 1): how the latency-free-optimal schedule degrades when executed
+    late, per level. The trust-review audit reinstated these cells after
+    the phase-1 assumption that they were unmeasurable turned out to be a
+    mislabel of the #197 gate. Divergence covariates (round overruns) are
+    carried so lateness is visible next to survival. Descriptive."""
+    per_level: dict = {}
+    for row in rows:
+        if row.get("controller") != "dp_replay":
+            continue
+        # Same exclusion contract as the cell tables: smoke seed 0 and
+        # infra-excluded rows never enter a denominator. Report-mode
+        # divergence rows classify as included (plan_divergence stays
+        # False), which is the point of the arm.
+        if classify(row) != "included":
+            continue
+        nominal_k = (row.get("cadence_nominal") or {}).get("interval_k")
+        if nominal_k is None or nominal_k <= 1:
+            continue
+        per_level.setdefault(row["level"], {}).setdefault(
+            nominal_k, []
+        ).append(row)
+    out = {}
+    for level, by_k in sorted(per_level.items()):
+        arms = []
+        for k, cell_rows in sorted(by_k.items()):
+            s_vals = [
+                r["survival_fraction"] for r in cell_rows
+                if r.get("survival_fraction") is not None
+            ]
+            gaps = [
+                r["realized_mean_gap"] for r in cell_rows
+                if r.get("realized_mean_gap") is not None
+            ]
+            overruns = [
+                r["overrun_rounds"] for r in cell_rows
+                if r.get("overrun_rounds") is not None
+            ]
+            max_overruns = [
+                r["max_round_overrun_ticks"] for r in cell_rows
+                if r.get("max_round_overrun_ticks") is not None
+            ]
+            arms.append({
+                "nominal_k": k,
+                "n": len(cell_rows),
+                "realized_gap": (
+                    round(statistics.median(gaps), 1) if gaps else None),
+                "median_s": (
+                    round(statistics.median(s_vals), 3) if s_vals else None),
+                "wins": sum(1 for r in cell_rows if r.get("outcome") == "win"),
+                "median_overrun_rounds": (
+                    statistics.median(overruns) if overruns else None),
+                "median_max_round_overrun_ticks": (
+                    statistics.median(max_overruns) if max_overruns else None),
+            })
+        out[level] = arms
+    return {
+        "per_level": out,
+        "note": (
+            "dp_replay executed under a K-gate runs the schedule in order, "
+            "late (nothing is skipped); outcome is the sim's true win/loss "
+            "(divergence-policy report), with round-overrun covariates. "
+            "The K=1 roofline certification (#197 hard gate) is separate "
+            "and unchanged."
         ),
     }
 
@@ -700,6 +799,7 @@ def build_analysis(
             cells, base_seed, repeats
         ),
         "matched_cadence": matched_cadence_comparison(cells),
+        "dp_replay_under_k": dp_replay_under_k(rows),
     }
 
 
@@ -757,10 +857,12 @@ def render_report(analysis: dict) -> str:
         "across cells (#191); only the four Holm-adjusted contrasts are "
         "confirmatory.",
         "",
-        "dp_replay is the LATENCY-FREE roofline: it appears only at K=1 (its "
-        "native cadence) and is the ceiling across the latency axis, not a "
-        "point on it (design 2.1 / 6.1). The heuristic carries the full K "
-        "sweep.",
+        "dp_replay's K=1 cell is the LATENCY-FREE roofline: the ceiling for "
+        "the latency axis, certified under the #197 hard gate. Where the run "
+        "includes dp_replay K>1 cells (--dp-k-grid, divergence-policy "
+        "report), they measure how the schedule degrades when executed late "
+        "and are summarized in their own section, separate from the "
+        "heuristic's fall points.",
         "",
         "## Per-cell survival",
         "",
@@ -871,19 +973,55 @@ def render_report(analysis: dict) -> str:
             f"{thr if thr is not None else 'never holds'}.",
             "",
             "| LLM cell | realized gap | LLM median S | heuristic S at same "
-            "gap | LLM <= heuristic | gap above holdable threshold |",
-            "|---|---:|---:|---:|---|---|",
+            "gap | measured bracket (below / above) | segment width | "
+            "LLM <= heuristic | gap above holdable threshold |",
+            "|---|---:|---:|---:|---|---:|---|---|",
         ]
         for r in pl["llm_cells"]:
+            lo = r.get("heuristic_bracket_below")
+            hi = r.get("heuristic_bracket_above")
+            bracket = (
+                (f"gap {lo['realized_gap']}->{lo['median_s']}" if lo else "-")
+                + " / "
+                + (f"gap {hi['realized_gap']}->{hi['median_s']}" if hi else "-")
+            )
             lines.append(
                 f"| {r['controller']}/{r['cadence_arm']} | "
                 f"{_fmt(r['realized_gap'], '.1f')} | "
                 f"{_fmt(r['llm_median_s'])} | "
                 f"{_fmt(r['heuristic_matched_median_s'])} | "
+                f"{bracket} | "
+                f"{_fmt(r.get('interp_segment_width'), '.1f')} | "
                 f"{r['llm_at_or_below_heuristic']} | "
                 f"{r['gap_exceeds_holdable_threshold']} |"
             )
         lines.append("")
+
+    dpk = analysis.get("dp_replay_under_k") or {}
+    if dpk.get("per_level"):
+        lines += [
+            "## dp_replay under a K-gate (measured cadence arm)",
+            "",
+            dpk["note"],
+            "",
+        ]
+        for level, arms in dpk["per_level"].items():
+            lines += [
+                f"### {level}",
+                "",
+                "| nominal K | n | realized gap | median S | wins | "
+                "median overrun rounds | median max round overrun (ticks) |",
+                "|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+            for a in arms:
+                lines.append(
+                    f"| {a['nominal_k']} | {a['n']} | "
+                    f"{_fmt(a['realized_gap'], '.1f')} | "
+                    f"{_fmt(a['median_s'])} | {a['wins']} | "
+                    f"{_fmt(a['median_overrun_rounds'], '.0f')} | "
+                    f"{_fmt(a['median_max_round_overrun_ticks'], '.0f')} |"
+                )
+            lines.append("")
     return "\n".join(lines) + "\n"
 
 
