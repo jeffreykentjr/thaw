@@ -1,0 +1,1300 @@
+{
+  "config": "episodes/nonstat_6x_fast.toml",
+  "horizon": 3000,
+  "agents": 2,
+  "verdict": "feasible",
+  "dp_min": 17.791999999999998,
+  "verified_min": 17.815999999999917,
+  "min_buffer_lane": "thermal",
+  "min_buffer_tick": 90,
+  "total_deposits": {
+    "thermal": 91,
+    "power": 124,
+    "biofilter": 54
+  },
+  "final_buffers": {
+    "thermal": 38.99999999999727,
+    "power": 30.919999999994488,
+    "biofilter": 40.87999999999619
+  },
+  "final_supply": {
+    "config:0": 1.3680000000000039,
+    "config:1": 0.6416000000000093,
+    "config:2": 7.387999999999994,
+    "config:3": 0.0,
+    "config:4": 8.575999999999992,
+    "config:5": 50.0,
+    "config:6": 50.0,
+    "config:7": 70.0
+  },
+  "rounds": [
+    {
+      "start_tick": 0,
+      "end_tick": 92,
+      "tier_cap": 119,
+      "assignment": {
+        "thermal": 1,
+        "biofilter": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "thermal",
+          "node_id": "config:0",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 12,
+          "raw_per_agent": 20.0
+        },
+        {
+          "kind": "lane",
+          "lane": "biofilter",
+          "node_id": "config:1",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 12.0,
+        "power": 0.0,
+        "biofilter": 8.0
+      },
+      "post_round_buffers": {
+        "thermal": 29.791999999999916,
+        "power": 21.378880000000137,
+        "biofilter": 26.984319999999883
+      },
+      "round_min_buffer": 17.815999999999917,
+      "round_min_lane": "thermal",
+      "round_min_tick": 90,
+      "supply": {
+        "config:0": 60.0,
+        "config:1": 60.0,
+        "config:2": 30.0,
+        "config:3": 100.0,
+        "config:4": 120.0,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 92,
+      "end_tick": 162,
+      "tier_cap": 119,
+      "assignment": {
+        "power": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:3",
+          "batch_size": 4,
+          "agents": 2,
+          "units_deposited_per_agent": 12,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 24.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 28.111999999999853,
+        "power": 42.623680000000235,
+        "biofilter": 26.211519999999794
+      },
+      "round_min_buffer": 18.66304000000024,
+      "round_min_lane": "power",
+      "round_min_tick": 160,
+      "supply": {
+        "config:0": 61.656,
+        "config:1": 61.9872,
+        "config:2": 30.0,
+        "config:3": 60.0,
+        "config:4": 120.0,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 162,
+      "end_tick": 253,
+      "tier_cap": 119,
+      "assignment": {
+        "biofilter": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "biofilter",
+          "node_id": "config:1",
+          "batch_size": 4,
+          "agents": 2,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 16.0
+      },
+      "post_round_buffers": {
+        "thermal": 25.92799999999977,
+        "power": 39.04192000000005,
+        "biofilter": 41.20687999999968
+      },
+      "round_min_buffer": 25.21791999999968,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 251,
+      "supply": {
+        "config:0": 63.312,
+        "config:1": 23.974400000000003,
+        "config:2": 30.0,
+        "config:3": 60.0,
+        "config:4": 120.0,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 253,
+      "end_tick": 345,
+      "tier_cap": 119,
+      "assignment": {
+        "thermal": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "thermal",
+          "node_id": "config:0",
+          "batch_size": 4,
+          "agents": 2,
+          "units_deposited_per_agent": 12,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 24.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 47.719999999999686,
+        "power": 35.42079999999986,
+        "biofilter": 40.19119999999956
+      },
+      "round_min_buffer": 23.743999999999687,
+      "round_min_lane": "thermal",
+      "round_min_tick": 343,
+      "supply": {
+        "config:0": 24.968000000000004,
+        "config:1": 25.961600000000004,
+        "config:2": 30.0,
+        "config:3": 60.0,
+        "config:4": 120.0,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 345,
+      "end_tick": 415,
+      "tier_cap": 119,
+      "assignment": {
+        "power": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:3",
+          "batch_size": 4,
+          "agents": 2,
+          "units_deposited_per_agent": 12,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 24.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 46.03999999999962,
+        "power": 56.66559999999971,
+        "biofilter": 39.41839999999947
+      },
+      "round_min_buffer": 32.704959999999716,
+      "round_min_lane": "power",
+      "round_min_tick": 413,
+      "supply": {
+        "config:0": 26.624000000000002,
+        "config:1": 27.948800000000006,
+        "config:2": 30.0,
+        "config:3": 20.0,
+        "config:4": 120.0,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 415,
+      "end_tick": 507,
+      "tier_cap": 119,
+      "assignment": {
+        "thermal": 1,
+        "biofilter": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "thermal",
+          "node_id": "config:0",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 12,
+          "raw_per_agent": 20.0
+        },
+        {
+          "kind": "lane",
+          "lane": "biofilter",
+          "node_id": "config:1",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 12.0,
+        "power": 0.0,
+        "biofilter": 8.0
+      },
+      "post_round_buffers": {
+        "thermal": 55.83199999999954,
+        "power": 53.044479999999524,
+        "biofilter": 46.402719999999356
+      },
+      "round_min_buffer": 38.41375999999936,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 505,
+      "supply": {
+        "config:0": 8.280000000000001,
+        "config:1": 9.936000000000007,
+        "config:2": 30.0,
+        "config:3": 20.0,
+        "config:4": 120.0,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 507,
+      "end_tick": 626,
+      "tier_cap": 119,
+      "assignment": {
+        "power": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:3",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 12,
+          "raw_per_agent": 20.0
+        },
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:4",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 20.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 52.97599999999943,
+        "power": 68.36063999999928,
+        "biofilter": 45.088959999999204
+      },
+      "round_min_buffer": 45.088959999999204,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 625,
+      "supply": {
+        "config:0": 9.936000000000002,
+        "config:1": 11.923200000000007,
+        "config:2": 30.0,
+        "config:3": 0.0,
+        "config:4": 100.0,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 626,
+      "end_tick": 745,
+      "tier_cap": 119,
+      "assignment": {
+        "thermal": 1,
+        "power": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "thermal",
+          "node_id": "config:2",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        },
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:4",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 8.0,
+        "power": 8.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 58.11999999999932,
+        "power": 71.67679999999903,
+        "biofilter": 43.77519999999905
+      },
+      "round_min_buffer": 43.77519999999905,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 744,
+      "supply": {
+        "config:0": 11.592000000000002,
+        "config:1": 13.910400000000006,
+        "config:2": 10.0,
+        "config:3": 0.0,
+        "config:4": 82.208,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 745,
+      "end_tick": 864,
+      "tier_cap": 119,
+      "assignment": {
+        "power": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:4",
+          "batch_size": 4,
+          "agents": 2,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 16.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 55.263999999999214,
+        "power": 82.99295999999879,
+        "biofilter": 42.4614399999989
+      },
+      "round_min_buffer": 42.4614399999989,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 863,
+      "supply": {
+        "config:0": 13.248000000000003,
+        "config:1": 15.897600000000006,
+        "config:2": 10.828,
+        "config:3": 0.0,
+        "config:4": 44.416,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 864,
+      "end_tick": 983,
+      "tier_cap": 119,
+      "assignment": {
+        "power": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:4",
+          "batch_size": 4,
+          "agents": 2,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 16.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 52.407999999999106,
+        "power": 94.30911999999854,
+        "biofilter": 41.14767999999875
+      },
+      "round_min_buffer": 41.14767999999875,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 982,
+      "supply": {
+        "config:0": 14.904000000000003,
+        "config:1": 17.884800000000006,
+        "config:2": 11.655999999999999,
+        "config:3": 0.0,
+        "config:4": 6.623999999999995,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 983,
+      "end_tick": 1075,
+      "tier_cap": 119,
+      "assignment": {
+        "combo:biofilter+thermal": 2
+      },
+      "trip_dispatches": [
+        {
+          "kind": "combo",
+          "combo_key": "combo:biofilter+thermal",
+          "lanes": [
+            "biofilter",
+            "thermal"
+          ],
+          "node_ids": [
+            "config:1",
+            "config:0"
+          ],
+          "batches": [
+            1,
+            3
+          ],
+          "agents": 1,
+          "units_deposited_per_agent": {
+            "biofilter": 2,
+            "thermal": 9
+          },
+          "raws_per_agent": {
+            "config:1": 5.0,
+            "config:0": 15.0
+          }
+        }
+      ],
+      "deposits": {
+        "thermal": 9.0,
+        "power": 0.0,
+        "biofilter": 2.0
+      },
+      "post_round_buffers": {
+        "thermal": 59.19999999999902,
+        "power": 90.68799999999835,
+        "biofilter": 42.131999999998634
+      },
+      "round_min_buffer": 40.143039999998635,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1073,
+      "supply": {
+        "config:0": 1.5600000000000023,
+        "config:1": 14.872000000000007,
+        "config:2": 12.483999999999998,
+        "config:3": 0.0,
+        "config:4": 8.831999999999995,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1075,
+      "end_tick": 1194,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 56.343999999998914,
+        "power": 86.00415999999811,
+        "biofilter": 40.81823999999848
+      },
+      "round_min_buffer": 40.81823999999848,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1193,
+      "supply": {
+        "config:0": 3.2160000000000024,
+        "config:1": 16.85920000000001,
+        "config:2": 13.311999999999998,
+        "config:3": 0.0,
+        "config:4": 11.039999999999996,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1194,
+      "end_tick": 1313,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 53.487999999998806,
+        "power": 81.32031999999786,
+        "biofilter": 39.50447999999833
+      },
+      "round_min_buffer": 39.50447999999833,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1312,
+      "supply": {
+        "config:0": 4.8720000000000026,
+        "config:1": 18.84640000000001,
+        "config:2": 14.139999999999997,
+        "config:3": 0.0,
+        "config:4": 13.247999999999996,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1313,
+      "end_tick": 1404,
+      "tier_cap": 119,
+      "assignment": {
+        "biofilter": 1,
+        "combo:biofilter+thermal": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "biofilter",
+          "node_id": "config:1",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 8.0
+      },
+      "post_round_buffers": {
+        "thermal": 51.30399999999872,
+        "power": 77.73855999999768,
+        "biofilter": 46.499839999998215
+      },
+      "round_min_buffer": 38.51087999999822,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1402,
+      "supply": {
+        "config:0": 6.528000000000002,
+        "config:1": 0.8336000000000112,
+        "config:2": 14.967999999999996,
+        "config:3": 0.0,
+        "config:4": 15.455999999999996,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1404,
+      "end_tick": 1523,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 48.447999999998615,
+        "power": 73.05471999999743,
+        "biofilter": 45.186079999998064
+      },
+      "round_min_buffer": 45.186079999998064,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1522,
+      "supply": {
+        "config:0": 8.184000000000003,
+        "config:1": 2.8208000000000113,
+        "config:2": 15.795999999999996,
+        "config:3": 0.0,
+        "config:4": 17.663999999999994,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1523,
+      "end_tick": 1642,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 45.59199999999851,
+        "power": 68.37087999999719,
+        "biofilter": 43.87231999999791
+      },
+      "round_min_buffer": 43.87231999999791,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1641,
+      "supply": {
+        "config:0": 9.840000000000003,
+        "config:1": 4.808000000000011,
+        "config:2": 16.623999999999995,
+        "config:3": 0.0,
+        "config:4": 19.871999999999993,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1642,
+      "end_tick": 1761,
+      "tier_cap": 119,
+      "assignment": {
+        "power": 1,
+        "combo:biofilter+thermal": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:4",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        },
+        {
+          "kind": "combo",
+          "combo_key": "combo:biofilter+thermal",
+          "lanes": [
+            "biofilter",
+            "thermal"
+          ],
+          "node_ids": [
+            "config:1",
+            "config:0"
+          ],
+          "batches": [
+            1,
+            2
+          ],
+          "agents": 1,
+          "units_deposited_per_agent": {
+            "biofilter": 2,
+            "thermal": 6
+          },
+          "raws_per_agent": {
+            "config:1": 5.0,
+            "config:0": 10.0
+          }
+        }
+      ],
+      "deposits": {
+        "thermal": 6.0,
+        "power": 8.0,
+        "biofilter": 2.0
+      },
+      "post_round_buffers": {
+        "thermal": 48.7359999999984,
+        "power": 71.68703999999694,
+        "biofilter": 44.55855999999776
+      },
+      "round_min_buffer": 42.56959999999776,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1759,
+      "supply": {
+        "config:0": 1.496000000000004,
+        "config:1": 1.795200000000012,
+        "config:2": 17.451999999999995,
+        "config:3": 0.0,
+        "config:4": 2.079999999999991,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1761,
+      "end_tick": 1880,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 45.87999999999829,
+        "power": 67.0031999999967,
+        "biofilter": 43.24479999999761
+      },
+      "round_min_buffer": 43.24479999999761,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1879,
+      "supply": {
+        "config:0": 3.152000000000004,
+        "config:1": 3.782400000000012,
+        "config:2": 18.279999999999994,
+        "config:3": 0.0,
+        "config:4": 4.287999999999991,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1880,
+      "end_tick": 1999,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 43.02399999999818,
+        "power": 62.31935999999645,
+        "biofilter": 41.93103999999746
+      },
+      "round_min_buffer": 41.93103999999746,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 1998,
+      "supply": {
+        "config:0": 4.808000000000004,
+        "config:1": 5.769600000000012,
+        "config:2": 19.107999999999993,
+        "config:3": 0.0,
+        "config:4": 6.495999999999992,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 1999,
+      "end_tick": 2082,
+      "tier_cap": 119,
+      "assignment": {
+        "combo:biofilter+thermal": 1,
+        "idle": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "combo",
+          "combo_key": "combo:biofilter+thermal",
+          "lanes": [
+            "biofilter",
+            "thermal"
+          ],
+          "node_ids": [
+            "config:1",
+            "config:0"
+          ],
+          "batches": [
+            1,
+            1
+          ],
+          "agents": 1,
+          "units_deposited_per_agent": {
+            "biofilter": 2,
+            "thermal": 3
+          },
+          "raws_per_agent": {
+            "config:1": 5.0,
+            "config:0": 5.0
+          }
+        }
+      ],
+      "deposits": {
+        "thermal": 3.0,
+        "power": 0.0,
+        "biofilter": 2.0
+      },
+      "post_round_buffers": {
+        "thermal": 44.031999999998106,
+        "power": 59.05247999999628,
+        "biofilter": 43.014719999997354
+      },
+      "round_min_buffer": 41.025759999997355,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 2080,
+      "supply": {
+        "config:0": 1.464000000000004,
+        "config:1": 2.7568000000000126,
+        "config:2": 19.935999999999993,
+        "config:3": 0.0,
+        "config:4": 8.703999999999992,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2082,
+      "end_tick": 2145,
+      "tier_cap": 119,
+      "assignment": {
+        "thermal": 1,
+        "idle": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "thermal",
+          "node_id": "config:2",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        }
+      ],
+      "deposits": {
+        "thermal": 8.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 50.51999999999805,
+        "power": 56.57279999999615,
+        "biofilter": 42.319199999997274
+      },
+      "round_min_buffer": 42.319199999997274,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 2144,
+      "supply": {
+        "config:0": 3.120000000000004,
+        "config:1": 4.744000000000012,
+        "config:2": 0.7639999999999922,
+        "config:3": 0.0,
+        "config:4": 10.911999999999992,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2145,
+      "end_tick": 2264,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 47.66399999999794,
+        "power": 51.888959999995905,
+        "biofilter": 41.00543999999712
+      },
+      "round_min_buffer": 41.00543999999712,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 2263,
+      "supply": {
+        "config:0": 4.776000000000004,
+        "config:1": 6.731200000000012,
+        "config:2": 1.5919999999999923,
+        "config:3": 0.0,
+        "config:4": 13.119999999999992,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2264,
+      "end_tick": 2347,
+      "tier_cap": 119,
+      "assignment": {
+        "combo:biofilter+thermal": 1,
+        "idle": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "combo",
+          "combo_key": "combo:biofilter+thermal",
+          "lanes": [
+            "biofilter",
+            "thermal"
+          ],
+          "node_ids": [
+            "config:1",
+            "config:0"
+          ],
+          "batches": [
+            1,
+            1
+          ],
+          "agents": 1,
+          "units_deposited_per_agent": {
+            "biofilter": 2,
+            "thermal": 3
+          },
+          "raws_per_agent": {
+            "config:1": 5.0,
+            "config:0": 5.0
+          }
+        }
+      ],
+      "deposits": {
+        "thermal": 3.0,
+        "power": 0.0,
+        "biofilter": 2.0
+      },
+      "post_round_buffers": {
+        "thermal": 48.671999999997865,
+        "power": 48.622079999995734,
+        "biofilter": 42.08911999999702
+      },
+      "round_min_buffer": 40.10015999999702,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 2345,
+      "supply": {
+        "config:0": 1.432000000000004,
+        "config:1": 3.7184000000000115,
+        "config:2": 2.4199999999999924,
+        "config:3": 0.0,
+        "config:4": 15.327999999999992,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2347,
+      "end_tick": 2466,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 45.81599999999776,
+        "power": 43.93823999999549,
+        "biofilter": 40.775359999996866
+      },
+      "round_min_buffer": 40.775359999996866,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 2465,
+      "supply": {
+        "config:0": 3.088000000000004,
+        "config:1": 5.705600000000011,
+        "config:2": 3.2479999999999922,
+        "config:3": 0.0,
+        "config:4": 17.535999999999994,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2466,
+      "end_tick": 2585,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 42.95999999999765,
+        "power": 39.25439999999524,
+        "biofilter": 39.461599999996714
+      },
+      "round_min_buffer": 39.25439999999524,
+      "round_min_lane": "power",
+      "round_min_tick": 2584,
+      "supply": {
+        "config:0": 4.744000000000004,
+        "config:1": 7.692800000000011,
+        "config:2": 4.0759999999999925,
+        "config:3": 0.0,
+        "config:4": 19.743999999999993,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2585,
+      "end_tick": 2704,
+      "tier_cap": 119,
+      "assignment": {
+        "power": 1,
+        "combo:biofilter+thermal": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "lane",
+          "lane": "power",
+          "node_id": "config:4",
+          "batch_size": 4,
+          "agents": 1,
+          "units_deposited_per_agent": 8,
+          "raw_per_agent": 20.0
+        },
+        {
+          "kind": "combo",
+          "combo_key": "combo:biofilter+thermal",
+          "lanes": [
+            "biofilter",
+            "thermal"
+          ],
+          "node_ids": [
+            "config:1",
+            "config:0"
+          ],
+          "batches": [
+            1,
+            1
+          ],
+          "agents": 1,
+          "units_deposited_per_agent": {
+            "biofilter": 2,
+            "thermal": 3
+          },
+          "raws_per_agent": {
+            "config:1": 5.0,
+            "config:0": 5.0
+          }
+        }
+      ],
+      "deposits": {
+        "thermal": 3.0,
+        "power": 8.0,
+        "biofilter": 2.0
+      },
+      "post_round_buffers": {
+        "thermal": 43.10399999999754,
+        "power": 42.570559999995,
+        "biofilter": 40.14783999999656
+      },
+      "round_min_buffer": 34.609919999995,
+      "round_min_lane": "power",
+      "round_min_tick": 2702,
+      "supply": {
+        "config:0": 1.400000000000004,
+        "config:1": 4.68000000000001,
+        "config:2": 4.903999999999993,
+        "config:3": 0.0,
+        "config:4": 1.951999999999991,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2704,
+      "end_tick": 2823,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 40.24799999999743,
+        "power": 37.88671999999475,
+        "biofilter": 38.83407999999641
+      },
+      "round_min_buffer": 37.88671999999475,
+      "round_min_lane": "power",
+      "round_min_tick": 2822,
+      "supply": {
+        "config:0": 3.056000000000004,
+        "config:1": 6.66720000000001,
+        "config:2": 5.731999999999993,
+        "config:3": 0.0,
+        "config:4": 4.159999999999991,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2823,
+      "end_tick": 2942,
+      "tier_cap": 119,
+      "assignment": {
+        "idle": 2
+      },
+      "trip_dispatches": [],
+      "deposits": {
+        "thermal": 0.0,
+        "power": 0.0,
+        "biofilter": 0.0
+      },
+      "post_round_buffers": {
+        "thermal": 37.391999999997324,
+        "power": 33.20287999999451,
+        "biofilter": 37.52031999999626
+      },
+      "round_min_buffer": 33.20287999999451,
+      "round_min_lane": "power",
+      "round_min_tick": 2941,
+      "supply": {
+        "config:0": 4.712000000000004,
+        "config:1": 8.65440000000001,
+        "config:2": 6.559999999999993,
+        "config:3": 0.0,
+        "config:4": 6.3679999999999914,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    },
+    {
+      "start_tick": 2942,
+      "end_tick": 3000,
+      "tier_cap": 119,
+      "assignment": {
+        "combo:biofilter+thermal": 1,
+        "idle": 1
+      },
+      "trip_dispatches": [
+        {
+          "kind": "combo",
+          "combo_key": "combo:biofilter+thermal",
+          "lanes": [
+            "biofilter",
+            "thermal"
+          ],
+          "node_ids": [
+            "config:1",
+            "config:0"
+          ],
+          "batches": [
+            2,
+            1
+          ],
+          "agents": 1,
+          "units_deposited_per_agent": {
+            "biofilter": 4,
+            "thermal": 3
+          },
+          "raws_per_agent": {
+            "config:1": 10.0,
+            "config:0": 5.0
+          }
+        }
+      ],
+      "deposits": {
+        "thermal": 3.0,
+        "power": 0.0,
+        "biofilter": 4.0
+      },
+      "post_round_buffers": {
+        "thermal": 38.99999999999727,
+        "power": 30.919999999994488,
+        "biofilter": 40.87999999999619
+      },
+      "round_min_buffer": 30.919999999994488,
+      "round_min_lane": "power",
+      "round_min_tick": 2999,
+      "supply": {
+        "config:0": 1.3680000000000039,
+        "config:1": 0.6416000000000093,
+        "config:2": 7.387999999999994,
+        "config:3": 0.0,
+        "config:4": 8.575999999999992,
+        "config:5": 50.0,
+        "config:6": 50.0,
+        "config:7": 70.0
+      }
+    }
+  ]
+}
