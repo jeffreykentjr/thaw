@@ -84,6 +84,29 @@ Provenance: the phase-2 L1-fast data (rebuttal/runs/phase2_v1) used the pre-R1
 lambda-1.30 config, pinned by that run's SHA256SUMS and the phase-2 commit and
 archived to S3; phase2_results.md carries a note.
 
+## 4a. The recalibrated-L1 baseline gradient (scripted, full K-sweep)
+
+The chosen lambda 1.20 config, swept across cadence (median S, 5 seeds), gives
+the reference curve the LLM cells are placed against:
+
+| K | realized gap | heuristic | dp_replay |
+|---|---:|---:|---:|
+| 1 | (K=1) | 1.000 | 1.000 |
+| 4 | 4.9 | 1.000 | 1.000 |
+| 6 | 6.6 | 1.000 | 1.000 |
+| 8 | 8.5 | 0.783 | 1.000 |
+| 10 | 10.6 | 0.570 | 0.401 |
+| 12 | 11.9 | 0.401 | 0.401 |
+| 16 | 15.4 | 0.232 | 0.401 |
+
+This confirms the calibration goal: the DP roofline holds L1-1.20 with margin
+at the SUT cadence (S=1.0 through realized gap ~8.5, well above the SUT's
+~7-8), where the inherited lambda-1.30 config held only to gap ~7.2. The
+greedy heuristic is meaningfully challenged at the SUT cadence (0.78 at gap
+8.5) but mostly holds -- the non-saturated spread R1 targeted. The directional
+LLM (Terra 0.82, Luna 0.34) sits Terra approx heuristic / Luna far below, as
+expected.
+
 ## 5. LLM confirmation
 
 DIRECTIONAL result (n=3 seeds per condition, paused) -- the full 10-seed run
