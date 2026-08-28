@@ -585,6 +585,55 @@ def test_scripted_commands_carry_gate_and_schedule(tmp_path):
     assert "--overrun-tolerance-ticks" in dp
 
 
+def test_manifest_records_llm_max_steps(tmp_path):
+    args = _args_for(tmp_path, llm_max_steps=800)
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1,), rt_rates=(2.0,),
+    )
+    sim = rlm.ROOT / "target" / "release" / "thaw-sim"
+    if not sim.exists():
+        pytest.skip("built thaw-sim required for manifest provenance")
+    manifest = rlm.build_manifest(
+        args=args, cells=cells,
+        scripted_seed_list=[1], llm_seed_list=[1],
+        git={"commit": "test"}, simulator=sim,
+        created="2026-08-28T00:00:00Z",
+    )
+    assert manifest["llm_max_steps"] == 800
+
+
+def test_fast_family_enumerates_fast_configs():
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x_fast",
+        k_grid=(1, 8), rt_rates=(2.0,),
+    )
+    l0 = {c["config"] for c in cells if c["level"] == "L0"}
+    l1 = {c["config"] for c in cells if c["level"] == "L1"}
+    assert l0 == {"level0_6x_fast"}
+    assert l1 == {"level1_6x_fast"}
+    assert rlm.LEVEL_CONFIGS["L0"]["6x_fast"] == "level0_6x_fast"
+    assert rlm.LEVEL_CONFIGS["L1"]["6x_fast"] == "level1_6x_fast"
+
+
+def test_llm_max_steps_override(tmp_path):
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    default_cmd = rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360)
+    assert default_cmd[default_cmd.index("--max-steps") + 1] == str(
+        rlm.LLM_MAX_STEPS
+    )
+    override = rlm.build_command(
+        llm_cell(), 2, paths, llm_wall_cap=360, llm_max_steps=800
+    )
+    assert override[override.index("--max-steps") + 1] == "800"
+    # scripted commands are unaffected by the llm override
+    scripted = rlm.build_command(
+        make_cell(interval_k=8), 2, paths, llm_wall_cap=360, llm_max_steps=800
+    )
+    assert scripted[scripted.index("--max-steps") + 1] == str(
+        rlm.SCRIPTED_MAX_STEPS
+    )
+
+
 def test_llm_commands_paused_vs_realtime(tmp_path):
     paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
     paused = rlm.build_command(

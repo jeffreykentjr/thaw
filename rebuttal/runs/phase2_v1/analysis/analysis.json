@@ -1,0 +1,4123 @@
+{
+  "source": "rebuttal/runs/phase2_v1/summary.jsonl",
+  "raw_attempts": 401,
+  "latest_attempts": 400,
+  "bootstrap": {
+    "repeats": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "cells": [
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k1",
+      "stratum": "scripted",
+      "realized_gap": null,
+      "cadence_nominal": {
+        "interval_k": 1
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k10",
+      "stratum": "scripted",
+      "realized_gap": 10.432586656953802,
+      "cadence_nominal": {
+        "interval_k": 10
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 10,
+        "realized_gap": 10.432586656953802,
+        "deviation_frac": 0.04325866569538021,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k12",
+      "stratum": "scripted",
+      "realized_gap": 12.004457707043914,
+      "cadence_nominal": {
+        "interval_k": 12
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 12,
+        "realized_gap": 12.004457707043914,
+        "deviation_frac": 0.0003714755869927977,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.4703333333333333,
+        "2": 0.4703333333333333,
+        "3": 0.4703333333333333,
+        "4": 0.4703333333333333,
+        "5": 0.4703333333333333,
+        "6": 0.4703333333333333,
+        "7": 0.4703333333333333,
+        "8": 0.4703333333333333,
+        "9": 0.4703333333333333,
+        "10": 0.4703333333333333
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.4703333333333333,
+      "median_s_ci95": null,
+      "p_s1": 0.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1411,
+          "survival": 0.0,
+          "at_risk": 10,
+          "deaths": 10
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k16",
+      "stratum": "scripted",
+      "realized_gap": 16.040243902439023,
+      "cadence_nominal": {
+        "interval_k": 16
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 16,
+        "realized_gap": 16.040243902439023,
+        "deviation_frac": 0.0025152439024389572,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.45166666666666666,
+        "2": 0.451,
+        "3": 0.451,
+        "4": 0.451,
+        "5": 0.451,
+        "6": 0.451,
+        "7": 0.451,
+        "8": 0.2673333333333333,
+        "9": 0.451,
+        "10": 0.451
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.451,
+      "median_s_ci95": [
+        0.451,
+        0.451
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 802,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 1353,
+          "survival": 0.10000000000000005,
+          "at_risk": 9,
+          "deaths": 8
+        },
+        {
+          "tick": 1355,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k24",
+      "stratum": "scripted",
+      "realized_gap": 23.727272727272727,
+      "cadence_nominal": {
+        "interval_k": 24
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 24,
+        "realized_gap": 23.727272727272727,
+        "deviation_frac": 0.01136363636363639,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.2673333333333333,
+        "2": 0.2673333333333333,
+        "3": 0.2673333333333333,
+        "4": 0.2673333333333333,
+        "5": 0.2673333333333333,
+        "6": 0.2673333333333333,
+        "7": 0.2673333333333333,
+        "8": 0.2673333333333333,
+        "9": 0.2673333333333333,
+        "10": 0.2673333333333333
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.2673333333333333,
+      "median_s_ci95": null,
+      "p_s1": 0.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 802,
+          "survival": 0.0,
+          "at_risk": 10,
+          "deaths": 10
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k4",
+      "stratum": "scripted",
+      "realized_gap": 7.218978102189781,
+      "cadence_nominal": {
+        "interval_k": 4
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 4,
+        "realized_gap": 7.218978102189781,
+        "deviation_frac": 0.8047445255474452,
+        "within_tolerance": false
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k6",
+      "stratum": "scripted",
+      "realized_gap": 7.249391727493917,
+      "cadence_nominal": {
+        "interval_k": 6
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 6,
+        "realized_gap": 7.249391727493917,
+        "deviation_frac": 0.20823195458231947,
+        "within_tolerance": false
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L0",
+      "cadence_arm": "k8",
+      "stratum": "scripted",
+      "realized_gap": 8.561428571428571,
+      "cadence_nominal": {
+        "interval_k": 8
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 8,
+        "realized_gap": 8.561428571428571,
+        "deviation_frac": 0.07017857142857142,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k1",
+      "stratum": "scripted",
+      "realized_gap": null,
+      "cadence_nominal": {
+        "interval_k": 1
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k10",
+      "stratum": "scripted",
+      "realized_gap": 10.145454545454545,
+      "cadence_nominal": {
+        "interval_k": 10
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 10,
+        "realized_gap": 10.145454545454545,
+        "deviation_frac": 0.014545454545454462,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.37466666666666665,
+        "2": 0.37466666666666665,
+        "3": 0.37466666666666665,
+        "4": 0.37466666666666665,
+        "5": 0.37466666666666665,
+        "6": 0.37466666666666665,
+        "7": 0.37466666666666665,
+        "8": 0.37466666666666665,
+        "9": 0.37466666666666665,
+        "10": 0.37466666666666665
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.37466666666666665,
+      "median_s_ci95": null,
+      "p_s1": 0.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1124,
+          "survival": 0.0,
+          "at_risk": 10,
+          "deaths": 10
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k12",
+      "stratum": "scripted",
+      "realized_gap": 11.98678489702517,
+      "cadence_nominal": {
+        "interval_k": 12
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 12,
+        "realized_gap": 11.98678489702517,
+        "deviation_frac": 0.0011012585812357756,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.37466666666666665,
+        "2": 0.37466666666666665,
+        "3": 0.37466666666666665,
+        "4": 0.37466666666666665,
+        "5": 0.37466666666666665,
+        "6": 0.37466666666666665,
+        "7": 0.37466666666666665,
+        "8": 0.37466666666666665,
+        "9": 0.37466666666666665,
+        "10": 0.37466666666666665
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.37466666666666665,
+      "median_s_ci95": null,
+      "p_s1": 0.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1124,
+          "survival": 0.0,
+          "at_risk": 10,
+          "deaths": 10
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k16",
+      "stratum": "scripted",
+      "realized_gap": 16.0125,
+      "cadence_nominal": {
+        "interval_k": 16
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 16,
+        "realized_gap": 16.0125,
+        "deviation_frac": 0.0007812499999999556,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.21833333333333332,
+        "2": 0.37466666666666665,
+        "3": 0.37466666666666665,
+        "4": 0.21833333333333332,
+        "5": 0.21833333333333332,
+        "6": 0.21833333333333332,
+        "7": 0.21833333333333332,
+        "8": 0.21833333333333332,
+        "9": 0.21833333333333332,
+        "10": 0.37466666666666665
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.21833333333333332,
+      "median_s_ci95": [
+        0.21833333333333332,
+        0.37466666666666665
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 655,
+          "survival": 0.30000000000000004,
+          "at_risk": 10,
+          "deaths": 7
+        },
+        {
+          "tick": 1124,
+          "survival": 0.0,
+          "at_risk": 3,
+          "deaths": 3
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k24",
+      "stratum": "scripted",
+      "realized_gap": 23.07142857142857,
+      "cadence_nominal": {
+        "interval_k": 24
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 24,
+        "realized_gap": 23.07142857142857,
+        "deviation_frac": 0.038690476190476275,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.21833333333333332,
+        "2": 0.21833333333333332,
+        "3": 0.21833333333333332,
+        "4": 0.21833333333333332,
+        "5": 0.21833333333333332,
+        "6": 0.21833333333333332,
+        "7": 0.21833333333333332,
+        "8": 0.21833333333333332,
+        "9": 0.21833333333333332,
+        "10": 0.21833333333333332
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.21833333333333332,
+      "median_s_ci95": null,
+      "p_s1": 0.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 655,
+          "survival": 0.0,
+          "at_risk": 10,
+          "deaths": 10
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k4",
+      "stratum": "scripted",
+      "realized_gap": 7.218978102189781,
+      "cadence_nominal": {
+        "interval_k": 4
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 4,
+        "realized_gap": 7.218978102189781,
+        "deviation_frac": 0.8047445255474452,
+        "within_tolerance": false
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k6",
+      "stratum": "scripted",
+      "realized_gap": 7.249391727493917,
+      "cadence_nominal": {
+        "interval_k": 6
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 6,
+        "realized_gap": 7.249391727493917,
+        "deviation_frac": 0.20823195458231947,
+        "within_tolerance": false
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "dp_replay",
+      "level": "L1",
+      "cadence_arm": "k8",
+      "stratum": "scripted",
+      "realized_gap": 8.584175084175083,
+      "cadence_nominal": {
+        "interval_k": 8
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 8,
+        "realized_gap": 8.584175084175083,
+        "deviation_frac": 0.07302188552188538,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.8433333333333334,
+        "2": 0.8436666666666667,
+        "3": 0.9736666666666667,
+        "4": 0.37466666666666665,
+        "5": 0.8436666666666667,
+        "6": 0.7003333333333334,
+        "7": 0.6873333333333334,
+        "8": 0.7913333333333333,
+        "9": 0.8433333333333334,
+        "10": 0.8436666666666667
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.8433333333333334,
+      "median_s_ci95": [
+        0.7003333333333334,
+        0.8436666666666667
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1124,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 2062,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 2101,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        },
+        {
+          "tick": 2374,
+          "survival": 0.6,
+          "at_risk": 7,
+          "deaths": 1
+        },
+        {
+          "tick": 2530,
+          "survival": 0.4,
+          "at_risk": 6,
+          "deaths": 2
+        },
+        {
+          "tick": 2531,
+          "survival": 0.1,
+          "at_risk": 4,
+          "deaths": 3
+        },
+        {
+          "tick": 2921,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k1",
+      "stratum": "scripted",
+      "realized_gap": null,
+      "cadence_nominal": {
+        "interval_k": 1
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k10",
+      "stratum": "scripted",
+      "realized_gap": 10.566954887218046,
+      "cadence_nominal": {
+        "interval_k": 10
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 10,
+        "realized_gap": 10.566954887218046,
+        "deviation_frac": 0.05669548872180456,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.7086666666666667,
+        "2": 0.773,
+        "3": 0.8596666666666667,
+        "4": 0.4703333333333333,
+        "5": 0.6356666666666667,
+        "6": 0.4703333333333333,
+        "7": 0.4703333333333333,
+        "8": 0.6443333333333333,
+        "9": 0.4703333333333333,
+        "10": 0.8623333333333333
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.64,
+      "median_s_ci95": [
+        0.4703333333333333,
+        0.7841666666666667
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1411,
+          "survival": 0.6,
+          "at_risk": 10,
+          "deaths": 4
+        },
+        {
+          "tick": 1907,
+          "survival": 0.5,
+          "at_risk": 6,
+          "deaths": 1
+        },
+        {
+          "tick": 1933,
+          "survival": 0.4,
+          "at_risk": 5,
+          "deaths": 1
+        },
+        {
+          "tick": 2126,
+          "survival": 0.30000000000000004,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 2319,
+          "survival": 0.20000000000000004,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 2579,
+          "survival": 0.10000000000000002,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 2587,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k12",
+      "stratum": "scripted",
+      "realized_gap": 12.13250968992248,
+      "cadence_nominal": {
+        "interval_k": 12
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 12,
+        "realized_gap": 12.13250968992248,
+        "deviation_frac": 0.011042474160206725,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.5206666666666667,
+        "2": 0.5203333333333333,
+        "3": 0.5273333333333333,
+        "4": 0.499,
+        "5": 0.49733333333333335,
+        "6": 0.5233333333333333,
+        "7": 0.525,
+        "8": 0.4703333333333333,
+        "9": 0.549,
+        "10": 0.514
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.5205,
+      "median_s_ci95": [
+        0.499,
+        0.5253333333333333
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1411,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 1492,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 1497,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        },
+        {
+          "tick": 1542,
+          "survival": 0.6,
+          "at_risk": 7,
+          "deaths": 1
+        },
+        {
+          "tick": 1561,
+          "survival": 0.5,
+          "at_risk": 6,
+          "deaths": 1
+        },
+        {
+          "tick": 1562,
+          "survival": 0.4,
+          "at_risk": 5,
+          "deaths": 1
+        },
+        {
+          "tick": 1570,
+          "survival": 0.30000000000000004,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 1575,
+          "survival": 0.20000000000000004,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 1582,
+          "survival": 0.10000000000000002,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 1647,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k16",
+      "stratum": "scripted",
+      "realized_gap": 16.063153082549633,
+      "cadence_nominal": {
+        "interval_k": 16
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 16,
+        "realized_gap": 16.063153082549633,
+        "deviation_frac": 0.003947067659352044,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.4703333333333333,
+        "2": 0.4703333333333333,
+        "3": 0.4703333333333333,
+        "4": 0.4703333333333333,
+        "5": 0.4703333333333333,
+        "6": 0.4703333333333333,
+        "7": 0.4703333333333333,
+        "8": 0.2673333333333333,
+        "9": 0.4703333333333333,
+        "10": 0.4703333333333333
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.4703333333333333,
+      "median_s_ci95": [
+        0.4703333333333333,
+        0.4703333333333333
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 802,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 1411,
+          "survival": 0.0,
+          "at_risk": 9,
+          "deaths": 9
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k24",
+      "stratum": "scripted",
+      "realized_gap": 23.727272727272727,
+      "cadence_nominal": {
+        "interval_k": 24
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 24,
+        "realized_gap": 23.727272727272727,
+        "deviation_frac": 0.01136363636363639,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.2673333333333333,
+        "2": 0.2673333333333333,
+        "3": 0.2673333333333333,
+        "4": 0.2673333333333333,
+        "5": 0.2673333333333333,
+        "6": 0.2673333333333333,
+        "7": 0.2673333333333333,
+        "8": 0.2673333333333333,
+        "9": 0.2673333333333333,
+        "10": 0.2673333333333333
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.2673333333333333,
+      "median_s_ci95": null,
+      "p_s1": 0.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 802,
+          "survival": 0.0,
+          "at_risk": 10,
+          "deaths": 10
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k4",
+      "stratum": "scripted",
+      "realized_gap": 4.903447444551592,
+      "cadence_nominal": {
+        "interval_k": 4
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 4,
+        "realized_gap": 4.903447444551592,
+        "deviation_frac": 0.22586186113789797,
+        "within_tolerance": false
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k6",
+      "stratum": "scripted",
+      "realized_gap": 6.591175359947327,
+      "cadence_nominal": {
+        "interval_k": 6
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 6,
+        "realized_gap": 6.591175359947327,
+        "deviation_frac": 0.09852922665788781,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "cadence_arm": "k8",
+      "stratum": "scripted",
+      "realized_gap": 8.580536827911681,
+      "cadence_nominal": {
+        "interval_k": 8
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 8,
+        "realized_gap": 8.580536827911681,
+        "deviation_frac": 0.07256710348896012,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.995,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 0.9736666666666667,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 0.9953333333333333,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": [
+        0.9953333333333333,
+        1.0
+      ],
+      "p_s1": 0.7,
+      "p_s1_wilson95": [
+        0.39677814746114537,
+        0.8922087325936989
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 2921,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 2985,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 2986,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k1",
+      "stratum": "scripted",
+      "realized_gap": null,
+      "cadence_nominal": {
+        "interval_k": 1
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k10",
+      "stratum": "scripted",
+      "realized_gap": 10.436601307189543,
+      "cadence_nominal": {
+        "interval_k": 10
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 10,
+        "realized_gap": 10.436601307189543,
+        "deviation_frac": 0.04366013071895427,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.5306666666666666,
+        "2": 0.531,
+        "3": 0.531,
+        "4": 0.37466666666666665,
+        "5": 0.37466666666666665,
+        "6": 0.531,
+        "7": 0.4736666666666667,
+        "8": 0.37466666666666665,
+        "9": 0.5303333333333333,
+        "10": 0.531
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.5305,
+      "median_s_ci95": [
+        0.37466666666666665,
+        0.531
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1124,
+          "survival": 0.7,
+          "at_risk": 10,
+          "deaths": 3
+        },
+        {
+          "tick": 1421,
+          "survival": 0.6,
+          "at_risk": 7,
+          "deaths": 1
+        },
+        {
+          "tick": 1591,
+          "survival": 0.5,
+          "at_risk": 6,
+          "deaths": 1
+        },
+        {
+          "tick": 1592,
+          "survival": 0.4,
+          "at_risk": 5,
+          "deaths": 1
+        },
+        {
+          "tick": 1593,
+          "survival": 0.0,
+          "at_risk": 4,
+          "deaths": 4
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k12",
+      "stratum": "scripted",
+      "realized_gap": 12.021505376344088,
+      "cadence_nominal": {
+        "interval_k": 12
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 12,
+        "realized_gap": 12.021505376344088,
+        "deviation_frac": 0.0017921146953406482,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.37466666666666665,
+        "2": 0.37466666666666665,
+        "3": 0.37466666666666665,
+        "4": 0.37466666666666665,
+        "5": 0.609,
+        "6": 0.45266666666666666,
+        "7": 0.37466666666666665,
+        "8": 0.21833333333333332,
+        "9": 0.37466666666666665,
+        "10": 0.37466666666666665
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.37466666666666665,
+      "median_s_ci95": [
+        0.37466666666666665,
+        0.4136666666666666
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 655,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 1124,
+          "survival": 0.19999999999999998,
+          "at_risk": 9,
+          "deaths": 7
+        },
+        {
+          "tick": 1358,
+          "survival": 0.09999999999999999,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 1827,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k16",
+      "stratum": "scripted",
+      "realized_gap": 15.828963414634146,
+      "cadence_nominal": {
+        "interval_k": 16
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 16,
+        "realized_gap": 15.828963414634146,
+        "deviation_frac": 0.010689786585365901,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.21833333333333332,
+        "2": 0.37466666666666665,
+        "3": 0.37466666666666665,
+        "4": 0.21833333333333332,
+        "5": 0.21833333333333332,
+        "6": 0.21833333333333332,
+        "7": 0.21833333333333332,
+        "8": 0.21833333333333332,
+        "9": 0.21833333333333332,
+        "10": 0.21833333333333332
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.21833333333333332,
+      "median_s_ci95": [
+        0.21833333333333332,
+        0.2965
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 655,
+          "survival": 0.19999999999999996,
+          "at_risk": 10,
+          "deaths": 8
+        },
+        {
+          "tick": 1124,
+          "survival": 0.0,
+          "at_risk": 2,
+          "deaths": 2
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k24",
+      "stratum": "scripted",
+      "realized_gap": 23.07142857142857,
+      "cadence_nominal": {
+        "interval_k": 24
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 24,
+        "realized_gap": 23.07142857142857,
+        "deviation_frac": 0.038690476190476275,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.21833333333333332,
+        "2": 0.21833333333333332,
+        "3": 0.21833333333333332,
+        "4": 0.21833333333333332,
+        "5": 0.21833333333333332,
+        "6": 0.21833333333333332,
+        "7": 0.21833333333333332,
+        "8": 0.21833333333333332,
+        "9": 0.21833333333333332,
+        "10": 0.21833333333333332
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.21833333333333332,
+      "median_s_ci95": null,
+      "p_s1": 0.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 655,
+          "survival": 0.0,
+          "at_risk": 10,
+          "deaths": 10
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k4",
+      "stratum": "scripted",
+      "realized_gap": 4.913083329744164,
+      "cadence_nominal": {
+        "interval_k": 4
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 4,
+        "realized_gap": 4.913083329744164,
+        "deviation_frac": 0.22827083243604096,
+        "within_tolerance": false
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k6",
+      "stratum": "scripted",
+      "realized_gap": 6.628165374677002,
+      "cadence_nominal": {
+        "interval_k": 6
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 6,
+        "realized_gap": 6.628165374677002,
+        "deviation_frac": 0.10469422911283373,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.8083333333333333,
+        "2": 0.8593333333333333,
+        "3": 0.9273333333333333,
+        "4": 0.8566666666666667,
+        "5": 0.861,
+        "6": 0.883,
+        "7": 0.911,
+        "8": 0.948,
+        "9": 0.9376666666666666,
+        "10": 0.9363333333333334
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.897,
+      "median_s_ci95": [
+        0.8588333333333333,
+        0.9363333333333334
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 2425,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 2570,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 2578,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        },
+        {
+          "tick": 2583,
+          "survival": 0.6,
+          "at_risk": 7,
+          "deaths": 1
+        },
+        {
+          "tick": 2649,
+          "survival": 0.5,
+          "at_risk": 6,
+          "deaths": 1
+        },
+        {
+          "tick": 2733,
+          "survival": 0.4,
+          "at_risk": 5,
+          "deaths": 1
+        },
+        {
+          "tick": 2782,
+          "survival": 0.30000000000000004,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 2809,
+          "survival": 0.20000000000000004,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 2813,
+          "survival": 0.10000000000000002,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 2844,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "cadence_arm": "k8",
+      "stratum": "scripted",
+      "realized_gap": 8.634960070984915,
+      "cadence_nominal": {
+        "interval_k": 8
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "synchronous",
+      "cadence_tolerance": {
+        "nominal_k": 8,
+        "realized_gap": 8.634960070984915,
+        "deviation_frac": 0.0793700088731144,
+        "within_tolerance": true
+      },
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.6416666666666667,
+        "2": 0.728,
+        "3": 0.6743333333333333,
+        "4": 0.648,
+        "5": 0.661,
+        "6": 0.6416666666666667,
+        "7": 0.7103333333333334,
+        "8": 0.648,
+        "9": 0.713,
+        "10": 0.7416666666666667
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.6676666666666666,
+      "median_s_ci95": [
+        0.6448333333333334,
+        0.7191666666666667
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1925,
+          "survival": 0.8,
+          "at_risk": 10,
+          "deaths": 2
+        },
+        {
+          "tick": 1944,
+          "survival": 0.6000000000000001,
+          "at_risk": 8,
+          "deaths": 2
+        },
+        {
+          "tick": 1983,
+          "survival": 0.5000000000000001,
+          "at_risk": 6,
+          "deaths": 1
+        },
+        {
+          "tick": 2023,
+          "survival": 0.40000000000000013,
+          "at_risk": 5,
+          "deaths": 1
+        },
+        {
+          "tick": 2131,
+          "survival": 0.3000000000000001,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 2139,
+          "survival": 0.2000000000000001,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 2184,
+          "survival": 0.10000000000000005,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 2225,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "luna",
+      "level": "L0",
+      "cadence_arm": "paused",
+      "stratum": "llm",
+      "realized_gap": 7.714932126696833,
+      "cadence_nominal": {
+        "mode": "paused"
+      },
+      "gap_unit": "advanced_ticks",
+      "cadence_mode": "paused",
+      "cadence_tolerance": null,
+      "n": 9,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.6223333333333333,
+        "2": 0.521,
+        "3": 0.6226666666666667,
+        "4": 0.5213333333333333,
+        "5": 0.4703333333333333,
+        "6": 0.4703333333333333,
+        "7": 0.572,
+        "8": 0.6986666666666667,
+        "10": 0.49566666666666664
+      },
+      "accounting": {
+        "included": 9,
+        "infra": 1,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.1,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.5213333333333333,
+      "median_s_ci95": [
+        0.4703333333333333,
+        0.6226666666666667
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2991450484195441
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 9,
+          "deaths": 0
+        },
+        {
+          "tick": 1411,
+          "survival": 0.7777777777777778,
+          "at_risk": 9,
+          "deaths": 2
+        },
+        {
+          "tick": 1487,
+          "survival": 0.6666666666666667,
+          "at_risk": 7,
+          "deaths": 1
+        },
+        {
+          "tick": 1563,
+          "survival": 0.5555555555555557,
+          "at_risk": 6,
+          "deaths": 1
+        },
+        {
+          "tick": 1564,
+          "survival": 0.4444444444444446,
+          "at_risk": 5,
+          "deaths": 1
+        },
+        {
+          "tick": 1716,
+          "survival": 0.3333333333333334,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 1867,
+          "survival": 0.22222222222222232,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 1868,
+          "survival": 0.11111111111111116,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 2096,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "luna",
+      "level": "L0",
+      "cadence_arm": "rt_f1",
+      "stratum": "llm",
+      "realized_gap": 12.180322128851541,
+      "cadence_nominal": {
+        "mode": "realtime",
+        "tick_rate": 2.0
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "realtime",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.49566666666666664,
+        "2": 0.445,
+        "3": 0.49566666666666664,
+        "4": 0.445,
+        "5": 0.49566666666666664,
+        "6": 0.49566666666666664,
+        "7": 0.2673333333333333,
+        "8": 0.2926666666666667,
+        "9": 0.445,
+        "10": 0.3433333333333333
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.445,
+      "median_s_ci95": [
+        0.3433333333333333,
+        0.49566666666666664
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 802,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 878,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 1030,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        },
+        {
+          "tick": 1335,
+          "survival": 0.39999999999999997,
+          "at_risk": 7,
+          "deaths": 3
+        },
+        {
+          "tick": 1487,
+          "survival": 0.0,
+          "at_risk": 4,
+          "deaths": 4
+        }
+      ]
+    },
+    {
+      "controller": "luna",
+      "level": "L1",
+      "cadence_arm": "paused",
+      "stratum": "llm",
+      "realized_gap": 7.86114804964539,
+      "cadence_nominal": {
+        "mode": "paused"
+      },
+      "gap_unit": "advanced_ticks",
+      "cadence_mode": "paused",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.355,
+        "2": 0.3353333333333333,
+        "3": 0.45166666666666666,
+        "4": 0.37466666666666665,
+        "5": 0.37433333333333335,
+        "6": 0.25733333333333336,
+        "7": 0.39366666666666666,
+        "8": 0.37433333333333335,
+        "9": 0.41333333333333333,
+        "10": 0.296
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.37433333333333335,
+      "median_s_ci95": [
+        0.3255,
+        0.39383333333333337
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 772,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 888,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 1006,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        },
+        {
+          "tick": 1065,
+          "survival": 0.6,
+          "at_risk": 7,
+          "deaths": 1
+        },
+        {
+          "tick": 1123,
+          "survival": 0.4,
+          "at_risk": 6,
+          "deaths": 2
+        },
+        {
+          "tick": 1124,
+          "survival": 0.30000000000000004,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 1181,
+          "survival": 0.20000000000000004,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 1240,
+          "survival": 0.10000000000000002,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 1355,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "luna",
+      "level": "L1",
+      "cadence_arm": "rt_f1",
+      "stratum": "llm",
+      "realized_gap": 11.765520224962145,
+      "cadence_nominal": {
+        "mode": "realtime",
+        "tick_rate": 2.0
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "realtime",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.296,
+        "2": 0.25733333333333336,
+        "3": 0.374,
+        "4": 0.37433333333333335,
+        "5": 0.25733333333333336,
+        "6": 0.29633333333333334,
+        "7": 0.277,
+        "8": 0.277,
+        "9": 0.277,
+        "10": 0.277
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.277,
+      "median_s_ci95": [
+        0.26716666666666666,
+        0.33499999999999996
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 772,
+          "survival": 0.8,
+          "at_risk": 10,
+          "deaths": 2
+        },
+        {
+          "tick": 831,
+          "survival": 0.4,
+          "at_risk": 8,
+          "deaths": 4
+        },
+        {
+          "tick": 888,
+          "survival": 0.30000000000000004,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 889,
+          "survival": 0.20000000000000004,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 1122,
+          "survival": 0.10000000000000002,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 1123,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "terra",
+      "level": "L0",
+      "cadence_arm": "paused",
+      "stratum": "llm",
+      "realized_gap": 7.22464482627848,
+      "cadence_nominal": {
+        "mode": "paused"
+      },
+      "gap_unit": "advanced_ticks",
+      "cadence_mode": "paused",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 1.0,
+        "6": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "9": 1.0,
+        "10": 1.0
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 1.0,
+      "median_s_ci95": null,
+      "p_s1": 1.0,
+      "p_s1_wilson95": null,
+      "deterministic": true,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        }
+      ]
+    },
+    {
+      "controller": "terra",
+      "level": "L0",
+      "cadence_arm": "rt_f1",
+      "stratum": "llm",
+      "realized_gap": 9.874171737660582,
+      "cadence_nominal": {
+        "mode": "realtime",
+        "tick_rate": 2.0
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "realtime",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.826,
+        "2": 0.8513333333333334,
+        "3": 0.8003333333333333,
+        "4": 0.902,
+        "5": 0.863,
+        "6": 0.8003333333333333,
+        "7": 0.699,
+        "8": 0.9523333333333334,
+        "9": 0.6986666666666667,
+        "10": 0.7746666666666666
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.8131666666666666,
+      "median_s_ci95": [
+        0.7496666666666667,
+        0.8766666666666667
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 2096,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 2097,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 2324,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        },
+        {
+          "tick": 2401,
+          "survival": 0.5,
+          "at_risk": 7,
+          "deaths": 2
+        },
+        {
+          "tick": 2478,
+          "survival": 0.4,
+          "at_risk": 5,
+          "deaths": 1
+        },
+        {
+          "tick": 2554,
+          "survival": 0.30000000000000004,
+          "at_risk": 4,
+          "deaths": 1
+        },
+        {
+          "tick": 2589,
+          "survival": 0.20000000000000004,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 2706,
+          "survival": 0.10000000000000002,
+          "at_risk": 2,
+          "deaths": 1
+        },
+        {
+          "tick": 2857,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "terra",
+      "level": "L1",
+      "cadence_arm": "paused",
+      "stratum": "llm",
+      "realized_gap": 7.346326861746769,
+      "cadence_nominal": {
+        "mode": "paused"
+      },
+      "gap_unit": "advanced_ticks",
+      "cadence_mode": "paused",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.732,
+        "2": 0.7386666666666667,
+        "3": 0.726,
+        "4": 0.726,
+        "5": 0.7516666666666667,
+        "6": 0.732,
+        "7": 0.7386666666666667,
+        "8": 0.713,
+        "9": 0.726,
+        "10": 0.7193333333333334
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.729,
+      "median_s_ci95": [
+        0.7226666666666667,
+        0.7386666666666667
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 2139,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 2158,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 2178,
+          "survival": 0.49999999999999994,
+          "at_risk": 8,
+          "deaths": 3
+        },
+        {
+          "tick": 2196,
+          "survival": 0.29999999999999993,
+          "at_risk": 5,
+          "deaths": 2
+        },
+        {
+          "tick": 2216,
+          "survival": 0.09999999999999999,
+          "at_risk": 3,
+          "deaths": 2
+        },
+        {
+          "tick": 2255,
+          "survival": 0.0,
+          "at_risk": 1,
+          "deaths": 1
+        }
+      ]
+    },
+    {
+      "controller": "terra",
+      "level": "L1",
+      "cadence_arm": "rt_f1",
+      "stratum": "llm",
+      "realized_gap": 10.027772871776758,
+      "cadence_nominal": {
+        "mode": "realtime",
+        "tick_rate": 2.0
+      },
+      "gap_unit": "sim_ticks",
+      "cadence_mode": "realtime",
+      "cadence_tolerance": null,
+      "n": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "s_values_by_seed": {
+        "1": 0.5103333333333333,
+        "2": 0.413,
+        "3": 0.491,
+        "4": 0.5106666666666667,
+        "5": 0.511,
+        "6": 0.45166666666666666,
+        "7": 0.5106666666666667,
+        "8": 0.5496666666666666,
+        "9": 0.5496666666666666,
+        "10": 0.5103333333333333
+      },
+      "accounting": {
+        "included": 10,
+        "infra": 0,
+        "smoke": 0,
+        "plan_divergence": 0,
+        "no_survival": 0
+      },
+      "infra_fraction": 0.0,
+      "cell_invalid_infra": false,
+      "plan_divergence_flagged": false,
+      "median_s": 0.5105,
+      "median_s_ci95": [
+        0.481,
+        0.5301666666666667
+      ],
+      "p_s1": 0.0,
+      "p_s1_wilson95": [
+        0.0,
+        0.2775327998628892
+      ],
+      "deterministic": false,
+      "km_curve": [
+        {
+          "tick": 0,
+          "survival": 1.0,
+          "at_risk": 10,
+          "deaths": 0
+        },
+        {
+          "tick": 1239,
+          "survival": 0.9,
+          "at_risk": 10,
+          "deaths": 1
+        },
+        {
+          "tick": 1355,
+          "survival": 0.7999999999999999,
+          "at_risk": 9,
+          "deaths": 1
+        },
+        {
+          "tick": 1473,
+          "survival": 0.7,
+          "at_risk": 8,
+          "deaths": 1
+        },
+        {
+          "tick": 1531,
+          "survival": 0.5,
+          "at_risk": 7,
+          "deaths": 2
+        },
+        {
+          "tick": 1532,
+          "survival": 0.3,
+          "at_risk": 5,
+          "deaths": 2
+        },
+        {
+          "tick": 1533,
+          "survival": 0.2,
+          "at_risk": 3,
+          "deaths": 1
+        },
+        {
+          "tick": 1649,
+          "survival": 0.0,
+          "at_risk": 2,
+          "deaths": 2
+        }
+      ]
+    }
+  ],
+  "fall_points": [
+    {
+      "controller": "heuristic",
+      "level": "L0",
+      "status": "bracketed",
+      "bracket": {
+        "lower_gap": 12.13250968992248,
+        "upper_gap": 16.063153082549633,
+        "lower_arm": "k12",
+        "upper_arm": "k16"
+      },
+      "grid": [
+        {
+          "realized_gap": 4.903447444551592,
+          "cadence_arm": "k4",
+          "median_s": 1.0
+        },
+        {
+          "realized_gap": 6.591175359947327,
+          "cadence_arm": "k6",
+          "median_s": 1.0
+        },
+        {
+          "realized_gap": 8.580536827911681,
+          "cadence_arm": "k8",
+          "median_s": 1.0
+        },
+        {
+          "realized_gap": 10.566954887218046,
+          "cadence_arm": "k10",
+          "median_s": 0.64
+        },
+        {
+          "realized_gap": 12.13250968992248,
+          "cadence_arm": "k12",
+          "median_s": 0.5205
+        },
+        {
+          "realized_gap": 16.063153082549633,
+          "cadence_arm": "k16",
+          "median_s": 0.4703333333333333
+        },
+        {
+          "realized_gap": 23.727272727272727,
+          "cadence_arm": "k24",
+          "median_s": 0.2673333333333333
+        }
+      ]
+    },
+    {
+      "controller": "heuristic",
+      "level": "L1",
+      "status": "bracketed",
+      "bracket": {
+        "lower_gap": 10.436601307189543,
+        "upper_gap": 12.021505376344088,
+        "lower_arm": "k10",
+        "upper_arm": "k12"
+      },
+      "grid": [
+        {
+          "realized_gap": 4.913083329744164,
+          "cadence_arm": "k4",
+          "median_s": 1.0
+        },
+        {
+          "realized_gap": 6.628165374677002,
+          "cadence_arm": "k6",
+          "median_s": 0.897
+        },
+        {
+          "realized_gap": 8.634960070984915,
+          "cadence_arm": "k8",
+          "median_s": 0.6676666666666666
+        },
+        {
+          "realized_gap": 10.436601307189543,
+          "cadence_arm": "k10",
+          "median_s": 0.5305
+        },
+        {
+          "realized_gap": 12.021505376344088,
+          "cadence_arm": "k12",
+          "median_s": 0.37466666666666665
+        },
+        {
+          "realized_gap": 15.828963414634146,
+          "cadence_arm": "k16",
+          "median_s": 0.21833333333333332
+        },
+        {
+          "realized_gap": 23.07142857142857,
+          "cadence_arm": "k24",
+          "median_s": 0.21833333333333332
+        }
+      ]
+    },
+    {
+      "controller": "luna",
+      "level": "L0",
+      "status": "bracketed",
+      "bracket": {
+        "lower_gap": 7.714932126696833,
+        "upper_gap": 12.180322128851541,
+        "lower_arm": "paused",
+        "upper_arm": "rt_f1"
+      },
+      "grid": [
+        {
+          "realized_gap": 7.714932126696833,
+          "cadence_arm": "paused",
+          "median_s": 0.5213333333333333
+        },
+        {
+          "realized_gap": 12.180322128851541,
+          "cadence_arm": "rt_f1",
+          "median_s": 0.445
+        }
+      ]
+    },
+    {
+      "controller": "luna",
+      "level": "L1",
+      "status": "below_grid",
+      "bracket": {
+        "lower_gap": null,
+        "upper_gap": 7.86114804964539,
+        "lower_arm": null,
+        "upper_arm": "paused"
+      },
+      "grid": [
+        {
+          "realized_gap": 7.86114804964539,
+          "cadence_arm": "paused",
+          "median_s": 0.37433333333333335
+        },
+        {
+          "realized_gap": 11.765520224962145,
+          "cadence_arm": "rt_f1",
+          "median_s": 0.277
+        }
+      ]
+    },
+    {
+      "controller": "terra",
+      "level": "L0",
+      "status": "above_grid",
+      "bracket": {
+        "lower_gap": 9.874171737660582,
+        "upper_gap": null,
+        "lower_arm": "rt_f1",
+        "upper_arm": null
+      },
+      "grid": [
+        {
+          "realized_gap": 7.22464482627848,
+          "cadence_arm": "paused",
+          "median_s": 1.0
+        },
+        {
+          "realized_gap": 9.874171737660582,
+          "cadence_arm": "rt_f1",
+          "median_s": 0.8131666666666666
+        }
+      ]
+    },
+    {
+      "controller": "terra",
+      "level": "L1",
+      "status": "above_grid",
+      "bracket": {
+        "lower_gap": 10.027772871776758,
+        "upper_gap": null,
+        "lower_arm": "rt_f1",
+        "upper_arm": null
+      },
+      "grid": [
+        {
+          "realized_gap": 7.346326861746769,
+          "cadence_arm": "paused",
+          "median_s": 0.729
+        },
+        {
+          "realized_gap": 10.027772871776758,
+          "cadence_arm": "rt_f1",
+          "median_s": 0.5105
+        }
+      ]
+    }
+  ],
+  "latency_and_contrasts": {
+    "latency_cost": [
+      {
+        "model": "luna",
+        "level": "L0",
+        "rt_high_arm": "rt_f1",
+        "rt_high_realized_gap": 12.180322128851541,
+        "n_pairs": 9,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "mean_paused_minus_rthigh": 0.13537037037037036,
+        "median_diff_ci95": [
+          -0.02533333333333332,
+          0.30466666666666664
+        ],
+        "p_value_raw": 0.015625
+      },
+      {
+        "model": "luna",
+        "level": "L1",
+        "rt_high_arm": "rt_f1",
+        "rt_high_realized_gap": 11.765520224962145,
+        "n_pairs": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "mean_paused_minus_rthigh": 0.06623333333333331,
+        "median_diff_ci95": [
+          0.01899999999999996,
+          0.11666666666666664
+        ],
+        "p_value_raw": 0.009765625
+      },
+      {
+        "model": "terra",
+        "level": "L0",
+        "rt_high_arm": "rt_f1",
+        "rt_high_realized_gap": 9.874171737660582,
+        "n_pairs": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "mean_paused_minus_rthigh": 0.18323333333333333,
+        "median_diff_ci95": [
+          0.1233333333333333,
+          0.25033333333333335
+        ],
+        "p_value_raw": 0.001953125
+      },
+      {
+        "model": "terra",
+        "level": "L1",
+        "rt_high_arm": "rt_f1",
+        "rt_high_realized_gap": 10.027772871776758,
+        "n_pairs": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "mean_paused_minus_rthigh": 0.22953333333333334,
+        "median_diff_ci95": [
+          0.1958333333333333,
+          0.25416666666666665
+        ],
+        "p_value_raw": 0.001953125
+      }
+    ],
+    "confirmatory_contrasts": [
+      {
+        "contrast": "luna_L0",
+        "model": "luna",
+        "level": "L0",
+        "n_pairs": 9,
+        "mean_paused_minus_rthigh": 0.13537037037037036,
+        "p_value_raw": 0.015625,
+        "p_value_holm": 0.01953125
+      },
+      {
+        "contrast": "luna_L1",
+        "model": "luna",
+        "level": "L1",
+        "n_pairs": 10,
+        "mean_paused_minus_rthigh": 0.06623333333333331,
+        "p_value_raw": 0.009765625,
+        "p_value_holm": 0.01953125
+      },
+      {
+        "contrast": "terra_L0",
+        "model": "terra",
+        "level": "L0",
+        "n_pairs": 10,
+        "mean_paused_minus_rthigh": 0.18323333333333333,
+        "p_value_raw": 0.001953125,
+        "p_value_holm": 0.0078125
+      },
+      {
+        "contrast": "terra_L1",
+        "model": "terra",
+        "level": "L1",
+        "n_pairs": 10,
+        "mean_paused_minus_rthigh": 0.22953333333333334,
+        "p_value_raw": 0.001953125,
+        "p_value_holm": 0.0078125
+      }
+    ],
+    "family_size": 4,
+    "note": "Estimation-first. These four paused-vs-RT-high contrasts (2 models x 2 levels) are the only confirmatory tests; Holm-adjusted. Every other quantity here is exploratory."
+  },
+  "matched_cadence": {
+    "per_level": {
+      "L0": {
+        "heuristic_gap_curve": [
+          {
+            "realized_gap": 1.0,
+            "median_s": 1.0
+          },
+          {
+            "realized_gap": 4.9,
+            "median_s": 1.0
+          },
+          {
+            "realized_gap": 6.6,
+            "median_s": 1.0
+          },
+          {
+            "realized_gap": 8.6,
+            "median_s": 1.0
+          },
+          {
+            "realized_gap": 10.6,
+            "median_s": 0.64
+          },
+          {
+            "realized_gap": 12.1,
+            "median_s": 0.52
+          },
+          {
+            "realized_gap": 16.1,
+            "median_s": 0.47
+          },
+          {
+            "realized_gap": 23.7,
+            "median_s": 0.267
+          }
+        ],
+        "holdable_gap_threshold": 8.6,
+        "llm_cells": [
+          {
+            "controller": "luna",
+            "cadence_arm": "paused",
+            "realized_gap": 7.714932126696833,
+            "llm_median_s": 0.5213333333333333,
+            "heuristic_matched_median_s": 1.0,
+            "heuristic_bracket_below": {
+              "realized_gap": 6.6,
+              "median_s": 1.0
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 8.6,
+              "median_s": 1.0
+            },
+            "interp_segment_width": 2.0,
+            "llm_at_or_below_heuristic": true,
+            "gap_exceeds_holdable_threshold": false
+          },
+          {
+            "controller": "luna",
+            "cadence_arm": "rt_f1",
+            "realized_gap": 12.180322128851541,
+            "llm_median_s": 0.445,
+            "heuristic_matched_median_s": 0.5198897714835251,
+            "heuristic_bracket_below": {
+              "realized_gap": 12.1,
+              "median_s": 0.52
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 16.1,
+              "median_s": 0.47
+            },
+            "interp_segment_width": 3.9,
+            "llm_at_or_below_heuristic": true,
+            "gap_exceeds_holdable_threshold": true
+          },
+          {
+            "controller": "terra",
+            "cadence_arm": "paused",
+            "realized_gap": 7.22464482627848,
+            "llm_median_s": 1.0,
+            "heuristic_matched_median_s": 1.0,
+            "heuristic_bracket_below": {
+              "realized_gap": 6.6,
+              "median_s": 1.0
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 8.6,
+              "median_s": 1.0
+            },
+            "interp_segment_width": 2.0,
+            "llm_at_or_below_heuristic": true,
+            "gap_exceeds_holdable_threshold": false
+          },
+          {
+            "controller": "terra",
+            "cadence_arm": "rt_f1",
+            "realized_gap": 9.874171737660582,
+            "llm_median_s": 0.8131666666666666,
+            "heuristic_matched_median_s": 0.7655535976791186,
+            "heuristic_bracket_below": {
+              "realized_gap": 8.6,
+              "median_s": 1.0
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 10.6,
+              "median_s": 0.64
+            },
+            "interp_segment_width": 2.0,
+            "llm_at_or_below_heuristic": false,
+            "gap_exceeds_holdable_threshold": true
+          }
+        ]
+      },
+      "L1": {
+        "heuristic_gap_curve": [
+          {
+            "realized_gap": 1.0,
+            "median_s": 1.0
+          },
+          {
+            "realized_gap": 4.9,
+            "median_s": 1.0
+          },
+          {
+            "realized_gap": 6.6,
+            "median_s": 0.897
+          },
+          {
+            "realized_gap": 8.6,
+            "median_s": 0.668
+          },
+          {
+            "realized_gap": 10.4,
+            "median_s": 0.53
+          },
+          {
+            "realized_gap": 12.0,
+            "median_s": 0.375
+          },
+          {
+            "realized_gap": 15.8,
+            "median_s": 0.218
+          },
+          {
+            "realized_gap": 23.1,
+            "median_s": 0.218
+          }
+        ],
+        "holdable_gap_threshold": 4.9,
+        "llm_cells": [
+          {
+            "controller": "luna",
+            "cadence_arm": "paused",
+            "realized_gap": 7.86114804964539,
+            "llm_median_s": 0.37433333333333335,
+            "heuristic_matched_median_s": 0.756096684223365,
+            "heuristic_bracket_below": {
+              "realized_gap": 6.6,
+              "median_s": 0.897
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 8.6,
+              "median_s": 0.668
+            },
+            "interp_segment_width": 2.0,
+            "llm_at_or_below_heuristic": true,
+            "gap_exceeds_holdable_threshold": true
+          },
+          {
+            "controller": "luna",
+            "cadence_arm": "rt_f1",
+            "realized_gap": 11.765520224962145,
+            "llm_median_s": 0.277,
+            "heuristic_matched_median_s": 0.3998360256203386,
+            "heuristic_bracket_below": {
+              "realized_gap": 10.4,
+              "median_s": 0.53
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 12.0,
+              "median_s": 0.375
+            },
+            "interp_segment_width": 1.6,
+            "llm_at_or_below_heuristic": true,
+            "gap_exceeds_holdable_threshold": true
+          },
+          {
+            "controller": "terra",
+            "cadence_arm": "paused",
+            "realized_gap": 7.346326861746769,
+            "llm_median_s": 0.729,
+            "heuristic_matched_median_s": 0.8149296377430416,
+            "heuristic_bracket_below": {
+              "realized_gap": 6.6,
+              "median_s": 0.897
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 8.6,
+              "median_s": 0.668
+            },
+            "interp_segment_width": 2.0,
+            "llm_at_or_below_heuristic": true,
+            "gap_exceeds_holdable_threshold": true
+          },
+          {
+            "controller": "terra",
+            "cadence_arm": "rt_f1",
+            "realized_gap": 10.027772871776758,
+            "llm_median_s": 0.5105,
+            "heuristic_matched_median_s": 0.5616258604639037,
+            "heuristic_bracket_below": {
+              "realized_gap": 8.6,
+              "median_s": 0.668
+            },
+            "heuristic_bracket_above": {
+              "realized_gap": 10.4,
+              "median_s": 0.53
+            },
+            "interp_segment_width": 1.8,
+            "llm_at_or_below_heuristic": true,
+            "gap_exceeds_holdable_threshold": true
+          }
+        ]
+      }
+    },
+    "note": "Descriptive/exploratory. Each LLM cell is compared to the heuristic AT THE LLM'S OWN realized gap. The gap-vs-S curve has cliffs, so the measured bracket (nearest curve points below and above the LLM's gap) is the evidence; the interpolated point is quotable only when interp_segment_width is small (the audit's K=12/16/20 fill keeps segments narrow near the LLM gaps). holdable_gap_threshold is the largest realized gap where the heuristic still holds (median S >= 0.9); the level is holdable only below it, and the LLM's blocking-dispatch cadence floor sits above it."
+  },
+  "dp_replay_under_k": {
+    "per_level": {
+      "L0": [
+        {
+          "nominal_k": 4,
+          "n": 10,
+          "realized_gap": 7.2,
+          "median_s": 1.0,
+          "wins": 10,
+          "median_overrun_rounds": 17.0,
+          "median_max_round_overrun_ticks": 376.5
+        },
+        {
+          "nominal_k": 6,
+          "n": 10,
+          "realized_gap": 7.2,
+          "median_s": 1.0,
+          "wins": 10,
+          "median_overrun_rounds": 19.0,
+          "median_max_round_overrun_ticks": 903.5
+        },
+        {
+          "nominal_k": 8,
+          "n": 10,
+          "realized_gap": 8.6,
+          "median_s": 1.0,
+          "wins": 10,
+          "median_overrun_rounds": 17.0,
+          "median_max_round_overrun_ticks": 1455.5
+        },
+        {
+          "nominal_k": 10,
+          "n": 10,
+          "realized_gap": 10.4,
+          "median_s": 1.0,
+          "wins": 10,
+          "median_overrun_rounds": 12.0,
+          "median_max_round_overrun_ticks": 1947.0
+        },
+        {
+          "nominal_k": 12,
+          "n": 10,
+          "realized_gap": 12.0,
+          "median_s": 0.47,
+          "wins": 0,
+          "median_overrun_rounds": 5.0,
+          "median_max_round_overrun_ticks": 1007.5
+        },
+        {
+          "nominal_k": 16,
+          "n": 10,
+          "realized_gap": 16.0,
+          "median_s": 0.451,
+          "wins": 0,
+          "median_overrun_rounds": 4.0,
+          "median_max_round_overrun_ticks": 1066.0
+        },
+        {
+          "nominal_k": 24,
+          "n": 10,
+          "realized_gap": 23.7,
+          "median_s": 0.267,
+          "wins": 0,
+          "median_overrun_rounds": 2.0,
+          "median_max_round_overrun_ticks": 625.5
+        }
+      ],
+      "L1": [
+        {
+          "nominal_k": 4,
+          "n": 10,
+          "realized_gap": 7.2,
+          "median_s": 1.0,
+          "wins": 10,
+          "median_overrun_rounds": 17.0,
+          "median_max_round_overrun_ticks": 376.5
+        },
+        {
+          "nominal_k": 6,
+          "n": 10,
+          "realized_gap": 7.2,
+          "median_s": 1.0,
+          "wins": 10,
+          "median_overrun_rounds": 19.0,
+          "median_max_round_overrun_ticks": 903.5
+        },
+        {
+          "nominal_k": 8,
+          "n": 10,
+          "realized_gap": 8.6,
+          "median_s": 0.843,
+          "wins": 0,
+          "median_overrun_rounds": 12.5,
+          "median_max_round_overrun_ticks": 1359.0
+        },
+        {
+          "nominal_k": 10,
+          "n": 10,
+          "realized_gap": 10.1,
+          "median_s": 0.375,
+          "wins": 0,
+          "median_overrun_rounds": 4.0,
+          "median_max_round_overrun_ticks": 769.0
+        },
+        {
+          "nominal_k": 12,
+          "n": 10,
+          "realized_gap": 12.0,
+          "median_s": 0.375,
+          "wins": 0,
+          "median_overrun_rounds": 4.0,
+          "median_max_round_overrun_ticks": 779.5
+        },
+        {
+          "nominal_k": 16,
+          "n": 10,
+          "realized_gap": 16.0,
+          "median_s": 0.218,
+          "wins": 0,
+          "median_overrun_rounds": 2.0,
+          "median_max_round_overrun_ticks": 483.0
+        },
+        {
+          "nominal_k": 24,
+          "n": 10,
+          "realized_gap": 23.1,
+          "median_s": 0.218,
+          "wins": 0,
+          "median_overrun_rounds": 1.5,
+          "median_max_round_overrun_ticks": 536.0
+        }
+      ]
+    },
+    "note": "dp_replay executed under a K-gate runs the schedule in order, late (nothing is skipped); outcome is the sim's true win/loss (divergence-policy report), with round-overrun covariates. The K=1 roofline certification (#197 hard gate) is separate and unchanged."
+  }
+}

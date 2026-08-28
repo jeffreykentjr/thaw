@@ -1,0 +1,187 @@
+{
+  "batch_id": "phase2_v1",
+  "cadence_grid": {
+    "dp_k_grid": [
+      1,
+      4,
+      6,
+      8,
+      10,
+      12,
+      16,
+      24
+    ],
+    "jitter_cv": 0.5,
+    "llm_arms": [
+      "paused",
+      "rt_f1"
+    ],
+    "llm_rt_rates": [
+      2.0
+    ],
+    "scripted_k_grid": [
+      1,
+      4,
+      6,
+      8,
+      10,
+      12,
+      16,
+      24
+    ]
+  },
+  "conditions": [
+    "heuristic_L0_k1",
+    "heuristic_L0_k4",
+    "heuristic_L0_k6",
+    "heuristic_L0_k8",
+    "heuristic_L0_k10",
+    "heuristic_L0_k12",
+    "heuristic_L0_k16",
+    "heuristic_L0_k24",
+    "dp_replay_L0_k1",
+    "dp_replay_L0_k4",
+    "dp_replay_L0_k6",
+    "dp_replay_L0_k8",
+    "dp_replay_L0_k10",
+    "dp_replay_L0_k12",
+    "dp_replay_L0_k16",
+    "dp_replay_L0_k24",
+    "terra_L0_paused",
+    "terra_L0_rt_f1",
+    "luna_L0_paused",
+    "luna_L0_rt_f1",
+    "heuristic_L1_k1",
+    "heuristic_L1_k4",
+    "heuristic_L1_k6",
+    "heuristic_L1_k8",
+    "heuristic_L1_k10",
+    "heuristic_L1_k12",
+    "heuristic_L1_k16",
+    "heuristic_L1_k24",
+    "dp_replay_L1_k1",
+    "dp_replay_L1_k4",
+    "dp_replay_L1_k6",
+    "dp_replay_L1_k8",
+    "dp_replay_L1_k10",
+    "dp_replay_L1_k12",
+    "dp_replay_L1_k16",
+    "dp_replay_L1_k24",
+    "terra_L1_paused",
+    "terra_L1_rt_f1",
+    "luna_L1_paused",
+    "luna_L1_rt_f1"
+  ],
+  "conditions_note": "All cells n=10 except luna_L0_paused (n=9): its seed 9 recorded 2 provider_failure (infra) rows in summary.jsonl and is infra-excluded (10% < 20% threshold). terra_L0_paused ran the full 10/10 (seed 10 completed on a rerun after an earlier manual stop; win). No other exclusions.",
+  "controllers": {
+    "llm": {
+      "luna": "openai.gpt-5.6-luna",
+      "terra": "openai.gpt-5.6-terra"
+    },
+    "scripted": [
+      "heuristic",
+      "dp_replay"
+    ]
+  },
+  "created": "2026-08-28T00:00:00Z",
+  "episode_cost_estimate_usd": 2.0,
+  "family": "6x_fast",
+  "git": {
+    "commit": "be2467110b75f0b130c1e6b76d705ed37ada39c2",
+    "note": "manifest regenerated post-run (parallel runners clobber manifest per-invocation, issue #218)"
+  },
+  "levels": {
+    "L0": "level0_6x_fast",
+    "L1": "level1_6x_fast"
+  },
+  "llm_max_steps": 800,
+  "llm_wall_cap_seconds": 2700,
+  "max_attempts": 2,
+  "overrun_tolerance_ticks": 6,
+  "prices": {
+    "in_per_mtok": 2.5,
+    "out_per_mtok": 10.0
+  },
+  "runner_command": [
+    "x"
+  ],
+  "runtime": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-types": "0.8.0",
+      "anyio": "4.14.2",
+      "aws-bedrock-token-generator": "1.1.0",
+      "boto3": "1.43.82",
+      "botocore": "1.43.82",
+      "contourpy": "1.3.3",
+      "cycler": "0.12.1",
+      "fonttools": "4.63.0",
+      "h11": "0.16.0",
+      "httpcore2": "2.12.0",
+      "httpx2": "2.12.0",
+      "idna": "3.19",
+      "iniconfig": "2.3.0",
+      "jiter": "0.16.0",
+      "jmespath": "1.1.0",
+      "kiwisolver": "1.5.0",
+      "matplotlib": "3.11.1",
+      "msgpack": "1.2.2",
+      "numpy": "2.5.2",
+      "openai": "3.5.0",
+      "packaging": "26.3",
+      "pandas": "3.0.5",
+      "pillow": "12.3.0",
+      "pip": "25.0.1",
+      "pluggy": "1.6.0",
+      "pydantic": "2.13.4",
+      "pydantic_core": "2.46.4",
+      "pyparsing": "3.3.2",
+      "pytest": "9.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "pyzmq": "27.2.0",
+      "s3transfer": "0.19.2",
+      "six": "1.17.0",
+      "sniffio": "1.3.1",
+      "toml": "0.10.2",
+      "truststore": "0.10.4",
+      "typing-inspection": "0.4.4",
+      "typing_extensions": "4.16.0",
+      "urllib3": "2.7.0"
+    },
+    "platform": "macOS-26.5-arm64-arm-64bit",
+    "python": "3.12.14 (main, Aug 25 2026, 13:50:33) [Clang 22.1.3 ]",
+    "simulator_path": "~/code/thaw/target/release/thaw-sim",
+    "simulator_sha256": "c10c83512348926fd93191d87a0b82fd01df650c32944bf04fa1e3d48c818777",
+    "tick_compression": 12.0
+  },
+  "seed_sets": {
+    "include_smoke_seed": false,
+    "llm": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "scripted": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "smoke_seed": 0
+  },
+  "spend_cap_usd": null
+}
