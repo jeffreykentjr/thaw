@@ -51,3 +51,4 @@ rebuttal/runs/phase1_*/**/*.log
 # pass require_clean_head; summary.jsonl/manifest.json committed via add -f.
 rebuttal/runs/phase1_llm_v1/
 rebuttal/runs/phase1_scripted_v1/
+llm_steps_*.jsonl
