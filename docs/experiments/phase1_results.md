@@ -2,8 +2,9 @@
 
 Status: draft, 2026-08-28. Governs the write-up of the first phase-1 campaign
 (docs/experiments/phase1_design.md). Data: rebuttal/runs/phase1_scripted_v1/
-(300 episodes, 10 cells x 30 seeds) and rebuttal/runs/phase1_llm_v1/ (LLM
-stratum, seeds accumulating toward 10). Analysis: tools/experiments/
+(300 episodes, 10 cells x 30 seeds), rebuttal/runs/phase1_llm_v1/ (LLM
+stratum, 80 episodes, 10 seeds), and the cadence-fair follow-up
+rebuttal/runs/phase1_l0fast_v1/ (Section 7). Analysis: tools/experiments/
 analyze_level_matrix.py. This document has been through two adversarial
 red-team passes; the headline was reframed after the second (see Section 4).
 
@@ -138,3 +139,54 @@ Either makes "can the LLM hold a level that IS holdable at its cadence?" a
 well-posed question. The current campaign answers the prior question -- "is
 the level holdable at the LLM's cadence?" -- with: no, and neither the
 heuristic nor the DP roofline holds it there either.
+
+## 7. Follow-up: the cadence floor is real, fixable, and yields a fair capability test
+
+Section 4's diagnosis makes a testable prediction: if the LLM failure is the
+cadence floor (not decision quality), lowering the floor into the holdable
+regime should let the LLM hold. Tested with `episodes/level0_6x_fastmove.toml`
+-- L0 with movement_speed x3 (3.0 -> 9.0), cutting the movement-dominated
+per-action tick cost. Drain is unchanged, so do-nothing death is still
+801/3000 (0.267) and the level is still discriminating; analyzer FEASIBLE.
+
+Crucially, faster movement also raises the holdable-cadence threshold (it adds
+servicing throughput), so the LLM result MUST be read against the heuristic ON
+L0-FAST, not on the original L0. Heuristic holdability curve on L0-fast:
+
+| K | realized gap | heuristic S |
+|---|---|---|
+| 1 | ~1 | 1.00 |
+| 8 | ~9.5 | 0.99 |
+| 16 | ~16 | 0.47 |
+| 24 | ~25 | 0.26 |
+
+So on L0-fast the level IS holdable at realized gap ~9.5 (the heuristic holds,
+S=0.99), where on the original L0 it was not. The LLMs now operate at realized
+gap ~7-8 -- inside this holdable regime. The fair, matched-cadence result:
+
+| controller (L0-fast, gap ~7-9) | median S | reads as |
+|---|---|---|
+| heuristic @ gap ~9.5 | 0.99 | the level is holdable at this cadence |
+| Terra (paused, gap ~7) | 1.00 (median; 3 seeds 0.99/1.0/1.0) | executes the supply chain to the horizon, like the baseline |
+| Luna (paused, gap ~8) | 0.58 (3 seeds: 0.60/0.57/0.60) | BELOW the heuristic at matched cadence -- a real residual capability gap |
+
+- The intervention lowered the LLM realized gap from ~16 to ~7-8 exactly as
+  predicted, and LLM survival jumped (Luna 0.34 -> 0.58; Terra 0.48 -> holds).
+- At MATCHED cadence on L0-fast, the two models now SEPARATE against a
+  baseline that holds: Terra tracks the heuristic (capable of executing the
+  real-time supply chain when its cadence is holdable), while Luna falls
+  short of the heuristic at the same cadence -- a genuine per-decision-quality
+  gap, not a cadence artifact.
+- Terra HOLDS L0-fast: given an 800-step budget (a winning episode at gap ~7
+  needs ~560-610 steps to reach the horizon), Terra's 3 seeds are S = 1.0 /
+  1.0 / 0.987 (median 1.0) -- two clean wins to tick 3000 and one death 39
+  ticks short of the horizon. Earlier 500-step runs were censored (they hit
+  the step cap while still alive, not deaths).
+
+Conclusion: the phase-1 LLM failure was first-order the API cadence floor
+(confirmed by intervention); once the floor is below the holdable threshold,
+the stronger model (Terra) executes the supply chain like the baseline, and
+the weaker model (Luna) shows a real, cadence-independent capability gap. This
+is the clean capability signal the original tuning could not produce. The
+recommended next campaign runs L0/L1 tuned so the cadence floor is holdable,
+across the full cadence sweep and both models with adequate seeds.

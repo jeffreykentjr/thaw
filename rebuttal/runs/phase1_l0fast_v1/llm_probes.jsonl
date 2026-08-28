@@ -1,0 +1,9 @@
+{"config": "level0_6x_fastmove", "model": "6-luna", "seed": 1, "outcome": "loss", "survival_ticks": 1792, "survival_fraction": 0.5973333333333334, "steps": 361, "realized_mean_gap": 8.09, "max_steps": 500}
+{"config": "level0_6x_fastmove", "model": "6-luna", "seed": 2, "outcome": "loss", "survival_ticks": 1792, "survival_fraction": 0.5973333333333334, "steps": 362, "realized_mean_gap": 7.84, "max_steps": 500}
+{"config": "level0_6x_fastmove", "model": "6-luna", "seed": 3, "outcome": "loss", "survival_ticks": 1716, "survival_fraction": 0.572, "steps": 362, "realized_mean_gap": 7.84, "max_steps": 500}
+{"config": "level0_6x_fastmove", "model": "6-terra", "seed": 1, "outcome": "max_steps_reached", "survival_ticks": null, "survival_fraction": null, "steps": 501, "realized_mean_gap": 7.21, "max_steps": 500}
+{"config": "level0_6x_fastmove", "model": "6-terra", "seed": 2, "outcome": "max_steps_reached", "survival_ticks": null, "survival_fraction": null, "steps": 501, "realized_mean_gap": 7.16, "max_steps": 500}
+{"config": "level0_6x_fastmove", "model": "6-terra", "seed": 3, "outcome": "max_steps_reached", "survival_ticks": null, "survival_fraction": null, "steps": 501, "realized_mean_gap": 7.05, "max_steps": 500}
+{"config": "level0_6x_fastmove", "model": "6-terra", "seed": 1, "outcome": "loss", "survival_ticks": 2960, "survival_fraction": 0.9866666666666667, "steps": 612, "realized_mean_gap": 7.05, "max_steps": 800}
+{"config": "level0_6x_fastmove", "model": "6-terra", "seed": 2, "outcome": "win", "survival_ticks": 3000, "survival_fraction": 1.0, "steps": 558, "realized_mean_gap": 7.27, "max_steps": 800}
+{"config": "level0_6x_fastmove", "model": "6-terra", "seed": 3, "outcome": "win", "survival_ticks": 3000, "survival_fraction": 1.0, "steps": 570, "realized_mean_gap": 7.11, "max_steps": 800}

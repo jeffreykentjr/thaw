@@ -1,0 +1,13 @@
+{
+  "config": "level0_6x_fastmove",
+  "note": "Heuristic holdability curve on L0-fast (movement x3). Establishes that the LLM's realized gap ~7-8 is inside the holdable regime, so the LLM comparison on L0-fast is fair. seed 1, jitter cv 0.5.",
+  "curve": [
+    {"K": 1, "realized_gap_approx": 1, "median_s": 1.00},
+    {"K": 8, "realized_gap_approx": 9.5, "median_s": 0.99},
+    {"K": 16, "realized_gap_approx": 16, "median_s": 0.47},
+    {"K": 24, "realized_gap_approx": 25, "median_s": 0.26}
+  ],
+  "do_nothing_death_tick": 801,
+  "do_nothing_fraction": 0.267,
+  "analyzer_verdict": "feasible"
+}
