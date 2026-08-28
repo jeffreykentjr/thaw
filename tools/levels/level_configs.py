@@ -66,15 +66,31 @@ LEVEL0_DRAIN_RELAX = 0.80
 LAMBDA_1 = 1.30
 CANDIDATE_LAMBDAS = (1.2, 1.3, 1.4, 1.5)
 
+# Fast-family L1 power escalation, recalibrated in phase 3 R1
+# (docs/experiments/phase3_r1_recalibration.md). The phase-2 fast L1 inherited
+# LAMBDA_1 = 1.30 unchanged, which the R1 sweep showed lands the DP/heuristic
+# holdable boundary AT the LLM's realized cadence (~7.5), not above it -- so
+# even the DP roofline barely held, making an LLM failure there ambiguous
+# ("too hard at this cadence" vs "not capable"). A scripted lambda sweep at
+# fixed x3 movement measured the holdable boundary per lambda; 1.20 lifts it so
+# the DP holds L1 with margin at the SUT cadence (S=1.0 at realized gap ~8.3)
+# while the greedy heuristic is meaningfully challenged there (~0.82, versus
+# fully holding L0), giving a clean non-saturated economy-axis spread that is
+# CERTIFIED holdable at the SUT cadence. The non-fast L1 keeps LAMBDA_1 = 1.30
+# (phase-1/2 history); only the fast L1 is recalibrated.
+FAST_LAMBDA_1 = 1.20
+
 # Cadence-fair "fast" family (phase 2, docs/experiments/phase2_design.md B1).
 # The LLM's one-action-per-call blocking-dispatch floor puts its realized
 # decision gap at ~16 ticks, above the ~9 the base is holdable at, so phase 1
 # could not test capability separately from the API cadence floor. Tripling
 # movement_speed lowers the LLM's realized gap to ~7 (moves are the dominant
 # per-action tick cost) WITHOUT touching the economy: drains, buffers, yields,
-# and geometry are unchanged, so passive do-nothing death is identical to the
-# non-fast level (801/3000 at L0, 654/3000 at L1) and the level stays
-# discriminating. Confirmed in the phase-1
+# and geometry are unchanged, so passive do-nothing death is set by the economy
+# alone: 801/3000 at L0-fast, and 695/3000 at L1-fast (the R1-recalibrated
+# FAST_LAMBDA_1 = 1.20; the pre-R1 fast L1 at 1.30 was 654). The movement
+# transform itself does not move passive death; only the lambda does. The level
+# stays discriminating. Confirmed in the phase-1
 # follow-up (phase1_results.md Section 7): Terra holds, Luna falls short of the
 # baseline at matched cadence. Applied to L0 and L1 alike. Multiplier 3 makes
 # the compressed 6x movement_speed 3.0 -> 9.0.
@@ -248,10 +264,19 @@ def relax_drains(config: dict[str, Any], factor: float) -> dict[str, Any]:
     return result
 
 
+def effective_lambda(spec: LevelSpec) -> float:
+    """The default power-escalation lambda for a spec: the R1-recalibrated
+    FAST_LAMBDA_1 for the fast L1, LAMBDA_1 for the non-fast L1, and 1.0
+    (unused) for L0."""
+    if spec.level != 1:
+        return 1.0
+    return FAST_LAMBDA_1 if spec.fast else LAMBDA_1
+
+
 def build_config(
     base: dict[str, Any],
     spec: LevelSpec,
-    lam: float = LAMBDA_1,
+    lam: float | None = None,
 ) -> dict[str, Any]:
     if spec not in SPECS:
         raise VerificationError(f"undeclared level specification: {spec}")
@@ -260,6 +285,11 @@ def build_config(
         zero_thaw(compress(base, spec.compression)), LEVEL0_DRAIN_RELAX
     )
     if spec.level == 1:
+        # The fast L1 uses the R1-recalibrated escalation; the non-fast L1
+        # keeps the phase-1/2 LAMBDA_1. An explicit lam argument still wins
+        # (used by the candidate sweep), so only the default path differs.
+        if lam is None:
+            lam = FAST_LAMBDA_1 if spec.fast else LAMBDA_1
         config = scale_power_drain(config, lam)
     if spec.fast:
         config = scale_movement(config, FAST_MOVEMENT_MULT)
@@ -363,7 +393,8 @@ def generate_configs(
         config = build_config(base, spec)
         path = output_dir / spec.filename
         path.write_text(
-            _header(spec, LAMBDA_1) + toml.dumps(config), encoding="utf-8"
+            _header(spec, effective_lambda(spec)) + toml.dumps(config),
+            encoding="utf-8",
         )
         written.append(path)
     return tuple(written)

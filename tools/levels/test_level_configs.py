@@ -120,23 +120,58 @@ def test_level0_keeps_all_lanes_reachable_without_thaw():
     )
 
 
-def test_fast_family_scales_movement_only():
-    # The fast transform multiplies movement_speed by FAST_MOVEMENT_MULT and
-    # changes nothing else, so the economy and passive-death profile are
-    # identical to the same non-fast level.
-    for level in (0, 1):
-        base_spec = lc.LevelSpec(level, 6)
-        fast_spec = lc.LevelSpec(level, 6, fast=True)
-        plain = lc.build_config(BASE, base_spec)
-        fast = lc.build_config(BASE, fast_spec)
-        assert fast["params"]["movement_speed"] == pytest.approx(
-            plain["params"]["movement_speed"] * lc.FAST_MOVEMENT_MULT
-        )
-        expected = copy.deepcopy(plain)
-        expected["params"]["movement_speed"] = fast["params"]["movement_speed"]
-        # every field except movement_speed is identical (drains, buffers,
-        # geometry, yields)
-        assert numeric_differences(fast, expected) == []
+def test_fast_l0_scales_movement_only():
+    # For L0 the fast transform multiplies movement_speed and changes nothing
+    # else (no lambda applies), so the economy is identical to non-fast L0.
+    plain = lc.build_config(BASE, lc.LevelSpec(0, 6))
+    fast = lc.build_config(BASE, lc.LevelSpec(0, 6, fast=True))
+    assert fast["params"]["movement_speed"] == pytest.approx(
+        plain["params"]["movement_speed"] * lc.FAST_MOVEMENT_MULT
+    )
+    expected = copy.deepcopy(plain)
+    expected["params"]["movement_speed"] = fast["params"]["movement_speed"]
+    assert numeric_differences(fast, expected) == []
+
+
+def test_fast_l1_differs_by_movement_and_recalibrated_lambda():
+    # The fast L1 differs from non-fast L1 in TWO fields: movement_speed (the
+    # cadence dial) and power drain_rate (the R1-recalibrated FAST_LAMBDA_1
+    # vs LAMBDA_1). Everything else is identical.
+    plain = lc.build_config(BASE, lc.LevelSpec(1, 6))
+    fast = lc.build_config(BASE, lc.LevelSpec(1, 6, fast=True))
+    assert fast["params"]["movement_speed"] == pytest.approx(
+        plain["params"]["movement_speed"] * lc.FAST_MOVEMENT_MULT
+    )
+    # fast L1 power drain uses FAST_LAMBDA_1; non-fast uses LAMBDA_1. Both are
+    # the SAME L0 base power drain scaled by their respective lambdas.
+    l0_power = lc.build_config(BASE, lc.LevelSpec(0, 6))[
+        "outpost"]["power"]["drain_rate"]
+    assert fast["outpost"]["power"]["drain_rate"] == pytest.approx(
+        l0_power * lc.FAST_LAMBDA_1
+    )
+    assert plain["outpost"]["power"]["drain_rate"] == pytest.approx(
+        l0_power * lc.LAMBDA_1
+    )
+    # everything except movement_speed and power drain is identical
+    expected = copy.deepcopy(plain)
+    expected["params"]["movement_speed"] = fast["params"]["movement_speed"]
+    expected["outpost"]["power"]["drain_rate"] = (
+        fast["outpost"]["power"]["drain_rate"]
+    )
+    assert numeric_differences(fast, expected) == []
+
+
+def test_fast_l1_lambda_is_recalibrated_below_nonfast():
+    # R1 recalibration: the fast L1 escalation is milder than the non-fast
+    # (phase-1/2) one, and its power drain sits between L0 and non-fast L1.
+    assert lc.FAST_LAMBDA_1 < lc.LAMBDA_1
+    l0 = lc.build_config(BASE, lc.LevelSpec(0, 6, fast=True))
+    l1 = lc.build_config(BASE, lc.LevelSpec(1, 6, fast=True))
+    l1_nonfast = lc.build_config(BASE, lc.LevelSpec(1, 6))
+    p0 = l0["outpost"]["power"]["drain_rate"]
+    p1 = l1["outpost"]["power"]["drain_rate"]
+    p1n = l1_nonfast["outpost"]["power"]["drain_rate"]
+    assert p0 < p1 < p1n
 
 
 def test_fast_family_only_at_6x():

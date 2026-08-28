@@ -56,3 +56,7 @@ llm_steps_*.jsonl
 
 # phase 2 campaign run dir (bulk gitignored; summary/manifest/analysis force-added)
 rebuttal/runs/phase2_v1/
+
+rebuttal/runs/phase3_r1_v1/
+
+rebuttal/runs/phase3_r1_smoke/
