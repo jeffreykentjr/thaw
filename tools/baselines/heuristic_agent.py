@@ -62,9 +62,16 @@ from openreward.reward import compute_step_reward as _compute_step_reward_legacy
 
 from heuristic_common import (
     SUBSYSTEM_TO_RAW, RAW_TYPES, GOOD_TYPES, THREAT_AVOIDANCE_RADIUS,
-    dist, buf_ratio, most_critical, inv_items, has_empty_slot,
-    nearest_zone_id,
+    dist, buf_ratio, most_critical, most_critical_among, lanes_for_agent,
+    inv_items, has_empty_slot, nearest_zone_id,
 )
+
+# heuristic-v2 lane-assignment toggle (phase 3 R2, #219). Set from the
+# --lane-assignment CLI flag; _AGENT_COUNT is read from the episode config.
+# Module-level so pick_action's several call sites all see it without threading
+# a parameter through every dispatch path.
+_LANE_ASSIGNMENT_ENABLED = False
+_AGENT_COUNT = 2
 
 # Sim-side action types that take more than one tick to complete. Mirrors
 # openreward.server._SYNC_BLOCKING_ACTION_TYPES; duplicated locally so the
@@ -189,7 +196,16 @@ def pick_action(obs, agent_id, outpost_zone_id, zones_by_id):
     ss = obs.get("self_state") or {}
     pos = ss.get("position", {"x": 0, "y": 0})
     ax, ay = pos["x"], pos["y"]
-    critical = most_critical(bs)
+    # heuristic-v2 (lane assignment): each scientist services its own assigned
+    # lane subset, so the two divide labor instead of both chasing the single
+    # global critical lane (the v1 duplication failure). Enabled by
+    # --lane-assignment; v1 (global most_critical) is the default.
+    if _LANE_ASSIGNMENT_ENABLED:
+        critical = most_critical_among(
+            bs, lanes_for_agent(agent_id, _AGENT_COUNT)
+        )
+    else:
+        critical = most_critical(bs)
     critical_raw = SUBSYSTEM_TO_RAW[critical]
 
     inv = inv_items(obs)
@@ -386,7 +402,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         throttle_hz=None, synchronous=False, action_log=None, startup_advance_ticks=0,
         normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6,
         log_all_steps=False, action_interval_ticks=None,
-        action_interval_jitter_cv=0.0, commit_window=False):
+        action_interval_jitter_cv=0.0, commit_window=False,
+        lane_assignment=False):
     env = ThawEnvironment(
         task_spec={
             "config": config,
@@ -495,6 +512,11 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             return dispatched_tick + max(1, ticks)
 
         agent_count = env._agent_count
+        # Wire heuristic-v2 lane assignment (module-level so pick_action's
+        # several dispatch paths all see it). agent_count comes from the config.
+        global _LANE_ASSIGNMENT_ENABLED, _AGENT_COUNT
+        _LANE_ASSIGNMENT_ENABLED = lane_assignment
+        _AGENT_COUNT = agent_count
         step = 0
         total_reward = 0.0
         action_fh = open(action_log, "w") if action_log else None
@@ -1234,6 +1256,11 @@ if __name__ == "__main__":
     parser.add_argument("--max-steps", type=int, default=40000, help="Max action steps")
     parser.add_argument("--no-realtime", action="store_true", help="Run sim in fast-forward mode")
     parser.add_argument("--seed", type=int, default=None, help="RNG seed for deterministic episodes")
+    parser.add_argument("--lane-assignment", action="store_true",
+                        help="heuristic-v2 (#219): each scientist services its "
+                             "own assigned lane subset (division of labor) "
+                             "instead of all chasing the single global critical "
+                             "lane. v1 (default) leaves it off.")
     parser.add_argument("--throttle-hz", type=float, default=None,
                         help="Limit decision frequency (Hz). None = full speed.")
     parser.add_argument("--synchronous", action="store_true",
@@ -1285,4 +1312,5 @@ if __name__ == "__main__":
         log_all_steps=args.log_all_steps,
         action_interval_ticks=args.action_interval_ticks,
         action_interval_jitter_cv=args.action_interval_jitter_cv,
-        commit_window=args.commit_window)
+        commit_window=args.commit_window,
+        lane_assignment=args.lane_assignment)
