@@ -101,6 +101,29 @@ LEVEL_CONFIGS = {
 }
 DEFAULT_FAMILY = "6x"
 
+# Phase-3 axis families (R2-R4): single-axis levels paired with the L0-fast
+# reference for the axis comparison. Each is a standalone certified config with
+# a committed DP schedule (docs/experiments/phase3_r{2,3,4}_*.md). The level
+# label is used in the condition id (e.g. terra_SPEC_paused).
+AXIS_FAMILY_LEVELS = {
+    "spec": [("L0", "level0_6x_fast"), ("SPEC", "spec_6x_fast")],
+    "nonstat": [("L0", "level0_6x_fast"), ("NONSTAT", "nonstat_6x_fast")],
+    "scale": [("L0", "level0_6x_fast"), ("SCALE4", "scale4_6x_fast")],
+}
+ALL_FAMILIES = ("6x", "12x", "6x_fast", "spec", "nonstat", "scale")
+
+
+def family_levels(family: str) -> list[tuple[str, str]]:
+    """(level_label, config_name) pairs for a family. The base compression
+    families are L0/L1; the phase-3 axis families are the L0-fast reference
+    plus their single axis level."""
+    if family in AXIS_FAMILY_LEVELS:
+        return list(AXIS_FAMILY_LEVELS[family])
+    return [
+        ("L0", LEVEL_CONFIGS["L0"][family]),
+        ("L1", LEVEL_CONFIGS["L1"][family]),
+    ]
+
 SCRIPTED_CONTROLLERS = ("heuristic", "dp_replay")
 LLM_CONTROLLERS = ("terra", "luna")
 LLM_MODELS = {
@@ -355,8 +378,7 @@ def enumerate_cells(
     2 llm controllers x 2 levels x (1 paused + len(rt_rates)) arms.
     """
     cells: list[dict] = []
-    for level in ("L0", "L1"):
-        config_name = LEVEL_CONFIGS[level][family]
+    for level, config_name in family_levels(family):
         max_ticks = read_config_meta(config_name)["max_ticks"]
         cells.extend(
             scripted_cells(
@@ -1260,10 +1282,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--batch-id", default=DEFAULT_BATCH_ID)
     parser.add_argument(
-        "--family", choices=("6x", "12x", "6x_fast"), default=DEFAULT_FAMILY,
+        "--family", choices=ALL_FAMILIES, default=DEFAULT_FAMILY,
         help="Compression family. 12x is witness-blocked (Section 4) and "
         "opt-in only. 6x_fast is the cadence-fair family (movement x3, "
-        "phase 2; docs/experiments/phase2_design.md).",
+        "phase 2). spec/nonstat/scale are the phase-3 axis families "
+        "(R2/R3/R4): the L0-fast reference paired with the axis level "
+        "(spec_6x_fast / nonstat_6x_fast / scale4_6x_fast).",
     )
     parser.add_argument(
         "--conditions", default="all",

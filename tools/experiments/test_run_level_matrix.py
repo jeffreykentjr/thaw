@@ -602,6 +602,43 @@ def test_manifest_records_llm_max_steps(tmp_path):
     assert manifest["llm_max_steps"] == 800
 
 
+def test_axis_families_enumerate_axis_level():
+    for family, axis_label, axis_config in (
+        ("spec", "SPEC", "spec_6x_fast"),
+        ("nonstat", "NONSTAT", "nonstat_6x_fast"),
+        ("scale", "SCALE4", "scale4_6x_fast"),
+    ):
+        cells = rlm.enumerate_cells(
+            batch_id="b", family=family, k_grid=(1,), rt_rates=(2.0,),
+        )
+        llm = [c for c in cells if c["stratum"] == "llm"]
+        # the axis LLM confirmation cells exist for both models on the axis level
+        axis_llm = {
+            c["condition_id"] for c in llm if c["level"] == axis_label
+        }
+        assert f"terra_{axis_label}_paused" in axis_llm
+        assert f"luna_{axis_label}_paused" in axis_llm
+        assert all(
+            c["config"] == axis_config
+            for c in cells if c["level"] == axis_label
+        )
+        # the L0-fast reference is paired in
+        assert any(
+            c["config"] == "level0_6x_fast" and c["level"] == "L0"
+            for c in cells
+        )
+
+
+def test_default_family_unchanged_by_axis_addition():
+    # Adding axis families must not change the base 6x enumeration.
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x",
+        k_grid=rlm.DEFAULT_SCRIPTED_K_GRID, rt_rates=rlm.DEFAULT_LLM_RT_RATES,
+    )
+    assert {c["level"] for c in cells} == {"L0", "L1"}
+    assert len(cells) == 2 * len(rlm.DEFAULT_SCRIPTED_K_GRID) + 2 + 12
+
+
 def test_fast_family_enumerates_fast_configs():
     cells = rlm.enumerate_cells(
         batch_id="b", family="6x_fast",
