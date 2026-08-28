@@ -1,0 +1,19 @@
+{
+  "purpose": "Trust-review W1.6 probe: is the heuristic's L1 loss at K=1 an implementation artifact? Two candidate fixes from the code audit were patched into a scratch variant and run on level1_6x, seed 1, synchronous, K=1 (baseline: survival_ticks 2531, all 30 seeds identical).",
+  "variants": [
+    {
+      "name": "unload_before_regen_stall + time_to_empty_criticality",
+      "survival_ticks": 2334,
+      "mean_throughput": 1.774,
+      "note": "worse than baseline; the noisy differenced-drain estimate degrades lane selection"
+    },
+    {
+      "name": "unload_before_regen_stall only",
+      "survival_ticks": 2510,
+      "mean_throughput": 2.008,
+      "note": "indistinguishable from baseline; the regen stall is not the binding constraint (the energy is genuinely needed for the next trip)"
+    }
+  ],
+  "conclusion": "Neither of the audit's two most plausible implementation taxes explains the L1 shortfall. The DP certificate (S=1 at K=1) shows the level is winnable, so the greedy-vs-DP gap on L1 is real and appears strategic (energy-aware trip packing, lane division of labor), not a trivial code artifact. Whether a substantially smarter greedy could close it is open (tracked as a baseline-v2 issue); the phase-1 claim 'the heuristic falls on the economy channel' stands, with the caveat that 'economy' means the throughput/energy scheduling problem, not resource starvation.",
+  "not_committed": "The probe patch was reverted; the shipped heuristic-v1 baseline is unchanged mid-campaign."
+}

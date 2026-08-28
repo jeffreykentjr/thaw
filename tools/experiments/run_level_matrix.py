@@ -68,7 +68,10 @@ except ImportError:  # pragma: no cover - direct script invocation
 # --------------------------------------------------------------------------- #
 # Frozen and placeholder constants
 # --------------------------------------------------------------------------- #
-SCHEMA_VERSION = 1
+# v2: adds divergence covariate fields (divergence_policy, overrun_rounds,
+# max_round_overrun_ticks, divergence_reasons) for dp_replay cadence arms.
+# Additive only; v1 rows remain readable.
+SCHEMA_VERSION = 2
 DEFAULT_BATCH_ID = "phase1-level-matrix-v1"
 
 PYTHON = Path(sys.executable)
@@ -108,17 +111,15 @@ DEFAULT_LLM_RT_RATES = (2.0, 4.0)
 JITTER_CV = 0.5
 OVERRUN_TOLERANCE_TICKS = 6
 
-# The DP roofline is the LATENCY-FREE optimum: it is measured only at this
-# dispatch cadence and shown as the ceiling across the latency axis. The DP
-# schedule is planned assuming per-tick dispatch, so throttling it under a
-# K>1 gate would overrun rounds and starve the base -- that measures the
-# plan's dispatch-inefficiency, not optimal play under latency, and a
-# genuinely latency-aware planner is out of phase-1 scope. So dp_replay runs
-# only at K=1; the heuristic carries the full K sweep (its policy re-plans
-# every dispatch and degrades gracefully). This matches design 6.1's claim
-# that the DP does not fall on the latency channel, and the design doc's
-# sanctioned "carry the K=1 witness across K, labeled" resolution. See
-# docs/experiments/phase1_design.md Section 2.1.
+# The DP roofline is the LATENCY-FREE optimum, certified at K=1 with the
+# #197 hard gate. By default dp_replay runs only at K=1 and the heuristic
+# carries the full K sweep. The earlier rationale here ("throttling it under
+# a K>1 gate would starve the base") was asserted without measurement; the
+# replay actually executes the schedule in order, just late, and the
+# trust-review audit measures how it degrades. Use --dp-k-grid to run
+# dp_replay as a cadence arm (divergence-policy report at K>1, so the true
+# win/loss outcome survives and divergence counters become covariates). See
+# docs/experiments/phase1_trust_review.md.
 ROOFLINE_K = 1
 SCRIPTED_MAX_STEPS = 40000
 
@@ -256,16 +257,19 @@ def schedule_path(config_name: str) -> Path:
 # --------------------------------------------------------------------------- #
 def scripted_cells(
     *, batch_id: str, family: str, level: str, config_name: str,
-    max_ticks: int, k_grid,
+    max_ticks: int, k_grid, dp_k_grid=None,
 ) -> list[dict]:
     cells = []
     for controller in SCRIPTED_CONTROLLERS:
-        # dp_replay is the latency-free roofline: always K=1 only (see
-        # ROOFLINE_K), independent of the sweep grid. The heuristic carries
-        # the full latency sweep.
-        controller_k_grid = (
-            [ROOFLINE_K] if controller == "dp_replay" else k_grid
-        )
+        # dp_replay defaults to the latency-free roofline: K=1 only (see
+        # ROOFLINE_K), independent of the sweep grid; the heuristic carries
+        # the full latency sweep. --dp-k-grid overrides this to run dp_replay
+        # as a measured cadence arm (divergence-policy report at K>1); the
+        # K=1 roofline certification semantics are unchanged.
+        if controller == "dp_replay":
+            controller_k_grid = list(dp_k_grid) if dp_k_grid else [ROOFLINE_K]
+        else:
+            controller_k_grid = k_grid
         for k in controller_k_grid:
             arm = f"k{k}"
             cells.append(
@@ -322,7 +326,7 @@ def llm_cells(
 
 
 def enumerate_cells(
-    *, batch_id: str, family: str, k_grid, rt_rates,
+    *, batch_id: str, family: str, k_grid, rt_rates, dp_k_grid=None,
 ) -> list[dict]:
     """Full 24-cell matrix (12 scripted, 12 llm) for one compression family.
 
@@ -337,6 +341,7 @@ def enumerate_cells(
             scripted_cells(
                 batch_id=batch_id, family=family, level=level,
                 config_name=config_name, max_ticks=max_ticks, k_grid=k_grid,
+                dp_k_grid=dp_k_grid,
             )
         )
         cells.extend(
@@ -447,6 +452,12 @@ def build_command(
             "--action-interval-ticks", str(cell["interval_k"]),
             "--action-interval-jitter-cv", str(JITTER_CV),
             "--max-steps", str(SCRIPTED_MAX_STEPS),
+            # K=1 cells are roofline certification: keep the #197 hard gate.
+            # K>1 cells are deliberate cadence ablations where late dispatch
+            # is expected; keep the true win/loss outcome and emit the
+            # divergence counters as covariates.
+            "--divergence-policy",
+            "gate" if cell["interval_k"] <= 1 else "report",
         ]
     # llm stratum (terra, luna)
     cmd = [
@@ -697,6 +708,29 @@ def build_summary_row(
         "tokens_completion": int(tokens_completion) if is_llm else 0,
         "cost_usd": float(cost_usd),
         "plan_divergence": bool(plan_divergence),
+        # Divergence covariates for dp_replay cadence arms (divergence-policy
+        # report): how far the late-executed schedule drifted. None for
+        # non-dp rows and for legacy summaries.
+        "divergence_policy": (
+            result.get("divergence_policy")
+            if cell["controller"] == "dp_replay" and isinstance(result, dict)
+            else None
+        ),
+        "overrun_rounds": (
+            result.get("overrun_rounds")
+            if cell["controller"] == "dp_replay" and isinstance(result, dict)
+            else None
+        ),
+        "max_round_overrun_ticks": (
+            result.get("max_round_overrun_ticks")
+            if cell["controller"] == "dp_replay" and isinstance(result, dict)
+            else None
+        ),
+        "divergence_reasons": (
+            result.get("divergence_reasons")
+            if cell["controller"] == "dp_replay" and isinstance(result, dict)
+            else None
+        ),
         "infra_excluded": outcome in INFRA_EXCLUDED_OUTCOMES,
         "wall_seconds": float(wall_seconds),
         "served_model": served_model if is_llm else None,
@@ -884,6 +918,7 @@ def build_manifest(
             ],
             "llm_rt_rates": list(args.llm_rt_rates),
             "jitter_cv": JITTER_CV,
+            "dp_k_grid": list(args.dp_k_grid) if args.dp_k_grid else None,
         },
         "controllers": {
             "scripted": list(SCRIPTED_CONTROLLERS),
@@ -1063,6 +1098,7 @@ def run(args) -> int:
     all_cells = enumerate_cells(
         batch_id=args.batch_id, family=args.family,
         k_grid=args.scripted_k_grid, rt_rates=args.llm_rt_rates,
+        dp_k_grid=args.dp_k_grid,
     )
     cells = select_cells(all_cells, args.conditions)
 
@@ -1199,7 +1235,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--llm-wall-cap-seconds", type=int,
         default=DEFAULT_LLM_WALL_CAP_SECONDS,
-        help="Per-LLM-episode wall cap passed as --wall-timeout (default 360).",
+        help="Per-LLM-episode wall cap passed as --wall-timeout (default "
+        f"{DEFAULT_LLM_WALL_CAP_SECONDS}). Derivation: realtime wall = "
+        "horizon / tick_rate (3000/2.0 = 1500s); paused wall = servicing "
+        "calls x inference latency (~275 x ~5s = ~1400s, P1). The default "
+        "covers both with headroom.",
+    )
+    parser.add_argument(
+        "--dp-k-grid", type=_positive_int_list, default=None,
+        help="Run dp_replay at these LatencyGate intervals instead of the "
+        "roofline-only default (K=1). K>1 dp cells run with "
+        "--divergence-policy report: the true win/loss outcome is kept and "
+        "divergence counters become covariates, since late dispatch is the "
+        "point of the ablation. K=1 keeps the #197 hard gate.",
     )
     parser.add_argument(
         "--scripted-timeout-seconds", type=int,

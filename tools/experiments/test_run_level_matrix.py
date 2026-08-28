@@ -25,6 +25,8 @@ EXPECTED_FIELDS = {
     "realized_mean_gap", "realized_cv", "realized_dispatch_count",
     "gap_unit", "cadence_mode",
     "tokens_prompt", "tokens_completion", "cost_usd", "plan_divergence",
+    "divergence_policy", "overrun_rounds", "max_round_overrun_ticks",
+    "divergence_reasons",
     "infra_excluded", "wall_seconds", "served_model", "run_id",
 }
 
@@ -107,6 +109,68 @@ def test_dp_replay_is_roofline_k1_only():
     assert {c["interval_k"] for c in dp} == {rlm.ROOFLINE_K}
     assert len(dp) == 2  # one per level
     assert {c["interval_k"] for c in heur} == {1, 8, 24}
+
+
+def test_dp_k_grid_override_enumerates_dp_cadence_cells():
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1, 8, 24), rt_rates=(2.0, 4.0),
+        dp_k_grid=(8, 16, 24),
+    )
+    dp = [c for c in cells if c["controller"] == "dp_replay"]
+    heur = [c for c in cells if c["controller"] == "heuristic"]
+    assert {c["interval_k"] for c in dp} == {8, 16, 24}
+    assert len(dp) == 6  # 3 K values x 2 levels
+    # the heuristic grid is untouched by the dp override
+    assert {c["interval_k"] for c in heur} == {1, 8, 24}
+    ids = {c["condition_id"] for c in cells}
+    assert "dp_replay_L0_k16" in ids and "dp_replay_L1_k8" in ids
+
+
+def test_dp_command_divergence_policy_by_k(tmp_path):
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    dp_k1 = rlm.build_command(
+        make_cell(
+            controller="dp_replay", condition_id="dp_replay_L0_k1",
+            config="level0_6x", interval_k=1,
+        ),
+        4, paths, llm_wall_cap=360,
+    )
+    assert dp_k1[dp_k1.index("--divergence-policy") + 1] == "gate"
+    dp_k8 = rlm.build_command(
+        make_cell(
+            controller="dp_replay", condition_id="dp_replay_L0_k8",
+            config="level0_6x", interval_k=8,
+        ),
+        4, paths, llm_wall_cap=360,
+    )
+    assert dp_k8[dp_k8.index("--divergence-policy") + 1] == "report"
+
+
+def test_build_row_carries_divergence_covariates():
+    row = build_row(
+        make_cell(
+            controller="dp_replay", condition_id="dp_replay_L0_k8",
+            config="level0_6x", interval_k=8,
+        ),
+        {
+            "outcome": "loss", "survival_ticks": 1800,
+            "divergence_policy": "report", "overrun_rounds": 4,
+            "max_round_overrun_ticks": 55,
+            "divergence_reasons": "overrun_rounds=4 (max 55 ticks)",
+        },
+    )
+    assert row["outcome"] == "loss"
+    assert row["plan_divergence"] is False
+    assert row["divergence_policy"] == "report"
+    assert row["overrun_rounds"] == 4
+    assert row["max_round_overrun_ticks"] == 55
+    assert "overrun_rounds=4" in row["divergence_reasons"]
+    # non-dp rows keep the fields as None
+    heur_row = build_row(
+        make_cell(), {"outcome": "win", "survival_ticks": 3000},
+    )
+    assert heur_row["divergence_policy"] is None
+    assert heur_row["overrun_rounds"] is None
 
 
 def test_condition_id_labels():

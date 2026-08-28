@@ -318,7 +318,79 @@ workstream issue carries acceptance criteria; this document is the source of
 truth for constants and rules. Any deviation from a frozen constant requires
 editing this document in the same PR as the change, with a stated reason.
 
-## 9. Verification recipes
+## 9. Amendments (post-audit, 2026-08-28)
+
+The mid-experiment trust review (docs/experiments/phase1_trust_review.md)
+found the following defects in this document. The original text above is
+preserved unedited for preregistration integrity; these amendments override
+it. Each entry: what the doc said, what is true, evidence.
+
+A1. Section 2.2 said "across-seed variance comes from harvest_noise and gate
+jitter". WRONG on harvest_noise: it is a deterministic gather-cost
+multiplier and fauna-aggro accumulator, not a random variable; no RNG
+touches gather amounts or process yields. The only live RNG in the level
+configs is a sub-1 percent perception perturbation no scripted policy reads,
+and the LatencyGate jitter RNG is never drawn at K = 1. Scripted K = 1
+cells are exactly deterministic (campaign data: 8 of 10 scripted cells had
+all 30 seeds identical). Corrected seed policy (forward, phase 2): n = 1
+plus a 3-seed determinism spot-check for gate-off scripted cells; n = 10
+where jitter or provider variance is live. The Section 4 TBD row
+"harvest_noise: base values unless zero-variance cells appear" is void for
+the same reason. Evidence: trust review F3.
+
+A2. Section 2.1's DP-roofline paragraph asserted that throttling the replay
+under K > 1 "overruns rounds and starves the base" and set that evidence
+aside. The mechanism claim was written without measurement. Measured
+(phase1_audit_v1): the late-executed schedule HOLDS L0 at K = 8 (median
+S = 1.0, 9/10 wins, rounds up to ~1200 ticks late), collapses by the LLM's
+gap (~16: S = 0.470), and on L1 falls below the greedy heuristic already at
+K = 8 (0.375 vs 0.531). Corrected framing: K = 1 remains the roofline
+certification cell under the #197 hard gate; dp-under-K is a measurable
+cadence arm run with --divergence-policy report (true outcome kept,
+divergence counters as covariates) via the runner's --dp-k-grid. The
+Section 4 row "DP roofline cadence: K = 1 only" is amended accordingly.
+Evidence: trust review F1.
+
+A3. Section 2.3's exclusion rule "any dp_replay plan_divergence invalidates
+that episode" now applies only to roofline certification cells (K = 1). In
+deliberate cadence-ablation cells, late dispatch is the phenomenon under
+study; divergence is reported, not gating. Evidence: trust review F1, R7.
+
+A4. Section 2.1's LLM arm description used placeholder symbols K1/K2 that
+were never renamed after P1 fixed them: they are the realtime tick rates
+f1 = 2.0 Hz and f2 = 4.0 Hz. Note the realized gaps landed at 20-45 per
+episode, cell medians 22.0-25.7 (above
+the scripted K8 point), and the phase-1 main run used paused + rt_f2 only.
+
+A5. Section 4's wall cap (30 min) is a derived quantity, not a tuned one:
+realtime wall = horizon / tick_rate (25 min at 2 Hz, 12.5 min at 4 Hz for
+3000 ticks; tick_compression does not enter), and paused wall = servicing
+calls x inference latency (~275 x ~5 s, ~23 min). The cap covers both with
+headroom.
+
+A6. Section 1 / 2.1 phrasing "zeroing thaw removes the thaw-gated zone 5/6
+resource nodes" is imprecise: the nodes remain in the config, permanently
+inert (requires_thaw_level 0.5 against thaw pinned at 0), and the routes to
+them stay traversable, so agents can waste energy walking to dead zones.
+All three resource types remain reachable; feasibility is certified by the
+DP replay witness, which is why the hardening is sound. Evidence: trust
+review F7, R3.
+
+A7. Matched-cadence methodology: the scripted K grid {1,8,24,48} left the
+segment realized-gap 9.5-24.7 unmeasured, and the analysis interpolated
+every LLM comparison inside it. The audit filled the segment (K 12/16/20):
+the curve is a cliff, and the phase-1 "LLM slightly below heuristic at
+matched cadence" reading reverses to at-or-slightly-above. Forward rule
+(phase 2): matched-cadence comparisons quote the measured bracket (nearest
+grid points below/above the LLM's realized gap); interpolated points are
+quotable only when the bracket is narrow. The analyzer emits both.
+Evidence: trust review F2.
+
+A8. Methodology rule adopted from the review (R5): no mechanism claim
+enters a results document without either a measured cell behind it or a
+cited per-episode log.
+
+## 10. Verification recipes
 
 - Generator: python -m pytest tools/levels/test_level_configs.py -q from the
   repo root; emitted TOMLs pass python3 tools/config_feasibility.py analyze

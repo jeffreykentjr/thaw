@@ -982,9 +982,19 @@ def run(
     wall_timeout_seconds: float = 3600.0,
     guidance_adapter_factory=None,
     overrun_tolerance_ticks: int = 0,
+    divergence_policy: str = "gate",
 ) -> int:
     """Run the replay. Returns a process exit code: 0 on a clean replay,
-    1 when the divergence gate fired (outcome plan_divergence, #197)."""
+    1 when the divergence gate fired (outcome plan_divergence, #197).
+
+    divergence_policy: "gate" (default) preserves the #197 semantics: any
+    accumulating divergence overrides the outcome to plan_divergence and
+    exits 1. "report" keeps the sim's true win/loss outcome and exit code
+    and records the divergence evidence as counters plus a
+    divergence_reasons field. Use "report" for deliberate cadence
+    ablations (K > 1), where late dispatch is expected and the question
+    is how survival degrades, not whether the replay is a feasibility
+    witness. Roofline certification cells must keep "gate"."""
     run_wall_start = _time.monotonic()
     if guided_mantle:
         validate_guided_settings(
@@ -2090,6 +2100,7 @@ def run(
             overrun_rounds=overrun_rounds,
             max_round_overrun_ticks=max_round_overrun,
             overrun_tolerance_ticks=overrun_tolerance_ticks,
+            divergence_policy=divergence_policy,
         )
         # Hard divergence gate (#197): a replay that skipped planned
         # actions, hit gather/deposit failures, or overran round
@@ -2117,6 +2128,7 @@ def _print_summary(
     rate_limit_skips=0, max_ticks=None, gate_metadata=None,
     outcome_override=None, outcome_error=None, guided_mantle=False,
     overrun_rounds=0, max_round_overrun_ticks=0, overrun_tolerance_ticks=0,
+    divergence_policy="gate",
 ):
     # `total_reward` is the raw dispatch-time SHAPING sum. Add the terminal
     # survival reward (A4) so total_reward is commensurable with the LLM/RL
@@ -2193,10 +2205,16 @@ def _print_summary(
             f"overrun_rounds={overrun_rounds} "
             f"(max {max_round_overrun_ticks} ticks)"
         )
+    divergence_summary = "; ".join(divergence_reasons) if divergence_reasons else None
     if outcome_override is None and divergence_reasons:
-        outcome_override = "plan_divergence"
-        outcome_error = "; ".join(divergence_reasons)
-        print(f"PLAN DIVERGENCE: {outcome_error}")
+        if divergence_policy == "gate":
+            outcome_override = "plan_divergence"
+            outcome_error = divergence_summary
+            print(f"PLAN DIVERGENCE: {outcome_error}")
+        else:
+            # report mode: divergence is expected under a deliberate
+            # cadence gate; keep the sim's outcome, surface the evidence.
+            print(f"DIVERGENCE (report mode, outcome preserved): {divergence_summary}")
 
     result_obj = {
         "agent": "dp_replay",
@@ -2234,7 +2252,10 @@ def _print_summary(
         # terminal term and are biased low.
         "reward_attribution": "dispatch_time_v1+terminal",
         "guided_mantle": guided_mantle,
+        "divergence_policy": divergence_policy,
     }
+    if divergence_summary and divergence_policy != "gate":
+        result_obj["divergence_reasons"] = divergence_summary
     if gate_metadata:
         result_obj["gate"] = gate_metadata
     if outcome_override:
@@ -2300,6 +2321,15 @@ if __name__ == "__main__":
              "is always reported regardless of tolerance.",
     )
     parser.add_argument(
+        "--divergence-policy", choices=("gate", "report"), default="gate",
+        help="'gate' (default): #197 semantics, divergence overrides the "
+             "outcome to plan_divergence and exits 1. 'report': keep the "
+             "sim's true win/loss outcome and exit 0; divergence counters "
+             "and a divergence_reasons field are emitted as covariates. "
+             "Use 'report' only for deliberate cadence ablations (K > 1); "
+             "roofline certification must use 'gate'.",
+    )
+    parser.add_argument(
         "--guided-mantle",
         action="store_true",
         help="Require Terra to reproduce each resolved DP action before dispatch.",
@@ -2331,5 +2361,6 @@ if __name__ == "__main__":
         aws_region=args.aws_region,
         wall_timeout_seconds=args.wall_timeout,
         overrun_tolerance_ticks=args.overrun_tolerance_ticks,
+        divergence_policy=args.divergence_policy,
     )
     raise SystemExit(exit_code)

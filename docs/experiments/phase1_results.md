@@ -16,7 +16,7 @@ red-team passes; the headline was reframed after the second (see Section 4).
   {1,8,24,48}; LLM {paused, realtime tick_rate 4}. Survival metric
   S = survival_ticks / max_ticks.
 - Cost: ~$1/LLM episode (reset-interval 2); the whole LLM run is well under
-  the $540 spend cap. All 26+ LLM episodes are real base-deaths (outcome
+  the $540 spend cap. All 80 LLM episodes are real base-deaths (outcome
   loss), zero infrastructure exclusions, zero step-cap censoring.
 
 ## 2. Gate G0 (passed)
@@ -60,17 +60,27 @@ cadences. The correct, cadence-matched picture:
   FLOOR. Even in the latency-free "paused" arm, each tool call advances the
   sim by a full action duration and the two scientists are operated
   sequentially, so the LLM's realized inter-dispatch gap is ~15-19 ticks --
-  well above the holdable threshold. In realtime it is ~22-42.
-- At the LLM's OWN realized cadence, the scripted baselines fail too. Direct
-  check (heuristic, level0_6x): K=12 (gap ~13) -> S=0.47, K=16 (gap ~16) ->
-  S=0.26. The DP roofline, replayed under a K-gate, overruns and is not a
-  valid witness at gap>1, so we cannot even show the level is holdable at
-  gap ~16 by an optimal controller -- the evidence suggests it is not.
-- At MATCHED realized cadence, the LLM and the heuristic are comparable
-  (analysis "Cross-stratum comparison at matched realized cadence", 10 seeds):
-  on L0, Terra paused (gap 16.3, S=0.483) vs heuristic interpolated at gap
-  16.3 (0.589); Luna paused (gap 19.2, S=0.343) vs heuristic 0.479. The LLM
-  sits slightly below the heuristic at matched cadence.
+  well above the holdable threshold. In realtime the per-episode range is
+  ~20-45 (cell medians 22.0-25.7).
+- At the LLM's OWN realized cadence, the scripted baselines fail too.
+  Measured (trust-review audit, phase1_audit_v1, 10 seeds/cell): heuristic
+  on level0_6x at K=12 (gap 13.5) -> S=0.470, K=16 (gap 16.8) -> 0.470,
+  K=20 (gap 20.3) -> 0.267. The DP schedule itself, replayed late under a
+  K-gate (divergence-policy report), holds L0 at K=8 (median S=1.0) but
+  drops to 0.470 at the LLM's gap (~16) and to the do-nothing floor by
+  K=24. So the level is measurably NOT holdable at gap ~16 by any
+  controller we have, including the latency-free-optimal schedule executed
+  late. (An earlier draft cited a K=16 value of 0.26 from an unversioned
+  check; the committed audit data supersedes it.)
+- At MATCHED realized cadence, the LLM is comparable to the heuristic --
+  in fact at or slightly ABOVE it in all 8 cells (analysis
+  phase1_combined_v2, measured brackets, no interpolation across
+  unmeasured segments): on L0, Terra paused (gap 16.3, S=0.483) vs
+  heuristic 0.470 measured at gaps 13.5-16.8; Luna paused (gap 19.2,
+  S=0.343) vs heuristic bracket [0.267 at 20.3, 0.470 at 16.8]. An earlier
+  draft said "slightly below" based on linear interpolation across the
+  then-unmeasured 9.5-24.7 gap segment; filling that segment reversed the
+  direction (docs/experiments/phase1_trust_review.md, F2).
 - L1 is a harder case: the heuristic never holds L1 at ANY cadence (even
   gap ~1, S=0.844); only the DP roofline holds L1 (S=1 at K=1). So on L1 the
   LLM (S~0.26-0.34) is compared to a heuristic that also fails everywhere, and
@@ -80,9 +90,10 @@ So the honest finding is: **the frontier LLMs, operating a serial
 one-action-per-call API, cannot reach the tight decision cadence at which the
 level is holdable -- even with unlimited thinking time -- because they operate
 the two scientists sequentially rather than pipelining them concurrently. At
-the cadence they DO reach, no controller (heuristic or optimal DP) holds the
-level either, and the LLM's per-decision quality is comparable to the
-heuristic.** The capability limitation this benchmark surfaces is concurrent
+the cadence they DO reach, no controller (greedy heuristic or the DP schedule
+executed late) holds the level either -- measured, not inferred -- and the
+LLM's per-decision quality is at or slightly above the heuristic's at matched
+cadence.** The capability limitation this benchmark surfaces is concurrent
 multi-agent orchestration over a serial API (design 5.5's "the participant's
 job"), which keeps the LLM in the unholdable-cadence regime; it is NOT that
 the LLM makes poor individual decisions.
@@ -105,10 +116,12 @@ inside the loss regime.
   sequential agents, which itself sets the ~15-tick cadence floor. It tests
   throughput under blocking dispatch, not "unlimited thinking with tight
   cadence."
-- No valid roofline exists at the LLM's cadence (the DP replay diverges under
-  a K-gate; the roofline is measured only at K=1). We therefore cannot claim
-  the level IS holdable at gap ~16 by any controller; the evidence is that it
-  is not.
+- No controller we have holds the level at the LLM's cadence. Originally
+  this was inferred (the roofline was measured only at K=1); the trust-review
+  audit measured it: the DP schedule replayed late holds L0 at K=8 (S=1.0)
+  but is at 0.470 by gap ~16 and at the do-nothing floor by K=24. Whether a
+  genuinely latency-aware planner could hold gap ~16 remains open (#222);
+  the fixed schedule cannot.
 - The JSON observation (S3) is adequate, not crippling: it surfaces
   per-subsystem buffers/health/status, the offline-drain floor, full
   available actions with node ids and resource types, inventory, and true
@@ -151,7 +164,9 @@ per-action tick cost. Drain is unchanged, so do-nothing death is still
 
 Crucially, faster movement also raises the holdable-cadence threshold (it adds
 servicing throughput), so the LLM result MUST be read against the heuristic ON
-L0-FAST, not on the original L0. Heuristic holdability curve on L0-fast:
+L0-FAST, not on the original L0. Heuristic holdability curve on L0-fast
+(single seed per K; the K>1 points carry jitter the single seed does not
+sample -- treat as a sketch pending the phase-2 sweep):
 
 | K | realized gap | heuristic S |
 |---|---|---|
@@ -167,11 +182,14 @@ gap ~7-8 -- inside this holdable regime. The fair, matched-cadence result:
 | controller (L0-fast, gap ~7-9) | median S | reads as |
 |---|---|---|
 | heuristic @ gap ~9.5 | 0.99 | the level is holdable at this cadence |
-| Terra (paused, gap ~7) | 1.00 (median; 3 seeds 0.99/1.0/1.0) | executes the supply chain to the horizon, like the baseline |
-| Luna (paused, gap ~8) | 0.58 (3 seeds: 0.60/0.57/0.60) | BELOW the heuristic at matched cadence -- a real residual capability gap |
+| Terra (paused, gap ~7) | 1.00 (median; 3 seeds 1.0/1.0/0.99) | executes the supply chain to the horizon, like the baseline |
+| Luna (paused, gap ~8) | 0.60 (median; 3 seeds 0.60/0.60/0.57; mean 0.59) | BELOW the heuristic at matched cadence -- a real residual capability gap |
+
+Both LLM cells are n = 3 seeds: preliminary, directional evidence. The
+phase-2 campaign runs the full seed set.
 
 - The intervention lowered the LLM realized gap from ~16 to ~7-8 exactly as
-  predicted, and LLM survival jumped (Luna 0.34 -> 0.58; Terra 0.48 -> holds).
+  predicted, and LLM survival jumped (Luna 0.34 -> 0.60; Terra 0.48 -> holds).
 - At MATCHED cadence on L0-fast, the two models now SEPARATE against a
   baseline that holds: Terra tracks the heuristic (capable of executing the
   real-time supply chain when its cadence is holdable), while Luna falls
@@ -179,7 +197,7 @@ gap ~7-8 -- inside this holdable regime. The fair, matched-cadence result:
   gap, not a cadence artifact.
 - Terra HOLDS L0-fast: given an 800-step budget (a winning episode at gap ~7
   needs ~560-610 steps to reach the horizon), Terra's 3 seeds are S = 1.0 /
-  1.0 / 0.987 (median 1.0) -- two clean wins to tick 3000 and one death 39
+  1.0 / 0.987 (median 1.0) -- two clean wins to tick 3000 and one death 40
   ticks short of the horizon. Earlier 500-step runs were censored (they hit
   the step cap while still alive, not deaths).
 
@@ -190,3 +208,17 @@ the weaker model (Luna) shows a real, cadence-independent capability gap. This
 is the clean capability signal the original tuning could not produce. The
 recommended next campaign runs L0/L1 tuned so the cadence floor is holdable,
 across the full cadence sweep and both models with adequate seeds.
+
+## 8. Trust-review audit (2026-08-28)
+
+A mid-experiment red team audited this document's claims against the code
+and the committed run data, answered the external DoE review, and ran 140
+additional scripted episodes (dp_replay under K, heuristic cliff-fill). Full
+report: docs/experiments/phase1_trust_review.md. Net effect on this
+document: no conclusion of record invalidated; two supporting claims moved
+from asserted to measured (dp-under-K, holdability at the LLM's cadence);
+the matched-cadence comparison direction reversed in the LLMs' favor once
+the interpolation gap was filled (Section 4 updated in place, with the
+superseded readings noted inline); number corrections in Sections 1 and 7.
+The corrected forward methodology is preregistered in
+docs/experiments/phase2_design.md.

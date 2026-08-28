@@ -457,3 +457,93 @@ def test_matched_cadence_compares_at_llm_realized_gap(tmp_path):
     # And the LLM's gap is above the holdable threshold (1.0) -- the level is
     # unholdable at the LLM's cadence.
     assert row["gap_exceeds_holdable_threshold"] is True
+
+
+def test_matched_cadence_exposes_measured_bracket(tmp_path):
+    # Trust-review addition: the interpolation point alone is not evidence
+    # when the curve has cliffs. The comparison must expose the measured
+    # bracket (nearest curve points below/above the LLM's gap) and the
+    # segment width the interpolation spans.
+    rows = []
+    for seed in range(1, 4):
+        rows.append(_row("heuristic", "L0", "k8", seed, "loss",
+                         round(0.85 * MAX_TICKS),
+                         cadence_nominal={"interval_k": 8},
+                         realized_mean_gap=9.5))
+        rows.append(_row("heuristic", "L0", "k16", seed, "loss",
+                         round(0.47 * MAX_TICKS),
+                         cadence_nominal={"interval_k": 16},
+                         realized_mean_gap=16.8))
+        rows.append(_row("terra", "L0", "paused", seed, "loss",
+                         round(0.48 * MAX_TICKS), stratum="llm",
+                         cadence_nominal={"mode": "paused"},
+                         realized_mean_gap=16.3))
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
+    row = [
+        r for r in analysis["matched_cadence"]["per_level"]["L0"]["llm_cells"]
+        if r["controller"] == "terra"
+    ][0]
+    assert row["heuristic_bracket_below"] == {
+        "realized_gap": 9.5, "median_s": 0.85}
+    assert row["heuristic_bracket_above"] == {
+        "realized_gap": 16.8, "median_s": 0.47}
+    assert row["interp_segment_width"] == pytest.approx(7.3, abs=0.01)
+
+
+def test_dp_replay_under_k_summarizes_report_mode_cells(tmp_path):
+    # dp_replay K>1 cells (divergence-policy report) are summarized as a
+    # measured cadence arm with overrun covariates; the K=1 roofline cell is
+    # not part of the table.
+    rows = []
+    for seed in range(1, 4):
+        rows.append(_row("dp_replay", "L0", "k1", seed, "win", MAX_TICKS,
+                         cadence_nominal={"interval_k": 1}))
+        r8 = _row("dp_replay", "L0", "k8", seed, "win", MAX_TICKS,
+                  cadence_nominal={"interval_k": 8}, realized_mean_gap=9.6)
+        r8["overrun_rounds"] = 12
+        r8["max_round_overrun_ticks"] = 1200
+        r8["divergence_policy"] = "report"
+        rows.append(r8)
+        r16 = _row("dp_replay", "L0", "k16", seed, "loss",
+                   round(0.47 * MAX_TICKS),
+                   cadence_nominal={"interval_k": 16}, realized_mean_gap=16.3)
+        r16["overrun_rounds"] = 4
+        r16["max_round_overrun_ticks"] = 400
+        r16["divergence_policy"] = "report"
+        rows.append(r16)
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
+    dpk = analysis["dp_replay_under_k"]["per_level"]["L0"]
+    assert [a["nominal_k"] for a in dpk] == [8, 16]
+    k8 = dpk[0]
+    assert k8["n"] == 3 and k8["wins"] == 3 and k8["median_s"] == 1.0
+    assert k8["median_overrun_rounds"] == 12
+    assert k8["median_max_round_overrun_ticks"] == 1200
+    k16 = dpk[1]
+    assert k16["wins"] == 0 and k16["median_s"] == pytest.approx(0.47)
+    # report-mode rows keep their true outcome and stay in the cell table
+    cell = _cell(analysis, "dp_replay", "L0", "k8")
+    assert cell["n"] == 3
+    assert cell["plan_divergence_flagged"] is False
+
+
+def test_dp_replay_under_k_honors_exclusion_contract(tmp_path):
+    # Smoke seed 0 and infra-excluded rows never enter the dp-under-K
+    # medians or win counts (same contract as the cell tables).
+    rows = []
+    for seed in range(1, 4):
+        r = _row("dp_replay", "L0", "k8", seed, "loss",
+                 round(0.4 * MAX_TICKS),
+                 cadence_nominal={"interval_k": 8}, realized_mean_gap=9.6)
+        r["divergence_policy"] = "report"
+        rows.append(r)
+    smoke = _row("dp_replay", "L0", "k8", 0, "win", MAX_TICKS,
+                 cadence_nominal={"interval_k": 8}, realized_mean_gap=9.6)
+    rows.append(smoke)
+    infra = _row("dp_replay", "L0", "k8", 4, "infrastructure_failure", None,
+                 cadence_nominal={"interval_k": 8}, infra_excluded=True)
+    rows.append(infra)
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
+    arm = analysis["dp_replay_under_k"]["per_level"]["L0"][0]
+    assert arm["n"] == 3
+    assert arm["wins"] == 0
+    assert arm["median_s"] == pytest.approx(0.4)
