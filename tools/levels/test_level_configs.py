@@ -120,6 +120,43 @@ def test_level0_keeps_all_lanes_reachable_without_thaw():
     )
 
 
+def test_fast_family_scales_movement_only():
+    # The fast transform multiplies movement_speed by FAST_MOVEMENT_MULT and
+    # changes nothing else, so the economy and passive-death profile are
+    # identical to the same non-fast level.
+    for level in (0, 1):
+        base_spec = lc.LevelSpec(level, 6)
+        fast_spec = lc.LevelSpec(level, 6, fast=True)
+        plain = lc.build_config(BASE, base_spec)
+        fast = lc.build_config(BASE, fast_spec)
+        assert fast["params"]["movement_speed"] == pytest.approx(
+            plain["params"]["movement_speed"] * lc.FAST_MOVEMENT_MULT
+        )
+        expected = copy.deepcopy(plain)
+        expected["params"]["movement_speed"] = fast["params"]["movement_speed"]
+        # every field except movement_speed is identical (drains, buffers,
+        # geometry, yields)
+        assert numeric_differences(fast, expected) == []
+
+
+def test_fast_family_only_at_6x():
+    fast_specs = [s for s in lc.SPECS if s.fast]
+    assert {(s.level, s.compression) for s in fast_specs} == {(0, 6), (1, 6)}
+    assert [s.filename for s in fast_specs] == [
+        "level0_6x_fast.toml",
+        "level1_6x_fast.toml",
+    ]
+
+
+def test_fast_config_committed_and_verifies():
+    # The generated fast configs are committed under episodes/ and pass the
+    # structural verifier against their declared transforms.
+    for name in ("level0_6x_fast.toml", "level1_6x_fast.toml"):
+        path = lc.OUTPUT_DIR / name
+        assert path.exists(), f"{name} must be committed"
+        lc.verify_config(BASE, lc.load_config(path), lc.SPEC_BY_FILENAME[name])
+
+
 def test_generate_and_verify_round_trip(tmp_path):
     lc.generate_configs(lc.BASE_CONFIG, tmp_path)
     verified = lc.verify_matrix(lc.BASE_CONFIG, tmp_path)

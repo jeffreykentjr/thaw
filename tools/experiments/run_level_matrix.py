@@ -82,8 +82,8 @@ LLM_AGENT = (BASELINES / "llm_agent.py").resolve()
 
 # level -> {compression family -> episode config name}
 LEVEL_CONFIGS = {
-    "L0": {"6x": "level0_6x", "12x": "level0_12x"},
-    "L1": {"6x": "level1_6x", "12x": "level1_12x"},
+    "L0": {"6x": "level0_6x", "12x": "level0_12x", "6x_fast": "level0_6x_fast"},
+    "L1": {"6x": "level1_6x", "12x": "level1_12x", "6x_fast": "level1_6x_fast"},
 }
 DEFAULT_FAMILY = "6x"
 
@@ -429,6 +429,7 @@ def stratum_seeds(
 # --------------------------------------------------------------------------- #
 def build_command(
     cell: dict, seed: int, paths: dict[str, Path], *, llm_wall_cap: int,
+    llm_max_steps: int = LLM_MAX_STEPS,
 ) -> list[str]:
     controller = cell["controller"]
     if controller == "heuristic":
@@ -489,8 +490,10 @@ def build_command(
         # censoring every episode short and making S=1 unreachable. Cap high
         # enough that reaching the horizon is the binding limit, not the step
         # budget. A losing episode still ends early (the sim terminates on
-        # base death), so this does not inflate cost on failures.
-        "--max-steps", str(LLM_MAX_STEPS),
+        # base death), so this does not inflate cost on failures. The
+        # cadence-fair fast family needs a higher cap (~560-610 dispatches at
+        # realized gap ~7 plus observe steps): pass --llm-max-steps 800.
+        "--max-steps", str(llm_max_steps),
     ]
     return cmd
 
@@ -806,6 +809,7 @@ def execute_attempt(
         (condition_dir / child).mkdir(parents=True, exist_ok=True)
     cmd = build_command(
         cell, seed, paths, llm_wall_cap=args.llm_wall_cap_seconds,
+        llm_max_steps=args.llm_max_steps,
     )
     if cell["stratum"] == "llm":
         timeout = args.llm_wall_cap_seconds + LLM_RUNNER_HEADROOM_SECONDS
@@ -930,6 +934,7 @@ def build_manifest(
         "max_attempts": args.max_attempts,
         "overrun_tolerance_ticks": OVERRUN_TOLERANCE_TICKS,
         "llm_wall_cap_seconds": args.llm_wall_cap_seconds,
+        "llm_max_steps": args.llm_max_steps,
         "spend_cap_usd": args.max_spend_usd,
         "episode_cost_estimate_usd": args.episode_cost_estimate_usd,
         "prices": {
@@ -1197,9 +1202,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--batch-id", default=DEFAULT_BATCH_ID)
     parser.add_argument(
-        "--family", choices=("6x", "12x"), default=DEFAULT_FAMILY,
+        "--family", choices=("6x", "12x", "6x_fast"), default=DEFAULT_FAMILY,
         help="Compression family. 12x is witness-blocked (Section 4) and "
-        "opt-in only.",
+        "opt-in only. 6x_fast is the cadence-fair family (movement x3, "
+        "phase 2; docs/experiments/phase2_design.md).",
     )
     parser.add_argument(
         "--conditions", default="all",
@@ -1240,6 +1246,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "horizon / tick_rate (3000/2.0 = 1500s); paused wall = servicing "
         "calls x inference latency (~275 x ~5s = ~1400s, P1). The default "
         "covers both with headroom.",
+    )
+    parser.add_argument(
+        "--llm-max-steps", type=int, default=LLM_MAX_STEPS,
+        help="Per-LLM-episode step cap (default "
+        f"{LLM_MAX_STEPS}). Raise for the cadence-fair fast family, whose "
+        "tighter realized gap needs ~560-610 dispatches to reach the "
+        "horizon (use 800); too low a cap censors winning episodes short.",
     )
     parser.add_argument(
         "--dp-k-grid", type=_positive_int_list, default=None,

@@ -157,7 +157,9 @@ heuristic nor the DP roofline holds it there either.
 
 Section 4's diagnosis makes a testable prediction: if the LLM failure is the
 cadence floor (not decision quality), lowering the floor into the holdable
-regime should let the LLM hold. Tested with `episodes/level0_6x_fastmove.toml`
+regime should let the LLM hold. Tested with the cadence-fair L0 config
+(hand-written as `level0_6x_fastmove.toml` for this probe; phase 2 promoted
+it to the generated `episodes/level0_6x_fast.toml`, byte-equivalent in body)
 -- L0 with movement_speed x3 (3.0 -> 9.0), cutting the movement-dominated
 per-action tick cost. Drain is unchanged, so do-nothing death is still
 801/3000 (0.267) and the level is still discriminating; analyzer FEASIBLE.
