@@ -141,3 +141,47 @@ episodes, local, free (audit measured ~10-60 s/episode synchronous).
   cross-stratum comparison (#184).
 - Capability failures are the measurement: never excluded, never retried.
 - Any deviation from this document is recorded here in the same PR.
+
+## 6. Log preservation (automatic S3 backup)
+
+The campaign runner (tools/experiments/run_level_matrix.py) writes each run
+into an out-dir holding summary.jsonl, manifest.json, SHA256SUMS, and the
+bulk logs/, traces/, attempts/, and runner_logs/ subdirs (most of which are
+gitignored). Preservation of that bulk to S3 is automatic: at the end of a
+run the runner pushes the whole out-dir with `aws s3 sync`, so the
+gitignored data is backed up without a human remembering to archive it. The
+reusable logic lives in tools/experiments/s3_archive.py (sync_dir_to_s3).
+
+Configuration (opt-in by presence):
+
+- `--s3-bucket` (env `THAW_S3_BUCKET`, default none): target bucket. When
+  unset the push is a silent no-op, so CI and offline dev (which have no AWS
+  creds) are unaffected. A real campaign launch sets THAW_S3_BUCKET and every
+  run then self-preserves with no extra step. The standing bucket is
+  `thaw-experiment-logs-ACCOUNT_ID` (region us-east-2, versioning enabled,
+  private).
+- `--s3-prefix` (env `THAW_S3_PREFIX`, default `thaw-experiments`): key
+  prefix under the bucket.
+- AWS profile/region reuse the runner's `THAW_AWS_PROFILE` /
+  `THAW_AWS_REGION` (defaults us-east-2).
+
+Key layout matches the existing manual archive so auto-pushed runs sit
+alongside the manually archived ones:
+
+    s3://<bucket>/<prefix>/<phase>/<run-dir-name>/...
+
+where `<phase>` is derived from `--batch-id` (phase1 / phase2 / else misc)
+and `<run-dir-name>` is the out-dir basename. `aws s3 sync` is idempotent, so
+concurrent detached runners that share one out-dir can each sync safely.
+
+Safety contract:
+
+- Non-fatal, always. The push never crashes or fails a run. Any error (aws
+  CLI missing, expired creds, network failure, non-zero exit) is caught,
+  logged as a warning to stderr, and swallowed. The data is already safe on
+  local disk; S3 is a backup.
+- End-of-run, in a finally path: a run that hit the spend cap or stopped
+  early still preserves what it produced. `--plan-only` produces no data and
+  performs no push.
+- Provenance: manifest.json records the destination in `s3_destination` (the
+  full s3:// URI, or null when unconfigured).

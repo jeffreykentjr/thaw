@@ -660,6 +660,117 @@ def test_llm_commands_paused_vs_realtime(tmp_path):
 
 
 # --------------------------------------------------------------------------- #
+# Automatic S3 preservation wiring (no real S3; internals mocked)
+# --------------------------------------------------------------------------- #
+def test_s3_destination_for_null_when_unset(tmp_path):
+    args = _args_for(tmp_path, s3_bucket=None)
+    assert rlm.s3_destination_for(args) is None
+
+
+def test_s3_destination_for_uri_when_set(tmp_path):
+    run_dir = tmp_path / "2026-08-28-campaign"
+    args = _args_for(
+        run_dir, s3_bucket="my-bucket", s3_prefix="thaw-experiments",
+        batch_id="phase2-cadence-fair",
+    )
+    assert rlm.s3_destination_for(args) == (
+        "s3://my-bucket/thaw-experiments/phase2/2026-08-28-campaign/"
+    )
+
+
+def _offline_run(tmp_path, monkeypatch, **arg_overrides):
+    """Run run() fully offline, recording any sync_dir_to_s3 calls."""
+    calls = []
+    monkeypatch.setattr(rlm, "resolve_simulator", lambda: tmp_path / "sim")
+    monkeypatch.setattr(
+        rlm, "require_clean_head", lambda **k: {"commit": "deadbeef"}
+    )
+    monkeypatch.setattr(
+        rlm, "build_manifest",
+        lambda **k: {"s3_destination": rlm.s3_destination_for(k["args"])},
+    )
+    monkeypatch.setattr(rlm, "run_condition", lambda **k: None)
+    monkeypatch.setattr(rlm, "run_condition_seed", lambda **k: None)
+    monkeypatch.setattr(rlm, "write_sha256sums", lambda out_dir: None)
+    monkeypatch.setattr(
+        rlm, "sync_dir_to_s3",
+        lambda *a, **k: calls.append((a, k)) or True,
+    )
+    args = _args_for(tmp_path, conditions="heuristic_L0_k1", **arg_overrides)
+    rc = rlm.run(args)
+    return rc, calls
+
+
+def test_run_noop_when_bucket_unset(tmp_path, monkeypatch):
+    rc, calls = _offline_run(tmp_path, monkeypatch, s3_bucket=None)
+    assert rc == 0  # run completes normally
+    assert calls == []  # push skipped entirely: helper never invoked
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["s3_destination"] is None
+
+
+def test_run_pushes_when_bucket_set(tmp_path, monkeypatch):
+    rc, calls = _offline_run(
+        tmp_path, monkeypatch,
+        s3_bucket="my-bucket", s3_prefix="thaw-experiments",
+        batch_id="phase1-level-matrix-v1",
+    )
+    assert rc == 0
+    assert len(calls) == 1  # pushed once per runner invocation
+    args_tuple, kwargs = calls[0]
+    # sync_dir_to_s3(out_dir, bucket, prefix, phase, profile=, region=)
+    assert args_tuple[1] == "my-bucket"
+    assert args_tuple[2] == "thaw-experiments"
+    assert args_tuple[3] == "phase1"  # derived from batch_id
+    assert kwargs["profile"] == rlm.AWS_PROFILE
+    assert kwargs["region"] == rlm.AWS_REGION
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["s3_destination"] == (
+        f"s3://my-bucket/thaw-experiments/phase1/{tmp_path.name}/"
+    )
+
+
+def test_run_still_preserves_after_spend_cap(tmp_path, monkeypatch):
+    # A run that trips the spend cap must still reach the preservation path.
+    def raise_cap(**kwargs):
+        raise rlm.SpendCapReached()
+
+    calls = []
+    monkeypatch.setattr(rlm, "resolve_simulator", lambda: tmp_path / "sim")
+    monkeypatch.setattr(
+        rlm, "require_clean_head", lambda **k: {"commit": "deadbeef"}
+    )
+    monkeypatch.setattr(
+        rlm, "build_manifest", lambda **k: {"s3_destination": None}
+    )
+    monkeypatch.setattr(rlm, "run_condition", raise_cap)
+    monkeypatch.setattr(rlm, "run_condition_seed", raise_cap)
+    monkeypatch.setattr(rlm, "write_sha256sums", lambda out_dir: None)
+    monkeypatch.setattr(
+        rlm, "sync_dir_to_s3", lambda *a, **k: calls.append(a) or True
+    )
+    args = _args_for(
+        tmp_path, conditions="heuristic_L0_k1", s3_bucket="my-bucket"
+    )
+    rc = rlm.run(args)
+    assert rc == 0
+    assert len(calls) == 1  # preserved despite the cap
+
+
+def test_plan_only_skips_s3_push(tmp_path, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(
+        rlm, "sync_dir_to_s3", lambda *a, **k: calls.append(a) or True
+    )
+    args = _args_for(
+        tmp_path, s3_bucket="my-bucket", plan_only=True,
+        conditions="heuristic_L0_k1",
+    )
+    assert rlm.run(args) == 0
+    assert calls == []  # no data produced -> no push
+
+
+# --------------------------------------------------------------------------- #
 # Optional integration smoke (guarded; skipped by default)
 # --------------------------------------------------------------------------- #
 @pytest.mark.skipif(

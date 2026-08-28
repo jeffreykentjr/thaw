@@ -65,6 +65,20 @@ except ImportError:  # pragma: no cover - direct script invocation
         write_json,
     )
 
+try:
+    from tools.experiments.s3_archive import (
+        phase_from_batch_id,
+        s3_destination_uri,
+        sync_dir_to_s3,
+    )
+except ImportError:  # pragma: no cover - direct script invocation
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from s3_archive import (  # type: ignore
+        phase_from_batch_id,
+        s3_destination_uri,
+        sync_dir_to_s3,
+    )
+
 # --------------------------------------------------------------------------- #
 # Frozen and placeholder constants
 # --------------------------------------------------------------------------- #
@@ -148,6 +162,13 @@ REQUEST_RETRIES = 2
 # machine-specific SSO profile out of the committed default.
 AWS_PROFILE = os.environ.get("THAW_AWS_PROFILE", "bedrock")
 AWS_REGION = os.environ.get("THAW_AWS_REGION", "us-east-2")
+# Automatic S3 preservation of the full out-dir (tools/experiments/s3_archive).
+# Opt-in by presence: with no bucket configured the push is a silent no-op, so
+# CI and offline dev (no AWS creds) are unaffected. A real campaign launch sets
+# THAW_S3_BUCKET and every run then self-preserves. The push reuses the AWS
+# profile/region above and is always non-fatal.
+DEFAULT_S3_BUCKET = os.environ.get("THAW_S3_BUCKET")
+DEFAULT_S3_PREFIX = os.environ.get("THAW_S3_PREFIX", "thaw-experiments")
 DEFAULT_LLM_WALL_CAP_SECONDS = 2700
 # Step cap for LLM episodes. ~275 economy-bound dispatches + observe steps to
 # reach the horizon; 450 leaves headroom so the horizon, not the step budget,
@@ -889,6 +910,37 @@ def resolve_simulator() -> Path:
     return simulator
 
 
+def s3_destination_for(args) -> str | None:
+    """The s3:// URI this run's out-dir will be backed up to, or None.
+
+    None when no bucket is configured (the push is then a no-op). The
+    destination is deterministic from bucket/prefix/phase/out-dir basename, so
+    it is known before the run and recorded in the manifest as provenance.
+    """
+    bucket = getattr(args, "s3_bucket", None)
+    if not bucket:
+        return None
+    phase = phase_from_batch_id(args.batch_id)
+    run_name = args.out_dir.resolve().name
+    return s3_destination_uri(bucket, args.s3_prefix, phase, run_name)
+
+
+def preserve_out_dir(args, out_dir: Path) -> bool:
+    """Back the whole out-dir up to S3 (non-fatal, no-op when unconfigured).
+
+    Reuses the runner's AWS profile/region. Returns True on a successful
+    sync, False otherwise; never raises.
+    """
+    bucket = getattr(args, "s3_bucket", None)
+    if not bucket:
+        return False
+    phase = phase_from_batch_id(args.batch_id)
+    return sync_dir_to_s3(
+        out_dir, bucket, args.s3_prefix, phase,
+        profile=AWS_PROFILE, region=AWS_REGION,
+    )
+
+
 def build_manifest(
     *, args, cells: list[dict], scripted_seed_list, llm_seed_list,
     git: dict, simulator: Path, created: str,
@@ -942,6 +994,7 @@ def build_manifest(
             "out_per_mtok": args.price_out_per_mtok,
         },
         "runner_command": list(sys.argv),
+        "s3_destination": s3_destination_for(args),
     }
 
 
@@ -1162,8 +1215,13 @@ def run(args) -> int:
                 )
     except SpendCapReached:
         cap_hit = True
+    finally:
+        # Finalize and preserve what the run produced even if it hit the spend
+        # cap or stopped early. The S3 push is non-fatal and a no-op unless a
+        # bucket is configured (opt-in by presence).
+        write_sha256sums(out_dir)
+        preserve_out_dir(args, out_dir)
 
-    write_sha256sums(out_dir)
     cumulative = cumulative_spend_usd(load_jsonl(summary_path))
     print(
         f"done: cumulative_spend=${cumulative:.4f} cap_hit={cap_hit}",
@@ -1295,6 +1353,20 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--created", default=None,
         help="Override the manifest 'created' timestamp (determinism/testing).",
+    )
+    parser.add_argument(
+        "--s3-bucket", default=DEFAULT_S3_BUCKET,
+        help="S3 bucket for automatic out-dir preservation at the end of a run "
+        "(default from env THAW_S3_BUCKET, else disabled). When unset the push "
+        "is a silent no-op; when set, each run self-preserves the full out-dir "
+        "to s3://<bucket>/<prefix>/<phase>/<run-dir-name>/ via `aws s3 sync`. "
+        "The push is always non-fatal.",
+    )
+    parser.add_argument(
+        "--s3-prefix", default=DEFAULT_S3_PREFIX,
+        help="Key prefix under the S3 bucket (default from env THAW_S3_PREFIX, "
+        f"else {DEFAULT_S3_PREFIX!r}). The phase segment (phase1/phase2/misc) is "
+        "derived from --batch-id and appended after this prefix.",
     )
     return parser
 
