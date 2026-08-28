@@ -3,10 +3,10 @@
   "horizon": 3000,
   "agents": 2,
   "verdict": "feasible",
-  "dp_min": 7.4960000000015015,
-  "verified_min": 7.496000000003095,
+  "dp_min": 17.34841599999998,
+  "verified_min": 17.39564799999983,
   "min_buffer_lane": "power",
-  "min_buffer_tick": 2999,
+  "min_buffer_tick": 160,
   "total_deposits": {
     "thermal": 91,
     "power": 136,
@@ -14,7 +14,7 @@
   },
   "final_buffers": {
     "thermal": 38.99999999999727,
-    "power": 7.496000000003095,
+    "power": 19.304000000000755,
     "biofilter": 40.87999999999619
   },
   "final_supply": {
@@ -63,7 +63,7 @@
       },
       "post_round_buffers": {
         "thermal": 29.791999999999916,
-        "power": 20.29254399999995,
+        "power": 20.654655999999903,
         "biofilter": 26.984319999999883
       },
       "round_min_buffer": 17.815999999999917,
@@ -105,10 +105,10 @@
       },
       "post_round_buffers": {
         "thermal": 28.111999999999853,
-        "power": 40.71078399999991,
+        "power": 41.34841599999983,
         "biofilter": 26.211519999999794
       },
-      "round_min_buffer": 16.761951999999912,
+      "round_min_buffer": 17.39564799999983,
       "round_min_lane": "power",
       "round_min_tick": 160,
       "supply": {
@@ -147,7 +147,7 @@
       },
       "post_round_buffers": {
         "thermal": 25.92799999999977,
-        "power": 36.054496000000185,
+        "power": 37.050303999999734,
         "biofilter": 41.20687999999968
       },
       "round_min_buffer": 25.21791999999968,
@@ -189,7 +189,7 @@
       },
       "post_round_buffers": {
         "thermal": 47.719999999999686,
-        "power": 31.347040000000415,
+        "power": 32.70495999999964,
         "biofilter": 40.19119999999956
       },
       "round_min_buffer": 23.743999999999687,
@@ -231,10 +231,10 @@
       },
       "post_round_buffers": {
         "thermal": 46.03999999999962,
-        "power": 51.76528000000038,
+        "power": 53.398719999999564,
         "biofilter": 39.41839999999947
       },
-      "round_min_buffer": 27.816448000000378,
+      "round_min_buffer": 29.445951999999565,
       "round_min_lane": "power",
       "round_min_tick": 413,
       "supply": {
@@ -283,7 +283,7 @@
       },
       "post_round_buffers": {
         "thermal": 55.83199999999954,
-        "power": 47.05782400000066,
+        "power": 49.05337599999947,
         "biofilter": 46.402719999999356
       },
       "round_min_buffer": 38.41375999999936,
@@ -325,10 +325,10 @@
       },
       "post_round_buffers": {
         "thermal": 52.97599999999943,
-        "power": 56.968832000001015,
+        "power": 59.43276799999934,
         "biofilter": 45.088959999999204
       },
-      "round_min_buffer": 41.02000000000101,
+      "round_min_buffer": 43.47999999999934,
       "round_min_lane": "power",
       "round_min_tick": 624,
       "supply": {
@@ -377,7 +377,7 @@
       },
       "post_round_buffers": {
         "thermal": 58.11999999999932,
-        "power": 58.87984000000137,
+        "power": 61.81215999999922,
         "biofilter": 43.77519999999905
       },
       "round_min_buffer": 43.77519999999905,
@@ -419,7 +419,7 @@
       },
       "post_round_buffers": {
         "thermal": 55.263999999999214,
-        "power": 68.79084800000173,
+        "power": 72.1915519999991,
         "biofilter": 42.4614399999989
       },
       "round_min_buffer": 42.4614399999989,
@@ -487,7 +487,7 @@
       },
       "post_round_buffers": {
         "thermal": 58.407999999999106,
-        "power": 70.70185600000143,
+        "power": 74.57094399999983,
         "biofilter": 45.14767999999875
       },
       "round_min_buffer": 41.15871999999875,
@@ -546,7 +546,7 @@
       },
       "post_round_buffers": {
         "thermal": 59.41599999999903,
-        "power": 66.45491200000109,
+        "power": 70.65068800000033,
         "biofilter": 46.231359999998645
       },
       "round_min_buffer": 44.242399999998646,
@@ -578,7 +578,7 @@
       },
       "post_round_buffers": {
         "thermal": 56.55999999999892,
-        "power": 60.36592000000111,
+        "power": 65.03008000000105,
         "biofilter": 44.917599999998494
       },
       "round_min_buffer": 44.917599999998494,
@@ -621,7 +621,7 @@
       },
       "post_round_buffers": {
         "thermal": 54.87999999999886,
-        "power": 68.78416000000131,
+        "power": 73.72384000000113,
         "biofilter": 44.144799999998405
       },
       "round_min_buffer": 44.144799999998405,
@@ -679,7 +679,7 @@
       },
       "post_round_buffers": {
         "thermal": 55.79199999999878,
-        "power": 64.33254400000095,
+        "power": 69.61465600000166,
         "biofilter": 47.184319999998294
       },
       "round_min_buffer": 43.195359999998296,
@@ -711,7 +711,7 @@
       },
       "post_round_buffers": {
         "thermal": 52.93599999999867,
-        "power": 58.243552000001266,
+        "power": 63.99404800000237,
         "biofilter": 45.87055999999814
       },
       "round_min_buffer": 45.87055999999814,
@@ -743,7 +743,7 @@
       },
       "post_round_buffers": {
         "thermal": 50.07999999999856,
-        "power": 52.154560000001624,
+        "power": 58.37344000000225,
         "biofilter": 44.55679999999799
       },
       "round_min_buffer": 44.55679999999799,
@@ -811,7 +811,7 @@
       },
       "post_round_buffers": {
         "thermal": 50.223999999998455,
-        "power": 54.06556800000198,
+        "power": 60.75283200000212,
         "biofilter": 45.24303999999784
       },
       "round_min_buffer": 43.25407999999784,
@@ -843,7 +843,7 @@
       },
       "post_round_buffers": {
         "thermal": 47.36799999999835,
-        "power": 47.97657600000234,
+        "power": 55.132224000002,
         "biofilter": 43.92927999999769
       },
       "round_min_buffer": 43.92927999999769,
@@ -875,11 +875,11 @@
       },
       "post_round_buffers": {
         "thermal": 44.51199999999824,
-        "power": 41.8875840000027,
+        "power": 49.51161600000187,
         "biofilter": 42.61551999999754
       },
-      "round_min_buffer": 41.8875840000027,
-      "round_min_lane": "power",
+      "round_min_buffer": 42.61551999999754,
+      "round_min_lane": "biofilter",
       "round_min_tick": 1936,
       "supply": {
         "config:0": 4.808000000000004,
@@ -934,12 +934,12 @@
       },
       "post_round_buffers": {
         "thermal": 45.51999999999816,
-        "power": 37.640640000002946,
+        "power": 45.591360000001785,
         "biofilter": 43.69919999999743
       },
-      "round_min_buffer": 37.640640000002946,
-      "round_min_lane": "power",
-      "round_min_tick": 2019,
+      "round_min_buffer": 41.710239999997434,
+      "round_min_lane": "biofilter",
+      "round_min_tick": 2018,
       "supply": {
         "config:0": 1.464000000000004,
         "config:1": 2.7568000000000055,
@@ -977,10 +977,10 @@
       },
       "post_round_buffers": {
         "thermal": 52.007999999998106,
-        "power": 34.417056000003136,
+        "power": 42.61574400000172,
         "biofilter": 43.00367999999735
       },
-      "round_min_buffer": 34.417056000003136,
+      "round_min_buffer": 42.61574400000172,
       "round_min_lane": "power",
       "round_min_tick": 2082,
       "supply": {
@@ -1009,10 +1009,10 @@
       },
       "post_round_buffers": {
         "thermal": 49.151999999998,
-        "power": 28.328064000003238,
+        "power": 36.995136000001594,
         "biofilter": 41.6899199999972
       },
-      "round_min_buffer": 28.328064000003238,
+      "round_min_buffer": 36.995136000001594,
       "round_min_lane": "power",
       "round_min_tick": 2201,
       "supply": {
@@ -1077,10 +1077,10 @@
       },
       "post_round_buffers": {
         "thermal": 50.15999999999792,
-        "power": 36.081120000003196,
+        "power": 45.07488000000151,
         "biofilter": 42.773599999997096
       },
-      "round_min_buffer": 24.132288000003193,
+      "round_min_buffer": 33.12211200000151,
       "round_min_lane": "power",
       "round_min_tick": 2283,
       "supply": {
@@ -1109,10 +1109,10 @@
       },
       "post_round_buffers": {
         "thermal": 47.303999999997814,
-        "power": 29.99212800000341,
+        "power": 39.45427200000138,
         "biofilter": 41.459839999996944
       },
-      "round_min_buffer": 29.99212800000341,
+      "round_min_buffer": 39.45427200000138,
       "round_min_lane": "power",
       "round_min_tick": 2403,
       "supply": {
@@ -1141,10 +1141,10 @@
       },
       "post_round_buffers": {
         "thermal": 44.447999999997705,
-        "power": 23.903136000003347,
+        "power": 33.83366400000126,
         "biofilter": 40.14607999999679
       },
-      "round_min_buffer": 23.903136000003347,
+      "round_min_buffer": 33.83366400000126,
       "round_min_lane": "power",
       "round_min_tick": 2522,
       "supply": {
@@ -1209,10 +1209,10 @@
       },
       "post_round_buffers": {
         "thermal": 44.5919999999976,
-        "power": 25.81414400000328,
+        "power": 36.21305600000113,
         "biofilter": 40.83231999999664
       },
-      "round_min_buffer": 17.865312000003282,
+      "round_min_buffer": 28.260288000001133,
       "round_min_lane": "power",
       "round_min_tick": 2640,
       "supply": {
@@ -1241,10 +1241,10 @@
       },
       "post_round_buffers": {
         "thermal": 41.73599999999749,
-        "power": 19.725152000003217,
+        "power": 30.592448000001006,
         "biofilter": 39.51855999999649
       },
-      "round_min_buffer": 19.725152000003217,
+      "round_min_buffer": 30.592448000001006,
       "round_min_lane": "power",
       "round_min_tick": 2760,
       "supply": {
@@ -1273,10 +1273,10 @@
       },
       "post_round_buffers": {
         "thermal": 38.87999999999738,
-        "power": 13.636160000003152,
+        "power": 24.97184000000088,
         "biofilter": 38.20479999999634
       },
-      "round_min_buffer": 13.636160000003152,
+      "round_min_buffer": 24.97184000000088,
       "round_min_lane": "power",
       "round_min_tick": 2879,
       "supply": {
@@ -1331,10 +1331,10 @@
       },
       "post_round_buffers": {
         "thermal": 39.7919999999973,
-        "power": 9.184544000003104,
+        "power": 20.86265600000079,
         "biofilter": 41.24431999999623
       },
-      "round_min_buffer": 9.184544000003104,
+      "round_min_buffer": 20.86265600000079,
       "round_min_lane": "power",
       "round_min_tick": 2966,
       "supply": {
@@ -1363,10 +1363,10 @@
       },
       "post_round_buffers": {
         "thermal": 38.99999999999727,
-        "power": 7.496000000003095,
+        "power": 19.304000000000755,
         "biofilter": 40.87999999999619
       },
-      "round_min_buffer": 7.496000000003095,
+      "round_min_buffer": 19.304000000000755,
       "round_min_lane": "power",
       "round_min_tick": 2999,
       "supply": {

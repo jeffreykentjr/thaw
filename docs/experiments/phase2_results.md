@@ -11,6 +11,12 @@ the API cadence floor.
 
 ## 1. What ran
 
+- Provenance note (added post-R1): the phase-2 L1-fast data here used
+  level1_6x_fast at power lambda 1.30 (inherited from L0-fast). Phase 3 R1
+  recalibrated the committed level1_6x_fast to lambda 1.20
+  (docs/experiments/phase3_r1_recalibration.md); the phase-2 numbers below
+  correspond to the pre-R1 config, pinned by this run's SHA256SUMS and the
+  phase-2 commit, and reproducible from the S3 archive.
 - Family 6x_fast (level0_6x_fast / level1_6x_fast, movement_speed x3, drains
   unchanged; certified in phase2_design.md B2). Survival S = survival_ticks /
   max_ticks.
