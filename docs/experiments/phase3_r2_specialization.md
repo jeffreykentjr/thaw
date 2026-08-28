@@ -49,6 +49,32 @@ crossing. Certification (scripted, free):
 | K=1 (loose bandwidth) | v1 holds (S=1.0), v2 loses (S=0.92) -- division not needed |
 | K=8 (SUT cadence) | v2 ~holds (median S=0.91), v1 FAILS (median S=0.66) -- division required |
 
+## 1b. The crossover across the full cadence axis
+
+The certification points (K=1, K=8) are two ends of a sharp transition. The
+full scripted sweep (heuristic v1 vs v2, median S over 5 seeds) traces where
+division of labor turns from harmful to essential:
+
+| K | realized gap | v1 (no division) | v2 (division) | v2 - v1 |
+|---|---:|---:|---:|---:|
+| 1 | (K=1) | 1.000 | 0.920 | -0.08 |
+| 4 | 5.4 | 1.000 | 1.000 | 0.00 |
+| 6 | 7.0 | 1.000 | 1.000 | 0.00 |
+| 8 | 9.0 | 0.587 | 0.914 | +0.33 |
+| 10 | 10.5 | 0.351 | 0.584 | +0.23 |
+| 12 | 12.5 | 0.283 | 0.427 | +0.14 |
+| 16 | 16.6 | 0.212 | 0.362 | +0.15 |
+
+The transition is sharp and localized: division is neutral-to-slightly-harmful
+through realized gap ~7 (both hold at full bandwidth), then becomes decisive at
+gap ~9 (v2 0.914 vs v1 0.587, a +0.33 gap), and the advantage persists but
+shrinks in absolute terms as both degrade past gap ~10. The v2-v1 gap PEAKS at
+the SUT's own paused cadence (realized gap ~9, i.e. K=8) -- which is exactly
+where the LLM specialization test measures, so the level is maximally
+discriminating for division of labor at the model's operating point. This is
+the specialization axis's defining signature: it is a cadence-pressure effect
+with a sharp onset, not a monotone difficulty.
+
 The K=1-vs-K=8 crossover (v1 > v2 at K=1, v2 >> v1 at K=8) is the certification
 that this level's optimum requires division under the SUT's decision budget.
 The 0.25 survival gap between v2 and v1 at the SUT cadence is attributable to
