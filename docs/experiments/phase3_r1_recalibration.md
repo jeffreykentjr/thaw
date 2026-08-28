@@ -107,38 +107,72 @@ greedy heuristic is meaningfully challenged at the SUT cadence (0.78 at gap
 LLM (Terra 0.82, Luna 0.34) sits Terra approx heuristic / Luna far below, as
 expected.
 
-## 5. LLM confirmation
+## 5. LLM confirmation (full run, CONFIRMED)
 
-DIRECTIONAL result (n=3 seeds per condition, paused) -- the full 10-seed run
-was blocked mid-campaign by an expired AWS SSO token (Bedrock bearer-token
-minting needs a live SSO login; the config and pipeline are unaffected). The
-direction is unambiguous; the full 10-seed confirmation is a follow-up once
-the SSO token is refreshed (rebuttal/runs/phase3_r1_smoke).
+Full run complete (batch phase3_r1_v1, 2026-08-29): L1-1.20 x {terra, luna} x
+{paused (10 seeds), rt_f1 rate 2.0 (5 seeds)}, 30 episodes, 0 infrastructure
+failures, $177 Bedrock. Data rebuttal/runs/phase3_r1_v1/ (per-condition
+summary.jsonl + traces + analysis/report.md, all synced to
+s3://thaw-experiment-logs-ACCOUNT_ID). Bootstrap CIs are percentile, B=10000,
+resampling seeds; cells labeled by REALIZED cadence.
 
-Recalibrated L1 (lambda 1.20), paused, vs the scripted baselines and the phase-2
-references:
+| cell (realized gap) | n | median S | 95% CI | P(S=1) |
+|---|---:|---:|---|---:|
+| terra/L1/paused (7.4) | 10 | 0.810 | [0.810, 0.839] | 0.00 |
+| terra/L1/rt_f1 (7.6) | 5 | 0.782 | [0.761, 0.789] | 0.00 |
+| luna/L1/paused (8.1) | 10 | 0.422 | [0.380, 0.464] | 0.00 |
+| luna/L1/rt_f1 (8.9) | 5 | 0.401 | [0.380, 0.465] | 0.00 |
 
-| controller | median S at SUT cadence | power_gather_rate | reads as |
-|---|---|---|---|
-| DP roofline (K=1..8) | 1.00 | n/a | holds with margin -- certified solvable |
-| heuristic (gap ~8) | ~0.82 | n/a | economy challenges the greedy baseline |
-| Terra paused (n=3) | 0.82 (0.80/0.82/0.84) | 13.9 | ~matches the heuristic; economy costs it ~18% |
-| Luna paused (n=2, 1 provider_failure) | 0.34 (0.34/0.34) | 4.9 | collapses -- supply far below demand |
+Scripted references (from Section 4a). The DP roofline holds L1-1.20 to realized
+gap ~8.5 (median S 1.00), so Terra's operating point (gap 7.4) is safely inside
+the certified-holdable margin. For the heuristic, matched cadence matters: the
+0.783 figure is at gap 8.5, but Terra's gap is ~7.5, and interpolating the
+scripted curve (gap 6.6 -> 1.000, 8.5 -> 0.783) puts the greedy baseline at
+~0.90 at Terra's actual gap. So at genuinely matched cadence the ordering is
+DP 1.00 > heuristic ~0.90 > terra 0.81 > luna 0.42: even the strong model sits
+modestly (~0.09) BELOW the greedy baseline on the economy axis, and the weak
+model collapses far below it. References: L0-fast Terra 1.00 / Luna 0.52; pre-R1
+L1-fast (lambda 1.30) Terra 0.73 / Luna 0.37. (Caveat: luna/rt's realized gap
+8.9 is just past the DP-8.5 hold point, in the 8.5 -> 10.6 bracket where the
+roofline itself transitions off 1.0; Luna fails there regardless, so it does not
+affect the verdict.)
 
-References: L0-fast Terra 1.00 (holds) / Luna 0.52; pre-R1 L1-fast (lambda 1.30)
-Terra 0.73 / Luna 0.37.
+Behavioral readouts (trace-derived, latest attempt per seed;
+rebuttal/runs/phase3_r1_v1/behavioral_readouts.md):
 
-The R1 gate is met directionally: the economy axis discriminates cleanly at the
-SUT cadence -- a non-saturated spread (DP 1.00 > heuristic approx Terra 0.82 >
-Luna 0.34), with the level CERTIFIED holdable there (the DP roofline holds), so
-the LLM shortfall is a capability result, not "too hard at this cadence." And
-it is a genuinely different signal from L0: where the cadence-fair L0 lets the
-strong model hold outright, the economy escalation costs even Terra ~18%
-(dropping it to the greedy baseline's level) while collapsing the weak model.
-The power-supply-vs-demand readout gives the mechanism: Terra supplies the
-binding lane at ~2.8x Luna's rate (13.9 vs 4.9 per 1000 ticks), and the
-recalibrated demand sits between the two, so the strong model nearly holds and
-the weak one starves.
+| cell | n | decision_eff | power_gather_rate | terminal_tick |
+|---|---:|---:|---:|---:|
+| terra/L1/paused | 10 | 0.714 | 13.16 | 2431 |
+| luna/L1/paused | 10 | 0.637 | 7.11 | 1266 |
+| terra/L1/rt_f1 | 5 | 0.432 | 12.67 | 2346 |
+| luna/L1/rt_f1 | 5 | 0.345 | 7.48 | 1204 |
 
-Follow-up (pending SSO refresh): the full L1 x {terra, luna} x {paused, rt} x
-10 seeds run (batch phase3_r1_v1), to firm the medians and add the latency arm.
+The R1 gate is MET: the economy axis discriminates cleanly at the SUT cadence.
+The spread is non-saturated (DP 1.00 > heuristic ~0.90 > terra 0.81 > luna 0.42)
+and the level is CERTIFIED holdable there (the DP roofline holds with margin at
+Terra's gap), so the LLM shortfall is a capability result, not "too hard at this
+cadence." It is a genuinely different signal from L0: where cadence-fair L0 lets
+the strong model hold outright (S=1.00), the economy escalation drops even Terra
+below the greedy baseline (0.81 vs ~0.90) while collapsing the weak model (0.42).
+The power supply-vs-demand readout points at the mechanism: Terra services the
+binding power lane at ~1.85x Luna's rate (13.16 vs 7.11 gathers per 1000 ticks)
+and wastes fewer decisions (decision_eff 0.71 vs 0.64), so it holds the integrity
+chain out to tick 2431 while Luna dies at 1266. (Raw power_offline_ticks are
+nearly equal -- 188 vs 184 -- but as a FRACTION of episode length Terra is
+offline 7.7% of 2431 ticks vs Luna 14.5% of 1266, consistent with Luna
+under-supplying the lane. This is a single-lane correlational readout on
+aggregate medians, not a controlled mechanism test.)
+
+Latency: the paused-vs-rt survival contrasts are the only confirmatory tests
+(Holm over the pair). Neither is significant -- terra_L1 mean(paused - rt) =
+0.045 (p_raw 0.062, p_Holm 0.125), luna_L1 = 0.013 (p 0.688). SURVIVAL is
+economy-bound here, not latency-bound: halving the decision cadence (paused vs
+rt 2.0) does not move the outcome at this economy margin, unlike cadence-fair L0
+where latency mattered. Latency does still degrade the CONTROLLER -- Terra's
+decision_eff falls 0.714 -> 0.432 paused to rt -- but the economy margin absorbs
+that into an unchanged survival result. (The terra contrast is borderline at
+n=5 pairs; read as "survival barely moves," not a proven null.)
+
+The directional pre-run (n<=3) had Terra 0.82 / Luna 0.34; the full run confirms
+the direction and firms Luna upward to 0.42 (the directional Luna n=2 included a
+provider failure that biased it low). Ordering and gate verdict unchanged.
