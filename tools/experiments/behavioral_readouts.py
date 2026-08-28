@@ -112,6 +112,58 @@ def _gather_lane(step: dict) -> str | None:
     return RAW_TO_LANE.get(rt)
 
 
+def division_of_labor(steps: list[dict]) -> dict:
+    """Measure how much the two scientists divide labor across lanes (the R2
+    specialization readout). From each scientist's accepted gathers by lane:
+
+    - per_agent_lane_share: {agent_id: {lane: fraction of that agent's gathers}}
+    - division_score: 1 - overlap, where overlap = sum_lane min over agents of
+      the per-agent lane share. 1.0 = the scientists gather on fully disjoint
+      lanes (perfect division of labor); 0.0 = identical lane distributions
+      (both chasing the same lanes -- the v1 convergence failure). Defined only
+      when both scientists gathered; None otherwise.
+
+    The specialization certification is that a dividing controller (high
+    division_score) holds under cadence pressure where a converging one
+    (low score) fails, so this readout is the behavioral signal the LLM
+    specialization test reads.
+    """
+    per_agent: dict[int, Counter] = {}
+    for s in steps:
+        lane = _gather_lane(s)
+        if lane is None:
+            continue
+        aid = s.get("agent_id")
+        if not (isinstance(aid, int) and aid >= 0):
+            continue
+        per_agent.setdefault(aid, Counter())[lane] += 1
+
+    shares: dict = {}
+    for aid, counts in per_agent.items():
+        total = sum(counts.values())
+        shares[aid] = (
+            {lane: counts.get(lane, 0) / total for lane in LANE_KEYS}
+            if total else {lane: 0.0 for lane in LANE_KEYS}
+        )
+
+    active = [aid for aid, counts in per_agent.items() if sum(counts.values())]
+    if len(active) >= 2:
+        a, b = active[0], active[1]
+        overlap = sum(
+            min(shares[a][lane], shares[b][lane]) for lane in LANE_KEYS
+        )
+        division_score = 1.0 - overlap
+    else:
+        division_score = None
+
+    return {
+        "per_agent_lane_share": {
+            str(aid): shares[aid] for aid in sorted(shares)
+        },
+        "division_score": division_score,
+    }
+
+
 def episode_readout(steps: list[dict]) -> dict | None:
     """Compute per-episode behavioral readouts from a trace's step records.
 
@@ -228,6 +280,7 @@ def episode_readout(steps: list[dict]) -> dict | None:
         "integrity_floor": integrity_floor,
         "gather_by_lane": gather_by_lane,
         "gather_rate_per_ktick": gather_rate_per_ktick,
+        "division_of_labor": division_of_labor(steps),
         "terminal_tick": terminal_tick,
         "model": model,
         "config": config,
@@ -315,6 +368,9 @@ def aggregate(readouts: list[dict]) -> dict:
         "offline_ticks": offline_medians,
         "min_buffer": min_buffer_medians,
         "gather_rate_per_ktick": gather_rate_medians,
+        "division_score": _median(
+            [r["division_of_labor"]["division_score"] for r in readouts]
+        ),
         "integrity_floor": _median([r["integrity_floor"] for r in readouts]),
         "terminal_tick": _median([r["terminal_tick"] for r in readouts]),
     }
@@ -351,10 +407,10 @@ def render_markdown(report: dict) -> str:
         "",
         f"Source: {report['run_dir']} (trace-derived; latest attempt per seed).",
         "",
-        "| condition | n | decision_eff | agent_balance | "
+        "| condition | n | decision_eff | agent_balance | division_score | "
         "power_gather_rate | power_offline_ticks | integrity_floor | "
         "terminal_tick |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
     def fmt(v, spec=".3f"):
@@ -367,6 +423,7 @@ def render_markdown(report: dict) -> str:
         lines.append(
             f"| {cond} | {a['n']} | {fmt(a['decision_efficiency'])} | "
             f"{fmt(a['agent_balance'])} | "
+            f"{fmt(a.get('division_score'))} | "
             f"{fmt(a['gather_rate_per_ktick'].get('power'), '.2f')} | "
             f"{fmt(a['offline_ticks'].get('power'), '.0f')} | "
             f"{fmt(a['integrity_floor'], '.0f')} | "

@@ -112,6 +112,55 @@ def test_decision_efficiency_excludes_invalid_dispatch():
     assert r["decision_efficiency"] == pytest.approx(0.5)
 
 
+def test_division_of_labor_disjoint_lanes_scores_one():
+    # Agent 0 only gathers thermal, agent 1 only power -> fully divided.
+    steps = [
+        _step(0, 0, 1, 0, "gather", resource_type="GeothermalOre"),
+        _step(1, 1, 2, 0, "gather", resource_type="GeothermalOre"),
+        _step(2, 2, 3, 1, "gather", resource_type="CryoCrystal"),
+        _step(3, 3, 4, 1, "gather", resource_type="CryoCrystal", terminal=True),
+    ]
+    d = br.division_of_labor(steps)
+    assert d["division_score"] == pytest.approx(1.0)
+    assert d["per_agent_lane_share"]["0"]["thermal"] == pytest.approx(1.0)
+    assert d["per_agent_lane_share"]["1"]["power"] == pytest.approx(1.0)
+
+
+def test_division_of_labor_identical_lanes_scores_zero():
+    # Both agents gather the same lane mix -> no division (both converge).
+    steps = [
+        _step(0, 0, 1, 0, "gather", resource_type="CryoCrystal"),
+        _step(1, 1, 2, 1, "gather", resource_type="CryoCrystal"),
+        _step(2, 2, 3, 0, "gather", resource_type="GeothermalOre"),
+        _step(3, 3, 4, 1, "gather", resource_type="GeothermalOre",
+              terminal=True),
+    ]
+    d = br.division_of_labor(steps)
+    # each agent: 50% cryo, 50% geothermal -> overlap 1.0 -> division 0.0
+    assert d["division_score"] == pytest.approx(0.0)
+
+
+def test_division_of_labor_single_agent_is_none():
+    steps = [
+        _step(0, 0, 1, 0, "gather", resource_type="CryoCrystal"),
+        _step(1, 1, 2, 0, "gather", resource_type="GeothermalOre",
+              terminal=True),
+    ]
+    assert br.division_of_labor(steps)["division_score"] is None
+
+
+def test_division_score_in_episode_and_aggregate():
+    steps = [
+        _step(0, 0, 1, 0, "gather", resource_type="GeothermalOre"),
+        _step(1, 1, 2, 1, "gather", resource_type="CryoCrystal",
+              terminal=True),
+    ]
+    r = br.episode_readout(steps)
+    assert r["division_of_labor"]["division_score"] == pytest.approx(1.0)
+    agg = br.aggregate([r])
+    assert agg["division_score"] == pytest.approx(1.0)
+
+
 def test_gather_rate_by_lane_normalized_per_ktick():
     steps = [
         _step(0, 0, 500, 0, "gather", resource_type="CryoCrystal"),
@@ -162,11 +211,13 @@ def test_aggregate_medians():
          "offline_ticks": {"thermal": 0, "power": 100, "biofilter": 0},
          "min_buffer": {"thermal": 1.0, "power": 0.0, "biofilter": 2.0},
          "gather_rate_per_ktick": {"thermal": 4.0, "power": 6.0, "biofilter": 2.0},
+         "division_of_labor": {"division_score": 0.3},
          "integrity_floor": 0, "terminal_tick": 1500},
         {"decision_efficiency": 0.8, "agent_balance": 0.5,
          "offline_ticks": {"thermal": 0, "power": 50, "biofilter": 0},
          "min_buffer": {"thermal": 1.0, "power": 3.0, "biofilter": 2.0},
          "gather_rate_per_ktick": {"thermal": 4.0, "power": 12.0, "biofilter": 2.0},
+         "division_of_labor": {"division_score": 0.7},
          "integrity_floor": 40, "terminal_tick": 3000},
     ]
     agg = br.aggregate(readouts)
@@ -174,6 +225,7 @@ def test_aggregate_medians():
     assert agg["decision_efficiency"] == pytest.approx(0.7)
     assert agg["offline_ticks"]["power"] == 75
     assert agg["gather_rate_per_ktick"]["power"] == pytest.approx(9.0)
+    assert agg["division_score"] == pytest.approx(0.5)
     assert agg["integrity_floor"] == 20
 
 

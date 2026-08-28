@@ -4,6 +4,7 @@
       "aggregate": {
         "agent_balance": 0.4838709677419355,
         "decision_efficiency": 0.6321070234113713,
+        "division_score": 0.35,
         "gather_rate_per_ktick": {
           "biofilter": 2.8348688873139616,
           "power": 6.397952655150352,
@@ -33,6 +34,21 @@
             "gather": 50,
             "move_to": 100,
             "process": 49
+          },
+          "division_of_labor": {
+            "division_score": 0.446969696969697,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.13636363636363635,
+                "thermal": 0.8636363636363636
+              },
+              "1": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.4166666666666667,
+                "thermal": 0.4166666666666667
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -72,6 +88,21 @@
             "move_to": 80,
             "process": 42
           },
+          "division_of_labor": {
+            "division_score": 0.162907268170426,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.047619047619047616,
+                "power": 0.2857142857142857,
+                "thermal": 0.6666666666666666
+              },
+              "1": {
+                "biofilter": 0.21052631578947367,
+                "power": 0.21052631578947367,
+                "thermal": 0.5789473684210527
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 5,
             "power": 10,
@@ -109,6 +140,21 @@
             "gather": 47,
             "move_to": 96,
             "process": 47
+          },
+          "division_of_labor": {
+            "division_score": 0.45238095238095244,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.21428571428571427,
+                "thermal": 0.7857142857142857
+              },
+              "1": {
+                "biofilter": 0.2222222222222222,
+                "power": 0.4444444444444444,
+                "thermal": 0.3333333333333333
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -148,6 +194,21 @@
             "move_to": 79,
             "process": 39
           },
+          "division_of_labor": {
+            "division_score": 0.5256410256410255,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.041666666666666664,
+                "power": 0.125,
+                "thermal": 0.8333333333333334
+              },
+              "1": {
+                "biofilter": 0.15384615384615385,
+                "power": 0.5384615384615384,
+                "thermal": 0.3076923076923077
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 10,
@@ -185,6 +246,21 @@
             "gather": 38,
             "move_to": 73,
             "process": 37
+          },
+          "division_of_labor": {
+            "division_score": 0.26797385620915026,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.058823529411764705,
+                "power": 0.11764705882352941,
+                "thermal": 0.8235294117647058
+              },
+              "1": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.2777777777777778,
+                "thermal": 0.5555555555555556
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -224,6 +300,21 @@
             "move_to": 73,
             "process": 36
           },
+          "division_of_labor": {
+            "division_score": 0.35,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1,
+                "power": 0.15,
+                "thermal": 0.75
+              },
+              "1": {
+                "biofilter": 0.26666666666666666,
+                "power": 0.3333333333333333,
+                "thermal": 0.4
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 6,
             "power": 8,
@@ -261,6 +352,21 @@
             "gather": 45,
             "move_to": 90,
             "process": 44
+          },
+          "division_of_labor": {
+            "division_score": 0.4545454545454546,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.18181818181818182,
+                "thermal": 0.8181818181818182
+              },
+              "1": {
+                "biofilter": 0.22727272727272727,
+                "power": 0.4090909090909091,
+                "thermal": 0.36363636363636365
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 5,
@@ -300,6 +406,21 @@
             "move_to": 108,
             "process": 55
           },
+          "division_of_labor": {
+            "division_score": 0.24696969696969695,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.06060606060606061,
+                "power": 0.24242424242424243,
+                "thermal": 0.696969696969697
+              },
+              "1": {
+                "biofilter": 0.15,
+                "power": 0.4,
+                "thermal": 0.45
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 5,
             "power": 16,
@@ -338,6 +459,21 @@
             "move_to": 75,
             "process": 38
           },
+          "division_of_labor": {
+            "division_score": 0.30409356725146197,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1111111111111111,
+                "power": 0.1111111111111111,
+                "thermal": 0.7777777777777778
+              },
+              "1": {
+                "biofilter": 0.15789473684210525,
+                "power": 0.3684210526315789,
+                "thermal": 0.47368421052631576
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 5,
             "power": 9,
@@ -373,6 +509,7 @@
       "aggregate": {
         "agent_balance": 0.48377230246389125,
         "decision_efficiency": 0.3775353367719305,
+        "division_score": 0.5454545454545454,
         "gather_rate_per_ktick": {
           "biofilter": 2.0174848688634834,
           "power": 5.992509363295881,
@@ -402,6 +539,21 @@
             "gather": 25,
             "move_to": 51,
             "process": 24
+          },
+          "division_of_labor": {
+            "division_score": 0.41666666666666663,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.08333333333333333,
+                "power": 0.16666666666666666,
+                "thermal": 0.75
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.5833333333333334,
+                "thermal": 0.4166666666666667
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 1,
@@ -441,6 +593,21 @@
             "move_to": 45,
             "process": 22
           },
+          "division_of_labor": {
+            "division_score": 0.5454545454545454,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.09090909090909091,
+                "power": 0.09090909090909091,
+                "thermal": 0.8181818181818182
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.6363636363636364,
+                "thermal": 0.36363636363636365
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 1,
             "power": 8,
@@ -478,6 +645,21 @@
             "gather": 26,
             "move_to": 52,
             "process": 24
+          },
+          "division_of_labor": {
+            "division_score": 0.6666666666666667,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.16666666666666666,
+                "thermal": 0.8333333333333334
+              },
+              "1": {
+                "biofilter": 0.25,
+                "power": 0.5833333333333334,
+                "thermal": 0.16666666666666666
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 3,
@@ -517,6 +699,21 @@
             "move_to": 40,
             "process": 22
           },
+          "division_of_labor": {
+            "division_score": 0.5,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1,
+                "power": 0.2,
+                "thermal": 0.7
+              },
+              "1": {
+                "biofilter": 0.2,
+                "power": 0.6,
+                "thermal": 0.2
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 8,
@@ -554,6 +751,21 @@
             "gather": 26,
             "move_to": 51,
             "process": 25
+          },
+          "division_of_labor": {
+            "division_score": 0.8333333333333334,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.07692307692307693,
+                "power": 0.0,
+                "thermal": 0.9230769230769231
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.8333333333333334,
+                "thermal": 0.16666666666666666
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 1,
@@ -593,6 +805,21 @@
             "move_to": 48,
             "process": 23
           },
+          "division_of_labor": {
+            "division_score": 0.5833333333333334,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.08333333333333333,
+                "power": 0.16666666666666666,
+                "thermal": 0.75
+              },
+              "1": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.6666666666666666,
+                "thermal": 0.16666666666666666
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 10,
@@ -628,6 +855,16 @@
           "dispatch_by_action": {
             "gather": 2,
             "move_to": 2
+          },
+          "division_of_labor": {
+            "division_score": null,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.0,
+                "thermal": 1.0
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 0,
@@ -667,6 +904,21 @@
             "move_to": 22,
             "process": 11
           },
+          "division_of_labor": {
+            "division_score": 0.2333333333333334,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.0,
+                "thermal": 0.8333333333333334
+              },
+              "1": {
+                "biofilter": 0.2,
+                "power": 0.2,
+                "thermal": 0.6
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 2,
             "power": 1,
@@ -704,6 +956,21 @@
             "gather": 21,
             "move_to": 46,
             "process": 21
+          },
+          "division_of_labor": {
+            "division_score": 0.6,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1,
+                "power": 0.1,
+                "thermal": 0.8
+              },
+              "1": {
+                "biofilter": 0.2,
+                "power": 0.6,
+                "thermal": 0.2
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 3,
@@ -743,6 +1010,21 @@
             "move_to": 36,
             "process": 15
           },
+          "division_of_labor": {
+            "division_score": 0.375,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.125,
+                "power": 0.125,
+                "thermal": 0.75
+              },
+              "1": {
+                "biofilter": 0.25,
+                "power": 0.375,
+                "thermal": 0.375
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 4,
@@ -778,6 +1060,7 @@
       "aggregate": {
         "agent_balance": 0.43660567675345996,
         "decision_efficiency": 0.6252659574468085,
+        "division_score": 0.29732620320855613,
         "gather_rate_per_ktick": {
           "biofilter": 2.947422798760188,
           "power": 7.317756345135223,
@@ -807,6 +1090,21 @@
             "gather": 30,
             "move_to": 55,
             "process": 27
+          },
+          "division_of_labor": {
+            "division_score": 0.5166666666666666,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.08333333333333333,
+                "thermal": 0.9166666666666666
+              },
+              "1": {
+                "biofilter": 0.13333333333333333,
+                "power": 0.4666666666666667,
+                "thermal": 0.4
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 2,
@@ -846,6 +1144,21 @@
             "move_to": 48,
             "process": 24
           },
+          "division_of_labor": {
+            "division_score": 0.0892857142857143,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.07142857142857142,
+                "power": 0.2857142857142857,
+                "thermal": 0.6428571428571429
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.375,
+                "thermal": 0.625
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 1,
             "power": 7,
@@ -883,6 +1196,21 @@
             "gather": 36,
             "move_to": 70,
             "process": 34
+          },
+          "division_of_labor": {
+            "division_score": 0.4285714285714286,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.5,
+                "thermal": 0.5
+              },
+              "1": {
+                "biofilter": 0.21428571428571427,
+                "power": 0.07142857142857142,
+                "thermal": 0.7142857142857143
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 3,
@@ -922,6 +1250,21 @@
             "move_to": 58,
             "process": 29
           },
+          "division_of_labor": {
+            "division_score": 0.15000000000000002,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.06666666666666667,
+                "power": 0.4,
+                "thermal": 0.5333333333333333
+              },
+              "1": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.25,
+                "thermal": 0.5833333333333334
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 9,
@@ -959,6 +1302,21 @@
             "gather": 29,
             "move_to": 56,
             "process": 30
+          },
+          "division_of_labor": {
+            "division_score": 0.22994652406417115,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.11764705882352941,
+                "power": 0.4117647058823529,
+                "thermal": 0.47058823529411764
+              },
+              "1": {
+                "biofilter": 0.18181818181818182,
+                "power": 0.18181818181818182,
+                "thermal": 0.6363636363636364
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -998,6 +1356,21 @@
             "move_to": 40,
             "process": 19
           },
+          "division_of_labor": {
+            "division_score": 0.12222222222222223,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1,
+                "power": 0.2,
+                "thermal": 0.7
+              },
+              "1": {
+                "biofilter": 0.2222222222222222,
+                "power": 0.1111111111111111,
+                "thermal": 0.6666666666666666
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 3,
@@ -1035,6 +1408,21 @@
             "gather": 30,
             "move_to": 58,
             "process": 30
+          },
+          "division_of_labor": {
+            "division_score": 0.7156862745098039,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.058823529411764705,
+                "power": 0.058823529411764705,
+                "thermal": 0.8823529411764706
+              },
+              "1": {
+                "biofilter": 0.25,
+                "power": 0.5833333333333334,
+                "thermal": 0.16666666666666666
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -1074,6 +1462,21 @@
             "move_to": 56,
             "process": 28
           },
+          "division_of_labor": {
+            "division_score": 0.3647058823529411,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.058823529411764705,
+                "power": 0.17647058823529413,
+                "thermal": 0.7647058823529411
+              },
+              "1": {
+                "biofilter": 0.1,
+                "power": 0.5,
+                "thermal": 0.4
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 2,
             "power": 8,
@@ -1111,6 +1514,21 @@
             "gather": 31,
             "move_to": 63,
             "process": 31
+          },
+          "division_of_labor": {
+            "division_score": 0.39047619047619053,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.14285714285714285,
+                "power": 0.14285714285714285,
+                "thermal": 0.7142857142857143
+              },
+              "1": {
+                "biofilter": 0.13333333333333333,
+                "power": 0.5333333333333333,
+                "thermal": 0.3333333333333333
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -1150,6 +1568,21 @@
             "move_to": 47,
             "process": 23
           },
+          "division_of_labor": {
+            "division_score": 0.21666666666666656,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.25,
+                "thermal": 0.5833333333333334
+              },
+              "1": {
+                "biofilter": 0.1,
+                "power": 0.1,
+                "thermal": 0.8
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 4,
@@ -1185,6 +1618,7 @@
       "aggregate": {
         "agent_balance": 0.47883244206773623,
         "decision_efficiency": 0.36532882011605416,
+        "division_score": 0.6904761904761905,
         "gather_rate_per_ktick": {
           "biofilter": 1.203369434416366,
           "power": 4.658991121084984,
@@ -1214,6 +1648,21 @@
             "gather": 13,
             "move_to": 27,
             "process": 14
+          },
+          "division_of_labor": {
+            "division_score": 0.7142857142857143,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.0,
+                "thermal": 1.0
+              },
+              "1": {
+                "biofilter": 0.14285714285714285,
+                "power": 0.5714285714285714,
+                "thermal": 0.2857142857142857
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 1,
@@ -1253,6 +1702,21 @@
             "move_to": 26,
             "process": 12
           },
+          "division_of_labor": {
+            "division_score": 0.33333333333333337,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.16666666666666666,
+                "thermal": 0.6666666666666666
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.5,
+                "thermal": 0.5
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 1,
             "power": 4,
@@ -1290,6 +1754,21 @@
             "gather": 20,
             "move_to": 37,
             "process": 19
+          },
+          "division_of_labor": {
+            "division_score": 0.47777777777777786,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1111111111111111,
+                "power": 0.2222222222222222,
+                "thermal": 0.6666666666666666
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.7,
+                "thermal": 0.3
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 1,
@@ -1329,6 +1808,21 @@
             "move_to": 41,
             "process": 20
           },
+          "division_of_labor": {
+            "division_score": 0.8,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1,
+                "power": 0.0,
+                "thermal": 0.9
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.8,
+                "thermal": 0.2
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 1,
             "power": 8,
@@ -1366,6 +1860,21 @@
             "gather": 13,
             "move_to": 27,
             "process": 12
+          },
+          "division_of_labor": {
+            "division_score": 0.6571428571428571,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.14285714285714285,
+                "thermal": 0.8571428571428571
+              },
+              "1": {
+                "biofilter": 0.4,
+                "power": 0.4,
+                "thermal": 0.2
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 2,
@@ -1405,6 +1914,21 @@
             "move_to": 29,
             "process": 14
           },
+          "division_of_labor": {
+            "division_score": 0.7142857142857143,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.0,
+                "thermal": 1.0
+              },
+              "1": {
+                "biofilter": 0.14285714285714285,
+                "power": 0.5714285714285714,
+                "thermal": 0.2857142857142857
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 1,
             "power": 4,
@@ -1442,6 +1966,21 @@
             "gather": 14,
             "move_to": 30,
             "process": 14
+          },
+          "division_of_labor": {
+            "division_score": 0.7142857142857143,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.0,
+                "thermal": 1.0
+              },
+              "1": {
+                "biofilter": 0.2857142857142857,
+                "power": 0.42857142857142855,
+                "thermal": 0.2857142857142857
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 2,
@@ -1481,6 +2020,21 @@
             "move_to": 27,
             "process": 14
           },
+          "division_of_labor": {
+            "division_score": 0.875,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.0,
+                "thermal": 1.0
+              },
+              "1": {
+                "biofilter": 0.375,
+                "power": 0.5,
+                "thermal": 0.125
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 4,
@@ -1518,6 +2072,21 @@
             "gather": 14,
             "move_to": 28,
             "process": 14
+          },
+          "division_of_labor": {
+            "division_score": 0.1428571428571429,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.14285714285714285,
+                "power": 0.2857142857142857,
+                "thermal": 0.5714285714285714
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.3333333333333333,
+                "thermal": 0.6666666666666666
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 1,
@@ -1557,6 +2126,21 @@
             "move_to": 19,
             "process": 8
           },
+          "division_of_labor": {
+            "division_score": 0.6666666666666667,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.25,
+                "power": 0.0,
+                "thermal": 0.75
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.6666666666666666,
+                "thermal": 0.3333333333333333
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 1,
             "power": 2,
@@ -1592,6 +2176,7 @@
       "aggregate": {
         "agent_balance": 0.41377002235053084,
         "decision_efficiency": 0.7220640944549863,
+        "division_score": 0.5082078289761028,
         "gather_rate_per_ktick": {
           "biofilter": 3.6666666666666665,
           "power": 12.333333333333334,
@@ -1621,6 +2206,21 @@
             "gather": 82,
             "move_to": 166,
             "process": 87
+          },
+          "division_of_labor": {
+            "division_score": 0.5184453227931489,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.15217391304347827,
+                "power": 0.2391304347826087,
+                "thermal": 0.6086956521739131
+              },
+              "1": {
+                "biofilter": 0.12121212121212122,
+                "power": 0.7575757575757576,
+                "thermal": 0.12121212121212122
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 11,
@@ -1660,6 +2260,21 @@
             "move_to": 163,
             "process": 86
           },
+          "division_of_labor": {
+            "division_score": 0.5298558682223747,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.14893617021276595,
+                "power": 0.2765957446808511,
+                "thermal": 0.574468085106383
+              },
+              "1": {
+                "biofilter": 0.12903225806451613,
+                "power": 0.8064516129032258,
+                "thermal": 0.06451612903225806
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 11,
             "power": 38,
@@ -1697,6 +2312,21 @@
             "gather": 83,
             "move_to": 179,
             "process": 83
+          },
+          "division_of_labor": {
+            "division_score": 0.7317567567567567,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13513513513513514,
+                "power": 0.10810810810810811,
+                "thermal": 0.7567567567567568
+              },
+              "1": {
+                "biofilter": 0.15,
+                "power": 0.825,
+                "thermal": 0.025
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 11,
@@ -1736,6 +2366,21 @@
             "move_to": 163,
             "process": 88
           },
+          "division_of_labor": {
+            "division_score": 0.5929682217714671,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0784313725490196,
+                "power": 0.29411764705882354,
+                "thermal": 0.6274509803921569
+              },
+              "1": {
+                "biofilter": 0.20689655172413793,
+                "power": 0.7586206896551724,
+                "thermal": 0.034482758620689655
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 10,
             "power": 37,
@@ -1773,6 +2418,21 @@
             "gather": 83,
             "move_to": 166,
             "process": 84
+          },
+          "division_of_labor": {
+            "division_score": 0.5014367816091954,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.14583333333333334,
+                "power": 0.2916666666666667,
+                "thermal": 0.5625
+              },
+              "1": {
+                "biofilter": 0.10344827586206896,
+                "power": 0.7931034482758621,
+                "thermal": 0.10344827586206896
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 10,
@@ -1812,6 +2472,21 @@
             "move_to": 159,
             "process": 85
           },
+          "division_of_labor": {
+            "division_score": 0.5078929306794784,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.2127659574468085,
+                "power": 0.23404255319148937,
+                "thermal": 0.5531914893617021
+              },
+              "1": {
+                "biofilter": 0.16129032258064516,
+                "power": 0.7419354838709677,
+                "thermal": 0.0967741935483871
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 15,
             "power": 34,
@@ -1849,6 +2524,21 @@
             "gather": 86,
             "move_to": 166,
             "process": 84
+          },
+          "division_of_labor": {
+            "division_score": 0.4188311688311688,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13636363636363635,
+                "power": 0.29545454545454547,
+                "thermal": 0.5681818181818182
+              },
+              "1": {
+                "biofilter": 0.11428571428571428,
+                "power": 0.7142857142857143,
+                "thermal": 0.17142857142857143
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 10,
@@ -1888,6 +2578,21 @@
             "move_to": 168,
             "process": 85
           },
+          "division_of_labor": {
+            "division_score": 0.43094629156010233,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.15217391304347827,
+                "power": 0.30434782608695654,
+                "thermal": 0.5434782608695652
+              },
+              "1": {
+                "biofilter": 0.14705882352941177,
+                "power": 0.7352941176470589,
+                "thermal": 0.11764705882352941
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 12,
             "power": 39,
@@ -1925,6 +2630,21 @@
             "gather": 82,
             "move_to": 161,
             "process": 84
+          },
+          "division_of_labor": {
+            "division_score": 0.41893830703012913,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.14634146341463414,
+                "power": 0.3170731707317073,
+                "thermal": 0.5365853658536586
+              },
+              "1": {
+                "biofilter": 0.17647058823529413,
+                "power": 0.7058823529411765,
+                "thermal": 0.11764705882352941
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 12,
@@ -1964,6 +2684,21 @@
             "move_to": 165,
             "process": 84
           },
+          "division_of_labor": {
+            "division_score": 0.5085227272727273,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.20454545454545456,
+                "power": 0.2727272727272727,
+                "thermal": 0.5227272727272727
+              },
+              "1": {
+                "biofilter": 0.125,
+                "power": 0.78125,
+                "thermal": 0.09375
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 13,
             "power": 37,
@@ -1999,6 +2734,7 @@
       "aggregate": {
         "agent_balance": 0.4865200994945037,
         "decision_efficiency": 0.47288069474421046,
+        "division_score": 0.44659090909090904,
         "gather_rate_per_ktick": {
           "biofilter": 2.5842998220312356,
           "power": 9.216418612754534,
@@ -2028,6 +2764,21 @@
             "gather": 49,
             "move_to": 97,
             "process": 47
+          },
+          "division_of_labor": {
+            "division_score": 0.39855072463768115,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13043478260869565,
+                "power": 0.30434782608695654,
+                "thermal": 0.5652173913043478
+              },
+              "1": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.6666666666666666,
+                "thermal": 0.16666666666666666
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 7,
@@ -2067,6 +2818,21 @@
             "move_to": 100,
             "process": 51
           },
+          "division_of_labor": {
+            "division_score": 0.3589743589743589,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.15384615384615385,
+                "power": 0.3076923076923077,
+                "thermal": 0.5384615384615384
+              },
+              "1": {
+                "biofilter": 0.08333333333333333,
+                "power": 0.6666666666666666,
+                "thermal": 0.25
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 6,
             "power": 24,
@@ -2104,6 +2870,21 @@
             "gather": 49,
             "move_to": 94,
             "process": 51
+          },
+          "division_of_labor": {
+            "division_score": 0.5760869565217391,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13043478260869565,
+                "power": 0.17391304347826086,
+                "thermal": 0.6956521739130435
+              },
+              "1": {
+                "biofilter": 0.08333333333333333,
+                "power": 0.75,
+                "thermal": 0.16666666666666666
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 5,
@@ -2143,6 +2924,21 @@
             "move_to": 102,
             "process": 53
           },
+          "division_of_labor": {
+            "division_score": 0.5470085470085471,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.2222222222222222,
+                "power": 0.2222222222222222,
+                "thermal": 0.5555555555555556
+              },
+              "1": {
+                "biofilter": 0.038461538461538464,
+                "power": 0.7692307692307693,
+                "thermal": 0.19230769230769232
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 7,
             "power": 26,
@@ -2180,6 +2976,21 @@
             "gather": 54,
             "move_to": 103,
             "process": 52
+          },
+          "division_of_labor": {
+            "division_score": 0.5455840455840456,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.14814814814814814,
+                "power": 0.18518518518518517,
+                "thermal": 0.6666666666666666
+              },
+              "1": {
+                "biofilter": 0.11538461538461539,
+                "power": 0.7307692307692307,
+                "thermal": 0.15384615384615385
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 7,
@@ -2219,6 +3030,21 @@
             "move_to": 98,
             "process": 48
           },
+          "division_of_labor": {
+            "division_score": 0.43333333333333335,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.12,
+                "power": 0.28,
+                "thermal": 0.6
+              },
+              "1": {
+                "biofilter": 0.20833333333333334,
+                "power": 0.625,
+                "thermal": 0.16666666666666666
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 8,
             "power": 22,
@@ -2256,6 +3082,21 @@
             "gather": 41,
             "move_to": 81,
             "process": 44
+          },
+          "division_of_labor": {
+            "division_score": 0.35588972431077703,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.09523809523809523,
+                "power": 0.2857142857142857,
+                "thermal": 0.6190476190476191
+              },
+              "1": {
+                "biofilter": 0.15789473684210525,
+                "power": 0.5789473684210527,
+                "thermal": 0.2631578947368421
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 5,
@@ -2295,6 +3136,21 @@
             "move_to": 116,
             "process": 57
           },
+          "division_of_labor": {
+            "division_score": 0.7261904761904762,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.17857142857142858,
+                "power": 0.10714285714285714,
+                "thermal": 0.7142857142857143
+              },
+              "1": {
+                "biofilter": 0.1,
+                "power": 0.8333333333333334,
+                "thermal": 0.06666666666666667
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 8,
             "power": 28,
@@ -2332,6 +3188,21 @@
             "gather": 41,
             "move_to": 81,
             "process": 41
+          },
+          "division_of_labor": {
+            "division_score": 0.44999999999999996,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.15,
+                "power": 0.2,
+                "thermal": 0.65
+              },
+              "1": {
+                "biofilter": 0.1,
+                "power": 0.65,
+                "thermal": 0.25
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 5,
@@ -2371,6 +3242,21 @@
             "move_to": 95,
             "process": 47
           },
+          "division_of_labor": {
+            "division_score": 0.4431818181818181,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.125,
+                "power": 0.25,
+                "thermal": 0.625
+              },
+              "1": {
+                "biofilter": 0.13636363636363635,
+                "power": 0.6818181818181818,
+                "thermal": 0.18181818181818182
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 6,
             "power": 21,
@@ -2406,6 +3292,7 @@
       "aggregate": {
         "agent_balance": 0.458566193311956,
         "decision_efficiency": 0.7186365039048591,
+        "division_score": 0.6140873015873016,
         "gather_rate_per_ktick": {
           "biofilter": 2.997154968677422,
           "power": 13.704215283583537,
@@ -2435,6 +3322,21 @@
             "gather": 60,
             "move_to": 118,
             "process": 59
+          },
+          "division_of_labor": {
+            "division_score": 0.7,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.20833333333333334,
+                "power": 0.16666666666666666,
+                "thermal": 0.625
+              },
+              "1": {
+                "biofilter": 0.03333333333333333,
+                "power": 0.8666666666666667,
+                "thermal": 0.1
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 6,
@@ -2474,6 +3376,21 @@
             "move_to": 115,
             "process": 60
           },
+          "division_of_labor": {
+            "division_score": 0.6388888888888888,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.21428571428571427,
+                "power": 0.25,
+                "thermal": 0.5357142857142857
+              },
+              "1": {
+                "biofilter": 0.07407407407407407,
+                "power": 0.8888888888888888,
+                "thermal": 0.037037037037037035
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 8,
             "power": 31,
@@ -2511,6 +3428,21 @@
             "gather": 64,
             "move_to": 118,
             "process": 61
+          },
+          "division_of_labor": {
+            "division_score": 0.5972222222222222,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.2777777777777778,
+                "thermal": 0.5555555555555556
+              },
+              "1": {
+                "biofilter": 0.08333333333333333,
+                "power": 0.875,
+                "thermal": 0.041666666666666664
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 8,
@@ -2550,6 +3482,21 @@
             "move_to": 119,
             "process": 59
           },
+          "division_of_labor": {
+            "division_score": 0.5190217391304348,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.125,
+                "power": 0.3125,
+                "thermal": 0.5625
+              },
+              "1": {
+                "biofilter": 0.13043478260869565,
+                "power": 0.8260869565217391,
+                "thermal": 0.043478260869565216
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 7,
             "power": 29,
@@ -2587,6 +3534,21 @@
             "gather": 63,
             "move_to": 125,
             "process": 62
+          },
+          "division_of_labor": {
+            "division_score": 0.5357142857142858,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.14285714285714285,
+                "power": 0.2857142857142857,
+                "thermal": 0.5714285714285714
+              },
+              "1": {
+                "biofilter": 0.07142857142857142,
+                "power": 0.8214285714285714,
+                "thermal": 0.10714285714285714
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 6,
@@ -2626,6 +3588,21 @@
             "move_to": 115,
             "process": 59
           },
+          "division_of_labor": {
+            "division_score": 0.4410919540229885,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13793103448275862,
+                "power": 0.3793103448275862,
+                "thermal": 0.4827586206896552
+              },
+              "1": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.7916666666666666,
+                "thermal": 0.041666666666666664
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 8,
             "power": 30,
@@ -2663,6 +3640,21 @@
             "gather": 63,
             "move_to": 122,
             "process": 62
+          },
+          "division_of_labor": {
+            "division_score": 0.719029374201788,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13793103448275862,
+                "power": 0.20689655172413793,
+                "thermal": 0.6551724137931034
+              },
+              "1": {
+                "biofilter": 0.07407407407407407,
+                "power": 0.9259259259259259,
+                "thermal": 0.0
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 6,
@@ -2702,6 +3694,21 @@
             "move_to": 120,
             "process": 59
           },
+          "division_of_labor": {
+            "division_score": 0.6416666666666666,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1,
+                "power": 0.23333333333333334,
+                "thermal": 0.6666666666666666
+              },
+              "1": {
+                "biofilter": 0.08333333333333333,
+                "power": 0.875,
+                "thermal": 0.041666666666666664
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 5,
             "power": 28,
@@ -2739,6 +3746,21 @@
             "gather": 62,
             "move_to": 117,
             "process": 59
+          },
+          "division_of_labor": {
+            "division_score": 0.39743589743589747,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.16666666666666666,
+                "power": 0.3333333333333333,
+                "thermal": 0.5
+              },
+              "1": {
+                "biofilter": 0.07692307692307693,
+                "power": 0.7307692307692307,
+                "thermal": 0.19230769230769232
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 7,
@@ -2778,6 +3800,21 @@
             "move_to": 120,
             "process": 59
           },
+          "division_of_labor": {
+            "division_score": 0.6309523809523809,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1,
+                "power": 0.23333333333333334,
+                "thermal": 0.6666666666666666
+              },
+              "1": {
+                "biofilter": 0.10714285714285714,
+                "power": 0.8571428571428571,
+                "thermal": 0.03571428571428571
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 6,
             "power": 31,
@@ -2813,6 +3850,7 @@
       "aggregate": {
         "agent_balance": 0.48738095238095236,
         "decision_efficiency": 0.46423348551861887,
+        "division_score": 0.5201734539969834,
         "gather_rate_per_ktick": {
           "biofilter": 2.3198673466419324,
           "power": 9.990408675559149,
@@ -2842,6 +3880,21 @@
             "gather": 31,
             "move_to": 60,
             "process": 31
+          },
+          "division_of_labor": {
+            "division_score": 0.6108597285067874,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.11764705882352941,
+                "power": 0.7647058823529411,
+                "thermal": 0.11764705882352941
+              },
+              "1": {
+                "biofilter": 0.15384615384615385,
+                "power": 0.15384615384615385,
+                "thermal": 0.6923076923076923
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -2881,6 +3934,21 @@
             "move_to": 45,
             "process": 25
           },
+          "division_of_labor": {
+            "division_score": 0.6181818181818182,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.2,
+                "power": 0.2,
+                "thermal": 0.6
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.8181818181818182,
+                "thermal": 0.18181818181818182
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 2,
             "power": 11,
@@ -2918,6 +3986,21 @@
             "gather": 29,
             "move_to": 60,
             "process": 29
+          },
+          "division_of_labor": {
+            "division_score": 1.0,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.3076923076923077,
+                "power": 0.0,
+                "thermal": 0.6923076923076923
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 1.0,
+                "thermal": 0.0
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
@@ -2957,6 +4040,21 @@
             "move_to": 59,
             "process": 31
           },
+          "division_of_labor": {
+            "division_score": 0.02857142857142858,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13333333333333333,
+                "power": 0.6,
+                "thermal": 0.26666666666666666
+              },
+              "1": {
+                "biofilter": 0.14285714285714285,
+                "power": 0.5714285714285714,
+                "thermal": 0.2857142857142857
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 4,
             "power": 17,
@@ -2994,6 +4092,21 @@
             "gather": 31,
             "move_to": 62,
             "process": 31
+          },
+          "division_of_labor": {
+            "division_score": 0.6571428571428571,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13333333333333333,
+                "power": 0.2,
+                "thermal": 0.6666666666666666
+              },
+              "1": {
+                "biofilter": 0.07142857142857142,
+                "power": 0.8571428571428571,
+                "thermal": 0.07142857142857142
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 3,
@@ -3033,6 +4146,21 @@
             "move_to": 52,
             "process": 26
           },
+          "division_of_labor": {
+            "division_score": 0.4294871794871795,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.08333333333333333,
+                "power": 0.3333333333333333,
+                "thermal": 0.5833333333333334
+              },
+              "1": {
+                "biofilter": 0.15384615384615385,
+                "power": 0.6923076923076923,
+                "thermal": 0.15384615384615385
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 13,
@@ -3070,6 +4198,21 @@
             "gather": 29,
             "move_to": 57,
             "process": 30
+          },
+          "division_of_labor": {
+            "division_score": 0.2615384615384615,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.0,
+                "power": 0.5384615384615384,
+                "thermal": 0.46153846153846156
+              },
+              "1": {
+                "biofilter": 0.2,
+                "power": 0.6,
+                "thermal": 0.2
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 3,
@@ -3109,6 +4252,21 @@
             "move_to": 64,
             "process": 32
           },
+          "division_of_labor": {
+            "division_score": 0.2791666666666667,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.06666666666666667,
+                "power": 0.4666666666666667,
+                "thermal": 0.4666666666666667
+              },
+              "1": {
+                "biofilter": 0.125,
+                "power": 0.6875,
+                "thermal": 0.1875
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 3,
             "power": 18,
@@ -3147,6 +4305,21 @@
             "move_to": 66,
             "process": 34
           },
+          "division_of_labor": {
+            "division_score": 0.2875,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.13333333333333333,
+                "power": 0.4,
+                "thermal": 0.4666666666666667
+              },
+              "1": {
+                "biofilter": 0.125,
+                "power": 0.6875,
+                "thermal": 0.1875
+              }
+            }
+          },
           "gather_by_lane": {
             "biofilter": 4,
             "power": 17,
@@ -3184,6 +4357,21 @@
             "gather": 32,
             "move_to": 65,
             "process": 31
+          },
+          "division_of_labor": {
+            "division_score": 0.7904761904761906,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.2,
+                "power": 0.06666666666666667,
+                "thermal": 0.7333333333333333
+              },
+              "1": {
+                "biofilter": 0.07142857142857142,
+                "power": 0.8571428571428571,
+                "thermal": 0.07142857142857142
+              }
+            }
           },
           "gather_by_lane": {
             "biofilter": 4,
