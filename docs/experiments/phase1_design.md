@@ -43,7 +43,7 @@ Section 2.1.
     identical to L0.
 - F3 cadence (3 arms per stratum; operationalized per stratum, bridged by
   realized gap):
-  - Scripted: dispatch gap K in {1, K1, K2} ticks via LatencyGate, fixed
+  - Scripted: dispatch gap K in {1, 8, 24, 48} ticks via LatencyGate, fixed
     jitter cv. K = 0 is excluded (identical to K = 1 by construction; a K = 0
     cell is deterministic-degenerate, the #191 failure).
   - LLM: {paused, RT-low, RT-high}. Paused = --synchronous --no-realtime
@@ -74,8 +74,8 @@ each controller's latency-free arm (matched cadence), never by pooling the
 K=1 roofline against the cadence-swept heuristic.
 
 Cells (resolved): scripted stratum = heuristic across the full K grid
-(2 levels x 3 K = 6) + dp_replay at K = 1 on each level (2) = 8; LLM stratum =
-2 models x 2 levels x 3 arms = 12; total 20. No cross-stratum cross (K is
+(2 levels x 4 K = 8) + dp_replay at K = 1 on each level (2) = 10; LLM stratum =
+2 models x 2 levels x 3 arms = 12; total 22. No cross-stratum cross (K is
 meaningless for a provider-latency LLM; tick_rate is meaningless for an
 instant scripted policy).
 
@@ -107,7 +107,7 @@ without intervals.
 Secondary:
 1. Fall point per controller x level: the realized-gap value at which median
    S first drops below 0.5, reported as a bracket between adjacent grid
-   points (a 3-point grid does not support a point estimate).
+   points (the discrete grid does not support a point estimate).
 2. Latency cost per model x level: seed-paired difference in S, paused minus
    RT-high.
 3. Ordering claim (descriptive, the headline figure): DP >= heuristic >= LLMs
@@ -128,10 +128,12 @@ exploratory.
 
 ## 3. Pilots and gate G0
 
-- P1 latency calibration: at least 20 in-situ inference calls per model
-  through the Mantle gateway under episode-like prompts; record median and
-  p90 latency; fix f1 and f2 so realized gaps land near K1 and K2; verify
-  realized-cadence instrumentation end to end (S4).
+- P1 latency calibration (DONE 2026-08-28, docs/experiments/p1_calibration.md):
+  in-situ paused-episode calls per model; median latency ~4-6 s (not the 2.1 s
+  assumed); fixed reset-interval 2, realtime tick rates 2/4 Hz, scripted K grid
+  {1,8,24,48}; realized-cadence instrumentation verified. Key finding: ~275
+  economy-bound calls/episode (compression-independent), so episodes are
+  heavier than the ~50-call target (G0 check 5 revised).
 - P2 level placement: run the static analyzer and the DP over the candidate
   L0/L1 configs in BOTH compression families (6x and 12x). Acceptance: L0
   analyzer verdict feasible and a DP constructive certificate at every K in
@@ -142,7 +144,7 @@ exploratory.
   P2 selects the lambda_1 value and recommends the compression family.
   Status: the config-placement portion of P2 ran on 2026-08-27 (Section 4);
   the K-grid DP certificates remain for the full P2 once K1/K2 exist.
-- P3 smoke: seed 0, all 20 cells, one episode each, in the recommended
+- P3 smoke: seed 0, all 22 cells, one episode each, in the recommended
   family. Check outcome labels, realized cadence, wall clock, divergence.
 
 Gate G0 (all quantitative; no main-run data before all pass):
@@ -150,9 +152,22 @@ Gate G0 (all quantitative; no main-run data before all pass):
    cell.
 2. Passive no-op death at <= 0.30 x max_ticks at both levels (relaxed from 0.25; Section 4).
 3. Heuristic seed-0 S = 1 at L0, K = 1.
-4. Median realized gap within 20 percent of nominal in every seed-0 cell.
-5. LLM episode <= 6 minutes wall and <= 150 calls; projected campaign cost
-   <= the spend cap.
+4. Median realized gap within 20 percent of nominal in every SCRIPTED seed-0
+   cell (the LLM realized gap is not nominal-anchored -- it is set by measured
+   latency -- so it is only labeled, not tolerance-checked, on the LLM arms).
+5. Projected campaign cost <= the spend cap, and a paused LLM episode
+   completes within the (revised) per-episode wall cap. REVISED after P1
+   (2026-08-28): the original "<= 6 min / <= 150 calls" target was
+   aspirational and is not achievable -- the base economy needs ~275
+   servicing actions per episode (set by total drain to service; INDEPENDENT
+   of tick compression, so the scale-down does not reduce it), and measured
+   inference latency is ~4-6 s, so a latency-free (paused) episode runs
+   ~20-25 min. This is not "insane" (the concern the gate guards against: not
+   ~1000 calls), it is heavier than hoped. The campaign stays feasible: cost
+   ~$3 per paused episode at reset-interval 2 (well under the spend cap), and
+   wall is managed by running conditions concurrently and staging by seed.
+   The wall cap is raised to 30 min per episode (Section 4). The gate now
+   reads: paused episode <= 30 min, projected cost <= spend cap.
 6. Terminal outcome labels verified correct on seed-0 transcripts (win /
    loss / infra separation, #181 semantics).
 
@@ -170,7 +185,7 @@ Frozen now:
 | controllers | heuristic, dp_replay, openai.gpt-5.6-terra, openai.gpt-5.6-luna |
 | levels | L0, L1 (power-lane lambda scale only) |
 | cadence arms per stratum | 3 (scripted K grid; LLM paused + 2 RT rates) |
-| scripted K grid | {1, K1, K2}, K1/K2 TBD-P1 (rule: match LLM realized gaps) |
+| scripted K grid | {1, 8, 24, 48} (fixed P1: spans the LLM realtime realized gaps ~25-50; K=1 is the latency-free arm) |
 | jitter cv (scripted) | 0.5 |
 | seeds, scripted | 1-30 per cell |
 | seeds, LLM | 1-10 per cell |
@@ -183,10 +198,11 @@ Frozen now:
 | confirmatory contrasts | 4: paused vs RT-high per model x level, Holm |
 | bootstrap | percentile, B = 10000, resample seeds |
 | Wilson intervals | stochastic cells only; deterministic cells flagged, none |
-| LLM decoding | reasoning effort low, max_output_tokens 256, reset interval 8 |
+| LLM decoding | reasoning effort low, max_output_tokens 256, reset interval 2 (P1: lowered from 8, see below) |
 | pricing basis | 2.50 / 10.00 USD per Mtok in/out |
 | spend cap | 3 x point estimate, hard-gated by the runner (est. 540 USD) |
-| wall cap per LLM episode | 6 minutes |
+| wall cap per LLM episode | 30 minutes (P1: raised from 6; ~275 economy-bound calls x ~5 s latency) |
+| AWS profile / region | THAW_AWS_PROFILE / THAW_AWS_REGION env (machine-specific SSO profile not committed) |
 
 Fixed by pilot P2 (run 2026-08-27; artifacts: episodes/level*.toml,
 episodes/schedules/, generator tools/levels/level_configs.py):
@@ -204,12 +220,21 @@ episodes/schedules/, generator tools/levels/level_configs.py):
 | replay overrun tolerance | 3 x agent_count = 6 ticks | dp_replay --overrun-tolerance-ticks; per-action serialization lag is fixed while compressed rounds shrink. Default stays 0; the raw max overrun is always reported. |
 | compression family | 6x (selected) | 6x replay witnesses clean at tolerance 6 (L0 and L1 win, 0 overruns beyond tolerance). 12x is DP-feasible and holdable (heuristic wins L0_12x) but WITNESS-BLOCKED: replay overruns 21-30 ticks against ~40-tick rounds. 12x configs stay committed; it re-enters only if replay timing fidelity is fixed. |
 
+Fixed by pilot P1 (run 2026-08-28; artifacts: docs/experiments/p1_calibration.md,
+scratch step logs):
+
+| constant | value | evidence |
+|---|---|---|
+| inference latency | median ~4-6 s, p90 ~8-10 s (Terra/Luna, low effort, 256 out) | in-situ paused-episode step logs; higher than the 2.1 s the draft assumed |
+| f1, f2 (LLM tick rates) | 2.0, 4.0 Hz | tick_rate 4 -> realized gap ~50 sim ticks, tick_rate 2 -> ~25 (realized = tick_rate x effective per-decision latency). Labeled by realized gap (#184), so exact Hz is not load-bearing. |
+| calls per episode | ~275 (economy-bound) | number of servicing actions = total drain / deposit yield; INDEPENDENT of tick compression (drain x N, horizon / N cancel), so the scale-down does not reduce it. Sets paused wall (~20-25 min) and cost (~$3 at reset-interval 2). |
+| mantle reset interval | 2 | at 8, server-side conversation accumulates to ~24k billed prompt tokens/call (~13k median); at 2, ~4k median -- 3.3x fewer tokens, ~2.6x cheaper, no play-quality loss (state fully observed each turn). |
+| realized-cadence instrumentation | verified | llm_agent gate dict populates realized_mean_gap / realized_cv / realized_dispatch_count / gap_unit in both paused (advanced_ticks) and realtime (sim_ticks) modes. |
+
 Still TBD-by-pilot:
 
 | constant | fixed by | rule |
 |---|---|---|
-| f1, f2 (LLM tick rates) | P1 | realized gap approx K1, K2 given measured latency |
-| K1, K2 | P1+P2 | span the expected fall region (heuristic sweep); DP roofline is K=1 only |
 | harvest_noise | P2 | base values unless zero-variance cells appear in P3 |
 | DP schedule hashes, config hashes, prompt hash, model versions | P3 | recorded from the pilot artifacts |
 

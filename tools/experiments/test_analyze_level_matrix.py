@@ -420,39 +420,40 @@ def test_km_curve_step_function():
     assert abs(curve[2]["survival"] - 0.25) < 1e-9
 
 
-def test_ordering_l1_matched_cadence_not_pooled(tmp_path):
-    # The real 20-cell asymmetry: dp_replay at K=1 only; heuristic swept
-    # k1/k8/k24; LLMs paused + realtime. The ordering must compare at each
-    # controller's LATENCY-FREE arm (scripted k1, LLM paused), never pool the
-    # heuristic's degraded high-K arms against the roofline's single best-case
-    # point -- that pooling was the optimistic bias the review caught.
+def test_matched_cadence_compares_at_llm_realized_gap(tmp_path):
+    # The cadence-confound the second red-team caught: the LLM's paused
+    # realized gap (~16) is far above the heuristic's winning cadence (gap~1),
+    # so comparing scripted-K1 to LLM-paused is NOT matched cadence. The
+    # honest comparison brackets the heuristic AT THE LLM'S OWN realized gap.
+    # Heuristic L0 curve: gap 1 -> 1.0 (holds), gap 8 -> 0.85, gap 24 -> 0.27.
+    # LLM paused at gap 16 -> 0.50; the heuristic interpolated at gap 16 is
+    # ~0.42 (between the 8 and 24 points), so the LLM is comparable, and its
+    # gap is ABOVE the holdable threshold (largest gap the heuristic holds).
     rows = []
     for seed in range(1, 4):
-        rows.append(_row("dp_replay", "L1", "k1", seed, "win", MAX_TICKS,
+        rows.append(_row("heuristic", "L0", "k1", seed, "win", MAX_TICKS,
                          cadence_nominal={"interval_k": 1}))
-        # heuristic: strong at k1 (0.90), collapses at k8/k24 (would drag a
-        # pooled median well below the roofline if included).
-        rows.append(_row("heuristic", "L1", "k1", seed, "loss", 2700,
-                         cadence_nominal={"interval_k": 1}))
-        rows.append(_row("heuristic", "L1", "k8", seed, "loss", 300,
+        rows.append(_row("heuristic", "L0", "k8", seed, "loss",
+                         round(0.85 * MAX_TICKS),
                          cadence_nominal={"interval_k": 8}, realized_mean_gap=8.0))
-        rows.append(_row("heuristic", "L1", "k24", seed, "loss", 150,
+        rows.append(_row("heuristic", "L0", "k24", seed, "loss",
+                         round(0.27 * MAX_TICKS),
                          cadence_nominal={"interval_k": 24}, realized_mean_gap=24.0))
-        rows.append(_row("terra", "L1", "paused", seed, "loss", 900,
-                         stratum="llm", cadence_nominal={"mode": "paused"}))
-        rows.append(_row("terra", "L1", "rt_f2", seed, "loss", 300,
-                         stratum="llm",
-                         cadence_nominal={"mode": "realtime", "tick_rate": 4.0},
-                         realized_mean_gap=8.0))
+        rows.append(_row("terra", "L0", "paused", seed, "loss",
+                         round(0.50 * MAX_TICKS), stratum="llm",
+                         cadence_nominal={"mode": "paused"},
+                         realized_mean_gap=16.0))
     analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
-    ordering = analysis["ordering_l1"]
-    # Compared at the latency-free arms: dp k1 (1.0), heuristic k1 (0.90),
-    # terra paused (0.30). Ordering holds on a fair, matched comparison.
-    matched = ordering["latency_free_median_s_l1"]
-    assert matched["dp_replay"] == 1.0
-    assert matched["heuristic"] == pytest.approx(2700 / MAX_TICKS)
-    assert matched["terra"] == pytest.approx(900 / MAX_TICKS)
-    assert ordering["matched_cadence_arm"]["heuristic"] == "k1"
-    assert ordering["matched_cadence_arm"]["terra"] == "paused"
-    assert ordering["ordering_dp_ge_heuristic_ge_llms"] is True
-    assert "pooled_median_s_l1" not in ordering
+    mc = analysis["matched_cadence"]["per_level"]["L0"]
+    # Holdable threshold is gap 1 (only K=1 reaches S>=0.9).
+    assert mc["holdable_gap_threshold"] == 1.0
+    row = [r for r in mc["llm_cells"] if r["controller"] == "terra"][0]
+    assert row["realized_gap"] == 16.0
+    # Heuristic interpolated at gap 16: between (8, 0.85) and (24, 0.27) ->
+    # 0.85 + (16-8)/(24-8)*(0.27-0.85) = 0.56.
+    assert row["heuristic_matched_median_s"] == pytest.approx(0.56, abs=0.02)
+    # LLM (0.50) is at or below the heuristic at matched cadence (0.56).
+    assert row["llm_at_or_below_heuristic"] is True
+    # And the LLM's gap is above the holdable threshold (1.0) -- the level is
+    # unholdable at the LLM's cadence.
+    assert row["gap_exceeds_holdable_threshold"] is True

@@ -81,20 +81,21 @@ def build_row(cell, result, **kwargs):
 # Cell enumeration and plan-only
 # --------------------------------------------------------------------------- #
 def test_default_matrix_cell_counts():
-    # dp_replay is the latency-free roofline (K=1 only), so the scripted
-    # stratum is heuristic across the full K grid (2 levels x 3 K = 6) plus
-    # dp_replay at K=1 on each level (2), = 8; LLM = 2 models x 2 levels x
-    # 3 arms = 12; total 20.
+    # dp_replay is the latency-free roofline (K=1 only), so with the default
+    # 4-point K grid the scripted stratum is heuristic across the full K grid
+    # (2 levels x 4 K = 8) plus dp_replay at K=1 on each level (2) = 10; LLM =
+    # 2 models x 2 levels x 3 arms = 12; total 22.
     cells = rlm.enumerate_cells(
         batch_id="b", family="6x",
         k_grid=rlm.DEFAULT_SCRIPTED_K_GRID, rt_rates=rlm.DEFAULT_LLM_RT_RATES,
     )
-    assert len(cells) == 20
+    n_k = len(rlm.DEFAULT_SCRIPTED_K_GRID)
+    assert len(cells) == 2 * n_k + 2 + 12
     scripted = [c for c in cells if c["stratum"] == "scripted"]
     llm = [c for c in cells if c["stratum"] == "llm"]
-    assert len(scripted) == 8
+    assert len(scripted) == 2 * n_k + 2
     assert len(llm) == 12
-    assert len({c["condition_id"] for c in cells}) == 20
+    assert len({c["condition_id"] for c in cells}) == len(cells)
 
 
 def test_dp_replay_is_roofline_k1_only():
@@ -538,6 +539,11 @@ def test_llm_commands_paused_vs_realtime(tmp_path):
     assert "--tick-rate" in rt
     assert rt[rt.index("--wall-timeout") + 1] == "360"
     assert "--step-log" in rt
+    # Both arms cap steps high enough that the horizon, not the default-200
+    # step budget, is the binding limit for a winning episode.
+    assert paused[paused.index("--max-steps") + 1] == str(rlm.LLM_MAX_STEPS)
+    assert rt[rt.index("--max-steps") + 1] == str(rlm.LLM_MAX_STEPS)
+    assert rlm.LLM_MAX_STEPS >= 300
 
 
 # --------------------------------------------------------------------------- #

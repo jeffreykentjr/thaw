@@ -269,6 +269,7 @@ def build_cell(cell_key: tuple, rows: list[dict], base_seed: int, repeats: int) 
         "cadence_arm": cadence_arm,
         "stratum": stratum,
         "realized_gap": realized_gap,
+        "cadence_nominal": cadence_nominal,
         "gap_unit": _first_str_field(rows, "gap_unit"),
         "cadence_mode": _first_str_field(rows, "cadence_mode"),
         "cadence_tolerance": cadence_tolerance_check(
@@ -574,65 +575,110 @@ def latency_cost_and_contrasts(
     }
 
 
-def _latency_free_arm(cell: dict) -> bool:
-    """The least-latency arm of a controller: K=1 for scripted, paused for
-    LLM. Comparing controllers here is a MATCHED-cadence comparison, which the
-    ordering claim requires -- pooling a K=1-only roofline against a
-    cadence-swept heuristic would compare the roofline at its best case
-    against the heuristic dragged down by its high-latency arms (an optimistic
-    bias toward the roofline)."""
-    if cell.get("stratum") == "llm":
-        return cell.get("cadence_arm") == "paused"
-    nominal = cell.get("cadence_nominal") or {}
-    return nominal.get("interval_k") == 1 or cell.get("cadence_arm") == "k1"
+HOLDABLE_WIN_THRESHOLD = 0.9
 
 
-def ordering_l1(cells: list[dict]) -> dict:
-    """Descriptive ordering claim (headline figure, exploratory): at L1, in
-    the LATENCY-FREE condition, DP >= heuristic >= LLMs. Compared at MATCHED
-    cadence (each controller's least-latency arm), never pooled across arms:
-    the roofline is measured only at K=1, so a pooled comparison would be
-    structurally biased toward it. The latency AXIS is told separately by the
-    per-controller fall points; the roofline is the flat ceiling, not a point
-    on that axis."""
-    latency_free: dict[str, dict] = {}
-    breakdown: dict[str, list[dict]] = defaultdict(list)
-    for cell in cells:
-        if cell["level"] != "L1" or cell["n"] == 0:
+def heuristic_gap_curve(cells: list[dict], level: str) -> list[tuple]:
+    """(realized_gap, median_S) points for the heuristic on `level`, sorted by
+    realized gap. K=1's gate is inactive so it reports no realized gap, but it
+    dispatches every tick -- treat it as gap = 1.0."""
+    pts = []
+    for c in cells:
+        if c["controller"] != "heuristic" or c["level"] != level or c["n"] == 0:
             continue
-        breakdown[cell["controller"]].append(
-            {
-                "cadence_arm": cell["cadence_arm"],
-                "realized_gap": cell["realized_gap"],
-                "median_s": cell["median_s"],
-            }
-        )
-        if _latency_free_arm(cell):
-            latency_free[cell["controller"]] = cell
+        gap = c["realized_gap"]
+        if gap is None:
+            nk = (c.get("cadence_nominal") or {}).get("interval_k")
+            gap = float(nk) if nk is not None else None
+        if gap is not None and c["median_s"] is not None:
+            pts.append((gap, c["median_s"]))
+    return sorted(pts)
 
-    matched: dict[str, float | None] = {
-        controller: cell["median_s"]
-        for controller, cell in latency_free.items()
-    }
-    dp = matched.get("dp_replay")
-    heuristic = matched.get("heuristic")
-    llms = [matched[c] for c in ("terra", "luna") if matched.get(c) is not None]
-    holds: bool | None = None
-    if dp is not None and heuristic is not None and llms:
-        holds = dp >= heuristic >= max(llms)
+
+def interp_median_s(curve: list[tuple], gap: float):
+    """Linear interpolation of the heuristic median S at a realized gap.
+    Returns (lower_point, upper_point, interpolated_S) or None if the curve is
+    empty; clamps to the end points outside the measured range."""
+    if not curve:
+        return None
+    if gap <= curve[0][0]:
+        return (None, curve[0], curve[0][1])
+    if gap >= curve[-1][0]:
+        return (curve[-1], None, curve[-1][1])
+    for lo, hi in zip(curve, curve[1:]):
+        if lo[0] <= gap <= hi[0]:
+            frac = (gap - lo[0]) / (hi[0] - lo[0])
+            return (lo, hi, lo[1] + frac * (hi[1] - lo[1]))
+    return None
+
+
+def holdable_gap_threshold(curve: list[tuple],
+                           win: float = HOLDABLE_WIN_THRESHOLD):
+    """Largest realized gap at which the heuristic still holds (median S >=
+    win). Below this cadence the level is holdable; above it, not even the
+    greedy baseline holds. None if the heuristic never reaches `win`."""
+    held = [gap for gap, s in curve if s >= win]
+    return max(held) if held else None
+
+
+def matched_cadence_comparison(cells: list[dict]) -> dict:
+    """The HONEST cross-stratum comparison (replaces the earlier ordering
+    claim, which compared scripted K=1 at realized gap ~1 against LLM-paused
+    at realized gap ~16 and mislabeled that as 'matched cadence'). The LLM's
+    one-action-per-call blocking-dispatch floor puts it at realized gap ~15-19
+    even latency-free, a cadence the scripted controllers only pass through on
+    their way down. So we compare each LLM cell to the heuristic AT THE LLM'S
+    OWN realized gap (interpolated on the heuristic's gap-vs-S curve), and
+    report the holdable-cadence threshold -- the gap below which the level is
+    holdable at all. The scripted 'win' happens only below that threshold,
+    which the LLM cannot reach; at matched cadence the LLM and heuristic are
+    comparable. This is descriptive/exploratory, not a confirmatory test."""
+    per_level = {}
+    for level in ("L0", "L1"):
+        curve = heuristic_gap_curve(cells, level)
+        threshold = holdable_gap_threshold(curve)
+        llm_rows = []
+        for c in cells:
+            if (c["stratum"] != "llm" or c["level"] != level
+                    or c["n"] == 0 or c["realized_gap"] is None):
+                continue
+            matched = interp_median_s(curve, c["realized_gap"])
+            heur_s = matched[2] if matched else None
+            llm_rows.append({
+                "controller": c["controller"],
+                "cadence_arm": c["cadence_arm"],
+                "realized_gap": c["realized_gap"],
+                "llm_median_s": c["median_s"],
+                "heuristic_matched_median_s": heur_s,
+                "llm_at_or_below_heuristic": (
+                    None if heur_s is None
+                    else c["median_s"] <= heur_s + 1e-9),
+                # Above the heuristic-holdable regime. When the heuristic
+                # never holds this level at ANY cadence (threshold None -- e.g.
+                # L1, which only the DP roofline holds), the LLM's cadence is
+                # trivially outside the heuristic-holdable regime, so True.
+                "gap_exceeds_holdable_threshold": (
+                    threshold is None or c["realized_gap"] > threshold),
+            })
+        per_level[level] = {
+            "heuristic_gap_curve": [
+                {"realized_gap": round(g, 1), "median_s": round(s, 3)}
+                for g, s in curve
+            ],
+            "holdable_gap_threshold": (
+                None if threshold is None else round(threshold, 1)),
+            "llm_cells": sorted(
+                llm_rows, key=lambda r: (r["controller"], r["realized_gap"])),
+        }
     return {
-        "matched_cadence_arm": {
-            controller: cell["cadence_arm"]
-            for controller, cell in latency_free.items()
-        },
-        "latency_free_median_s_l1": matched,
-        "per_arm": {k: sorted(v, key=lambda c: str(c["cadence_arm"]))
-                    for k, v in breakdown.items()},
-        "ordering_dp_ge_heuristic_ge_llms": holds,
+        "per_level": per_level,
         "note": (
-            "Descriptive and exploratory (not a confirmatory test). Compared "
-            "at each controller's latency-free arm (scripted K=1, LLM paused); "
-            "the roofline is not swept on the latency axis (see fall points)."
+            "Descriptive/exploratory. Each LLM cell is compared to the "
+            "heuristic AT THE LLM'S OWN realized gap (interpolated), not at "
+            "the heuristic's best cadence. holdable_gap_threshold is the "
+            "largest realized gap where the heuristic still holds (median S "
+            f">= {HOLDABLE_WIN_THRESHOLD}); the level is holdable only below "
+            "it, and the LLM's blocking-dispatch cadence floor sits above it."
         ),
     }
 
@@ -653,7 +699,7 @@ def build_analysis(
         "latency_and_contrasts": latency_cost_and_contrasts(
             cells, base_seed, repeats
         ),
-        "ordering_l1": ordering_l1(cells),
+        "matched_cadence": matched_cadence_comparison(cells),
     }
 
 
@@ -801,28 +847,43 @@ def render_report(analysis: dict) -> str:
             f"{_fmt(entry['p_value_raw'])} | {_fmt(entry['p_value_holm'])} |"
         )
 
-    ordering = analysis["ordering_l1"]
-    holds = ordering["ordering_dp_ge_heuristic_ge_llms"]
-    holds_str = {True: "holds", False: "does not hold", None: "insufficient data"}[
-        holds
-    ]
-    matched_arm = ordering["matched_cadence_arm"]
+    mc = analysis["matched_cadence"]
     lines += [
         "",
-        "## Ordering claim at L1 (descriptive, latency-free)",
+        "## Cross-stratum comparison at MATCHED realized cadence",
         "",
-        ordering["note"],
+        mc["note"],
         "",
-        f"DP >= heuristic >= LLMs at L1 (latency-free arms): {holds_str}.",
-        "",
-        "| Controller | latency-free arm | median S (L1) |",
-        "|---|---|---:|",
     ]
-    for controller in sorted(ordering["latency_free_median_s_l1"]):
-        lines.append(
-            f"| {controller} | {matched_arm.get(controller, '-')} | "
-            f"{_fmt(ordering['latency_free_median_s_l1'][controller])} |"
+    for level in ("L0", "L1"):
+        pl = mc["per_level"][level]
+        thr = pl["holdable_gap_threshold"]
+        curve = ", ".join(
+            f"gap {p['realized_gap']}->{p['median_s']}"
+            for p in pl["heuristic_gap_curve"]
         )
+        lines += [
+            f"### {level}",
+            "",
+            f"Heuristic gap->median_S curve: {curve}.",
+            f"Holdable-cadence threshold (largest gap the heuristic still "
+            f"holds, S>={HOLDABLE_WIN_THRESHOLD}): "
+            f"{thr if thr is not None else 'never holds'}.",
+            "",
+            "| LLM cell | realized gap | LLM median S | heuristic S at same "
+            "gap | LLM <= heuristic | gap above holdable threshold |",
+            "|---|---:|---:|---:|---|---|",
+        ]
+        for r in pl["llm_cells"]:
+            lines.append(
+                f"| {r['controller']}/{r['cadence_arm']} | "
+                f"{_fmt(r['realized_gap'], '.1f')} | "
+                f"{_fmt(r['llm_median_s'])} | "
+                f"{_fmt(r['heuristic_matched_median_s'])} | "
+                f"{r['llm_at_or_below_heuristic']} | "
+                f"{r['gap_exceeds_holdable_threshold']} |"
+            )
+        lines.append("")
     return "\n".join(lines) + "\n"
 
 

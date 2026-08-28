@@ -94,7 +94,14 @@ LLM_MODELS = {
 # Placeholder cadence grids -- TBD by pilot P1 (Section 4, "Still TBD-by-pilot").
 # The rule: scripted K1/K2 span the fall region with a DP certificate at K1;
 # LLM realtime tick rates f1/f2 are chosen so the realized gap lands near K1/K2.
-DEFAULT_SCRIPTED_K_GRID = (1, 8, 24)
+# Scripted K grid extended to 48 so it spans the LLM realtime realized gaps
+# (P1: tick_rate 4 -> realized gap ~50 sim ticks), giving matched-cadence
+# comparison points across strata. K=1 is the latency-free arm.
+DEFAULT_SCRIPTED_K_GRID = (1, 8, 24, 48)
+# LLM realtime tick rates. P1: tick_rate 4 -> realized gap ~50 ticks, tick_rate
+# 2 -> ~25 ticks (realized gap = tick_rate x effective per-decision latency;
+# labeled by realized cadence, #184). The paused arm is the latency-free
+# anchor.
 DEFAULT_LLM_RT_RATES = (2.0, 4.0)
 
 # Frozen scripted jitter and dp_replay overrun tolerance (Section 4).
@@ -121,15 +128,30 @@ DEFAULT_SCRIPTED_SEEDS = tuple(range(1, 31))
 DEFAULT_LLM_SEEDS = tuple(range(1, 11))
 SMOKE_SEED = 0
 
-# LLM decoding constants (Section 4) and the 6 minute per-episode wall cap.
+# LLM decoding constants (Section 4). MANTLE_RESET_INTERVAL was lowered from
+# 8 to 2 after P1 calibration: at 8, the server-side conversation (via
+# previous_response_id) accumulates ~3k tokens/turn to ~24k before a reset,
+# ~13k median billed prompt tokens/call; resetting every 2 turns caps the
+# accumulation at ~4k median (3.3x fewer prompt tokens, ~2.6x cheaper) with no
+# loss of play quality (the state is fully observed each turn). The wall cap
+# was raised from 360s: P1 measured ~4-6s median inference latency and the
+# base economy needs ~275 servicing actions per episode regardless of
+# compression, so a latency-free (paused) episode runs ~20-25 min. See
+# docs/experiments/phase1_design.md Section 4 (P1 calibration).
 REASONING_EFFORT = "low"
 MAX_OUTPUT_TOKENS = 256
-MANTLE_RESET_INTERVAL = 8
+MANTLE_RESET_INTERVAL = 2
 REQUEST_TIMEOUT = 180
 REQUEST_RETRIES = 2
-AWS_PROFILE = "bedrock"
-AWS_REGION = "us-east-2"
-DEFAULT_LLM_WALL_CAP_SECONDS = 360
+# AWS profile for the Mantle bearer. Env override (THAW_AWS_PROFILE) keeps the
+# machine-specific SSO profile out of the committed default.
+AWS_PROFILE = os.environ.get("THAW_AWS_PROFILE", "bedrock")
+AWS_REGION = os.environ.get("THAW_AWS_REGION", "us-east-2")
+DEFAULT_LLM_WALL_CAP_SECONDS = 2700
+# Step cap for LLM episodes. ~275 economy-bound dispatches + observe steps to
+# reach the horizon; 450 leaves headroom so the horizon, not the step budget,
+# is what a winning episode hits (see build_command).
+LLM_MAX_STEPS = 450
 # Runner-side communicate() headroom above the child's own wall budget.
 LLM_RUNNER_HEADROOM_SECONDS = 120
 # Scripted agents have no wall flag; this is only a runner-side guard.
@@ -450,6 +472,14 @@ def build_command(
         "--step-log", str(paths["trace"]),
         "--condition-id", cell["condition_id"],
         "--run-id", run_id_for(cell, seed),
+        # A winning episode needs ~275 dispatches (economy-bound) + observe
+        # steps to reach the horizon; llm_agent's default cap of 200 would
+        # force max_steps_reached BEFORE a competent controller could win,
+        # censoring every episode short and making S=1 unreachable. Cap high
+        # enough that reaching the horizon is the binding limit, not the step
+        # budget. A losing episode still ends early (the sim terminates on
+        # base death), so this does not inflate cost on failures.
+        "--max-steps", str(LLM_MAX_STEPS),
     ]
     return cmd
 
