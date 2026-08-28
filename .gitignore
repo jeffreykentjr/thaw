@@ -41,3 +41,13 @@ rebuttal/runs/frontier_latency_injection_v1/
 /experiments/
 .venv-p1/
 .venv*/
+
+# Phase-1 experiment run bulk (keep summary.jsonl + manifest.json + SHA256SUMS)
+rebuttal/runs/*/*/logs/
+rebuttal/runs/*/*/traces/
+rebuttal/runs/*/*/attempts/
+rebuttal/runs/phase1_*/**/*.log
+# LLM run dir fully ignored during the run so parallel runner processes each
+# pass require_clean_head; summary.jsonl/manifest.json committed via add -f.
+rebuttal/runs/phase1_llm_v1/
+rebuttal/runs/phase1_scripted_v1/
