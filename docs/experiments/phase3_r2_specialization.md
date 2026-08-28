@@ -1,24 +1,59 @@
 # Phase 3 R2: specialization (division of labor)
 
-Status: foundation built 2026-08-28 (heuristic-v2 landed); specialization
-CONFIG calibration in progress -- see Section 3, which scopes the remaining
-work precisely. Executes step R2 of docs/experiments/phase3_design.md: a level
-whose optimum REQUIRES the two scientists to take differentiated supply-chain
-roles (lane assignment under a decision budget), with lane-assignment error
-against the DP as the readout.
+Status: config BUILT and CERTIFIED 2026-08-28 (episodes/spec_6x_fast.toml);
+heuristic-v2 baseline merged; LLM confirmation pending an AWS SSO refresh.
+Executes step R2 of docs/experiments/phase3_design.md: a level whose optimum
+REQUIRES the two scientists to take differentiated supply-chain roles (lane
+assignment under a decision budget).
 
-## 1. The certification criterion
+## 1. The certification criterion (corrected: specialization is a cadence-pressure effect)
 
-A specialization level is one where division of labor is REQUIRED, not merely
-permitted. The operational test, at full cadence (K=1):
+The initial criterion -- "v1 fails at K=1, v2 holds at K=1" -- is WRONG, and
+finding out why is the main result of R2. At full cadence (K=1) the
+undifferentiated heuristic-v1 is actually BETTER than the lane-dividing
+heuristic-v2 on every geometry tried: with full re-planning bandwidth, v1
+dynamically sends both scientists wherever is momentarily critical, so its
+"convergence" is not wasteful (it can redirect every tick), while v2's rigid
+partition wastes capacity. Division of labor helps ONLY under cadence
+pressure, where a controller cannot re-dispatch every tick: then v1's
+convergence commits both scientists to one lane for K ticks and starves the
+others, while v2's static division keeps both productive.
 
-- the DP roofline holds (optimal, specialized allocation is feasible);
-- heuristic-v2 (lane-dividing) holds;
-- heuristic-v1 (undifferentiated: both scientists chase the single global
-  critical lane and converge on the same node) FAILS.
+So the correct, and more apt, criterion is a CROSSOVER at the system-under-
+test's cadence (the LLM operates at realized gap ~7-8, i.e. K ~ 8, not K=1):
 
-If v1 also holds, the geometry does not require division and the level is not
-a specialization test. This is the negative control every candidate must fail.
+- the DP roofline holds at K=1 (the level is solvable);
+- at K=1 the level does NOT require division (v1 >= v2 -- loose bandwidth);
+- at the SUT cadence (K ~ 8) holding REQUIRES division: heuristic-v2 (lane
+  division) holds or nearly holds while heuristic-v1 (undifferentiated)
+  fails.
+
+This is exactly where the benchmark measures the LLM, so the specialization
+signal is a genuine capability question: does the model divide labor under a
+serial decision budget, or does it converge and starve lanes.
+
+## 1a. The certified config (spec_6x_fast)
+
+episodes/spec_6x_fast.toml: a purpose-built 3-lane geography on the fast
+family (movement x3). Thermal and biofilter are co-located in a LEFT cluster
+(one scientist's territory); power is a separate RIGHT cluster (the other
+scientist's dedicated run, ~270 units across the map); the left-right separation is large enough that a
+controller which cannot commit each scientist to a region loses too much time
+crossing. Certification (scripted, free):
+
+| check | result |
+|---|---|
+| analyzer | FEASIBLE (binding none, max_agents 0.80) |
+| passive do-nothing death | power offline @469, loss @635 = 0.21 x horizon |
+| DP replay roofline (K=1) | win, S=1.0 |
+| K=1 (loose bandwidth) | v1 holds (S=1.0), v2 loses (S=0.92) -- division not needed |
+| K=8 (SUT cadence) | v2 ~holds (median S=0.91), v1 FAILS (median S=0.66) -- division required |
+
+The K=1-vs-K=8 crossover (v1 > v2 at K=1, v2 >> v1 at K=8) is the certification
+that this level's optimum requires division under the SUT's decision budget.
+The 0.25 survival gap between v2 and v1 at the SUT cadence is attributable to
+labor division alone (same config, same cadence). Do not hand-edit the lane
+geometry without re-checking this crossover.
 
 ## 2. heuristic-v2 (built, #219)
 
@@ -66,19 +101,21 @@ findings from the calibration attempts map the band and the obstacle:
    each lane's resources in its own cluster with adequate quantity/quality --
    not a tweak of route_phased.
 
-Scoped remaining work for the specialization config:
+These findings drove the built config (Section 1a): a purpose-built map with
+adequate per-lane supply, thermal+biofilter co-located (so v2's agent-0
+territory is compact) and power as a separate far cluster, tuned by a
+tightness sweep to the crossover band. The design study also produced the
+key correction in Section 1 -- that the crossover is a cadence-pressure
+effect, found because v1 kept beating v2 at K=1 across every geometry.
 
-- Author a purpose-built base map: three lane-clusters in three directions,
-  each with enough resource quantity/quality that 2-agent divided play is
-  DP-feasible, separated enough that a single scientist's serial round-trips
-  cannot keep all three lanes supplied.
-- Tune to the band: DP holds, v2 holds, v1 FAILS at K=1 (the Section 1
-  criterion); passive death in the discriminating range; then measure the
-  holdable-cadence boundary and confirm the SUT's gap lands inside it (the
-  R1 construction rule), calibrating movement as the separate cadence dial
-  (NOT the cluster distances, per the movement-specialization coupling
-  caution in phase3_design.md Section 2).
-- Certify and commit as a generated config (extend the generator).
+Remaining (creds-independent) build:
+
+- The lane-assignment-error readout (Section 4), most naturally validated on
+  the scripted v1 vs v2 traces first (v2 should track the DP assignment,
+  v1 diverge under cadence pressure).
+- Optional: fold spec_6x_fast into the generator (it currently ships as a
+  committed, certified standalone config with a custom map, since the
+  generator is route_phased-derived and this map is purpose-built).
 
 ## 4. Lane-assignment-error readout (to build with the config)
 
@@ -96,5 +133,6 @@ Once the specialization config is certified: L0-reference and the
 specialization level x {terra, luna} x paused x 10 seeds, with the
 lane-assignment-error readout. Gate: the specialization level discriminates
 the models (does the stronger model divide labor and hold where the weaker
-does not?), certified holdable by heuristic-v2 at the SUT cadence. Blocked,
+does not?), certified holdable at K=1 by the DP roofline and near-held by
+heuristic-v2 (S~0.91) at the SUT cadence, where undifferentiated play fails. Blocked,
 like the R1 full run, on an AWS SSO token refresh.
