@@ -1,7 +1,8 @@
 # Timing-semantics correction and authoritative experiment family
 
-Status: harness correction merged in PR #259; authoritative 1x level
-certification complete on 2026-08-29; corrected paid campaigns pending.
+Status: harness correction merged in PR #259; authoritative 1x base and
+phase-3 axis certification complete on 2026-08-29; corrected paid campaigns
+in progress.
 
 ## Decision
 
@@ -48,6 +49,28 @@ all acceptance checks:
 
 Level 1 keeps power-drain lambda 1.30: it separates the greedy heuristic from
 the solvable roofline without making the optimal schedule marginal.
+
+## Canonical phase-3 axes
+
+The authoritative phase-3 configs also start from `level0_1x`; they do not
+inherit compression or the fast-movement transform. `spec_1x` carries the
+purpose-built three-lane geography with its rates expressed per canonical base
+tick, `nonstat_1x` makes the nearby power node finite, and `scale4_1x` changes
+only scientist count from two to four. The generator in
+`tools/levels/phase3_axis_configs.py` makes these constructions reproducible.
+
+| check | spec_1x | nonstat_1x | scale4_1x |
+|---|---:|---:|---:|
+| do-nothing loss tick / horizon | 3819 / 18000 | 5065 / 18000 | 5065 / 18000 |
+| exhaustive DP verified minimum | 12.78 | 17.32 | 17.32 |
+| exhaustive search status | search complete | search complete | search complete |
+| real-sim DP replay | win, zero overrun | win, zero overrun | win, bounded serial skew |
+
+The four-scientist replay declares a 12-tick non-accumulating tolerance:
+`(4 - 1) * 4 inventory slots`. This is the maximum skew from four scientists
+sharing the simulator's one-dispatch-per-tick command surface, not an economy
+or survival allowance. Transient retries while a consumed resource node
+regenerates remain queued and are no longer mislabeled as skipped actions.
 
 ## Evidence policy
 

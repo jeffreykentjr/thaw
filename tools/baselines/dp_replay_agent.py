@@ -1551,7 +1551,13 @@ def run(
                     if gate_reason is None:
                         resolved = resolve_next_action(spec, next_aid, obs, dp_to_sim_node)
                         if resolved is None:
-                            skipped_unresolved += 1
+                            # A resource node can temporarily disappear from
+                            # the observation surface while several agents
+                            # consume its stock and it regenerates.  The spec
+                            # stays queued and may resolve on a later tick, so
+                            # this retry is not a skipped action or permanent
+                            # plan divergence.  Only resolver_skip below pops
+                            # an action without dispatching it.
                             gate_reason = "resolver_none"
                         elif resolved == "skip":
                             skipped_unresolved += 1

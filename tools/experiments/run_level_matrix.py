@@ -102,14 +102,13 @@ LEVEL_CONFIGS = {
 }
 DEFAULT_FAMILY = "1x"
 
-# Phase-3 axis families (R2-R4): single-axis levels paired with the L0-fast
-# reference for the axis comparison. Each is a standalone certified config with
-# a committed DP schedule (docs/experiments/phase3_r{2,3,4}_*.md). The level
-# label is used in the condition id (e.g. terra_SPEC_paused).
+# Phase-3 axis families (R2-R4): authoritative canonical-timing single-axis
+# levels paired with the 1x L0 reference. The historical compressed/fast axis
+# configs remain in-tree for reproduction but are not primary evidence.
 AXIS_FAMILY_LEVELS = {
-    "spec": [("L0", "level0_6x_fast"), ("SPEC", "spec_6x_fast")],
-    "nonstat": [("L0", "level0_6x_fast"), ("NONSTAT", "nonstat_6x_fast")],
-    "scale": [("L0", "level0_6x_fast"), ("SCALE4", "scale4_6x_fast")],
+    "spec": [("L0", "level0_1x"), ("SPEC", "spec_1x")],
+    "nonstat": [("L0", "level0_1x"), ("NONSTAT", "nonstat_1x")],
+    "scale": [("L0", "level0_1x"), ("SCALE4", "scale4_1x")],
 }
 ALL_FAMILIES = ("1x", "6x", "12x", "6x_fast", "spec", "nonstat", "scale")
 
@@ -148,6 +147,13 @@ DEFAULT_LLM_RT_RATES = DEFAULT_LLM_REPLAY_RATES
 # their historical six-tick allowance for reproduction.
 JITTER_CV = 0.5
 PRIMARY_OVERRUN_TOLERANCE_TICKS = 0
+# Four scientists share a serial one-dispatch-per-tick command surface.  A
+# batch of four process/deposit completions can therefore put the final
+# scientist (4 - 1) * inventory_slots = 12 ticks past the simultaneous-round
+# DP boundary without accumulating across rounds.  This is a declared replay
+# abstraction allowance, not hidden timing slack; two-scientist primary levels
+# continue to require exact zero-overrun replay.
+SCALE4_OVERRUN_TOLERANCE_TICKS = 12
 LEGACY_OVERRUN_TOLERANCE_TICKS = 6
 
 # The DP roofline is the LATENCY-FREE optimum, certified at K=1 with the
@@ -294,7 +300,7 @@ def read_config_meta(config_name: str) -> dict:
 def schedule_path(config_name: str) -> Path:
     mode = (
         "exhaustive"
-        if config_name in {"level0_1x", "level1_1x"}
+        if config_name.endswith("_1x")
         else "first_feasible"
     )
     return (
@@ -304,7 +310,9 @@ def schedule_path(config_name: str) -> Path:
 
 
 def overrun_tolerance_ticks(config_name: str) -> int:
-    if config_name in {"level0_1x", "level1_1x"}:
+    if config_name == "scale4_1x":
+        return SCALE4_OVERRUN_TOLERANCE_TICKS
+    if config_name.endswith("_1x"):
         return PRIMARY_OVERRUN_TOLERANCE_TICKS
     return LEGACY_OVERRUN_TOLERANCE_TICKS
 

@@ -666,9 +666,9 @@ def test_manifest_records_llm_max_steps(tmp_path):
 
 def test_axis_families_enumerate_axis_level():
     for family, axis_label, axis_config in (
-        ("spec", "SPEC", "spec_6x_fast"),
-        ("nonstat", "NONSTAT", "nonstat_6x_fast"),
-        ("scale", "SCALE4", "scale4_6x_fast"),
+        ("spec", "SPEC", "spec_1x"),
+        ("nonstat", "NONSTAT", "nonstat_1x"),
+        ("scale", "SCALE4", "scale4_1x"),
     ):
         cells = rlm.enumerate_cells(
             batch_id="b", family=family, k_grid=(1,), rt_rates=(2.0,),
@@ -684,11 +684,22 @@ def test_axis_families_enumerate_axis_level():
             c["config"] == axis_config
             for c in cells if c["level"] == axis_label
         )
-        # the L0-fast reference is paired in
+        # the canonical L0 reference is paired in
         assert any(
-            c["config"] == "level0_6x_fast" and c["level"] == "L0"
+            c["config"] == "level0_1x" and c["level"] == "L0"
             for c in cells
         )
+
+
+def test_axis_primary_configs_use_exhaustive_schedules():
+    for config in ("spec_1x", "nonstat_1x", "scale4_1x"):
+        assert rlm.schedule_path(config).name == f"schedule_{config}_exhaustive.json"
+
+
+def test_two_agent_axes_use_zero_tolerance_and_scale4_declares_serial_skew():
+    for config in ("spec_1x", "nonstat_1x"):
+        assert rlm.overrun_tolerance_ticks(config) == 0
+    assert rlm.overrun_tolerance_ticks("scale4_1x") == 12
 
 
 def test_default_family_unchanged_by_axis_addition():
