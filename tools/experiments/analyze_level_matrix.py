@@ -5,8 +5,8 @@ Reads a level-matrix run's summary.jsonl (one JSON object per attempt, schema
 in docs/experiments/phase1_design.md Section 2.3 and the S4/S5/S6 contract) and
 emits per-cell survival estimands plus the secondary analyses.
 
-Estimation-first (#191): no ANOVA, no omnibus NHST across the 24 cells. Exactly
-four preregistered confirmatory contrasts (paused vs realtime-high per model x
+Estimation-first (#191): no ANOVA or omnibus NHST across configured cells. Exactly
+four preregistered confirmatory contrasts (paused vs latency replay per model x
 level), Holm-adjusted; everything else is exploratory.
 
 No heavy dependencies: Wilson via math, bootstrap via random (seeded), patterned
@@ -38,9 +38,9 @@ INFRA_INVALID_THRESHOLD = 0.20
 # Realized-vs-nominal cadence tolerance (#184, design Section 4 / G0 check 4).
 # For the scripted stratum the nominal dispatch gap is K ticks, so the median
 # realized gap must land within this fraction of K or the cell is flagged for
-# relabel. The LLM stratum has no nominal tick-gap (realtime cadence is set by
-# model latency, paused is latency-free), so the check is not applicable there
-# and those cells are labeled by realized cadence only.
+# relabel. The LLM stratum has no nominal action-gap: measured inference
+# latency is replayed as explicit base-tick advancement, while paused is
+# latency-free. Those cells are therefore labeled by realized cadence only.
 CADENCE_TOLERANCE = 0.20
 
 Z95 = 1.959963984540054
@@ -570,9 +570,9 @@ def latency_cost_and_contrasts(
         "confirmatory_contrasts": confirmatory,
         "family_size": len(contrast_pvalues),
         "note": (
-            "Estimation-first. These four paused-vs-RT-high contrasts (2 models "
-            "x 2 levels) are the only confirmatory tests; Holm-adjusted. Every "
-            "other quantity here is exploratory."
+            "Estimation-first. These four paused-vs-latency-replay contrasts "
+            "(2 models x 2 levels) are the only confirmatory tests; "
+            "Holm-adjusted. Every other quantity here is exploratory."
         ),
     }
 
@@ -625,16 +625,13 @@ def holdable_gap_threshold(curve: list[tuple],
 
 def matched_cadence_comparison(cells: list[dict]) -> dict:
     """The HONEST cross-stratum comparison (replaces the earlier ordering
-    claim, which compared scripted K=1 at realized gap ~1 against LLM-paused
-    at realized gap ~16 and mislabeled that as 'matched cadence'). The LLM's
-    one-action-per-call blocking-dispatch floor puts it at realized gap ~15-19
-    even latency-free, a cadence the scripted controllers only pass through on
-    their way down. So we compare each LLM cell to the heuristic AT THE LLM'S
-    OWN realized gap (interpolated on the heuristic's gap-vs-S curve), and
+    claim, which compared scripted K=1 against a different LLM dispatch
+    protocol and mislabeled that as 'matched cadence'). We compare each
+    corrected non-blocking LLM cell to the heuristic AT THE LLM'S OWN realized
+    gap (interpolated on the heuristic's gap-vs-S curve), and
     report the holdable-cadence threshold -- the gap below which the level is
-    holdable at all. The scripted 'win' happens only below that threshold,
-    which the LLM cannot reach; at matched cadence the LLM and heuristic are
-    comparable. This is descriptive/exploratory, not a confirmatory test."""
+    holdable at all. At matched cadence the LLM and heuristic are comparable.
+    This is descriptive/exploratory, not a confirmatory test."""
     per_level = {}
     for level in ("L0", "L1"):
         curve = heuristic_gap_curve(cells, level)
@@ -703,12 +700,11 @@ def matched_cadence_comparison(cells: list[dict]) -> dict:
             "heuristic AT THE LLM'S OWN realized gap. The gap-vs-S curve has "
             "cliffs, so the measured bracket (nearest curve points below and "
             "above the LLM's gap) is the evidence; the interpolated point is "
-            "quotable only when interp_segment_width is small (the audit's "
-            "K=12/16/20 fill keeps segments narrow near the LLM gaps). "
+            "quotable only when interp_segment_width is small. "
             "holdable_gap_threshold is the largest realized gap where the "
             f"heuristic still holds (median S >= {HOLDABLE_WIN_THRESHOLD}); "
-            "the level is holdable only below it, and the LLM's "
-            "blocking-dispatch cadence floor sits above it."
+            "use the observed threshold rather than assuming where an LLM "
+            "arm must fall."
         ),
     }
 
@@ -950,7 +946,7 @@ def render_report(analysis: dict) -> str:
         "",
         lc["note"],
         "",
-        "| Contrast | n pairs | mean (paused - RT-high) | p raw | p Holm |",
+        "| Contrast | n pairs | mean (paused - replay) | p raw | p Holm |",
         "|---|---:|---:|---:|---:|",
     ]
     for entry in lc["confirmatory_contrasts"]:
