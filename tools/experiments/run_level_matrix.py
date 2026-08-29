@@ -30,6 +30,7 @@ default; pass --family 12x to opt in.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import fcntl
 import hashlib
 import json
@@ -954,12 +955,15 @@ def _terminate_group(process: subprocess.Popen, grace: float = 10.0) -> None:
 
 def run_controller(
     cmd: list[str], simulator: Path, run_id: str, timeout: float,
+    metrics_path: Path | None = None,
 ):
     """Run one controller subprocess. Returns
     (output, returncode, timed_out, wall_seconds)."""
     env = os.environ.copy()
     env["THAW_SIM_BINARY"] = str(simulator)
     env["THAW_FRONTIER_RUN_ID"] = run_id
+    if metrics_path is not None:
+        env["THAW_METRICS_PATH"] = str(metrics_path.resolve())
     started = time.monotonic()
     process = subprocess.Popen(
         cmd, cwd=ROOT, env=env,
@@ -987,6 +991,7 @@ def output_paths(condition_dir: Path, cell: dict, seed: int, attempt: int):
     return {
         "log": condition_dir / "logs" / f"{slug}.log",
         "trace": condition_dir / "traces" / f"{slug}.jsonl",
+        "metrics": condition_dir / "metrics" / f"{slug}.bin",
     }
 
 
@@ -996,7 +1001,7 @@ def execute_attempt(
 ) -> dict:
     """Run one attempt and return its summary row (contract schema only)."""
     paths = output_paths(condition_dir, cell, seed, attempt)
-    for child in ("logs", "traces"):
+    for child in ("logs", "traces", "metrics"):
         (condition_dir / child).mkdir(parents=True, exist_ok=True)
     cmd = build_command(
         cell, seed, paths, llm_wall_cap=args.llm_wall_cap_seconds,
@@ -1008,6 +1013,7 @@ def execute_attempt(
         timeout = args.scripted_timeout_seconds
     output, returncode, timed_out, wall_seconds = run_controller(
         cmd, simulator, run_id_for(cell, seed), timeout,
+        metrics_path=paths["metrics"],
     )
     paths["log"].write_text(output)
     result, parse_error = parse_result(output)
@@ -1160,6 +1166,8 @@ def build_manifest(
         },
         "llm_wall_cap_seconds": args.llm_wall_cap_seconds,
         "llm_max_steps": args.llm_max_steps,
+        "scripted_workers": args.scripted_workers,
+        "llm_workers": args.llm_workers,
         "spend_cap_usd": args.max_spend_usd,
         "aggregate_spend_ledger": (
             str(args.spend_ledger.resolve())
@@ -1314,6 +1322,9 @@ def print_plan(
     print(f"include_smoke_seed: {args.include_smoke_seed}")
     print(f"max_attempts (infra-only retry): {args.max_attempts}")
     print(
+        f"workers: scripted={args.scripted_workers} llm={args.llm_workers}"
+    )
+    print(
         f"prices: in=${args.price_in_per_mtok}/Mtok "
         f"out=${args.price_out_per_mtok}/Mtok  "
         f"spend_cap: {args.max_spend_usd}"
@@ -1388,12 +1399,31 @@ def run(args) -> int:
     cap_hit = False
     try:
         # Scripted stratum is deterministic given seed (no wall-clock
-        # dependence), so condition-major order is fine.
-        for cell in scripted_cells:
-            run_condition(
-                cell=cell, seeds=scripted_seed_list, out_dir=out_dir,
-                summary_path=summary_path, simulator=simulator, args=args,
-            )
+        # dependence), so condition-major parallelism is safe.
+        if args.scripted_workers == 1:
+            for cell in scripted_cells:
+                run_condition(
+                    cell=cell, seeds=scripted_seed_list, out_dir=out_dir,
+                    summary_path=summary_path, simulator=simulator, args=args,
+                )
+        else:
+            with concurrent.futures.ThreadPoolExecutor(
+                max_workers=args.scripted_workers
+            ) as executor:
+                futures = [
+                    executor.submit(
+                        run_condition,
+                        cell=cell,
+                        seeds=scripted_seed_list,
+                        out_dir=out_dir,
+                        summary_path=summary_path,
+                        simulator=simulator,
+                        args=args,
+                    )
+                    for cell in scripted_cells
+                ]
+                for future in concurrent.futures.as_completed(futures):
+                    future.result()
         # LLM stratum is interleaved seed-major (#192, design 2.2): for each
         # seed, every LLM condition's attempts run before advancing to the
         # next seed, so a seed's paused and realtime arms are adjacent in
@@ -1401,11 +1431,36 @@ def run(args) -> int:
         # seed-paired paused-vs-realtime contrast. Condition order within a
         # seed is fixed for reproducibility.
         for seed in llm_seed_list:
-            for cell in llm_cells:
-                run_condition_seed(
-                    cell=cell, seed=seed, out_dir=out_dir,
-                    summary_path=summary_path, simulator=simulator, args=args,
-                )
+            if args.llm_workers == 1:
+                for cell in llm_cells:
+                    run_condition_seed(
+                        cell=cell, seed=seed, out_dir=out_dir,
+                        summary_path=summary_path, simulator=simulator, args=args,
+                    )
+                continue
+            seed_cap_hit = False
+            with concurrent.futures.ThreadPoolExecutor(
+                max_workers=args.llm_workers
+            ) as executor:
+                futures = [
+                    executor.submit(
+                        run_condition_seed,
+                        cell=cell,
+                        seed=seed,
+                        out_dir=out_dir,
+                        summary_path=summary_path,
+                        simulator=simulator,
+                        args=args,
+                    )
+                    for cell in llm_cells
+                ]
+                for future in concurrent.futures.as_completed(futures):
+                    try:
+                        future.result()
+                    except SpendCapReached:
+                        seed_cap_hit = True
+            if seed_cap_hit:
+                raise SpendCapReached()
     except SpendCapReached:
         cap_hit = True
     finally:
@@ -1523,6 +1578,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Runner-side communicate() guard for scripted episodes.",
     )
     parser.add_argument(
+        "--scripted-workers", type=int, default=1,
+        help="Number of scripted conditions to run concurrently. Default 1.",
+    )
+    parser.add_argument(
+        "--llm-workers", type=int, default=1,
+        help="Number of LLM conditions to run concurrently within each seed. "
+        "Seed-major ordering and the aggregate spend ledger are preserved. "
+        "Default 1.",
+    )
+    parser.add_argument(
         "--max-spend-usd", type=float, default=None,
         help="HARD cumulative-spend cap in USD for the LLM stratum "
         "(corrected-campaign aggregate cap: 1500). Default: no cap.",
@@ -1584,6 +1649,10 @@ def main() -> int:
         parser.error("--max-spend-usd must be positive")
     if args.llm_wall_cap_seconds <= 0:
         parser.error("--llm-wall-cap-seconds must be positive")
+    if args.scripted_workers < 1:
+        parser.error("--scripted-workers must be >= 1")
+    if args.llm_workers < 1:
+        parser.error("--llm-workers must be >= 1")
     return run(args)
 
 

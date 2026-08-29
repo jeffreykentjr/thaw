@@ -134,7 +134,9 @@ class SimManager:
         self._realtime = realtime
         self._synchronous = synchronous
         self._seed = seed
-        self._metrics_path = metrics_path
+        self._metrics_path = metrics_path or os.environ.get(
+            "THAW_METRICS_PATH"
+        )
         self._proc = None
         self._tmp_toml = None
         self._ports = None
