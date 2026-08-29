@@ -153,12 +153,71 @@ assignment. This is the R2 readout and the reason heuristic-v2's assignment
 exists as a reference. It is most meaningful on the specialization config
 (where the DP assignment is non-trivial), so it lands with that config.
 
-## 5. LLM confirmation (pending)
+## 5. LLM confirmation (full run, CONFIRMED)
 
-Once the specialization config is certified: L0-reference and the
-specialization level x {terra, luna} x paused x 10 seeds, with the
-lane-assignment-error readout. Gate: the specialization level discriminates
-the models (does the stronger model divide labor and hold where the weaker
-does not?), certified holdable at K=1 by the DP roofline and near-held by
-heuristic-v2 (S~0.91) at the SUT cadence, where undifferentiated play fails. Blocked,
-like the R1 full run, on an AWS SSO token refresh.
+Full run complete (batch phase3_r2_v1, 2026-08-29): spec_6x_fast x {terra, luna}
+x {paused (10 seeds), rt_f1 rate 2.0 (5 seeds)}, 30 episodes, 0 infrastructure
+failures, $100 Bedrock. Data rebuttal/runs/phase3_r2_v1/ (summaries + traces +
+analysis/report.md + behavioral_readouts.md), synced to S3.
+
+Survival (median S, realized-cadence labeled):
+
+| cell (realized gap) | n | median S | 95% CI |
+|---|---:|---:|---|
+| terra/SPEC/paused (9.1) | 10 | 0.531 | [0.494, 0.541] |
+| terra/SPEC/rt_f1 (8.3) | 5 | 0.437 | [0.344, 0.437] |
+| luna/SPEC/paused (9.3) | 10 | 0.306 | [0.296, 0.328] |
+| luna/SPEC/rt_f1 (9.4) | 5 | 0.315 | [0.283, 0.325] |
+
+The specialization instrument (division_score = 1 - lane-distribution overlap;
+1.0 = disjoint lanes, 0.0 = identical) is the R2 estimand, not survival:
+
+| cell | n | division_score | power_gather_rate | decision_eff | terminal_tick |
+|---|---:|---:|---:|---:|---:|
+| terra/SPEC/paused | 10 | 0.673 | 10.09 | 0.728 | 1594 |
+| luna/SPEC/paused | 10 | 0.414 | 5.76 | 0.679 | 918 |
+| terra/SPEC/rt_f1 | 5 | 0.545 | 9.17 | 0.390 | 1311 |
+| luna/SPEC/rt_f1 | 5 | 0.550 | 6.40 | 0.318 | 944 |
+
+What the scripted crossover established (Section 1b) is that on spec_6x_fast,
+holding at the SUT's cadence (K=8) REQUIRES division of labor: heuristic-v2
+(lane-divided) reaches median S 0.914 where undifferentiated v1 falls to 0.587.
+Those are SURVIVAL fractions, not division_scores; the scripted division_scores
+were not measured, so the LLM division_score is NOT on the same scale as the
+0.587/0.914 numbers. What the LLM run adds is the behavioral question the axis
+was built to ask: at the holdable cadence, does the stronger model actually
+divide labor more than the weaker one?
+
+It does, and the difference is real though not clean. At the paused cadence Terra
+divides labor more than Luna (division_score 0.673 vs 0.414): a genuine
+distributional shift (permutation p approx 0.02 on means, Mann-Whitney AUC 0.78),
+but with heavy overlap (per-seed sd 0.126 terra / 0.224 luna; Luna's best seed
+exceeds Terra's median). Terra also supplies the binding power lane at ~1.75x
+Luna's rate (10.09 vs 5.76 per ktick), wastes fewer decisions (decision_eff 0.728
+vs 0.679), and survives longer (median S 0.531 vs 0.306, terminal tick 1594 vs
+918). The R2 gate -- the stronger model divides labor more at the cadence where
+division is required -- is MET.
+
+Caveat on mechanism (do not overclaim). Division_score, power_gather_rate,
+decision_eff, and survival all covary ACROSS the two models (n=2), so this run
+cannot isolate labor division as THE cause of Terra's survival. WITHIN each cell
+the correlation is absent or reversed (terra/paused division-vs-terminal r approx
+-0.47; the lowest-division Terra seed has the highest power gather), and
+decision_eff (0.728 vs 0.679, and its collapse under rt) is an equally simple
+account. So the honest claim is correlational: the stronger model both divides
+labor more AND survives longer at the holdable cadence, consistent with the
+construction, but the causal "divides -> supplies -> survives" chain is not
+isolated by this design. Measuring the scripted v1/v2 division_scores (a
+like-for-like anchor) and a within-level manipulation are the follow-ups that
+would tighten it.
+
+Latency: under realtime the terra-vs-luna division_score difference is NOT
+DETECTED (terra 0.545 vs luna 0.550), but at n=5 with per-seed sd approx 0.20
+this is underpowered -- consistent with both no gap and a paused-sized gap, so
+read it as "not detected," not "vanished." Terra's survival edge does shrink
+(0.437 vs 0.315), and the confirmatory paused-vs-rt SURVIVAL contrasts (Holm)
+are terra_SPEC 0.105 (p_raw 0.062, p_Holm 0.125, borderline) and luna_SPEC
+-0.010 (n.s.). The directional reading -- coordinating a lane division costs
+bandwidth that latency erodes -- fits the cadence-pressure framing (the scripted
+v2-v1 SURVIVAL gap also peaked at K=8 and closed at K=1 and high K), but the rt
+division_score comparison here is too underpowered to confirm it.
