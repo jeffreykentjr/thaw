@@ -691,6 +691,22 @@ def test_axis_families_enumerate_axis_level():
         )
 
 
+def test_specialization_adds_separately_labeled_lane_assignment_baseline():
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="spec", k_grid=(1, 8), rt_rates=(3.0,)
+    )
+    v2 = [cell for cell in cells if cell["controller"] == "heuristic_v2"]
+    assert {cell["condition_id"] for cell in v2} == {
+        "heuristic_v2_SPEC_k1",
+        "heuristic_v2_SPEC_k8",
+    }
+    assert all(cell["config"] == "spec_1x" for cell in v2)
+
+    paths = {"trace": Path("t"), "log": Path("l")}
+    command = rlm.build_command(v2[0], 1, paths, llm_wall_cap=360)
+    assert "--lane-assignment" in command
+
+
 def test_axis_primary_configs_use_exhaustive_schedules():
     for config in ("spec_1x", "nonstat_1x", "scale4_1x"):
         assert rlm.schedule_path(config).name == f"schedule_{config}_exhaustive.json"
