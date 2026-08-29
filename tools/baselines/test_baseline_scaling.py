@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from tools.baselines.heuristic_agent import (
+    move_arrival_tick,
     move_poll_interval_for as heuristic_poll,
     MOVE_POLL_INTERVAL,
     MOVE_POLL_BASE_MOVEMENT_SPEED,
@@ -47,3 +48,13 @@ class TestMovePollIntervalFor:
             value = poll(speed)
             assert isinstance(value, int)
             assert value >= 1
+
+
+def test_move_arrival_tick_includes_dispatch_visibility_tick():
+    assert move_arrival_tick(
+        {"x": 0.0, "y": 0.0},
+        {"Move": {"target": {"x": 80.0, "y": 0.0}}},
+        dispatched_tick=1,
+        movement_speed=3.0,
+        fallback_interval=10,
+    ) == 29

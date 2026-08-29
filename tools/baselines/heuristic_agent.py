@@ -128,6 +128,27 @@ def move_poll_interval_for(movement_speed: float | None) -> int:
         return MOVE_POLL_INTERVAL
     scaled = round(MOVE_POLL_INTERVAL * MOVE_POLL_BASE_MOVEMENT_SPEED / speed)
     return max(MOVE_POLL_FLOOR_TICKS, scaled)
+
+
+def move_arrival_tick(
+    start_pos,
+    payload,
+    dispatched_tick: int,
+    movement_speed: float,
+    fallback_interval: int,
+) -> int:
+    """First tick whose exported observation can show move completion."""
+    try:
+        target = payload["Move"]["target"]
+        dx = float(target["x"]) - float(start_pos["x"])
+        dy = float(target["y"]) - float(start_pos["y"])
+    except (KeyError, TypeError, ValueError):
+        return dispatched_tick + fallback_interval
+    distance = math.hypot(dx, dy)
+    travel_ticks = (
+        math.ceil(distance / movement_speed) if movement_speed > 0 else 0
+    )
+    return dispatched_tick + max(1, travel_ticks) + 1
 # Periodic OBS snapshot cadence during long pending stretches.
 OBS_SNAPSHOT_TICK_BUCKET = 500
 # Energy thresholds used by pick_action's return-to-outpost / regen-at-outpost
@@ -501,15 +522,13 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             re-issue path handles by extending; it removes the flat-interval
             idle that sinks survival on compressed configs. Falls back to the
             poll interval when positions are unavailable."""
-            try:
-                target = payload["Move"]["target"]
-                dx = float(target["x"]) - float(start_pos["x"])
-                dy = float(target["y"]) - float(start_pos["y"])
-            except (KeyError, TypeError, ValueError):
-                return dispatched_tick + move_poll_interval
-            dist = math.hypot(dx, dy)
-            ticks = math.ceil(dist / movement_speed) if movement_speed > 0 else 0
-            return dispatched_tick + max(1, ticks)
+            return move_arrival_tick(
+                start_pos,
+                payload,
+                dispatched_tick,
+                movement_speed,
+                move_poll_interval,
+            )
 
         agent_count = env._agent_count
         # Wire heuristic-v2 lane assignment (module-level so pick_action's
@@ -1127,12 +1146,11 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                              or cur_pos.get("y") != start_pos.get("y"))
                     )
                     if moved:
-                        # Still progressing -- re-issue move and extend deadline.
-                        # Re-issuing is idempotent: the sim just keeps reading
-                        # action_buffer.0 each tick (simulation.rs:398-517).
-                        env.bridge.send_action(aid, entry["payload"])
+                        # Still progressing. The action buffer keeps the move
+                        # active, so do not redispatch it and do not hide its
+                        # completion behind another full polling interval.
                         entry["start_pos"] = cur_pos
-                        entry["expected_tick"] = new_tick + move_poll_interval
+                        entry["expected_tick"] = new_tick + 1
                     else:
                         del pending[aid]
                         idle_agents.append(aid)

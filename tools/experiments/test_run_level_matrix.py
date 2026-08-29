@@ -24,6 +24,7 @@ EXPECTED_FIELDS = {
     "attempt", "outcome", "survival_ticks", "survival_fraction",
     "realized_mean_gap", "realized_cv", "realized_dispatch_count",
     "gap_unit", "cadence_mode",
+    "sync_action_mode", "latency_replay_rate", "latency_replay_total_ticks",
     "tokens_prompt", "tokens_completion", "cost_usd", "plan_divergence",
     "divergence_policy", "overrun_rounds", "max_round_overrun_ticks",
     "divergence_reasons",
@@ -52,17 +53,17 @@ def make_cell(**overrides) -> dict:
 def llm_cell(**overrides) -> dict:
     cell = {
         "batch_id": "test-batch",
-        "condition_id": "terra_L1_rt_f1",
+        "condition_id": "terra_L1_replay_f1",
         "controller": "terra",
         "stratum": "llm",
         "level": "L1",
         "family": "6x",
         "config": "level1_6x",
         "max_ticks": 3000,
-        "cadence_arm": "rt_f1",
-        "cadence_nominal": {"mode": "realtime", "tick_rate": 2.0},
+        "cadence_arm": "replay_f1",
+        "cadence_nominal": {"mode": "latency_replay", "tick_rate": 3.0},
         "model": "openai.gpt-5.6-terra",
-        "tick_rate": 2.0,
+        "tick_rate": 3.0,
     }
     cell.update(overrides)
     return cell
@@ -86,17 +87,17 @@ def test_default_matrix_cell_counts():
     # dp_replay is the latency-free roofline (K=1 only), so with the default
     # 4-point K grid the scripted stratum is heuristic across the full K grid
     # (2 levels x 4 K = 8) plus dp_replay at K=1 on each level (2) = 10; LLM =
-    # 2 models x 2 levels x 3 arms = 12; total 22.
+    # 2 models x 2 levels x 2 arms = 8; total 18.
     cells = rlm.enumerate_cells(
         batch_id="b", family="6x",
         k_grid=rlm.DEFAULT_SCRIPTED_K_GRID, rt_rates=rlm.DEFAULT_LLM_RT_RATES,
     )
     n_k = len(rlm.DEFAULT_SCRIPTED_K_GRID)
-    assert len(cells) == 2 * n_k + 2 + 12
+    assert len(cells) == 2 * n_k + 2 + 8
     scripted = [c for c in cells if c["stratum"] == "scripted"]
     llm = [c for c in cells if c["stratum"] == "llm"]
     assert len(scripted) == 2 * n_k + 2
-    assert len(llm) == 12
+    assert len(llm) == 8
     assert len({c["condition_id"] for c in cells}) == len(cells)
 
 
@@ -180,7 +181,7 @@ def test_condition_id_labels():
     ids = {c["condition_id"] for c in cells}
     for expected in (
         "heuristic_L0_k1", "heuristic_L1_k24", "dp_replay_L1_k1",
-        "terra_L1_paused", "luna_L0_rt_f1", "luna_L0_rt_f2",
+        "terra_L1_paused", "luna_L0_replay_f1", "luna_L0_replay_f2",
     ):
         assert expected in ids
     # dp_replay never appears at a throttled cadence.
@@ -195,8 +196,8 @@ def test_cadence_nominal_shapes():
     by_id = {c["condition_id"]: c for c in cells}
     assert by_id["heuristic_L0_k8"]["cadence_nominal"] == {"interval_k": 8}
     assert by_id["terra_L0_paused"]["cadence_nominal"] == {"mode": "paused"}
-    assert by_id["terra_L0_rt_f1"]["cadence_nominal"] == {
-        "mode": "realtime", "tick_rate": 2.0,
+    assert by_id["terra_L0_replay_f1"]["cadence_nominal"] == {
+        "mode": "latency_replay", "tick_rate": 2.0,
     }
 
 
@@ -636,7 +637,7 @@ def test_default_family_unchanged_by_axis_addition():
         k_grid=rlm.DEFAULT_SCRIPTED_K_GRID, rt_rates=rlm.DEFAULT_LLM_RT_RATES,
     )
     assert {c["level"] for c in cells} == {"L0", "L1"}
-    assert len(cells) == 2 * len(rlm.DEFAULT_SCRIPTED_K_GRID) + 2 + 12
+    assert len(cells) == 2 * len(rlm.DEFAULT_SCRIPTED_K_GRID) + 2 + 8
 
 
 def test_fast_family_enumerates_fast_configs():
@@ -671,7 +672,7 @@ def test_llm_max_steps_override(tmp_path):
     )
 
 
-def test_llm_commands_paused_vs_realtime(tmp_path):
+def test_llm_commands_paused_vs_latency_replay(tmp_path):
     paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
     paused = rlm.build_command(
         llm_cell(condition_id="terra_L0_paused", cadence_arm="paused",
@@ -682,17 +683,18 @@ def test_llm_commands_paused_vs_realtime(tmp_path):
     assert "--tick-rate" not in paused
     assert paused[paused.index("--model") + 1] == "openai.gpt-5.6-terra"
 
-    rt = rlm.build_command(
+    replay = rlm.build_command(
         llm_cell(), 2, paths, llm_wall_cap=360,
     )
-    assert "--synchronous" not in rt
-    assert "--tick-rate" in rt
-    assert rt[rt.index("--wall-timeout") + 1] == "360"
-    assert "--step-log" in rt
+    assert "--synchronous" in replay and "--no-realtime" in replay
+    assert replay[replay.index("--sync-tool-mode") + 1] == "nonblocking"
+    assert replay[replay.index("--latency-replay-rate") + 1] == "3.0"
+    assert replay[replay.index("--wall-timeout") + 1] == "360"
+    assert "--step-log" in replay
     # Both arms cap steps high enough that the horizon, not the default-200
     # step budget, is the binding limit for a winning episode.
     assert paused[paused.index("--max-steps") + 1] == str(rlm.LLM_MAX_STEPS)
-    assert rt[rt.index("--max-steps") + 1] == str(rlm.LLM_MAX_STEPS)
+    assert replay[replay.index("--max-steps") + 1] == str(rlm.LLM_MAX_STEPS)
     assert rlm.LLM_MAX_STEPS >= 300
 
 

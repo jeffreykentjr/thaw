@@ -85,7 +85,7 @@ except ImportError:  # pragma: no cover - direct script invocation
 # v2: adds divergence covariate fields (divergence_policy, overrun_rounds,
 # max_round_overrun_ticks, divergence_reasons) for dp_replay cadence arms.
 # Additive only; v1 rows remain readable.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 DEFAULT_BATCH_ID = "phase1-level-matrix-v1"
 
 PYTHON = Path(sys.executable)
@@ -142,7 +142,9 @@ DEFAULT_SCRIPTED_K_GRID = (1, 8, 24, 48)
 # 2 -> ~25 ticks (realized gap = tick_rate x effective per-decision latency;
 # labeled by realized cadence, #184). The paused arm is the latency-free
 # anchor.
-DEFAULT_LLM_RT_RATES = (2.0, 4.0)
+DEFAULT_LLM_REPLAY_RATES = (3.0,)
+# Compatibility alias for callers that still import the old constant name.
+DEFAULT_LLM_RT_RATES = DEFAULT_LLM_REPLAY_RATES
 
 # Frozen scripted jitter and dp_replay overrun tolerance (Section 4).
 JITTER_CV = 0.5
@@ -344,8 +346,8 @@ def llm_cells(
         for index, rate in enumerate(rt_rates, start=1):
             arms.append(
                 (
-                    f"rt_f{index}",
-                    {"mode": "realtime", "tick_rate": float(rate)},
+                    f"replay_f{index}",
+                    {"mode": "latency_replay", "tick_rate": float(rate)},
                     float(rate),
                 )
             )
@@ -511,10 +513,12 @@ def build_command(
         "--provider", "mantle",
         "--seed", str(seed),
     ]
-    if cell["cadence_arm"] == "paused":
-        cmd += ["--synchronous", "--no-realtime"]
-    else:
-        cmd += ["--tick-rate", str(cell["tick_rate"])]
+    cmd += [
+        "--synchronous", "--no-realtime",
+        "--sync-tool-mode", "nonblocking",
+    ]
+    if cell["cadence_arm"].startswith("replay_"):
+        cmd += ["--latency-replay-rate", str(cell["tick_rate"])]
     cmd += [
         "--reasoning-effort", REASONING_EFFORT,
         "--max-output-tokens", str(MAX_OUTPUT_TOKENS),
@@ -750,6 +754,18 @@ def build_summary_row(
         or ("sim_ticks" if not is_llm else None),
         "cadence_mode": gate_str(result, "mode")
         or ("synchronous" if not is_llm else None),
+        "sync_action_mode": (
+            result.get("sync_action_mode") if is_llm and isinstance(result, dict)
+            else None
+        ),
+        "latency_replay_rate": (
+            result.get("latency_replay_rate") if is_llm and isinstance(result, dict)
+            else None
+        ),
+        "latency_replay_total_ticks": (
+            result.get("latency_replay_total_ticks")
+            if is_llm and isinstance(result, dict) else None
+        ),
         "tokens_prompt": int(tokens_prompt) if is_llm else 0,
         "tokens_completion": int(tokens_completion) if is_llm else 0,
         "cost_usd": float(cost_usd),
@@ -992,9 +1008,9 @@ def build_manifest(
         "cadence_grid": {
             "scripted_k_grid": list(args.scripted_k_grid),
             "llm_arms": ["paused"] + [
-                f"rt_f{i}" for i in range(1, len(args.llm_rt_rates) + 1)
+                f"replay_f{i}" for i in range(1, len(args.llm_rt_rates) + 1)
             ],
-            "llm_rt_rates": list(args.llm_rt_rates),
+            "llm_replay_rates": list(args.llm_rt_rates),
             "jitter_cv": JITTER_CV,
             "dp_k_grid": list(args.dp_k_grid) if args.dp_k_grid else None,
         },
@@ -1135,7 +1151,7 @@ def print_plan(
     print(f"out_dir: {args.out_dir.resolve()}")
     print(f"family: {args.family}")
     print(f"scripted K grid (pending P1): {list(args.scripted_k_grid)}")
-    print(f"llm realtime tick rates (pending P1): {list(args.llm_rt_rates)}")
+    print(f"llm latency-replay rates: {list(args.llm_rt_rates)}")
     print(
         f"scripted seeds ({len(scripted_seed_list)}): {scripted_seed_list}"
     )
@@ -1311,10 +1327,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         f"default {list(DEFAULT_SCRIPTED_K_GRID)}).",
     )
     parser.add_argument(
-        "--llm-rt-rates", type=_positive_float_list,
-        default=DEFAULT_LLM_RT_RATES,
-        help="LLM realtime tick rates for the RT arms (PLACEHOLDER pending P1; "
-        f"default {list(DEFAULT_LLM_RT_RATES)}). The paused arm is always added.",
+        "--llm-replay-rates", "--llm-rt-rates",
+        dest="llm_rt_rates",
+        type=_positive_float_list,
+        default=DEFAULT_LLM_REPLAY_RATES,
+        help="Measured-latency replay rates in base ticks/second "
+        f"(default {list(DEFAULT_LLM_REPLAY_RATES)}). The paused arm is always added.",
     )
     parser.add_argument(
         "--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS,

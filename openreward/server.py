@@ -114,6 +114,8 @@ def compute_poll_timeout(tick_rate: float) -> float:
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _RULEBOOK_PATH = _PROJECT_ROOT / "rulebook.txt"
 _SYNC_BLOCKING_ACTION_TYPES = {"move", "gather", "process", "repel"}
+_SYNC_ACTION_MODES = {"blocking", "nonblocking"}
+_MAX_CLOCK_ADVANCE_TICKS = 1000
 _CURRENT_STREAM_TASK_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "thaw_current_stream_task_id",
     default=None,
@@ -322,6 +324,32 @@ class ObserveParams(BaseModel):
     agent_id: int = Field(description="Agent to observe (0 to agent_count-1)")
 
 
+class AdvanceTicksParams(BaseModel):
+    """Advance a paused simulator and return a fresh observation."""
+
+    ticks: int = Field(
+        ge=1,
+        le=_MAX_CLOCK_ADVANCE_TICKS,
+        description="Number of paused simulator ticks to advance (1-1000)",
+    )
+    agent_id: int = Field(
+        default=0,
+        description="Agent whose observation should be returned",
+    )
+
+
+class WaitForParams(BaseModel):
+    """Advance until an agent's current action resolves or a cap is reached."""
+
+    agent_id: int = Field(description="Agent whose current action should be awaited")
+    max_ticks: int = Field(
+        default=_MAX_CLOCK_ADVANCE_TICKS,
+        ge=1,
+        le=_MAX_CLOCK_ADVANCE_TICKS,
+        description="Maximum paused simulator ticks to advance (1-1000)",
+    )
+
+
 class MoveParams(BaseModel):
     """Move an agent across the zone graph.
 
@@ -476,6 +504,7 @@ class ThawEnvironment(Environment):
         self._shaping_reward_sum = 0.0
         self._action_lock = threading.Lock()
         self._synchronous = False
+        self._sync_action_mode = "blocking"
         self._prompt_variant = "default"
         # Per-episode SOP rulebook text, generated at setup() (#187).
         self._rulebook_text = None
@@ -505,6 +534,7 @@ class ThawEnvironment(Environment):
             )
         realtime = self.task_spec.get("realtime", True)
         synchronous = self.task_spec.get("synchronous", False)
+        sync_action_mode = self.task_spec.get("sync_action_mode", "blocking")
         prompt_variant = self.task_spec.get("prompt_variant", "default")
         condition_id = self.task_spec.get("condition_id")
         grounded_observation = self.task_spec.get("grounded_observation", True)
@@ -524,6 +554,16 @@ class ThawEnvironment(Environment):
             self._command_history_limit = 20
         self._tick_rate = tick_rate
         self._synchronous = synchronous
+        if sync_action_mode not in _SYNC_ACTION_MODES:
+            raise ValueError(
+                "sync_action_mode must be one of "
+                f"{sorted(_SYNC_ACTION_MODES)}, got {sync_action_mode!r}"
+            )
+        if not synchronous and sync_action_mode != "blocking":
+            raise ValueError(
+                "sync_action_mode is only configurable when synchronous=True"
+            )
+        self._sync_action_mode = sync_action_mode
         self._prompt_variant = prompt_variant
         self._condition_id = condition_id
         self._grounded_observation = bool(grounded_observation)
@@ -605,7 +645,7 @@ class ThawEnvironment(Environment):
             header_lines.append(f"EXPERIMENT CONDITION: {self._condition_id}")
         header_lines.append(
             f"PROMPT VARIANT: {self._prompt_variant} | EXECUTION MODE: "
-            f"{'synchronous' if self._synchronous else 'continuous'}"
+            f"{'synchronous/' + self._sync_action_mode if self._synchronous else 'continuous'}"
         )
         if self._prompt_variant == "sop":
             # Generated per-episode at setup(); static-file fallback covers
@@ -864,6 +904,7 @@ class ThawEnvironment(Environment):
         metadata["tick_rate"] = self._tick_rate
         metadata["prompt_variant"] = self._prompt_variant
         metadata["synchronous"] = self._synchronous
+        metadata["sync_action_mode"] = self._sync_action_mode
         if self._condition_id is not None:
             metadata["condition_id"] = self._condition_id
 
@@ -1010,7 +1051,9 @@ class ThawEnvironment(Environment):
             prev_tick = tick_before
             requested_action = _requested_action_name(action)
             block_until_complete = (
-                self._synchronous and requested_action in _SYNC_BLOCKING_ACTION_TYPES
+                self._synchronous
+                and self._sync_action_mode == "blocking"
+                and requested_action in _SYNC_BLOCKING_ACTION_TYPES
             )
             advanced_ticks = 0
             progress_last_emitted = 0.0
@@ -1225,6 +1268,7 @@ class ThawEnvironment(Environment):
                     (last_action.get("action_executed") or {}).get("action_type")
                 ),
                 "blocking_synchronous_action": block_until_complete,
+                "sync_action_mode": self._sync_action_mode,
                 # Per-event reward breakdown -- lets trainers re-route credit
                 # to the dispatching agent's last turn instead of the unrelated
                 # tool call that happened to observe the completion. See
@@ -1238,6 +1282,113 @@ class ThawEnvironment(Environment):
             blocks=[TextBlock(text=obs_text)],
             metadata=metadata,
             reward=reward,
+            finished=False,
+        )
+
+    def _clock_tool_error(self, message: str) -> ToolOutput:
+        return ToolOutput(
+            blocks=[TextBlock(text=f"Error: {message}")],
+            metadata={
+                "error": "clock_control_unavailable",
+                "sync_action_mode": self._sync_action_mode,
+            },
+            reward=0.0,
+            finished=False,
+        )
+
+    def _require_manual_clock(self) -> ToolOutput | None:
+        if not self._synchronous:
+            return self._clock_tool_error(
+                "clock controls require synchronous=True"
+            )
+        if self._sync_action_mode != "nonblocking":
+            return self._clock_tool_error(
+                "clock controls require sync_action_mode='nonblocking'"
+            )
+        return None
+
+    def _request_clock_advance_locked(self, count: int, agent_id: int) -> int:
+        """Advance a paused sim and wait for the selected observation buffer."""
+        previous = self.bridge.get_latest_observation(agent_id) or {}
+        tick_before = int(previous.get("tick", 0))
+        response = self.bridge.request_advance_ticks(count)
+        if response.get("status") != "ok":
+            raise RuntimeError(f"advance_ticks failed: {response}")
+
+        target_tick = tick_before + count
+        deadline = time.monotonic() + compute_poll_timeout(self._tick_rate)
+        while time.monotonic() < deadline:
+            current = self.bridge.get_latest_observation(agent_id) or {}
+            current_tick = int(current.get("tick", tick_before))
+            if current_tick >= target_tick or self.bridge.episode_finished:
+                return max(0, current_tick - tick_before)
+            time.sleep(0.01)
+        current = self.bridge.get_latest_observation(agent_id) or {}
+        current_tick = int(current.get("tick", tick_before))
+        if current_tick <= tick_before and not self.bridge.episode_finished:
+            raise RuntimeError(
+                f"advance_ticks produced no fresh observation for agent {agent_id}"
+            )
+        return max(0, current_tick - tick_before)
+
+    def _clock_observation_output(
+        self,
+        agent_id: int,
+        tick_before: int,
+        advanced_ticks: int,
+        *,
+        clock_control: str,
+        wait_status: str | None = None,
+    ) -> ToolOutput:
+        if self._check_finished():
+            terminal = self._make_terminal_output()
+            metadata = dict(terminal.metadata or {})
+            metadata.update({
+                "tick_before": tick_before,
+                "tick_after": tick_before + advanced_ticks,
+                "advanced_ticks": advanced_ticks,
+                "clock_control": clock_control,
+                "sync_action_mode": self._sync_action_mode,
+            })
+            if wait_status is not None:
+                metadata["wait_status"] = wait_status
+            terminal.metadata = metadata
+            return terminal
+
+        all_obs = self.bridge.get_all_latest()
+        agent_obs = all_obs.get(agent_id, {})
+        tick_after = int(agent_obs.get("tick", tick_before + advanced_ticks))
+        obs_text = format_observation(
+            agent_id,
+            agent_obs,
+            all_obs,
+            self.episode_info,
+            self.last_command_tick,
+            grounded=self._grounded_observation,
+            commanded_targets=dict(self._commanded_target_zones),
+            recent_commands=list(self._command_history),
+        )
+        self.prev_all_obs = all_obs
+        self.last_command_tick = tick_after
+        last_action = agent_obs.get("last_action_outcome") or {}
+        metadata = {
+            "tick_before": tick_before,
+            "tick_after": tick_after,
+            "advanced_ticks": max(0, tick_after - tick_before),
+            "clock_control": clock_control,
+            "sync_action_mode": self._sync_action_mode,
+            "action_result": last_action.get("result"),
+            "action_type": _normalize_action_name(
+                (last_action.get("action_executed") or {}).get("action_type")
+            ),
+            "acting_agent_id": int(agent_id),
+        }
+        if wait_status is not None:
+            metadata["wait_status"] = wait_status
+        return ToolOutput(
+            blocks=[TextBlock(text=obs_text)],
+            metadata=metadata,
+            reward=0.0,
             finished=False,
         )
 
@@ -1273,6 +1424,84 @@ class ThawEnvironment(Environment):
             reward=0.0,
             finished=False,
         )
+
+    @tool
+    def advance_ticks(self, params: AdvanceTicksParams) -> ToolOutput:
+        """Advance a paused non-blocking simulation by an explicit tick count."""
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
+        unavailable = self._require_manual_clock()
+        if unavailable is not None:
+            return unavailable
+        with self._action_lock:
+            if self._check_finished():
+                return self._make_terminal_output()
+            previous = self.bridge.get_latest_observation(params.agent_id) or {}
+            tick_before = int(previous.get("tick", 0))
+            advanced = self._request_clock_advance_locked(
+                params.ticks, params.agent_id
+            )
+            return self._clock_observation_output(
+                params.agent_id,
+                tick_before,
+                advanced,
+                clock_control="advance_ticks",
+            )
+
+    @tool
+    def wait_for(self, params: WaitForParams) -> ToolOutput:
+        """Advance until the selected agent's current action resolves."""
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
+        unavailable = self._require_manual_clock()
+        if unavailable is not None:
+            return unavailable
+        with self._action_lock:
+            if self._check_finished():
+                return self._make_terminal_output()
+            previous = self.bridge.get_latest_observation(params.agent_id) or {}
+            tick_before = int(previous.get("tick", 0))
+            entry_outcome = previous.get("last_action_outcome") or {}
+            entry_result = entry_outcome.get("result")
+            entry_action = _normalize_action_name(
+                (entry_outcome.get("action_executed") or {}).get("action_type")
+            )
+            if entry_result not in ("started", "pending") or not entry_action:
+                return self._clock_observation_output(
+                    params.agent_id,
+                    tick_before,
+                    0,
+                    clock_control="wait_for",
+                    wait_status="not_in_flight",
+                )
+
+            advanced = 0
+            wait_status = "max_ticks_reached"
+            for _ in range(params.max_ticks):
+                advanced += self._request_clock_advance_locked(1, params.agent_id)
+                if self.bridge.episode_finished:
+                    wait_status = "episode_finished"
+                    break
+                current = self.bridge.get_latest_observation(params.agent_id) or {}
+                outcome = current.get("last_action_outcome") or {}
+                result = outcome.get("result")
+                action = _normalize_action_name(
+                    (outcome.get("action_executed") or {}).get("action_type")
+                )
+                if result not in ("started", "pending") or action != entry_action:
+                    wait_status = "resolved"
+                    break
+            return self._clock_observation_output(
+                params.agent_id,
+                tick_before,
+                advanced,
+                clock_control="wait_for",
+                wait_status=wait_status,
+            )
 
     @tool
     async def move_to(self, params: MoveParams) -> ToolOutput:
