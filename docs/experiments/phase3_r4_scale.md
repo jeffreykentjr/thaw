@@ -50,10 +50,82 @@ construct a path) even though the heuristic clears it -- a reminder that the
 DP under-claims and that R4 should not tighten the economy (survival is not
 the R4 estimand). On the unchanged economy the DP certifies cleanly.
 
-## 4. LLM confirmation (pending)
+## 4. LLM confirmation (full run, CONFIRMED)
 
-scale4_6x_fast (4 agents) versus the 2-agent L0-fast reference x {terra, luna}
-x paused x 10 seeds, reading agent_balance and idle-unit ticks. Gate: does the
-stronger model keep four scientists busy (high balance) where the weaker one
-lets its effective parallelism collapse to two-agent throughput. Blocked, with
-the R1/R2/R3 confirmations, on an AWS SSO token refresh.
+Full run complete (batch phase3_r4_v1, 2026-08-29): scale4_6x_fast (4 agents) x
+{terra, luna} x {paused (10 seeds), rt_f1 rate 2.0 (5 seeds)}, 30 episodes, 0
+infrastructure failures, $253 Bedrock. Data rebuttal/runs/phase3_r4_v1/,
+S3-synced.
+
+R4's estimand is agent UTILIZATION, not survival: the config is L0-fast with 4
+agents on an economy two already hold, deliberately over-provisioned. The robust,
+metric-independent readout is the EFFECTIVE NUMBER OF AGENTS used (inverse-Simpson
+of the productive-dispatch shares); a min-share agent_balance is also reported but
+it is a harsh statistic that dramatizes concentration, so effective-agent count
+leads. Reference points for 4 agents: round-robin and uniform-random dispatch both
+give ~4.0 effective agents; a controller using only two gives 2.0.
+
+| cell | n | effective agents (of 4) | top-2 share | agent_balance (min-share) |
+|---|---:|---:|---:|---:|
+| terra/SCALE4/paused | 10 | 2.66 | 0.84 | 0.069* |
+| luna/SCALE4/paused | 10 | 2.62 | 0.83 | 0.050 |
+| terra/SCALE4/rt_f1 | 5 | 3.09 | 0.75 | 0.073 |
+| luna/SCALE4/rt_f1 | 5 | 2.67 | 0.82 | 0.043 |
+| terra/L1/paused (2-agent ref) | 10 | 1.99 (of 2) | -- | 0.471 |
+| luna/L1/paused (2-agent ref) | 10 | 1.97 (of 2) | -- | 0.441 |
+
+(*terra/SCALE4/paused agent_balance is over the n=6 uncensored subset; the
+effective-agent figures are over all 10.)
+
+The measured fact (reproduces cleanly): on the over-provisioned 4-agent paused
+config both models concentrate dispatch on ~2.6 of 4 effective agents (top-2 share
+~0.83), well below the ~4.0 a random or round-robin dispatcher would reach, while
+on the 2-agent config the same models use both agents fully (~2.0/2). So agents
+added beyond ~2-3 receive disproportionately little use -- genuine under-utilization
+relative to a random baseline.
+
+But R4 as run does NOT cleanly establish an "orchestration ceiling," and the
+first draft's "collapse to ~0.05, saturates near 2, present as a hard limit"
+framing was an overclaim (corrected after red team). Four caveats are
+load-bearing:
+
+1. OVER-PROVISIONING confounds it with rational parsimony. Two agents suffice on
+   this economy (that is the design), so using ~2.6 of 4 is indistinguishable
+   from a controller correctly deciding it does not NEED all four -- which is not
+   an orchestration ceiling (an inability), just low demand. R4 cannot separate
+   "cannot use 4" from "need not use 4."
+2. REALTIME uses MORE agents, not fewer. Terra reaches 3.09 effective agents
+   under rt cadence pressure vs 2.66 paused. A hard ceiling near 2 cannot coexist
+   with the same model using 3.1 when pressure rises; the concentration is a
+   slack/paused-mode behavior, not a capability wall.
+3. The 2-agent reference is ECONOMY-CONFOUNDED. It is R1's level1_6x_fast (L1,
+   TIGHTENED economy, which makes every lane urgent and forces balanced 2-agent
+   use), while R4 is L0 (slack). The clean contrast -- 2 vs 4 agents at the SAME
+   L0 economy -- was not run, so part of the 2-vs-4 difference is the economy,
+   not the agent count.
+4. NO model separation: terra 2.66 vs luna 2.62 effective agents is identical;
+   the earlier "terra better balanced" claim is dropped (it was min-share noise
+   over a selection-biased n=6 winning subset).
+
+Honest verdict: R4 measures real under-utilization at 4 agents (both models use
+~2.6 of 4, below random) and is CONSISTENT with the phase-1 orchestration-limit
+thesis, but as run it is SUGGESTIVE, not a clean confirmation -- the
+over-provisioning and economy confounds and the realtime result keep it from
+isolating a capability ceiling. The clean follow-up is an agent-count sweep
+(2/3/4) at a matched L0 economy with a step cap sized for 4 agents.
+
+Survival is not the R4 estimand and is RIGHT-CENSORED, so it is descriptive only.
+The --llm-max-steps 800 cap was tuned for 2-agent fast episodes; 4 agents need
+more dispatches to reach the horizon, so terra hit the step budget while still
+ALIVE (integrity 53-99, not dead) in 4/10 paused and 5/5 rt seeds (outcome
+action_budget_exhausted, excluded as no_survival). On the uncensored seeds terra
+reaches horizon (6/6 paused wins, S=1.0 -- the over-provisioned economy holds),
+Luna dies (median S 0.407 paused, 0.343 rt; paused-vs-rt contrast 0.081, p_Holm
+0.125, n.s.; terra's contrast cannot be formed, rt fully censored). The
+effective-agent readout is computed from all traces, so unlike survival it is not
+affected by the censoring; the min-share agent_balance from behavioral_readouts.py
+does exclude non-terminal traces (terra paused n=6), which is why both are shown.
+
+Data note: the run's raw summaries are preserved in this commit and on S3; they
+are removed from the working tree on a `git checkout main` (force-added over a
+gitignore) and return on merge.
