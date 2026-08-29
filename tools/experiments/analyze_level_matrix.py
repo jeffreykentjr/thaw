@@ -783,13 +783,24 @@ def dp_replay_under_k(rows: list[dict]) -> dict:
 
 
 def build_analysis(
-    summary_path: Path, base_seed: int, repeats: int
+    summary_path: Path | list[Path] | tuple[Path, ...],
+    base_seed: int,
+    repeats: int,
 ) -> dict:
-    raw_rows = read_jsonl(summary_path)
+    summary_paths = (
+        [summary_path] if isinstance(summary_path, Path) else list(summary_path)
+    )
+    raw_rows = [
+        row for path in summary_paths for row in read_jsonl(path)
+    ]
     rows = latest_attempts(raw_rows)
     cells = build_cells(rows, base_seed, repeats)
     return {
-        "source": str(summary_path),
+        "source": (
+            str(summary_paths[0])
+            if len(summary_paths) == 1
+            else [str(path) for path in summary_paths]
+        ),
         "raw_attempts": len(raw_rows),
         "latest_attempts": len(rows),
         "bootstrap": {"repeats": repeats, "seed": base_seed, "method": "percentile"},
@@ -1034,9 +1045,11 @@ def resolve_summary_path(target: Path) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "run",
+        "runs",
         type=Path,
-        help="run directory containing summary.jsonl, or the summary.jsonl path",
+        nargs="+",
+        help="one or more run directories containing summary.jsonl, or "
+        "summary.jsonl paths; rows are combined before latest-attempt filtering",
     )
     parser.add_argument(
         "--out-dir",
@@ -1060,17 +1073,21 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    summary_path = resolve_summary_path(args.run)
-    if not summary_path.exists():
-        parser.error(f"summary.jsonl not found: {summary_path}")
+    summary_paths = [resolve_summary_path(run) for run in args.runs]
+    missing = [path for path in summary_paths if not path.exists()]
+    if missing:
+        parser.error(
+            "summary.jsonl not found: " + ", ".join(str(path) for path in missing)
+        )
 
     out_dir = args.out_dir
     if out_dir is None:
-        base = args.run if args.run.is_dir() else summary_path.parent
+        first_run = args.runs[0]
+        base = first_run if first_run.is_dir() else summary_paths[0].parent
         out_dir = base / "analysis"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    analysis = build_analysis(summary_path, args.seed, args.bootstrap)
+    analysis = build_analysis(summary_paths, args.seed, args.bootstrap)
     (out_dir / "analysis.json").write_text(
         json.dumps(analysis, indent=2, sort_keys=False) + "\n"
     )

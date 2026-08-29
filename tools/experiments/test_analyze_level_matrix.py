@@ -77,6 +77,25 @@ def _cell(analysis: dict, controller: str, level: str, arm: str) -> dict:
     raise AssertionError(f"cell not found: {controller}/{level}/{arm}")
 
 
+def test_build_analysis_combines_multiple_summary_files(tmp_path):
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    first_dir.mkdir()
+    second_dir.mkdir()
+    first = _write(
+        first_dir, [_row("heuristic", "L0", "k1", 1, "win", MAX_TICKS)]
+    )
+    second = _write(
+        second_dir, [_row("heuristic", "L0", "k1", 2, "win", MAX_TICKS)]
+    )
+
+    analysis = build_analysis([first, second], base_seed=1, repeats=20)
+
+    assert analysis["raw_attempts"] == 2
+    assert analysis["latest_attempts"] == 2
+    assert analysis["source"] == [str(first), str(second)]
+
+
 def test_deterministic_zero_variance_cell_has_no_interval(tmp_path):
     # Five seeds, all loss at the same tick: S is constant (variance 0). #190:
     # flagged deterministic, NO interval on median S or P(S=1).
