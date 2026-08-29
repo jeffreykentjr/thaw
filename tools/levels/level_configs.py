@@ -4,7 +4,8 @@
 Design source: docs/experiments/phase1_design.md (workstream S1). Levels are
 derived from episodes/route_phased.toml by three declared transforms:
 
-1. compress(N): the proven _Nx recipe. Horizon and every tick-count field
+1. temporal family: 1x keeps the canonical base-tick physics exactly. Legacy
+   6x/12x families use the historical compress(N) recipe. Horizon and tick fields
    divide by N (nearest int, minimum 1); every per-tick rate multiplies by N;
    thaw.acceleration (per-tick^2) multiplies by N^2; movement_speed
    multiplies by N; tick_compression multiplies by N so the sim-side
@@ -43,8 +44,9 @@ BASE_CONFIG = ROOT / "episodes" / "route_phased.toml"
 OUTPUT_DIR = ROOT / "episodes"
 FILE_PREFIX = "level"
 
-COMPRESSIONS = (6, 12)
-# Level-0 drain relaxation (fixed by pilot re-tune 2026-08-27). The naive _Nx
+PRIMARY_COMPRESSION = 1
+COMPRESSIONS = (PRIMARY_COMPRESSION, 6, 12)
+# Legacy Level-0 drain relaxation (fixed by pilot re-tune 2026-08-27). The naive _Nx
 # compression multiplies drain by N but leaves the route geometry unchanged,
 # so a servicing cycle (move-gather-move-deposit) costs the same ticks while
 # the drain runs N times faster -- the compressed level is far tighter than
@@ -56,13 +58,18 @@ COMPRESSIONS = (6, 12)
 # K=1 with dp_min ~15 of slack, while a passive agent still dies at ~0.27 of
 # the horizon (a genuine test, within the relaxed <=0.30 Trap-A bound). This
 # is the drain re-tune design 5.3 explicitly anticipates.
-LEVEL0_DRAIN_RELAX = 0.80
-# Fixed by the same re-tune: L1 multiplies the relaxed power-lane drain by
-# this. The relaxed base is looser, so the escalation that drops the greedy
-# heuristic while the DP roofline still holds sits higher than the pre-relax
-# 1.1. At 1.30 the heuristic falls to ~0.84 survival on L1 while L0 is a win,
-# giving the intended spread; DP-feasibility is certified by the real-sim
-# replay witness, not the dp_min number.
+LEGACY_LEVEL0_DRAIN_RELAX = 0.80
+# The authoritative 1x family accounts for the simulator's fixed one-tick
+# dispatch-to-visible-completion overhead after every action. At 0.80 the
+# greedy controller only just reaches the horizon and the exact DP model has
+# no strictly feasible schedule. 0.75 is the strongest factor on the extended
+# calibration grid that gives the exhaustive scheduler useful positive slack,
+# while do-nothing still loses before 30% of the horizon.
+PRIMARY_LEVEL0_DRAIN_RELAX = 0.75
+# L1 multiplies the relaxed power-lane drain by this. Recalibration on the
+# authoritative 1x family keeps the historical 1.30 escalation: the heuristic
+# loses at 0.927 survival while the exhaustive max-min schedule retains 17.32
+# units of verified minimum buffer.
 LAMBDA_1 = 1.30
 CANDIDATE_LAMBDAS = (1.2, 1.3, 1.4, 1.5)
 
@@ -208,7 +215,9 @@ def validate_base(base: dict[str, Any]) -> None:
 
 
 def compress(config: dict[str, Any], factor: int) -> dict[str, Any]:
-    """Apply the _Nx recipe relative to the loaded base (factor > 1)."""
+    """Apply the historical _Nx recipe; factor 1 is an exact identity."""
+    if factor < 1:
+        raise VerificationError(f"compression factor must be >= 1, got {factor}")
     result = copy.deepcopy(config)
     for path in RATE_FIELDS:
         _set(result, path, _get(result, path) * factor)
@@ -244,9 +253,11 @@ def scale_power_drain(config: dict[str, Any], lam: float) -> dict[str, Any]:
 
 
 def scale_movement(config: dict[str, Any], mult: int) -> dict[str, Any]:
-    """Multiply movement_speed only (the cadence-fair fast transform). Nothing
-    else changes, so the economy and the passive-death profile are identical
-    to the same non-fast level."""
+    """Apply the legacy fast-family movement transform.
+
+    Passive death is unchanged, but travel throughput and therefore the active
+    servicing economy are not.  The family is retained for reproduction only.
+    """
     result = copy.deepcopy(config)
     result["params"]["movement_speed"] = (
         result["params"]["movement_speed"] * mult
@@ -273,6 +284,13 @@ def effective_lambda(spec: LevelSpec) -> float:
     return FAST_LAMBDA_1 if spec.fast else LAMBDA_1
 
 
+def drain_relax(spec: LevelSpec) -> float:
+    """Return the calibrated drain factor for a temporal family."""
+    if spec.compression == PRIMARY_COMPRESSION:
+        return PRIMARY_LEVEL0_DRAIN_RELAX
+    return LEGACY_LEVEL0_DRAIN_RELAX
+
+
 def build_config(
     base: dict[str, Any],
     spec: LevelSpec,
@@ -282,7 +300,7 @@ def build_config(
         raise VerificationError(f"undeclared level specification: {spec}")
     validate_base(base)
     config = relax_drains(
-        zero_thaw(compress(base, spec.compression)), LEVEL0_DRAIN_RELAX
+        zero_thaw(compress(base, spec.compression)), drain_relax(spec)
     )
     if spec.level == 1:
         # The fast L1 uses the R1-recalibrated escalation; the non-fast L1
@@ -373,9 +391,14 @@ def _header(spec: LevelSpec, lam: float) -> str:
         "docs/experiments/phase2_design.md" if spec.fast
         else "docs/experiments/phase1_design.md"
     )
+    timing_note = (
+        "canonical base-tick physics (no temporal compression)"
+        if spec.compression == PRIMARY_COMPRESSION
+        else f"route_phased compressed {spec.compression}x"
+    )
     return (
         "# Generated by tools/levels/level_configs.py. Do not hand-edit.\n"
-        f"# Level {spec.level}: route_phased compressed {spec.compression}x, "
+        f"# Level {spec.level}: {timing_note}, "
         f"thaw zeroed{lam_note}{fast_note}.\n"
         f"# Design: {design}\n\n"
     )

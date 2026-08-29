@@ -84,14 +84,23 @@ class ComboSimulationTest(unittest.TestCase):
         result = ff.simulate_combo_trip_at_tick(
             params, batches, self.episode.max_energy, 0, 0, None,
         )
-        # Expected ticks = 2*travel + sum(gather*batch) + sum((process+deposit)*batch).
+        # Include one dispatch-to-visible tick for every move, gather,
+        # process, and deposit action.
         travel = math.ceil(params.one_way_distance / params.movement_speed)
-        gather = sum(params.gather_durations[i] * batches[i] for i in range(2))
-        proc_dep = sum(
-            (params.process_durations[i] + ff.DEPOSIT_DURATION_TICKS) * batches[i]
+        gather = sum(
+            (params.gather_durations[i] + ff.ACTION_VISIBILITY_TICKS) * batches[i]
             for i in range(2)
         )
-        expected = 2 * travel + gather + proc_dep
+        proc_dep = sum(
+            (
+                params.process_durations[i]
+                + ff.ACTION_VISIBILITY_TICKS
+                + ff.DEPOSIT_DURATION_TICKS
+                + ff.ACTION_VISIBILITY_TICKS
+            ) * batches[i]
+            for i in range(2)
+        )
+        expected = 2 * (travel + ff.ACTION_VISIBILITY_TICKS) + gather + proc_dep
         self.assertEqual(result.total_ticks, expected)
 
     def test_combo_deposits_each_lane_independently(self):

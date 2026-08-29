@@ -1,5 +1,13 @@
 # Phase 3 R4: scale as a measurement axis
 
+> Historical-evidence notice (2026-08-29): this document describes the legacy
+> compressed/fast campaign. Its paused LLM arm serialized long actions (#228),
+> its heuristic move polling was one tick early (#229), compressed action
+> overhead changed the economy (#233), the fast transform changed travel
+> throughput (#232), and DP schedules were first-feasible witnesses rather than
+> optima (#241). Do not use its numeric results as corrected primary evidence;
+> see timing_correction.md and the authoritative 1x reruns.
+
 Status: config BUILT and solvability-verified 2026-08-28
 (episodes/scale4_6x_fast.toml); LLM confirmation pending. Executes step R4 of
 docs/experiments/phase3_design.md: agent count as a MEASUREMENT axis, not a

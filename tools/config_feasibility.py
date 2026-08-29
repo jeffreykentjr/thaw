@@ -14,6 +14,7 @@ from typing import Any, Iterable
 
 GATHER_AMOUNT = 5.0
 DEPOSIT_DURATION_TICKS = 1
+ACTION_VISIBILITY_TICKS = 1
 FIXED_EXPOSURE_DECAY_RATE = 0.01 / 60.0
 PLAGUE_XENOFLORA_REGEN_RATE = 0.1 / 60.0
 
@@ -1285,7 +1286,11 @@ def static_candidate_analysis(
             notes=["movement speed is zero, so the resource cannot be serviced"],
         )
 
-    travel_ticks_round_trip = int(math.ceil(round_trip_distance / movement_speed)) if round_trip_distance > 0.0 else 0
+    travel_ticks_round_trip = (
+        int(math.ceil(one_way_distance / movement_speed)) * 2
+        + 2 * ACTION_VISIBILITY_TICKS
+        if round_trip_distance > 0.0 else 0
+    )
     gather_duration = int(episode.params["gather_duration"])
     process_duration = int(episode.params["process_duration"])
 
@@ -1295,8 +1300,13 @@ def static_candidate_analysis(
     # agent behavior and the batching logic in feasibility_functions.py.
     batch_size = max(1, int(episode.inventory_slots))
     service_ticks = (
-        gather_duration * batch_size
-        + (process_duration + DEPOSIT_DURATION_TICKS) * batch_size
+        (gather_duration + ACTION_VISIBILITY_TICKS) * batch_size
+        + (
+            process_duration
+            + ACTION_VISIBILITY_TICKS
+            + DEPOSIT_DURATION_TICKS
+            + ACTION_VISIBILITY_TICKS
+        ) * batch_size
     )
     cycle_ticks_nominal = travel_ticks_round_trip + service_ticks
     yield_units = processed_units_per_cycle(node) * batch_size
@@ -1310,7 +1320,10 @@ def static_candidate_analysis(
     # depositing. With a batched trip that's N * (process_duration + deposit)
     # ticks of in-outpost time.
     cycle_energy_regen = episode.energy_regen_rate * (
-        process_duration + DEPOSIT_DURATION_TICKS
+        process_duration
+        + ACTION_VISIBILITY_TICKS
+        + DEPOSIT_DURATION_TICKS
+        + ACTION_VISIBILITY_TICKS
     ) * batch_size
 
     energy_feasible = True
@@ -1745,7 +1758,12 @@ def analyze_corruption_budget(
     notes: list[str] = []
     gather_ticks = int(episode.params["gather_duration"])
     process_ticks = int(episode.params["process_duration"])
-    outpost_ticks_per_cycle = process_ticks + DEPOSIT_DURATION_TICKS
+    outpost_ticks_per_cycle = (
+        process_ticks
+        + ACTION_VISIBILITY_TICKS
+        + DEPOSIT_DURATION_TICKS
+        + ACTION_VISIBILITY_TICKS
+    )
     required_cycles = 0.0
     infinite_budget = False
     team_cycles_before_onset = 0.0
@@ -1764,7 +1782,11 @@ def analyze_corruption_budget(
             or candidate.yield_units_per_cycle is None
         ):
             continue
-        field_ticks_per_cycle = candidate.travel_ticks_round_trip + gather_ticks
+        field_ticks_per_cycle = (
+            candidate.travel_ticks_round_trip
+            + gather_ticks
+            + ACTION_VISIBILITY_TICKS
+        )
         bio_activity = bio_activity_at_tick(
             episode,
             candidate.zone_id,

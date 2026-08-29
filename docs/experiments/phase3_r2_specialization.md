@@ -1,5 +1,13 @@
 # Phase 3 R2: specialization (division of labor)
 
+> Historical-evidence notice (2026-08-29): this document describes the legacy
+> compressed/fast campaign. Its paused LLM arm serialized long actions (#228),
+> its heuristic move polling was one tick early (#229), compressed action
+> overhead changed the economy (#233), the fast transform changed travel
+> throughput (#232), and DP schedules were first-feasible witnesses rather than
+> optima (#241). Do not use its numeric results as corrected primary evidence;
+> see timing_correction.md and the authoritative 1x reruns.
+
 Status: config BUILT and CERTIFIED 2026-08-28 (episodes/spec_6x_fast.toml);
 heuristic-v2 baseline merged; LLM confirmation pending an AWS SSO refresh.
 Executes step R2 of docs/experiments/phase3_design.md: a level whose optimum

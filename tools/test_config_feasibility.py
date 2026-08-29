@@ -157,11 +157,11 @@ class ConfigFeasibilityTest(unittest.TestCase):
         # multiplies by 4, and so does the per-cycle yield.
         # Numbers reflect the fixture's route.length=40 round trip (=80 units
         # at default movement_speed=0.0333 = 2400 ticks) and per-batch
-        # service ticks of 46.
+        # service ticks of 49, including one visibility tick per action.
         batch_size = episode.inventory_slots  # 4 via make_episode default
-        self.assertEqual(candidate.travel_ticks_round_trip, 2400)
-        self.assertEqual(candidate.service_ticks, 46 * batch_size)
-        self.assertEqual(candidate.cycle_ticks_nominal, 2400 + 46 * batch_size)
+        self.assertEqual(candidate.travel_ticks_round_trip, 2402)
+        self.assertEqual(candidate.service_ticks, 49 * batch_size)
+        self.assertEqual(candidate.cycle_ticks_nominal, 2402 + 49 * batch_size)
         self.assertEqual(candidate.yield_units_per_cycle, 3 * batch_size)
 
     def test_thaw_threshold_tick_matches_direct_iteration(self) -> None:

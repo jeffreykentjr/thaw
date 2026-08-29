@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import math
 from pathlib import Path
 
@@ -76,8 +77,21 @@ def test_level0_zeroes_thaw_and_relaxes_drains_only():
     # L0 = compress -> zero thaw -> relax all three drains by the holdability
     # factor, and nothing else.
     for lane in lc.LANES:
-        expected["outpost"][lane]["drain_rate"] *= lc.LEVEL0_DRAIN_RELAX
+        expected["outpost"][lane]["drain_rate"] *= lc.drain_relax(
+            lc.LevelSpec(0, 6)
+        )
     assert numeric_differences(level0, expected) == []
+
+
+def test_primary_1x_keeps_base_tick_physics_exact():
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, 1))
+    for field in lc.COUNT_FIELDS + lc.SPEED_FIELDS:
+        assert lc._get(level0, field) == lc._get(BASE, field)
+    assert level0["params"]["tick_compression"] == BASE["params"][
+        "tick_compression"
+    ]
+    assert lc.drain_relax(lc.LevelSpec(0, 1)) == 0.75
+    assert lc.drain_relax(lc.LevelSpec(0, 6)) == 0.80
 
 
 def test_level0_drains_relaxed_below_naive_compression():
@@ -85,7 +99,8 @@ def test_level0_drains_relaxed_below_naive_compression():
     naive = lc.compress(BASE, 6)
     for lane in lc.LANES:
         assert level0["outpost"][lane]["drain_rate"] == pytest.approx(
-            naive["outpost"][lane]["drain_rate"] * lc.LEVEL0_DRAIN_RELAX
+            naive["outpost"][lane]["drain_rate"]
+            * lc.LEGACY_LEVEL0_DRAIN_RELAX
         )
         assert (
             level0["outpost"][lane]["drain_rate"]
@@ -228,3 +243,16 @@ def test_candidates_are_scratch_only(tmp_path):
     assert len(written) == len(lc.COMPRESSIONS) * len(lc.CANDIDATE_LAMBDAS)
     for path in written:
         assert path.name.startswith("candidate_")
+
+
+def test_legacy_experiment_artifacts_are_byte_locked():
+    manifest = lc.ROOT / "episodes" / "legacy_experiment_artifacts.sha256"
+    entries = [
+        line.split(None, 1)
+        for line in manifest.read_text().splitlines()
+        if line and not line.startswith("#")
+    ]
+    assert entries
+    for expected, relative_path in entries:
+        payload = (lc.ROOT / relative_path).read_bytes()
+        assert hashlib.sha256(payload).hexdigest() == expected, relative_path

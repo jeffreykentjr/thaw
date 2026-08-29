@@ -427,6 +427,47 @@ def test_spend_gate_blocks_when_projection_exceeds_cap():
     assert rlm.projected_would_exceed_cap(current, estimate, cap=None) is False
 
 
+def test_aggregate_spend_ledger_reserves_settles_and_blocks_duplicates(tmp_path):
+    ledger = tmp_path / "aggregate-spend.jsonl"
+    allowed, committed = rlm.reserve_aggregate_spend(
+        ledger, key="phase12:a", estimate=6.0, cap=10.0,
+    )
+    assert allowed is True
+    assert committed == pytest.approx(6.0)
+
+    # A reservation is a one-shot launch token. A restarted campaign cannot
+    # charge a second provider call to the same key.
+    allowed, committed = rlm.reserve_aggregate_spend(
+        ledger, key="phase12:a", estimate=6.0, cap=10.0,
+    )
+    assert allowed is False
+    assert committed == pytest.approx(6.0)
+
+    rlm.settle_aggregate_spend(ledger, key="phase12:a", actual=4.0)
+    rows = rlm.load_jsonl(ledger)
+    assert rlm.ledger_committed_spend_usd(rows) == pytest.approx(4.0)
+
+    allowed, committed = rlm.reserve_aggregate_spend(
+        ledger, key="phase3:b", estimate=7.0, cap=10.0,
+    )
+    assert allowed is False
+    assert committed == pytest.approx(4.0)
+
+    allowed, committed = rlm.reserve_aggregate_spend(
+        ledger, key="phase3:b", estimate=6.0, cap=10.0,
+    )
+    assert allowed is True
+    assert committed == pytest.approx(10.0)
+
+    rlm.settle_aggregate_spend(ledger, key="phase3:b", actual=2.0)
+    # Cross-campaign observed cost (4) raises a lower caller estimate (1).
+    allowed, committed = rlm.reserve_aggregate_spend(
+        ledger, key="phase3:c", estimate=1.0, cap=10.0,
+    )
+    assert allowed is True
+    assert committed == pytest.approx(10.0)
+
+
 # --------------------------------------------------------------------------- #
 # Resume and infra-only retry (execute_attempt mocked)
 # --------------------------------------------------------------------------- #
@@ -584,6 +625,20 @@ def test_scripted_commands_carry_gate_and_schedule(tmp_path):
         "schedule_level0_6x_first_feasible.json"
     )
     assert "--overrun-tolerance-ticks" in dp
+
+    primary_dp = rlm.build_command(
+        make_cell(
+            controller="dp_replay", condition_id="dp_replay_L0_k1",
+            config="level0_1x", interval_k=1,
+        ),
+        4, paths, llm_wall_cap=360,
+    )
+    assert primary_dp[primary_dp.index("--schedule") + 1].endswith(
+        "schedule_level0_1x_exhaustive.json"
+    )
+    assert primary_dp[
+        primary_dp.index("--overrun-tolerance-ticks") + 1
+    ] == "0"
 
 
 def test_manifest_records_llm_max_steps(tmp_path):

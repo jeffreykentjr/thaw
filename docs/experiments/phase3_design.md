@@ -1,5 +1,13 @@
 # Phase 3 design: a calibrated multi-axis benchmark with DP-referenced readouts
 
+> Historical-evidence notice (2026-08-29): this document describes the legacy
+> compressed/fast campaign. Its paused LLM arm serialized long actions (#228),
+> its heuristic move polling was one tick early (#229), compressed action
+> overhead changed the economy (#233), the fast transform changed travel
+> throughput (#232), and DP schedules were first-feasible witnesses rather than
+> optima (#241). Do not use its numeric results as corrected primary evidence;
+> see timing_correction.md and the authoritative 1x reruns.
+
 Status: EXECUTED and COMPLETE 2026-08-29. All five axes are certified (scripted)
 AND LLM-confirmed (Terra vs Luna), each merged after a fresh-context adversarial
 red team: R0 readouts, R1 economy (#254), R2 specialization (#255), R3
