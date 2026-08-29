@@ -24,7 +24,13 @@ PRIMARY_PAIRS = tuple(
         ROOT / "episodes" / f"{name}.toml",
         ROOT / "episodes" / "schedules" / f"schedule_{name}_exhaustive.json",
     )
-    for name in ("level0_1x", "level1_1x")
+    for name in (
+        "level0_1x",
+        "level1_1x",
+        "spec_1x",
+        "nonstat_1x",
+        "scale4_1x",
+    )
 )
 
 VERIFIED_MIN_RE = re.compile(r"verified_min=([0-9.]+)")
