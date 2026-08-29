@@ -96,10 +96,10 @@ LLM_AGENT = (BASELINES / "llm_agent.py").resolve()
 
 # level -> {compression family -> episode config name}
 LEVEL_CONFIGS = {
-    "L0": {"6x": "level0_6x", "12x": "level0_12x", "6x_fast": "level0_6x_fast"},
-    "L1": {"6x": "level1_6x", "12x": "level1_12x", "6x_fast": "level1_6x_fast"},
+    "L0": {"1x": "level0_1x", "6x": "level0_6x", "12x": "level0_12x", "6x_fast": "level0_6x_fast"},
+    "L1": {"1x": "level1_1x", "6x": "level1_6x", "12x": "level1_12x", "6x_fast": "level1_6x_fast"},
 }
-DEFAULT_FAMILY = "6x"
+DEFAULT_FAMILY = "1x"
 
 # Phase-3 axis families (R2-R4): single-axis levels paired with the L0-fast
 # reference for the axis comparison. Each is a standalone certified config with
@@ -110,7 +110,7 @@ AXIS_FAMILY_LEVELS = {
     "nonstat": [("L0", "level0_6x_fast"), ("NONSTAT", "nonstat_6x_fast")],
     "scale": [("L0", "level0_6x_fast"), ("SCALE4", "scale4_6x_fast")],
 }
-ALL_FAMILIES = ("6x", "12x", "6x_fast", "spec", "nonstat", "scale")
+ALL_FAMILIES = ("1x", "6x", "12x", "6x_fast", "spec", "nonstat", "scale")
 
 
 def family_levels(family: str) -> list[tuple[str, str]]:
@@ -131,24 +131,23 @@ LLM_MODELS = {
     "luna": "openai.gpt-5.6-luna",
 }
 
-# Placeholder cadence grids -- TBD by pilot P1 (Section 4, "Still TBD-by-pilot").
-# The rule: scripted K1/K2 span the fall region with a DP certificate at K1;
-# LLM realtime tick rates f1/f2 are chosen so the realized gap lands near K1/K2.
-# Scripted K grid extended to 48 so it spans the LLM realtime realized gaps
-# (P1: tick_rate 4 -> realized gap ~50 sim ticks), giving matched-cadence
-# comparison points across strata. K=1 is the latency-free arm.
-DEFAULT_SCRIPTED_K_GRID = (1, 8, 24, 48)
-# LLM realtime tick rates. P1: tick_rate 4 -> realized gap ~50 ticks, tick_rate
-# 2 -> ~25 ticks (realized gap = tick_rate x effective per-decision latency;
-# labeled by realized cadence, #184). The paused arm is the latency-free
-# anchor.
+# Authoritative 1x cadence grid. A free seed-1 pilot places the L0 transition
+# between K=48 (win) and K=64 (loss); the denser lower points characterize the
+# non-monotonic reactive-controller region and bracket the deployment-matched
+# replay cadence in base ticks. K=1 is the latency-free arm.
+DEFAULT_SCRIPTED_K_GRID = (1, 8, 16, 24, 32, 48, 64, 96)
+# Deployment-matched measured-latency replay rate in base ticks per wall second.
+# The paused arm is always the latency-free anchor.
 DEFAULT_LLM_REPLAY_RATES = (3.0,)
 # Compatibility alias for callers that still import the old constant name.
 DEFAULT_LLM_RT_RATES = DEFAULT_LLM_REPLAY_RATES
 
-# Frozen scripted jitter and dp_replay overrun tolerance (Section 4).
+# Frozen scripted jitter. Corrected 1x schedules model all action visibility
+# ticks and therefore certify with zero replay tolerance; legacy schedules keep
+# their historical six-tick allowance for reproduction.
 JITTER_CV = 0.5
-OVERRUN_TOLERANCE_TICKS = 6
+PRIMARY_OVERRUN_TOLERANCE_TICKS = 0
+LEGACY_OVERRUN_TOLERANCE_TICKS = 6
 
 # The DP roofline is the LATENCY-FREE optimum, certified at K=1 with the
 # #197 hard gate. By default dp_replay runs only at K=1 and the heuristic
@@ -292,10 +291,21 @@ def read_config_meta(config_name: str) -> dict:
 
 
 def schedule_path(config_name: str) -> Path:
+    mode = (
+        "exhaustive"
+        if config_name in {"level0_1x", "level1_1x"}
+        else "first_feasible"
+    )
     return (
         ROOT / "episodes" / "schedules"
-        / f"schedule_{config_name}_first_feasible.json"
+        / f"schedule_{config_name}_{mode}.json"
     ).resolve()
+
+
+def overrun_tolerance_ticks(config_name: str) -> int:
+    if config_name in {"level0_1x", "level1_1x"}:
+        return PRIMARY_OVERRUN_TOLERANCE_TICKS
+    return LEGACY_OVERRUN_TOLERANCE_TICKS
 
 
 # --------------------------------------------------------------------------- #
@@ -494,7 +504,8 @@ def build_command(
             "--synchronous", "--no-realtime",
             "--seed", str(seed),
             "--schedule", str(schedule_path(cell["config"])),
-            "--overrun-tolerance-ticks", str(OVERRUN_TOLERANCE_TICKS),
+            "--overrun-tolerance-ticks",
+            str(overrun_tolerance_ticks(cell["config"])),
             "--action-interval-ticks", str(cell["interval_k"]),
             "--action-interval-jitter-cv", str(JITTER_CV),
             "--max-steps", str(SCRIPTED_MAX_STEPS),
@@ -691,6 +702,127 @@ def projected_would_exceed_cap(current_spend, estimate, cap) -> bool:
 
 def observed_episode_costs(records) -> list[float]:
     return [float(row["cost_usd"]) for row in records if row.get("cost_usd")]
+
+
+def spend_ledger_key(cell: dict, seed: int, attempt: int) -> str:
+    return (
+        f"{cell['batch_id']}:{cell['condition_id']}:"
+        f"seed={seed}:attempt={attempt}"
+    )
+
+
+def _ledger_state(rows: list[dict]) -> dict[str, dict]:
+    state: dict[str, dict] = {}
+    for row in rows:
+        key = row.get("key")
+        if isinstance(key, str):
+            state[key] = row
+    return state
+
+
+def ledger_committed_spend_usd(rows: list[dict]) -> float:
+    total = 0.0
+    for row in _ledger_state(rows).values():
+        if row.get("status") == "settled":
+            total += float(row.get("actual_usd") or 0.0)
+        else:
+            total += float(row.get("reserved_usd") or 0.0)
+    return total
+
+
+def reserve_aggregate_spend(
+    ledger_path: Path | None, *, key: str, estimate: float,
+    cap: float | None,
+) -> tuple[bool, float]:
+    """Atomically reserve one paid attempt against a cross-campaign ledger.
+
+    An unsettled reservation survives process failure and continues to count
+    against the cap. Keys are one-shot launch tokens; reuse is refused.
+    """
+    if ledger_path is None:
+        return True, 0.0
+    ledger_path = ledger_path.resolve()
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    with deferred_termination_signals():
+        with ledger_path.open("a+") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                handle.seek(0)
+                rows = [
+                    json.loads(line)
+                    for line in handle
+                    if line.strip()
+                ]
+                state = _ledger_state(rows)
+                current = ledger_committed_spend_usd(rows)
+                observed_actual = max(
+                    (
+                        float(row.get("actual_usd") or 0.0)
+                        for row in state.values()
+                        if row.get("status") == "settled"
+                    ),
+                    default=0.0,
+                )
+                effective_estimate = max(float(estimate), observed_actual)
+                if key in state:
+                    # A prior process already launched (or completed) this
+                    # paid attempt. Refuse to launch it again: an unresolved
+                    # reservation must be reconciled deliberately rather than
+                    # risking duplicate spend under one reservation.
+                    return False, current
+                if projected_would_exceed_cap(
+                    current, effective_estimate, cap
+                ):
+                    return False, current
+                handle.seek(0, os.SEEK_END)
+                handle.write(json.dumps({
+                    "key": key,
+                    "status": "reserved",
+                    "reserved_usd": effective_estimate,
+                    "timestamp": utc_now(),
+                }, sort_keys=True) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+                return True, current + effective_estimate
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def settle_aggregate_spend(
+    ledger_path: Path | None, *, key: str, actual: float,
+) -> None:
+    if ledger_path is None:
+        return
+    ledger_path = ledger_path.resolve()
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    with deferred_termination_signals():
+        with ledger_path.open("a+") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                handle.seek(0)
+                rows = [
+                    json.loads(line)
+                    for line in handle
+                    if line.strip()
+                ]
+                previous = _ledger_state(rows).get(key)
+                if (
+                    previous is not None
+                    and previous.get("status") == "settled"
+                    and float(previous.get("actual_usd") or 0.0) == float(actual)
+                ):
+                    return
+                handle.seek(0, os.SEEK_END)
+                handle.write(json.dumps({
+                    "key": key,
+                    "status": "settled",
+                    "actual_usd": float(actual),
+                    "timestamp": utc_now(),
+                }, sort_keys=True) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 # --------------------------------------------------------------------------- #
@@ -1022,10 +1154,17 @@ def build_manifest(
         "family": args.family,
         "conditions": [cell["condition_id"] for cell in cells],
         "max_attempts": args.max_attempts,
-        "overrun_tolerance_ticks": OVERRUN_TOLERANCE_TICKS,
+        "overrun_tolerance_ticks": {
+            config: overrun_tolerance_ticks(config)
+            for config in sorted(set(levels.values()))
+        },
         "llm_wall_cap_seconds": args.llm_wall_cap_seconds,
         "llm_max_steps": args.llm_max_steps,
         "spend_cap_usd": args.max_spend_usd,
+        "aggregate_spend_ledger": (
+            str(args.spend_ledger.resolve())
+            if getattr(args, "spend_ledger", None) is not None else None
+        ),
         "episode_cost_estimate_usd": args.episode_cost_estimate_usd,
         "prices": {
             "in_per_mtok": args.price_in_per_mtok,
@@ -1108,9 +1247,20 @@ def run_condition_seed(
                     observed_episode_costs(existing),
                     args.episode_cost_estimate_usd,
                 )
-                if projected_would_exceed_cap(
-                    current, estimate, args.max_spend_usd
-                ):
+                ledger_key = spend_ledger_key(cell, seed, next_attempt)
+                allowed, aggregate_committed = reserve_aggregate_spend(
+                    getattr(args, "spend_ledger", None),
+                    key=ledger_key, estimate=estimate, cap=args.max_spend_usd,
+                )
+                local_blocked = (
+                    getattr(args, "spend_ledger", None) is None
+                    and projected_would_exceed_cap(
+                        current, estimate, args.max_spend_usd
+                    )
+                )
+                if local_blocked or not allowed:
+                    if not allowed:
+                        current = aggregate_committed
                     print(
                         f"SPEND CAP: stopping before {cell['condition_id']} "
                         f"seed={seed}: current=${current:.4f} + "
@@ -1124,6 +1274,11 @@ def run_condition_seed(
                 attempt=next_attempt, simulator=simulator, args=args,
             )
             append_summary_row(summary_path, row)
+            if cell["stratum"] == "llm":
+                settle_aggregate_spend(
+                    getattr(args, "spend_ledger", None),
+                    key=ledger_key, actual=float(row["cost_usd"]),
+                )
             print(
                 f"{cell['condition_id']} seed={seed} "
                 f"attempt={next_attempt} outcome={row['outcome']} "
@@ -1370,7 +1525,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-spend-usd", type=float, default=None,
         help="HARD cumulative-spend cap in USD for the LLM stratum "
-        "(preregistered value: 540). Default: no cap.",
+        "(corrected-campaign aggregate cap: 1500). Default: no cap.",
+    )
+    parser.add_argument(
+        "--spend-ledger", type=Path, default=None,
+        help="Shared append-only spend ledger. When provided, reservations and "
+        "actual costs from every campaign using this file count against "
+        "--max-spend-usd atomically. Unsettled reservations remain charged "
+        "after interruption.",
     )
     parser.add_argument(
         "--price-in-per-mtok", type=float, default=DEFAULT_PRICE_IN_PER_MTOK,

@@ -1,5 +1,13 @@
 # Phase 3 R1: recalibrating the economy level (L1-fast)
 
+> Historical-evidence notice (2026-08-29): this document describes the legacy
+> compressed/fast campaign. Its paused LLM arm serialized long actions (#228),
+> its heuristic move polling was one tick early (#229), compressed action
+> overhead changed the economy (#233), the fast transform changed travel
+> throughput (#232), and DP schedules were first-feasible witnesses rather than
+> optima (#241). Do not use its numeric results as corrected primary evidence;
+> see timing_correction.md and the authoritative 1x reruns.
+
 Status: calibration + certification complete 2026-08-28; LLM confirmation
 follows (Section 5). Executes step R1 of docs/experiments/phase3_design.md:
 redo L1 per the construction rule so the economy axis is certified holdable at

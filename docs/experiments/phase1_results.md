@@ -1,5 +1,13 @@
 # Phase 1 results (first campaign)
 
+> Historical-evidence notice (2026-08-29): this document describes the legacy
+> compressed/fast campaign. Its paused LLM arm serialized long actions (#228),
+> its heuristic move polling was one tick early (#229), compressed action
+> overhead changed the economy (#233), the fast transform changed travel
+> throughput (#232), and DP schedules were first-feasible witnesses rather than
+> optima (#241). Do not use its numeric results as corrected primary evidence;
+> see timing_correction.md and the authoritative 1x reruns.
+
 Status: draft, 2026-08-28. Governs the write-up of the first phase-1 campaign
 (docs/experiments/phase1_design.md). Data: rebuttal/runs/phase1_scripted_v1/
 (300 episodes, 10 cells x 30 seeds), rebuttal/runs/phase1_llm_v1/ (LLM

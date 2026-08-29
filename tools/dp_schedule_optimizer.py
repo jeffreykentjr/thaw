@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from config_feasibility import (
+    ACTION_VISIBILITY_TICKS,
     DEPOSIT_DURATION_TICKS,
     GATHER_AMOUNT,
     LANE_MAP,
@@ -138,10 +139,23 @@ def find_affecting_events(
 
 def compute_trip_phases(params: TripParams, batch_size: int) -> dict[str, int]:
     """Compute tick offsets for each trip phase."""
-    travel_out = math.ceil(params.one_way_distance / params.movement_speed) if params.one_way_distance > 0 else 0
-    gather = params.gather_duration * batch_size
-    travel_back = math.ceil(params.return_distance / params.movement_speed) if params.return_distance > 0 else 0
-    process_deposit = (params.process_duration + DEPOSIT_DURATION_TICKS) * batch_size
+    travel_out = (
+        math.ceil(params.one_way_distance / params.movement_speed)
+        + ACTION_VISIBILITY_TICKS
+        if params.one_way_distance > 0 else 0
+    )
+    gather = (params.gather_duration + ACTION_VISIBILITY_TICKS) * batch_size
+    travel_back = (
+        math.ceil(params.return_distance / params.movement_speed)
+        + ACTION_VISIBILITY_TICKS
+        if params.return_distance > 0 else 0
+    )
+    process_deposit = (
+        params.process_duration
+        + ACTION_VISIBILITY_TICKS
+        + DEPOSIT_DURATION_TICKS
+        + ACTION_VISIBILITY_TICKS
+    ) * batch_size
     return {
         "travel_out_end": travel_out,
         "gather_end": travel_out + gather,
@@ -203,7 +217,12 @@ def compute_lane_trips(
             if total_energy_use > params.max_energy:
                 continue  # impossible trip
 
-            regen_ticks = (params.process_duration + DEPOSIT_DURATION_TICKS) * batch_size
+            regen_ticks = (
+                params.process_duration
+                + ACTION_VISIBILITY_TICKS
+                + DEPOSIT_DURATION_TICKS
+                + ACTION_VISIBILITY_TICKS
+            ) * batch_size
             total_energy_regen = params.energy_regen_rate * regen_ticks
             energy_delta = total_energy_regen - total_energy_use
 
@@ -253,7 +272,12 @@ def compute_lane_trips(
                         gather_cost_r = params.gather_energy_cost * effective_batch
                         process_cost_r = params.process_energy_cost * effective_batch
                         total_use_r = travel_cost + gather_cost_r + process_cost_r
-                        regen_ticks_r = (params.process_duration + DEPOSIT_DURATION_TICKS) * effective_batch
+                        regen_ticks_r = (
+                            params.process_duration
+                            + ACTION_VISIBILITY_TICKS
+                            + DEPOSIT_DURATION_TICKS
+                            + ACTION_VISIBILITY_TICKS
+                        ) * effective_batch
                         regen_r = params.energy_regen_rate * regen_ticks_r
                         energy_delta = regen_r - total_use_r
                         if energy_delta < 0 and params.energy_regen_rate > 0:
@@ -427,7 +451,12 @@ def compute_combo_trips(
 
                     # Regen during process+deposit phases (sim regens at outpost).
                     regen_ticks = sum(
-                        (params.process_durations[i] + DEPOSIT_DURATION_TICKS)
+                        (
+                            params.process_durations[i]
+                            + ACTION_VISIBILITY_TICKS
+                            + DEPOSIT_DURATION_TICKS
+                            + ACTION_VISIBILITY_TICKS
+                        )
                         * batches[i]
                         for i in range(len(batches))
                     )
@@ -792,7 +821,6 @@ def solve(
     brute_force: bool = False,
     prior_schedule: list[dict[str, int]] | None = None,
     prior_tail_skip: int = 2,
-    prior_dp_min: float | None = None,
     progress_trace_path: Path | None = None,
     stop_on_first_feasible: bool = False,
 ) -> tuple[float, list[tuple[RoundInfo, RoundAction]]]:
@@ -854,35 +882,18 @@ def solve(
         drain_cache[cache_key] = (total_drain, min_drop)
         return total_drain, min_drop
 
-    # Round 0 ceiling: minimum buffer is bounded above by
-    # initial[ln] - drain_during_round_0[ln]. Round 0 ceiling assumes the
-    # round size matches the longest BEST-trip duration available at
-    # tick 0 (consistent with the no-spillover common case the DP will
-    # ultimately pick at tick 0).
+    # Sound objective upper bound.  A previous implementation subtracted the
+    # drain of one guessed round-0 duration and called that a ceiling.  The DP
+    # can choose a shorter first round, so schedules could exceed that value;
+    # using it for early termination mislabeled a partial search as optimal.
+    # No schedule can have a minimum buffer above its smallest initial buffer.
+    # This bound is deliberately conservative so "ceiling_reached" is a proof;
+    # normal exhaustive solves finish by exhausting the search.
     cands0 = get_candidates(0)
-    rd0_durs = [t[0].duration for t in cands0.lane_trips.values() if t]
-    rd0_durs += [c[0].duration for c in cands0.combo_trips.values() if c]
-    if rd0_durs:
-        rd0_dur = min(max(rd0_durs), horizon)
-        rd0_total_drain, _ = get_drain(0, rd0_dur)
-        ceiling = min(
-            episode.subsystems[ln].initial_buffer - rd0_total_drain[ln]
-            for ln in LANES
-        )
-    else:
-        ceiling = float("inf")
-
-    # If a prior dp_min is provided (e.g. from a shorter-horizon seed),
-    # our dp_min can't exceed it. Extending the horizon only adds rounds
-    # whose drain can pull min_buffer down; it can never raise the min.
-    # Tighten the effective ceiling so early termination fires earlier.
+    ceiling = min(
+        episode.subsystems[ln].initial_buffer for ln in LANES
+    )
     effective_ceiling = ceiling
-    if (
-        prior_dp_min is not None
-        and prior_dp_min > -1e8
-        and prior_dp_min < effective_ceiling
-    ):
-        effective_ceiling = prior_dp_min
 
     if verbose:
         parts = []
@@ -899,13 +910,7 @@ def solve(
                 )
         print(f"Tick 0 candidates: {', '.join(parts)}")
         print(f"Horizon: {horizon} ticks (variable round duration)")
-        if effective_ceiling < ceiling:
-            print(
-                f"Round 0 ceiling: {ceiling:.2f}; tightened to {effective_ceiling:.2f} "
-                f"by prior dp_min={prior_dp_min:.2f}"
-            )
-        else:
-            print(f"Round 0 ceiling: {ceiling:.2f} (theoretical max for dp_min)")
+        print(f"Objective upper bound: {ceiling:.2f} (initial minimum buffer)")
         print()
 
     # --- Change 3: Initial supply per node ---
@@ -1398,6 +1403,7 @@ def solve(
         print("Running DP...", flush=True)
 
     t0 = time.time()
+    stop_reason = "search_exhausted"
     try:
         best_min, actions = dp(0, initial_bufs, initial_supply)
     except OptimumFound as ex:
@@ -1410,10 +1416,34 @@ def solve(
                 print(f"  Early termination: hit ceiling {ceiling:.2f}", flush=True)
         best_min = ex.value
         actions = ex.actions
+        stop_reason = (
+            "first_feasible"
+            if stop_on_first_feasible
+            and ex.value < effective_ceiling - CEILING_EPSILON
+            else "objective_ceiling"
+        )
     finally:
         if progress_trace_fh is not None:
             progress_trace_fh.close()
     dp_time = time.time() - t0
+    solve.last_metadata = {
+        "solver_mode": (
+            "first_feasible" if stop_on_first_feasible else "exhaustive_max_min"
+        ),
+        "objective": "maximize_minimum_subsystem_buffer",
+        "objective_ceiling": float(effective_ceiling),
+        "objective_upper_bound": float(effective_ceiling),
+        "optimality_status": (
+            "feasibility_witness"
+            if stop_on_first_feasible else
+            "ceiling_reached"
+            if stop_reason == "objective_ceiling" else
+            "search_complete"
+        ),
+        "stop_reason": stop_reason,
+        "states_visited": int(states_visited),
+        "solve_wall_seconds": float(dp_time),
+    }
 
     if verbose:
         print(f"DP complete: {states_visited} states, {dp_time:.1f}s")
@@ -1740,6 +1770,16 @@ def main(argv: list[str] | None = None) -> int:
     print()
 
     if args.verify_only is not None:
+        solve_metadata = {
+            "solver_mode": "verify_only",
+            "objective": None,
+            "objective_ceiling": None,
+            "objective_upper_bound": None,
+            "optimality_status": "not_applicable",
+            "stop_reason": "verify_only",
+            "states_visited": 0,
+            "solve_wall_seconds": 0.0,
+        }
         schedule_payload = _load_schedule_json(args.verify_only, "--verify-only")
         schedule_rounds = schedule_payload["rounds"]
         # With variable per-round durations (Option 2), each JSON round's
@@ -1786,10 +1826,10 @@ def main(argv: list[str] | None = None) -> int:
             brute_force=args.brute_force,
             prior_schedule=prior_schedule,
             prior_tail_skip=args.prior_tail_skip,
-            prior_dp_min=prior_dp_min,
             progress_trace_path=args.progress_trace,
             stop_on_first_feasible=args.stop_on_first_feasible,
         )
+        solve_metadata = dict(solve.last_metadata)
         round_actions = actions
 
     per_round_trace: list[dict] | None = [] if (args.verbose or args.trace_out or args.verify_only) else None
@@ -1879,6 +1919,7 @@ def main(argv: list[str] | None = None) -> int:
             "agents": episode.agent_count,
             "verdict": "feasible" if not depleted else "infeasible",
             "dp_min": dp_min,
+            **solve_metadata,
             "verified_min": min_buf,
             "min_buffer_lane": min_lane,
             "min_buffer_tick": min_tick,

@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from config_feasibility import (
+    ACTION_VISIBILITY_TICKS,
     DEPOSIT_DURATION_TICKS,
     GATHER_AMOUNT,
     LANE_MAP,
@@ -299,6 +300,7 @@ def simulate_trip_at_tick(
 
     # Phase 2: Travel to resource zone
     traverse(params.one_way_distance)
+    tick += ACTION_VISIBILITY_TICKS
 
     # Phase 3: Gather N times
     # Correctness trap #6: tick_resources checks Accessible on each tick.
@@ -317,10 +319,14 @@ def simulate_trip_at_tick(
         if energy <= 0.0:
             exhausted = True
         gathers_completed += 1
+        tick += ACTION_VISIBILITY_TICKS
 
     if gathers_completed == 0:
         # Must return empty-handed
         traverse(params.return_distance)
+        for _ in range(ACTION_VISIBILITY_TICKS):
+            try_regen()
+            tick += 1
         return TripResult(
             batch_size=batch_size,
             recharge_ticks=recharge_ticks,
@@ -337,6 +343,9 @@ def simulate_trip_at_tick(
 
     # Phase 4: Travel back to outpost
     traverse(params.return_distance)
+    for _ in range(ACTION_VISIBILITY_TICKS):
+        try_regen()
+        tick += 1
 
     # Phase 5: Process and deposit each gathered slot
     for slot_idx in range(gathers_completed):
@@ -353,10 +362,16 @@ def simulate_trip_at_tick(
         energy = max(0.0, energy - params.process_energy_cost)
         if energy <= 0.0:
             exhausted = True
+        for _ in range(ACTION_VISIBILITY_TICKS):
+            try_regen()
+            tick += 1
 
         # Deposit: regen each tick, no energy cost
         # Sim: deposit can happen even while exhausted (no exhaustion check)
         for _ in range(DEPOSIT_DURATION_TICKS):
+            try_regen()
+            tick += 1
+        for _ in range(ACTION_VISIBILITY_TICKS):
             try_regen()
             tick += 1
         units_deposited += params.yield_per_gather
@@ -589,6 +604,7 @@ def simulate_combo_trip_at_tick(
 
     # Phase 2: Travel to the zone
     traverse(params.one_way_distance)
+    tick += ACTION_VISIBILITY_TICKS
 
     # Phase 3: Gather each resource in declared order. The combo aborts early
     # if exhausted or if the access window closes before a gather completes.
@@ -615,10 +631,14 @@ def simulate_combo_trip_at_tick(
                 exhausted = True
             gathers_completed[i] += 1
             raw_consumed_per_node[params.node_ids[i]] += params.raws_per_gather[i]
+            tick += ACTION_VISIBILITY_TICKS
 
     if all(g == 0 for g in gathers_completed):
         # Empty-handed return.
         traverse(params.return_distance)
+        for _ in range(ACTION_VISIBILITY_TICKS):
+            try_regen()
+            tick += 1
         return ComboTripResult(
             batches=batches,
             recharge_ticks=recharge_ticks,
@@ -634,6 +654,9 @@ def simulate_combo_trip_at_tick(
 
     # Phase 4: Travel back to outpost
     traverse(params.return_distance)
+    for _ in range(ACTION_VISIBILITY_TICKS):
+        try_regen()
+        tick += 1
 
     # Phase 5: Process and deposit each gathered resource in declared order.
     for i, completed in enumerate(gathers_completed):
@@ -649,7 +672,13 @@ def simulate_combo_trip_at_tick(
             energy = max(0.0, energy - params.process_energy_costs[i])
             if energy <= 0.0:
                 exhausted = True
+            for _ in range(ACTION_VISIBILITY_TICKS):
+                try_regen()
+                tick += 1
             for _ in range(DEPOSIT_DURATION_TICKS):
+                try_regen()
+                tick += 1
+            for _ in range(ACTION_VISIBILITY_TICKS):
                 try_regen()
                 tick += 1
             units_deposited_per_lane[params.lanes[i]] += params.yields_per_gather[i]
@@ -802,7 +831,7 @@ def steady_state_energy(params: TripParams, initial_energy: float, batch_size: i
       gather = N * base_gather_cost * harvest_noise
       process = N * base_process_cost
     Regen per trip (at outpost during process + deposit):
-      regen = N * (process_duration + DEPOSIT_DURATION_TICKS) * regen_rate
+      regen = N * (process + visibility + deposit + visibility) * regen_rate
     """
     travel_cost = params.base_move_cost * (
         params.one_way_distance + params.return_distance
@@ -811,7 +840,12 @@ def steady_state_energy(params: TripParams, initial_energy: float, batch_size: i
     process_cost = batch_size * params.process_energy_cost
     total_cost = travel_cost + gather_cost + process_cost
 
-    outpost_ticks = batch_size * (params.process_duration + DEPOSIT_DURATION_TICKS)
+    outpost_ticks = batch_size * (
+        params.process_duration
+        + ACTION_VISIBILITY_TICKS
+        + DEPOSIT_DURATION_TICKS
+        + ACTION_VISIBILITY_TICKS
+    )
     total_regen = outpost_ticks * params.energy_regen_rate
 
     net = total_regen - total_cost
@@ -1983,7 +2017,16 @@ def print_single_agent_report(
         travel_rt = math.ceil(
             (params.one_way_distance + params.return_distance) / params.movement_speed
         )
-        analyzer_cycle = travel_rt + params.gather_duration + params.process_duration + DEPOSIT_DURATION_TICKS
+        analyzer_cycle = (
+            travel_rt
+            + 2 * ACTION_VISIBILITY_TICKS
+            + params.gather_duration
+            + ACTION_VISIBILITY_TICKS
+            + params.process_duration
+            + ACTION_VISIBILITY_TICKS
+            + DEPOSIT_DURATION_TICKS
+            + ACTION_VISIBILITY_TICKS
+        )
         analyzer_throughput = params.yield_per_gather / analyzer_cycle if analyzer_cycle > 0 else 0
         analyzer_total = int(analyzer_throughput * episode.horizon_ticks)
         print(f"Analyzer cycle (single-slot): {analyzer_cycle} ticks")

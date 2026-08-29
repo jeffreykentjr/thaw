@@ -1,5 +1,13 @@
 # Phase 2 results: the cadence-fair capability campaign
 
+> Historical-evidence notice (2026-08-29): this document describes the legacy
+> compressed/fast campaign. Its paused LLM arm serialized long actions (#228),
+> its heuristic move polling was one tick early (#229), compressed action
+> overhead changed the economy (#233), the fast transform changed travel
+> throughput (#232), and DP schedules were first-feasible witnesses rather than
+> optima (#241). Do not use its numeric results as corrected primary evidence;
+> see timing_correction.md and the authoritative 1x reruns.
+
 Status: complete, 2026-08-28. Executes docs/experiments/phase2_design.md.
 Data: rebuttal/runs/phase2_v1/ (320 scripted + 80 LLM episodes, plus one
 terra_L0_paused rerun; summary.jsonl, manifest.json, analysis/). Spend: $397
