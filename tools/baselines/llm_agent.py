@@ -5,6 +5,7 @@ import argparse
 import asyncio
 import copy
 import json
+import math
 import os
 import re
 import statistics
@@ -39,6 +40,8 @@ from openreward.observation import render_observation_json
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
+    AdvanceTicksParams,
+    WaitForParams,
     MoveParams,
     GatherParams,
     ProcessParams,
@@ -66,6 +69,60 @@ TOOLS = [
                     "agent_id": {
                         "type": "integer",
                         "description": "Agent to observe (0-3)",
+                    },
+                },
+                "required": ["agent_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "advance_ticks",
+            "description": (
+                "Advance a paused non-blocking simulation by an explicit number "
+                "of ticks, then observe one agent. Use this to progress multiple "
+                "concurrent in-flight actions without replacing them."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ticks": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "Paused simulator ticks to advance (1-1000)",
+                    },
+                    "agent_id": {
+                        "type": "integer",
+                        "description": "Agent whose observation to return",
+                    },
+                },
+                "required": ["ticks", "agent_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "wait_for",
+            "description": (
+                "Advance a paused non-blocking simulation until the selected "
+                "agent's current action resolves, while every other agent also "
+                "continues progressing."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "agent_id": {
+                        "type": "integer",
+                        "description": "Agent whose in-flight action to await",
+                    },
+                    "max_ticks": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "Safety cap for paused ticks (default 1000)",
                     },
                 },
                 "required": ["agent_id"],
@@ -271,6 +328,7 @@ def build_tools(
     *,
     synchronous,
     sync_tool_mode="blocking",
+    latency_replay=False,
     gather_duration=15,
     process_duration=30,
 ):
@@ -283,11 +341,23 @@ def build_tools(
     the durations down.
     """
     tools = copy.deepcopy(TOOLS)
+    if not synchronous or sync_tool_mode != "nonblocking" or latency_replay:
+        tools = [
+            item for item in tools
+            if item["function"]["name"] not in {"advance_ticks", "wait_for"}
+        ]
 
-    if synchronous and sync_tool_mode == "legacy_pending":
+    if synchronous and sync_tool_mode in {"legacy_pending", "nonblocking"}:
+        clock_guidance = (
+            "Simulation time advances automatically from measured inference "
+            "latency between turns. "
+            if latency_replay else
+            "Command other agents, then use advance_ticks or wait_for to progress time. "
+        )
         long_action_note = (
-            "In this legacy synchronous mode each tool call advances only one tick, "
-            "so long actions may return pending repeatedly until they complete. "
+            "In paused non-blocking mode, dispatch advances one tick and returns "
+            "started or pending. Do not replace an in-flight action; command other "
+            f"agents. {clock_guidance}"
         )
     else:
         long_action_note = (
@@ -346,6 +416,8 @@ def build_tools(
 
 _DISPATCH = {
     "observe": lambda env, args: env.observe(ObserveParams(**args)),
+    "advance_ticks": lambda env, args: env.advance_ticks(AdvanceTicksParams(**args)),
+    "wait_for": lambda env, args: env.wait_for(WaitForParams(**args)),
     "move_to": lambda env, args: env.move_to(MoveParams(**args)),
     "gather": lambda env, args: env.gather(GatherParams(**args)),
     "process": lambda env, args: env.process(ProcessParams(**args)),
@@ -371,7 +443,10 @@ def dispatch_tool_call(env, name, args):
 # structured JSON (S3, #208). get_rules returns a rules reference, not an
 # observation, so it keeps its text payload.
 _OBSERVATION_TOOLS = frozenset(
-    {"observe", "move_to", "gather", "process", "deposit", "repel"}
+    {
+        "observe", "advance_ticks", "wait_for", "move_to", "gather",
+        "process", "deposit", "repel",
+    }
 )
 
 # Tools that actually dispatch an action to the sim (a decision that consumes
@@ -488,7 +563,13 @@ def realized_cadence_from_dispatch_ticks(dispatch_ticks):
     return mean_gap, cv, len(dispatch_ticks)
 
 
-def build_llm_gate_metadata(dispatch_ticks, *, realtime, tick_rate):
+def build_llm_gate_metadata(
+    dispatch_ticks,
+    *,
+    realtime,
+    tick_rate,
+    latency_replay_rate=None,
+):
     """Build the RESULT_JSON "gate" dict for the LLM stratum (S4, #209).
 
     Shape-compatible with the scripted agents' LatencyGate.result_metadata so
@@ -522,10 +603,37 @@ def build_llm_gate_metadata(dispatch_ticks, *, realtime, tick_rate):
         "rate_limit_skips": None,
         "k0_k1_identical_by_design": False,
         # LLM-specific descriptors of the cadence arm:
-        "mode": "realtime" if realtime else "paused",
-        "tick_rate": tick_rate if realtime else None,
-        "gap_unit": "sim_ticks" if realtime else "advanced_ticks",
+        "mode": (
+            "latency_replay" if latency_replay_rate is not None
+            else "realtime" if realtime
+            else "paused"
+        ),
+        "tick_rate": (
+            latency_replay_rate if latency_replay_rate is not None
+            else tick_rate if realtime
+            else None
+        ),
+        "gap_unit": (
+            "base_ticks" if latency_replay_rate is not None
+            else "sim_ticks" if realtime
+            else "advanced_ticks"
+        ),
     }
+
+
+def latency_replay_ticks(
+    elapsed_seconds: float,
+    tick_rate: float,
+    fractional_carry: float = 0.0,
+) -> tuple[int, float]:
+    """Convert measured latency to base ticks without per-turn rounding bias."""
+    if elapsed_seconds < 0.0:
+        raise ValueError("elapsed_seconds must be non-negative")
+    if tick_rate <= 0.0:
+        raise ValueError("tick_rate must be positive")
+    total = fractional_carry + elapsed_seconds * tick_rate
+    whole_ticks = math.floor(total + 1e-12)
+    return whole_ticks, total - whole_ticks
 
 
 # -- Context management --
@@ -922,6 +1030,10 @@ def semantic_action_valid(action_result):
 
 def run_agent(args):
     """Run the LLM baseline agent."""
+    sync_tool_mode = getattr(args, "sync_tool_mode", None)
+    if sync_tool_mode is None:
+        sync_tool_mode = "nonblocking" if args.synchronous else "blocking"
+    latency_replay_rate = getattr(args, "latency_replay_rate", None)
     api_model = args.api_model or args.model
     if args.provider == "lm-studio":
         if OpenAI is None:
@@ -977,6 +1089,7 @@ def run_agent(args):
         "tick_rate": args.tick_rate,
         "synchronous": args.synchronous,
         "realtime": args.realtime,
+        "sync_action_mode": sync_tool_mode,
         "prompt_variant": args.prompt_variant,
     }
     if args.seed is not None:
@@ -987,7 +1100,6 @@ def run_agent(args):
 
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
     env.setup()
-    sync_tool_mode = getattr(args, "sync_tool_mode", "blocking")
     # Episode-derived durations for tool docs and strategy hints (#187):
     # mirror server.py's _apply_config_derived_tool_docs so the baseline's
     # prompt surfaces track the real config instead of hardcoded 15/30/60.
@@ -999,6 +1111,7 @@ def run_agent(args):
         env._agent_count,
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
+        latency_replay=latency_replay_rate is not None,
         gather_duration=gather_duration,
         process_duration=process_duration,
     )
@@ -1056,6 +1169,41 @@ def run_agent(args):
         provider_error = None
         infrastructure_error = None
         wall_budget_exhausted = False
+        latency_tick_carry = 0.0
+        latency_replay_total_ticks = 0
+        last_latency_advanced_ticks = 0
+
+        def apply_latency_replay(inference_wall_ms):
+            """Advance paused time for one completed provider request window."""
+            nonlocal latency_tick_carry, latency_replay_total_ticks
+            nonlocal last_latency_advanced_ticks, last_tick, finished
+            last_latency_advanced_ticks = 0
+            if latency_replay_rate is None:
+                return 0
+            elapsed_seconds = max(0.0, float(inference_wall_ms) / 1000.0)
+            elapsed_seconds += max(0.0, float(args.injected_delay))
+            ticks, latency_tick_carry = latency_replay_ticks(
+                elapsed_seconds,
+                float(latency_replay_rate),
+                latency_tick_carry,
+            )
+            remaining = ticks
+            while remaining > 0 and not finished:
+                chunk = min(remaining, 1000)
+                clock_result = env.advance_ticks(AdvanceTicksParams(
+                    ticks=chunk,
+                    agent_id=0,
+                ))
+                metadata = clock_result.metadata or {}
+                advanced = int(metadata.get("advanced_ticks", 0) or 0)
+                last_latency_advanced_ticks += advanced
+                latency_replay_total_ticks += advanced
+                last_tick = int(metadata.get("tick_after", last_tick) or last_tick)
+                finished = bool(clock_result.finished)
+                if advanced <= 0:
+                    break
+                remaining -= advanced
+            return last_latency_advanced_ticks
 
         def current_buffer_snapshot():
             if not env.bridge:
@@ -1145,6 +1293,8 @@ def run_agent(args):
                     "dispatched": False,
                     "model_response": model_response,
                     "tool_metadata": None,
+                    "latency_replay_rate": latency_replay_rate,
+                    "latency_advanced_ticks": last_latency_advanced_ticks,
                 },
             )
             step += 1
@@ -1200,6 +1350,7 @@ def run_agent(args):
                         inference_wall_ms = (
                             time.monotonic() - inference_wall_start
                         ) * 1000
+                        apply_latency_replay(inference_wall_ms)
                         log_control_event(
                             "wall_budget_exhausted",
                             action_name="provider_request",
@@ -1214,6 +1365,7 @@ def run_agent(args):
                     inference_wall_ms = (
                         time.monotonic() - inference_wall_start
                     ) * 1000
+                    apply_latency_replay(inference_wall_ms)
                     log_control_event(
                         "provider_failure",
                         action_name="provider_request",
@@ -1229,6 +1381,7 @@ def run_agent(args):
                     inference_wall_ms = (
                         time.monotonic() - inference_wall_start
                     ) * 1000
+                    apply_latency_replay(inference_wall_ms)
                     log_control_event(
                         "infrastructure_error",
                         action_name="provider_request",
@@ -1252,6 +1405,9 @@ def run_agent(args):
                 time.sleep(1)
                 continue
             inference_wall_ms = (time.monotonic() - inference_wall_start) * 1000
+            apply_latency_replay(inference_wall_ms)
+            if finished:
+                break
             served_model = response.served_model
             if args.provider == "lm-studio" and served_model != api_model:
                 infrastructure_error = (
@@ -1305,6 +1461,8 @@ def run_agent(args):
                 ),
                 "conversation_reset": response.conversation_reset,
                 "model_response": True,
+                "latency_replay_rate": latency_replay_rate,
+                "latency_advanced_ticks": last_latency_advanced_ticks,
             }
 
             if len(assistant_msg.tool_calls) > 1:
@@ -1714,6 +1872,9 @@ def run_agent(args):
             "prompt_variant": args.prompt_variant,
             "synchronous": args.synchronous,
             "realtime": args.realtime,
+            "sync_action_mode": sync_tool_mode,
+            "latency_replay_rate": latency_replay_rate,
+            "latency_replay_total_ticks": latency_replay_total_ticks,
             "injected_delay_ms": injected_delay_ms,
             "condition_id": args.condition_id,
             "run_id": args.run_id,
@@ -1724,6 +1885,7 @@ def run_agent(args):
                 dispatch_ticks,
                 realtime=args.realtime,
                 tick_rate=args.tick_rate,
+                latency_replay_rate=latency_replay_rate,
             ),
         }
         if provider_error and not terminal_data:
@@ -1781,6 +1943,25 @@ def main():
     parser.add_argument(
         "--synchronous", action="store_true",
         help="Run through the manual-step synchronous bridge mode",
+    )
+    parser.add_argument(
+        "--sync-tool-mode",
+        choices=("blocking", "nonblocking"),
+        default=None,
+        help=(
+            "Synchronous long-action behavior. Defaults to nonblocking for "
+            "synchronous runs and blocking otherwise."
+        ),
+    )
+    parser.add_argument(
+        "--latency-replay-rate",
+        type=float,
+        default=None,
+        metavar="HZ",
+        help=(
+            "In paused nonblocking mode, convert measured inference latency "
+            "to simulator ticks at HZ before processing each model response."
+        ),
     )
     parser.add_argument(
         "--no-realtime",
@@ -1876,6 +2057,8 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    if args.sync_tool_mode is None:
+        args.sync_tool_mode = "nonblocking" if args.synchronous else "blocking"
     if not args.realtime and not args.synchronous:
         parser.error(
             "--no-realtime requires --synchronous: a paused sim has no wall "
@@ -1884,6 +2067,17 @@ def main():
         )
     if args.injected_delay < 0.0:
         parser.error("--injected-delay must be non-negative")
+    if args.latency_replay_rate is not None:
+        if args.latency_replay_rate <= 0.0:
+            parser.error("--latency-replay-rate must be positive")
+        if not args.synchronous or args.realtime:
+            parser.error(
+                "--latency-replay-rate requires --synchronous --no-realtime"
+            )
+        if args.sync_tool_mode != "nonblocking":
+            parser.error(
+                "--latency-replay-rate requires --sync-tool-mode nonblocking"
+            )
     run_agent(args)
 
 

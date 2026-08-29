@@ -27,7 +27,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from openreward.server import ThawEnvironment, ObserveParams, MoveParams, GatherParams
+from openreward.server import (
+    AdvanceTicksParams,
+    GatherParams,
+    MoveParams,
+    ObserveParams,
+    ThawEnvironment,
+    WaitForParams,
+)
 from openreward import tasks as task_module
 
 
@@ -368,13 +375,16 @@ def _run_observe_then_noop(observe_count: int) -> dict:
         env.teardown()
 
 
-def _make_action_env(*, synchronous: bool) -> ThawEnvironment:
+def _make_action_env(
+    *, synchronous: bool, sync_action_mode: str = "blocking",
+) -> ThawEnvironment:
     env = ThawEnvironment(task_spec={
         "config": "route_interconnected",
         "tick_rate": 10,
         "realtime": not synchronous,
         "seed": 42,
         "synchronous": synchronous,
+        "sync_action_mode": sync_action_mode,
     })
     env.setup()
     return env
@@ -473,6 +483,44 @@ def test_continuous_long_actions_return_pending():
         assert move_meta.get("action_result") == "pending", move_meta
         assert move_meta.get("action_elapsed_ticks") == 1, move_meta
         print(f"move_result={move_meta.get('action_result')}", end=" ", flush=True)
+        print("PASS")
+        return True
+    finally:
+        env.teardown()
+
+
+def test_synchronous_nonblocking_actions_can_overlap():
+    """Paused non-blocking dispatch keeps both agents in flight together."""
+    print("test_synchronous_nonblocking_actions_can_overlap ... ", end="", flush=True)
+
+    env = _make_action_env(synchronous=True, sync_action_mode="nonblocking")
+    try:
+        target_x, target_y = _first_zone_target(env)
+        action = {"Move": {"target": {"x": target_x, "y": target_y}}}
+        first = env._execute_action_sync(0, action)
+        second = env._execute_action_sync(1, action)
+        for result in (first, second):
+            metadata = result.metadata or {}
+            assert metadata.get("blocking_synchronous_action") is False, metadata
+            assert metadata.get("sync_action_mode") == "nonblocking", metadata
+            assert metadata.get("action_elapsed_ticks") == 1, metadata
+            assert metadata.get("action_result") in {"started", "pending"}, metadata
+
+        all_obs = env.bridge.get_all_latest()
+        for aid in (0, 1):
+            outcome = (all_obs[aid].get("last_action_outcome") or {})
+            assert outcome.get("result") in {"started", "pending"}, outcome
+
+        before = int(all_obs[0].get("tick", 0))
+        advanced = env.advance_ticks(AdvanceTicksParams(ticks=3, agent_id=0))
+        advanced_meta = advanced.metadata or {}
+        assert advanced_meta.get("advanced_ticks") == 3, advanced_meta
+        assert advanced_meta.get("tick_after") == before + 3, advanced_meta
+
+        waited = env.wait_for(WaitForParams(agent_id=0, max_ticks=1000))
+        wait_meta = waited.metadata or {}
+        assert wait_meta.get("wait_status") == "resolved", wait_meta
+        assert wait_meta.get("advanced_ticks", 0) > 0, wait_meta
         print("PASS")
         return True
     finally:
@@ -2973,6 +3021,7 @@ _LIVE_SIM_TESTS = [
     "test_geometry_grounding_in_prompt_and_observation",
     "test_synchronous_long_actions_block",
     "test_continuous_long_actions_return_pending",
+    "test_synchronous_nonblocking_actions_can_overlap",
     "test_synchronous_observe_is_free",
     "test_gather_by_resource_type_resolves_or_rejects",
     "test_move_to_dispatched_target_header",
@@ -3233,6 +3282,7 @@ def main():
         test_synchronous_observe_is_free,
         test_synchronous_long_actions_block,
         test_continuous_long_actions_return_pending,
+        test_synchronous_nonblocking_actions_can_overlap,
         test_gather_by_resource_type_resolves_or_rejects,
         test_move_to_dispatched_target_header,
         test_record_command_annotates_location_at_dispatch,

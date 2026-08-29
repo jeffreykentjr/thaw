@@ -131,6 +131,31 @@ class LlmAgentIntegrityTest(unittest.TestCase):
             self.assertNotIn("Takes 30 ticks", fn["description"])
             self.assertNotIn("doubled to 60", fn["description"])
 
+    def test_clock_tools_only_exist_for_manual_nonblocking_mode(self):
+        manual = llm_agent.build_tools(
+            2, synchronous=True, sync_tool_mode="nonblocking",
+        )
+        manual_names = {item["function"]["name"] for item in manual}
+        self.assertIn("advance_ticks", manual_names)
+        self.assertIn("wait_for", manual_names)
+
+        replay = llm_agent.build_tools(
+            2,
+            synchronous=True,
+            sync_tool_mode="nonblocking",
+            latency_replay=True,
+        )
+        replay_names = {item["function"]["name"] for item in replay}
+        self.assertNotIn("advance_ticks", replay_names)
+        self.assertNotIn("wait_for", replay_names)
+
+        blocking = llm_agent.build_tools(
+            2, synchronous=True, sync_tool_mode="blocking",
+        )
+        blocking_names = {item["function"]["name"] for item in blocking}
+        self.assertNotIn("advance_ticks", blocking_names)
+        self.assertNotIn("wait_for", blocking_names)
+
     def test_build_system_message_threads_durations_and_tick_compression(self):
         """#187/#186: the strategy hints quote process_duration * 2 for the
         power-offline case and scale the integrity-drain base by the config's
@@ -233,6 +258,28 @@ class LlmAgentIntegrityTest(unittest.TestCase):
         self.assertEqual(realtime["tick_rate"], 4.0)
         # Gate dict must be JSON-serializable for RESULT_JSON.
         json.dumps(realtime)
+
+        replay = llm_agent.build_llm_gate_metadata(
+            [2, 17],
+            realtime=False,
+            tick_rate=10.0,
+            latency_replay_rate=3.0,
+        )
+        self.assertEqual(replay["mode"], "latency_replay")
+        self.assertEqual(replay["gap_unit"], "base_ticks")
+        self.assertEqual(replay["tick_rate"], 3.0)
+
+    def test_latency_replay_fractional_carry_avoids_rounding_bias(self):
+        carry = 0.0
+        emitted = []
+        for _ in range(10):
+            ticks, carry = llm_agent.latency_replay_ticks(0.05, 3.0, carry)
+            emitted.append(ticks)
+        self.assertEqual(sum(emitted), 1)
+        self.assertAlmostEqual(carry, 0.5)
+        ticks, carry = llm_agent.latency_replay_ticks(0.5, 3.0, carry)
+        self.assertEqual(ticks, 2)
+        self.assertAlmostEqual(carry, 0.0)
 
     def test_fit_observation_json_always_valid_and_keeps_core(self):
         """S3/#208: over-budget observations are trimmed structurally, never by
