@@ -10,3 +10,6 @@ pandas
 PyYAML
 toml
 pydantic
+boto3
+openai
+aws-bedrock-token-generator

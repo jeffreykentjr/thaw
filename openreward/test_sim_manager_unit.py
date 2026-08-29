@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from openreward.sim_manager import _find_thaw_sim_binary
+from openreward.sim_manager import SimManager, _find_thaw_sim_binary
 
 
 class SimulatorBinarySelectionTest(unittest.TestCase):
@@ -30,6 +30,17 @@ class SimulatorBinarySelectionTest(unittest.TestCase):
         ):
             with self.assertRaisesRegex(FileNotFoundError, "THAW_SIM_BINARY"):
                 _find_thaw_sim_binary()
+
+    def test_metrics_path_can_be_isolated_per_controller_process(self):
+        with mock.patch.dict(
+            os.environ,
+            {"THAW_METRICS_PATH": "/tmp/thaw-test-metrics.bin"},
+            clear=False,
+        ):
+            manager = SimManager("level0_1x")
+        self.assertEqual(
+            manager._metrics_path, "/tmp/thaw-test-metrics.bin"
+        )
 
 
 if __name__ == "__main__":

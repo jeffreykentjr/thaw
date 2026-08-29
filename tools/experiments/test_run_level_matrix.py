@@ -641,6 +641,12 @@ def test_scripted_commands_carry_gate_and_schedule(tmp_path):
     ] == "0"
 
 
+def test_attempt_paths_isolate_simulator_metrics(tmp_path):
+    paths = rlm.output_paths(tmp_path, llm_cell(), seed=3, attempt=2)
+    assert paths["metrics"].parent.name == "metrics"
+    assert paths["metrics"].name.endswith("_s3_a2.bin")
+
+
 def test_manifest_records_llm_max_steps(tmp_path):
     args = _args_for(tmp_path, llm_max_steps=800)
     cells = rlm.enumerate_cells(
