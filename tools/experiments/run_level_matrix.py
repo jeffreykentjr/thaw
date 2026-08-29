@@ -401,13 +401,22 @@ def enumerate_cells(
     cells: list[dict] = []
     for level, config_name in family_levels(family):
         max_ticks = read_config_meta(config_name)["max_ticks"]
-        cells.extend(
-            scripted_cells(
+        level_scripted = scripted_cells(
                 batch_id=batch_id, family=family, level=level,
                 config_name=config_name, max_ticks=max_ticks, k_grid=k_grid,
                 dp_k_grid=dp_k_grid,
             )
-        )
+        cells.extend(level_scripted)
+        if family == "spec" and level == "SPEC":
+            for cell in level_scripted:
+                if cell["controller"] != "heuristic":
+                    continue
+                v2 = dict(cell)
+                v2["controller"] = "heuristic_v2"
+                v2["condition_id"] = v2["condition_id"].replace(
+                    "heuristic_", "heuristic_v2_", 1
+                )
+                cells.append(v2)
         cells.extend(
             llm_cells(
                 batch_id=batch_id, family=family, level=level,
@@ -496,8 +505,8 @@ def build_command(
     llm_max_steps: int = LLM_MAX_STEPS,
 ) -> list[str]:
     controller = cell["controller"]
-    if controller == "heuristic":
-        return [
+    if controller in {"heuristic", "heuristic_v2"}:
+        command = [
             str(PYTHON), str(HEURISTIC_AGENT),
             "--config", cell["config"],
             "--synchronous", "--no-realtime",
@@ -506,6 +515,9 @@ def build_command(
             "--action-interval-jitter-cv", str(JITTER_CV),
             "--max-steps", str(SCRIPTED_MAX_STEPS),
         ]
+        if controller == "heuristic_v2":
+            command.append("--lane-assignment")
+        return command
     if controller == "dp_replay":
         return [
             str(PYTHON), str(DP_REPLAY_AGENT),
