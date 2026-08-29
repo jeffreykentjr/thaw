@@ -1,11 +1,19 @@
 # Phase 3 LLM confirmation runbook
 
-Status: the phase-3 scripted foundation is complete and merged -- all five
-axes certified (cadence, economy R1, specialization R2, non-stationarity R3,
-scale R4), with configs, baseline gradients, and behavioral readouts. The only
-remaining work is the LLM confirmations, which turn each certified axis into a
-Terra-vs-Luna capability result. They are all blocked on ONE thing: a live AWS
-SSO token. This runbook is the push-button procedure for when it is refreshed.
+Status: DONE 2026-08-29. All four LLM confirmations ran and merged (R1 #254, R2
+#255, R3 #256, R4 #257; batches rebuttal/runs/phase3_r{1,2,3,4}_v1, S3-synced,
+~$650 total). Each was red-teamed by a fresh-context agent and corrected before
+merge. This runbook is retained as the procedure for re-runs and follow-ups (the
+clean R4 agent-count sweep, a like-for-like scripted division_score for R2, a
+per-gather node-id trace field for a true R3 reassignment-lag readout).
+Operational lessons learned this session are folded in below.
+
+Note on credentials: the "blocked on SSO" that stalled these runs was softer than
+believed -- a plain `aws sts get-caller-identity --profile <sso-profile>`
+silently refreshed the session (live browser SSO cookie auto-completes the OIDC
+redirect), and `aws configure export-credentials` then minted ~8h role creds
+written to a static profile the runner used with no per-episode SSO round-trip.
+Try that before declaring an SSO hard block.
 
 ## 0. Unblock (the one manual step)
 

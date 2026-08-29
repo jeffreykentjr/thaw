@@ -1,7 +1,17 @@
 # Phase 3 design: a calibrated multi-axis benchmark with DP-referenced readouts
 
-Status: declared 2026-08-28, AWAITING GO-AHEAD. Plan of record for work after
-phase 2 (docs/experiments/phase2_results.md). This document supersedes the
+Status: EXECUTED and COMPLETE 2026-08-29. All five axes are certified (scripted)
+AND LLM-confirmed (Terra vs Luna), each merged after a fresh-context adversarial
+red team: R0 readouts, R1 economy (#254), R2 specialization (#255), R3
+non-stationarity (#256), R4 scale (#257). Per-axis results and honest scope in
+phase3_r{1,2,3,4}_*.md Section "LLM confirmation (CONFIRMED)". Scorecard: R3
+cleanest (Terra reassigns across depletion, airtight survival separation), R1
+solid (economy axis, Terra approx heuristic / Luna collapses), R2 real but noisy
+(division_score p approx 0.02, mechanism correlational only), R4
+suggestive-but-confounded (under-utilization real, orchestration ceiling not
+isolated -- over-provisioning + economy confounds; needs a clean 2/3/4 sweep at
+matched L0). Plan of record for work after phase 2
+(docs/experiments/phase2_results.md). This document supersedes the
 go-forward framing of the master plan's Section 6 ladder (paper/docs/
 iclr_revision_plan.md): the Section 6.3 knob menu remains a valid reference
 catalog, but Section 6.1's predicted controller ordering is falsified (see
