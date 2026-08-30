@@ -415,7 +415,12 @@ def _is_paused(cell: dict) -> bool:
 
 
 def _is_realtime(cell: dict) -> bool:
-    return str(cell["cadence_arm"]).startswith("rt")
+    # Historical campaigns called continuously advancing arms ``rt_*``.
+    # Corrected canonical-timing campaigns call the measured-latency arms
+    # ``replay_*``. Both are the non-paused side of the preregistered paired
+    # contrast; excluding replay arms silently empties the confirmatory family.
+    arm = str(cell["cadence_arm"])
+    return arm.startswith("rt") or arm.startswith("replay_")
 
 
 def _rt_high_cell(realtime_cells: list[dict]) -> dict | None:

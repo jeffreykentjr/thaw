@@ -354,6 +354,26 @@ def test_confirmatory_contrasts_holm(tmp_path):
     assert latency["terra"]["rt_high_arm"] == "rt_f2"
 
 
+def test_confirmatory_contrast_accepts_corrected_replay_arm(tmp_path):
+    rows = []
+    for seed in range(1, 5):
+        rows.append(
+            _row("terra", "L0", "paused", seed, "win", MAX_TICKS,
+                 stratum="llm", realized_mean_gap=48.0)
+        )
+        rows.append(
+            _row("terra", "L0", "replay_f1", seed, "loss", 2100,
+                 stratum="llm", realized_mean_gap=46.0)
+        )
+
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=3, repeats=100)
+    contrasts = analysis["latency_and_contrasts"]["confirmatory_contrasts"]
+
+    assert len(contrasts) == 1
+    assert contrasts[0]["contrast"] == "terra_L0"
+    assert contrasts[0]["n_pairs"] == 4
+
+
 def test_cadence_tolerance_flags_out_of_band_scripted_cell(tmp_path):
     # Scripted K=8 cell whose median realized gap is 12 (50% over nominal)
     # must be flagged; a K=8 cell realized at 8.5 (~6%) must not (#184).
