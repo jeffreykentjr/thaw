@@ -1,0 +1,121 @@
+{
+  "normalized_summary": "summary.normalized.jsonl",
+  "normalized_summary_sha256": "5726581cdd4ecd7c7a7ee3ff2a97b1b411e88df598599ecddf2ed5ee32921581",
+  "raw_summary": "summary.jsonl",
+  "raw_summary_sha256": "479fe31a26be4195149b2abaf5783c5f65a34fb77bf80b2c207eb4f52924bc7a",
+  "repair_count": 11,
+  "repairs": [
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 1,
+      "survival_ticks": 13537,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s1_a1.jsonl",
+      "trace_sha256": "576f29ad684ec2bf09f7d0d6db66d7e31dd42a72049a5c8c1af3dcbb87865e0b"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 2,
+      "survival_ticks": 12075,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s2_a1.jsonl",
+      "trace_sha256": "119371429123d2bb27d010a0dc28d8bc79493709fb9f61ab4b61a0db853c3265"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 3,
+      "survival_ticks": 12483,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s3_a1.jsonl",
+      "trace_sha256": "02fd888fbb8702b29c8ec7ccb1447f4a7957971bd98c8c8014f70ddbfef70109"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 4,
+      "survival_ticks": 12325,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s4_a1.jsonl",
+      "trace_sha256": "a939eefa13626a9f8fefe91a18d40aedbf5903b8a9e932994c4ab3e63737e7d5"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 5,
+      "survival_ticks": 12638,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s5_a1.jsonl",
+      "trace_sha256": "9425f973214098a472b27f4c362c4957e2eb9eb974d53316cf5d629763749f98"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 6,
+      "survival_ticks": 12690,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s6_a1.jsonl",
+      "trace_sha256": "491ed5ee48044ea9bc28c81e58a94f35a06cd17737dac0ffdc201438e11c38fb"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 7,
+      "survival_ticks": 12467,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s7_a1.jsonl",
+      "trace_sha256": "29873dcfd6184e4dd7c3c642f51c2b623025bb892760128a9eaeefae97261120"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 8,
+      "survival_ticks": 12218,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s8_a1.jsonl",
+      "trace_sha256": "6c0979f9a548241d05e6cd64f0825a4c862011ee5ebae8923fef3b500a8499f9"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "luna_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 8,
+      "survival_ticks": 10090,
+      "trace": "luna_L0_replay_f1/traces/luna_L0_replay_f1_s8_a1.jsonl",
+      "trace_sha256": "7ea82e9e30e079681c688d3c36a04ee774940c82493569794f1f478d6dfaee4c"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 9,
+      "survival_ticks": 12474,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s9_a1.jsonl",
+      "trace_sha256": "e33489e02ce591752dd10bc01878644d1646e73608b574221ec51c73c4429bf9"
+    },
+    {
+      "attempt": 1,
+      "condition_id": "terra_L0_replay_f1",
+      "max_ticks": 18000,
+      "outcome": "action_budget_exhausted",
+      "seed": 10,
+      "survival_ticks": 12699,
+      "trace": "terra_L0_replay_f1/traces/terra_L0_replay_f1_s10_a1.jsonl",
+      "trace_sha256": "0fdd5d5506e797fb0c0d520265d85900d3f6058270eb78a899080c6263a1e30e"
+    }
+  ],
+  "row_count": 107,
+  "schema_version": 1
+}

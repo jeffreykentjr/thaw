@@ -1,0 +1,165 @@
+{
+  "aggregate_spend_ledger": "~/code/thaw-corrected-spend-ledger.jsonl",
+  "batch_id": "corrected-phase12-llm-1x-v1",
+  "cadence_grid": {
+    "dp_k_grid": null,
+    "jitter_cv": 0.5,
+    "llm_arms": [
+      "paused",
+      "replay_f1"
+    ],
+    "llm_replay_rates": [
+      3.0
+    ],
+    "scripted_k_grid": [
+      1,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ]
+  },
+  "conditions": [
+    "luna_L0_paused",
+    "luna_L0_replay_f1",
+    "luna_L1_paused",
+    "luna_L1_replay_f1"
+  ],
+  "controllers": {
+    "llm": {
+      "luna": "openai.gpt-5.6-luna",
+      "terra": "openai.gpt-5.6-terra"
+    },
+    "scripted": [
+      "heuristic",
+      "dp_replay"
+    ]
+  },
+  "created": "2026-08-29T15:56:57.863035+00:00",
+  "episode_cost_estimate_usd": 25.0,
+  "family": "1x",
+  "git": {
+    "allow_unpushed": false,
+    "clean_status": "",
+    "commit": "e3849176f1e01ca0c29008f0d88cc768fbbb617e",
+    "upstream_commit": "e3849176f1e01ca0c29008f0d88cc768fbbb617e"
+  },
+  "levels": {
+    "L0": "level0_1x",
+    "L1": "level1_1x"
+  },
+  "llm_max_steps": 1600,
+  "llm_wall_cap_seconds": 5400,
+  "llm_workers": 2,
+  "max_attempts": 8,
+  "overrun_tolerance_ticks": {
+    "level0_1x": 0,
+    "level1_1x": 0
+  },
+  "prices": {
+    "in_per_mtok": 2.5,
+    "out_per_mtok": 10.0
+  },
+  "runner_command": [
+    "tools/experiments/run_level_matrix.py",
+    "--out-dir",
+    "~/code/thaw-corrected-evidence/phase12_llm_1x_v1",
+    "--batch-id",
+    "corrected-phase12-llm-1x-v1",
+    "--family",
+    "1x",
+    "--conditions",
+    "luna_L0_paused,luna_L1_paused,luna_L0_replay_f1,luna_L1_replay_f1",
+    "--seeds",
+    "2-10",
+    "--max-attempts",
+    "8",
+    "--llm-workers",
+    "2",
+    "--llm-max-steps",
+    "1600",
+    "--llm-wall-cap-seconds",
+    "5400",
+    "--max-spend-usd",
+    "1500",
+    "--episode-cost-estimate-usd",
+    "25",
+    "--spend-ledger",
+    "~/code/thaw-corrected-spend-ledger.jsonl"
+  ],
+  "runtime": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-types": "0.8.0",
+      "anyio": "4.14.2",
+      "aws-bedrock-token-generator": "1.1.0",
+      "boto3": "1.43.83",
+      "botocore": "1.43.83",
+      "h11": "0.16.0",
+      "httpcore2": "2.12.0",
+      "httpx2": "2.12.0",
+      "idna": "3.19",
+      "iniconfig": "2.3.0",
+      "jiter": "0.16.0",
+      "jmespath": "1.1.0",
+      "msgpack": "1.2.2",
+      "numpy": "2.5.2",
+      "openai": "3.6.0",
+      "packaging": "26.3",
+      "pandas": "3.0.5",
+      "pip": "25.0.1",
+      "pluggy": "1.6.0",
+      "pydantic": "2.13.5",
+      "pydantic_core": "2.46.5",
+      "pytest": "9.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "pyzmq": "27.2.0",
+      "s3transfer": "0.19.2",
+      "six": "1.17.0",
+      "sniffio": "1.3.1",
+      "toml": "0.10.2",
+      "truststore": "0.10.4",
+      "typing-inspection": "0.4.4",
+      "typing_extensions": "4.16.0",
+      "urllib3": "2.7.0"
+    },
+    "platform": "macOS-26.5-arm64-arm-64bit",
+    "python": "3.12.14 (main, Aug 25 2026, 13:50:33) [Clang 22.1.3 ]",
+    "simulator_path": "~/code/thaw-alt/target/debug/thaw-sim",
+    "simulator_sha256": "c803540a7f309515514c06cb9d6e2dbc9436493b447d043ceabbfdb780479b8e",
+    "tick_compression": 2.0
+  },
+  "s3_destination": null,
+  "scripted_workers": 1,
+  "seed_sets": {
+    "include_smoke_seed": false,
+    "llm": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "scripted": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "smoke_seed": 0
+  },
+  "spend_cap_usd": 1500.0
+}
