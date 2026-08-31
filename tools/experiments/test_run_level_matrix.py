@@ -21,10 +21,15 @@ from tools.experiments import run_level_matrix as rlm
 EXPECTED_FIELDS = {
     "schema_version", "batch_id", "condition_id", "controller", "stratum",
     "level", "config", "max_ticks", "cadence_arm", "cadence_nominal", "seed",
+    "gate_scope",
     "attempt", "outcome", "survival_ticks", "survival_fraction",
+    "termination_class", "censored", "censor_reason", "achieved_tick",
     "realized_mean_gap", "realized_cv", "realized_dispatch_count",
     "gap_unit", "cadence_mode",
     "sync_action_mode", "latency_replay_rate", "latency_replay_total_ticks",
+    "clock_mode", "dispatch_mode", "mantle_reset_interval",
+    "reasoning_effort", "max_output_tokens", "observation_char_limit",
+    "system_prompt_sha256", "tool_schema_sha256", "config_sha256",
     "tokens_prompt", "tokens_completion", "cost_usd", "plan_divergence",
     "divergence_policy", "overrun_rounds", "max_round_overrun_ticks",
     "divergence_reasons",
@@ -45,6 +50,7 @@ def make_cell(**overrides) -> dict:
         "cadence_arm": "k1",
         "cadence_nominal": {"interval_k": 1},
         "interval_k": 1,
+        "gate_scope": "global",
     }
     cell.update(overrides)
     return cell
@@ -110,6 +116,21 @@ def test_dp_replay_is_roofline_k1_only():
     assert {c["interval_k"] for c in dp} == {rlm.ROOFLINE_K}
     assert len(dp) == 2  # one per level
     assert {c["interval_k"] for c in heur} == {1, 8, 24}
+
+
+def test_per_agent_gate_enumerates_only_online_heuristic():
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="scale", k_grid=(1, 16, 32), rt_rates=(2.0,),
+        gate_scope="per_agent",
+    )
+    scripted = [c for c in cells if c["stratum"] == "scripted"]
+    assert len(scripted) == 6
+    assert {c["controller"] for c in scripted} == {"heuristic"}
+    assert {c["gate_scope"] for c in scripted} == {"per_agent"}
+    assert all(c["cadence_arm"].startswith("per_agent_k") for c in scripted)
+    assert "heuristic_L0_per_agent_k16" in {
+        c["condition_id"] for c in scripted
+    }
 
 
 def test_dp_k_grid_override_enumerates_dp_cadence_cells():
@@ -280,7 +301,7 @@ def test_survival_fraction_null_when_no_ticks():
         ("terra", {"outcome": "provider_error"}, 0, False, None, "provider_failure"),
         ("heuristic", {"outcome": "max_steps_reached"}, 0, False, None, "action_budget_exhausted"),
         ("terra", {"outcome": "infrastructure_error"}, 0, False, None, "infrastructure_failure"),
-        ("terra", {"outcome": "wall_budget_exhausted"}, 0, False, None, "infrastructure_failure"),
+        ("terra", {"outcome": "wall_budget_exhausted"}, 0, False, None, "wall_budget_exhausted"),
         ("dp_replay", {"outcome": "plan_divergence"}, 1, False, None, "plan_divergence"),
         ("heuristic", {"outcome": "win"}, 3, False, None, "infrastructure_failure"),
         ("heuristic", None, 0, False, "boom", "infrastructure_failure"),
@@ -779,11 +800,11 @@ def test_llm_commands_paused_vs_latency_replay(tmp_path):
     assert replay[replay.index("--latency-replay-rate") + 1] == "3.0"
     assert replay[replay.index("--wall-timeout") + 1] == "360"
     assert "--step-log" in replay
-    # Both arms cap steps high enough that the horizon, not the default-200
-    # step budget, is the binding limit for a winning episode.
+    # Zero disables the action cap; only terminal state or the independently
+    # classified wall guard can end a valid episode.
     assert paused[paused.index("--max-steps") + 1] == str(rlm.LLM_MAX_STEPS)
     assert replay[replay.index("--max-steps") + 1] == str(rlm.LLM_MAX_STEPS)
-    assert rlm.LLM_MAX_STEPS >= 300
+    assert rlm.LLM_MAX_STEPS == 0
 
 
 # --------------------------------------------------------------------------- #
@@ -801,7 +822,8 @@ def test_s3_destination_for_uri_when_set(tmp_path):
         batch_id="phase2-cadence-fair",
     )
     assert rlm.s3_destination_for(args) == (
-        "s3://my-bucket/thaw-experiments/phase2/2026-08-28-campaign/"
+        "s3://my-bucket/thaw-experiments/phase2/phase2-cadence-fair/"
+        "2026-08-28-campaign/"
     )
 
 
@@ -834,6 +856,9 @@ def test_run_noop_when_bucket_unset(tmp_path, monkeypatch):
     assert calls == []  # push skipped entirely: helper never invoked
     manifest = json.loads((tmp_path / "manifest.json").read_text())
     assert manifest["s3_destination"] is None
+    history = list((tmp_path / "manifests").glob("*.json"))
+    assert len(history) == 1
+    assert json.loads(history[0].read_text()) == manifest
 
 
 def test_run_pushes_when_bucket_set(tmp_path, monkeypatch):
@@ -853,7 +878,8 @@ def test_run_pushes_when_bucket_set(tmp_path, monkeypatch):
     assert kwargs["region"] == rlm.AWS_REGION
     manifest = json.loads((tmp_path / "manifest.json").read_text())
     assert manifest["s3_destination"] == (
-        f"s3://my-bucket/thaw-experiments/phase1/{tmp_path.name}/"
+        f"s3://my-bucket/thaw-experiments/phase1/phase1-level-matrix-v1/"
+        f"{tmp_path.name}/"
     )
 
 

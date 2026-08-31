@@ -4,6 +4,7 @@
 import argparse
 import asyncio
 import copy
+import hashlib
 import json
 import math
 import os
@@ -481,6 +482,10 @@ def _observation_json_content(env, agent_id, metadata, char_limit):
     return _fit_observation_json(obs_json, char_limit)
 
 
+def _sha256_text(value):
+    return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
+
+
 # Sections dropped, in order, to fit the char budget. self/base/mechanics/action
 # are never dropped -- they carry the immediate control state and the
 # config-derived truth block. available_actions is reduced to a compact form
@@ -489,8 +494,10 @@ _JSON_TRUNCATION_ORDER = (
     "events",
     "messages",
     "visible_fauna",
+    "mechanics",
     "visible_routes",
     "team",
+    "world",
 )
 
 
@@ -588,6 +595,7 @@ def build_llm_gate_metadata(
     )
     return {
         # Shared keys (mirror _latency_gate.result_metadata):
+        "scope": "llm",
         "gate_active": False,
         "requested_interval_k": None,
         "nominal_interval_k": None,
@@ -642,11 +650,12 @@ def latency_replay_ticks(
 # Thaw observations contain coordinates, IDs, and short tokens that tokenize
 # closer to 1:1 with characters than typical English prose (~3.5).
 CHARS_PER_TOKEN = 2.5
+PRIMARY_OBSERVATION_CHAR_LIMIT = 6000
 
 class RollingSummary:
     """Rolling buffer of recent action summaries."""
 
-    def __init__(self, max_chars=500):
+    def __init__(self, max_chars=4000):
         self.max_chars = max_chars
         self.buffer = ""
 
@@ -706,16 +715,28 @@ class ContextManager:
             total = self._total_tokens()
             if total <= self.max_tokens:
                 break
-            # Find first safe trim point (don't orphan tool results)
-            trim_idx = 0
-            while trim_idx < len(self.messages) - min_keep:
-                if self.messages[trim_idx].get("role") == "tool":
-                    trim_idx += 1  # skip orphaned tool results
-                else:
-                    break
-            if trim_idx >= len(self.messages) - min_keep:
-                break
-            self.messages.pop(trim_idx)
+            first = self.messages[0]
+            if first.get("role") == "assistant" and first.get("tool_calls"):
+                call_ids = {
+                    call.get("id") for call in first.get("tool_calls", [])
+                    if call.get("id")
+                }
+                end = 1
+                while end < len(self.messages) and self.messages[end].get("role") == "tool":
+                    if self.messages[end].get("tool_call_id") in call_ids:
+                        end += 1
+                    else:
+                        break
+                # Remove the assistant call and all of its adjacent results as
+                # one unit, even when the unit crosses the nominal last-four
+                # boundary. Structural validity is more important than an
+                # arbitrary message count (#249).
+                del self.messages[:end]
+            else:
+                # Standalone user/assistant messages are safe to remove. Any
+                # pre-existing orphaned tool result is removed rather than
+                # protected forever (#249).
+                del self.messages[0]
 
         # If still over budget, truncate tool result contents
         if self._total_tokens() > self.max_tokens:
@@ -760,6 +781,17 @@ class StepLogger:
         self.injected_delay_ms = injected_delay_ms
         self.fh = open(path, "w")
 
+    def log_header(self, **fields):
+        record = {
+            "trace_schema_version": 2,
+            "record_type": "episode_header",
+            "source": self.source,
+            "run_id": self.run_id,
+            **fields,
+        }
+        self.fh.write(json.dumps(record, sort_keys=True) + "\n")
+        self.fh.flush()
+
     def log(self, step, tick_before, tick_after, action_name, agent_id, tokens_prompt,
             tokens_completion, context_messages, context_est_tokens, action_valid,
             wall_clock_ms, tool_call_json, llm_reasoning, reward, model, config,
@@ -800,6 +832,8 @@ class StepLogger:
                 **(extra or {}),
             },
         )
+        record["trace_schema_version"] = 2
+        record["record_type"] = "step"
         self.fh.write(json.dumps(record) + "\n")
         self.fh.flush()
 
@@ -1091,6 +1125,7 @@ def run_agent(args):
         "realtime": args.realtime,
         "sync_action_mode": sync_tool_mode,
         "prompt_variant": args.prompt_variant,
+        "latency_replay_rate": latency_replay_rate,
     }
     if args.seed is not None:
         task_spec["seed"] = args.seed
@@ -1146,6 +1181,36 @@ def run_agent(args):
             tick_compression=tick_compression,
         )
         ctx = ContextManager(args.context_limit, system_msg)
+        tool_schema_text = json.dumps(active_tools, sort_keys=True, separators=(",", ":"))
+        config_file = Path(_project_root) / "episodes" / f"{args.config}.toml"
+        config_text = config_file.read_text() if config_file.exists() else ""
+        step_logger.log_header(
+            model=args.model,
+            api_model=api_model,
+            config=args.config,
+            seed=args.seed,
+            condition_id=args.condition_id,
+            system_prompt=system_msg,
+            system_prompt_sha256=_sha256_text(system_msg),
+            tool_schema=active_tools,
+            tool_schema_sha256=_sha256_text(tool_schema_text),
+            config_sha256=_sha256_text(config_text),
+            clock_mode=(
+                "latency_replay" if latency_replay_rate is not None
+                else "realtime" if args.realtime else "paused"
+            ),
+            dispatch_mode=sync_tool_mode,
+            tick_rate=args.tick_rate,
+            latency_replay_rate=latency_replay_rate,
+            reasoning_effort=(
+                args.reasoning_effort if args.provider == "mantle" else None
+            ),
+            max_output_tokens=args.max_output_tokens,
+            mantle_reset_interval=(
+                args.mantle_reset_interval if args.provider == "mantle" else None
+            ),
+            observation_char_limit=PRIMARY_OBSERVATION_CHAR_LIMIT,
+        )
 
         # Initial user message
         ctx.add_message({
@@ -1242,6 +1307,8 @@ def run_agent(args):
             tokens_completion=0,
             request_retries=0,
             model_response=False,
+            consume_step=True,
+            provider_extra=None,
         ):
             nonlocal step
             final_tick = last_tick if tick_after is None else int(tick_after)
@@ -1295,11 +1362,13 @@ def run_agent(args):
                     "tool_metadata": None,
                     "latency_replay_rate": latency_replay_rate,
                     "latency_advanced_ticks": last_latency_advanced_ticks,
+                    **(provider_extra or {}),
                 },
             )
-            step += 1
+            if consume_step:
+                step += 1
 
-        while step < args.max_steps and not finished:
+        while (args.max_steps <= 0 or step < args.max_steps) and not finished:
             # Check wall-clock budget
             elapsed = time.monotonic() - wall_start
             if wall_budget and elapsed >= wall_budget:
@@ -1316,6 +1385,8 @@ def run_agent(args):
             api_messages = ctx.get_messages()
             response = None
             request_retries = 0
+            output_cap_retries = 0
+            output_limit = args.max_output_tokens
             request_event_logged = False
             while response is None:
                 call_timeout = remaining_request_timeout(
@@ -1331,7 +1402,67 @@ def run_agent(args):
                         api_messages,
                         active_tools,
                         timeout_seconds=call_timeout,
+                        max_output_tokens=output_limit,
                     )
+                    if response.output_status == "incomplete":
+                        incomplete = response
+                        if (
+                            incomplete.incomplete_reason == "max_output_tokens"
+                            and output_cap_retries < 1
+                        ):
+                            output_cap_retries += 1
+                            log_control_event(
+                                "truncated_output_retry",
+                                action_name="provider_response",
+                                wall_clock_ms=(
+                                    time.monotonic() - inference_wall_start
+                                ) * 1000,
+                                provider_response_id=incomplete.provider_response_id,
+                                served_model=incomplete.served_model,
+                                tokens_prompt=incomplete.usage.prompt_tokens,
+                                tokens_completion=incomplete.usage.completion_tokens,
+                                model_response=True,
+                                consume_step=False,
+                                provider_extra={
+                                    "assistant_text": incomplete.content,
+                                    "reasoning_summary": incomplete.reasoning,
+                                    "output_status": incomplete.output_status,
+                                    "incomplete_reason": incomplete.incomplete_reason,
+                                    "max_output_tokens": incomplete.max_output_tokens,
+                                    "checkpoint_input": incomplete.checkpoint_input,
+                                },
+                            )
+                            response = None
+                            output_limit = max(2048, output_limit * 2)
+                            inference_wall_start = time.monotonic()
+                            continue
+                        provider_error = (
+                            "incomplete provider response: "
+                            f"{incomplete.incomplete_reason or 'unknown'}"
+                        )
+                        log_control_event(
+                            "truncated_output_failure",
+                            action_name="provider_response",
+                            wall_clock_ms=(
+                                time.monotonic() - inference_wall_start
+                            ) * 1000,
+                            provider_response_id=incomplete.provider_response_id,
+                            served_model=incomplete.served_model,
+                            tokens_prompt=incomplete.usage.prompt_tokens,
+                            tokens_completion=incomplete.usage.completion_tokens,
+                            model_response=True,
+                            provider_extra={
+                                "assistant_text": incomplete.content,
+                                "reasoning_summary": incomplete.reasoning,
+                                "output_status": incomplete.output_status,
+                                "incomplete_reason": incomplete.incomplete_reason,
+                                "max_output_tokens": incomplete.max_output_tokens,
+                                "checkpoint_input": incomplete.checkpoint_input,
+                            },
+                        )
+                        response = None
+                        request_event_logged = True
+                        break
                 except ProviderRequestError as e:
                     if (
                         args.provider == "mantle"
@@ -1463,6 +1594,12 @@ def run_agent(args):
                 "model_response": True,
                 "latency_replay_rate": latency_replay_rate,
                 "latency_advanced_ticks": last_latency_advanced_ticks,
+                "assistant_text": response.content,
+                "reasoning_summary": response.reasoning,
+                "output_status": response.output_status,
+                "incomplete_reason": response.incomplete_reason,
+                "max_output_tokens": response.max_output_tokens,
+                "checkpoint_input": response.checkpoint_input,
             }
 
             if len(assistant_msg.tool_calls) > 1:
@@ -1491,7 +1628,12 @@ def run_agent(args):
                     provider_response_id=response.provider_response_id,
                     reasoning=response.reasoning,
                     conversation_reset=response.conversation_reset,
+                    previous_response_id_sent=response.previous_response_id_sent,
                     served_model=response.served_model,
+                    output_status=response.output_status,
+                    incomplete_reason=response.incomplete_reason,
+                    max_output_tokens=response.max_output_tokens,
+                    checkpoint_input=response.checkpoint_input,
                 )
 
             # If no tool call, re-prompt
@@ -1743,11 +1885,17 @@ def run_agent(args):
                     # than the old prose, so give it a slightly wider floor;
                     # overflow is trimmed structurally so the payload is always
                     # valid JSON (never a mid-JSON string slice).
-                    json_char_limit = min(2200, int(available_tokens * CHARS_PER_TOKEN))
-                    json_char_limit = max(900, json_char_limit)
+                    json_char_limit = PRIMARY_OBSERVATION_CHAR_LIMIT
                     content = _observation_json_content(
                         env, agent_id, metadata, json_char_limit
                     )
+                    parsed_content = json.loads(content)
+                    if parsed_content.get("_truncated"):
+                        infrastructure_error = (
+                            "primary observation exceeded contract budget: "
+                            f"{parsed_content['_truncated']}"
+                        )
+                        break
                 else:
                     # get_rules and any other text-returning tool keep prose.
                     char_limit = min(1200, int(available_tokens * CHARS_PER_TOKEN))
@@ -1784,6 +1932,15 @@ def run_agent(args):
                         "dispatched": True,
                         "tool_metadata": trace_metadata,
                         "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
+                        "tool_result_content": content,
+                        "tool_result_chars": len(content),
+                        "observation_truncated": (
+                            parsed_content.get("_truncated", [])
+                            if name in _OBSERVATION_TOOLS else []
+                        ),
+                        "json_char_limit": (
+                            json_char_limit if name in _OBSERVATION_TOOLS else None
+                        ),
                     },
                 )
                 step += 1
@@ -1878,6 +2035,22 @@ def run_agent(args):
             "injected_delay_ms": injected_delay_ms,
             "condition_id": args.condition_id,
             "run_id": args.run_id,
+            "clock_mode": (
+                "latency_replay" if latency_replay_rate is not None
+                else "realtime" if args.realtime else "paused"
+            ),
+            "dispatch_mode": sync_tool_mode,
+            "mantle_reset_interval": (
+                args.mantle_reset_interval if args.provider == "mantle" else None
+            ),
+            "reasoning_effort": (
+                args.reasoning_effort if args.provider == "mantle" else None
+            ),
+            "max_output_tokens": args.max_output_tokens,
+            "system_prompt_sha256": _sha256_text(system_msg),
+            "tool_schema_sha256": _sha256_text(tool_schema_text),
+            "config_sha256": _sha256_text(config_text),
+            "observation_char_limit": PRIMARY_OBSERVATION_CHAR_LIMIT,
             # Realized-cadence metadata, shape-compatible with the scripted
             # agents' LatencyGate "gate" dict so S6 reads one schema across
             # strata. Analysis keys on realized_*, never nominal (#184).
@@ -1901,6 +2074,7 @@ def run_agent(args):
                     result_obj[k] = v
         else:
             result_obj["outcome"] = outcome
+            result_obj["survival_ticks"] = int(last_tick)
         print(f"RESULT_JSON: {json.dumps(result_obj)}")
 
     finally:
@@ -1922,8 +2096,8 @@ def main():
         help="Sim tick rate (default: 2)",
     )
     parser.add_argument(
-        "--max-steps", type=int, default=200,
-        help="Max tool calls before stopping (default: 200)",
+        "--max-steps", type=int, default=0,
+        help="Max tool calls before stopping; 0 disables the action cap",
     )
     parser.add_argument(
         "--model", default="qwen3.5",

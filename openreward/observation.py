@@ -929,6 +929,49 @@ def render_observation_json(
         "base": base,
         "team": _team_json(agent_id, all_obs, obs),
     }
+
+    # The simulator already applies perception_range before emitting these
+    # fields.  Surface that same map-wide state to the LLM so it is not given
+    # less information than the scripted controllers (#237).
+    visible_zones = obs.get("visible_zones", []) or []
+    visible_resources = obs.get("visible_resources", []) or []
+    if visible_zones or visible_resources:
+        resources_by_zone = {}
+        for resource in visible_resources:
+            zone_id = resource.get("zone_id")
+            resources_by_zone.setdefault(zone_id, []).append({
+                "node_id": resource.get("node_id"),
+                "type": resource.get("resource_type"),
+                "quantity": resource.get("estimated_quantity"),
+                "quality": resource.get("estimated_quality"),
+                "accessible": bool(resource.get("accessible", False)),
+                "gathered_by": resource.get("being_gathered_by"),
+            })
+        result["world"] = [
+            {
+                "zone_id": zone.get("zone_id"),
+                "thaw_level": zone.get("thaw_level"),
+                "biosphere_activity": zone.get("biosphere_activity"),
+                "has_leviathan": bool(zone.get("has_leviathan", False)),
+                "noise_level": zone.get("noise_level"),
+                "resources": sorted(
+                    resources_by_zone.pop(zone.get("zone_id"), []),
+                    key=lambda item: str(item.get("node_id")),
+                ),
+            }
+            for zone in sorted(
+                visible_zones, key=lambda item: item.get("zone_id", 0)
+            )
+        ]
+        for zone_id, resources in sorted(
+            resources_by_zone.items(), key=lambda item: str(item[0])
+        ):
+            result["world"].append({
+                "zone_id": zone_id,
+                "resources": sorted(
+                    resources, key=lambda item: str(item.get("node_id"))
+                ),
+            })
     if extraction is not None:
         result["extraction"] = extraction
 
@@ -978,6 +1021,10 @@ def render_observation_json(
             "tick_after": last_action_metadata.get("tick_after"),
         }
 
+    # Kept for backwards compatibility and direct truth checking. The primary
+    # campaign budget is large enough that this invariant block does not force
+    # dynamic team/world state out; if truncation is ever required it is the
+    # first substantive section removed by the LLM adapter.
     result["mechanics"] = _mechanics_json(episode_info)
     return result
 
@@ -1051,6 +1098,8 @@ def _build_game_summary(
     max_ticks,
     tick_rate=None,
     *,
+    clock_mode="realtime",
+    latency_replay_rate=None,
     gather_duration=15,
     process_duration=30,
     tick_compression=1.0,
@@ -1067,14 +1116,28 @@ def _build_game_summary(
     the model isn't told one rate while observing another.
     """
     duration = f"{max_ticks}" if max_ticks else "the configured number of"
-    if tick_rate:
+    if clock_mode == "paused":
         clock = (
-            f" The sim clock is {tick_rate} ticks/second, so a tick is "
-            f"{1.0 / tick_rate:.3f}s of wall time -- inference latency directly "
-            f"costs ticks where your agents are idle."
+            " The simulation is paused while you think. Thinking time is free; "
+            "ticks advance only through dispatched actions or explicit clock tools."
         )
+        pressure = "Plan carefully and keep both agents working concurrently."
+    elif clock_mode == "latency_replay":
+        replay_rate = float(latency_replay_rate or tick_rate or 0.0)
+        clock = (
+            f" Measured inference latency is replayed at {replay_rate:g} base "
+            f"ticks/second ({1.0 / replay_rate:.3f}s per tick)."
+        )
+        pressure = "Balance deliberation against the simulated time it consumes."
+    elif tick_rate:
+        clock = (
+            f" The realtime sim clock is {tick_rate:g} ticks/second, so a tick is "
+            f"{1.0 / tick_rate:.3f}s of wall time."
+        )
+        pressure = "Balance deliberation against the world time it consumes."
     else:
         clock = ""
+        pressure = "Keep the outpost alive."
     process_offline = process_duration * 2
     base_per_offline = 0.05 * tick_compression
     two_offline_drain = base_per_offline * 4  # 0.05 * 2^2 = 0.20 (× tc)
@@ -1087,7 +1150,7 @@ def _build_game_summary(
     else:
         tc_note = ""
     return f"""GAME SUMMARY:
-You are controlling agents in Thaw, a survival benchmark on an alien ice world. The benchmark is running in REAL TIME while you think and respond.{clock} You must balance how much time you spend thinking with how quickly you need to act.
+You are controlling agents in Thaw, a survival benchmark on an alien ice world.{clock} {pressure}
 
 OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (drains every tick, refilled by depositing the matching processed good) and a health value. A subsystem goes OFFLINE the moment its buffer hits 0 (its offline effect applies even while health is still above 0 -- e.g. power offline does not stop processing, it doubles the process duration); once offline, its health decays each tick until you refill the buffer. The outpost itself has integrity 100 which drains whenever one or more subsystems are offline -- that is, whenever a subsystem buffer is empty (the failure cascade), not only when health has reached 0. Win by surviving {duration} ticks. Lose if integrity reaches 0.{tc_note}
 
@@ -1160,6 +1223,9 @@ def format_initial_prompt(
     grounded=True,
     legacy_early_game_hint=False,
     tick_rate=None,
+    clock_mode="realtime",
+    dispatch_mode="nonblocking",
+    latency_replay_rate=None,
     parsed_resources=None,
 ):
     """Format the initial prompt including game summary and first observations.
@@ -1191,6 +1257,8 @@ def format_initial_prompt(
         _build_game_summary(
             max_ticks,
             tick_rate=tick_rate,
+            clock_mode=clock_mode,
+            latency_replay_rate=latency_replay_rate,
             gather_duration=gather_duration,
             process_duration=process_duration,
             tick_compression=tick_compression,
@@ -1199,10 +1267,12 @@ def format_initial_prompt(
     ]
 
     lines.append("EPISODE CONFIG:")
-    tick_rate_str = f" | Tick rate: {tick_rate} Hz" if tick_rate else ""
+    effective_rate = latency_replay_rate if clock_mode == "latency_replay" else tick_rate
+    tick_rate_str = f" | Tick rate: {effective_rate} Hz" if effective_rate and clock_mode != "paused" else ""
     tc_str = f" | Tick compression: {tick_compression:.1f}x" if abs(tick_compression - 1.0) > 1e-6 else ""
     lines.append(
-        f"  Mode: {mode} | Agents: {agent_count} | Zones: {len(zones)} "
+        f"  Mode: {mode} | Clock: {clock_mode} | Dispatch: {dispatch_mode} "
+        f"| Agents: {agent_count} | Zones: {len(zones)} "
         f"| Max ticks: {max_ticks or 'unlimited'}{tick_rate_str}{tc_str}"
     )
 
@@ -1251,9 +1321,15 @@ def format_initial_prompt(
         )
     lines.append("")
 
+    if clock_mode == "paused":
+        timing_line = "The simulation remains paused while you decide on the next call."
+    elif clock_mode == "latency_replay":
+        timing_line = "Measured inference time advances the simulation before the next call."
+    else:
+        timing_line = "The simulation continues to tick while you decide on the next call."
     lines.append(
-        f"You control all {agent_count} agents. "
-        "Each tool call commands one agent and the sim continues to tick while you decide on the next call."
+        f"You control all {agent_count} agents. Each tool call commands one "
+        f"agent. {timing_line} Long actions use {dispatch_mode} dispatch."
     )
     lines.append("")
     if legacy_early_game_hint:

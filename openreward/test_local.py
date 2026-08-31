@@ -3131,6 +3131,50 @@ def test_observation_json_mechanics_derive_from_config_params():
     return True
 
 
+def test_observation_json_surfaces_visible_world_state():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    obs = _minimal_obs()
+    obs["visible_zones"] = [
+        {"zone_id": 3, "thaw_level": 0.4, "biosphere_activity": 0.2},
+        {"zone_id": 1, "thaw_level": 0.1, "has_leviathan": True},
+    ]
+    obs["visible_resources"] = [{
+        "zone_id": 3,
+        "node_id": "ore-3",
+        "resource_type": "geothermal_ore",
+        "estimated_quantity": 7,
+        "estimated_quality": 0.8,
+        "accessible": True,
+    }]
+    rendered = render_observation_json(0, obs, {0: obs}, episode_info)
+    assert [zone["zone_id"] for zone in rendered["world"]] == [1, 3]
+    assert rendered["world"][1]["resources"][0]["node_id"] == "ore-3"
+    assert rendered["world"][1]["resources"][0]["accessible"] is True
+
+
+def test_initial_prompt_clock_language_matches_execution_mode():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    episode_info.update({"mode": "survival", "agent_count": 1, "zones": []})
+    obs = _minimal_obs()
+
+    paused = format_initial_prompt(
+        {0: obs}, episode_info, clock_mode="paused", dispatch_mode="nonblocking",
+    )
+    assert "paused while you think" in paused
+    assert "Thinking time is free" in paused
+    assert "continues to tick while you decide" not in paused
+
+    replay = format_initial_prompt(
+        {0: obs}, episode_info,
+        clock_mode="latency_replay",
+        latency_replay_rate=2.0,
+        dispatch_mode="nonblocking",
+    )
+    assert "2 base ticks/second" in replay
+    assert "Measured inference time advances the simulation" in replay
+    assert "realtime sim clock" not in replay
+
+
 def test_observation_json_integrity_drain_scales_with_offline_count():
     """S3/#208: the per-tick integrity-drain hint under base is the same
     tick_compression-scaled quadratic (unit * n_offline^2) the text surface

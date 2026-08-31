@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -41,6 +42,10 @@ class ProviderResponse:
     conversation_reset: bool = False
     previous_response_id_sent: bool = False
     served_model: str | None = None
+    output_status: str = "completed"
+    incomplete_reason: str | None = None
+    max_output_tokens: int | None = None
+    checkpoint_input: str | None = None
 
 
 def make_mantle_client(
@@ -125,6 +130,7 @@ class LmStudioProvider:
         tools: list[dict[str, Any]],
         *,
         timeout_seconds: float | None = None,
+        max_output_tokens: int | None = None,
     ) -> ProviderResponse:
         try:
             response = self.client.chat.completions.create(
@@ -291,6 +297,7 @@ class MantleProvider:
         tools: list[dict[str, Any]],
         *,
         timeout_seconds: float | None = None,
+        max_output_tokens: int | None = None,
     ) -> ProviderResponse:
         reset_used = self._reset_next
         previous_response_id_sent = (
@@ -305,14 +312,15 @@ class MantleProvider:
         else:
             input_items = self._continuation_input(messages)
 
+        output_limit = int(max_output_tokens or self.max_output_tokens)
         kwargs: dict[str, Any] = {
             "model": self.model,
             "input": input_items,
             "tools": responses_tools(tools),
             "tool_choice": self.tool_choice,
             "parallel_tool_calls": False,
-            "reasoning": {"effort": self.effort},
-            "max_output_tokens": self.max_output_tokens,
+            "reasoning": {"effort": self.effort, "summary": "auto"},
+            "max_output_tokens": output_limit,
         }
         if self._instructions:
             kwargs["instructions"] = self._instructions
@@ -357,22 +365,37 @@ class MantleProvider:
             completion_tokens=int(_get(raw_usage, "output_tokens", 0) or 0),
             reasoning_tokens=int(_get(output_details, "reasoning_tokens", 0) or 0),
         )
+        status = str(_get(response, "status") or "completed")
+        incomplete_details = _get(response, "incomplete_details")
+        incomplete_reason = _get(incomplete_details, "reason")
         response_id = _get(response, "id")
-        self._previous_response_id = str(response_id) if response_id else None
-        self._pending_outputs.clear()
-        if reset_used:
-            self._turns_since_reset = 0
-            self._reset_next = False
-        self._turns_since_reset += 1
-        if self._turns_since_reset >= self.reset_interval:
-            self._reset_next = True
+        # An output-cap retry is the same gameplay turn. Do not consume the
+        # pending tool output or advance/reset the conversation chain until a
+        # complete response is obtained (#250).
+        if status != "incomplete":
+            self._previous_response_id = str(response_id) if response_id else None
+            self._pending_outputs.clear()
+            if reset_used:
+                self._turns_since_reset = 0
+                self._reset_next = False
+            self._turns_since_reset += 1
+            if self._turns_since_reset >= self.reset_interval:
+                self._reset_next = True
         return ProviderResponse(
             content=str(_get(response, "output_text") or ""),
             tool_calls=calls,
             usage=usage,
-            provider_response_id=self._previous_response_id,
+            provider_response_id=(str(response_id) if response_id else None),
             reasoning=_reasoning_text(response),
             conversation_reset=reset_used,
             previous_response_id_sent=previous_response_id_sent,
             served_model=_get(response, "model"),
+            output_status=status,
+            incomplete_reason=(
+                str(incomplete_reason) if incomplete_reason is not None else None
+            ),
+            max_output_tokens=output_limit,
+            checkpoint_input=(
+                json.dumps(input_items, sort_keys=True) if reset_used else None
+            ),
         )

@@ -28,8 +28,9 @@ from pathlib import Path
 # measurement, never excluded (#192 soundness principle). Infra/provider are
 # excluded from denominators but tallied. plan_divergence invalidates a
 # dp_replay episode (roofline suspended, cell flagged; #197).
-CAPABILITY_FAILURES = ("loss", "action_budget_exhausted")
+CAPABILITY_FAILURES = ("loss",)
 INFRA_OUTCOMES = ("infrastructure_failure", "provider_failure")
+CENSORED_OUTCOMES = ("action_budget_exhausted", "wall_budget_exhausted")
 
 # Cell-invalid threshold: a cell with more than this fraction of unrecoverable
 # infra exclusions is invalid and must be rerun after the infra fix (Section 4).
@@ -218,8 +219,7 @@ def cadence_tolerance_check(
     }
 
 
-def build_cell(cell_key: tuple, rows: list[dict], base_seed: int, repeats: int) -> dict:
-    controller, level, cadence_arm = cell_key
+def _account(rows: list[dict]) -> dict:
     accounting = {
         "included": 0,
         "infra": 0,
@@ -227,34 +227,57 @@ def build_cell(cell_key: tuple, rows: list[dict], base_seed: int, repeats: int) 
         "plan_divergence": 0,
         "no_survival": 0,
     }
+    for row in rows:
+        accounting[classify(row)] += 1
+    return accounting
+
+
+def _is_censored(row: dict) -> bool:
+    return row.get("censored") is True or row.get("outcome") in CENSORED_OUTCOMES
+
+
+def build_cell(
+    cell_key: tuple,
+    rows: list[dict],
+    base_seed: int,
+    repeats: int,
+    *,
+    attempt_rows: list[dict] | None = None,
+) -> dict:
+    controller, level, cadence_arm = cell_key
+    final_accounting = _account(rows)
+    accounting = _account(attempt_rows if attempt_rows is not None else rows)
     included: list[dict] = []
     for row in rows:
         category = classify(row)
-        accounting[category] += 1
         if category == "included":
             included.append(row)
 
-    s_values = [float(row["survival_fraction"]) for row in included]
+    terminal = [row for row in included if not _is_censored(row)]
+    censored = [row for row in included if _is_censored(row)]
+    lower_values = [float(row["survival_fraction"]) for row in included]
+    upper_values = [
+        1.0 if _is_censored(row) else float(row["survival_fraction"])
+        for row in included
+    ]
+    median_bounds = (
+        [statistics.median(lower_values), statistics.median(upper_values)]
+        if lower_values else None
+    )
+    median_identified = bool(
+        median_bounds and abs(median_bounds[0] - median_bounds[1]) < 1e-12
+    )
+    s_values = [float(row["survival_fraction"]) for row in terminal]
     seeds = [row.get("seed") for row in included]
-    n = len(s_values)
+    n = len(included)
 
     non_smoke = sum(v for k, v in accounting.items() if k != "smoke")
     infra_fraction = accounting["infra"] / non_smoke if non_smoke else 0.0
 
-    # KM death classification: any non-win terminal is treated as a death at
-    # survival_ticks. This deliberately counts an action_budget_exhausted
-    # episode (agent hit its own step cap while the outpost was still alive)
-    # as a death rather than a right-censoring event. That UNDERSTATES
-    # survival, which is the safe (pessimistic) direction under the soundness
-    # principle; treating it as censored would inflate the survival curve
-    # (optimistic). The primary metric (median S, P(S=1)) reads survival_ticks
-    # directly and is unaffected by this KM-only choice. The DoE also sizes
-    # the step budget so it does not bind, so this should not fire on valid
-    # data.
     km_episodes = [
         {
             "survival_ticks": row["survival_ticks"],
-            "is_death": row.get("outcome") != "win",
+            "is_death": row.get("outcome") != "win" and not _is_censored(row),
         }
         for row in included
         if row.get("survival_ticks") is not None
@@ -276,11 +299,22 @@ def build_cell(cell_key: tuple, rows: list[dict], base_seed: int, repeats: int) 
             stratum, cadence_nominal, realized_gap
         ),
         "n": n,
+        "n_terminal": len(terminal),
+        "n_censored": len(censored),
         "seeds": sorted(s for s in seeds if s is not None),
         "s_values_by_seed": {
-            str(row.get("seed")): float(row["survival_fraction"]) for row in included
+            str(row.get("seed")): float(row["survival_fraction"])
+            for row in terminal
+        },
+        "s_bounds_by_seed": {
+            str(row.get("seed")): [
+                float(row["survival_fraction"]),
+                1.0 if _is_censored(row) else float(row["survival_fraction"]),
+            ]
+            for row in included
         },
         "accounting": accounting,
+        "final_accounting": final_accounting,
         "infra_fraction": infra_fraction,
         "cell_invalid_infra": infra_fraction > INFRA_INVALID_THRESHOLD,
         "plan_divergence_flagged": accounting["plan_divergence"] > 0,
@@ -299,18 +333,25 @@ def build_cell(cell_key: tuple, rows: list[dict], base_seed: int, repeats: int) 
         )
         return cell
 
-    deterministic = is_zero_variance(s_values)
-    wins = sum(1 for value in s_values if value == 1.0)
+    deterministic = is_zero_variance(lower_values) and is_zero_variance(upper_values)
+    wins = sum(1 for row in terminal if row.get("outcome") == "win")
+    p_bounds = [wins / n, (wins + len(censored)) / n]
     cell.update(
         {
-            "median_s": statistics.median(s_values),
-            "median_s_ci95": bootstrap_median_ci(
-                s_values, repeats, cell_rng_seed(base_seed, cell_key)
+            "median_s": median_bounds[0] if median_identified else None,
+            "median_s_bounds": median_bounds,
+            "median_s_ci95": (
+                bootstrap_median_ci(
+                    lower_values, repeats, cell_rng_seed(base_seed, cell_key)
+                ) if not censored else None
             ),
-            "p_s1": wins / n,
+            "p_s1": p_bounds[0] if p_bounds[0] == p_bounds[1] else None,
+            "p_s1_bounds": p_bounds,
             # Wilson ONLY on stochastic cells; a zero-variance cell is flagged
             # and carries no interval (#190).
-            "p_s1_wilson95": None if deterministic else wilson(wins, n),
+            "p_s1_wilson95": (
+                None if deterministic or censored else wilson(wins, n)
+            ),
             "deterministic": deterministic,
             "km_curve": km_curve(km_episodes),
         }
@@ -318,13 +359,23 @@ def build_cell(cell_key: tuple, rows: list[dict], base_seed: int, repeats: int) 
     return cell
 
 
-def build_cells(rows: list[dict], base_seed: int, repeats: int) -> list[dict]:
+def build_cells(
+    rows: list[dict], base_seed: int, repeats: int,
+    *, all_attempt_rows: list[dict] | None = None,
+) -> list[dict]:
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for row in rows:
         key = (row.get("controller"), row.get("level"), row.get("cadence_arm"))
         groups[key].append(row)
+    attempt_groups: dict[tuple, list[dict]] = defaultdict(list)
+    for row in all_attempt_rows or rows:
+        key = (row.get("controller"), row.get("level"), row.get("cadence_arm"))
+        attempt_groups[key].append(row)
     cells = [
-        build_cell(key, groups[key], base_seed, repeats)
+        build_cell(
+            key, groups[key], base_seed, repeats,
+            attempt_rows=attempt_groups.get(key, groups[key]),
+        )
         for key in sorted(groups, key=lambda k: tuple(str(p) for p in k))
     ]
     return cells
@@ -347,7 +398,11 @@ def fall_points(cells: list[dict]) -> list[dict]:
     which is measured at one cadence only and has no fall point on this axis."""
     by_controller_level: dict[tuple, list[dict]] = defaultdict(list)
     for cell in cells:
-        if cell["n"] == 0 or cell["realized_gap"] is None:
+        if (
+            cell["n"] == 0
+            or cell["realized_gap"] is None
+            or cell.get("median_s") is None
+        ):
             continue
         if cell["controller"] == ROOFLINE_CONTROLLER:
             continue
@@ -524,8 +579,11 @@ def latency_cost_and_contrasts(
             continue
         paused = arms["paused"][0]
         rt_high = _rt_high_cell(arms["realtime"])
-        pairs = paired_diffs(paused, rt_high)
         name = f"{model}_{level}"
+        estimable = paused.get("n_censored", 0) == 0 and rt_high.get("n_censored", 0) == 0
+        pairs = paired_diffs(paused, rt_high) if estimable else {
+            "seeds": [], "diffs": [], "n_pairs": 0, "mean_diff": None,
+        }
         contrast_seed = cell_rng_seed(base_seed, ("contrast", model, level))
         p_value = sign_flip_p_value(pairs["diffs"], contrast_seed)
         ci = bootstrap_median_ci(
@@ -543,6 +601,9 @@ def latency_cost_and_contrasts(
             "mean_paused_minus_rthigh": pairs["mean_diff"],
             "median_diff_ci95": ci,
             "p_value_raw": p_value,
+            "status": "estimable" if estimable else "not_estimable_censoring",
+            "censored_paused": paused.get("n_censored", 0),
+            "censored_replay": rt_high.get("n_censored", 0),
         }
         latency_cost.append(entry)
         contrasts_raw[name] = entry
@@ -551,9 +612,7 @@ def latency_cost_and_contrasts(
         # it contributes p = 1.0 rather than dropping out, so an all-null
         # contrast cannot shrink the family and make the surviving contrasts
         # optimistically less conservative (review finding: family < 4).
-        contrast_pvalues.append(
-            (name, 1.0 if p_value is None else p_value)
-        )
+        contrast_pvalues.append((name, 1.0 if p_value is None else p_value))
 
     holm = holm_adjust(contrast_pvalues) if contrast_pvalues else {}
     confirmatory = []
@@ -567,6 +626,7 @@ def latency_cost_and_contrasts(
                 "mean_paused_minus_rthigh": entry["mean_paused_minus_rthigh"],
                 "p_value_raw": entry["p_value_raw"],
                 "p_value_holm": holm.get(name),
+                "status": entry["status"],
             }
         )
     confirmatory.sort(key=lambda item: item["contrast"])
@@ -644,7 +704,8 @@ def matched_cadence_comparison(cells: list[dict]) -> dict:
         llm_rows = []
         for c in cells:
             if (c["stratum"] != "llm" or c["level"] != level
-                    or c["n"] == 0 or c["realized_gap"] is None):
+                    or c["n"] == 0 or c["realized_gap"] is None
+                    or c.get("median_s") is None):
                 continue
             matched = interp_median_s(curve, c["realized_gap"])
             heur_s = matched[2] if matched else None
@@ -795,7 +856,7 @@ def build_analysis(
         row for path in summary_paths for row in read_jsonl(path)
     ]
     rows = latest_attempts(raw_rows)
-    cells = build_cells(rows, base_seed, repeats)
+    cells = build_cells(rows, base_seed, repeats, all_attempt_rows=raw_rows)
     return {
         "source": (
             str(summary_paths[0])
@@ -830,6 +891,13 @@ def _median_ci_cell(cell: dict) -> str:
     return f"[{ci[0]:.3f}, {ci[1]:.3f}]"
 
 
+def _median_cell(cell: dict) -> str:
+    bounds = cell.get("median_s_bounds")
+    if cell.get("median_s") is None and bounds is not None:
+        return f"unidentified [{bounds[0]:.3f}, {bounds[1]:.3f}]"
+    return _fmt(cell.get("median_s"))
+
+
 def _p_s1_cell(cell: dict) -> str:
     """P(S=1) with a Wilson interval where variance exists, else a marker
     saying why no interval is shown (#190)."""
@@ -839,6 +907,13 @@ def _p_s1_cell(cell: dict) -> str:
             return f"deterministic ({_fmt(cell.get('p_s1'), '.2f')})"
         return f"no interval (n={cell.get('n', 0)})"
     return f"[{ci[0]:.2f}, {ci[1]:.2f}]"
+
+
+def _p_s1_point(cell: dict) -> str:
+    bounds = cell.get("p_s1_bounds")
+    if cell.get("p_s1") is None and bounds is not None:
+        return f"unidentified [{bounds[0]:.2f}, {bounds[1]:.2f}]"
+    return _fmt(cell.get("p_s1"), ".2f")
 
 
 def _cell_label(cell: dict) -> str:
@@ -896,8 +971,8 @@ def render_report(analysis: dict) -> str:
                 f"cadence_off_{tol['deviation_frac'] * 100:.0f}pct"
             )
         lines.append(
-            f"| {_cell_label(cell)} | {cell['n']} | {_fmt(cell.get('median_s'))} | "
-            f"{_median_ci_cell(cell)} | {_fmt(cell.get('p_s1'), '.2f')} | "
+            f"| {_cell_label(cell)} | {cell['n']} | {_median_cell(cell)} | "
+            f"{_median_ci_cell(cell)} | {_p_s1_point(cell)} | "
             f"{_p_s1_cell(cell)} | {', '.join(flags) or '-'} |"
         )
 
@@ -907,18 +982,21 @@ def render_report(analysis: dict) -> str:
         "",
         "infra_excluded and seed-0 (smoke) rows are excluded from denominators "
         "but tallied here; dp_replay plan_divergence episodes are excluded from "
-        "the roofline estimand and flag the cell (#197). Capability failures "
-        "(loss, action budget) are KEPT as the measurement.",
+        "the roofline estimand and flag the cell (#197). Terminal losses are "
+        "measurements; action/wall caps are right-censored. Attempt accounting "
+        "uses every retry while final measurements use the latest attempt.",
         "",
-        "| Cell | included | infra | smoke | plan_div | no_survival | "
-        "infra frac | invalid |",
-        "|---|---:|---:|---:|---:|---:|---:|---|",
+        "| Cell | final measurements | attempts | attempt infra | smoke | "
+        "plan div | no survival | infra frac | invalid |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for cell in analysis["cells"]:
         acc = cell["accounting"]
+        final_acc = cell["final_accounting"]
+        attempts = sum(acc.values())
         lines.append(
             f"| {cell['controller']}/{cell['level']}/{cell['cadence_arm']} | "
-            f"{acc['included']} | {acc['infra']} | {acc['smoke']} | "
+            f"{final_acc['included']} | {attempts} | {acc['infra']} | {acc['smoke']} | "
             f"{acc['plan_divergence']} | {acc['no_survival']} | "
             f"{cell['infra_fraction']:.2f} | "
             f"{'YES' if cell['cell_invalid_infra'] else '-'} |"
@@ -951,12 +1029,12 @@ def render_report(analysis: dict) -> str:
         "",
         lc["note"],
         "",
-        "| Contrast | n pairs | mean (paused - replay) | p raw | p Holm |",
-        "|---|---:|---:|---:|---:|",
+        "| Contrast | status | n pairs | mean (paused - replay) | p raw | p Holm |",
+        "|---|---|---:|---:|---:|---:|",
     ]
     for entry in lc["confirmatory_contrasts"]:
         lines.append(
-            f"| {entry['contrast']} | {entry['n_pairs']} | "
+            f"| {entry['contrast']} | {entry['status']} | {entry['n_pairs']} | "
             f"{_fmt(entry['mean_paused_minus_rthigh'])} | "
             f"{_fmt(entry['p_value_raw'])} | {_fmt(entry['p_value_holm'])} |"
         )

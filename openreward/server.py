@@ -638,14 +638,27 @@ class ThawEnvironment(Environment):
             grounded=self._grounded_observation,
             legacy_early_game_hint=self._legacy_early_game_hint,
             tick_rate=self._tick_rate,
+            clock_mode=(
+                "latency_replay"
+                if self.task_spec.get("latency_replay_rate") is not None
+                else "paused" if self._synchronous else "realtime"
+            ),
+            dispatch_mode=self._sync_action_mode,
+            latency_replay_rate=self.task_spec.get("latency_replay_rate"),
             parsed_resources=parsed_resources,
         )
         header_lines = []
         if self._condition_id:
             header_lines.append(f"EXPERIMENT CONDITION: {self._condition_id}")
+        clock_mode = (
+            "latency_replay"
+            if self.task_spec.get("latency_replay_rate") is not None
+            else "paused" if self._synchronous else "realtime"
+        )
         header_lines.append(
-            f"PROMPT VARIANT: {self._prompt_variant} | EXECUTION MODE: "
-            f"{'synchronous/' + self._sync_action_mode if self._synchronous else 'continuous'}"
+            f"PROMPT VARIANT: {self._prompt_variant} | CLOCK MODE: "
+            f"{clock_mode} | DISPATCH MODE: "
+            f"{self._sync_action_mode}"
         )
         if self._prompt_variant == "sop":
             # Generated per-episode at setup(); static-file fallback covers
@@ -1714,7 +1727,7 @@ class ThawEnvironment(Environment):
         if self._check_finished():
             return self._make_terminal_output()
 
-        rules_text = self.bridge.request_rules()
+        rules_text = self._rulebook_text or self.bridge.request_rules()
         return ToolOutput(
             blocks=[TextBlock(text=rules_text)],
             reward=0.0,

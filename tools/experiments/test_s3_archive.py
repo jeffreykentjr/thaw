@@ -25,6 +25,8 @@ from tools.experiments import s3_archive as s3
         ("phase1", "phase1"),
         ("phase2-cadence-fair", "phase2"),
         ("phase2", "phase2"),
+        ("phase3-corrected-v2", "phase3"),
+        ("corrected-phase3-scale", "phase3"),
         ("frontier-band-v3", "misc"),
         ("", "misc"),
         (None, "misc"),
@@ -55,6 +57,13 @@ def test_s3_destination_uri_strips_prefix_slashes():
 def test_s3_destination_uri_empty_prefix_omits_segment():
     uri = s3.s3_destination_uri("bucket", "", "misc", "run")
     assert uri == "s3://bucket/misc/run/"
+
+
+def test_s3_destination_uri_is_batch_qualified():
+    uri = s3.s3_destination_uri(
+        "bucket", "prefix", "phase3", "condition", "phase3-reset8-v2"
+    )
+    assert uri == "s3://bucket/prefix/phase3/phase3-reset8-v2/condition/"
 
 
 # --------------------------------------------------------------------------- #

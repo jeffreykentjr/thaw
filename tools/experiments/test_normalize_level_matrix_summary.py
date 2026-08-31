@@ -39,6 +39,11 @@ def test_recovers_action_budget_survival_without_mutating_raw_row(tmp_path):
     assert row["survival_ticks"] is None
     assert normalized[0]["survival_ticks"] == 12075
     assert normalized[0]["survival_fraction"] == 12075 / 18000
+    assert normalized[0]["schema_version"] == 4
+    assert normalized[0]["termination_class"] == "right_censored"
+    assert normalized[0]["censored"] is True
+    assert normalized[0]["censor_reason"] == "action_budget"
+    assert normalized[0]["achieved_tick"] == 12075
     assert repairs[0]["survival_ticks"] == 12075
     assert len(repairs[0]["trace_sha256"]) == 64
 
@@ -60,3 +65,17 @@ def test_rejects_trace_outcome_mismatch(tmp_path):
 
     with pytest.raises(ValueError, match="trace outcome mismatch"):
         normalize_rows([row], tmp_path)
+
+
+def test_schema_migration_preserves_original_source_version(tmp_path):
+    rows = [{
+        "schema_version": 3,
+        "source_schema_version": 2,
+        "outcome": "loss",
+        "infra_excluded": False,
+        "survival_ticks": 12,
+    }]
+    normalized, repairs = normalize_rows(rows, tmp_path)
+    assert repairs == []
+    assert normalized[0]["schema_version"] == 4
+    assert normalized[0]["source_schema_version"] == 2
