@@ -132,9 +132,8 @@ def test_all_wins_median_one_and_mass_at_one(tmp_path):
     assert all(point["survival"] == 1.0 for point in ticks)
 
 
-def test_stochastic_cell_gets_intervals(tmp_path):
-    # Mixed wins and deaths: variance is nonzero, so Wilson and a bootstrap CI
-    # both appear, and the cell is not flagged deterministic.
+def test_stochastic_cell_with_censoring_reports_bounds(tmp_path):
+    # A capped live episode makes ordinary median/win estimands unidentified.
     outcomes = [
         ("win", MAX_TICKS),
         ("win", MAX_TICKS),
@@ -148,13 +147,12 @@ def test_stochastic_cell_gets_intervals(tmp_path):
     ]
     analysis = build_analysis(_write(tmp_path, rows), base_seed=7, repeats=1000)
     cell = _cell(analysis, "terra", "L1", "paused")
-    assert cell["deterministic"] is False
-    assert cell["p_s1"] == 0.4
-    assert cell["p_s1_wilson95"] is not None
-    lo, hi = cell["p_s1_wilson95"]
-    assert 0.0 <= lo < 0.4 < hi <= 1.0
-    assert cell["median_s_ci95"] is not None
-    # Capability failures are KEPT (they are the measurement): n counts all 5.
+    assert cell["n_censored"] == 1
+    assert cell["p_s1"] is None
+    assert cell["p_s1_bounds"] == [0.4, 0.6]
+    assert cell["median_s"] is None
+    assert cell["median_s_bounds"] == [0.7, 1.0]
+    assert cell["median_s_ci95"] is None
     assert cell["n"] == 5
 
 
@@ -224,7 +222,7 @@ def test_latest_attempt_wins(tmp_path):
     assert cell["s_values_by_seed"]["1"] == 1.0
 
 
-def test_bootstrap_determinism(tmp_path):
+def test_censoring_bounds_are_deterministic(tmp_path):
     outcomes = [
         ("win", MAX_TICKS),
         ("loss", 2400),
@@ -240,14 +238,12 @@ def test_bootstrap_determinism(tmp_path):
     path = _write(tmp_path, rows)
     first = build_analysis(path, base_seed=42, repeats=5000)
     second = build_analysis(path, base_seed=42, repeats=5000)
-    ci_first = _cell(first, "luna", "L1", "paused")["median_s_ci95"]
-    ci_second = _cell(second, "luna", "L1", "paused")["median_s_ci95"]
-    assert ci_first == ci_second
-    assert ci_first is not None
-    # A different seed is allowed to differ; determinism is per (input, seed).
+    first_cell = _cell(first, "luna", "L1", "paused")
+    second_cell = _cell(second, "luna", "L1", "paused")
+    assert first_cell["median_s_bounds"] == second_cell["median_s_bounds"]
+    assert first_cell["median_s_ci95"] is None
     third = build_analysis(path, base_seed=43, repeats=5000)
-    ci_third = _cell(third, "luna", "L1", "paused")["median_s_ci95"]
-    assert ci_third is not None
+    assert _cell(third, "luna", "L1", "paused")["median_s_bounds"] == first_cell["median_s_bounds"]
 
 
 def test_fall_point_bracket_on_monotone_grid(tmp_path):

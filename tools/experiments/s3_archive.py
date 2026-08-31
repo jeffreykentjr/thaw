@@ -48,11 +48,13 @@ def phase_from_batch_id(batch_id: str | None) -> str:
         return "phase1"
     if batch_id.startswith("phase2"):
         return "phase2"
+    if batch_id.startswith("phase3") or "phase3" in batch_id:
+        return "phase3"
     return "misc"
 
 
 def s3_destination_uri(bucket: str, prefix: str | None, phase: str,
-                       run_name: str) -> str:
+                       run_name: str, batch_id: str | None = None) -> str:
     """Build the canonical s3:// directory URI for a run's backup.
 
     Returns a trailing-slash URI (an S3 "directory" prefix) suitable both as
@@ -60,7 +62,10 @@ def s3_destination_uri(bucket: str, prefix: str | None, phase: str,
     """
     segments = [
         segment
-        for segment in ((prefix or "").strip("/"), phase, run_name)
+        for segment in (
+            (prefix or "").strip("/"), phase, (batch_id or "").strip("/"),
+            run_name,
+        )
         if segment
     ]
     return f"s3://{bucket}/" + "/".join(segments) + "/"
@@ -93,6 +98,7 @@ DEFAULT_SYNC_TIMEOUT_SECONDS = 1800
 def sync_dir_to_s3(out_dir, bucket: str | None, prefix: str | None,
                    phase: str, profile: str | None = None,
                    region: str | None = None,
+                   batch_id: str | None = None,
                    timeout: float = DEFAULT_SYNC_TIMEOUT_SECONDS) -> bool:
     """Sync out_dir to s3://<bucket>/<prefix>/<phase>/<basename>/ .
 
@@ -107,7 +113,9 @@ def sync_dir_to_s3(out_dir, bucket: str | None, prefix: str | None,
         return False
 
     out_dir = Path(out_dir)
-    dest_uri = s3_destination_uri(bucket, prefix, phase, out_dir.name)
+    dest_uri = s3_destination_uri(
+        bucket, prefix, phase, out_dir.name, batch_id=batch_id
+    )
     cmd = build_sync_command(out_dir, dest_uri, profile, region)
 
     try:

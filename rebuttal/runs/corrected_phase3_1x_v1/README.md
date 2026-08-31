@@ -41,7 +41,12 @@ accounting.
 - `scale4`: 270/270 planned episodes, including 30/30 exhaustive DP replay
   wins; zero infrastructure or plan-divergence exclusions.
 - The heuristic median-survival fall point is bracketed by realized gaps 49.4
-  and 65.0 ticks.
+  and 65.0 ticks under one serialized team-wide dispatch gate.
+- A follow-up with independent per-agent gates won 240/240 SCALE4 episodes
+  through per-agent K96. The global result therefore mixes coordination load
+  with a shared-throughput bottleneck; it is not a pure intrinsic scale
+  penalty. Global and per-agent realized gaps are different cadence axes.
 
 See `scale4_analysis/report.md` for the complete per-cell table and exclusion
-accounting.
+accounting, and `../corrected_phase3_per_agent_scale_1x_v1/README.md` for the
+gate-scope diagnostic.

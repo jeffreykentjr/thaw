@@ -1,7 +1,10 @@
 {
-  "normalized_summary": "summary.normalized.jsonl",
-  "normalized_summary_sha256": "5726581cdd4ecd7c7a7ee3ff2a97b1b411e88df598599ecddf2ed5ee32921581",
-  "raw_summary": "summary.jsonl",
+  "migration_input": "summary.jsonl",
+  "migration_input_sha256": "5726581cdd4ecd7c7a7ee3ff2a97b1b411e88df598599ecddf2ed5ee32921581",
+  "normalized_row_schema_version": 4,
+  "normalized_summary": "summary.jsonl",
+  "normalized_summary_sha256": "d1a9722c689d71b0d6af6ebbb389f0e258deaa5b6b17744ac176eaae07f6c55f",
+  "raw_summary": "summary.raw.jsonl",
   "raw_summary_sha256": "479fe31a26be4195149b2abaf5783c5f65a34fb77bf80b2c207eb4f52924bc7a",
   "repair_count": 11,
   "repairs": [
@@ -117,5 +120,5 @@
     }
   ],
   "row_count": 107,
-  "schema_version": 1
+  "schema_version": 2
 }

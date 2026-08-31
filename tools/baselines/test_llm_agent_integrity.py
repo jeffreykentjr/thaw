@@ -17,6 +17,56 @@ import llm_agent
 
 
 class LlmAgentIntegrityTest(unittest.TestCase):
+    def test_context_manager_survives_500_tool_turns_without_orphans(self):
+        manager = llm_agent.ContextManager(1800, "system prompt")
+        for index in range(500):
+            call_id = f"call-{index}"
+            manager.add_message({
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{
+                    "id": call_id,
+                    "type": "function",
+                    "function": {
+                        "name": "observe",
+                        "arguments": json.dumps({"agent_id": index % 4}),
+                    },
+                }],
+            })
+            manager.add_message({
+                "role": "tool",
+                "tool_call_id": call_id,
+                "content": json.dumps({"tick": index, "payload": "x" * 500}),
+            })
+
+        self.assertLessEqual(manager._total_tokens(), manager.max_tokens)
+        seen_calls = set()
+        for message in manager.messages:
+            if message.get("role") == "assistant":
+                seen_calls.update(
+                    call["id"] for call in message.get("tool_calls", [])
+                )
+            if message.get("role") == "tool":
+                self.assertIn(message.get("tool_call_id"), seen_calls)
+
+    def test_step_logger_writes_episode_provenance_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "trace.jsonl"
+            logger = llm_agent.StepLogger(path, run_id="batch/cell/seed-1")
+            logger.log_header(
+                system_prompt_sha256="a" * 64,
+                tool_schema_sha256="b" * 64,
+                config_sha256="c" * 64,
+                clock_mode="paused",
+            )
+            logger.close()
+            row = json.loads(path.read_text())
+        self.assertEqual(row["trace_schema_version"], 2)
+        self.assertEqual(row["record_type"], "episode_header")
+        self.assertEqual(row["run_id"], "batch/cell/seed-1")
+        self.assertEqual(row["clock_mode"], "paused")
+        self.assertEqual(row["system_prompt_sha256"], "a" * 64)
+
     def test_provider_failure_is_used_for_either_provider_without_terminal(self):
         self.assertEqual(
             llm_agent.classify_final_outcome(
@@ -303,10 +353,11 @@ class LlmAgentIntegrityTest(unittest.TestCase):
         self.assertLess(len(fitted), full)
         self.assertLessEqual(len(fitted), 300)
         parsed = json.loads(fitted)  # must not raise
-        # Core control state is never dropped.
+        # Dynamic core control state is never dropped. Invariant mechanics may
+        # be dropped before team/world state under an impossible legacy cap.
         self.assertIn("agent", parsed)
         self.assertIn("base", parsed)
-        self.assertIn("mechanics", parsed)
+        self.assertIn("mechanics", parsed["_truncated"])
         self.assertIn("_truncated", parsed)
 
     def test_fit_observation_json_best_effort_floor_stays_valid(self):
@@ -322,7 +373,7 @@ class LlmAgentIntegrityTest(unittest.TestCase):
         fitted = llm_agent._fit_observation_json(obs_json, 10)
         parsed = json.loads(fitted)  # must not raise despite impossible budget
         self.assertIn("agent", parsed)
-        self.assertIn("mechanics", parsed)
+        self.assertIn("mechanics", parsed["_truncated"])
 
     def test_fit_observation_json_no_op_when_under_budget(self):
         obs_json = {"tick": 1, "agent": {"id": 0}, "mechanics": {"gather_duration_ticks": 3}}

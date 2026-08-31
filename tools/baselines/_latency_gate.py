@@ -200,6 +200,7 @@ class LatencyGate:
         call whether or not the gate is active.
         """
         return {
+            "scope": "global",
             "gate_active": self.is_active(),
             "requested_interval_k": self.requested_interval_K,
             "nominal_interval_k": self.interval_K,
@@ -213,4 +214,107 @@ class LatencyGate:
             # K in {None, 0, 1} all mean "one dispatch per tick" and are
             # indistinguishable by design (see module docstring).
             "k0_k1_identical_by_design": True,
+        }
+
+
+class PerAgentLatencyGate:
+    """Independent K-tick dispatch budget for each controlled agent.
+
+    It composes the frozen global gate implementation rather than changing it,
+    so historical global schedules and RNG sequences remain untouched. Each
+    scientist receives a deterministic independent RNG stream derived from the
+    run seed.
+    """
+
+    def __init__(self, interval_K, jitter_cv, seed, agent_count):
+        self.requested_interval_K = interval_K
+        self.interval_K = int(interval_K) if interval_K is not None and int(interval_K) > 1 else None
+        self.jitter_cv = max(0.0, float(jitter_cv or 0.0))
+        self.jitter_seed = seed if seed is not None else 0
+        self.gates = {
+            aid: LatencyGate(
+                interval_K,
+                jitter_cv,
+                self.jitter_seed + (aid + 1) * 1_000_003,
+            )
+            for aid in range(int(agent_count))
+        }
+
+    def is_active(self):
+        return self.interval_K is not None
+
+    def is_gated(self, cur_tick, agent_id):
+        return self.gates[int(agent_id)].is_gated(cur_tick)
+
+    def all_gated(self, cur_tick, agent_ids):
+        ids = list(agent_ids)
+        return bool(ids) and all(self.is_gated(cur_tick, aid) for aid in ids)
+
+    def advance_n_for_skip(self, cur_tick, agent_ids):
+        ids = list(agent_ids)
+        if not ids or not self.is_active():
+            return 1
+        return max(
+            1,
+            min(self.gates[int(aid)].next_dispatch_tick for aid in ids) - cur_tick,
+        )
+
+    def on_dispatch(self, cur_tick, agent_id):
+        self.gates[int(agent_id)].on_dispatch(cur_tick)
+
+    def on_missed_boundaries(self, cur_tick, agent_ids):
+        for aid in agent_ids:
+            self.gates[int(aid)].on_missed_boundary(cur_tick)
+
+    def note_skip(self, agent_id):
+        self.gates[int(agent_id)].note_skip()
+
+    def realized_mean_gap(self):
+        gaps = [
+            gap for gate in self.gates.values() for gap in gate._realized_gaps
+        ]
+        return statistics.fmean(gaps) if gaps else None
+
+    def realized_cv(self):
+        gaps = [
+            gap for gate in self.gates.values() for gap in gate._realized_gaps
+        ]
+        if len(gaps) < 2:
+            return None
+        mean = statistics.fmean(gaps)
+        return statistics.pstdev(gaps) / mean if mean else None
+
+    @property
+    def dispatch_count(self):
+        return sum(gate.dispatch_count for gate in self.gates.values())
+
+    def result_metadata(self):
+        per_agent = {}
+        for aid, gate in sorted(self.gates.items()):
+            per_agent[str(aid)] = {
+                "realized_mean_gap": gate.realized_mean_gap(),
+                "realized_cv": gate.realized_cv(),
+                "dispatch_count": gate.dispatch_count,
+                "missed_boundary_redraws": gate.missed_boundary_redraws,
+                "rate_limit_skips": gate.rate_limit_skips,
+                "jitter_seed": gate.jitter_seed,
+            }
+        return {
+            "scope": "per_agent",
+            "gate_active": self.is_active(),
+            "requested_interval_k": self.requested_interval_K,
+            "nominal_interval_k": self.interval_K,
+            "nominal_jitter_cv": self.jitter_cv,
+            "jitter_seed": self.jitter_seed,
+            "realized_mean_gap": self.realized_mean_gap(),
+            "realized_cv": self.realized_cv(),
+            "realized_dispatch_count": self.dispatch_count,
+            "missed_boundary_redraws": sum(
+                gate.missed_boundary_redraws for gate in self.gates.values()
+            ),
+            "rate_limit_skips": sum(
+                gate.rate_limit_skips for gate in self.gates.values()
+            ),
+            "k0_k1_identical_by_design": True,
+            "per_agent": per_agent,
         }

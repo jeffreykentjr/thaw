@@ -31,46 +31,46 @@ dp_replay's K=1 cell is the LATENCY-FREE roofline: the ceiling for the latency a
 | heuristic/L1/k8 (realized gap 25.9 sim_ticks) | 30 | 1.000 | deterministic | 1.00 | deterministic (1.00) | deterministic, cadence_off_223pct |
 | heuristic/L1/k96 (realized gap 101.8 sim_ticks) | 30 | 0.229 | [0.229, 0.229] | 0.00 | [0.00, 0.11] | - |
 | luna/L0/paused (realized gap 69.6 advanced_ticks) | 10 | 0.390 | [0.363, 0.444] | 0.00 | [0.00, 0.28] | - |
-| luna/L0/replay_f1 (realized gap 62.4 base_ticks) | 10 | 0.430 | [0.363, 0.471] | 0.00 | [0.00, 0.28] | - |
+| luna/L0/replay_f1 (realized gap 62.4 base_ticks) | 10 | 0.430 | no interval (n=10) | unidentified [0.00, 0.10] | no interval (n=10) | infra_invalid |
 | luna/L1/paused (realized gap 72.4 advanced_ticks) | 10 | 0.302 | [0.271, 0.334] | 0.00 | [0.00, 0.28] | - |
-| luna/L1/replay_f1 (realized gap 61.6 base_ticks) | 10 | 0.334 | [0.292, 0.396] | 0.00 | [0.00, 0.28] | - |
+| luna/L1/replay_f1 (realized gap 61.6 base_ticks) | 10 | 0.334 | [0.292, 0.396] | 0.00 | [0.00, 0.28] | infra_invalid |
 | terra/L0/paused (realized gap 48.5 advanced_ticks) | 10 | 1.000 | deterministic | 1.00 | deterministic (1.00) | deterministic |
-| terra/L0/replay_f1 (realized gap 46.3 base_ticks) | 10 | 0.693 | [0.685, 0.705] | 0.00 | [0.00, 0.28] | - |
+| terra/L0/replay_f1 (realized gap 46.3 base_ticks) | 10 | unidentified [0.693, 1.000] | no interval (n=10) | unidentified [0.00, 1.00] | no interval (n=10) | - |
 | terra/L1/paused (realized gap 48.0 advanced_ticks) | 10 | 0.709 | [0.657, 0.750] | 0.00 | [0.00, 0.28] | - |
 | terra/L1/replay_f1 (realized gap 46.2 base_ticks) | 10 | 0.532 | [0.500, 0.584] | 0.00 | [0.00, 0.28] | - |
 
 ## Exclusion accounting
 
-infra_excluded and seed-0 (smoke) rows are excluded from denominators but tallied here; dp_replay plan_divergence episodes are excluded from the roofline estimand and flag the cell (#197). Capability failures (loss, action budget) are KEPT as the measurement.
+infra_excluded and seed-0 (smoke) rows are excluded from denominators but tallied here; dp_replay plan_divergence episodes are excluded from the roofline estimand and flag the cell (#197). Terminal losses are measurements; action/wall caps are right-censored. Attempt accounting uses every retry while final measurements use the latest attempt.
 
-| Cell | included | infra | smoke | plan_div | no_survival | infra frac | invalid |
-|---|---:|---:|---:|---:|---:|---:|---|
-| dp_replay/L0/k1 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| dp_replay/L1/k1 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k1 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k16 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k24 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k32 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k48 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k64 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k8 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L0/k96 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k1 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k16 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k24 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k32 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k48 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k64 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k8 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| heuristic/L1/k96 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
-| luna/L0/paused | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
-| luna/L0/replay_f1 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
-| luna/L1/paused | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
-| luna/L1/replay_f1 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
-| terra/L0/paused | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
-| terra/L0/replay_f1 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
-| terra/L1/paused | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
-| terra/L1/replay_f1 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
+| Cell | final measurements | attempts | attempt infra | smoke | plan div | no survival | infra frac | invalid |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| dp_replay/L0/k1 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| dp_replay/L1/k1 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k1 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k16 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k24 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k32 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k48 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k64 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k8 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L0/k96 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k1 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k16 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k24 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k32 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k48 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k64 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k8 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| heuristic/L1/k96 | 30 | 30 | 0 | 0 | 0 | 0 | 0.00 | - |
+| luna/L0/paused | 10 | 12 | 2 | 0 | 0 | 0 | 0.17 | - |
+| luna/L0/replay_f1 | 10 | 23 | 13 | 0 | 0 | 0 | 0.57 | YES |
+| luna/L1/paused | 10 | 12 | 2 | 0 | 0 | 0 | 0.17 | - |
+| luna/L1/replay_f1 | 10 | 20 | 10 | 0 | 0 | 0 | 0.50 | YES |
+| terra/L0/paused | 10 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
+| terra/L0/replay_f1 | 10 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
+| terra/L1/paused | 10 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
+| terra/L1/replay_f1 | 10 | 10 | 0 | 0 | 0 | 0 | 0.00 | - |
 
 ## Fall points (median S < 0.5, realized-gap bracket)
 
@@ -87,12 +87,12 @@ infra_excluded and seed-0 (smoke) rows are excluded from denominators but tallie
 
 Estimation-first. These four paused-vs-latency-replay contrasts (2 models x 2 levels) are the only confirmatory tests; Holm-adjusted. Every other quantity here is exploratory.
 
-| Contrast | n pairs | mean (paused - replay) | p raw | p Holm |
-|---|---:|---:|---:|---:|
-| luna_L0 | 10 | -0.023 | 0.504 | 0.504 |
-| luna_L1 | 10 | -0.044 | 0.074 | 0.148 |
-| terra_L0 | 10 | 0.302 | 0.002 | 0.008 |
-| terra_L1 | 10 | 0.163 | 0.004 | 0.012 |
+| Contrast | status | n pairs | mean (paused - replay) | p raw | p Holm |
+|---|---|---:|---:|---:|---:|
+| luna_L0 | not_estimable_censoring | 0 | - | - | 1.000 |
+| luna_L1 | estimable | 10 | -0.044 | 0.074 | 0.223 |
+| terra_L0 | not_estimable_censoring | 0 | - | - | 1.000 |
+| terra_L1 | estimable | 10 | 0.163 | 0.004 | 0.016 |
 
 ## Cross-stratum comparison at MATCHED realized cadence
 
@@ -107,7 +107,6 @@ Holdable-cadence threshold (largest gap the heuristic still holds, S>=0.9): 55.7
 |---|---:|---:|---:|---|---:|---|---|
 | luna/replay_f1 | 62.4 | 0.430 | 0.866 | gap 55.7->1.0 / gap 72.4->0.668 | 16.7 | True | True |
 | luna/paused | 69.6 | 0.390 | 0.723 | gap 55.7->1.0 / gap 72.4->0.668 | 16.7 | True | True |
-| terra/replay_f1 | 46.3 | 0.693 | 1.000 | gap 42.0->1.0 / gap 55.7->1.0 | 13.7 | True | False |
 | terra/paused | 48.5 | 1.000 | 1.000 | gap 42.0->1.0 / gap 55.7->1.0 | 13.7 | True | False |
 
 ### L1

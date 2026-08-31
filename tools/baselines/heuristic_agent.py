@@ -29,7 +29,7 @@ from openreward.server import (
 )
 # Shared helpers (single source of truth for the K-gate and the
 # dispatch-time per-event reward block; mirrored by dp_replay_agent.py).
-from _latency_gate import LatencyGate
+from _latency_gate import LatencyGate, PerAgentLatencyGate
 from _dispatch_reward import (
     emit_dispatch_events,
     terminal_reward_for,
@@ -423,7 +423,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         throttle_hz=None, synchronous=False, action_log=None, startup_advance_ticks=0,
         normalized_policy=False, normalized_start_tick=60, normalized_step_ticks=6,
         log_all_steps=False, action_interval_ticks=None,
-        action_interval_jitter_cv=0.0, commit_window=False,
+        action_interval_jitter_cv=0.0, action_interval_scope="global",
+        commit_window=False,
         lane_assignment=False):
     env = ThawEnvironment(
         task_spec={
@@ -559,11 +560,19 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         # Global K-tick latency gate (see tools/baselines/_latency_gate.py).
         # The gate owns the canonical interval_K / jitter_cv; read them via
         # gate.interval_K / gate.jitter_cv where needed.
-        gate = LatencyGate(
-            interval_K=action_interval_ticks,
-            jitter_cv=action_interval_jitter_cv,
-            seed=seed,
-        )
+        if action_interval_scope == "per_agent":
+            gate = PerAgentLatencyGate(
+                interval_K=action_interval_ticks,
+                jitter_cv=action_interval_jitter_cv,
+                seed=seed,
+                agent_count=agent_count,
+            )
+        else:
+            gate = LatencyGate(
+                interval_K=action_interval_ticks,
+                jitter_cv=action_interval_jitter_cv,
+                seed=seed,
+            )
 
         def wait_for_exact_agent_tick(agent_id, target_tick, timeout_s=2.0):
             """Wait until the exact tick for one agent is available in history."""
@@ -862,9 +871,14 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             # dispatch every K ticks. If we're inside the silent-gap window,
             # don't even enter the candidate loop -- just advance to the next
             # dispatch boundary.
-            if gate.is_gated(cur_tick):
+            if action_interval_scope == "global" and gate.is_gated(cur_tick):
                 gated_globally = True
                 gate.note_skip()
+            elif (
+                action_interval_scope == "per_agent"
+                and gate.all_gated(cur_tick, idle_agents)
+            ):
+                gated_globally = True
             else:
                 gated_globally = False
 
@@ -873,6 +887,14 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             while tried_aids < queue_size and dispatched_aid is None:
                 next_aid = idle_agents.popleft()
                 tried_aids += 1
+
+                if (
+                    action_interval_scope == "per_agent"
+                    and gate.is_gated(cur_tick, next_aid)
+                ):
+                    gate.note_skip(next_aid)
+                    idle_agents.append(next_aid)
+                    continue
 
                 obs = all_obs.get(next_aid)
                 if obs is None:
@@ -912,7 +934,10 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     idle_agents.append(next_aid)
                     continue
                 env.bridge.send_action(next_aid, payload)
-                gate.on_dispatch(cur_tick)
+                if action_interval_scope == "per_agent":
+                    gate.on_dispatch(cur_tick, next_aid)
+                else:
+                    gate.on_dispatch(cur_tick)
 
                 req_name = _action_request_name(payload)
                 if req_name in _BLOCKING_ACTION_TYPES:
@@ -947,7 +972,10 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             # could act this slot), draw the next gap so we don't spin on
             # the same boundary forever.
             if dispatched_aid is None:
-                gate.on_missed_boundary(cur_tick)
+                if action_interval_scope == "per_agent":
+                    gate.on_missed_boundaries(cur_tick, idle_agents)
+                else:
+                    gate.on_missed_boundary(cur_tick)
 
             # --- Advance ticks ---
             # Default: 1 tick per iteration, faithful to the wire protocol.
@@ -964,7 +992,11 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 # Skip straight to the next K-boundary; no point polling on
                 # intermediate ticks since the global gate blocks everything.
                 advance_n = max(1, min(
-                    gate.advance_n_for_skip(cur_tick),
+                    (
+                        gate.advance_n_for_skip(cur_tick, idle_agents)
+                        if action_interval_scope == "per_agent"
+                        else gate.advance_n_for_skip(cur_tick)
+                    ),
                     max_steps - step,
                 ))
             elif population_idle and not pending:
@@ -976,7 +1008,12 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 # of flooring it at NOOP_SKIP_TICKS (A2, issue #184).
                 skip = noop_skip_ticks
                 if gate.is_active():
-                    skip = min(skip, gate.advance_n_for_skip(cur_tick))
+                    skip = min(
+                        skip,
+                        gate.advance_n_for_skip(cur_tick, idle_agents)
+                        if action_interval_scope == "per_agent"
+                        else gate.advance_n_for_skip(cur_tick),
+                    )
                 advance_n = max(1, min(skip, max_steps - step))
             else:
                 advance_n = 1
@@ -1312,6 +1349,12 @@ if __name__ == "__main__":
                              ">= 1. Both faster and slower draws are sampled. "
                              "Jitter RNG is seeded from --seed (default 0 if "
                              "--seed is unset), so reruns are reproducible.")
+    parser.add_argument(
+        "--action-interval-scope",
+        choices=("global", "per_agent"),
+        default="global",
+        help="Apply K across the team or independently to each scientist.",
+    )
     parser.add_argument("--commit-window", action="store_true",
                         help="Commit-window heuristic variant (B2): do not "
                              "re-dispatch a scientist whose gather/process the "
@@ -1330,5 +1373,6 @@ if __name__ == "__main__":
         log_all_steps=args.log_all_steps,
         action_interval_ticks=args.action_interval_ticks,
         action_interval_jitter_cv=args.action_interval_jitter_cv,
+        action_interval_scope=args.action_interval_scope,
         commit_window=args.commit_window,
         lane_assignment=args.lane_assignment)

@@ -86,7 +86,7 @@ except ImportError:  # pragma: no cover - direct script invocation
 # v2: adds divergence covariate fields (divergence_policy, overrun_rounds,
 # max_round_overrun_ticks, divergence_reasons) for dp_replay cadence arms.
 # Additive only; v1 rows remain readable.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 DEFAULT_BATCH_ID = "phase1-level-matrix-v1"
 
 PYTHON = Path(sys.executable)
@@ -138,7 +138,7 @@ LLM_MODELS = {
 DEFAULT_SCRIPTED_K_GRID = (1, 8, 16, 24, 32, 48, 64, 96)
 # Deployment-matched measured-latency replay rate in base ticks per wall second.
 # The paused arm is always the latency-free anchor.
-DEFAULT_LLM_REPLAY_RATES = (3.0,)
+DEFAULT_LLM_REPLAY_RATES = (2.0,)
 # Compatibility alias for callers that still import the old constant name.
 DEFAULT_LLM_RT_RATES = DEFAULT_LLM_REPLAY_RATES
 
@@ -185,8 +185,8 @@ SMOKE_SEED = 0
 # compression, so a latency-free (paused) episode runs ~20-25 min. See
 # docs/experiments/phase1_design.md Section 4 (P1 calibration).
 REASONING_EFFORT = "low"
-MAX_OUTPUT_TOKENS = 256
-MANTLE_RESET_INTERVAL = 2
+MAX_OUTPUT_TOKENS = 1024
+MANTLE_RESET_INTERVAL = 8
 REQUEST_TIMEOUT = 180
 REQUEST_RETRIES = 2
 # AWS profile for the Mantle bearer. Env override (THAW_AWS_PROFILE) keeps the
@@ -200,11 +200,10 @@ AWS_REGION = os.environ.get("THAW_AWS_REGION", "us-east-2")
 # profile/region above and is always non-fatal.
 DEFAULT_S3_BUCKET = os.environ.get("THAW_S3_BUCKET")
 DEFAULT_S3_PREFIX = os.environ.get("THAW_S3_PREFIX", "thaw-experiments")
-DEFAULT_LLM_WALL_CAP_SECONDS = 2700
-# Step cap for LLM episodes. ~275 economy-bound dispatches + observe steps to
-# reach the horizon; 450 leaves headroom so the horizon, not the step budget,
-# is what a winning episode hits (see build_command).
-LLM_MAX_STEPS = 450
+DEFAULT_LLM_WALL_CAP_SECONDS = 14400
+# Zero disables the model-speed-coupled action cap. The simulator terminal or
+# independently classified wall guard ends an episode (#270).
+LLM_MAX_STEPS = 0
 # Runner-side communicate() headroom above the child's own wall budget.
 LLM_RUNNER_HEADROOM_SECONDS = 120
 # Scripted agents have no wall flag; this is only a runner-side guard.
@@ -240,7 +239,7 @@ _OUTCOME_MAP = {
     "provider_error": "provider_failure",
     "max_steps_reached": "action_budget_exhausted",
     "infrastructure_error": "infrastructure_failure",
-    "wall_budget_exhausted": "infrastructure_failure",
+    "wall_budget_exhausted": "wall_budget_exhausted",
     "plan_divergence": "plan_divergence",
     "incomplete": "incomplete",
     "unknown": "incomplete",
@@ -322,10 +321,15 @@ def overrun_tolerance_ticks(config_name: str) -> int:
 # --------------------------------------------------------------------------- #
 def scripted_cells(
     *, batch_id: str, family: str, level: str, config_name: str,
-    max_ticks: int, k_grid, dp_k_grid=None,
+    max_ticks: int, k_grid, dp_k_grid=None, gate_scope: str = "global",
 ) -> list[dict]:
     cells = []
     for controller in SCRIPTED_CONTROLLERS:
+        # Per-agent cadence is defined for the online heuristic. The DP
+        # replay is one precomputed global schedule, so relabeling it as
+        # per-agent would be a semantic error rather than an ablation.
+        if gate_scope == "per_agent" and controller == "dp_replay":
+            continue
         # dp_replay defaults to the latency-free roofline: K=1 only (see
         # ROOFLINE_K), independent of the sweep grid; the heuristic carries
         # the full latency sweep. --dp-k-grid overrides this to run dp_replay
@@ -336,7 +340,7 @@ def scripted_cells(
         else:
             controller_k_grid = k_grid
         for k in controller_k_grid:
-            arm = f"k{k}"
+            arm = f"k{k}" if gate_scope == "global" else f"per_agent_k{k}"
             cells.append(
                 {
                     "batch_id": batch_id,
@@ -350,6 +354,7 @@ def scripted_cells(
                     "cadence_arm": arm,
                     "cadence_nominal": {"interval_k": int(k)},
                     "interval_k": int(k),
+                    "gate_scope": gate_scope,
                 }
             )
     return cells
@@ -392,6 +397,7 @@ def llm_cells(
 
 def enumerate_cells(
     *, batch_id: str, family: str, k_grid, rt_rates, dp_k_grid=None,
+    gate_scope: str = "global",
 ) -> list[dict]:
     """Full 24-cell matrix (12 scripted, 12 llm) for one compression family.
 
@@ -404,7 +410,7 @@ def enumerate_cells(
         level_scripted = scripted_cells(
                 batch_id=batch_id, family=family, level=level,
                 config_name=config_name, max_ticks=max_ticks, k_grid=k_grid,
-                dp_k_grid=dp_k_grid,
+                dp_k_grid=dp_k_grid, gate_scope=gate_scope,
             )
         cells.extend(level_scripted)
         if family == "spec" and level == "SPEC":
@@ -513,6 +519,7 @@ def build_command(
             "--seed", str(seed),
             "--action-interval-ticks", str(cell["interval_k"]),
             "--action-interval-jitter-cv", str(JITTER_CV),
+            "--action-interval-scope", cell.get("gate_scope", "global"),
             "--max-steps", str(SCRIPTED_MAX_STEPS),
         ]
         if controller == "heuristic_v2":
@@ -563,15 +570,8 @@ def build_command(
         "--step-log", str(paths["trace"]),
         "--condition-id", cell["condition_id"],
         "--run-id", run_id_for(cell, seed),
-        # A winning episode needs ~275 dispatches (economy-bound) + observe
-        # steps to reach the horizon; llm_agent's default cap of 200 would
-        # force max_steps_reached BEFORE a competent controller could win,
-        # censoring every episode short and making S=1 unreachable. Cap high
-        # enough that reaching the horizon is the binding limit, not the step
-        # budget. A losing episode still ends early (the sim terminates on
-        # base death), so this does not inflate cost on failures. The
-        # cadence-fair fast family needs a higher cap (~560-610 dispatches at
-        # realized gap ~7 plus observe steps): pass --llm-max-steps 800.
+        # Zero disables the action cap. A nonzero explicit override remains
+        # available for smoke/debug runs and is right-censored in analysis.
         "--max-steps", str(llm_max_steps),
     ]
     return cmd
@@ -878,6 +878,19 @@ def build_summary_row(
         and isinstance(result, dict)
         and result.get("outcome") == "plan_divergence"
     )
+    censored = outcome in {"action_budget_exhausted", "wall_budget_exhausted"}
+    if censored:
+        termination_class = "right_censored"
+        censor_reason = (
+            "action_budget" if outcome == "action_budget_exhausted"
+            else "wall_budget"
+        )
+    elif outcome in INFRA_EXCLUDED_OUTCOMES:
+        termination_class = "infrastructure_failure"
+        censor_reason = None
+    else:
+        termination_class = "terminal"
+        censor_reason = None
     return {
         "schema_version": SCHEMA_VERSION,
         "batch_id": cell["batch_id"],
@@ -889,9 +902,14 @@ def build_summary_row(
         "max_ticks": max_ticks,
         "cadence_arm": cell["cadence_arm"],
         "cadence_nominal": cell["cadence_nominal"],
+        "gate_scope": gate_str(result, "scope") or cell.get("gate_scope"),
         "seed": seed,
         "attempt": attempt,
         "outcome": outcome,
+        "termination_class": termination_class,
+        "censored": censored,
+        "censor_reason": censor_reason,
+        "achieved_tick": survival_ticks,
         "survival_ticks": survival_ticks,
         "survival_fraction": survival_fraction,
         "realized_mean_gap": gate_metric(result, "realized_mean_gap"),
@@ -917,6 +935,42 @@ def build_summary_row(
         ),
         "latency_replay_total_ticks": (
             result.get("latency_replay_total_ticks")
+            if is_llm and isinstance(result, dict) else None
+        ),
+        "clock_mode": (
+            result.get("clock_mode") if is_llm and isinstance(result, dict)
+            else "manual"
+        ),
+        "dispatch_mode": (
+            result.get("dispatch_mode") if is_llm and isinstance(result, dict)
+            else "serial_gate"
+        ),
+        "mantle_reset_interval": (
+            result.get("mantle_reset_interval")
+            if is_llm and isinstance(result, dict) else None
+        ),
+        "reasoning_effort": (
+            result.get("reasoning_effort")
+            if is_llm and isinstance(result, dict) else None
+        ),
+        "max_output_tokens": (
+            result.get("max_output_tokens")
+            if is_llm and isinstance(result, dict) else None
+        ),
+        "observation_char_limit": (
+            result.get("observation_char_limit")
+            if is_llm and isinstance(result, dict) else None
+        ),
+        "system_prompt_sha256": (
+            result.get("system_prompt_sha256")
+            if is_llm and isinstance(result, dict) else None
+        ),
+        "tool_schema_sha256": (
+            result.get("tool_schema_sha256")
+            if is_llm and isinstance(result, dict) else None
+        ),
+        "config_sha256": (
+            result.get("config_sha256")
             if is_llm and isinstance(result, dict) else None
         ),
         "tokens_prompt": int(tokens_prompt) if is_llm else 0,
@@ -1118,7 +1172,9 @@ def s3_destination_for(args) -> str | None:
         return None
     phase = phase_from_batch_id(args.batch_id)
     run_name = args.out_dir.resolve().name
-    return s3_destination_uri(bucket, args.s3_prefix, phase, run_name)
+    return s3_destination_uri(
+        bucket, args.s3_prefix, phase, run_name, batch_id=args.batch_id
+    )
 
 
 def preserve_out_dir(args, out_dir: Path) -> bool:
@@ -1133,7 +1189,7 @@ def preserve_out_dir(args, out_dir: Path) -> bool:
     phase = phase_from_batch_id(args.batch_id)
     return sync_dir_to_s3(
         out_dir, bucket, args.s3_prefix, phase,
-        profile=AWS_PROFILE, region=AWS_REGION,
+        profile=AWS_PROFILE, region=AWS_REGION, batch_id=args.batch_id,
     )
 
 
@@ -1165,6 +1221,7 @@ def build_manifest(
         },
         "cadence_grid": {
             "scripted_k_grid": list(args.scripted_k_grid),
+            "scripted_gate_scope": args.scripted_gate_scope,
             "llm_arms": ["paused"] + [
                 f"replay_f{i}" for i in range(1, len(args.llm_rt_rates) + 1)
             ],
@@ -1211,6 +1268,22 @@ def write_sha256sums(out_dir: Path) -> Path:
     target = out_dir / "SHA256SUMS"
     with deferred_termination_signals():
         target.write_text("\n".join(lines) + ("\n" if lines else ""))
+    return target
+
+
+def write_invocation_manifest(out_dir: Path, manifest: dict) -> Path:
+    """Write the current manifest and an immutable per-invocation copy."""
+    write_json(out_dir / "manifest.json", manifest)
+    created = str(manifest.get("created") or utc_now())
+    safe_created = re.sub(r"[^A-Za-z0-9_.-]+", "-", created).strip("-")
+    history_dir = out_dir / "manifests"
+    history_dir.mkdir(parents=True, exist_ok=True)
+    target = history_dir / f"{safe_created}.json"
+    suffix = 2
+    while target.exists():
+        target = history_dir / f"{safe_created}-{suffix}.json"
+        suffix += 1
+    write_json(target, manifest)
     return target
 
 
@@ -1334,6 +1407,7 @@ def print_plan(
     print(f"out_dir: {args.out_dir.resolve()}")
     print(f"family: {args.family}")
     print(f"scripted K grid (pending P1): {list(args.scripted_k_grid)}")
+    print(f"scripted gate scope: {args.scripted_gate_scope}")
     print(f"llm latency-replay rates: {list(args.llm_rt_rates)}")
     print(
         f"scripted seeds ({len(scripted_seed_list)}): {scripted_seed_list}"
@@ -1380,7 +1454,7 @@ def run(args) -> int:
     all_cells = enumerate_cells(
         batch_id=args.batch_id, family=args.family,
         k_grid=args.scripted_k_grid, rt_rates=args.llm_rt_rates,
-        dp_k_grid=args.dp_k_grid,
+        dp_k_grid=args.dp_k_grid, gate_scope=args.scripted_gate_scope,
     )
     cells = select_cells(all_cells, args.conditions)
 
@@ -1411,7 +1485,7 @@ def run(args) -> int:
         scripted_seed_list=scripted_seed_list, llm_seed_list=llm_seed_list,
         git=git, simulator=simulator, created=created,
     )
-    write_json(out_dir / "manifest.json", manifest)
+    write_invocation_manifest(out_dir, manifest)
 
     scripted_cells = [c for c in cells if c["stratum"] == "scripted"]
     llm_cells = [c for c in cells if c["stratum"] == "llm"]
@@ -1555,6 +1629,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=DEFAULT_SCRIPTED_K_GRID,
         help="Scripted LatencyGate dispatch intervals (PLACEHOLDER pending P1; "
         f"default {list(DEFAULT_SCRIPTED_K_GRID)}).",
+    )
+    parser.add_argument(
+        "--scripted-gate-scope", choices=("global", "per_agent"),
+        default="global",
+        help="Scope of the heuristic cadence gate (default global). The "
+        "per_agent arm keeps an independent gate for every agent and omits "
+        "dp_replay, whose schedule is global.",
     )
     parser.add_argument(
         "--llm-replay-rates", "--llm-rt-rates",

@@ -49,11 +49,15 @@ class FakeClient:
         self.closed = True
 
 
-def response(response_id, output, text=""):
+def response(response_id, output, text="", *, status="completed", reason=None):
     return SimpleNamespace(
         id=response_id,
         output=output,
         output_text=text,
+        status=status,
+        incomplete_details=(
+            SimpleNamespace(reason=reason) if reason is not None else None
+        ),
         usage=SimpleNamespace(
             input_tokens=30,
             output_tokens=12,
@@ -71,6 +75,33 @@ class ToolConversionTest(unittest.TestCase):
 
 
 class MantleProviderTest(unittest.TestCase):
+    def test_output_cap_incomplete_does_not_advance_conversation(self):
+        incomplete = response(
+            "resp-cut", [], status="incomplete", reason="max_output_tokens"
+        )
+        complete = response("resp-ok", [], text="done")
+        fake = FakeClient([incomplete, complete])
+        provider = MantleProvider(
+            model="model", profile="unused", reset_interval=8,
+            client_factory=lambda: fake,
+        )
+        messages = [
+            {"role": "system", "content": "system"},
+            {"role": "user", "content": "start"},
+        ]
+
+        first = provider.complete(messages, [CHAT_TOOL], max_output_tokens=1024)
+        self.assertEqual(first.output_status, "incomplete")
+        self.assertEqual(first.incomplete_reason, "max_output_tokens")
+        self.assertIsNone(provider._previous_response_id)
+        self.assertEqual(provider._turns_since_reset, 0)
+
+        second = provider.complete(messages, [CHAT_TOOL], max_output_tokens=2048)
+        self.assertEqual(second.output_status, "completed")
+        self.assertEqual(second.max_output_tokens, 2048)
+        self.assertEqual(provider._previous_response_id, "resp-ok")
+        self.assertNotIn("previous_response_id", fake.calls[1])
+
     def test_function_call_then_continuation(self):
         first = response(
             "resp-1",

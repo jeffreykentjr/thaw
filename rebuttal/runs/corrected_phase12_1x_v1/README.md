@@ -29,22 +29,26 @@ See `scripted/analysis/report.md` for the complete per-cell table and exclusion
 accounting. `scripted/SHA256SUMS` verifies the full S3/local archive; paths not
 present in this compact checkout are intentionally archive-only.
 
-## Completed paid LLM stratum
+## Completed paid LLM stratum (reanalysed for censoring)
 
-- 80/80 planned cells completed: Terra and Luna x L0 and L1 x paused and
+- 80/80 planned episodes completed: Terra and Luna x L0 and L1 x paused and
   measured-latency replay x 10 matched seeds.
 - The campaign cost USD 1099.02 under the preregistered USD 1500 cap. The raw
   attempt log retains 27 excluded infrastructure/provider attempts.
-- Terra L0 paused won 10/10 episodes. No other LLM cell won an episode.
-- Terra's seed-paired paused-minus-replay survival effect was positive at both
-  levels after Holm adjustment: L0 mean +0.302 (`p_adj=0.008`) and L1 mean
-  +0.163 (`p_adj=0.012`). Luna's effects were not significant and had the
-  opposite point direction: L0 -0.023 (`p_adj=0.504`) and L1 -0.044
-  (`p_adj=0.148`).
+- Terra L0 paused had 10/10 terminal wins. No other LLM cell had an observed
+  terminal win. Terra L0 replay's true win probability is only identified as
+  `[0, 1]`, however, because all ten episodes reached the action cap alive.
+- The L0 paired contrasts are not point-estimable under right censoring. Of the
+  two estimable L1 contrasts, Terra's paused-minus-replay effect is +0.163
+  (`p_Holm=0.016`) and Luna's is -0.044 (`p_Holm=0.223`).
 - Eleven valid action-budget outcomes omitted achieved survival from the old
   RESULT_JSON shape. `llm/summary.raw.jsonl` preserves those immutable rows;
   `llm/summary.jsonl` recovers the exact final tick from each archived trace.
+  They are now treated as right-censored lower bounds, not environmental deaths.
   `llm/normalization_report.json` records every repair and source-trace SHA256.
+- The Luna replay cells exceeded the preregistered 20% attempt-infrastructure
+  threshold (57% on L0 and 50% on L1) and are flagged invalid for confirmatory
+  interpretation even though all ten seeds eventually produced measurements.
 
 See `llm/analysis/report.md` for the combined scripted-plus-LLM analysis.
 `llm/SHA256SUMS` verifies the compact evidence files; full logs, traces, and

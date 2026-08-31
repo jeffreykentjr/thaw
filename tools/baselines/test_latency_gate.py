@@ -25,7 +25,7 @@ _ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, _HERE)
 
-from _latency_gate import LatencyGate
+from _latency_gate import LatencyGate, PerAgentLatencyGate
 from _dispatch_reward import emit_dispatch_events
 from openreward.reward import (
     GATHER_REWARD,
@@ -171,6 +171,33 @@ class TickAlignmentScenarioTest(unittest.TestCase):
             gate.on_dispatch(cur)
             cur = gate.next_dispatch_tick
         self.assertEqual(dispatches, [1, 3, 5, 7, 9, 11])
+
+
+class PerAgentGateTest(unittest.TestCase):
+    def test_each_agent_has_an_independent_k_budget(self):
+        gate = PerAgentLatencyGate(10, 0.0, seed=7, agent_count=2)
+        gate.on_dispatch(1, 0)
+        self.assertTrue(gate.is_gated(2, 0))
+        self.assertFalse(gate.is_gated(2, 1))
+        gate.on_dispatch(2, 1)
+        self.assertTrue(gate.all_gated(3, [0, 1]))
+        self.assertEqual(gate.advance_n_for_skip(3, [0, 1]), 8)
+
+    def test_metadata_reports_per_agent_realized_gaps(self):
+        gate = PerAgentLatencyGate(5, 0.0, seed=3, agent_count=2)
+        gate.on_dispatch(1, 0)
+        gate.on_dispatch(2, 1)
+        gate.on_dispatch(6, 0)
+        gate.on_dispatch(7, 1)
+        metadata = gate.result_metadata()
+        self.assertEqual(metadata["scope"], "per_agent")
+        self.assertEqual(metadata["realized_mean_gap"], 5.0)
+        self.assertEqual(metadata["per_agent"]["0"]["realized_mean_gap"], 5.0)
+        self.assertEqual(metadata["per_agent"]["1"]["realized_mean_gap"], 5.0)
+        self.assertNotEqual(
+            metadata["per_agent"]["0"]["jitter_seed"],
+            metadata["per_agent"]["1"]["jitter_seed"],
+        )
 
 
 def _bs(thermal=50.0, power=50.0, biofilter=50.0):
