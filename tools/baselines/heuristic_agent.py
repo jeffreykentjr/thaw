@@ -35,6 +35,20 @@ from _dispatch_reward import (
     terminal_reward_for,
     terminal_reward_available,
 )
+from _episode_log import format_dispatch_line
+
+
+def _move_target(action_name, params):
+    """Short destination for a move dispatch, `z<zone>`, else None.
+
+    The heuristic addresses destinations by target zone (graph topology,
+    #130/#146), so the zone id is the whole destination.
+    """
+    if action_name != "move_to" or params is None:
+        return None
+    zone = getattr(params, "target_zone", None)
+    return None if zone is None else f"z{zone}"
+
 
 
 # Graph-topology MoveParams. After the route refactor (#130, #146) the
@@ -771,20 +785,26 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     record["params"] = params.model_dump()
                 log_action(record)
 
-                is_productive = action_name in ("gather", "process", "deposit", "repel", "noop")
-                if step % 500 == 0 or step <= 5 or result.finished or is_productive:
-                    bs = obs.get("base_status", {})
-                    critical = most_critical(bs)
-                    ratio = buf_ratio(bs.get(critical, {}))
-                    ss = obs.get("self_state") or {}
-                    energy = ss.get("energy", 0)
-                    print(
-                        f"step={step:5d} tick={obs.get('tick', '?'):>6} "
-                        f"agent={agent_id} {action_name:10s} "
-                        f"critical={critical}({ratio:.0%}) "
-                        f"energy={energy:.0f} "
-                        f"reward={reward:+.4f} total={total_reward:+.4f}"
+                # Every dispatch is printed. The log is the only
+                # human-readable record archived for scripted cells, so an
+                # allow-list of action names silently loses dispatches (it
+                # lost every move_to past step 5). See _episode_log.py.
+                bs = obs.get("base_status", {})
+                critical = most_critical(bs)
+                ratio = buf_ratio(bs.get(critical, {}))
+                print(
+                    format_dispatch_line(
+                        step=step,
+                        tick=obs.get("tick", "?"),
+                        agent_id=agent_id,
+                        action_name=action_name,
+                        obs=obs,
+                        reward=reward,
+                        total_reward=total_reward,
+                        extra=f"crit={critical}({ratio:.0%})",
+                        target=_move_target(action_name, params),
                     )
+                )
 
                 if result.finished:
                     _print_summary(config, step, result, total_reward, seed,
@@ -1081,24 +1101,28 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 step += 1
                 env.last_command_tick = cur_tick
 
-                is_productive = dispatched_action_name in (
-                    "gather", "process", "deposit", "repel", "noop",
+                # Every dispatch is printed; see the synchronous path above
+                # and _episode_log.py for why there is no allow-list here.
+                # --log-all-steps is retained as an accepted no-op.
+                bs = dispatched_obs.get("base_status", {})
+                critical = most_critical(bs)
+                ratio = buf_ratio(bs.get(critical, {}))
+                print(
+                    format_dispatch_line(
+                        step=step,
+                        tick=dispatched_obs.get("tick", "?"),
+                        agent_id=dispatched_aid,
+                        action_name=dispatched_action_name,
+                        obs=dispatched_obs,
+                        reward=reward_this_tick,
+                        total_reward=total_reward,
+                        extra=f"crit={critical}({ratio:.0%})",
+                        target=_move_target(
+                            dispatched_action_name, dispatched_params
+                        ),
+                    ),
+                    flush=True,
                 )
-                if log_all_steps or step % 500 == 0 or step <= 5 or finished or is_productive:
-                    bs = dispatched_obs.get("base_status", {})
-                    critical = most_critical(bs)
-                    ratio = buf_ratio(bs.get(critical, {}))
-                    ss = dispatched_obs.get("self_state") or {}
-                    energy = ss.get("energy", 0)
-                    corruption_phase = ss.get("corruption_phase", "clean")
-                    print(
-                        f"step={step:5d} tick={dispatched_obs.get('tick', '?'):>6} "
-                        f"agent={dispatched_aid} {dispatched_action_name:12s} "
-                        f"critical={critical}({ratio:.0%}) "
-                        f"energy={energy:.0f} corrupt={corruption_phase:11s} "
-                        f"reward={reward_this_tick:+.4f} total={total_reward:+.4f}",
-                        flush=True,
-                    )
 
                 record = {
                     "step": step,
