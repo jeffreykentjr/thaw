@@ -57,6 +57,7 @@ from _dispatch_reward import (
     terminal_reward_for,
     terminal_reward_available,
 )
+from _episode_log import format_dispatch_line
 from planner_guidance import GuidedMantleAdapter, expected_action_arguments
 
 # Sim-side blocking action types (shared with heuristic).
@@ -1924,34 +1925,33 @@ def run(
                 step += 1
                 env.last_command_tick = cur_tick
 
-                is_productive = dispatched_action_name in (
-                    "gather", "process", "deposit", "repel",
+                # Every dispatch is printed. The log is the only
+                # human-readable record archived for scripted cells, so an
+                # allow-list of action names silently loses dispatches (it
+                # lost every move_to past step 5). See _episode_log.py.
+                # --log-all-steps is retained as an accepted no-op.
+                planned = dispatched_spec.planned_tick if dispatched_spec else None
+                drift = cur_tick - planned if planned is not None else 0
+                print(
+                    format_dispatch_line(
+                        step=step,
+                        tick=cur_tick,
+                        agent_id=dispatched_aid,
+                        action_name=dispatched_action_name,
+                        obs=dispatched_obs,
+                        reward=reward_this_tick,
+                        total_reward=total_reward,
+                        extra=f"d={drift:+5d}",
+                        target=(
+                            f"({dispatched_spec.target_x:.0f},"
+                            f"{dispatched_spec.target_y:.0f})"
+                            if dispatched_action_name == "move_to"
+                            and dispatched_spec is not None
+                            else None
+                        ),
+                    ),
+                    flush=True,
                 )
-                if log_all_steps or step % 500 == 0 or step <= 5 or finished or is_productive:
-                    bs = dispatched_obs.get("base_status", {})
-                    ss = dispatched_obs.get("self_state") or {}
-                    energy = ss.get("energy", 0)
-                    pos = ss.get("position") or {}
-                    zone = ss.get("current_zone", "?")
-                    t_buf = bs.get("thermal", {}).get("buffer", 0)
-                    p_buf = bs.get("power", {}).get("buffer", 0)
-                    b_buf = bs.get("biofilter", {}).get("buffer", 0)
-                    inv = ss.get("inventory") or []
-                    inv_summary = ",".join(
-                        str(it.get("item_type", "?"))[:3] for it in inv
-                        if it.get("item_type")
-                    ) or "-"
-                    planned = dispatched_spec.planned_tick if dispatched_spec else None
-                    drift = cur_tick - planned if planned is not None else 0
-                    print(
-                        f"step={step:5d} tick={cur_tick:>6} "
-                        f"a={dispatched_aid} {dispatched_action_name:8s} "
-                        f"z={zone} pos=({pos.get('x', 0):>6.1f},{pos.get('y', 0):>6.1f}) "
-                        f"T={t_buf:>5.1f} P={p_buf:>5.1f} B={b_buf:>5.1f} "
-                        f"inv=[{inv_summary}] e={energy:>3.0f} d={drift:+5d} "
-                        f"r={reward_this_tick:+.4f} tot={total_reward:+.4f}",
-                        flush=True,
-                    )
 
                 record = {
                     "step": step,
