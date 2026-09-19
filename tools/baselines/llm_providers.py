@@ -2,15 +2,105 @@
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
-from dataclasses import dataclass
+import logging
+import re
+import time
+import uuid
+from dataclasses import dataclass, field
 from typing import Any, Callable
+
+LOG = logging.getLogger(__name__)
 
 MANTLE_BASE_URL = "https://bedrock-mantle.{region}.api.aws/openai/v1"
 
+# Endpoints. "mantle": Amazon Bedrock Mantle (bearer token minted from an AWS
+# profile, explicit prompt caching, reasoning items replayed by id).
+# "openai-compatible": any server that speaks the OpenAI Responses API with a
+# static API key, such as LM Studio. The conversation mechanics (stateless
+# input array, developer item, history commit, token-budget compaction,
+# incomplete retry, overflow backstop) are identical on both; only the client
+# construction, the Bedrock-specific request extras, and the two local
+# classifications below (an overflow reported as a 500, an output cap
+# reported as completed) differ. See
+# docs/experiments/local_serving_parity.md for the deviations recorded on a
+# real local server.
+ENDPOINTS = ("mantle", "openai-compatible")
+DEFAULT_ENDPOINT = "mantle"
+DEFAULT_LOCAL_BASE_URL = "http://localhost:1234/v1"
+DEFAULT_LOCAL_API_KEY = "lm-studio"
+
+CONVERSATION_MODES = ("chained", "stateless")
+CACHE_MODES = ("off", "implicit", "explicit")
+# by_id: reasoning items are stored server-side and replayed by id (Bedrock).
+# encrypted: reasoning items are returned encrypted and replayed inline.
+# none: no reasoning items are replayed at all (servers that return reasoning
+# items without stable ids, or none at all). Stateless mode only.
+REASONING_REPLAY_MODES = ("by_id", "encrypted", "none")
+
+# Context compaction. "turns": the historical fixed-interval reset (every
+# reset_interval completed turns the conversation is replaced by a short
+# checkpoint). "tokens": token-budget compaction; when the last billed prompt
+# reaches context_budget_tokens the next call first asks the model to
+# summarize its own play and then replaces the history with that summary, a
+# harness-built state snapshot, the recent action log, and the latest tool
+# result. Stateless mode only.
+COMPACTION_MODES = ("turns", "tokens")
+DEFAULT_COMPACTION_MODE = "tokens"
+DEFAULT_CONTEXT_BUDGET_TOKENS = 120_000
+# Bedrock prices GPT-5.6 requests above this many input tokens at the long
+# context tier (double). Every request must stay below it.
+CONTEXT_PRICING_TIER_TOKENS = 272_000
+# Headroom above the budget for one turn of growth plus the summary request;
+# a budget is valid only when budget + slack stays under the pricing tier.
+CONTEXT_BUDGET_SLACK_TOKENS = 8_000
+MIN_CONTEXT_BUDGET_TOKENS = 8_000
+SUMMARY_MAX_OUTPUT_TOKENS = 800
+# Output-cap inference off Bedrock. LM Studio reports status completed with
+# incomplete_details null when max_output_tokens is hit, and its output_tokens
+# count can sit one below the cap: the parity probe at cap 16 reported 16
+# output tokens, the sizing run at cap 4096 reported 4095 on both capped
+# turns (rebuttal/runs/local_parity_probe_v1/qwen3.8-27b/effort_sizing.json).
+# A completed response with no function call whose output_tokens is within
+# this many tokens of the cap is classified as incomplete at the cap.
+OUTPUT_CAP_SLACK_TOKENS = 1
+SUMMARY_REQUEST = (
+    "Your conversation is about to be compacted: everything above this "
+    "message will be replaced by a summary you write now plus a state "
+    "snapshot from the simulator. Write the summary for your future self, in "
+    "plain prose, under 400 words. Cover: your plan; each agent's role and "
+    "current task; what you have learned about the map and the resource "
+    "nodes (quantities, depletion, contention); problems you ran into; and "
+    "what you intend to do next. Do not call any tool."
+)
+COMPACTION_PREAMBLE = (
+    "Context compaction number {index}{tick}. The conversation history was "
+    "replaced by your own summary and a state snapshot. Continue controlling "
+    "the same episode."
+)
+STATE_SNAPSHOT_PREFIX = "STATE SNAPSHOT (json):\n"
+SUMMARY_FALLBACK = "Summary unavailable."
+
+# Bedrock bearer tokens minted by aws_bedrock_token_generator are valid for
+# at most 12 hours; re-mint with an hour of margin.
+TOKEN_MAX_AGE_SECONDS = 11 * 3600.0
+
+
+
+def _is_side_channel_user(message: dict[str, Any]) -> bool:
+    """User messages the agent supplies for compaction only (ACTION HISTORY,
+    STATE SNAPSHOT); never sent as a turn's user text."""
+    content = str(message.get("content") or "")
+    return content.startswith(STATE_SNAPSHOT_PREFIX) or content.startswith("ACTION HISTORY")
 
 class ProviderRequestError(RuntimeError):
     """A request reached the model provider but failed before a response."""
+
+
+class ContextOverflowError(ProviderRequestError):
+    """The provider rejected the request because the context was too long."""
 
 
 @dataclass(frozen=True)
@@ -18,6 +108,8 @@ class Usage:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     reasoning_tokens: int = 0
+    cached_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -45,7 +137,44 @@ class ProviderResponse:
     output_status: str = "completed"
     incomplete_reason: str | None = None
     max_output_tokens: int | None = None
+    # True when output_status "incomplete" was inferred from a capped
+    # response the server reported as completed (openai-compatible only).
+    output_cap_inferred: bool = False
     checkpoint_input: str | None = None
+    request_meta: dict[str, Any] = field(default_factory=dict)
+    compaction_usage: Usage | None = None
+    compaction_summary: str | None = None
+
+
+def mint_mantle_token(region: str, profile: str) -> str:
+    """Mint a Bedrock bearer token from the named AWS profile."""
+
+    import boto3
+    from aws_bedrock_token_generator import provide_token
+
+    session = boto3.Session(profile_name=profile)
+
+    class _SessionCredentials:
+        def load(self) -> Any:
+            return session.get_credentials()
+
+    return provide_token(
+        region=region,
+        aws_credentials_provider=_SessionCredentials(),
+    )
+
+
+def build_mantle_client(region: str, api_key: str, *, timeout_seconds: float) -> Any:
+    """Construct a no-retry OpenAI client against the Mantle endpoint."""
+
+    from openai import OpenAI
+
+    return OpenAI(
+        base_url=MANTLE_BASE_URL.format(region=region),
+        api_key=api_key,
+        max_retries=0,
+        timeout=timeout_seconds,
+    )
 
 
 def make_mantle_client(
@@ -56,25 +185,74 @@ def make_mantle_client(
 ) -> Any:
     """Mint a fresh bearer and construct a no-retry Mantle client."""
 
-    import boto3
-    from aws_bedrock_token_generator import provide_token
+    return build_mantle_client(
+        region,
+        mint_mantle_token(region, profile),
+        timeout_seconds=timeout_seconds,
+    )
+
+
+def build_openai_compatible_client(
+    base_url: str, api_key: str, *, timeout_seconds: float
+) -> Any:
+    """Construct a no-retry OpenAI client against an OpenAI-compatible
+    Responses server (LM Studio and the like) with a static API key. No
+    token is minted and nothing AWS-specific is touched."""
+
     from openai import OpenAI
 
-    session = boto3.Session(profile_name=profile)
-
-    class _SessionCredentials:
-        def load(self) -> Any:
-            return session.get_credentials()
-
     return OpenAI(
-        base_url=MANTLE_BASE_URL.format(region=region),
-        api_key=provide_token(
-            region=region,
-            aws_credentials_provider=_SessionCredentials(),
-        ),
+        base_url=base_url,
+        api_key=api_key,
         max_retries=0,
         timeout=timeout_seconds,
     )
+
+
+def base_url_host(base_url: str | None) -> str | None:
+    """The scheme, host and port of a base URL for logging; never the path or
+    any credential."""
+
+    if not base_url:
+        return None
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(str(base_url))
+    if not parts.hostname:
+        return str(base_url)
+    host = parts.hostname
+    if parts.port is not None:
+        host = f"{host}:{parts.port}"
+    return f"{parts.scheme}://{host}"
+
+
+def _model_id_tail(model_id: str) -> str:
+    """The last path segment of a model id, minus a .gguf suffix: LM Studio
+    may list "org/model" and answer with "publisher/repo/file.gguf"."""
+
+    tail = model_id.rsplit("/", 1)[-1]
+    if tail.endswith(".gguf"):
+        tail = tail[: -len(".gguf")]
+    return tail
+
+
+def model_ids_match(requested: str | None, served: str | None) -> bool:
+    """Lenient served-model check shared with the LM Studio chat path: exact
+    match, or the requested id minus a publisher prefix ("org/model") equals
+    the served id, or the reverse, or the two ids share their last path
+    segment (a multi-segment served id such as publisher/repo/file.gguf)."""
+
+    a = str(requested or "").strip().lower()
+    b = str(served or "").strip().lower()
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if "/" in a and a.split("/", 1)[1] == b:
+        return True
+    if "/" in b and b.split("/", 1)[1] == a:
+        return True
+    return _model_id_tail(a) == _model_id_tail(b)
 
 
 def responses_tools(chat_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -115,6 +293,106 @@ def _reasoning_text(response: Any) -> str:
             if text:
                 parts.append(str(text))
     return "\n".join(parts)
+
+
+def _plain(obj: Any) -> Any:
+    """Convert SDK objects (pydantic models, namespaces) to plain JSON data."""
+
+    if isinstance(obj, dict):
+        return {str(key): _plain(value) for key, value in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_plain(value) for value in obj]
+    if isinstance(obj, (str, int, float, bool)) or obj is None:
+        return obj
+    dump = getattr(obj, "model_dump", None)
+    if callable(dump):
+        return _plain(dump(exclude_none=True, mode="json"))
+    if hasattr(obj, "__dict__"):
+        return {
+            str(key): _plain(value)
+            for key, value in vars(obj).items()
+            if value is not None and not str(key).startswith("_")
+        }
+    return str(obj)
+
+
+def _output_items(response: Any) -> list[dict[str, Any]]:
+    items = []
+    for item in _get(response, "output", []) or []:
+        plain = _plain(item)
+        if isinstance(plain, dict):
+            items.append(plain)
+    return items
+
+
+def _canonical_json(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _parse_usage(raw_usage: Any) -> Usage:
+    output_details = _get(raw_usage, "output_tokens_details")
+    input_details = _get(raw_usage, "input_tokens_details")
+    return Usage(
+        prompt_tokens=int(_get(raw_usage, "input_tokens", 0) or 0),
+        completion_tokens=int(_get(raw_usage, "output_tokens", 0) or 0),
+        reasoning_tokens=int(_get(output_details, "reasoning_tokens", 0) or 0),
+        cached_tokens=int(_get(input_details, "cached_tokens", 0) or 0),
+        cache_write_tokens=int(_get(input_details, "cache_write_tokens", 0) or 0),
+    )
+
+
+def _is_auth_error(exc: BaseException) -> bool:
+    status = getattr(exc, "status_code", None)
+    if status in (401, 403):
+        return True
+    try:
+        from openai import AuthenticationError, PermissionDeniedError
+    except ImportError:
+        return False
+    return isinstance(exc, (AuthenticationError, PermissionDeniedError))
+
+
+# LM Studio rejects an oversize prompt with HTTP 500 whose message wraps the
+# engine's 400 (type exceed_context_size_error, "request (N tokens) exceeds
+# the available context size (M tokens)"); see
+# docs/experiments/local_serving_parity.md. These markers are accepted on
+# any status so the overflow backstop fires locally too.
+LM_STUDIO_OVERFLOW_MARKERS = (
+    "exceeds the available context size",
+    "exceed_context_size_error",
+)
+
+
+def _is_context_overflow(exc: BaseException) -> bool:
+    """A 400 whose message says the input exceeded the model's context, or
+    an LM Studio context rejection on any status."""
+
+    text = str(exc).lower()
+    body = getattr(exc, "body", None)
+    if body is not None:
+        text = f"{text} {str(body).lower()}"
+    if any(marker in text for marker in LM_STUDIO_OVERFLOW_MARKERS):
+        return True
+    status = getattr(exc, "status_code", None)
+    if status != 400:
+        return False
+    code = getattr(exc, "code", None)
+    if code is None:
+        body = getattr(exc, "body", None)
+        if isinstance(body, dict):
+            code = body.get("code") or (body.get("error") or {}).get("code")
+    if str(code or "") == "context_length_exceeded":
+        return True
+    text = str(exc).lower()
+    if "context_length_exceeded" in text or "exceeds the context window" in text:
+        return True
+    return "context" in text and (
+        "length" in text or "too long" in text or "maximum" in text
+    )
 
 
 class LmStudioProvider:
@@ -172,13 +450,49 @@ class LmStudioProvider:
             usage=usage,
             provider_response_id=_get(response, "id"),
             served_model=_get(response, "model"),
+            request_meta={
+                "conversation_mode": "chat_completions",
+                "cache_mode": "off",
+                "store": None,
+                "reasoning_replay": None,
+                "prompt_cache_key": None,
+                "previous_response_id": None,
+                "previous_response_id_sent": False,
+                "conversation_reset": False,
+                "input_items": len(messages),
+                "input_chars": len(_canonical_json(messages)),
+                "input_sha256": _sha256(_canonical_json(messages)),
+                "history_items": 0,
+                "tools_sha256": _sha256(_canonical_json(tools)),
+                "client_created": False,
+                "token_age_s": None,
+            },
         )
 
     def record_tool_output(self, call_id: str, output: str) -> None:
         del call_id, output
 
+    def close(self) -> None:
+        close = getattr(self.client, "close", None)
+        if callable(close):
+            close()
+
 
 class MantleProvider:
+    """Responses API adapter with chained and stateless conversation modes.
+
+    chained: the server holds the conversation via previous_response_id and
+    only a small delta is sent per turn (the historical instrument).
+
+    stateless: the provider keeps the items since the last reset locally and
+    sends [developer instructions] + history + turn items on every call, so
+    the whole prefix is cache-eligible. The model sees exactly the sequence
+    the server would hold in chained mode: the same outputs, the same
+    untruncated tool results, the same checkpoint text at reset. This method
+    must never read tool or assistant messages out of ``messages``; tool
+    results only enter through record_tool_output.
+    """
+
     name = "mantle"
 
     def __init__(
@@ -193,32 +507,179 @@ class MantleProvider:
         reset_interval: int = 8,
         tool_choice: str = "auto",
         client_factory: Callable[[], Any] | None = None,
+        conversation_mode: str = "chained",
+        cache_mode: str = "off",
+        cache_ttl: str = "30m",
+        prompt_cache_key: str | None = None,
+        reasoning_replay: str = "by_id",
+        dump_input: bool = False,
+        compaction_mode: str | None = None,
+        context_budget_tokens: int = DEFAULT_CONTEXT_BUDGET_TOKENS,
+        endpoint: str = DEFAULT_ENDPOINT,
+        base_url: str | None = None,
+        api_key: str = DEFAULT_LOCAL_API_KEY,
+        send_prompt_cache_key: bool | None = None,
+        summary_max_output_tokens: int = SUMMARY_MAX_OUTPUT_TOKENS,
     ):
+        if endpoint not in ENDPOINTS:
+            raise ValueError(f"unknown endpoint: {endpoint!r}")
+        if int(summary_max_output_tokens) <= 0:
+            raise ValueError(
+                f"summary_max_output_tokens must be positive; got {summary_max_output_tokens!r}"
+            )
+        if conversation_mode not in CONVERSATION_MODES:
+            raise ValueError(f"unknown conversation_mode: {conversation_mode!r}")
+        if cache_mode not in CACHE_MODES:
+            raise ValueError(f"unknown cache_mode: {cache_mode!r}")
+        if reasoning_replay not in REASONING_REPLAY_MODES:
+            raise ValueError(f"unknown reasoning_replay: {reasoning_replay!r}")
+        if reasoning_replay == "none" and conversation_mode != "stateless":
+            raise ValueError(
+                "reasoning_replay='none' requires conversation_mode='stateless' "
+                "(the chained mode never replays items itself)"
+            )
+        if endpoint == "openai-compatible" and cache_mode == "explicit":
+            raise ValueError(
+                "cache_mode='explicit' is Bedrock-specific (prompt_cache_breakpoint "
+                "annotations and prompt_cache_options); use 'implicit' or 'off' "
+                "with endpoint='openai-compatible'"
+            )
+        if cache_mode == "explicit" and conversation_mode == "chained":
+            raise ValueError(
+                "explicit cache mode requires conversation_mode='stateless' "
+                "(breakpoints attach to input_text blocks, which the chained "
+                "delta does not carry)"
+            )
+        if compaction_mode is None:
+            compaction_mode = (
+                DEFAULT_COMPACTION_MODE if conversation_mode == "stateless" else "turns"
+            )
+        if compaction_mode not in COMPACTION_MODES:
+            raise ValueError(f"unknown compaction_mode: {compaction_mode!r}")
+        if compaction_mode == "tokens" and conversation_mode != "stateless":
+            raise ValueError(
+                "compaction_mode='tokens' requires conversation_mode='stateless' "
+                "(the chained mode has no local history to compact)"
+            )
+        budget = int(context_budget_tokens)
+        max_budget = CONTEXT_PRICING_TIER_TOKENS - CONTEXT_BUDGET_SLACK_TOKENS
+        if not (MIN_CONTEXT_BUDGET_TOKENS < budget <= max_budget):
+            raise ValueError(
+                f"context_budget_tokens must be above {MIN_CONTEXT_BUDGET_TOKENS} "
+                f"and at most {max_budget} (the {CONTEXT_PRICING_TIER_TOKENS} "
+                f"long-context pricing tier minus {CONTEXT_BUDGET_SLACK_TOKENS} "
+                f"tokens of slack for one turn plus the summary request); got {budget}"
+            )
+        self.compaction_mode = compaction_mode
+        self.context_budget_tokens = budget
+        self.endpoint = endpoint
+        if endpoint == "openai-compatible":
+            self.base_url = base_url or DEFAULT_LOCAL_BASE_URL
+        else:
+            # The Bedrock endpoint is fixed by the region. A base_url here is
+            # a misconfiguration (it would be recorded as the request host
+            # while the client still went to Bedrock), so it is refused.
+            if base_url:
+                raise ValueError(
+                    "base_url applies to endpoint='openai-compatible' only; "
+                    "endpoint='mantle' always sends to "
+                    + MANTLE_BASE_URL.format(region=region)
+                )
+            self.base_url = MANTLE_BASE_URL.format(region=region)
+        self._api_key = api_key
+        # prompt_cache_key is a Bedrock/OpenAI routing hint. Local servers may
+        # reject unknown parameters, so it is off by default off Bedrock and
+        # switched on only after the parity probe shows it is accepted.
+        self.send_prompt_cache_key = (
+            (endpoint == "mantle") if send_prompt_cache_key is None
+            else bool(send_prompt_cache_key)
+        )
         self.model = model
         self.profile = profile
         self.region = region
         self.effort = effort
         self.max_output_tokens = max_output_tokens
+        # Output cap of the compaction summary call. A thinking model at high
+        # effort spends reasoning tokens before it writes the summary text,
+        # so the local runner may need this above the Bedrock default.
+        self.summary_max_output_tokens = int(summary_max_output_tokens)
         self.timeout_seconds = timeout_seconds
         self.reset_interval = max(1, int(reset_interval))
         self.tool_choice = tool_choice
+        self.conversation_mode = conversation_mode
+        self.cache_mode = cache_mode
+        self.cache_ttl = cache_ttl
+        self.reasoning_replay = reasoning_replay
+        self.dump_input = bool(dump_input)
+        if cache_mode == "off":
+            self.prompt_cache_key: str | None = prompt_cache_key
+        else:
+            self.prompt_cache_key = prompt_cache_key or (
+                f"{model}:{uuid.uuid4().hex[:8]}"
+            )
         self._client_factory = client_factory
+        self._client_obj: Any = None
+        self._token_minted_at: float | None = None
         self._previous_response_id: str | None = None
         self._pending_outputs: list[dict[str, str]] = []
         self._instructions: str | None = None
         self._turns_since_reset = 0
         self._reset_next = False
+        self._history: list[dict[str, Any]] = []
+        self._started = False
+        self._compact_next = False
+        self._last_prompt_tokens: int | None = None
+        self._compaction_count = 0
         self.last_previous_response_id_sent: bool | None = None
         self.last_conversation_reset: bool | None = None
 
-    def _client(self) -> Any:
+    # -- client lifecycle -------------------------------------------------
+
+    def _token_age(self) -> float | None:
+        if self._token_minted_at is None:
+            return None
+        return time.monotonic() - self._token_minted_at
+
+    def _client(self) -> tuple[Any, bool]:
+        """Return (client, created). One client and one bearer per provider."""
+
+        age = self._token_age()
+        if self._client_obj is not None and (age is None or age < TOKEN_MAX_AGE_SECONDS):
+            return self._client_obj, False
+        self._close_client()
         if self._client_factory is not None:
-            return self._client_factory()
-        return make_mantle_client(
-            self.region,
-            self.profile,
-            timeout_seconds=self.timeout_seconds,
-        )
+            self._client_obj = self._client_factory()
+            self._token_minted_at = None
+        elif self.endpoint == "openai-compatible":
+            self._client_obj = build_openai_compatible_client(
+                self.base_url,
+                self._api_key,
+                timeout_seconds=self.timeout_seconds,
+            )
+            self._token_minted_at = None
+        else:
+            self._client_obj = make_mantle_client(
+                self.region,
+                self.profile,
+                timeout_seconds=self.timeout_seconds,
+            )
+            self._token_minted_at = time.monotonic()
+        return self._client_obj, True
+
+    def _close_client(self) -> None:
+        client = self._client_obj
+        self._client_obj = None
+        self._token_minted_at = None
+        if client is None:
+            return
+        close = getattr(client, "close", None)
+        if callable(close):
+            close()
+
+    def close(self) -> None:
+        self._close_client()
+
+    # -- conversation bookkeeping ----------------------------------------
 
     def record_tool_output(self, call_id: str, output: str) -> None:
         self._pending_outputs.append(
@@ -232,11 +693,11 @@ class MantleProvider:
     @staticmethod
     def _last_user_text(messages: list[dict[str, Any]]) -> str:
         for message in reversed(messages):
-            if message.get("role") == "user":
+            if message.get("role") == "user" and not _is_side_channel_user(message):
                 return str(message.get("content") or "")
         return ""
 
-    def _initial_input(self, messages: list[dict[str, Any]]) -> list[dict[str, str]]:
+    def _initial_input(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         system_parts = [
             str(message.get("content") or "")
             for message in messages
@@ -249,15 +710,15 @@ class MantleProvider:
                 "content": str(message.get("content") or ""),
             }
             for message in messages
-            if message.get("role") == "user"
+            if message.get("role") == "user" and not _is_side_channel_user(message)
         ]
         return user_parts or [{"role": "user", "content": "Choose one tool call."}]
 
     def _continuation_input(
         self,
         messages: list[dict[str, Any]],
-    ) -> list[dict[str, str]]:
-        items = list(self._pending_outputs)
+    ) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = list(self._pending_outputs)
         user_text = self._last_user_text(messages)
         if user_text:
             items.append({"role": "user", "content": user_text})
@@ -268,7 +729,7 @@ class MantleProvider:
     def _checkpoint_input(
         self,
         messages: list[dict[str, Any]],
-    ) -> list[dict[str, str]]:
+    ) -> list[dict[str, Any]]:
         summary = ""
         for message in messages:
             content = str(message.get("content") or "")
@@ -291,6 +752,215 @@ class MantleProvider:
         )
         return [{"role": "user", "content": content}]
 
+    @staticmethod
+    def _state_snapshot(messages: list[dict[str, Any]]) -> str:
+        for message in messages:
+            content = str(message.get("content") or "")
+            if message.get("role") == "user" and content.startswith(
+                STATE_SNAPSHOT_PREFIX
+            ):
+                return content[len(STATE_SNAPSHOT_PREFIX):].strip()
+        return ""
+
+    @staticmethod
+    def _snapshot_tick(snapshot: str) -> Any:
+        if not snapshot:
+            return None
+        try:
+            data = json.loads(snapshot)
+        except ValueError:
+            return None
+        return data.get("tick") if isinstance(data, dict) else None
+
+    def _compaction_input(
+        self,
+        messages: list[dict[str, Any]],
+        summary: str,
+        index: int,
+    ) -> list[dict[str, Any]]:
+        """The single user item that replaces the history at compaction."""
+
+        action_history = ""
+        for message in messages:
+            content = str(message.get("content") or "")
+            if message.get("role") == "user" and content.startswith("ACTION HISTORY"):
+                action_history = content
+                break
+        snapshot = self._state_snapshot(messages)
+        tick = self._snapshot_tick(snapshot)
+        preamble = COMPACTION_PREAMBLE.format(
+            index=index, tick=(f" at tick {tick}" if tick is not None else "")
+        )
+        outputs = "\n\n".join(
+            f"LAST TOOL RESULT:\n{item['output']}" for item in self._pending_outputs
+        )
+        last_user = self._last_user_text(messages)
+        parts = [
+            preamble,
+            "Your own summary of play so far:\n" + (summary or SUMMARY_FALLBACK),
+            ("Current state snapshot:\n" + snapshot) if snapshot else "",
+            ("Recent actions:\n" + action_history) if action_history else "",
+            outputs,
+            last_user,
+        ]
+        return [{"role": "user", "content": "\n\n".join(part for part in parts if part)}]
+
+    def _summary_call(
+        self,
+        timeout_seconds: float | None,
+        tools: list[dict[str, Any]],
+    ) -> tuple[str, Usage | None, dict[str, Any]]:
+        """Ask the model to summarize the current window before compaction.
+
+        The request carries the same tools, tool_choice, and reasoning
+        settings as the turn calls and extends the cached prefix ([developer]
+        + history) by the pending tool outputs and one user message, so it is
+        billed almost entirely as cache reads. The pending outputs must be
+        present: the history ends with the model's last function call, and
+        the API rejects any request that carries a function call without its
+        output ("No tool output found for function call ..."). Its output is
+        not appended to the history.
+        """
+
+        developer = self._developer_item()
+        request = self._block_form({"role": "user", "content": SUMMARY_REQUEST})
+        input_items = (
+            ([developer] if developer else [])
+            + list(self._history)
+            + list(self._pending_outputs)
+            + [request]
+        )
+        if self.cache_mode == "explicit":
+            wire_input = self._annotate_breakpoints(
+                input_items,
+                developer_present=developer is not None,
+                history_len=len(self._history),
+            )
+        else:
+            wire_input = input_items
+        # Every parameter that renders into the prompt prefix must equal the
+        # turn call's: measured on Bedrock (2026-09-03), a different
+        # tool_choice or reasoning effort re-writes the whole prefix instead
+        # of reading it (store does not matter). So the summary request keeps
+        # the turn's tool_choice and reasoning and asks for no tool in text;
+        # a tool_choice of "required" cannot produce a text summary and falls
+        # back to "auto" (accepting the cache miss).
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "input": wire_input,
+            "tools": tools,
+            "tool_choice": "auto" if self.tool_choice == "required" else self.tool_choice,
+            "parallel_tool_calls": False,
+            "reasoning": (
+                {"effort": "none"} if self.effort == "none"
+                else {"effort": self.effort, "summary": "auto"}
+            ),
+            "max_output_tokens": self.summary_max_output_tokens,
+            "store": False,
+        }
+        if self.cache_mode != "off" and self.send_prompt_cache_key:
+            kwargs["prompt_cache_key"] = self.prompt_cache_key
+        if self.cache_mode == "explicit":
+            kwargs["extra_body"] = {
+                "prompt_cache_options": {"mode": "explicit", "ttl": self.cache_ttl}
+            }
+        if timeout_seconds is not None:
+            kwargs["timeout"] = timeout_seconds
+        meta: dict[str, Any] = {
+            "summary_input_items": len(wire_input),
+            "summary_input_sha256": _sha256(_canonical_json(wire_input)),
+        }
+        started = time.monotonic()
+        try:
+            response = self._send(kwargs, meta, allow_overflow=False)
+        except ProviderRequestError as exc:
+            meta["summary_error"] = str(exc)[:300]
+            meta["summary_status"] = "error"
+            meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+            LOG.warning(
+                "compaction summary call failed (falling back to %r): %s",
+                SUMMARY_FALLBACK, exc,
+            )
+            return SUMMARY_FALLBACK, None, meta
+        meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+        # An incomplete summary (output cap) is used as written but flagged so
+        # the preflight can count it as a failure.
+        meta["summary_status"] = str(_get(response, "status") or "completed")
+        text = str(_get(response, "output_text") or "").strip()
+        if not text:
+            for item in _get(response, "output", []) or []:
+                if _get(item, "type") == "message":
+                    for block in _get(item, "content", []) or []:
+                        block_text = _get(block, "text")
+                        if block_text:
+                            text = str(block_text).strip()
+                            break
+                if text:
+                    break
+        usage = _parse_usage(_get(response, "usage"))
+        meta["summary_response_id"] = _get(response, "id")
+        if not text:
+            called = [
+                str(_get(item, "name") or "")
+                for item in _get(response, "output", []) or []
+                if _get(item, "type") == "function_call"
+            ]
+            meta["summary_error"] = (
+                "summary returned a tool call instead of text: " + ", ".join(called)
+                if called else "empty summary output"
+            )
+        return (text or SUMMARY_FALLBACK), usage, meta
+
+    @staticmethod
+    def _block_form(item: dict[str, Any]) -> dict[str, Any]:
+        """Render a string-content user item as an input_text block item."""
+
+        if item.get("role") == "user" and isinstance(item.get("content"), str):
+            return {
+                "role": "user",
+                "content": [{"type": "input_text", "text": item["content"]}],
+            }
+        return item
+
+    def _developer_item(self) -> dict[str, Any] | None:
+        if not self._instructions:
+            return None
+        return {
+            "role": "developer",
+            "content": [{"type": "input_text", "text": self._instructions}],
+        }
+
+    @staticmethod
+    def _annotate_breakpoints(
+        input_items: list[dict[str, Any]],
+        *,
+        developer_present: bool,
+        history_len: int,
+    ) -> list[dict[str, Any]]:
+        """Deep-copy and mark cache breakpoints; stored history stays clean."""
+
+        items = copy.deepcopy(input_items)
+        marks: list[dict[str, Any]] = []
+        offset = 1 if developer_present else 0
+        if developer_present and items:
+            marks.append(items[0])
+        history_end = offset + history_len
+        for index in range(history_end - 1, offset - 1, -1):
+            if items[index].get("role") == "user":
+                marks.append(items[index])
+                break
+        for index in range(len(items) - 1, history_end - 1, -1):
+            if items[index].get("role") == "user":
+                marks.append(items[index])
+                break
+        for item in marks:
+            content = item.get("content")
+            if isinstance(content, list) and content and isinstance(content[0], dict):
+                content[0]["prompt_cache_breakpoint"] = {"mode": "explicit"}
+        return items
+
+    # -- request ------------------------------------------------------------
+
     def complete(
         self,
         messages: list[dict[str, Any]],
@@ -299,54 +969,161 @@ class MantleProvider:
         timeout_seconds: float | None = None,
         max_output_tokens: int | None = None,
     ) -> ProviderResponse:
-        reset_used = self._reset_next
-        previous_response_id_sent = (
-            self._previous_response_id is not None and not reset_used
-        )
+        stateless = self.conversation_mode == "stateless"
+        tokens_mode = stateless and self.compaction_mode == "tokens"
+        if stateless:
+            started = self._started
+        else:
+            started = self._previous_response_id is not None
+        compaction_used = tokens_mode and started and self._compact_next
+        reset_used = (self._reset_next and not tokens_mode) or compaction_used
+        previous_response_id_sent = (not stateless) and started and not reset_used
         self.last_previous_response_id_sent = previous_response_id_sent
         self.last_conversation_reset = reset_used
-        if reset_used:
-            input_items = self._checkpoint_input(messages)
-        elif self._previous_response_id is None:
-            input_items = self._initial_input(messages)
-        else:
-            input_items = self._continuation_input(messages)
-
         output_limit = int(max_output_tokens or self.max_output_tokens)
-        kwargs: dict[str, Any] = {
-            "model": self.model,
-            "input": input_items,
-            "tools": responses_tools(tools),
-            "tool_choice": self.tool_choice,
-            "parallel_tool_calls": False,
-            "reasoning": {"effort": self.effort, "summary": "auto"},
-            "max_output_tokens": output_limit,
-        }
-        if self._instructions:
-            kwargs["instructions"] = self._instructions
-        if self._previous_response_id is not None and not reset_used:
-            kwargs["previous_response_id"] = self._previous_response_id
-        if timeout_seconds is not None:
-            kwargs["timeout"] = timeout_seconds
+        converted_tools = responses_tools(tools)
 
-        client = self._client()
+        compaction_index: int | None = None
+        compaction_tokens_before: int | None = None
+        compaction_usage: Usage | None = None
+        compaction_summary: str | None = None
+        compaction_meta: dict[str, Any] = {}
+
+        def compact() -> list[dict[str, Any]]:
+            nonlocal compaction_index, compaction_tokens_before
+            nonlocal compaction_usage, compaction_summary, compaction_meta
+            compaction_index = self._compaction_count + 1
+            compaction_tokens_before = self._last_prompt_tokens
+            compaction_summary, compaction_usage, compaction_meta = self._summary_call(
+                timeout_seconds, converted_tools
+            )
+            return self._compaction_input(messages, compaction_summary, compaction_index)
+
+        def turn_items_for(is_compaction: bool) -> list[dict[str, Any]]:
+            if is_compaction:
+                return compact()
+            if reset_used:
+                return self._checkpoint_input(messages)
+            if not started:
+                return self._initial_input(messages)
+            return self._continuation_input(messages)
+
+        def build_kwargs(
+            turn_items: list[dict[str, Any]], history_dropped: bool
+        ) -> tuple[dict[str, Any], list[dict[str, Any]], bool | None]:
+            kwargs: dict[str, Any] = {
+                "model": self.model,
+                "tools": converted_tools,
+                "tool_choice": self.tool_choice,
+                "parallel_tool_calls": False,
+                "reasoning": (
+                    {"effort": "none"} if self.effort == "none"
+                    else {"effort": self.effort, "summary": "auto"}
+                ),
+                "max_output_tokens": output_limit,
+            }
+            store: bool | None = None
+            if stateless:
+                turn_items = [self._block_form(item) for item in turn_items]
+                developer = self._developer_item()
+                history_segment = (
+                    [] if (history_dropped or not started) else list(self._history)
+                )
+                input_items = (
+                    ([developer] if developer else []) + history_segment + turn_items
+                )
+                if self.cache_mode == "explicit":
+                    wire_input = self._annotate_breakpoints(
+                        input_items,
+                        developer_present=developer is not None,
+                        history_len=len(history_segment),
+                    )
+                else:
+                    wire_input = input_items
+                kwargs["input"] = wire_input
+                # store: by_id needs the server to keep the response so the
+                # reasoning items can be referenced by id; encrypted carries
+                # them inline and stores nothing; none stores (harmless) and
+                # never references them. A local server may ignore store.
+                store = self.reasoning_replay != "encrypted"
+                kwargs["store"] = store
+                if self.reasoning_replay == "encrypted":
+                    kwargs["include"] = ["reasoning.encrypted_content"]
+                if self.cache_mode != "off" and self.send_prompt_cache_key:
+                    kwargs["prompt_cache_key"] = self.prompt_cache_key
+                if self.cache_mode == "explicit":
+                    kwargs["extra_body"] = {
+                        "prompt_cache_options": {"mode": "explicit", "ttl": self.cache_ttl}
+                    }
+            else:
+                kwargs["input"] = turn_items
+                if self._instructions:
+                    kwargs["instructions"] = self._instructions
+                if previous_response_id_sent:
+                    kwargs["previous_response_id"] = self._previous_response_id
+                if self.cache_mode != "off" and self.send_prompt_cache_key:
+                    kwargs["prompt_cache_key"] = self.prompt_cache_key
+            if timeout_seconds is not None:
+                kwargs["timeout"] = timeout_seconds
+            # The SDK forwards prompt_cache_key as a first-class parameter on
+            # recent versions; extra_body carries prompt_cache_options on every
+            # version so an older SDK cannot silently drop it.
+            return kwargs, turn_items, store
+
+        history_before = len(self._history) if stateless else 0
+        turn_items = turn_items_for(compaction_used)
+        kwargs, turn_items, store = build_kwargs(turn_items, reset_used)
+
+        def make_meta(kwargs: dict[str, Any], overflow_recovered: bool) -> dict[str, Any]:
+            input_json = _canonical_json(kwargs["input"])
+            meta: dict[str, Any] = {
+                "endpoint": self.endpoint,
+                "base_url_host": base_url_host(self.base_url),
+                "conversation_mode": self.conversation_mode,
+                "cache_mode": self.cache_mode,
+                "compaction_mode": self.compaction_mode if stateless else "turns",
+                "context_budget_tokens": (
+                    self.context_budget_tokens if tokens_mode else None
+                ),
+                "reset_interval": None if tokens_mode else self.reset_interval,
+                "store": store,
+                "reasoning_replay": self.reasoning_replay if stateless else None,
+                "prompt_cache_key": kwargs.get("prompt_cache_key"),
+                "previous_response_id": kwargs.get("previous_response_id"),
+                "previous_response_id_sent": previous_response_id_sent,
+                "conversation_reset": reset_used,
+                "compaction_index": compaction_index,
+                "compaction_tokens_before": compaction_tokens_before,
+                "context_overflow_recovered": overflow_recovered,
+                "input_items": len(kwargs["input"]),
+                "input_chars": len(input_json),
+                "input_sha256": _sha256(input_json),
+                "history_items": history_before,
+                "tools_sha256": _sha256(_canonical_json(converted_tools)),
+            }
+            meta.update(compaction_meta)
+            if self.dump_input:
+                meta["input_dump"] = copy.deepcopy(kwargs["input"])
+            return meta
+
+        request_meta = make_meta(kwargs, False)
         try:
-            try:
-                response = client.responses.create(**kwargs)
-            except (TimeoutError, OSError) as exc:
-                raise ProviderRequestError(str(exc)) from exc
-            except Exception as exc:
-                try:
-                    from openai import APIError
-                except ImportError:
-                    APIError = ()  # type: ignore[assignment]
-                if APIError and isinstance(exc, APIError):
-                    raise ProviderRequestError(str(exc)) from exc
-                raise
-        finally:
-            close = getattr(client, "close", None)
-            if callable(close):
-                close()
+            response = self._send(
+                kwargs,
+                request_meta,
+                allow_overflow=tokens_mode and started and not compaction_used,
+            )
+        except ContextOverflowError:
+            # Backstop: the budget should have compacted first. Compact now
+            # and retry exactly once.
+            compaction_used = True
+            reset_used = True
+            self.last_conversation_reset = True
+            turn_items = turn_items_for(True)
+            kwargs, turn_items, store = build_kwargs(turn_items, True)
+            request_meta = make_meta(kwargs, True)
+            response = self._send(kwargs, request_meta, allow_overflow=False)
+
         calls = [
             ToolCall(
                 id=str(_get(item, "call_id")),
@@ -358,29 +1135,75 @@ class MantleProvider:
             for item in (_get(response, "output", []) or [])
             if _get(item, "type") == "function_call"
         ]
-        raw_usage = _get(response, "usage")
-        output_details = _get(raw_usage, "output_tokens_details")
-        usage = Usage(
-            prompt_tokens=int(_get(raw_usage, "input_tokens", 0) or 0),
-            completion_tokens=int(_get(raw_usage, "output_tokens", 0) or 0),
-            reasoning_tokens=int(_get(output_details, "reasoning_tokens", 0) or 0),
-        )
+        usage = _parse_usage(_get(response, "usage"))
         status = str(_get(response, "status") or "completed")
+        if status not in ("completed", "incomplete"):
+            # failed, cancelled, queued, in_progress: never a gameplay turn.
+            raise ProviderRequestError(
+                f"response status {status!r} (expected completed or incomplete)"
+            )
+        if tokens_mode and status == "completed" and usage.prompt_tokens <= 0:
+            # The compaction trigger is usage.input_tokens; a server that
+            # does not report it would grow the context until it overflows.
+            raise ProviderRequestError(
+                "the server reported no usage.input_tokens; token-budget "
+                "compaction cannot run without it (compaction_mode='tokens')"
+            )
         incomplete_details = _get(response, "incomplete_details")
         incomplete_reason = _get(incomplete_details, "reason")
+        # LM Studio reports status completed with incomplete_details null
+        # when max_output_tokens is hit, so the incomplete retry would never
+        # fire and a capped thinking turn would commit as a no-tool-call
+        # step. Off Bedrock, a completed response with no function call
+        # whose output used the cap is classified as incomplete at the cap
+        # and takes the same retry path; the row records that the status
+        # was inferred. Bedrock responses are never reclassified.
+        output_cap_inferred = (
+            self.endpoint == "openai-compatible"
+            and status == "completed"
+            and incomplete_details is None
+            and not calls
+            and usage.completion_tokens >= output_limit - OUTPUT_CAP_SLACK_TOKENS
+        )
+        if output_cap_inferred:
+            status = "incomplete"
+            incomplete_reason = "max_output_tokens"
         response_id = _get(response, "id")
+        served = _get(response, "model")
+        request_meta["served_model_matches"] = (
+            model_ids_match(self.model, served) if served is not None else None
+        )
         # An output-cap retry is the same gameplay turn. Do not consume the
-        # pending tool output or advance/reset the conversation chain until a
-        # complete response is obtained (#250).
+        # pending tool output or advance/reset/compact the conversation until
+        # a complete response is obtained (#250). In stateless mode the retry
+        # therefore rebuilds a byte-identical input.
         if status != "incomplete":
             self._previous_response_id = str(response_id) if response_id else None
             self._pending_outputs.clear()
-            if reset_used:
-                self._turns_since_reset = 0
-                self._reset_next = False
-            self._turns_since_reset += 1
-            if self._turns_since_reset >= self.reset_interval:
-                self._reset_next = True
+            if stateless:
+                outputs = _output_items(response)
+                if self.reasoning_replay == "none":
+                    outputs = [o for o in outputs if o.get("type") != "reasoning"]
+                committed = list(turn_items) + outputs
+                if reset_used or not started:
+                    self._history = committed
+                else:
+                    self._history.extend(committed)
+                self._started = True
+            if compaction_used:
+                self._compaction_count = compaction_index or (self._compaction_count + 1)
+                self._compact_next = False
+            if tokens_mode:
+                self._last_prompt_tokens = usage.prompt_tokens
+                if usage.prompt_tokens >= self.context_budget_tokens:
+                    self._compact_next = True
+            else:
+                if reset_used:
+                    self._turns_since_reset = 0
+                    self._reset_next = False
+                self._turns_since_reset += 1
+                if self._turns_since_reset >= self.reset_interval:
+                    self._reset_next = True
         return ProviderResponse(
             content=str(_get(response, "output_text") or ""),
             tool_calls=calls,
@@ -395,7 +1218,905 @@ class MantleProvider:
                 str(incomplete_reason) if incomplete_reason is not None else None
             ),
             max_output_tokens=output_limit,
+            output_cap_inferred=output_cap_inferred,
             checkpoint_input=(
-                json.dumps(input_items, sort_keys=True) if reset_used else None
+                json.dumps(turn_items, sort_keys=True) if reset_used else None
             ),
+            request_meta=request_meta,
+            compaction_usage=compaction_usage,
+            compaction_summary=compaction_summary,
         )
+
+    def _send(
+        self,
+        kwargs: dict[str, Any],
+        request_meta: dict[str, Any],
+        *,
+        allow_overflow: bool = False,
+    ) -> Any:
+        """Issue the request, re-minting the bearer once on an auth failure.
+
+        With allow_overflow, a 400 that reports a too-long context is raised
+        as ContextOverflowError so the caller can compact and retry once.
+        """
+
+        client, created = self._client()
+        request_meta["client_created"] = created
+        request_meta["token_age_s"] = self._token_age()
+        reminted = False
+        while True:
+            try:
+                return client.responses.create(**kwargs)
+            except (TimeoutError, OSError) as exc:
+                raise ProviderRequestError(str(exc)) from exc
+            except Exception as exc:
+                # Only the Bedrock bearer can go stale; a static key is never
+                # re-minted, so an auth failure off Bedrock is a plain error.
+                if _is_auth_error(exc) and not reminted and self.endpoint == "mantle":
+                    reminted = True
+                    self._close_client()
+                    client, created = self._client()
+                    request_meta["client_created"] = True
+                    request_meta["token_age_s"] = self._token_age()
+                    request_meta["token_reminted"] = True
+                    continue
+                if allow_overflow and _is_context_overflow(exc):
+                    raise ContextOverflowError(str(exc)) from exc
+                try:
+                    from openai import APIError
+                except ImportError:
+                    APIError = ()  # type: ignore[assignment]
+                if APIError and isinstance(exc, APIError):
+                    raise ProviderRequestError(str(exc)) from exc
+                raise
+
+
+# --------------------------------------------------------------------------- #
+# Native Bedrock Runtime Converse instrument (open-weights models)
+# --------------------------------------------------------------------------- #
+# The commercial GPT-5.6 models reach Bedrock through the Mantle Responses
+# gateway (MantleProvider). Open-weights models (nvidia.nemotron-super-3-120b
+# and the like) are not served on that gateway; they answer only on the native
+# bedrock-runtime Converse API. ConverseProvider is the open-model instrument:
+# a stateless conversation window resent each turn, token-budget compaction,
+# reasoning_effort through additionalModelRequestFields, and usage/served-model
+# accounting from the Converse response. It exposes the same public surface the
+# agent loop consumes from MantleProvider (complete / record_tool_output /
+# close, plus a base_url attribute for logging) and returns the same
+# ProviderResponse / Usage / ToolCall / FunctionCall dataclasses, so trace rows,
+# the output-cap retry, compaction accounting and deposits are unchanged.
+#
+# Two behaviors the live probe surfaced (docs/experiments/
+# bedrock_converse_instrument.md):
+#  1. Converse rejects reasoningContent echoed back in the message history
+#     ("messages cannot contain reasoning content"). Assistant turns kept in
+#     the window have their reasoningContent blocks stripped before resending.
+#  2. A reasoning-heavy turn can hit maxTokens with stopReason=max_tokens and
+#     no toolUse, leaving an empty assistant message Converse then rejects
+#     ("content field is empty"). Such a turn is OUTPUT-CAP-INCOMPLETE: it is
+#     not committed; the agent loop retries once at a doubled cap, then fails
+#     the episode as truncated_output_failure (the same path the local
+#     openai-compatible output-cap inference takes).
+CONVERSE_ENDPOINT_HOST = "https://bedrock-runtime.{region}.amazonaws.com"
+# effort_semantics recorded so the effort axis is read correctly: Nemotron on
+# Converse serves reasoning_effort low as text-only and high as reasoningContent.
+CONVERSE_EFFORT_SEMANTICS = "bedrock_converse_reasoning"
+# Bedrock Converse markers of an input that exceeded the model's context.
+CONVERSE_OVERFLOW_MARKERS = (
+    "too many input tokens",
+    "input is too long",
+    "too long for this model",
+    "exceeds the maximum",
+    "maximum context length",
+    "input length",
+)
+
+
+def converse_tools(chat_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert Chat Completions function tools to Converse toolSpec entries.
+
+    Each {'type':'function','function':{name,description,parameters}} becomes
+    {'toolSpec':{'name','description','inputSchema':{'json':parameters}}}. The
+    Converse toolSpec description field is capped at 1024 characters.
+    """
+
+    converted: list[dict[str, Any]] = []
+    for tool in chat_tools:
+        if tool.get("type") != "function" or not isinstance(tool.get("function"), dict):
+            raise ValueError(f"unsupported tool schema: {tool!r}")
+        function = tool["function"]
+        description = str(function.get("description", ""))[:1024]
+        converted.append(
+            {
+                "toolSpec": {
+                    "name": function["name"],
+                    "description": description,
+                    "inputSchema": {
+                        "json": function.get(
+                            "parameters", {"type": "object", "properties": {}}
+                        )
+                    },
+                }
+            }
+        )
+    return converted
+
+
+def make_bedrock_runtime_client(
+    region: str, profile: str, *, timeout_seconds: float | None = None
+) -> Any:
+    """Construct a bedrock-runtime client from a named AWS profile.
+
+    Mirrors the credential resolution the Mantle token minting uses so both
+    instruments authenticate through the same profile. The per-request timeout
+    is applied as the botocore read timeout (a high-effort reasoning turn can
+    outlast the 60 s boto3 default), and botocore's own retries are disabled so
+    a request is issued exactly once (retries are handled by the provider).
+    """
+
+    import boto3
+    from botocore.config import Config
+
+    config = Config(retries={"max_attempts": 0, "mode": "standard"})
+    if timeout_seconds is not None:
+        config = config.merge(
+            Config(read_timeout=float(timeout_seconds), connect_timeout=30.0)
+        )
+    return boto3.Session(profile_name=profile, region_name=region).client(
+        "bedrock-runtime", config=config
+    )
+
+
+def _converse_message(response: Any) -> dict[str, Any]:
+    """The assistant message dict from a Converse response, tolerant of dicts
+    and SDK/namespace shapes."""
+
+    output = _get(response, "output") or {}
+    message = _get(output, "message") or {}
+    return message if isinstance(message, dict) else _plain(message)
+
+
+def _parse_converse_usage(raw_usage: Any, *, count_cache_in_prompt: bool) -> Usage:
+    """Usage from a Converse ``usage`` block.
+
+    prompt_tokens is the billed input. When a cachePoint is in play the
+    Converse response reports cacheReadInputTokenCount / cacheWriteInputTokenCount
+    separately; whether ``inputTokens`` already includes them is not settled in
+    the docs, so the cache-aware sum is opt-in (count_cache_in_prompt) and off
+    by default (the default instrument sends no cachePoint, so both counts are
+    zero and the distinction does not arise). See the open issues note.
+    """
+
+    input_tokens = int(_get(raw_usage, "inputTokens", 0) or 0)
+    output_tokens = int(_get(raw_usage, "outputTokens", 0) or 0)
+    cache_read = int(_get(raw_usage, "cacheReadInputTokenCount", 0) or 0)
+    cache_write = int(_get(raw_usage, "cacheWriteInputTokenCount", 0) or 0)
+    prompt_tokens = input_tokens
+    if count_cache_in_prompt:
+        prompt_tokens = input_tokens + cache_read + cache_write
+    return Usage(
+        prompt_tokens=prompt_tokens,
+        completion_tokens=output_tokens,
+        reasoning_tokens=0,
+        cached_tokens=cache_read,
+        cache_write_tokens=cache_write,
+    )
+
+
+def _is_converse_overflow(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return any(marker in text for marker in CONVERSE_OVERFLOW_MARKERS)
+
+
+# Bedrock Converse constraint on toolUse.name and toolUse.toolUseId in a
+# replayed history (ValidationException "failed to satisfy constraint" when a
+# model emits a garbled tool name; see harness_fixes_2026_09_10 item 7).
+_BEDROCK_IDENTIFIER = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+INVALID_TOOL_NAME_PLACEHOLDER = "invalid_tool_call"
+
+
+def _is_converse_throttle(exc: BaseException) -> bool:
+    name = type(exc).__name__
+    return name in ("ThrottlingException", "ModelTimeoutException") or (
+        "throttl" in str(exc).lower()
+    )
+
+
+class ConverseProvider:
+    """Native bedrock-runtime Converse adapter (open-weights instrument).
+
+    Stateless conversation window: the provider keeps the committed messages
+    since the last compaction locally (reasoningContent stripped) and resends
+    system + history + the turn's user message on every call. Tool results
+    enter only through record_tool_output, never off ``messages``.
+    """
+
+    name = "converse"
+
+    def __init__(
+        self,
+        *,
+        model: str,
+        profile: str,
+        region: str = "us-east-2",
+        effort: str = "low",
+        max_output_tokens: int = 512,
+        timeout_seconds: float = 180.0,
+        tool_choice: str = "auto",
+        client_factory: Callable[[], Any] | None = None,
+        context_budget_tokens: int = DEFAULT_CONTEXT_BUDGET_TOKENS,
+        compaction_mode: str = "tokens",
+        summary_max_output_tokens: int = SUMMARY_MAX_OUTPUT_TOKENS,
+        request_retries: int = 0,
+        temperature: float = 0.1,
+        cache_point: bool = False,
+        dump_input: bool = False,
+    ):
+        if int(summary_max_output_tokens) <= 0:
+            raise ValueError(
+                f"summary_max_output_tokens must be positive; got {summary_max_output_tokens!r}"
+            )
+        if compaction_mode not in COMPACTION_MODES:
+            raise ValueError(f"unknown compaction_mode: {compaction_mode!r}")
+        if compaction_mode != "tokens":
+            raise ValueError(
+                "ConverseProvider supports compaction_mode='tokens' only "
+                "(the open-model instrument has no turn-count reset)"
+            )
+        budget = int(context_budget_tokens)
+        max_budget = CONTEXT_PRICING_TIER_TOKENS - CONTEXT_BUDGET_SLACK_TOKENS
+        if not (MIN_CONTEXT_BUDGET_TOKENS < budget <= max_budget):
+            raise ValueError(
+                f"context_budget_tokens must be above {MIN_CONTEXT_BUDGET_TOKENS} "
+                f"and at most {max_budget}; got {budget}"
+            )
+        self.model = model
+        self.profile = profile
+        self.region = region
+        self.effort = effort
+        self.max_output_tokens = int(max_output_tokens)
+        self.summary_max_output_tokens = int(summary_max_output_tokens)
+        self.timeout_seconds = float(timeout_seconds)
+        self.tool_choice = tool_choice
+        self.compaction_mode = compaction_mode
+        self.context_budget_tokens = budget
+        self.request_retries = max(0, int(request_retries))
+        self.temperature = float(temperature)
+        self.cache_point = bool(cache_point)
+        self.dump_input = bool(dump_input)
+        self.base_url = CONVERSE_ENDPOINT_HOST.format(region=region)
+        self._client_factory = client_factory
+        self._client_obj: Any = None
+        self._system: str | None = None
+        self._history: list[dict[str, Any]] = []
+        self._pending_tool_results: list[dict[str, Any]] = []
+        # Garbled toolUse blocks are committed to history in sanitized form
+        # (see _sanitize_tool_uses); these map the original toolUseId to the
+        # replayed one and remember what was rewritten so the paired
+        # toolResult tells the model what it actually sent.
+        self._tool_use_id_map: dict[str, str] = {}
+        self._sanitized_tool_uses: dict[str, list[str]] = {}
+        self._started = False
+        self._compact_next = False
+        self._last_prompt_tokens: int | None = None
+        self._compaction_count = 0
+        # Reasoning knob carried on additionalModelRequestFields. Nemotron on
+        # Converse has no "none": a text-only turn is served at low effort.
+        self._reasoning_effort_field = "low" if effort in ("none", "low") else effort
+
+    # -- client lifecycle -------------------------------------------------
+    def _client(self) -> tuple[Any, bool]:
+        if self._client_obj is not None:
+            return self._client_obj, False
+        if self._client_factory is not None:
+            self._client_obj = self._client_factory()
+        else:
+            self._client_obj = make_bedrock_runtime_client(
+                self.region, self.profile, timeout_seconds=self.timeout_seconds
+            )
+        return self._client_obj, True
+
+    def close(self) -> None:
+        client = self._client_obj
+        self._client_obj = None
+        if client is None:
+            return
+        close = getattr(client, "close", None)
+        if callable(close):
+            close()
+
+    # -- conversation bookkeeping ----------------------------------------
+    def record_tool_output(self, call_id: str, output: str) -> None:
+        replay_id = self._tool_use_id_map.get(call_id, call_id)
+        notes = self._sanitized_tool_uses.pop(replay_id, None)
+        if notes:
+            output = (
+                "The tool call as sent was malformed and has been recorded as "
+                + "; ".join(notes) + ".\n" + output
+            )
+        self._pending_tool_results.append(
+            {
+                "toolResult": {
+                    "toolUseId": replay_id,
+                    "content": [{"text": output}],
+                }
+            }
+        )
+
+    def _sanitize_tool_uses(self, blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Committed assistant blocks with every toolUse made replayable.
+
+        A model can emit a tool name that is not a Bedrock identifier
+        ([a-zA-Z0-9_-], at most 64 chars), a toolUseId with the same defect,
+        or an input that is not a JSON object. The harness rejects such a
+        call and answers with an error, but Converse then rejects every later
+        request that replays the block (ValidationException "failed to
+        satisfy constraint") and the episode died as provider_failure. The
+        history copy gets a placeholder name / a sanitized id / an empty
+        object; the ToolCall handed to the agent loop keeps the original so
+        it is still rejected there, and record_tool_output prefixes the
+        paired toolResult with what was sent.
+        """
+
+        out: list[dict[str, Any]] = []
+        for block in blocks:
+            if not isinstance(block, dict) or "toolUse" not in block:
+                out.append(block)
+                continue
+            use = dict(block.get("toolUse") or {})
+            notes: list[str] = []
+            name = str(use.get("name") or "")
+            if not _BEDROCK_IDENTIFIER.match(name):
+                use["name"] = INVALID_TOOL_NAME_PLACEHOLDER
+                notes.append(f"tool name {name[:200]!r}")
+            original_id = str(use.get("toolUseId") or "")
+            if not _BEDROCK_IDENTIFIER.match(original_id):
+                safe_id = re.sub(r"[^a-zA-Z0-9_-]", "_", original_id)[:64] or "invalid_tool_use"
+                use["toolUseId"] = safe_id
+                self._tool_use_id_map[original_id] = safe_id
+            if not isinstance(use.get("input"), dict):
+                notes.append(f"tool input {str(use.get('input'))[:200]!r} (not a JSON object)")
+                use["input"] = {}
+            if notes:
+                self._sanitized_tool_uses[str(use["toolUseId"])] = notes
+            out.append({**block, "toolUse": use})
+        return out
+
+    @staticmethod
+    def _last_user_text(messages: list[dict[str, Any]]) -> str:
+        for message in reversed(messages):
+            if message.get("role") == "user" and not _is_side_channel_user(message):
+                return str(message.get("content") or "")
+        return ""
+
+    def _system_from(self, messages: list[dict[str, Any]]) -> str:
+        parts = [
+            str(message.get("content") or "")
+            for message in messages
+            if message.get("role") == "system"
+        ]
+        return "\n\n".join(part for part in parts if part)
+
+    def _initial_user_message(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
+        parts = [
+            str(message.get("content") or "")
+            for message in messages
+            if message.get("role") == "user" and not _is_side_channel_user(message)
+        ]
+        text = "\n\n".join(part for part in parts if part) or "Choose one tool call."
+        return {"role": "user", "content": [{"text": text}]}
+
+    def _continuation_user_message(
+        self, messages: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        blocks: list[dict[str, Any]] = list(self._pending_tool_results)
+        user_text = self._last_user_text(messages)
+        if user_text:
+            blocks.append({"text": user_text})
+        if not blocks:
+            blocks.append({"text": "Choose one tool call."})
+        return {"role": "user", "content": blocks}
+
+    @staticmethod
+    def _state_snapshot(messages: list[dict[str, Any]]) -> str:
+        for message in messages:
+            content = str(message.get("content") or "")
+            if message.get("role") == "user" and content.startswith(
+                STATE_SNAPSHOT_PREFIX
+            ):
+                return content[len(STATE_SNAPSHOT_PREFIX):].strip()
+        return ""
+
+    @staticmethod
+    def _snapshot_tick(snapshot: str) -> Any:
+        if not snapshot:
+            return None
+        try:
+            data = json.loads(snapshot)
+        except ValueError:
+            return None
+        return data.get("tick") if isinstance(data, dict) else None
+
+    def _compaction_user_message(
+        self, messages: list[dict[str, Any]], summary: str, index: int
+    ) -> dict[str, Any]:
+        action_history = ""
+        for message in messages:
+            content = str(message.get("content") or "")
+            if message.get("role") == "user" and content.startswith("ACTION HISTORY"):
+                action_history = content
+                break
+        snapshot = self._state_snapshot(messages)
+        tick = self._snapshot_tick(snapshot)
+        preamble = COMPACTION_PREAMBLE.format(
+            index=index, tick=(f" at tick {tick}" if tick is not None else "")
+        )
+        outputs = "\n\n".join(
+            f"LAST TOOL RESULT:\n{block['toolResult']['content'][0]['text']}"
+            for block in self._pending_tool_results
+            if "toolResult" in block
+        )
+        last_user = self._last_user_text(messages)
+        parts = [
+            preamble,
+            "Your own summary of play so far:\n" + (summary or SUMMARY_FALLBACK),
+            ("Current state snapshot:\n" + snapshot) if snapshot else "",
+            ("Recent actions:\n" + action_history) if action_history else "",
+            outputs,
+            last_user,
+        ]
+        text = "\n\n".join(part for part in parts if part)
+        return {"role": "user", "content": [{"text": text}]}
+
+    # -- request assembly -------------------------------------------------
+    @staticmethod
+    def _strip_reasoning(message: dict[str, Any]) -> list[dict[str, Any]]:
+        """The assistant content blocks minus reasoningContent (rule 1)."""
+
+        blocks = []
+        for block in message.get("content", []) or []:
+            if not isinstance(block, dict):
+                continue
+            if "reasoningContent" in block:
+                continue
+            blocks.append(block)
+        return blocks
+
+    @staticmethod
+    def _tool_uses(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [b["toolUse"] for b in blocks if isinstance(b, dict) and "toolUse" in b]
+
+    @staticmethod
+    def _assistant_text(blocks: list[dict[str, Any]]) -> str:
+        return "".join(
+            str(b.get("text") or "")
+            for b in blocks
+            if isinstance(b, dict) and "text" in b and "toolUse" not in b
+        )
+
+    @staticmethod
+    def _reasoning_text_blocks(message: dict[str, Any]) -> str:
+        parts = []
+        for block in message.get("content", []) or []:
+            if not isinstance(block, dict):
+                continue
+            reasoning = block.get("reasoningContent")
+            if not isinstance(reasoning, dict):
+                continue
+            reasoning_text = reasoning.get("reasoningText")
+            if isinstance(reasoning_text, dict):
+                text = reasoning_text.get("text")
+                if text:
+                    parts.append(str(text))
+        return "\n".join(parts)
+
+    def _additional_fields(self, effort_field: str) -> dict[str, Any]:
+        # Anthropic models on Converse reject a reasoning_effort field in
+        # additionalModelRequestFields ("Extra inputs are not permitted"); only
+        # the open-weight reasoning models (Nemotron, Qwen) accept it. Omit it
+        # for Anthropic so Anthropic models can run over
+        # Converse. Every caller that adds this to a request skips the key when
+        # the returned dict is empty.
+        model_lower = self.model.lower()
+        if "anthropic" in model_lower or "claude" in model_lower:
+            return {}
+        return {"reasoning_effort": effort_field}
+
+    def _is_anthropic(self) -> bool:
+        model_lower = self.model.lower()
+        return "anthropic" in model_lower or "claude" in model_lower
+
+    def _inference_config(self, max_tokens: int) -> dict[str, Any]:
+        # Anthropic models on Converse reject temperature ("`temperature` is
+        # deprecated for this model"); the open-weight reasoning models accept
+        # it. Send temperature only for the non-Anthropic path.
+        config: dict[str, Any] = {"maxTokens": max_tokens}
+        if not self._is_anthropic():
+            config["temperature"] = self.temperature
+        return config
+
+    @staticmethod
+    def _tool_blocks_as_text(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Content blocks with every toolUse / toolResult rendered as text.
+
+        Converse rejects any request that carries toolUse or toolResult blocks
+        without a toolConfig ("The toolConfig field must be defined when using
+        toolUse and toolResult content blocks"). The summary call deliberately
+        sends no toolConfig so the model answers in text, so the history it
+        resends must carry the tool traffic as plain text instead. Text and
+        other blocks pass through unchanged.
+        """
+
+        rendered: list[dict[str, Any]] = []
+        for block in blocks or []:
+            if not isinstance(block, dict):
+                continue
+            if "toolUse" in block:
+                use = block["toolUse"] or {}
+                rendered.append({
+                    "text": (
+                        f"[tool call {use.get('name')}: "
+                        f"{_canonical_json(use.get('input') or {})}]"
+                    )
+                })
+            elif "toolResult" in block:
+                result = block["toolResult"] or {}
+                parts = [
+                    str(item.get("text") or "")
+                    for item in (result.get("content") or [])
+                    if isinstance(item, dict)
+                ]
+                rendered.append({"text": "[tool result]\n" + "\n".join(parts)})
+            else:
+                rendered.append(block)
+        return rendered
+
+    def _summary_call(
+        self,
+        messages: list[dict[str, Any]],
+        timeout_seconds: float | None,
+    ) -> tuple[str, Usage | None, dict[str, Any]]:
+        """Ask the model to summarize the window before compaction.
+
+        The summary is a plain Converse turn asking for text: no toolConfig is
+        sent (so the model returns text, never a tool), and reasoning_effort is
+        forced to the text-only setting so reasoning never consumes the summary
+        cap. Because a request without toolConfig may not carry toolUse or
+        toolResult blocks, the resent history has its tool traffic rendered as
+        text (_tool_blocks_as_text), and the pending tool results are folded
+        into the summary request's own user message so the message sequence
+        keeps alternating roles.
+        """
+
+        request_blocks = self._tool_blocks_as_text(list(self._pending_tool_results))
+        request_blocks.append({"text": SUMMARY_REQUEST})
+        request = {"role": "user", "content": request_blocks}
+        history_as_text = [
+            {
+                "role": message.get("role"),
+                "content": (
+                    self._tool_blocks_as_text(list(message.get("content") or []))
+                    or [{"text": "(empty)"}]
+                ),
+            }
+            for message in self._history
+        ]
+        send_messages = history_as_text + [request]
+        kwargs: dict[str, Any] = {
+            "modelId": self.model,
+            "messages": send_messages,
+            "inferenceConfig": self._inference_config(self.summary_max_output_tokens),
+        }
+        _summary_amrf = self._additional_fields("low")
+        if _summary_amrf:
+            kwargs["additionalModelRequestFields"] = _summary_amrf
+        if self._system:
+            kwargs["system"] = [{"text": self._system}]
+        meta: dict[str, Any] = {
+            "summary_input_messages": len(send_messages),
+            "summary_input_sha256": _sha256(_canonical_json(send_messages)),
+        }
+        started = time.monotonic()
+        try:
+            response = self._send(kwargs, meta, timeout_seconds, allow_overflow=False)
+        except ProviderRequestError as exc:
+            meta["summary_error"] = str(exc)[:300]
+            meta["summary_status"] = "error"
+            meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+            LOG.warning(
+                "compaction summary call failed (falling back to %r): %s",
+                SUMMARY_FALLBACK, exc,
+            )
+            return SUMMARY_FALLBACK, None, meta
+        meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+        stop_reason = str(_get(response, "stopReason") or "end_turn")
+        meta["summary_status"] = (
+            "incomplete" if stop_reason == "max_tokens" else "completed"
+        )
+        message = _converse_message(response)
+        blocks = self._strip_reasoning(message)
+        text = self._assistant_text(blocks).strip()
+        usage = _parse_converse_usage(
+            _get(response, "usage"), count_cache_in_prompt=self.cache_point
+        )
+        if not text:
+            meta["summary_error"] = "empty summary output"
+        return (text or SUMMARY_FALLBACK), usage, meta
+
+    def complete(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        timeout_seconds: float | None = None,
+        max_output_tokens: int | None = None,
+    ) -> ProviderResponse:
+        if self._system is None:
+            self._system = self._system_from(messages)
+        output_limit = int(max_output_tokens or self.max_output_tokens)
+        converse_tool_list = converse_tools(tools)
+        # Bedrock Converse rejects a toolConfig whose tools list is empty
+        # (min length 1), so a tool-free text call must omit toolConfig
+        # entirely. Callers that pass tools are unaffected.
+        tool_config = {
+            "tools": converse_tool_list,
+            "toolChoice": {"any": {}} if self.tool_choice == "required" else {"auto": {}},
+        } if converse_tool_list else None
+
+        compaction_index: int | None = None
+        compaction_tokens_before: int | None = None
+        compaction_usage: Usage | None = None
+        compaction_summary: str | None = None
+        compaction_meta: dict[str, Any] = {}
+
+        compaction_used = self._started and self._compact_next
+        if compaction_used:
+            compaction_index = self._compaction_count + 1
+            compaction_tokens_before = self._last_prompt_tokens
+            compaction_summary, compaction_usage, compaction_meta = self._summary_call(
+                messages, timeout_seconds
+            )
+            turn_message = self._compaction_user_message(
+                messages, compaction_summary, compaction_index
+            )
+            send_messages = [turn_message]
+        elif not self._started:
+            turn_message = self._initial_user_message(messages)
+            send_messages = [turn_message]
+        else:
+            turn_message = self._continuation_user_message(messages)
+            send_messages = list(self._history) + [turn_message]
+
+        kwargs: dict[str, Any] = {
+            "modelId": self.model,
+            "messages": send_messages,
+            "inferenceConfig": self._inference_config(output_limit),
+        }
+        _amrf = self._additional_fields(self._reasoning_effort_field)
+        if _amrf:
+            kwargs["additionalModelRequestFields"] = _amrf
+        if tool_config is not None:
+            kwargs["toolConfig"] = tool_config
+        if self._system:
+            kwargs["system"] = [{"text": self._system}]
+
+        def make_meta(msgs: list[dict[str, Any]], overflow_recovered: bool) -> dict[str, Any]:
+            input_json = _canonical_json(msgs)
+            meta: dict[str, Any] = {
+                "endpoint": "converse",
+                "base_url_host": base_url_host(self.base_url),
+                "conversation_mode": "stateless",
+                "cache_mode": "explicit" if self.cache_point else "off",
+                "compaction_mode": self.compaction_mode,
+                "context_budget_tokens": self.context_budget_tokens,
+                "reset_interval": None,
+                "reasoning_effort": self.effort,
+                "effort_semantics": CONVERSE_EFFORT_SEMANTICS,
+                "reasoning_replay": None,
+                "prompt_cache_key": None,
+                "previous_response_id": None,
+                "previous_response_id_sent": False,
+                "conversation_reset": compaction_used,
+                "compaction_index": compaction_index,
+                "compaction_tokens_before": compaction_tokens_before,
+                "context_overflow_recovered": overflow_recovered,
+                "input_items": len(msgs),
+                "input_chars": len(input_json),
+                "input_sha256": _sha256(input_json),
+                "history_items": len(self._history),
+                "tools_sha256": _sha256(_canonical_json(
+                    tool_config["tools"] if tool_config else [])),
+            }
+            meta.update(compaction_meta)
+            if self.dump_input:
+                meta["input_dump"] = copy.deepcopy(msgs)
+            return meta
+
+        request_meta = make_meta(send_messages, False)
+        try:
+            response = self._send(
+                kwargs,
+                request_meta,
+                timeout_seconds,
+                allow_overflow=self._started and not compaction_used,
+            )
+        except ContextOverflowError:
+            # Backstop: the budget should have compacted first. Compact now and
+            # retry once.
+            compaction_used = True
+            compaction_index = self._compaction_count + 1
+            compaction_tokens_before = self._last_prompt_tokens
+            compaction_summary, compaction_usage, compaction_meta = self._summary_call(
+                messages, timeout_seconds
+            )
+            turn_message = self._compaction_user_message(
+                messages, compaction_summary, compaction_index
+            )
+            send_messages = [turn_message]
+            kwargs["messages"] = send_messages
+            request_meta = make_meta(send_messages, True)
+            response = self._send(
+                kwargs, request_meta, timeout_seconds, allow_overflow=False
+            )
+
+        message = _converse_message(response)
+        committed_blocks = self._strip_reasoning(message)
+        # A reasoning-only turn (empty once reasoning is stripped) that did not
+        # hit the cap is a heavy reasoner ending its turn without acting, which
+        # is common for the open thinking models at high effort. Rather than
+        # kill the episode on one such turn, nudge the model once to emit a
+        # tool call and adopt that response if it does. The nudge is transient
+        # (not stored in history); only the adopted assistant turn is kept.
+        empty_output_nudged = False
+        if (
+            not committed_blocks
+            and str(_get(response, "stopReason") or "end_turn") != "max_tokens"
+        ):
+            nudge_messages = list(send_messages) + [{
+                "role": "user",
+                "content": [{
+                    "text": (
+                        "You did not issue a command. Respond now with exactly "
+                        "one tool call and no plain-text answer."
+                    )
+                }],
+            }]
+            nudge_kwargs = dict(kwargs)
+            nudge_kwargs["messages"] = nudge_messages
+            try:
+                nudge_response = self._send(
+                    nudge_kwargs,
+                    make_meta(nudge_messages, compaction_used),
+                    timeout_seconds,
+                    allow_overflow=False,
+                )
+                nudge_message = _converse_message(nudge_response)
+                nudge_blocks = self._strip_reasoning(nudge_message)
+                empty_output_nudged = True
+                if nudge_blocks:
+                    response = nudge_response
+                    message = nudge_message
+                    committed_blocks = nudge_blocks
+            except ProviderRequestError:
+                pass
+        request_meta["empty_output_nudged"] = empty_output_nudged
+        tool_uses = self._tool_uses(committed_blocks)
+        calls = [
+            ToolCall(
+                id=str(_get(tu, "toolUseId")),
+                function=FunctionCall(
+                    name=str(_get(tu, "name")),
+                    arguments=_canonical_json(_get(tu, "input") or {}),
+                ),
+            )
+            for tu in tool_uses
+        ]
+        usage = _parse_converse_usage(
+            _get(response, "usage"), count_cache_in_prompt=self.cache_point
+        )
+        stop_reason = str(_get(response, "stopReason") or "end_turn")
+        served = _get(response, "modelId")
+        request_meta["served_model_matches"] = (
+            model_ids_match(self.model, served) if served is not None else None
+        )
+        assistant_text = self._assistant_text(committed_blocks)
+        reasoning = self._reasoning_text_blocks(message)
+
+        # Rule 2: a capped turn with no actionable tool call (or an assistant
+        # message that would be empty once reasoning is stripped) cannot be
+        # committed or resent. Classify it as output-cap-incomplete so the loop
+        # retries once at a doubled cap and then fails as truncated_output.
+        status = "completed"
+        incomplete_reason: str | None = None
+        output_cap_inferred = False
+        if stop_reason == "max_tokens" and not calls:
+            status = "incomplete"
+            incomplete_reason = "max_output_tokens"
+        elif not committed_blocks:
+            status = "incomplete"
+            # An empty message that is not an explicit cap: inferred, not
+            # served-reported, so it is flagged as inferred and does not enter
+            # the max_output_tokens retry path.
+            incomplete_reason = "empty_output"
+            output_cap_inferred = True
+
+        if status != "incomplete":
+            assistant_message = {
+                "role": "assistant",
+                "content": self._sanitize_tool_uses(committed_blocks),
+            }
+            if compaction_used:
+                self._history = [turn_message, assistant_message]
+                self._compaction_count = compaction_index or (self._compaction_count + 1)
+                self._compact_next = False
+            elif not self._started:
+                self._history = [turn_message, assistant_message]
+                self._started = True
+            else:
+                self._history.extend([turn_message, assistant_message])
+            self._pending_tool_results = []
+            self._last_prompt_tokens = usage.prompt_tokens
+            if usage.prompt_tokens >= self.context_budget_tokens:
+                self._compact_next = True
+
+        return ProviderResponse(
+            content=assistant_text,
+            tool_calls=calls,
+            usage=usage,
+            provider_response_id=(
+                _get(response, "ResponseMetadata", {}).get("RequestId")
+                if isinstance(_get(response, "ResponseMetadata"), dict)
+                else None
+            ),
+            reasoning=reasoning,
+            conversation_reset=compaction_used,
+            previous_response_id_sent=False,
+            served_model=(str(served) if served is not None else None),
+            output_status=status,
+            incomplete_reason=incomplete_reason,
+            max_output_tokens=output_limit,
+            output_cap_inferred=output_cap_inferred,
+            checkpoint_input=(
+                json.dumps(turn_message, sort_keys=True) if compaction_used else None
+            ),
+            request_meta=request_meta,
+            compaction_usage=compaction_usage,
+            compaction_summary=compaction_summary,
+        )
+
+    def _send(
+        self,
+        kwargs: dict[str, Any],
+        request_meta: dict[str, Any],
+        timeout_seconds: float | None,
+        *,
+        allow_overflow: bool = False,
+    ) -> Any:
+        """Issue a Converse request with bounded retries.
+
+        A too-long-context ValidationException is raised as ContextOverflowError
+        under allow_overflow so the caller can compact and retry; throttling is
+        retried up to request_retries times with a short backoff. The read
+        timeout is set on the client from timeout_seconds at construction (a
+        botocore ReadTimeoutError then surfaces as a ProviderRequestError), so
+        the per-call value is not re-applied here.
+        """
+
+        del timeout_seconds
+        client, created = self._client()
+        request_meta["client_created"] = created
+        attempts = 0
+        while True:
+            try:
+                return client.converse(**kwargs)
+            except (TimeoutError, OSError) as exc:
+                raise ProviderRequestError(str(exc)) from exc
+            except Exception as exc:
+                if allow_overflow and _is_converse_overflow(exc):
+                    raise ContextOverflowError(str(exc)) from exc
+                if _is_converse_throttle(exc) and attempts < self.request_retries:
+                    attempts += 1
+                    request_meta["converse_retries"] = attempts
+                    time.sleep(min(2.0, 0.5 * (2 ** (attempts - 1))))
+                    continue
+                raise ProviderRequestError(str(exc)) from exc

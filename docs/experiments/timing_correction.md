@@ -14,9 +14,37 @@ but are not primary evidence.
 
 The paused LLM condition uses synchronous non-blocking dispatch. Long actions
 return in flight, both agents can work concurrently, and the model can call
-advance_ticks or wait_for. The deployment-matched arm replays measured
-inference latency at 3 base ticks per second; it no longer relies on a
-wall-clock realtime simulator.
+advance_ticks or wait_for. The latency-replay arm replays measured inference
+latency at a fixed base-tick-per-second rate; it no longer relies on a
+wall-clock realtime simulator. See "Replay-rate decision (#275)" below for the
+rate and its rationale.
+
+## Replay-rate decision (#275)
+
+Decision (2026-09-01): the forward corrected rerun replays measured latency at
+2 Hz (2 base ticks per wall second). This supersedes the 3 Hz rate that
+evidence-policy item 3 originally stated; that item is amended below.
+
+Rationale:
+
+- 2 Hz is a modeling choice for how much latency pressure the replay arm
+  applies, not a match to a live deployment. The earlier "deployment-matched"
+  justification rested on the OpenReward task specs. OpenReward is deprecated
+  and is not a canonical target, so there is no deployment to match. Changing
+  the deprecated specs to 3 Hz to rescue the label would be tuning the
+  benchmark to fit the evidence, and is rejected.
+- 2 Hz is the rate the reset-8 pilot already ran, so the pilot completes as
+  preflight rather than being discarded to a 3 Hz re-pilot.
+- The corrected phase 1-2 LLM campaign (corrected_phase12_1x_v1) was billed at
+  3 Hz and is retained as the closed pre-#274 stratum. It is analyzed
+  separately and never pooled with 2 Hz rows: the multi-run analyzer dedupes on
+  (condition_id, seed) and would silently overwrite one rate's rows with the
+  other's.
+
+Code, docs, and constants are aligned to 2 Hz: run_level_matrix.py
+DEFAULT_LLM_REPLAY_RATES = (2.0,) and this document. The mid-campaign 3 Hz
+label introduced in #260 never carried a committed derivation; that gap is
+recorded here rather than reconstructed after the fact.
 
 ## Corrections
 
@@ -78,9 +106,26 @@ Corrected phase 1-2 and phase 3 results must:
 
 1. use the 1x family and exhaustive schedule files;
 2. report paused non-blocking and measured-latency-replay arms separately;
-3. replay latency at the deployment-matched 3 Hz base-tick rate;
-4. share one aggregate hard paid-rerun cap of USD 1500; and
+3. replay latency at the deployment-matched 3 Hz base-tick rate; (amended
+   2026-09-01, see below)
+4. share one aggregate hard paid-rerun cap of USD 1500; and (amended
+   2026-09-01, see below)
 5. publish manifests, raw summaries, traces, analyses, and checksums.
 
 Until those reruns are complete, the historical result documents are retained
 for provenance but explicitly marked non-authoritative.
+
+### Amendments to the evidence policy (2026-09-01)
+
+Item 3 (replay rate). The forward corrected rerun replays at 2 Hz, not 3 Hz.
+See "Replay-rate decision (#275)" above. The completed corrected phase 1-2 LLM
+campaign remains billed at 3 Hz and is reported as a separate closed stratum;
+the two rates are never pooled.
+
+Item 4 (spend cap). The single USD 1500 corrected-rerun cap is spent and
+retired. Cross-campaign spend accounting and the closing balance now live in
+one authoritative record, docs/experiments/spend_ledger.md. The forward run is
+governed by the fresh envelope declared there (owner-authorized 2026-09-01:
+USD 1500 maximum total new spend, preflight and retries included; USD 1000 to
+1500 target; the approximately USD 5000 full 80-episode matrix is not
+authorized and remains deferred).

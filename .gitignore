@@ -65,3 +65,28 @@ rebuttal/runs/phase3_r1_smoke/
 rebuttal/runs/phase3_r2_v1/
 rebuttal/runs/phase3_r3_v1/
 rebuttal/runs/phase3_r4_v1/
+
+# behavior analysis (v1): S3 mirror and decoded caches are large; index/features/digests/readings are the records
+rebuttal/analysis/behavior_v1/corpus/
+rebuttal/analysis/behavior_v1/cache/
+rebuttal/runs/behavior_heuristic_ref_v1/bin/
+rebuttal/runs/behavior_heuristic_ref_v1/*/logs/
+rebuttal/runs/behavior_heuristic_ref_v1/*/metrics/
+rebuttal/runs/behavior_heuristic_ref_v1/*/traces/
+rebuttal/analysis/behavior_v1/digests/**/*.digest.json
+
+# Decoded metrics-binary cache for the tolerance and behavior tools (large)
+.cache/
+
+# Adversarial multi-model read outputs (tools/paper/adversarial_read.py): raw
+# per-section run JSON; the paid spend is recorded in the ledger.
+paper/data/adversarial_reads/
+
+# git lfs install writes these four hooks into whatever core.hooksPath points
+# at, which here is the tracked .cargo-husky/hooks. Only commit-msg belongs in
+# that directory. Committing the LFS hooks would make git-lfs a hard dependency
+# of pushing for every clone, since each of them exits 2 when it is absent.
+.cargo-husky/hooks/post-checkout
+.cargo-husky/hooks/post-commit
+.cargo-husky/hooks/post-merge
+.cargo-husky/hooks/pre-push

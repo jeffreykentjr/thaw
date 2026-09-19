@@ -27,7 +27,8 @@
         "agent has empty inventory slot",
         "not exhausted"
       ],
-      "yields": "up to 5 units of raw resource per completion",
+      "yields": "up to 5 units of raw resource per completion, placed automatically into one empty inventory slot",
+      "trip_batching": "Agents have four inventory slots and may gather repeatedly before returning; normally fill available slots unless subsystem runway requires an early delivery",
       "side_effects": ["increases zone harvest noise"]
     },
     "process": {
@@ -38,7 +39,6 @@
         "within interact_range of processing station (outpost or field station)",
         "station has open processing slot",
         "agent has raw resource in specified inventory slot",
-        "agent has empty inventory slot for output",
         "not exhausted"
       ],
       "recipes": {
@@ -46,7 +46,10 @@
         "CryoCrystal": {"output": "FuelRod", "yield_factor": 0.6},
         "XenofloraSample": {"output": "FilterCompound", "yield_factor": 0.7}
       },
-      "building_material_mode": "Any raw resource can produce BuildingMaterial (yield 1:1) when building_material=true"
+      "yield_formula": "round(input_quantity * quality * yield_factor), minimum 1; for these non-negative values, half values round upward",
+      "quality_effect": "Quality is applied exactly once as a processing-yield multiplier; it does not alter gather quantity or deposit value",
+      "output_slot": "Uses an empty slot when available, otherwise replaces the input slot, so a full raw inventory remains processable",
+      "building_material_mode": "Any raw resource can produce BuildingMaterial when building_material=true; yield factor is 1.0, so output is round(input_quantity * quality), minimum 1"
     },
     "deposit": {
       "description": "Deposit processed goods into outpost subsystems or extraction depot.",
@@ -59,7 +62,7 @@
       "targets": {
         "outpost (id=0)": {
           "accepts": ["HeatCell", "FuelRod", "FilterCompound"],
-          "effect": "Refills corresponding subsystem buffer (thermal/power/biofilter)"
+          "effect": "Each deposited good unit refills one point of the corresponding subsystem buffer (thermal/power/biofilter), capped at buffer_max"
         },
         "extraction_depot (id=1)": {
           "accepts": ["HeatCell", "FuelRod", "FilterCompound"],

@@ -10,6 +10,11 @@ The setting: a research outpost on a thawing alien planet. A team of agents gath
 
 This repo is the benchmark/core-sim documentation home. It contains the Rust simulation, protocol crate, episode configs, agent-facing docs, and the current paper draft.
 
+**Paper**: the ICLR 2027 submission is on branch `iclr-2027`. Start at
+[docs/ICLR_2027_HANDOFF.md](docs/ICLR_2027_HANDOFF.md), which says what state it
+is in, what is decided, what is open, what runs from a clone and what needs the
+machine the campaign ran on.
+
 Two related efforts now live elsewhere:
 
 - **Public web platform**: the human-play deployment at `byplay.ai` is implemented in the sibling `web-client` repo.

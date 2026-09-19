@@ -211,7 +211,7 @@ def test_generate_and_verify_round_trip(tmp_path):
     lc.generate_configs(lc.BASE_CONFIG, tmp_path)
     verified = lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
     assert [p.name for p in verified] == sorted(
-        spec.filename for spec in lc.SPECS
+        spec.filename for spec in lc.SPECS + lc.ECON_SPECS
     )
 
 
@@ -256,3 +256,234 @@ def test_legacy_experiment_artifacts_are_byte_locked():
     for expected, relative_path in entries:
         payload = (lc.ROOT / relative_path).read_bytes()
         assert hashlib.sha256(payload).hexdigest() == expected, relative_path
+
+
+# Economy-gradient family (EconSpec): level0_1x with every subsystem drain
+# multiplied by m, optionally with every resource node's quantity_max and
+# regen_rate multiplied by a supply factor s, optionally with buffer_max
+# lowered to 50.
+
+ECON_IDS = [spec.stem for spec in lc.ECON_SPECS]
+
+
+def _econ_spec(stem):
+    return next(spec for spec in lc.ECON_SPECS if spec.stem == stem)
+
+
+def _body_lines(path):
+    return [
+        line
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if not line.startswith("#")
+    ]
+
+
+def _value(line):
+    return float(line.split("=", 1)[1])
+
+
+def test_econ_specs_are_the_declared_grid():
+    assert [spec.stem for spec in lc.ECON_SPECS] == [
+        "econ_m120_1x",
+        "econ_m128_1x",
+        "econ_m133_1x",
+        "econ_m140_1x",
+        "econ_m120_b50_1x",
+        "econ_m133_b50_1x",
+        "econ_m180_s150_1x",
+        "econ_m200_s200_1x",
+        "econ_m160_s130_b50_1x",
+    ]
+    # The drains-only grid stops at the 1.41 stock ceiling; only the
+    # supply-scaled members step past it.
+    assert max(
+        spec.multiplier for spec in lc.ECON_SPECS if spec.supply is None
+    ) == 1.40
+    assert all(spec.multiplier > 1.41 for spec in lc.ECON_SPECS if spec.supply)
+    assert max(spec.multiplier for spec in lc.ECON_SPECS) == 2.00
+    assert {spec.buffer_max for spec in lc.ECON_SPECS} == {
+        None,
+        lc.ECON_REDUCED_BUFFER_MAX,
+    }
+    assert {spec.supply for spec in lc.ECON_SPECS} == {None, 1.50, 2.00, 1.30}
+    assert lc.ECON_REDUCED_BUFFER_MAX == 50.0
+
+
+def test_econ_supply_stems_carry_m_then_s_then_buffer():
+    assert lc.EconSpec(1.80, supply=1.50).stem == "econ_m180_s150_1x"
+    assert lc.EconSpec(2.00, supply=2.00).stem == "econ_m200_s200_1x"
+    assert (
+        lc.EconSpec(1.60, buffer_max=50.0, supply=1.30).stem
+        == "econ_m160_s130_b50_1x"
+    )
+    # The existing drains-only stems are unchanged by the new field.
+    assert lc.EconSpec(1.20).stem == "econ_m120_1x"
+    assert lc.EconSpec(4 / 3, buffer_max=50.0).stem == "econ_m133_b50_1x"
+
+
+@pytest.mark.parametrize("spec", lc.ECON_SPECS, ids=ECON_IDS)
+def test_econ_config_is_level0_1x_with_scaled_drains(spec):
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, lc.PRIMARY_COMPRESSION))
+    econ = lc.build_econ_config(BASE, spec)
+    expected = copy.deepcopy(level0)
+    for lane in lc.LANES:
+        expected["outpost"][lane]["drain_rate"] *= spec.multiplier
+        if spec.buffer_max is not None:
+            expected["outpost"][lane]["buffer_max"] = spec.buffer_max
+    if spec.supply is not None:
+        for node in expected["resources"]:
+            node["quantity_max"] *= spec.supply
+            node["regen_rate"] *= spec.supply
+    assert numeric_differences(econ, expected) == []
+    for lane in lc.LANES:
+        assert (
+            econ["outpost"][lane]["initial_buffer"]
+            == level0["outpost"][lane]["initial_buffer"]
+        )
+
+
+def test_econ_m133_restores_pre_relaxation_drains():
+    econ = lc.build_econ_config(BASE, _econ_spec("econ_m133_1x"))
+    assert econ["thaw"]["thaw_rate"] == 0.0
+    for lane in lc.LANES:
+        assert econ["outpost"][lane]["drain_rate"] == pytest.approx(
+            BASE["outpost"][lane]["drain_rate"], rel=1e-12
+        )
+
+
+@pytest.mark.parametrize("spec", lc.ECON_SPECS, ids=ECON_IDS)
+def test_committed_econ_config_differs_from_level0_1x_in_declared_lines_only(
+    spec,
+):
+    path = lc.OUTPUT_DIR / spec.filename
+    assert path.exists(), f"{spec.filename} must be committed"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    header, transform = lines[1], lines[2]
+    assert repr(spec.multiplier) in header
+    if spec.supply is None:
+        assert "quantity_max" not in header
+        assert "scale_supply" not in transform
+    else:
+        assert f"quantity_max and regen_rate x {spec.supply!r}" in header
+        assert f"scale_supply({spec.supply!r})" in transform
+    level0 = _body_lines(lc.OUTPUT_DIR / "level0_1x.toml")
+    econ = _body_lines(path)
+    assert len(level0) == len(econ)
+    changed = [(a, b) for a, b in zip(level0, econ) if a != b]
+    drain = [(a, b) for a, b in changed if a.startswith("drain_rate = ")]
+    buffer = [(a, b) for a, b in changed if a.startswith("buffer_max = ")]
+    stock = [(a, b) for a, b in changed if a.startswith("quantity_max = ")]
+    regen = [(a, b) for a, b in changed if a.startswith("regen_rate = ")]
+    assert len(changed) == len(drain) + len(buffer) + len(stock) + len(regen)
+    assert len(drain) == 3
+    for before, after in drain:
+        assert _value(after) == pytest.approx(
+            _value(before) * spec.multiplier, rel=1e-12
+        )
+    if spec.buffer_max is None:
+        assert buffer == []
+    else:
+        assert len(buffer) == 3
+        for before, after in buffer:
+            assert _value(before) == 100.0
+            assert _value(after) == spec.buffer_max
+    if spec.supply is None:
+        assert stock == [] and regen == []
+    else:
+        node_count = len(lc.load_config(path)["resources"])
+        assert node_count == 8
+        assert len(stock) == len(regen) == node_count
+        for before, after in stock + regen:
+            assert _value(after) == pytest.approx(
+                _value(before) * spec.supply, rel=1e-12
+            )
+
+
+def test_committed_econ_configs_verify():
+    for spec in lc.ECON_SPECS:
+        lc.verify_econ_config(
+            BASE,
+            lc.load_config(lc.OUTPUT_DIR / spec.filename),
+            lc.ECON_SPEC_BY_FILENAME[spec.filename],
+        )
+
+
+def test_generate_and_verify_round_trip_covers_econ(tmp_path):
+    written = lc.generate_configs(lc.BASE_CONFIG, tmp_path)
+    econ_names = {spec.filename for spec in lc.ECON_SPECS}
+    assert econ_names <= {p.name for p in written}
+    verified = lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
+    assert econ_names <= {p.name for p in verified}
+    target = tmp_path / "econ_m140_1x.toml"
+    text = target.read_text(encoding="utf-8")
+    tampered = text.replace("buffer_max = 100.0", "buffer_max = 60.0")
+    assert tampered != text
+    target.write_text(tampered, encoding="utf-8")
+    with pytest.raises(lc.VerificationError, match="econ_m140_1x.toml"):
+        lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
+
+
+def test_verify_rejects_unexpected_econ_file(tmp_path):
+    lc.generate_configs(lc.BASE_CONFIG, tmp_path)
+    (tmp_path / "econ_m150_1x.toml").write_text("# stray\n", encoding="utf-8")
+    with pytest.raises(lc.VerificationError, match="unexpected: econ_m150_1x"):
+        lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
+
+
+def test_verify_reports_missing_econ_file(tmp_path):
+    lc.generate_configs(lc.BASE_CONFIG, tmp_path)
+    (tmp_path / "econ_m128_1x.toml").unlink()
+    with pytest.raises(lc.VerificationError, match="missing: econ_m128_1x"):
+        lc.verify_matrix(lc.BASE_CONFIG, tmp_path)
+
+
+def test_undeclared_econ_spec_rejected():
+    with pytest.raises(lc.VerificationError):
+        lc.build_econ_config(BASE, lc.EconSpec(1.50))
+    with pytest.raises(lc.VerificationError):
+        lc.build_econ_config(BASE, lc.EconSpec(1.20, buffer_max=25.0))
+    with pytest.raises(lc.VerificationError):
+        lc.build_econ_config(BASE, lc.EconSpec(1.80, supply=1.60))
+    with pytest.raises(lc.VerificationError):
+        lc.build_econ_config(BASE, lc.EconSpec(1.80))
+
+
+def test_scale_supply_touches_only_resource_stock_and_regen():
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, lc.PRIMARY_COMPRESSION))
+    scaled = lc.scale_supply(level0, 1.5)
+    expected = copy.deepcopy(level0)
+    for node in expected["resources"]:
+        node["quantity_max"] *= 1.5
+        node["regen_rate"] *= 1.5
+    assert numeric_differences(scaled, expected) == []
+    for before, after in zip(level0["resources"], scaled["resources"]):
+        assert after["quality"] == before["quality"]
+        assert after["harvest_noise"] == before["harvest_noise"]
+        assert after["requires_thaw_level"] == before["requires_thaw_level"]
+        assert after["zone_id"] == before["zone_id"]
+    assert scaled["outpost"] == level0["outpost"]
+    with pytest.raises(lc.VerificationError, match="supply factor"):
+        lc.scale_supply(level0, 0.0)
+
+
+def test_supply_scaled_econ_keeps_the_drains_only_outpost():
+    # Supply scaling leaves the outpost (initial buffers, capacities, drains)
+    # exactly as the drains-only transform sets it, so the do-nothing death
+    # tick is a function of m alone.
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, lc.PRIMARY_COMPRESSION))
+    spec = _econ_spec("econ_m180_s150_1x")
+    econ = lc.build_econ_config(BASE, spec)
+    assert econ["outpost"] == lc.relax_drains(level0, spec.multiplier)["outpost"]
+    b50 = lc.build_econ_config(BASE, _econ_spec("econ_m160_s130_b50_1x"))
+    for lane in lc.LANES:
+        assert b50["outpost"][lane]["buffer_max"] == 50.0
+        assert (
+            b50["outpost"][lane]["initial_buffer"]
+            == level0["outpost"][lane]["initial_buffer"]
+        )
+
+
+def test_set_buffer_max_rejects_capacity_below_initial_buffer():
+    level0 = lc.build_config(BASE, lc.LevelSpec(0, lc.PRIMARY_COMPRESSION))
+    with pytest.raises(lc.VerificationError, match="initial_buffer"):
+        lc.set_buffer_max(level0, 10.0)

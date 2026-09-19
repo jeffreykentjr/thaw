@@ -1,0 +1,598 @@
+"""End-to-end LLM agent loop against the real thaw-sim with the fake provider.
+
+Drives llm_agent.main() with --provider fake for USD 0: real sim, real tool
+dispatch, real trace writer, real RESULT_JSON, with the Mantle Responses shape
+served by an offline client. Verifies the cache/conversation telemetry lands
+in the trace rows and totals, that the mechanics block moved into the system
+prompt, and that the replay clock advances from the fake's latency.
+
+Skips when the thaw-sim binary is not built (THAW_SIM_BINARY or
+target/{debug,release}/thaw-sim). Runs against the real provider layer
+(llm_providers.MantleProvider over fake_responses_client); nothing is mocked
+except sys.argv and stdout.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+from pathlib import Path
+from unittest import mock
+
+import pytest
+
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE))
+sys.path.insert(0, str(_HERE.parents[1]))
+
+import llm_agent  # noqa: E402
+
+
+def _sim_binary_available() -> bool:
+    try:
+        from openreward import sim_manager
+
+        sim_manager._find_thaw_sim_binary()
+        return True
+    except Exception:
+        return False
+
+
+requires_sim = pytest.mark.skipif(
+    not _sim_binary_available(),
+    reason="thaw-sim binary not built in this checkout",
+)
+
+
+# ---------------------------------------------------------------------------
+# Driver
+# ---------------------------------------------------------------------------
+
+def _run_episode(tmp_path, *, conversation_mode, cache_mode, replay_rate=None,
+                 latency_ms=0.0, max_steps=30, extra_args=(), tag=""):
+    trace = tmp_path / f"trace_{conversation_mode}_{cache_mode}_{replay_rate}{tag}.jsonl"
+    argv = [
+        "llm_agent.py",
+        "--provider", "fake",
+        "--model", "openai.gpt-5.6-fake",
+        "--config", "level1_1x",
+        "--seed", "0",
+        "--synchronous", "--no-realtime", "--sync-tool-mode", "nonblocking",
+        "--max-steps", str(max_steps),
+        "--step-log", str(trace),
+        "--mantle-conversation-mode", conversation_mode,
+        "--mantle-cache-mode", cache_mode,
+        "--fake-latency-ms", str(latency_ms),
+        "--run-id", f"fake-loop/{conversation_mode}-{cache_mode}/seed-0",
+        "--wall-timeout", "300",
+        *extra_args,
+    ]
+    if replay_rate is not None:
+        argv += ["--latency-replay-rate", str(replay_rate)]
+    out = io.StringIO()
+    with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+        llm_agent.main()
+    stdout = out.getvalue()
+    result_lines = [l for l in stdout.splitlines() if l.startswith("RESULT_JSON: ")]
+    assert len(result_lines) == 1, stdout[-2000:]
+    result = json.loads(result_lines[0][len("RESULT_JSON: "):])
+    rows = [json.loads(l) for l in trace.read_text().splitlines() if l.strip()]
+    header = [r for r in rows if r.get("record_type") == "episode_header"]
+    steps = [r for r in rows if r.get("record_type") == "step"]
+    assert len(header) == 1
+    return result, header[0], steps
+
+
+_TELEMETRY_KEYS = (
+    "conversation_mode", "cache_mode", "tokens_cached", "tokens_cache_write",
+    "input_sha256", "previous_response_id", "output_cap_inferred",
+)
+
+
+def _model_rows(steps):
+    return [r for r in steps if r.get("model_response") and r.get("tokens_prompt", 0) > 0]
+
+
+def _assert_common(result, header, steps, *, conversation_mode, cache_mode):
+    assert result["provider"] == "fake"
+    assert result["conversation_mode"] == conversation_mode
+    assert result["cache_mode"] == cache_mode
+    assert result["reasoning_replay"] == "by_id"
+    assert result["store"] is True
+    assert result["mechanics_in_system_prompt"] is True
+    assert result["prompt_cache_key"] == result["run_id"]
+    assert result["steps"] > 0
+
+    for key in ("conversation_mode", "cache_mode", "prompt_cache_key", "store",
+                "reasoning_replay", "mechanics_in_system_prompt",
+                "system_prompt_sha256", "tool_schema_sha256"):
+        assert key in header, key
+    assert header["conversation_mode"] == conversation_mode
+    assert header["cache_mode"] == cache_mode
+    assert header["prompt_cache_key"] == result["run_id"]
+    if header.get("compaction_mode") == "tokens":
+        assert header["mantle_reset_interval"] is None
+        assert header["context_budget_tokens"] == llm_agent.DEFAULT_CONTEXT_BUDGET_TOKENS
+    else:
+        assert header["mantle_reset_interval"] == 8
+    assert header["reasoning_effort"] == "low"
+    assert header["system_prompt"].count(llm_agent.MECHANICS_BLOCK_HEADER) == 1
+
+    model_rows = _model_rows(steps)
+    assert len(model_rows) >= 2
+    for row in model_rows:
+        for key in _TELEMETRY_KEYS:
+            assert key in row, (key, sorted(row))
+        assert row["conversation_mode"] == conversation_mode
+        assert row["cache_mode"] == cache_mode
+        # The fake serves the Bedrock shape; the cap is never inferred there.
+        assert row["output_cap_inferred"] is False
+
+    # Per-turn observations no longer repeat the mechanics block.
+    obs_rows = [r for r in steps if r.get("action_name") in ("observe", "gather")
+                and isinstance(r.get("tool_result_content"), str)
+                and r["tool_result_content"].startswith("{")]
+    assert obs_rows, "expected observation rows with JSON content"
+    for row in obs_rows:
+        assert "mechanics" not in json.loads(row["tool_result_content"])
+
+    # RESULT_JSON totals equal the trace sums over billed rows.
+    for key in ("tokens_prompt", "tokens_completion", "tokens_cached",
+                "tokens_cache_write"):
+        total = sum(int(r.get(key, 0) or 0) for r in steps if r.get("model_response"))
+        assert result[key] == total, (key, result[key], total)
+    assert result["tokens_prompt"] > 0
+
+
+@requires_sim
+def test_paused_chained_off(tmp_path):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="chained", cache_mode="off"
+    )
+    _assert_common(result, header, steps, conversation_mode="chained", cache_mode="off")
+    assert result["tokens_cached"] == 0
+    assert result["tokens_cache_write"] == 0
+    assert result["latency_replay_rate"] is None
+    assert result["clock_mode"] == "paused"
+    # Chained mode carries the chain id on every continuation call.
+    chained = [r for r in _model_rows(steps)[1:] if not r.get("conversation_reset")]
+    assert chained and all(r["previous_response_id"] for r in chained)
+
+
+@requires_sim
+def test_paused_stateless_explicit(tmp_path):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit"
+    )
+    _assert_common(result, header, steps, conversation_mode="stateless", cache_mode="explicit")
+    model_rows = _model_rows(steps)
+    assert model_rows[0]["tokens_cached"] == 0
+    assert any(r["tokens_cached"] > 0 for r in model_rows[1:])
+    assert result["tokens_cached"] > 0
+    assert all(r["previous_response_id"] is None for r in model_rows)
+
+
+@requires_sim
+def test_replay_stateless_implicit_advances_clock(tmp_path):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="implicit",
+        replay_rate=2.0, latency_ms=50.0,
+    )
+    _assert_common(result, header, steps, conversation_mode="stateless", cache_mode="implicit")
+    assert result["clock_mode"] == "latency_replay"
+    assert result["latency_replay_rate"] == 2.0
+    assert result["latency_replay_total_ticks"] > 0
+    assert any(r["tokens_cached"] > 0 for r in _model_rows(steps)[1:])
+    assert all(r["inference_wall_ms"] >= 40.0 for r in _model_rows(steps))
+
+
+@requires_sim
+def test_legacy_observation_surface_keeps_mechanics(tmp_path):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="chained", cache_mode="off", max_steps=6,
+        extra_args=("--no-mechanics-in-system-prompt",),
+    )
+    assert result["mechanics_in_system_prompt"] is False
+    assert header["mechanics_in_system_prompt"] is False
+    assert llm_agent.MECHANICS_BLOCK_HEADER not in header["system_prompt"]
+    obs_rows = [r for r in steps if r.get("action_name") in ("observe", "gather")
+                and isinstance(r.get("tool_result_content"), str)
+                and r["tool_result_content"].startswith("{")]
+    assert obs_rows
+    assert all("mechanics" in json.loads(r["tool_result_content"]) for r in obs_rows)
+
+
+def _write_pool(tmp_path, values, model="openai.gpt-5.6-fake"):
+    payload = {
+        "schema_version": 1,
+        "kind": llm_agent.INJECTED_LATENCY_KIND,
+        "model": model,
+        "source_run": "synthetic",
+        "source_condition_id": "fake_L1_replay_f1",
+        "n": len(values),
+        "values_ms": values,
+        "values_sha256": llm_agent.injected_values_sha256(values),
+    }
+    path = tmp_path / "pool.json"
+    path.write_text(json.dumps(payload))
+    return path
+
+
+@requires_sim
+def test_injected_latency_arm_replaces_measured_window(tmp_path):
+    """Amendment 1, B5: the injected arm advances the sim by drawn latencies,
+    labels itself, keeps the replay tool surface, and audits every draw."""
+    values = [600.0, 1200.0, 2400.0]
+    pool = _write_pool(tmp_path, values)
+    rate = 2.0
+    replay_result, _, _ = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=rate, latency_ms=5.0, max_steps=20, tag="_replay",
+    )
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=rate, latency_ms=5.0, max_steps=20, tag="_injected",
+        extra_args=("--injected-latency-file", str(pool),
+                    "--injected-latency-seed", "11"),
+    )
+    assert result["clock_mode"] == "injected_latency"
+    assert result["gate"]["mode"] == "injected_latency"
+    assert result["gate"]["gap_unit"] == "base_ticks"
+    assert result["gate"]["tick_rate"] == rate
+    assert result["injected_latency_n"] == len(values)
+    assert result["injected_latency_seed"] == 11
+    assert result["injected_latency_sha256"] == llm_agent.injected_values_sha256(values)
+    assert result["injected_latency_source"]["file"] == "pool.json"
+    assert header["clock_mode"] == "injected_latency"
+    assert header["injected_latency_sha256"] == result["injected_latency_sha256"]
+    # Same tool surface as the replay arm.
+    assert result["tool_schema_sha256"] == replay_result["tool_schema_sha256"]
+    assert not any(r.get("action_name") in ("advance_ticks", "wait_for") for r in steps)
+    # Every clock-advancing row carries its draw, drawn from the pool.
+    draws = [r["injected_latency_ms"] for r in steps
+             if r.get("injected_latency_ms") is not None]
+    assert draws and set(draws) <= set(values)
+    # The sim advanced by the drawn latencies, not the measured ones.
+    expected = rate * sum(draws) / 1000.0
+    assert abs(result["latency_replay_total_ticks"] - expected) <= len(draws) + 1
+    measured = [r["inference_wall_ms"] for r in _model_rows(steps)]
+    assert all(m < 500.0 for m in measured)
+    # Exactly one row per provider call bills the clock; unbilled rows carry
+    # no draw, so the reconciliation can key on clock_billed alone.
+    billed = [r for r in steps if r.get("clock_billed")]
+    assert len(billed) == len(_model_rows(steps))
+    assert all(r.get("injected_latency_ms") is not None for r in billed)
+    assert all(r.get("injected_latency_ms") is None for r in steps if not r.get("clock_billed"))
+    assert sum(r["latency_advanced_ticks"] for r in billed) == result["latency_replay_total_ticks"]
+
+
+def test_undeclared_clock_tool_is_rejected_in_the_replay_arm(tmp_path):
+    """A hallucinated advance_ticks in an arm whose schema lacks it must not
+    move the sim; it is answered with an error and logged as
+    undeclared_tool_call."""
+    script = [
+        {"output": [
+            {"type": "reasoning", "id": "rs-1", "summary": [{"type": "summary_text", "text": "x"}]},
+            {"type": "function_call", "id": "fc-1", "call_id": "c1", "name": "advance_ticks",
+             "arguments": json.dumps({"ticks": 500})},
+        ]},
+        {"output": [
+            {"type": "function_call", "id": "fc-2", "call_id": "c2", "name": "observe",
+             "arguments": json.dumps({"agent_id": 0})},
+        ]},
+    ]
+    path = tmp_path / "script.json"
+    path.write_text(json.dumps(script))
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=2.0, latency_ms=5.0, max_steps=2, tag="_undeclared",
+        extra_args=("--fake-policy", f"scripted:{path}"),
+    )
+    rows = [r for r in steps if r.get("action_name") == "advance_ticks"]
+    assert rows and rows[0]["action_result"] == "undeclared_tool_call"
+    assert rows[0]["tick_after"] == rows[0]["tick_before"]
+    # Only the replay clock (5 ms per call at 2 ticks/s) moved the sim.
+    assert result["latency_replay_total_ticks"] <= 1
+
+
+
+
+def _provider_supports_compaction():
+    import inspect
+    from llm_providers import MantleProvider
+    return "compaction_mode" in inspect.signature(MantleProvider.__init__).parameters
+
+
+@pytest.mark.skipif(
+    not _provider_supports_compaction(),
+    reason="MantleProvider has no compaction_mode yet (provider-side change lands separately)",
+)
+@pytest.mark.parametrize("replay_rate", [None, 2.0])
+def test_token_budget_compaction_rows_and_totals(tmp_path, replay_rate):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=replay_rate, latency_ms=40.0, max_steps=40,
+        extra_args=("--mantle-compaction-mode", "tokens", "--mantle-context-budget", "12000"),
+        tag="_compact_replay" if replay_rate else "_compact_paused",
+    )
+    assert header["compaction_mode"] == "tokens"
+    assert header["context_budget_tokens"] == 12000
+    comp_rows = [r for r in steps if r.get("action_name") == "compaction"]
+    assert len(comp_rows) >= 2, "expected at least two compactions at a 12k budget over 40 steps"
+    assert result["compaction_count"] == len(comp_rows)
+    assert all(r.get("agent_id") == -1 and r.get("model_response") for r in comp_rows)
+    assert all(isinstance(r.get("summary_text"), str) and r["summary_text"] for r in comp_rows)
+    assert all(r.get("compaction_index") for r in comp_rows)
+    model_rows = [r for r in steps if r.get("model_response")]
+    for key in ("tokens_prompt", "tokens_completion", "tokens_cached", "tokens_cache_write"):
+        assert result[key] == sum(int(r.get(key) or 0) for r in model_rows), key
+    assert result["compaction_tokens_prompt"] == sum(int(r["tokens_prompt"]) for r in comp_rows)
+    assert all(int(r.get("tokens_prompt") or 0) < 12000 + 6000 for r in model_rows)
+    reset_rows = [r for r in steps if r.get("conversation_reset")]
+    assert len(reset_rows) == len(comp_rows)
+    assert result["compaction_summary_failures"] == 0
+    assert all(r.get("summary_status") == "completed" and not r.get("summary_failed") for r in comp_rows)
+    # The compaction turn's own window excludes the summary call in both
+    # arms: with a 40 ms fake latency per call, the paired turn row must not
+    # carry the summary call's 40 ms on top of its own.
+    for comp in comp_rows:
+        paired = [r for r in steps if r is not comp and r.get("model_response")
+                  and r.get("provider_response_id") == comp.get("provider_response_id")]
+        assert len(paired) == 1, comp.get("provider_response_id")
+        assert comp["inference_wall_ms"] >= 40.0
+        assert paired[0]["inference_wall_ms"] < comp["inference_wall_ms"] + 30.0, (paired[0]["inference_wall_ms"], comp["inference_wall_ms"])
+        assert comp.get("clock_billed") is bool(replay_rate)
+    # Every node in every state snapshot carries a zone (the compaction
+    # message logged as checkpoint_input embeds the snapshot JSON).
+    snapshots = 0
+    for r in steps:
+        if not r.get("conversation_reset") or not r.get("checkpoint_input"):
+            continue
+        text = json.loads(r["checkpoint_input"])[0]["content"]
+        text = text if isinstance(text, str) else text[0]["text"]
+        head = text.index("Current state snapshot:\n") + len("Current state snapshot:\n")
+        body = text[head:text.index("\n\n", head)]
+        snap = json.loads(body)
+        snapshots += 1
+        assert snap["nodes"], "snapshot without nodes"
+        assert all(n["zone_id"] is not None for n in snap["nodes"]), snap["nodes"]
+        assert all("elapsed_ticks" not in a["last_action"] for a in snap["agents"])
+    assert snapshots == len(comp_rows)
+    if replay_rate:
+        billed = [r for r in steps if r.get("clock_billed")]
+        assert result["latency_replay_total_ticks"] == sum(int(r.get("latency_advanced_ticks") or 0) for r in billed)
+
+
+def test_failed_summary_still_logs_the_compaction(tmp_path):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=None, latency_ms=0.0, max_steps=40,
+        extra_args=("--mantle-compaction-mode", "tokens", "--mantle-context-budget", "12000",
+                    "--fake-summary-failures", "1"),
+        tag="_compact_summary_fail",
+    )
+    comp_rows = [r for r in steps if r.get("action_name") == "compaction"]
+    assert len(comp_rows) >= 2
+    assert result["compaction_count"] == len(comp_rows)
+    failed = [r for r in comp_rows if r.get("summary_failed")]
+    assert len(failed) == 1 and result["compaction_summary_failures"] == 1
+    assert failed[0]["summary_status"] == "error"
+    assert "Injected summary failure" in failed[0]["summary_error"]
+    assert failed[0]["tokens_prompt"] == 0 and failed[0]["compaction_index"] == 1
+    # The turn after a failed summary still carries the compaction message and
+    # the totals still equal the trace sums.
+    model_rows = [r for r in steps if r.get("model_response")]
+    for key in ("tokens_prompt", "tokens_completion", "tokens_cached", "tokens_cache_write"):
+        assert result[key] == sum(int(r.get(key) or 0) for r in model_rows), key
+
+
+def test_header_and_rows_record_the_same_bedrock_host_on_the_fake_provider(tmp_path):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=None, latency_ms=0.0, max_steps=6, tag="_host",
+    )
+    host = header["base_url_host"]
+    assert host and "localhost" not in host and "bedrock-mantle" in host
+    model_rows = [r for r in steps if r.get("model_response")]
+    assert model_rows
+    assert {r.get("base_url_host") for r in model_rows} == {host}
+    assert result["base_url_host"] == host
+    assert header["endpoint"] == "mantle"
+
+
+# ---------------------------------------------------------------------------
+# harness_fixes_2026_09_10
+# ---------------------------------------------------------------------------
+
+def _scripted(tmp_path, calls, name="script.json"):
+    """A --fake-policy scripted file: one tool call per turn."""
+    script = []
+    for index, (tool, args) in enumerate(calls):
+        script.append({"output": [
+            {"type": "function_call", "id": f"fc-{index}", "call_id": f"c{index}",
+             "name": tool, "arguments": json.dumps(args)},
+        ]})
+    path = tmp_path / name
+    path.write_text(json.dumps(script))
+    return path
+
+
+@requires_sim
+def test_no_match_gather_is_a_failed_precondition_the_model_can_read(tmp_path):
+    """Defect 2: a gather whose resource_type matches no node in can_gather is
+    rejected by the server (reward -0.01, no sim command) but the harness
+    replaced the rejection with a fresh observation and logged the turn ok.
+    Agents start at the outpost zone, which has no resource nodes."""
+    path = _scripted(tmp_path, [
+        ("gather", {"agent_id": 0, "resource_type": "CryoCrystal"}),
+        ("move_to", {"agent_id": 0, "target_zone": 1}),
+        ("observe", {"agent_id": 0}),
+    ])
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        max_steps=3, tag="_nomatch", extra_args=("--fake-policy", f"scripted:{path}"),
+    )
+    rows = [r for r in steps if r.get("action_name") == "gather"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["action_result"] == "failed_precondition"
+    assert row["action_valid"] is False
+    assert row["reward"] == -0.01
+    assert row["tick_after"] == row["tick_before"]
+    payload = json.loads(row["tool_result_content"])
+    assert payload["action"]["type"] == "gather"
+    assert payload["action"]["result"] == "failed_precondition"
+    assert payload["action"]["detail"].startswith("No CryoCrystal node available to agent 0")
+    assert payload["action"]["tick_after"] is None
+    assert row["tool_metadata"]["detail"] == payload["action"]["detail"]
+    # An accepted call keeps the payload shape (no detail key) and, with the
+    # currency flag off, last_action_outcome carries no is_current key (the
+    # archived instrument's payload).
+    move = [r for r in steps if r.get("action_name") == "move_to"][0]
+    assert move["action_result"] == "pending" and move["action_valid"] is True
+    move_payload = json.loads(move["tool_result_content"])
+    assert set(move_payload["action"]) == {"type", "result", "elapsed_ticks", "tick_before", "tick_after"}
+    for r in (move, [r for r in steps if r.get("action_name") == "observe"][0]):
+        lao = json.loads(r["tool_result_content"])["agent"]["last_action_outcome"]
+        assert lao is None or "is_current" not in lao
+    # Only the accepted move counts as a dispatch.
+    assert result["gate"]["realized_dispatch_count"] == 1
+    assert header["observation_char_limit"] == llm_agent.PRIMARY_OBSERVATION_CHAR_LIMIT
+    assert "observation_outcome_currency" not in header
+
+
+@requires_sim
+def test_timed_out_request_is_retried_and_not_clock_billed(tmp_path):
+    """Defect 3: a request that times out and is retried billed its whole
+    wait as replay latency ahead of the retry's action (luna s217/s240 died
+    during that advance with no model output). The failed attempt's wall is
+    now recorded as unbilled_wall_ms and excluded from the billed window."""
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=2.0, latency_ms=50.0, max_steps=3, tag="_timeout_retry",
+        extra_args=("--request-retries", "1",
+                    "--fake-request-failures", "1",
+                    "--fake-request-failure-ms", "1500"),
+    )
+    model_rows = _model_rows(steps)
+    assert len(model_rows) == 3
+    first = model_rows[0]
+    assert first["request_retries"] == 1
+    assert first["unbilled_wall_ms"] >= 1500.0
+    # Only the successful attempt's window is billed: 50 ms at 2 ticks/s.
+    assert first["inference_wall_ms"] < 1000.0
+    assert first["clock_billed"] is True
+    assert first["latency_advanced_ticks"] <= 1
+    assert all(r["unbilled_wall_ms"] == 0.0 for r in model_rows[1:])
+    assert result["outcome"] not in ("provider_error", "provider_failure")
+    assert result["latency_replay_total_ticks"] <= 1
+    # No failure row was written: the retry made the turn.
+    assert not any(r.get("action_result") == "provider_failure" for r in steps)
+
+
+@requires_sim
+def test_exhausted_retry_budget_ends_as_unbilled_provider_failure(tmp_path):
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        replay_rate=2.0, latency_ms=50.0, max_steps=3, tag="_timeout_fail",
+        extra_args=("--request-retries", "1",
+                    "--fake-request-failures", "2",
+                    "--fake-request-failure-ms", "300"),
+    )
+    failure = [r for r in steps if r.get("action_name") == "provider_request"]
+    assert len(failure) == 1
+    row = failure[0]
+    assert row["action_result"] == "provider_failure"
+    assert row["request_retries"] == 1
+    assert row["clock_billed"] is False
+    assert row["latency_advanced_ticks"] == 0
+    assert row["unbilled_wall_ms"] >= 600.0
+    assert row["inference_wall_ms"] >= 300.0
+    assert row["tick_after"] == row["tick_before"] == 0
+    assert result["outcome"] == "provider_error"
+    assert result["provider_error"].endswith("Request timed out.")
+    assert result["latency_replay_total_ticks"] == 0
+    assert result["survival_ticks"] == 0
+    assert steps[-1]["action_name"] == "final_state"
+    assert steps[-1]["action_result"] == "provider_failure"
+
+
+@requires_sim
+def test_schema_error_returns_the_validation_text_as_the_tool_result(tmp_path):
+    """Defect 5: advance_ticks above the 1000 cap and calls with missing
+    arguments are tool_error rows. The model receives the validation text as
+    the tool result (function_call_output) and the row records it."""
+    path = _scripted(tmp_path, [
+        ("advance_ticks", {"agent_id": 0, "ticks": 3000}),
+        ("gather", {"agent_id": 0}),
+        ("observe", {"agent_id": 0}),
+    ], name="schema.json")
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        max_steps=3, tag="_schema",
+        extra_args=("--fake-policy", f"scripted:{path}", "--mantle-dump-input"),
+    )
+    errors = [r for r in steps if r.get("action_result") == "tool_error"]
+    assert [r["action_name"] for r in errors] == ["advance_ticks", "gather"]
+    cap_row, gather_row = errors
+    assert cap_row["action_valid"] is False
+    assert cap_row["tool_result_content"].startswith("Tool error:")
+    assert "less than or equal to 1000" in cap_row["tool_result_content"]
+    assert cap_row["tool_result_chars"] == len(cap_row["tool_result_content"])
+    assert cap_row["tick_after"] == cap_row["tick_before"]
+    assert "exactly one of resource_node or resource_type" in gather_row["tool_result_content"]
+    # The next request carried each error text back to the model.
+    later = [r for r in _model_rows(steps) if r["step"] > cap_row["step"]]
+    dumped = json.dumps(later[0]["input_dump"])
+    assert "less than or equal to 1000" in dumped
+    dumped_last = json.dumps(later[-1]["input_dump"])
+    assert "exactly one of resource_node or resource_type" in dumped_last
+
+
+@requires_sim
+def test_outcome_currency_flag_adds_is_current_to_last_action_outcome(tmp_path):
+    """Defect 4, behind --observation-outcome-currency (default off)."""
+    # A process at the outpost with an empty slot is rejected by the sim at
+    # its dispatch tick and the outcome stays latched (a Move, by contrast,
+    # is re-evaluated by the sim every tick and re-stamped).
+    path = _scripted(tmp_path, [
+        ("process", {"agent_id": 0, "input_slot": 0, "station": 0}),
+        ("advance_ticks", {"agent_id": 0, "ticks": 200}),
+        ("observe", {"agent_id": 0}),
+    ], name="currency.json")
+    result, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit",
+        max_steps=3, tag="_currency",
+        extra_args=("--fake-policy", f"scripted:{path}",
+                    "--observation-outcome-currency"),
+    )
+    assert header["observation_outcome_currency"] is True
+    assert result["observation_outcome_currency"] is True
+    payloads = {
+        r["action_name"]: json.loads(r["tool_result_content"])
+        for r in steps if r.get("action_name") in ("process", "advance_ticks", "observe")
+    }
+    for name, payload in payloads.items():
+        lao = payload["agent"]["last_action_outcome"]
+        assert lao is not None, name
+        assert "is_current" in lao and "outcome_tick" in lao, name
+    rejected = payloads["process"]
+    lao = rejected["agent"]["last_action_outcome"]
+    assert lao["result"] == "failed_precondition"
+    assert lao["outcome_tick"] == rejected["tick"] and lao["is_current"] is True
+    # After the 200-tick advance the same rejection is still the latched
+    # last_action_outcome; it is older than the observation, so it is
+    # flagged stale instead of reading as a fresh rejection (Q11).
+    after = payloads["advance_ticks"]
+    lao = after["agent"]["last_action_outcome"]
+    assert lao["result"] == "failed_precondition"
+    assert lao["outcome_tick"] < after["tick"]
+    assert lao["is_current"] is False
+    assert json.loads([r for r in steps if r["action_name"] == "advance_ticks"][0]["tool_result_content"])["action"]["result"] == "failed_precondition"
+    # One boolean key fits the contract budget with room to spare.
+    for r in steps:
+        if r.get("json_char_limit"):
+            assert r["tool_result_chars"] <= r["json_char_limit"]
+            assert not r["observation_truncated"]

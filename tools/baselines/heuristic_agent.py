@@ -75,9 +75,10 @@ class MoveParams:
 from openreward.reward import compute_step_reward as _compute_step_reward_legacy
 
 from heuristic_common import (
-    SUBSYSTEM_TO_RAW, RAW_TYPES, GOOD_TYPES, THREAT_AVOIDANCE_RADIUS,
-    dist, buf_ratio, most_critical, most_critical_among, lanes_for_agent,
-    inv_items, has_empty_slot, nearest_zone_id,
+    SUBSYSTEM_TO_RAW, RAW_TYPES, GOOD_TYPES, THREAT_AVOIDANCE_RADIUS, LANES,
+    PRIORITY_RULES, dist, buf_ratio, most_critical, most_critical_among,
+    lanes_for_agent, validate_drain_rates, inv_items, has_empty_slot,
+    nearest_zone_id,
 )
 
 # heuristic-v2 lane-assignment toggle (phase 3 R2, #219). Set from the
@@ -86,6 +87,23 @@ from heuristic_common import (
 # a parameter through every dispatch path.
 _LANE_ASSIGNMENT_ENABLED = False
 _AGENT_COUNT = 2
+# Lane-ranking rule (--priority). "ratio" is the historical v1 rule; "runway"
+# ranks by buffer / drain_rate as the rulebook and the LLM prompt state.
+# _DRAIN_RATES is read from episode_info.outpost.<lane>.drain_rate at run
+# start and is only consulted under the runway rule.
+_PRIORITY = "ratio"
+_DRAIN_RATES = None
+
+
+def select_critical_lane(bs, agent_id):
+    """The lane a scientist services this decision, under the active
+    ranking rule and (when enabled) its lane assignment."""
+    if _LANE_ASSIGNMENT_ENABLED:
+        return most_critical_among(
+            bs, lanes_for_agent(agent_id, _AGENT_COUNT),
+            priority=_PRIORITY, drain_rates=_DRAIN_RATES,
+        )
+    return most_critical(bs, priority=_PRIORITY, drain_rates=_DRAIN_RATES)
 
 # Sim-side action types that take more than one tick to complete. Mirrors
 # openreward.server._SYNC_BLOCKING_ACTION_TYPES; duplicated locally so the
@@ -234,13 +252,9 @@ def pick_action(obs, agent_id, outpost_zone_id, zones_by_id):
     # heuristic-v2 (lane assignment): each scientist services its own assigned
     # lane subset, so the two divide labor instead of both chasing the single
     # global critical lane (the v1 duplication failure). Enabled by
-    # --lane-assignment; v1 (global most_critical) is the default.
-    if _LANE_ASSIGNMENT_ENABLED:
-        critical = most_critical_among(
-            bs, lanes_for_agent(agent_id, _AGENT_COUNT)
-        )
-    else:
-        critical = most_critical(bs)
+    # --lane-assignment; v1 (global most_critical) is the default. The
+    # ranking rule inside the subset is --priority (ratio or runway).
+    critical = select_critical_lane(bs, agent_id)
     critical_raw = SUBSYSTEM_TO_RAW[critical]
 
     inv = inv_items(obs)
@@ -439,7 +453,12 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         log_all_steps=False, action_interval_ticks=None,
         action_interval_jitter_cv=0.0, action_interval_scope="global",
         commit_window=False,
-        lane_assignment=False):
+        lane_assignment=False,
+        priority="ratio"):
+    if priority not in PRIORITY_RULES:
+        raise ValueError(
+            f"unknown --priority {priority!r}; expected one of {PRIORITY_RULES}"
+        )
     env = ThawEnvironment(
         task_spec={
             "config": config,
@@ -548,9 +567,26 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         agent_count = env._agent_count
         # Wire heuristic-v2 lane assignment (module-level so pick_action's
         # several dispatch paths all see it). agent_count comes from the config.
-        global _LANE_ASSIGNMENT_ENABLED, _AGENT_COUNT
+        global _LANE_ASSIGNMENT_ENABLED, _AGENT_COUNT, _PRIORITY, _DRAIN_RATES
         _LANE_ASSIGNMENT_ENABLED = lane_assignment
         _AGENT_COUNT = agent_count
+        # Lane drain rates come from the registration handshake
+        # (EpisodeInfo.outpost.<lane>.drain_rate); the per-tick observation's
+        # base_status carries only buffer / buffer_max / health / operational.
+        # Validated up front so a config that omits a rate fails at startup
+        # rather than mid-episode.
+        _PRIORITY = priority
+        if priority == "runway":
+            _DRAIN_RATES = validate_drain_rates({
+                lane: (outpost_info.get(lane) or {}).get("drain_rate")
+                for lane in LANES
+            })
+            print(
+                "priority=runway drain_rates="
+                + json.dumps(_DRAIN_RATES, sort_keys=True)
+            )
+        else:
+            _DRAIN_RATES = None
         step = 0
         total_reward = 0.0
         action_fh = open(action_log, "w") if action_log else None
@@ -587,6 +623,12 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 jitter_cv=action_interval_jitter_cv,
                 seed=seed,
             )
+
+        variant = {
+            "priority": priority,
+            "commit_window": bool(commit_window),
+            "lane_assignment": bool(lane_assignment),
+        }
 
         def wait_for_exact_agent_tick(agent_id, target_tick, timeout_s=2.0):
             """Wait until the exact tick for one agent is available in history."""
@@ -723,7 +765,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                         _print_summary(config, step, result, total_reward, seed,
                                        synchronous=synchronous,
                                        action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
-                                   max_ticks=max_ticks, gate_metadata=gate.result_metadata())
+                                   max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
+                                   variant=variant)
                         return
                     all_obs = env.bridge.get_all_latest()
                     if len(all_obs) != agent_count:
@@ -790,7 +833,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 # allow-list of action names silently loses dispatches (it
                 # lost every move_to past step 5). See _episode_log.py.
                 bs = obs.get("base_status", {})
-                critical = most_critical(bs)
+                critical = select_critical_lane(bs, agent_id)
                 ratio = buf_ratio(bs.get(critical, {}))
                 print(
                     format_dispatch_line(
@@ -810,14 +853,16 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     _print_summary(config, step, result, total_reward, seed,
                                    synchronous=synchronous,
                                    action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
-                                   max_ticks=max_ticks, gate_metadata=gate.result_metadata())
+                                   max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
+                                   variant=variant)
                     return
 
             print(f"\nReached max steps ({max_steps})")
             _print_summary(config, step, None, total_reward, seed,
                            synchronous=synchronous,
                            action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
-                           max_ticks=max_ticks, gate_metadata=gate.result_metadata())
+                           max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
+                           variant=variant)
 
         if normalized_policy:
             # The normalized-policy code path predates the K-gate and does
@@ -1148,7 +1193,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 _print_summary(config, step, final_result_obj, total_reward, seed,
                                synchronous=synchronous,
                                action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
-                               max_ticks=max_ticks, gate_metadata=gate.result_metadata())
+                               max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
+                               variant=variant)
                 return
 
             # --- Scan pending for resolutions + corruption + deadlines ---
@@ -1239,7 +1285,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         _print_summary(config, step, final_result_obj, total_reward, seed,
                        synchronous=synchronous,
                        action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
-                       max_ticks=max_ticks, gate_metadata=gate.result_metadata())
+                       max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
+                       variant=variant)
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
@@ -1252,7 +1299,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
 def _print_summary(config, steps, final_result, total_reward, seed=None,
                     synchronous=False, action_interval_ticks=None,
                     action_interval_jitter_cv=0.0, max_ticks=None,
-                    gate_metadata=None):
+                    gate_metadata=None, variant=None):
     # `total_reward` is the raw dispatch-time SHAPING sum accumulated by the
     # main loop. The terminal survival reward is added here (A4) so scripted
     # total_reward is commensurable with the LLM/RL reward, while the raw
@@ -1321,6 +1368,10 @@ def _print_summary(config, steps, final_result, total_reward, seed=None,
     }
     if gate_metadata:
         result_obj["gate"] = gate_metadata
+    if variant:
+        # Controller-variant provenance: which lane-ranking rule, and whether
+        # the commit-window and lane-assignment toggles were on.
+        result_obj["variant"] = dict(variant)
     if terminal_data:
         for k, v in terminal_data.items():
             if k not in result_obj:
@@ -1379,6 +1430,14 @@ if __name__ == "__main__":
         default="global",
         help="Apply K across the team or independently to each scientist.",
     )
+    parser.add_argument("--priority", choices=PRIORITY_RULES, default="ratio",
+                        help="Lane-ranking rule. ratio (default, v1): serve "
+                             "the lane with the lowest buffer / buffer_max. "
+                             "runway: serve the lane with the shortest "
+                             "buffer / drain_rate, the rule the rulebook and "
+                             "the LLM prompt state. Composes with "
+                             "--lane-assignment (ranks within the assigned "
+                             "subset) and --commit-window.")
     parser.add_argument("--commit-window", action="store_true",
                         help="Commit-window heuristic variant (B2): do not "
                              "re-dispatch a scientist whose gather/process the "
@@ -1399,4 +1458,5 @@ if __name__ == "__main__":
         action_interval_jitter_cv=args.action_interval_jitter_cv,
         action_interval_scope=args.action_interval_scope,
         commit_window=args.commit_window,
-        lane_assignment=args.lane_assignment)
+        lane_assignment=args.lane_assignment,
+        priority=args.priority)

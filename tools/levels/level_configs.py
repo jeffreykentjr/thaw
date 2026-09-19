@@ -20,6 +20,13 @@ derived from episodes/route_phased.toml by three declared transforms:
    in S2 runs against that reduced set).
 3. scale_power_drain(lambda): Level 1 multiplies the power-lane drain_rate
    by LAMBDA_1 and changes nothing else (asymmetric, power-binding).
+4. econ family (EconSpec): level0_1x with all three subsystem drains
+   multiplied by m (relax_drains(m) applied after the Level 0 recipe),
+   for the _sNNN members every resource node's quantity_max and regen_rate
+   multiplied by a supply factor s (scale_supply(s)), and, for the _b50
+   members, every lane's buffer_max lowered to 50 with the initial buffers
+   unchanged. The symmetric counterpart to the power-only L1 escalation;
+   see ECON_SPECS.
 
 LAMBDA_1 is a preregistered constant fixed by pilot P2 (DP certificate at
 K = 1 exists AND the static analyzer reports marginal or min_slack < 0.10).
@@ -161,6 +168,72 @@ _FAST_SPECS = (LevelSpec(0, 6, fast=True), LevelSpec(1, 6, fast=True))
 SPECS = _BASE_SPECS + _FAST_SPECS
 SPEC_BY_FILENAME = {spec.filename: spec for spec in SPECS}
 
+# Economy-gradient family. L1 escalates only the power lane by LAMBDA_1 and
+# the current LLM controllers saturate it, so this family tightens every lane
+# at once: each econ config is level0_1x with all three subsystem drains
+# multiplied by m, optionally with every lane's buffer capacity lowered to
+# ECON_REDUCED_BUFFER_MAX while the initial buffers stay at 20/25/20. The
+# trajectory-verifying feasibility check (tools/feasibility_functions.py
+# analyze_episode_dp in early-start mode) finds the all-lane multiplier
+# feasible only up to m = 1.41 (biofilter depletes at tick 17962 at m = 1.42),
+# and exhaustive DP solves near that ceiling take many minutes, so the
+# drains-only grid stops at 1.40.
+# m = 4/3 multiplies the 0.75 relaxation back out and restores the
+# route_phased drains without thaw (to float rounding).
+#
+# Supply-scaled members. Above m = 1.41 the all-lane drain is infeasible
+# because the resource stock (each node's quantity_max plus its regen over
+# the horizon) cannot cover the demand, not because the agents lack time:
+# the static analyzer reports drains x 2.0 with the stock x 2.0 feasible at
+# about 0.80 of two agents. A supply-scaled member therefore multiplies the
+# three drains by m AND every resource node's quantity_max and regen_rate by
+# s (scale_supply(s)); utilization rises while stock cover stays adequate.
+# The do-nothing death tick depends on the initial buffers and drains only,
+# so it is unchanged by s. Stems carry the supply factor as _sNNN between
+# the m and the optional _b50 note.
+ECON_FILE_PREFIX = "econ"
+ECON_REDUCED_BUFFER_MAX = 50.0
+
+
+@dataclass(frozen=True, order=True)
+class EconSpec:
+    multiplier: float
+    buffer_max: float | None = None
+    supply: float | None = None
+
+    @property
+    def stem(self) -> str:
+        supply_note = (
+            f"_s{round(self.supply * 100)}" if self.supply is not None else ""
+        )
+        buffer_note = (
+            f"_b{round(self.buffer_max)}" if self.buffer_max is not None else ""
+        )
+        return (
+            f"{ECON_FILE_PREFIX}_m{round(self.multiplier * 100)}"
+            f"{supply_note}{buffer_note}_{PRIMARY_COMPRESSION}x"
+        )
+
+    @property
+    def filename(self) -> str:
+        return f"{self.stem}.toml"
+
+
+ECON_SPECS = (
+    EconSpec(1.20),
+    EconSpec(1.28),
+    EconSpec(4 / 3),
+    EconSpec(1.40),
+    EconSpec(1.20, buffer_max=ECON_REDUCED_BUFFER_MAX),
+    EconSpec(4 / 3, buffer_max=ECON_REDUCED_BUFFER_MAX),
+    # Supply-scaled candidates: drains past the 1.41 stock ceiling with the
+    # resource stock and regen raised so the DP still has cover.
+    EconSpec(1.80, supply=1.50),
+    EconSpec(2.00, supply=2.00),
+    EconSpec(1.60, buffer_max=ECON_REDUCED_BUFFER_MAX, supply=1.30),
+)
+ECON_SPEC_BY_FILENAME = {spec.filename: spec for spec in ECON_SPECS}
+
 
 def load_config(path: Path) -> dict[str, Any]:
     with path.open("rb") as handle:
@@ -275,6 +348,34 @@ def relax_drains(config: dict[str, Any], factor: float) -> dict[str, Any]:
     return result
 
 
+def scale_supply(config: dict[str, Any], factor: float) -> dict[str, Any]:
+    """Multiply every resource node's quantity_max and regen_rate by factor
+    (the supply-scaled econ members). Quality, harvest noise, thaw gating,
+    zone placement, and every non-resource field are untouched."""
+    if factor <= 0.0:
+        raise VerificationError(f"supply factor must be positive, got {factor}")
+    result = copy.deepcopy(config)
+    for node in result["resources"]:
+        node["quantity_max"] = node["quantity_max"] * factor
+        node["regen_rate"] = node["regen_rate"] * factor
+    return result
+
+
+def set_buffer_max(config: dict[str, Any], buffer_max: float) -> dict[str, Any]:
+    """Lower every subsystem's buffer capacity; initial buffers are
+    untouched, so they must already fit under the new ceiling."""
+    result = copy.deepcopy(config)
+    for lane in LANES:
+        subsystem = result["outpost"][lane]
+        if subsystem["initial_buffer"] > buffer_max:
+            raise VerificationError(
+                f"{lane} initial_buffer {subsystem['initial_buffer']} exceeds "
+                f"buffer_max {buffer_max}"
+            )
+        subsystem["buffer_max"] = buffer_max
+    return result
+
+
 def effective_lambda(spec: LevelSpec) -> float:
     """The default power-escalation lambda for a spec: the R1-recalibrated
     FAST_LAMBDA_1 for the fast L1, LAMBDA_1 for the non-fast L1, and 1.0
@@ -311,6 +412,22 @@ def build_config(
         config = scale_power_drain(config, lam)
     if spec.fast:
         config = scale_movement(config, FAST_MOVEMENT_MULT)
+    return config
+
+
+def build_econ_config(base: dict[str, Any], spec: EconSpec) -> dict[str, Any]:
+    """Level 0 at the primary compression, then every subsystem drain times
+    spec.multiplier, then the optional supply scale (every resource node's
+    quantity_max and regen_rate times spec.supply), then the optional
+    buffer_max override. Nothing else."""
+    if spec not in ECON_SPECS:
+        raise VerificationError(f"undeclared econ specification: {spec}")
+    level0 = build_config(base, LevelSpec(0, PRIMARY_COMPRESSION))
+    config = relax_drains(level0, spec.multiplier)
+    if spec.supply is not None:
+        config = scale_supply(config, spec.supply)
+    if spec.buffer_max is not None:
+        config = set_buffer_max(config, spec.buffer_max)
     return config
 
 
@@ -359,12 +476,11 @@ def _structural_differences(
     return []
 
 
-def verify_config(
-    base: dict[str, Any],
+def _assert_matches(
+    filename: str,
+    expected: dict[str, Any],
     candidate: dict[str, Any],
-    spec: LevelSpec,
 ) -> None:
-    expected = build_config(base, spec)
     differences = _structural_differences(expected, candidate)
     if differences:
         preview = "\n".join(f"- {d}" for d in differences[:20])
@@ -372,13 +488,33 @@ def verify_config(
         if remainder > 0:
             preview += f"\n- ... and {remainder} more difference(s)"
         raise VerificationError(
-            f"{spec.filename} contains changes outside its declared "
+            f"{filename} contains changes outside its declared "
             f"transforms:\n{preview}"
         )
 
 
+def verify_config(
+    base: dict[str, Any],
+    candidate: dict[str, Any],
+    spec: LevelSpec,
+) -> None:
+    _assert_matches(spec.filename, build_config(base, spec), candidate)
+
+
+def verify_econ_config(
+    base: dict[str, Any],
+    candidate: dict[str, Any],
+    spec: EconSpec,
+) -> None:
+    _assert_matches(spec.filename, build_econ_config(base, spec), candidate)
+
+
 def expected_paths(output_dir: Path = OUTPUT_DIR) -> tuple[Path, ...]:
     return tuple(output_dir / spec.filename for spec in SPECS)
+
+
+def expected_econ_paths(output_dir: Path = OUTPUT_DIR) -> tuple[Path, ...]:
+    return tuple(output_dir / spec.filename for spec in ECON_SPECS)
 
 
 def _header(spec: LevelSpec, lam: float) -> str:
@@ -404,6 +540,34 @@ def _header(spec: LevelSpec, lam: float) -> str:
     )
 
 
+def _econ_header(spec: EconSpec) -> str:
+    supply_note = (
+        f", every resource node's quantity_max and regen_rate "
+        f"x {spec.supply!r}"
+        if spec.supply is not None else ""
+    )
+    supply_step = (
+        f", scale_supply({spec.supply!r})"
+        if spec.supply is not None else ""
+    )
+    buffer_note = (
+        f", buffer_max {spec.buffer_max} on every lane"
+        if spec.buffer_max is not None else ""
+    )
+    buffer_step = (
+        f", set_buffer_max({spec.buffer_max})"
+        if spec.buffer_max is not None else ""
+    )
+    return (
+        "# Generated by tools/levels/level_configs.py. Do not hand-edit.\n"
+        f"# Economy gradient: level0_1x with all three subsystem drains "
+        f"x {spec.multiplier!r}{supply_note}{buffer_note}.\n"
+        f"# Transform: compress({PRIMARY_COMPRESSION}), zero_thaw, "
+        f"relax_drains({PRIMARY_LEVEL0_DRAIN_RELAX}), "
+        f"relax_drains({spec.multiplier!r}){supply_step}{buffer_step}.\n\n"
+    )
+
+
 def generate_configs(
     base_path: Path = BASE_CONFIG,
     output_dir: Path = OUTPUT_DIR,
@@ -417,6 +581,13 @@ def generate_configs(
         path = output_dir / spec.filename
         path.write_text(
             _header(spec, effective_lambda(spec)) + toml.dumps(config),
+            encoding="utf-8",
+        )
+        written.append(path)
+    for econ_spec in ECON_SPECS:
+        path = output_dir / econ_spec.filename
+        path.write_text(
+            _econ_header(econ_spec) + toml.dumps(build_econ_config(base, econ_spec)),
             encoding="utf-8",
         )
         written.append(path)
@@ -455,8 +626,16 @@ def verify_matrix(
     validate_base(base)
     expected = set(expected_paths(output_dir))
     found = set(output_dir.glob(f"{FILE_PREFIX}[01]_*.toml"))
-    missing = sorted(path.name for path in expected - found)
-    unexpected = sorted(path.name for path in found - expected)
+    expected_econ = set(expected_econ_paths(output_dir))
+    found_econ = set(output_dir.glob(f"{ECON_FILE_PREFIX}_*.toml"))
+    missing = sorted(
+        path.name
+        for path in (expected - found) | (expected_econ - found_econ)
+    )
+    unexpected = sorted(
+        path.name
+        for path in (found - expected) | (found_econ - expected_econ)
+    )
     if missing or unexpected:
         details = []
         if missing:
@@ -468,7 +647,11 @@ def verify_matrix(
         )
     for path in sorted(expected):
         verify_config(base, load_config(path), SPEC_BY_FILENAME[path.name])
-    return tuple(sorted(expected))
+    for path in sorted(expected_econ):
+        verify_econ_config(
+            base, load_config(path), ECON_SPEC_BY_FILENAME[path.name]
+        )
+    return tuple(sorted(expected | expected_econ))
 
 
 def _print_paths(label: str, paths: Iterable[Path]) -> None:

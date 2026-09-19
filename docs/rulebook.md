@@ -48,7 +48,8 @@ Convert raw resources into processed goods at a processing station (outpost or f
 - Energy cost: `base_process_cost` (2.0)
 - Duration: the config's `process_duration` ticks (doubled while power is offline)
 - Range: `interact_range` (10.0 units) from station
-- Preconditions: station has an open processing slot; agent has a raw resource in the specified inventory slot; agent has an empty slot for output; not exhausted
+- Preconditions: station has an open processing slot; agent has a raw resource in the specified inventory slot; not exhausted
+- Output uses an empty inventory slot when available, otherwise it replaces the input slot, so a full raw inventory remains processable
 
 Processing recipes:
 
@@ -58,9 +59,13 @@ Processing recipes:
 | CryoCrystal       | FuelRod         | 0.6          |
 | XenofloraSample   | FilterCompound  | 0.7          |
 
-Output quantity = floor(input_quantity * quality * yield_factor), minimum 1.
+Output quantity = round(input_quantity * quality * yield_factor), minimum 1.
+Quality is applied exactly once, during processing; it does not change the
+quantity gathered or deposited. Rust rounds non-negative half values upward.
 
-Set `building_material: true` on the Process action to produce BuildingMaterial instead. Any raw resource type works. Yield: output = input_quantity (quality ignored, 1:1).
+Set `building_material: true` on the Process action to produce BuildingMaterial
+instead. Any raw resource type works. Its yield factor is 1.0, so output is
+`round(input_quantity * quality)`, minimum 1; quality still applies.
 
 ### Deposit
 

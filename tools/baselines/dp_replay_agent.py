@@ -64,11 +64,29 @@ from planner_guidance import GuidedMantleAdapter, expected_action_arguments
 _BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repair", "repel"})
 MOVE_POLL_INTERVAL = 60
 # movement_speed the base MOVE_POLL_INTERVAL was tuned against; the runtime
-# poll cadence scales as base_speed / movement_speed so a compressed config's
-# short moves are not polled at a cadence longer than the move itself (same
-# fix as heuristic_agent.move_poll_interval_for).
+# poll cadence scales as base_speed / movement_speed.
+#
+# #245: unlike heuristic_agent, dp_replay does NOT consult this scaled value to
+# decide when a move has arrived. Its pending-resolution loop recognizes arrival
+# from last_action_outcome (it acts the tick after the move completes), so the
+# scaled interval only feeds the diagnostic expected_tick field in the trace (a
+# nominal completion estimate, never read back) and never gates dispatch
+# timing. This is deliberate: honoring a
+# poll-interval deadline here would import the heuristic's off-by-one idle
+# (#229) into the roofline. Do not wire expected_tick into the pending loop.
 MOVE_POLL_BASE_MOVEMENT_SPEED = 0.5
 MOVE_POLL_FLOOR_TICKS = 3
+
+
+def default_aws_profile() -> str | None:
+    """The AWS profile from the environment, or None for boto3's own default.
+
+    This was hard-coded to one operator's SSO profile, which named the
+    organisation inside an anonymized supplementary bundle and was wrong for
+    anyone else running this.
+    """
+    return (os.environ.get("THAW_AWS_PROFILE")
+            or os.environ.get("AWS_PROFILE") or None)
 
 
 def move_poll_interval_for(movement_speed) -> int:
@@ -978,7 +996,7 @@ def run(
     action_interval_jitter_cv: float = 0.0,
     guided_mantle: bool = False,
     guidance_log: str | None = None,
-    aws_profile: str = "bedrock",
+    aws_profile: str | None = None,
     aws_region: str = "us-east-2",
     wall_timeout_seconds: float = 3600.0,
     guidance_adapter_factory=None,
@@ -2345,7 +2363,7 @@ if __name__ == "__main__":
         default=None,
         help="JSONL path for planner-guidance request/adherence records.",
     )
-    parser.add_argument("--aws-profile", default="bedrock")
+    parser.add_argument("--aws-profile", default=default_aws_profile())
     parser.add_argument("--aws-region", default="us-east-2")
     parser.add_argument("--wall-timeout", type=float, default=3600.0)
     args = parser.parse_args()

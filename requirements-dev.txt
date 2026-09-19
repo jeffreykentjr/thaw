@@ -5,11 +5,20 @@
 pytest
 pyzmq
 msgpack
+# Pinned, and it is the only pin here that is about the paper rather than the
+# tools. make repro asserts that every figure regenerates byte for byte at
+# HEAD, and a figure is bytes a matplotlib version produced: a different
+# version draws the same figure and writes a different PDF, which would turn
+# the reproduction check into noise. 3.11.1 is what the committed figures
+# were drawn with.
+matplotlib==3.11.1
 numpy
 pandas
 PyYAML
 toml
 pydantic
 boto3
-openai
+# >=3.6: Responses API with prompt_cache_key, include, and
+# usage.input_tokens_details (cached_tokens, cache_write_tokens).
+openai>=3.6
 aws-bedrock-token-generator

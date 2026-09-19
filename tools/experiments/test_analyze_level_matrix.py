@@ -11,6 +11,7 @@ from tools.experiments.analyze_level_matrix import (
     build_analysis,
     fall_points,
     km_curve,
+    paired_diff_bounds,
 )
 
 MAX_TICKS = 3000
@@ -582,3 +583,203 @@ def test_dp_replay_under_k_honors_exclusion_contract(tmp_path):
     assert arm["n"] == 3
     assert arm["wins"] == 0
     assert arm["median_s"] == pytest.approx(0.4)
+
+
+def _contrast(analysis: dict, name: str) -> dict:
+    for entry in analysis["latency_and_contrasts"]["confirmatory_contrasts"]:
+        if entry["contrast"] == name:
+            return entry
+    raise AssertionError(f"contrast not found: {name}")
+
+
+def test_paired_diff_bounds_partial_identification():
+    # Paused arm terminal on all four seeds; realtime arm censored on seed 4
+    # (bounded [0.6, 1.0]) and terminal elsewhere.
+    paused = {
+        "s_values_by_seed": {"1": 0.9, "2": 0.8, "3": 1.0, "4": 0.5},
+        "s_bounds_by_seed": {
+            "1": [0.9, 0.9], "2": [0.8, 0.8], "3": [1.0, 1.0], "4": [0.5, 0.5],
+        },
+    }
+    rt = {
+        "s_values_by_seed": {"1": 0.4, "2": 0.5, "3": 0.7},
+        "s_bounds_by_seed": {
+            "1": [0.4, 0.4], "2": [0.5, 0.5], "3": [0.7, 0.7], "4": [0.6, 1.0],
+        },
+    }
+    b = paired_diff_bounds(paused, rt)
+    assert b["n_pairs"] == 4
+    # seed 4 difference is bounded [0.5 - 1.0, 0.5 - 0.6] = [-0.5, -0.1].
+    lo, hi = b["mean_diff_bounds"]
+    # clean diffs: 0.5, 0.3, 0.3; with seed4 in [-0.5, -0.1] the mean is bounded.
+    assert lo == pytest.approx((0.5 + 0.3 + 0.3 - 0.5) / 4)
+    assert hi == pytest.approx((0.5 + 0.3 + 0.3 - 0.1) / 4)
+    assert lo <= hi
+    # The bounds are entirely negative here, so the sign is identified.
+    assert b["sign_identified"] is True
+    # No worst-case p is produced (it would be anti-conservative); the estimator
+    # only reports bounds and sign.
+    assert "worstcase_diffs" not in b
+
+
+def test_censored_contrast_is_partially_identified_not_voided(tmp_path):
+    rows = []
+    # Paused terra L1: five clean terminal seeds.
+    for seed, ticks in [(1, 2700), (2, 2400), (3, MAX_TICKS), (4, 1500), (5, 1800)]:
+        outcome = "win" if ticks == MAX_TICKS else "loss"
+        rows.append(_row("terra", "L1", "paused", seed, outcome, ticks, stratum="llm"))
+    # Replay terra L1: seed 5 censored (capped alive), the rest terminal.
+    for seed, (outcome, ticks) in [
+        (1, ("loss", 1200)), (2, ("loss", 1500)), (3, ("loss", 900)),
+        (4, ("loss", 1400)), (5, ("action_budget_exhausted", 2100)),
+    ]:
+        rows.append(
+            _row("terra", "L1", "replay_f1", seed, outcome, ticks, stratum="llm")
+        )
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=3, repeats=500)
+    contrast = _contrast(analysis, "terra_L1")
+    # Old behavior voided the whole contrast (n_pairs 0). It must now keep the
+    # four clean pairs and report bounds, but a censored contrast must NOT gate
+    # significance: it contributes 1.0 to the Holm family.
+    assert contrast["status"] == "partially_identified"
+    assert contrast["n_pairs"] == 4
+    assert contrast["mean_diff_bounds"] is not None
+    assert contrast["mean_diff_bounds"][0] <= contrast["mean_diff_bounds"][1]
+    assert contrast["gates_significance"] is False
+    assert contrast["p_value_holm"] == pytest.approx(1.0)
+
+
+def test_uncensored_contrast_stays_estimable(tmp_path):
+    rows = []
+    for seed, ticks in [(1, 2700), (2, 2400), (3, MAX_TICKS), (4, 1500), (5, 1800)]:
+        outcome = "win" if ticks == MAX_TICKS else "loss"
+        rows.append(_row("terra", "L1", "paused", seed, outcome, ticks, stratum="llm"))
+    for seed, ticks in [(1, 1200), (2, 1500), (3, 900), (4, 1400), (5, 1000)]:
+        rows.append(_row("terra", "L1", "replay_f1", seed, "loss", ticks, stratum="llm"))
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=3, repeats=500)
+    contrast = _contrast(analysis, "terra_L1")
+    assert contrast["status"] == "estimable"
+    assert contrast["n_pairs"] == 5
+    assert contrast["mean_diff_bounds"] is None
+    assert contrast["gates_significance"] is True
+    # A fully estimable contrast's clean p gates significance (enters Holm).
+    assert contrast["p_value_raw"] is not None
+
+
+def test_censored_contrast_cannot_manufacture_significance(tmp_path):
+    # Red-team CRITICAL regression: a contrast whose identified set CONTAINS a
+    # null resolution (mean-diff bounds straddle zero) must never produce a
+    # significant Holm verdict. Eight clean pairs where paused dominates
+    # (diff +1) and eight censored replay pairs whose diff interval is [-1, 0]
+    # (paused died at S=0; replay censored, so replay in [0, 1]); the mean-diff
+    # bounds straddle zero, so a fully-null resolution exists.
+    rows = []
+    for seed in range(1, 9):
+        # paused wins (S=1), replay dies immediately (S=0): clean diff +1.
+        rows.append(_row("terra", "L0", "paused", seed, "win", MAX_TICKS, stratum="llm"))
+        rows.append(_row("terra", "L0", "replay_f1", seed, "loss", 0, stratum="llm"))
+    for seed in range(9, 17):
+        # paused dies immediately (S=0); replay censored alive (S in [x, 1]):
+        # per-seed diff interval is [0 - 1, 0 - x] which spans negative values.
+        rows.append(_row("terra", "L0", "paused", seed, "loss", 0, stratum="llm"))
+        rows.append(
+            _row("terra", "L0", "replay_f1", seed, "action_budget_exhausted", 300, stratum="llm")
+        )
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=11, repeats=500)
+    contrast = _contrast(analysis, "terra_L0")
+    lo, hi = contrast["mean_diff_bounds"]
+    # A null (or paused-worse) resolution exists in the identified set: the
+    # mean-diff lower bound reaches 0, so the sign is NOT identified. The buggy
+    # per-coordinate worst-case p reported p_holm ~ 0.008 (significant) here.
+    assert lo <= 0.0 <= hi
+    assert contrast["sign_identified"] is False
+    assert contrast["gates_significance"] is False
+    assert contrast["p_value_holm"] == pytest.approx(1.0)
+
+
+# --------------------------------------------------------------------------- #
+# Level iteration beyond L0/L1 and the replay-rate collision guard
+# --------------------------------------------------------------------------- #
+def test_level_order_puts_the_base_levels_first():
+    from tools.experiments.analyze_level_matrix import level_order
+
+    assert level_order(["SCALE4", "E133B50", "L1", "E120", "L0", "E120"]) == [
+        "L0", "L1", "E120", "E133B50", "SCALE4",
+    ]
+    assert level_order(["E133", "E128"]) == ["E128", "E133"]
+    assert level_order([]) == []
+
+
+def test_matched_cadence_covers_every_level_present(tmp_path):
+    from tools.experiments.analyze_level_matrix import render_report
+
+    rows = []
+    for seed in range(1, 4):
+        rows.append(_row("heuristic", "E133", "k1", seed, "win", MAX_TICKS,
+                         cadence_nominal={"interval_k": 1}))
+        rows.append(_row("heuristic", "E133", "k24", seed, "loss",
+                         round(0.30 * MAX_TICKS),
+                         cadence_nominal={"interval_k": 24}, realized_mean_gap=24.0))
+        rows.append(_row("terra", "E133", "paused", seed, "loss",
+                         round(0.50 * MAX_TICKS), stratum="llm",
+                         cadence_nominal={"mode": "paused"},
+                         realized_mean_gap=12.0))
+        rows.append(_row("heuristic", "L1", "k1", seed, "loss",
+                         round(0.40 * MAX_TICKS),
+                         cadence_nominal={"interval_k": 1}))
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=100)
+    per_level = analysis["matched_cadence"]["per_level"]
+    # No L0 rows: the readout covers exactly the levels present, base first.
+    assert list(per_level) == ["L1", "E133"]
+    e133 = per_level["E133"]
+    assert e133["holdable_gap_threshold"] == 1.0
+    llm = [r for r in e133["llm_cells"] if r["controller"] == "terra"]
+    assert len(llm) == 1 and llm[0]["realized_gap"] == 12.0
+    assert llm[0]["heuristic_matched_median_s"] == pytest.approx(
+        1.0 + (12.0 - 1.0) / (24.0 - 1.0) * (0.30 - 1.0), abs=0.02
+    )
+    assert per_level["L1"]["llm_cells"] == []
+    report = render_report(analysis)
+    assert "### E133" in report and "### L1" in report
+    assert "### L0" not in report
+    assert "terra/paused" in report
+
+
+def test_replay_rate_collision_is_refused(tmp_path):
+    from tools.experiments.analyze_level_matrix import latest_attempts
+
+    two_hz = _row("terra", "L1", "replay_f1", 1, "loss", 900, stratum="llm",
+                  cadence_nominal={"mode": "latency_replay", "tick_rate": 2.0})
+    three_hz = _row("terra", "L1", "replay_f1", 1, "loss", 700, stratum="llm",
+                    attempt=2,
+                    cadence_nominal={"mode": "latency_replay", "tick_rate": 3.0})
+    with pytest.raises(ValueError, match="terra_L1_replay_f1"):
+        latest_attempts([two_hz, three_hz])
+    with pytest.raises(ValueError, match="cadence_nominal.tick_rate"):
+        build_analysis(_write(tmp_path, [two_hz, three_hz]), base_seed=1, repeats=20)
+    # The realized rate column is checked on its own as well.
+    a = _row("terra", "L1", "replay_f1", 2, "loss", 900, stratum="llm",
+             cadence_nominal={"mode": "latency_replay", "tick_rate": 2.0})
+    b = _row("terra", "L1", "replay_f1", 2, "loss", 700, stratum="llm", attempt=2,
+             cadence_nominal={"mode": "latency_replay", "tick_rate": 2.0})
+    a["latency_replay_rate"] = 2.0
+    b["latency_replay_rate"] = 3.0
+    with pytest.raises(ValueError, match="latency_replay_rate"):
+        latest_attempts([a, b])
+
+
+def test_same_rate_attempts_still_dedupe_to_the_latest(tmp_path):
+    from tools.experiments.analyze_level_matrix import latest_attempts
+
+    rows = [
+        _row("terra", "L1", "replay_f1", 1, "loss", 900, stratum="llm",
+             cadence_nominal={"mode": "latency_replay", "tick_rate": 2.0}),
+        _row("terra", "L1", "replay_f1", 1, "loss", 700, stratum="llm", attempt=2,
+             cadence_nominal={"mode": "latency_replay", "tick_rate": 2.0}),
+        # A row without the rate fields (legacy schema) never trips the guard.
+        _row("terra", "L1", "replay_f1", 1, "loss", 500, stratum="llm", attempt=3),
+        _row("terra", "L1", "paused", 1, "win", MAX_TICKS, stratum="llm",
+             cadence_nominal={"mode": "paused"}),
+    ]
+    kept = {(r["condition_id"], r["attempt"]) for r in latest_attempts(rows)}
+    assert kept == {("terra_L1_replay_f1", 3), ("terra_L1_paused", 1)}

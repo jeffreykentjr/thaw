@@ -94,6 +94,8 @@ pub struct CriterionResult {
 pub struct MetricsLog {
     pub writer: BufWriter<File>,
     pub start_wall: std::time::Instant,
+    /// Set after the first write or flush error so an episode logs it once.
+    pub io_error_logged: bool,
 }
 
 impl MetricsLog {
@@ -103,7 +105,124 @@ impl MetricsLog {
         Ok(Self {
             writer: BufWriter::new(file),
             start_wall: std::time::Instant::now(),
+            io_error_logged: false,
         })
+    }
+
+    /// Append one length-prefixed msgpack record ([len:4 LE][payload]) and
+    /// flush it to the OS. Flushing every record keeps the log complete up to
+    /// the last tick when the process is killed by SIGTERM (wall or action
+    /// cap), which never runs the buffered writer's drop. The cost is one
+    /// small write syscall per tick, negligible against the per-tick query
+    /// and serialization work. Errors are reported once per episode.
+    pub fn append(&mut self, record: &TickMetrics) {
+        use std::io::Write;
+        let bytes = rmp_serde::to_vec(record).unwrap_or_default();
+        let len = bytes.len() as u32;
+        let result = self
+            .writer
+            .write_all(&len.to_le_bytes())
+            .and_then(|_| self.writer.write_all(&bytes))
+            .and_then(|_| self.writer.flush());
+        if self.io_error_logged {
+            return;
+        }
+        if let Err(e) = result {
+            eprintln!("thaw: metrics log write error: {}", e);
+            self.io_error_logged = true;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    fn record(tick: u64) -> TickMetrics {
+        TickMetrics {
+            tick,
+            sim_time: tick as f64,
+            wall_time_ms: tick * 10,
+            base_health: 1.0,
+            throughput_rate: 0.0,
+            per_agent: vec![AgentMetrics {
+                agent_id: 0,
+                action_type: "idle".to_string(),
+                action_staleness: 0,
+                position_x: 0.0,
+                position_y: 0.0,
+                energy: 100.0,
+                exposure: 0.0,
+                corruption_state: "clean".to_string(),
+                messages_sent: 0,
+                messages_received: 0,
+                bandwidth_used: 0,
+            }],
+            thaw_progress: 0.0,
+            fauna_count: 0,
+            accessible_resource_nodes: 5,
+            traversable_routes: 7,
+            goods_delivered_this_tick: (tick % 2) as u32,
+            decision_latency_us: 0,
+            active_disasters: Vec::new(),
+        }
+    }
+
+    fn decode_all(bytes: &[u8]) -> Vec<TickMetrics> {
+        let mut out = Vec::new();
+        let mut cursor = 0usize;
+        while cursor + 4 <= bytes.len() {
+            let len = u32::from_le_bytes([
+                bytes[cursor],
+                bytes[cursor + 1],
+                bytes[cursor + 2],
+                bytes[cursor + 3],
+            ]) as usize;
+            cursor += 4;
+            let payload = &bytes[cursor..cursor + len];
+            out.push(rmp_serde::from_slice(payload).expect("record decodes"));
+            cursor += len;
+        }
+        out
+    }
+
+    #[test]
+    fn append_flushes_every_record_before_drop() {
+        let path = std::env::temp_dir().join(format!(
+            "thaw-metrics-test-{}-{}.bin",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut log = MetricsLog::new(&path).expect("log created");
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+
+        log.append(&record(1));
+        let after_one = std::fs::metadata(&path).unwrap().len();
+        assert!(after_one > 4, "first record must be on disk before drop");
+
+        log.append(&record(2));
+        let after_two = std::fs::metadata(&path).unwrap().len();
+        assert!(
+            after_two > after_one,
+            "second record must be on disk before drop"
+        );
+        assert!(!log.io_error_logged);
+
+        // Decode while the writer is still alive: nothing may depend on drop.
+        let mut bytes = Vec::new();
+        File::open(&path).unwrap().read_to_end(&mut bytes).unwrap();
+        let records = decode_all(&bytes);
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].tick, 1);
+        assert_eq!(records[1].tick, 2);
+        assert_eq!(records[1].goods_delivered_this_tick, 0);
+
+        drop(log);
+        let _ = std::fs::remove_file(&path);
     }
 }
 

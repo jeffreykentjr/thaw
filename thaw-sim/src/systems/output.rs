@@ -7,6 +7,10 @@ use crate::net::protocol::*;
 use crate::net::{self, ZmqSockets};
 use crate::systems::simulation::distance;
 
+fn can_offer_zone_actions(location: &AgentLocation) -> bool {
+    location.in_zone().is_some()
+}
+
 /// Snapshotted route state for a single tick, indexed by position for
 /// proximity-based visibility filtering. Populated by `snapshot_routes`
 /// and read by `export_observations`. Lives as a resource so the two
@@ -308,7 +312,7 @@ pub fn export_observations(
         .collect();
 
     // Collect all resource node data for visibility checks
-    let all_nodes: Vec<(u64, Position2D, u32, &str, f32, f32, bool)> = resource_nodes
+    let all_nodes: Vec<(u64, Position2D, u32, &str, f32, f32, f32, f32, bool)> = resource_nodes
         .iter()
         .map(|(id, pos, zone, rtype, qty, quality, accessible)| {
             let type_str = match rtype.0 {
@@ -322,6 +326,8 @@ pub fn export_observations(
                 zone.0.0,
                 type_str,
                 qty.current,
+                qty.max,
+                qty.regen_rate,
                 quality.0,
                 accessible.0,
             )
@@ -469,11 +475,21 @@ pub fn export_observations(
         // Visible resources: within perception range, with quantity noise
         let visible_resources: Vec<VisibleResource> = all_nodes
             .iter()
-            .filter(|(_, node_pos, _, _, _, _, _)| {
+            .filter(|(_, node_pos, _, _, _, _, _, _, _)| {
                 distance(&pos.0, node_pos) <= effective_perception
             })
             .map(
-                |(node_id, node_pos, zone_id, rtype, quantity, quality, accessible)| {
+                |(
+                    node_id,
+                    node_pos,
+                    zone_id,
+                    rtype,
+                    quantity,
+                    quantity_max,
+                    regen_rate,
+                    quality,
+                    accessible,
+                )| {
                     let dist = distance(&pos.0, node_pos);
                     // Noise factor: 0 at distance 0, 0.3 at max perception range
                     let noise_factor = if effective_perception > 0.0 {
@@ -498,43 +514,57 @@ pub fn export_observations(
                         estimated_quality: est_quality,
                         accessible: *accessible && !leviathan_zones.contains(zone_id),
                         being_gathered_by: node_gatherer.get(node_id).copied(),
+                        zone_id: Some(*zone_id),
+                        quantity_max: Some(*quantity_max),
+                        regen_rate: Some(*regen_rate),
                     }
                 },
             )
             .collect();
 
-        // can_gather: accessible nodes within gather_range with quantity, agent has empty slot
+        // Range alone is insufficient for zone-scoped actions: while an agent
+        // is just outside an endpoint on a route it can still be within the
+        // Euclidean gather/interact radius, but apply_gather/apply_deposit
+        // correctly reject it until AgentLocation::InZone.  Keep the exported
+        // affordances executable-now rather than advertising those doomed
+        // calls near route endpoints.
+        let in_zone = can_offer_zone_actions(location);
+
+        // can_gather: in a zone, accessible node within range, quantity, empty slot
         let has_empty_slot = inventory.has_empty_slot();
-        let can_gather: Vec<GatherTarget> = if has_empty_slot && !exhausted.0 {
+        let can_gather: Vec<GatherTarget> = if in_zone && has_empty_slot && !exhausted.0 {
             all_nodes
                 .iter()
-                .filter(|(_, node_pos, zone_id, _, quantity, _, accessible)| {
+                .filter(|(_, node_pos, zone_id, _, quantity, _, _, _, accessible)| {
                     *accessible
                         && !leviathan_zones.contains(zone_id)
                         && *quantity > 0.0
                         && distance(&pos.0, node_pos) <= gather_range
                 })
-                .map(|(node_id, node_pos, _, rtype, quantity, quality, _)| {
-                    let dist = distance(&pos.0, node_pos);
-                    let noise_factor = if effective_perception > 0.0 {
-                        (dist / effective_perception) * 0.3
-                    } else {
-                        0.0
-                    };
-                    let noise_offset: f32 = if noise_factor > 0.0 {
-                        rng.0.random_range(-noise_factor..noise_factor)
-                    } else {
-                        0.0
-                    };
+                .map(
+                    |(node_id, node_pos, _, rtype, quantity, _, _, quality, _)| {
+                        let dist = distance(&pos.0, node_pos);
+                        let noise_factor = if effective_perception > 0.0 {
+                            (dist / effective_perception) * 0.3
+                        } else {
+                            0.0
+                        };
+                        let noise_offset: f32 = if noise_factor > 0.0 {
+                            rng.0.random_range(-noise_factor..noise_factor)
+                        } else {
+                            0.0
+                        };
 
-                    GatherTarget {
-                        node_id: *node_id,
-                        resource_type: rtype.to_string(),
-                        position: *node_pos,
-                        estimated_quantity: (*quantity * (1.0 + noise_offset)).max(0.0),
-                        estimated_quality: (*quality * (1.0 + noise_offset * 0.5)).clamp(0.0, 1.0),
-                    }
-                })
+                        GatherTarget {
+                            node_id: *node_id,
+                            resource_type: rtype.to_string(),
+                            position: *node_pos,
+                            estimated_quantity: (*quantity * (1.0 + noise_offset)).max(0.0),
+                            estimated_quality: (*quality * (1.0 + noise_offset * 0.5))
+                                .clamp(0.0, 1.0),
+                        }
+                    },
+                )
                 .collect()
         } else {
             vec![]
@@ -580,7 +610,7 @@ pub fn export_observations(
         // can_deposit: find outpost/depot in range, list which inventory slots hold items the target accepts
         let can_deposit: Vec<DepositTarget> =
             if let Some((outpost_pos, _total, _occ, _op, has_depot)) = outpost_info {
-                if distance(&pos.0, &outpost_pos) <= interact_range {
+                if in_zone && distance(&pos.0, &outpost_pos) <= interact_range {
                     let mut targets = vec![];
 
                     // Outpost subsystem buffers accept processed goods
@@ -1134,7 +1164,6 @@ pub fn record_metrics(
     routes: Query<&crate::ecs::components::Traversable, With<crate::ecs::components::RouteId>>,
 ) {
     use crate::scoring::{AgentMetrics, TickMetrics};
-    use std::io::Write;
 
     let mut log = match metrics_log {
         Some(l) => l,
@@ -1226,11 +1255,8 @@ pub fn record_metrics(
         active_disasters,
     };
 
-    let bytes = rmp_serde::to_vec(&tick_metrics).unwrap_or_default();
-    // Write length-prefixed: [len:4][msgpack data]
-    let len = bytes.len() as u32;
-    let _ = log.writer.write_all(&len.to_le_bytes());
-    let _ = log.writer.write_all(&bytes);
+    // Length-prefixed msgpack, flushed per record (see MetricsLog::append).
+    log.append(&tick_metrics);
 }
 
 /// Publish the final EpisodeScore on the state PUB socket when the episode ends.
@@ -1344,7 +1370,8 @@ pub fn handle_control_messages(
 
 #[cfg(test)]
 mod tests {
-    use super::us_per_tick_from_rate;
+    use super::{can_offer_zone_actions, us_per_tick_from_rate};
+    use crate::ecs::components::{AgentLocation, RouteId, ZoneId};
 
     /// Regression: pre-fix this used `tick_rate as u64`, which truncated
     /// fractional rates to 0 and panicked on the subsequent division.
@@ -1360,5 +1387,19 @@ mod tests {
         assert_eq!(us_per_tick_from_rate(0.5), 2_000_000);
         // 0.25 Hz: same regression class.
         assert_eq!(us_per_tick_from_rate(0.25), 4_000_000);
+    }
+
+    #[test]
+    fn zone_scoped_affordances_can_distinguish_route_transit() {
+        let in_zone = AgentLocation::InZone(ZoneId(0));
+        let on_route = AgentLocation::OnRoute {
+            route: RouteId(0),
+            from_zone: ZoneId(0),
+            to_zone: ZoneId(1),
+            progress: 0.01,
+        };
+
+        assert!(can_offer_zone_actions(&in_zone));
+        assert!(!can_offer_zone_actions(&on_route));
     }
 }

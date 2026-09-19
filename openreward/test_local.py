@@ -288,11 +288,13 @@ def test_geometry_grounding_in_prompt_and_observation():
         # Extraction-mode trailer is gone (only relevant in extraction
         # configs, which we don't use for endurance training).
         assert "extraction depot before the deadline" not in prompt, prompt
-        # ACTIONS list now mentions Observe explicitly.
-        assert "Observe (free, no-action" in prompt, prompt
-        # MOVEMENT paragraph clarifies auto-continue + override.
+        # ACTIONS list now mentions Observe explicitly without claiming that
+        # every clock mode makes the surrounding model call free.
+        assert "Observe (submits no action" in prompt, prompt
+        # MOVEMENT paragraph clarifies auto-continue + endpoint rerouting.
         assert "you do NOT need to reissue Move" in prompt, prompt
-        assert "overrides the previous command" in prompt, prompt
+        assert "changes the final commanded destination" in prompt, prompt
+        assert "cannot reverse midway along an edge" in prompt, prompt
         # OBJECTIVE clarifies integrity-vs-buffer-vs-health hierarchy with the
         # corrected buffer-gated semantics (A5): a subsystem goes offline when
         # its buffer hits 0 (even with health > 0), and integrity drains while
@@ -1334,10 +1336,17 @@ def test_format_location_on_route_drops_reissue_warning():
     assert "Reissue Move" not in (note or ""), note
     assert "(or Z0)" not in (note or ""), note
 
-    # When commanded_target_zone differs from heading, surface the original.
+    # When commanded_target_zone differs from heading, distinguish the
+    # committed current edge from the final destination.
     line, note = _format_location(ss, episode_info, commanded_target_zone=2)
-    assert "originally commanded toward Z2" in (note or ""), note
+    assert "Current edge is committed toward Z1" in (note or ""), note
+    assert "commanded destination Z2" in (note or ""), note
     assert "auto-pathfinding" in (note or ""), note
+
+    # Retargeting the endpoint just left cannot reverse the current edge.
+    line, note = _format_location(ss, episode_info, commanded_target_zone=0)
+    assert "Current edge is committed toward Z1" in (note or ""), note
+    assert "commanded destination Z0" in (note or ""), note
 
     # When commanded_target_zone matches, no original-toward annotation.
     line, note = _format_location(ss, episode_info, commanded_target_zone=1)
@@ -1619,6 +1628,73 @@ def test_move_to_dispatched_target_header():
         env.teardown()
 
 
+@requires_sim
+def test_mid_route_retarget_waits_for_endpoint_and_surfaces_final_target():
+    """A retarget changes the final destination, not current-edge direction."""
+    env = ThawEnvironment(task_spec={
+        "config": "route_phased_6x",
+        "tick_rate": 2,
+        "realtime": False,
+        "seed": 7,
+        "synchronous": True,
+        "sync_action_mode": "nonblocking",
+    })
+    env.setup()
+    try:
+        initial = env.bridge.get_latest_observation(0) or {}
+        spawn = initial["self_state"]["current_zone"]
+        route = next(
+            r for r in env.episode_info["routes"]
+            if spawn in (r["zone_a"], r["zone_b"])
+        )
+        adjacent = route["zone_b"] if route["zone_a"] == spawn else route["zone_a"]
+
+        asyncio.run(env.move_to(MoveParams(agent_id=0, target_zone=adjacent)))
+        outward = env.bridge.get_latest_observation(0)
+        progress_before = outward["self_state"]["location"]["progress"]
+
+        asyncio.run(env.move_to(MoveParams(agent_id=0, target_zone=spawn)))
+        retargeted = env.bridge.get_latest_observation(0)
+        retargeted_loc = retargeted["self_state"]["location"]
+        assert retargeted_loc["progress"] > progress_before
+        assert env.commanded_target_zones() == {0: spawn}
+
+        rendered = render_observation_json(
+            0, retargeted, env.bridge.get_all_latest(), env.episode_info,
+            commanded_targets=env.commanded_target_zones(),
+        )
+        assert rendered["agent"]["location"]["heading_to_zone"] == adjacent
+        assert rendered["agent"]["location"]["commanded_target_zone"] == spawn
+
+        # The agent must finish the outward edge before beginning its return.
+        for _ in range(200):
+            env.advance_ticks(AdvanceTicksParams(ticks=1, agent_id=0))
+            latest = env.bridge.get_latest_observation(0)
+            loc = latest["self_state"]["location"]
+            if loc["kind"] == "in_zone" and loc["zone_id"] == adjacent:
+                break
+        else:
+            raise AssertionError("agent never reached the committed endpoint")
+        assert env.commanded_target_zones() == {0: spawn}
+
+        env.advance_ticks(AdvanceTicksParams(ticks=1, agent_id=0))
+        returning = env.bridge.get_latest_observation(0)["self_state"]["location"]
+        assert returning["kind"] == "on_route"
+        assert returning["route_id"] == route["route_id"]
+
+        for _ in range(200):
+            env.advance_ticks(AdvanceTicksParams(ticks=1, agent_id=0))
+            latest = env.bridge.get_latest_observation(0)
+            loc = latest["self_state"]["location"]
+            if loc["kind"] == "in_zone" and loc["zone_id"] == spawn:
+                break
+        else:
+            raise AssertionError("agent never reached the retargeted destination")
+        assert env.commanded_target_zones() == {}
+    finally:
+        env.teardown()
+
+
 def test_record_command_annotates_location_at_dispatch():
     """RECENT COMMANDS entries should show where the agent was when commanded."""
     print("test_record_command_annotates_location_at_dispatch ... ", end="", flush=True)
@@ -1692,6 +1768,23 @@ def test_record_command_uses_route_label_when_on_route():
         return True
     finally:
         env.teardown()
+
+
+def test_commanded_target_reconciliation_drops_replaced_move():
+    env = ThawEnvironment(task_spec={})
+    env._commanded_target_zones = {0: 3}
+    env._reconcile_commanded_target_zones({
+        0: {
+            "self_state": {
+                "location": {"kind": "on_route", "route_id": 1, "progress": 0.4},
+            },
+            "last_action_outcome": {
+                "action_executed": {"action_type": "gather"},
+                "result": "failed_precondition",
+            },
+        },
+    })
+    assert env._commanded_target_zones == {}
 
 
 def test_deposit_tool_schema_drops_extraction_depot():
@@ -2803,6 +2896,8 @@ def test_integrity_rate_consistent_across_surfaces_with_tick_compression():
     assert f"adds {expected_base:.3g} * n_offline^2" in rulebook, rulebook
     assert f"n_offline=1 -> {expected_base:.2f}/tick" in rulebook, rulebook
     assert "floor" in rulebook, rulebook
+    assert "Output = round(input quantity * quality * yield factor)" in rulebook
+    assert "Quality is applied exactly once" in rulebook
     print("PASS")
     return True
 
@@ -2813,6 +2908,7 @@ def test_rulebook_generated_per_episode():
     durations track the active config (including tick_compression)."""
     print("test_rulebook_generated_per_episode ... ", end="", flush=True)
     from openreward.server import _generate_rulebook_text
+    from tools.generate_rulebook import build_rulebook
     text_std = _generate_rulebook_text("route_phased")
     assert text_std is not None
     assert "route_phased subsystem drain rates" in text_std, text_std
@@ -2825,10 +2921,27 @@ def test_rulebook_generated_per_episode():
     # rulebook.txt could never carry this number.
     assert "0.6 * n_offline^2" in text_6x, text_6x
     assert text_6x != text_std
+    assert (PROJECT_ROOT / "rulebook.txt").read_text() == build_rulebook(
+        PROJECT_ROOT / "episodes" / "route_phased.toml"
+    )
     # Unknown configs fall back (caller then uses the static file).
     assert _generate_rulebook_text("no_such_config") is None
     print("PASS")
     return True
+
+
+def test_agent_rules_state_processing_quality_and_rounding():
+    rules = json.loads((PROJECT_ROOT / "thaw-rules.json").read_text())
+    process = rules["actions"]["process"]
+    assert process["yield_formula"].startswith(
+        "round(input_quantity * quality * yield_factor)"
+    )
+    assert "exactly once" in process["quality_effect"]
+    assert "four inventory slots" in rules["actions"]["gather"]["trip_batching"]
+    assert "full raw inventory" in process["output_slot"]
+    assert "yield factor is 1.0" in process["building_material_mode"]
+    assert "input_quantity * quality" in process["building_material_mode"]
+    assert "quality ignored" not in process["building_material_mode"]
 
 
 def test_map_geometry_process_offline_uses_doubled_duration():
@@ -3054,6 +3167,8 @@ def _minimal_episode_info_from_toml(config_name):
         toml = tomllib.load(fh)
     episode_info = {
         "params": toml.get("params", {}),
+        "outpost": toml.get("outpost", {}),
+        "inventory_slots": (toml.get("agents", {}) or {}).get("inventory_slots", 4),
         "max_ticks": toml.get("max_ticks"),
         # Not present in every TOML; the renderer tolerates None.
         "max_energy": toml.get("max_energy"),
@@ -3121,6 +3236,17 @@ def test_observation_json_mechanics_derive_from_config_params():
     assert mech["base_gather_cost"] == float(params["base_gather_cost"]), mech
     assert mech["base_process_cost"] == float(params["base_process_cost"]), mech
     assert mech["max_ticks"] == episode_info["max_ticks"], mech
+    assert mech["inventory_slots"] == episode_info["inventory_slots"], mech
+    assert mech["gather_units_per_success_max"] == 5, mech
+    assert mech["processing_recipes"]["CryoCrystal"] == {
+        "output": "FuelRod", "yield_factor": 0.6,
+    }, mech
+    assert mech["processing_full_inventory_supported"] is True
+    assert "exactly once during processing" in mech["resource_quality_effect"]
+    assert mech["deposit_buffer_units_per_item"] == 1.0, mech
+    assert mech["subsystem_base_drain_per_tick"]["power"] == float(
+        episode_info["outpost"]["power"]["drain_rate"]
+    ), mech
 
     # Guard against the specific #186/#187 regression: the old hardcoded
     # 15/30/60 defaults. route_phased_6x uses 3/5, so a leak would show here.
@@ -3144,12 +3270,47 @@ def test_observation_json_surfaces_visible_world_state():
         "resource_type": "geothermal_ore",
         "estimated_quantity": 7,
         "estimated_quality": 0.8,
+        "quantity_max": 80.0,
+        "regen_rate": 0.003,
         "accessible": True,
     }]
     rendered = render_observation_json(0, obs, {0: obs}, episode_info)
     assert [zone["zone_id"] for zone in rendered["world"]] == [1, 3]
     assert rendered["world"][1]["resources"][0]["node_id"] == "ore-3"
     assert rendered["world"][1]["resources"][0]["accessible"] is True
+    assert rendered["world"][1]["resources"][0]["quantity_max"] == 80.0
+    assert rendered["world"][1]["resources"][0]["regen_rate"] == 0.003
+
+
+def test_observation_json_filters_route_only_affordances_and_surfaces_target():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    episode_info["routes"] = [{"route_id": 0, "zone_a": 0, "zone_b": 1}]
+    obs = _minimal_obs()
+    obs["self_state"]["current_zone"] = 0
+    obs["self_state"]["location"] = {
+        "kind": "on_route", "route_id": 0, "progress": 0.25,
+    }
+    obs["available_actions"] = {
+        "can_gather": [{"node_id": 7, "resource_type": "GeothermalOre"}],
+        "can_process": [{"station_id": 0, "processable_inventory_slots": [0]}],
+        "can_deposit": [{"target_id": 0, "depositable_inventory_slots": [1]}],
+        "can_move": True,
+    }
+
+    rendered = render_observation_json(
+        0, obs, {0: obs}, episode_info, commanded_targets={0: 0},
+    )
+    assert rendered["agent"]["location"] == {
+        "kind": "on_route",
+        "route_id": 0,
+        "progress": 0.25,
+        "heading_to_zone": 1,
+        "commanded_target_zone": 0,
+    }
+    assert rendered["available_actions"]["can_gather"] == []
+    assert rendered["available_actions"]["can_deposit"] == []
+    # Process is genuinely range-based in the sim and is intentionally kept.
+    assert len(rendered["available_actions"]["can_process"]) == 1
 
 
 def test_initial_prompt_clock_language_matches_execution_mode():
@@ -3162,7 +3323,12 @@ def test_initial_prompt_clock_language_matches_execution_mode():
     )
     assert "paused while you think" in paused
     assert "Thinking time is free" in paused
+    assert "Observe (no action; does not advance a paused simulation" in paused
     assert "continues to tick while you decide" not in paused
+    assert "may Gather repeatedly before returning" in paused
+    assert "full raw inventory can still be processed" in paused
+    assert "each deposited good unit adds one point" in paused
+    assert "cannot reverse midway along an edge" in paused
 
     replay = format_initial_prompt(
         {0: obs}, episode_info,
@@ -3171,7 +3337,8 @@ def test_initial_prompt_clock_language_matches_execution_mode():
         dispatch_mode="nonblocking",
     )
     assert "2 base ticks/second" in replay
-    assert "Measured inference time advances the simulation" in replay
+    assert "Replayed inference time advances the simulation" in replay
+    assert "model call's replayed latency advances simulated time" in replay
     assert "realtime sim clock" not in replay
 
 
@@ -3234,6 +3401,29 @@ def test_observation_json_matches_text_surface_on_scaled_config():
         assert mech["gather_duration_ticks"] == gd, mech
         assert mech["process_duration_ticks"] == pd, mech
         assert mech["tick_compression"] == float(params["tick_compression"]), mech
+
+        world_resources = [
+            resource
+            for zone in j.get("world", [])
+            for resource in zone.get("resources", [])
+        ]
+        assert world_resources, j.get("world")
+        assert all(zone.get("zone_id") is not None for zone in j["world"])
+        assert all(resource.get("quantity_max") is not None for resource in world_resources)
+        assert all(resource.get("regen_rate") is not None for resource in world_resources)
+        assert all(resource.get("quality") is not None for resource in world_resources)
+        node_map = {
+            zone["zone_id"]: [r["node_id"] for r in zone.get("resources", [])]
+            for zone in j["world"]
+        }
+        assert node_map == {
+            0: [], 1: [7, 8], 2: [9], 3: [10], 4: [11],
+            5: [12, 13], 6: [14],
+        }
+        # The baseline's primary structured-observation contract is 6,000
+        # characters. The complete eight-node world must survive without
+        # triggering optional-section truncation.
+        assert len(json.dumps(j, separators=(",", ":"))) <= 6000
 
         prompt = format_initial_prompt(
             all_obs, env.episode_info,

@@ -254,6 +254,14 @@ pub struct VisibleResource {
     pub estimated_quality: f32,
     pub accessible: bool,
     pub being_gathered_by: Option<u32>,
+    // Appended optional fields keep older JSON/MessagePack observations
+    // deserializable while current simulators always publish Some(...).
+    #[serde(default)]
+    pub zone_id: Option<u32>,
+    #[serde(default)]
+    pub quantity_max: Option<f32>,
+    #[serde(default)]
+    pub regen_rate: Option<f32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -518,4 +526,59 @@ pub struct GlobalState {
     pub agent_count: u32,
     pub active_disasters: Vec<String>,
     pub fauna_count: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Position2D, VisibleResource};
+    use serde::Serialize;
+
+    #[derive(Serialize)]
+    struct LegacyVisibleResource {
+        node_id: u64,
+        position: Position2D,
+        resource_type: String,
+        estimated_quantity: f32,
+        estimated_quality: f32,
+        accessible: bool,
+        being_gathered_by: Option<u32>,
+    }
+
+    #[test]
+    fn visible_resource_accepts_legacy_payload_without_appended_fields() {
+        let legacy = serde_json::json!({
+            "node_id": 7,
+            "position": {"x": 1.0, "y": 2.0},
+            "resource_type": "CryoCrystal",
+            "estimated_quantity": 5.0,
+            "estimated_quality": 0.9,
+            "accessible": true,
+            "being_gathered_by": null
+        });
+
+        let resource: VisibleResource = serde_json::from_value(legacy).unwrap();
+        assert_eq!(resource.zone_id, None);
+        assert_eq!(resource.quantity_max, None);
+        assert_eq!(resource.regen_rate, None);
+    }
+
+    #[test]
+    fn visible_resource_accepts_legacy_msgpack_sequence() {
+        let legacy = LegacyVisibleResource {
+            node_id: 7,
+            position: Position2D { x: 1.0, y: 2.0 },
+            resource_type: "CryoCrystal".to_string(),
+            estimated_quantity: 5.0,
+            estimated_quality: 0.9,
+            accessible: true,
+            being_gathered_by: None,
+        };
+        let encoded = rmp_serde::to_vec(&legacy).unwrap();
+        let resource: VisibleResource = rmp_serde::from_slice(&encoded).unwrap();
+
+        assert_eq!(resource.node_id, 7);
+        assert_eq!(resource.zone_id, None);
+        assert_eq!(resource.quantity_max, None);
+        assert_eq!(resource.regen_rate, None);
+    }
 }

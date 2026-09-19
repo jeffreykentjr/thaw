@@ -824,8 +824,23 @@ fn apply_movement_on_route(
     }
 }
 
+/// Zone the agent physically occupies, or None while it is on a route.
+///
+/// `CurrentZone` is the legacy tracker that keeps the zone an agent most
+/// recently left for the whole traversal (see `AgentBundle`), so any rule
+/// that means "the agent is in zone Z" must read `AgentLocation` instead of
+/// comparing `CurrentZone`. Agents spawned without an `AgentLocation`
+/// (legacy tests) are treated as standing in their `CurrentZone`.
+fn occupied_zone(location: Option<&AgentLocation>, current_zone: &CurrentZone) -> Option<ZoneId> {
+    match location {
+        Some(location) => location.in_zone(),
+        None => Some(current_zone.0),
+    }
+}
+
 // -- Energy system --
 
+#[allow(clippy::type_complexity)]
 pub fn tick_energy(
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
@@ -839,6 +854,7 @@ pub fn tick_energy(
         (
             &AgentId,
             &CurrentZone,
+            Option<&AgentLocation>,
             &mut Energy,
             &mut Exhausted,
             &mut BiosphereExposure,
@@ -863,14 +879,19 @@ pub fn tick_energy(
     } else {
         THERMAL_OFFLINE_REGEN_MULT
     };
-    for (_agent_id, zone, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
+    for (_agent_id, zone, location, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
+        // Outpost-zone membership must come from the agent's physical
+        // location: an agent that has stepped onto a route is no longer in
+        // the outpost even though CurrentZone still names it.
+        let at_outpost = occupied_zone(location, zone) == Some(outpost_zone);
+
         // Regen energy at outpost. Thermal offline throttles regen to a fraction of full rate.
-        if zone.0 == outpost_zone {
+        if at_outpost {
             energy.current = (energy.current + energy.regen_rate * regen_mult).min(energy.max);
         }
 
         // Fix 10: Contamination causes corruption exposure for agents in the outpost zone
-        if zone.0 == outpost_zone && contamination > 0.0 {
+        if at_outpost && contamination > 0.0 {
             exposure.level += contamination * CONTAMINATION_EXPOSURE_RATE * tc;
         }
 
@@ -1203,6 +1224,12 @@ pub fn check_episode_end(
 const GATHER_AMOUNT: f32 = 5.0;
 /// Max items per inventory slot.
 const MAX_STACK_SIZE: u32 = 20;
+
+fn processed_yield_amount(quantity: u32, quality: f32, yield_factor: f32) -> u32 {
+    ((quantity as f32) * quality * yield_factor)
+        .round()
+        .max(1.0) as u32
+}
 
 // Per-tick rate constants (derived from legacy 60Hz reference values).
 // These replace hard-coded values that were previously multiplied by dt.
@@ -3512,8 +3539,7 @@ pub fn apply_process(
             };
 
             let yield_amount =
-                ((slot_item.quantity as f32) * slot_item.quality * yield_factor).round() as u32;
-            let yield_amount = yield_amount.max(1); // always produce at least 1
+                processed_yield_amount(slot_item.quantity, slot_item.quality, yield_factor);
 
             // If there is no spare slot, overwrite the input slot so a full raw
             // inventory can still be processed instead of deadlocking the agent.
@@ -4169,6 +4195,7 @@ pub fn tick_fauna(
         ),
         (With<AgentId>, Without<FaunaId>, Without<ZoneBounds>),
     >,
+    agent_locations: Query<(Entity, &AgentLocation), With<AgentId>>,
     mut structures: Query<
         (&StructureId, &Position, &CurrentZone, &mut Structure),
         (
@@ -4211,6 +4238,16 @@ pub fn tick_fauna(
                 (e, aid.0, pos.0, zone.0.0, stationary.0, energy.current)
             },
         )
+        .collect();
+
+    // Agents in transit are not inside any zone. The leviathan area effects
+    // below are scoped to "agents in the zone" (docs/rulebook.md), so they
+    // must skip an agent that has stepped onto a route even though its
+    // CurrentZone still names the zone it left (see occupied_zone).
+    let agents_on_route: std::collections::HashSet<Entity> = agent_locations
+        .iter()
+        .filter(|(_, location)| location.route().is_some())
+        .map(|(entity, _)| entity)
         .collect();
 
     // -- Fauna spawning --
@@ -4661,7 +4698,7 @@ pub fn tick_fauna(
             FaunaType::Leviathan => {
                 // Fix 13: Percentage-based passive area damage to ALL agents in the zone
                 for (agent_entity, _, _, azone, energy, _, _, _, _) in agents.iter() {
-                    if azone.0.0 == fzone.0.0 {
+                    if azone.0.0 == fzone.0.0 && !agents_on_route.contains(&agent_entity) {
                         // 10% of max energy per tick
                         damage_events.push((
                             agent_entity,
@@ -4740,7 +4777,7 @@ pub fn tick_fauna(
             .unwrap_or(0.0);
         let extra = zone_bio_activity * config.0.corruption.base_rate;
         for &(agent_entity, _, _, agent_zone, _, _) in &agent_data {
-            if agent_zone == fzone.0.0 {
+            if agent_zone == fzone.0.0 && !agents_on_route.contains(&agent_entity) {
                 exposure_events.push((agent_entity, extra));
             }
         }
@@ -4776,6 +4813,7 @@ pub fn apply_repel(
             Entity,
             &AgentId,
             &CurrentZone,
+            Option<&AgentLocation>,
             &mut Energy,
             &Exhausted,
             &mut ActionBuffer,
@@ -4804,6 +4842,7 @@ pub fn apply_repel(
         agent_entity,
         agent_id,
         agent_zone,
+        agent_location,
         mut energy,
         exhausted,
         mut action_buffer,
@@ -4981,8 +5020,9 @@ pub fn apply_repel(
             continue;
         }
 
-        // Agent must be in the target zone
-        if agent_zone.0.0 != target_zone {
+        // Agent must be in the target zone. An agent in transit is in no
+        // zone, whatever CurrentZone still says (see occupied_zone).
+        if occupied_zone(agent_location, agent_zone).map(|z| z.0) != Some(target_zone) {
             // Consume the command on failure so it cannot silently re-fire
             // next tick. Mirrors apply_gather (#160). Applied at every
             // FailedPrecondition site in this system.
@@ -6922,22 +6962,23 @@ pub fn track_adaptation(
 mod regression_tests {
     use super::{
         OFFLINE_INTEGRITY_DRAIN_UNIT, POWER_OFFLINE_PROCESS_MULT, SUBSYSTEM_HEALTH_DEGRADE_RATE,
-        THERMAL_OFFLINE_REGEN_MULT, apply_deposit, apply_gather, apply_movement, apply_process,
-        check_episode_end, tick_base, tick_fauna,
+        THERMAL_OFFLINE_REGEN_MULT, advance_thaw, apply_deposit, apply_gather, apply_movement,
+        apply_process, check_episode_end, processed_yield_amount, spawn_world, tick_base,
+        tick_fauna, tick_resources,
     };
     use crate::config::{
         AgentConfig, BandwidthConfig, CorruptionConfig, EpisodeConfig, FaunaConfig, GameMode,
         GameParams, MapConfig, OutpostConfig, Position2D, ResourceSpawnConfig, RouteConfig,
-        SubsystemConfig, ThawConfig, ZoneConfig,
+        SubsystemConfig, ThawCenter, ThawConfig, ZoneConfig,
     };
     use crate::ecs::components::{
-        Action, ActionBuffer, ActionOutcome, ActionTimestamp, AgentId, Biofilter,
+        Accessible, Action, ActionBuffer, ActionOutcome, ActionTimestamp, AgentId, Biofilter,
         BiosphereActivity, BiosphereExposure, ContaminationLevel, CorruptionState, CurrentZone,
         Energy, Exhausted, ExtractionDepot, FaunaBehavior, FaunaHomeZone, FaunaId, FaunaStats,
         FaunaTarget, FaunaType, HarvestNoise, Integrity, InterestTimer, Inventory, InventorySlot,
         ItemType, OngoingAction, Outpost, PerceptionRange, Position, PowerGenerator,
-        ProcessingStation, StationaryTicks, ThawState, ThermalRegulator, Velocity, ZoneBounds,
-        ZoneId,
+        ProcessingStation, ResourceNodeId, StationaryTicks, ThawState, ThermalRegulator, Velocity,
+        ZoneBounds, ZoneId,
     };
     use crate::ecs::resources::{
         AdaptationTrackers, CorruptionTracker, DisasterTracker, EpisodeConfigRes, EpisodeRunning,
@@ -6945,6 +6986,17 @@ mod regression_tests {
         PowerStatus, SimClock, SimRng, ThroughputTracker,
     };
     use bevy_ecs::prelude::*;
+
+    #[test]
+    fn processing_yield_uses_rust_rounding_quality_and_minimum_one() {
+        let cryo_factor = ItemType::CryoCrystal.processing_yield_factor();
+        assert_eq!(processed_yield_amount(5, 0.9, cryo_factor), 3);
+        assert_eq!(processed_yield_amount(5, 0.8, cryo_factor), 2);
+
+        let xeno_factor = ItemType::XenofloraSample.processing_yield_factor();
+        assert_eq!(processed_yield_amount(5, 1.0, xeno_factor), 4);
+        assert_eq!(processed_yield_amount(1, 0.01, xeno_factor), 1);
+    }
 
     fn regression_config() -> EpisodeConfig {
         EpisodeConfig {
@@ -8019,6 +8071,180 @@ mod regression_tests {
         assert!((energy.current - expected).abs() < 1e-5);
     }
 
+    // Outpost energy regen is a property of being inside the outpost zone
+    // (docs/rulebook.md, Energy). CurrentZone is the legacy zone tracker and
+    // keeps the zone the agent most recently left while it is OnRoute, so a
+    // regen check keyed on CurrentZone paid the outpost rate for the whole
+    // outbound leg (rebuttal/runs/audit_model_v1, probe_move trace). The
+    // agent below drives one round trip with the production movement ->
+    // energy order and must lose exactly the movement cost on every route
+    // tick and in the remote zone, then regain the outpost rate from the
+    // tick it re-enters the outpost zone.
+    #[test]
+    fn energy_does_not_regenerate_while_agent_is_on_a_route() {
+        use crate::ecs::components::{
+            AgentLocation, BaseTraversalCost, RouteEndpoints, RouteId, RouteLength, Terrain,
+            Traversable, TraversalCost,
+        };
+
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems((apply_movement, crate::systems::simulation::tick_energy).chain());
+
+        // Route length 10 at speed 2.5: progress 0.25 per tick, 4 ticks per
+        // leg, every intermediate progress value exactly representable.
+        let mut params = GameParams::default();
+        params.movement_speed = 2.5;
+        params.base_move_cost = 1.0;
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(LifetimeCounters::default());
+        world.insert_resource(SimClock::new(60.0, false));
+
+        let outpost_zone = ZoneId(0);
+        let remote_zone = ZoneId(1);
+        let outpost_pos = Position2D { x: 0.0, y: 0.0 };
+        let remote_pos = Position2D { x: 10.0, y: 0.0 };
+        world.spawn((
+            outpost_zone,
+            Position(outpost_pos),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            remote_zone,
+            Position(remote_pos),
+            ZoneBounds,
+            Terrain::Thawed,
+        ));
+        world.spawn((
+            RouteId(1),
+            RouteEndpoints(outpost_zone, remote_zone),
+            Traversable(true),
+            Terrain::Thawed,
+            BaseTraversalCost(1.0),
+            TraversalCost(1.0),
+            RouteLength(10.0),
+        ));
+        world.spawn((
+            Outpost,
+            CurrentZone(outpost_zone),
+            ThermalRegulator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            ContaminationLevel(0.0),
+        ));
+
+        let initial_energy = 50.0;
+        let regen_rate = 10.0;
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(outpost_pos),
+                Velocity(Position2D::default()),
+                CurrentZone(outpost_zone),
+                AgentLocation::InZone(outpost_zone),
+                Energy {
+                    current: initial_energy,
+                    max: 100.0,
+                    regen_rate,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Move { target: remote_pos }),
+                ActionOutcome::default(),
+                BiosphereExposure::default(),
+            ))
+            .id();
+
+        let energy_of = |world: &World| world.get::<Energy>(agent).unwrap().current;
+        let spent_of = |world: &World| world.resource::<LifetimeCounters>().total_energy_spent;
+        let location_of = |world: &World| *world.get::<AgentLocation>(agent).unwrap();
+
+        // Outbound leg: three ticks on the route, arrival on the fourth. None
+        // of them is inside the outpost zone, so energy must track the
+        // movement cost exactly with no regen credited.
+        for tick in 1..=4 {
+            schedule.run(&mut world);
+            world.flush();
+            let location = location_of(&world);
+            if tick < 4 {
+                assert!(
+                    matches!(location, AgentLocation::OnRoute { .. }),
+                    "tick {tick}: expected OnRoute, got {location:?}"
+                );
+            } else {
+                assert!(
+                    location.is_in_zone(remote_zone),
+                    "tick {tick}: expected arrival in zone 1, got {location:?}"
+                );
+            }
+            let expected = initial_energy - spent_of(&world);
+            assert!(
+                (energy_of(&world) - expected).abs() < 1e-4,
+                "tick {tick} ({location:?}): energy {} but only {} spent from {}; \
+                 regen must not apply outside the outpost zone",
+                energy_of(&world),
+                spent_of(&world),
+                initial_energy
+            );
+        }
+        assert!(
+            energy_of(&world) < initial_energy - 1.0,
+            "the outbound leg must cost energy: {} from {}",
+            energy_of(&world),
+            initial_energy
+        );
+
+        // Return leg: three route ticks with no regen, then arrival in the
+        // outpost zone on the fourth tick, where the outpost rate applies
+        // again in the same tick (tick_energy runs after apply_movement).
+        world.get_mut::<ActionBuffer>(agent).unwrap().0 = Action::Move {
+            target: outpost_pos,
+        };
+        for tick in 5..=7 {
+            schedule.run(&mut world);
+            world.flush();
+            let location = location_of(&world);
+            assert!(
+                matches!(location, AgentLocation::OnRoute { .. }),
+                "tick {tick}: expected OnRoute on the return leg, got {location:?}"
+            );
+            let expected = initial_energy - spent_of(&world);
+            assert!(
+                (energy_of(&world) - expected).abs() < 1e-4,
+                "tick {tick} (return leg): energy {} but only {} spent from {}",
+                energy_of(&world),
+                spent_of(&world),
+                initial_energy
+            );
+        }
+        let before_arrival = energy_of(&world);
+        schedule.run(&mut world);
+        world.flush();
+        assert!(
+            location_of(&world).is_in_zone(outpost_zone),
+            "tick 8: expected arrival in the outpost zone, got {:?}",
+            location_of(&world)
+        );
+        let expected = initial_energy - spent_of(&world) + regen_rate;
+        assert!(
+            (energy_of(&world) - expected).abs() < 1e-4,
+            "tick 8 (arrival at outpost): energy {} expected {}",
+            energy_of(&world),
+            expected
+        );
+        assert!(energy_of(&world) > before_arrival);
+
+        // Idle in the outpost zone: full regen, no movement.
+        world.get_mut::<ActionBuffer>(agent).unwrap().0 = Action::Noop;
+        let before_idle = energy_of(&world);
+        schedule.run(&mut world);
+        world.flush();
+        assert!((energy_of(&world) - (before_idle + regen_rate)).abs() < 1e-4);
+    }
+
     #[test]
     fn process_tick_down_halves_when_power_offline_mid_action() {
         let mut world = World::new();
@@ -8576,6 +8802,277 @@ mod regression_tests {
         assert_eq!(
             outcome.outcome_tick, first_outcome_tick,
             "consumed move re-fired on the tick after its failure",
+        );
+    }
+
+    // Fixture for the thaw drain-ramp / zone-unlock regression test. Two point
+    // zones both start frozen; a single thaw center sits at the outpost so both
+    // zones ramp up over the run. One resource node in zone 2 is gated behind
+    // requires_thaw_level 0.5, and zone 2 thaws past 0.5 during the run.
+    fn thaw_ramp_config() -> EpisodeConfig {
+        EpisodeConfig {
+            seed: 42,
+            tick_rate: 60.0,
+            realtime_lock: false,
+            max_ticks: Some(20000),
+            game_mode: GameMode::Endurance,
+            map: MapConfig {
+                zones: vec![
+                    ZoneConfig {
+                        zone_id: 1,
+                        position: Position2D { x: 0.0, y: 0.0 },
+                        initial_terrain: "frozen".to_string(),
+                        initial_thaw_level: 0.0,
+                    },
+                    ZoneConfig {
+                        zone_id: 2,
+                        position: Position2D { x: 10.0, y: 0.0 },
+                        initial_terrain: "frozen".to_string(),
+                        initial_thaw_level: 0.0,
+                    },
+                ],
+                routes: Vec::<RouteConfig>::new(),
+            },
+            thaw: ThawConfig {
+                // Production-scale ramp: a small base rate plus acceleration that
+                // dominates late, matching the escalating-drain thaw episodes.
+                thaw_rate: 8.3e-6,
+                thaw_centers: vec![ThawCenter {
+                    position: Position2D { x: 0.0, y: 0.0 },
+                    intensity: 1.0,
+                }],
+                acceleration: 1.4e-8,
+            },
+            outpost: OutpostConfig {
+                zone_id: 1,
+                position: Position2D { x: 0.0, y: 0.0 },
+                initial_integrity: 100.0,
+                // Small drains against a full buffer so the buffer never clamps
+                // at zero over the run and the per-tick drain equals
+                // drain_rate * drain_multiplier exactly.
+                thermal: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.002,
+                },
+                power: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.001,
+                },
+                biofilter: SubsystemConfig {
+                    initial_buffer: 100.0,
+                    buffer_max: 100.0,
+                    drain_rate: 0.001,
+                },
+                processing_slots: 2,
+            },
+            agents: AgentConfig {
+                count: 1,
+                spawn_zone: 1,
+                initial_energy: 100.0,
+                max_energy: 100.0,
+                energy_regen_rate: 0.0,
+                perception_range: 100.0,
+                inventory_slots: 4,
+                bandwidth: BandwidthConfig {
+                    max: 10,
+                    refill_per_tick: 1,
+                },
+            },
+            resources: vec![ResourceSpawnConfig {
+                zone_id: 2,
+                resource_type: "geothermal_ore".to_string(),
+                quantity_max: 100.0,
+                quality: 1.0,
+                regen_rate: 0.0,
+                requires_thaw_level: 0.5,
+                degrade_at_thaw_level: None,
+                harvest_noise: 0.0,
+            }],
+            fauna: FaunaConfig {
+                grazer_noise_threshold: 5.0,
+                grazer_pack_size_min: 2,
+                grazer_pack_size_max: 6,
+                stalker_stationary_threshold: 60,
+                stalker_biosphere_threshold: 0.6,
+                stalker_speed_multiplier: 1.2,
+                stalker_pursuit_grace_ticks: 15,
+                leviathan_biosphere_threshold: 0.9,
+                leviathan_spawn_chance_per_tick: 0.0,
+                leviathan_departure_ticks: 300,
+                repel_threshold: 3,
+                repel_window: 120,
+                territory_radius: 30.0,
+            },
+            disasters: vec![],
+            corruption: CorruptionConfig {
+                exposure_threshold: 0.3,
+                base_rate: 0.0,
+                onset_threshold: 10.0,
+                assimilation_rate: 0.0,
+                decay_rate: 0.0,
+                mimic_ceiling: 0.4,
+                sabotage_ceiling: 0.8,
+            },
+            params: GameParams::default(),
+        }
+    }
+
+    // Regression guard for the thaw ramp, which before this was only exercised at
+    // the endpoints thaw 0.0 and thaw 1.0. It pins two intermediate behaviours:
+    //   (a) tick_base scales subsystem-buffer drain by its
+    //       `drain_multiplier = 1.0 + thaw_progress * 0.5` (see the `let
+    //       drain_multiplier` line in tick_base) as mean zone thaw rises, and
+    //   (b) tick_resources flips a requires_thaw_level-0.5 node from inaccessible
+    //       to accessible on the tick its zone thaw first reaches 0.5 (see the
+    //       `thaw_level >= requires_thaw.0` line in tick_resources).
+    #[test]
+    fn thaw_ramp_scales_drain_and_unlocks_gated_node() {
+        let mut world = World::new();
+        world.insert_resource(EpisodeConfigRes(thaw_ramp_config()));
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(NextEntityId(1));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(EventLog::default());
+        world.insert_resource(PowerStatus::default());
+
+        let mut startup = Schedule::default();
+        startup.add_systems(spawn_world);
+        startup.run(&mut world);
+        world.flush();
+
+        // tick_base reads thaw AFTER advance_thaw has run this tick, so the
+        // per-tick order is advance_thaw -> tick_resources -> tick_base.
+        let mut schedule = Schedule::default();
+        schedule.add_systems((advance_thaw, tick_resources, tick_base).chain());
+
+        let outpost = world
+            .query_filtered::<Entity, With<Outpost>>()
+            .single(&world)
+            .expect("exactly one outpost");
+        let node = world
+            .query_filtered::<Entity, With<ResourceNodeId>>()
+            .single(&world)
+            .expect("exactly one resource node");
+
+        // Gate starts closed: zone 2 begins frozen (thaw 0.0 < 0.5).
+        assert!(
+            !world.get::<Accessible>(node).unwrap().0,
+            "a requires_thaw_level 0.5 node must start inaccessible in a frozen zone",
+        );
+
+        // Mirror tick_base: mean thaw over all ZoneBounds zones. With two zones,
+        // f32 addition order does not matter, so this matches the value tick_base
+        // uses for the same tick exactly.
+        fn mean_zone_thaw(world: &mut World) -> f32 {
+            let mut q = world.query_filtered::<&ThawState, With<ZoneBounds>>();
+            let levels: Vec<f32> = q.iter(&*world).map(|t| t.level).collect();
+            levels.iter().sum::<f32>() / levels.len() as f32
+        }
+        fn zone2_thaw(world: &mut World) -> f32 {
+            let mut q = world.query::<(&ZoneId, &ThawState)>();
+            q.iter(&*world)
+                .find_map(|(id, t)| (id.0 == 2).then_some(t.level))
+                .expect("zone 2 exists")
+        }
+
+        // Mirror tick_base's drain_multiplier = 1.0 + thaw_progress * 0.5.
+        let drain_multiplier = |mean: f32| 1.0 + mean * 0.5;
+
+        let early_tick: u64 = 100;
+        // 11000 ticks matches the escalating-drain episode length; zone 2 crosses
+        // 0.5 near tick ~8300 and mean thaw reaches 0.40 near tick ~7000, both
+        // well inside this bound.
+        let total_ticks: u64 = 11000;
+
+        let mut early: Option<(f32, f32)> = None; // (per-tick drain, mean thaw)
+        let mut late: Option<(f32, f32)> = None;
+        let mut unlock_before: Option<bool> = None;
+        let mut unlock_after: Option<bool> = None;
+        let mut crossed_tick: Option<u64> = None;
+
+        for tick in 1..=total_ticks {
+            world.resource_mut::<SimClock>().tick = tick;
+
+            let z2_before = zone2_thaw(&mut world);
+            let acc_before = world.get::<Accessible>(node).unwrap().0;
+            let buf_before = world.get::<ThermalRegulator>(outpost).unwrap().buffer;
+
+            schedule.run(&mut world);
+            world.flush();
+
+            let z2_after = zone2_thaw(&mut world);
+            let acc_after = world.get::<Accessible>(node).unwrap().0;
+            let buf_after = world.get::<ThermalRegulator>(outpost).unwrap().buffer;
+            let drain = buf_before - buf_after;
+            let mean = mean_zone_thaw(&mut world);
+
+            if tick == early_tick {
+                early = Some((drain, mean));
+            }
+            // First tick whose mean thaw gives a clear, still-sub-saturation
+            // multiplier (~1.20). Threshold-based so it does not depend on the
+            // exact ramp arithmetic.
+            if late.is_none() && mean >= 0.40 {
+                late = Some((drain, mean));
+            }
+            // Record the exact tick zone 2 crosses 0.5 and the node's unlock.
+            if crossed_tick.is_none() && z2_before < 0.5 && z2_after >= 0.5 {
+                crossed_tick = Some(tick);
+                unlock_before = Some(acc_before);
+                unlock_after = Some(acc_after);
+            }
+        }
+
+        // (b) The gated node unlocks exactly as its zone crosses 0.5.
+        assert!(
+            crossed_tick.is_some(),
+            "zone 2 must thaw past 0.5 within {total_ticks} ticks",
+        );
+        assert_eq!(
+            unlock_before,
+            Some(false),
+            "node must still be inaccessible entering the tick zone 2 crosses 0.5",
+        );
+        assert_eq!(
+            unlock_after,
+            Some(true),
+            "node must become accessible on the tick zone 2 thaw reaches 0.5",
+        );
+
+        // (a) Per-tick drain grows with the thaw ramp by the drain multiplier.
+        let (early_drain, early_mean) = early.expect("early-tick drain captured");
+        let (late_drain, late_mean) = late.expect("late-tick drain captured");
+        assert!(
+            late_drain > early_drain,
+            "late-tick drain {late_drain} must exceed early-tick drain {early_drain}",
+        );
+
+        let measured_ratio = late_drain / early_drain;
+        let expected_ratio = drain_multiplier(late_mean) / drain_multiplier(early_mean);
+        // The ramp must be a real, substantial increase, not a rounding wobble:
+        // late mean ~0.40 gives a multiplier ratio of about 1.20.
+        assert!(
+            expected_ratio > 1.15,
+            "expected drain-multiplier ratio {expected_ratio} should reflect a \
+             substantial thaw rise (early mean {early_mean}, late mean {late_mean})",
+        );
+        // The measured drain ratio must track the drain-multiplier ratio within a
+        // tight band; while the buffer stays positive, drain == drain_rate *
+        // multiplier, so the two ratios coincide up to f32 error.
+        let rel_err = (measured_ratio - expected_ratio).abs() / expected_ratio;
+        assert!(
+            rel_err < 0.01,
+            "late/early drain ratio {measured_ratio} must match the drain-multiplier \
+             ratio {expected_ratio} within 1% (relative error {rel_err})",
+        );
+
+        // The buffer must stay positive so the ratio reflects the multiplier and
+        // not a clamp at zero.
+        assert!(
+            world.get::<ThermalRegulator>(outpost).unwrap().buffer > 0.0,
+            "thermal buffer must not deplete during the ramp",
         );
     }
 }

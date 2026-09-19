@@ -67,6 +67,21 @@ def test_rejects_trace_outcome_mismatch(tmp_path):
         normalize_rows([row], tmp_path)
 
 
+def test_newer_schema_rows_are_not_relabeled(tmp_path):
+    """A schema-5 row carries a pricing_basis; relabeling it as schema 4
+    would let a reader misprice it as legacy_flat."""
+    row = {
+        "schema_version": 5, "condition_id": "terra_L1_paused", "seed": 1,
+        "attempt": 1, "outcome": "win", "survival_ticks": 100, "max_ticks": 18000,
+        "pricing_basis": "bedrock_list", "cost_usd": 0.13,
+    }
+    normalized, repairs = normalize_rows([row], tmp_path)
+    assert normalized[0]["schema_version"] == 5
+    assert normalized[0]["source_schema_version"] == 5
+    assert normalized[0]["pricing_basis"] == "bedrock_list"
+    assert repairs == []
+
+
 def test_schema_migration_preserves_original_source_version(tmp_path):
     rows = [{
         "schema_version": 3,
@@ -79,3 +94,29 @@ def test_schema_migration_preserves_original_source_version(tmp_path):
     assert repairs == []
     assert normalized[0]["schema_version"] == 4
     assert normalized[0]["source_schema_version"] == 2
+
+
+def test_schema_6_behavior_columns_pass_through(tmp_path):
+    row = {
+        "condition_id": "terra_L1_paused",
+        "seed": 3,
+        "attempt": 1,
+        "outcome": "win",
+        "infra_excluded": False,
+        "max_ticks": 18000,
+        "survival_ticks": 18000,
+        "survival_fraction": 1.0,
+        "schema_version": 6,
+        "deposits_total": 96,
+        "deposits_by_4000": 16,
+        "decision_efficiency": 0.55,
+        "mean_throughput": 0.01,
+    }
+    normalized, _ = normalize_rows([row], tmp_path)
+    out = normalized[0]
+    assert out["schema_version"] == 6
+    assert out["source_schema_version"] == 6
+    assert out["deposits_total"] == 96
+    assert out["deposits_by_4000"] == 16
+    assert out["decision_efficiency"] == 0.55
+    assert out["mean_throughput"] == 0.01
