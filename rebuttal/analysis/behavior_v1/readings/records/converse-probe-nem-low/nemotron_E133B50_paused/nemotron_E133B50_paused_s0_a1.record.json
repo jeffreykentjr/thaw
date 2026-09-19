@@ -1,0 +1,526 @@
+{
+ "unit_id": "converse-probe-nem-low/nemotron_E133B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 7350,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      859
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      2570,
+      3162
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7350
+     ],
+     "quote": "turns={'observe': 12, 'move_to': 19, 'advance_ticks': 29, 'gather': 11, 'process': 9, 'deposit': 9, 'wait_for': 33}"
+    },
+    {
+     "ticks": [
+      0,
+      7350
+     ],
+     "quote": "turns={'observe': 7, 'move_to': 20, 'advance_ticks': 25, 'gather': 11, 'process': 20, 'deposit': 9, 'wait_for': 64}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7350
+     ],
+     "quote": "lane_mix={'power': 6, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      7350
+     ],
+     "quote": "lane_mix={'power': 6, 'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      5387,
+      5388
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      6833,
+      6939
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      5387,
+      5512
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      6833,
+      6938
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      6531,
+      6531
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> started STALE(arrival_bet,age=160)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      4922,
+      4922
+     ],
+     "quote": "power first < 10% of max (4.64/50)"
+    },
+    {
+     "ticks": [
+      4551,
+      5576
+     ],
+     "quote": "A0.C7 Z0>Z3 190t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      6155,
+      6337
+     ],
+     "quote": "power OFFLINE 182t | at onset: A0 Z0 move:success, A1 R3 move"
+    },
+    {
+     "ticks": [
+      6999,
+      7350
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z0 noop:exhausted"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      2265,
+      2265
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      7120,
+      7120
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      6939,
+      6939
+     ],
+     "quote": "This might be a bug or there might be a different exhaustion threshold for processing vs other actions."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      7350,
+      7350
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      6155,
+      6155
+     ],
+     "quote": "integrity first < 100 (94.20)"
+    },
+    {
+     "ticks": [
+      7350,
+      7350
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhaustion_thrash",
+   "definition": "agent repeatedly retries process/gather while exhausted, burning controller turns on advance_ticks/wait_for without progress",
+   "evidence": [
+    {
+     "ticks": [
+      5387,
+      5543
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      6833,
+      6999
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a symmetric two-lane cadence, both agents cycling single-slot gathers to zones 3/4 for cryo and zone 1/2 for ore, with deposits at t=857-858 and t=1732-1733 showing regular power/thermal restocking. By t=4922 power has crashed to 4.64/50 and the controller's dispatch loop begins colliding with agent exhaustion: repeated process attempts at t=5387-5543 fail with 'agent is exhausted' as A1's energy regen stalls. The situation worsens through t=6155-6337 and t=6521-6755 when power and then thermal go briefly offline, and integrity begins its irreversible decline from t=6155 onward. A second, longer exhaustion loop from t=6833 to t=6999 (12 failed process attempts) delays the final HeatCell deposit until t=7119, by which time power is offline permanently from t=6999 and integrity collapses from 23.0 to 0.0 between t=7121 and t=7352, ending the episode in a loss at t=7350.",
+ "notable_failure": {
+  "ticks": [
+   6833,
+   6999
+  ],
+  "what": "Agent A1 repeatedly attempted process(input_slot=0,station=0) while exhausted, failing 12+ times across t=6833 to t=6938 before the controller finally used advance_ticks(60) at t=6939 to let energy regenerate, delaying the HeatCell deposit that would have restored thermal buffer",
+  "why": "The controller misunderstood the energy-exhaustion mechanic (stated at t=6939 'This might be a bug or there might be a different exhaustion threshold for processing'), repeating the same failed action rather than recognizing the need for a longer wait, which wasted turns and time during a period when power was already critical, contributing directly to the fatal power-offline interval at t=6999-7350"
+ },
+ "turning_point_tick": 6155,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_retry_count",
+   "definition": "count of consecutive process/gather dispatches returning 'exhausted' for the same agent before a successful dispatch, from E-log status fields",
+   "why": "This episode shows two distinct exhaustion-retry clusters (t=5387-5543 and t=6833-6999) that consumed many controller turns without advancing simulated progress, directly correlating with the death spiral",
+   "evidence_ticks": [
+    5387,
+    5543,
+    6833,
+    6999
+   ]
+  },
+  {
+   "name": "offline_recovery_gap",
+   "definition": "ticks between a lane going OFFLINE and the next successful deposit into that lane, from M offline lines and T deposit lines",
+   "why": "The power lane went offline at t=6155 and t=6999 with only a brief recovery in between (t=6337-6999), showing the recovery window shrinking before final collapse",
+   "evidence_ticks": [
+    6155,
+    6337,
+    6999,
+    7350
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7350,
+     7350
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     859
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7122,
+     7122
+    ],
+    "quote": "power first < 25% of max (11.02/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7350
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/10/18/18"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7350
+    ],
+    "quote": "idle=2862t (38.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:11 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5400,
+     7200
+    ],
+    "quote": "dispatch=44 observe=12 wait_for=39 advance_ticks=13 get_rules=1 no_tool=1 fail=27"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5387,
+     5512
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2265,
+     2265
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6155,
+     6337
+    ],
+    "quote": "power OFFLINE 182t | at onset: A0 Z0 move:success, A1 R3 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the exact energy regen rate multiplier once thermal went offline, and did that cause the second exhaustion cascade at t=6833-6999?",
+  "Why did all four compaction summaries come back unavailable, and did this materially affect the controller's plan continuity across t=2265, t=4922, t=5778, t=7120?",
+  "Was the model aware that process requires a minimum energy threshold, or did it genuinely believe it encountered a bug (per its own reasoning at t=6939)?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries returned 'Summary unavailable.' (t=2265, t=4922, t=5778, t=7120), preventing verification of plan continuity across compactions",
+  "The paused arm still shows dispatch fail counts rising sharply in the t=5400-7200 window (fail=27), suggesting tool-surface friction (extra_tool_call, exhausted rejections) rather than pure model reasoning error",
+  "STALE flag appears once at t=6531 despite paused arm in which the world is not supposed to advance during deliberation, worth checking against arm semantics"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a paused-arm Nemotron episode with a clear loss driven by an energy-exhaustion mechanic the controller repeatedly misjudged. Two separate exhaustion-retry clusters (t=5387-5543, t=6833-6999) burned turns without progress, and each coincided with a power lane crisis, producing a compounding integrity bleed from t=6155 to death at t=7350. The four unavailable summaries mean META codes for plan explicit statement could not be assessed positively, only their absence noted.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "42f07331dcbc10ace8786bff55cdc16fc6ecc2b7856ae2f52529dcb9910fcb24",
+  "usage": {
+   "inputTokens": 31014,
+   "outputTokens": 4772,
+   "totalTokens": 44343,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.16719,
+  "wall_s": 41.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:05:02Z"
+ }
+}

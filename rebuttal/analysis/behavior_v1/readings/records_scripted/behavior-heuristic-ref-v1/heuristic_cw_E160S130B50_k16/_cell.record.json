@@ -1,0 +1,227 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13176,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-3)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13176
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell-level aggregate over three seeds of the heuristic controller on econ_m160_s130_b50_1x, not a per-tick episode trace, so behavior codes requiring cycle- or event-level citations cannot be applied. All three seeds ended in loss at t=13176 with power as the first-offline lane, per the first-offline-lane histogram at t=0-13176. Deposit counts climbed from 16 at t=2000 to 85 by t=18000 (though the run itself terminated at t=13176), suggesting deposits continued but insufficiently to save the power lane. Idle fraction sat at a median of 0.132 across seeds, and cycle length median was 768t at t=0-13176, both aggregate figures rather than tick-localized events. No controller turn, gather, deposit, or event-level lines are present to support finer-grained codes.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   13176
+  ],
+  "what": "All three seeds lost with power as the first-offline lane, per 'first-offline-lane histogram: power:3'",
+  "why": "The digest provides no event-level or cycle-level detail explaining the mechanism of power lane starvation; only the aggregate outcome is available."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_time_to_offline",
+   "definition": "tick at which power buffer first reaches zero, computed from per-seed M buffer milestone lines if available in raw trace",
+   "why": "This aggregate confirms power is the universal first-offline lane across all three seeds but does not localize when it occurred within the 13176-tick run",
+   "evidence_ticks": [
+    0,
+    13176
+   ]
+  },
+  {
+   "name": "deposit_rate_by_lane_over_time",
+   "definition": "deposits per lane per 1000-tick bin, split by thermal/power/biofilter rather than aggregated total",
+   "why": "The digest only gives total deposits-by-tick (16/29/60/85), not per-lane, obscuring whether power specifically was underserved relative to thermal and biofilter",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 768t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "deposits-by-tick median: 2000:16 4000:29 8000:60 18000:85"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "idle fraction median: 0.132"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k16"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the exact tick at which power went offline in each seed?",
+  "Were thermal and biofilter lanes healthy (above 25 percent) at the time power failed, confirming single_lane_starvation versus multi_lane_collapse?",
+  "What was the per-lane deposit breakdown, not just the aggregate deposit total?",
+  "Why does the survival range show min=max=13176 across all three seeds identically, and is this a scripted/deterministic outcome or coincidental seed convergence?",
+  "What controller turn counts, cycle tables, or event logs exist in the raw trace that were omitted from this aggregate digest?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell aggregate (section A only) with no T cycle table, E event log, C controller turn use, S compaction summaries, or R model reasoning sections, so most codebook codes requiring tick-level citations cannot be assigned.",
+  "The three seeds report identical values for every field (deposits, cycle_med, idle, first_offline lane, outcome), which may indicate either a deterministic scripted heuristic or a lack of per-seed granularity in this digest excerpt.",
+  "The deposits-by-tick milestone at 18000 (85) exceeds the reported survival/terminal tick of 13176, suggesting either a labeling inconsistency in the digest or that the 18000 bin represents a scheduled milestone not actually reached before death."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest contains only the cell-aggregate (A) section, with seeds=3 losses=3 all attributed to power as first-offline lane at terminal tick 13176. No cycle table, event log, controller turn, summary, or reasoning sections are present, so almost all codebook codes and several rubric dimensions cannot be evidenced beyond outcome-level DEATH and R1/R3/R11 judgments. The reading record is necessarily thin and outcome-focused given the aggregate-only nature of the source material.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "72d4deb62fcef14a4c47bf91854728495689b77b7da3c5c5002ffaacd2470a84",
+  "usage": {
+   "inputTokens": 475,
+   "outputTokens": 2649,
+   "totalTokens": 11681,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04373,
+  "wall_s": 24.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:07:51Z"
+ }
+}

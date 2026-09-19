@@ -1,0 +1,228 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k64",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5980,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5980
+     ],
+     "quote": "t=0-5980 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_aggregate_loss",
+   "definition": "cell-level idle fraction exceeding 0.7 co-occurring with uniform early loss across all seeds",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5980
+     ],
+     "quote": "t=0-5980 idle fraction median: 0.719"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest is a cell aggregate covering three seeds, all terminating at t=5980 with power as the first-offline lane. Deposit counts plateau after t=8000 (t=8000:17 to t=18000:17), suggesting no further deposits occurred once the episodes had already ended at t=5980, consistent with the survival column showing max=5980 for all seeds. The median idle fraction of 0.719 at t=0-5980 indicates the heuristic controller (or its agents) were idle for most of the run leading to the power lane failure. All three seeds (seed=1, seed=2, seed=3) show identical deposits, cycle_med=2176, and idle=0.719, indicating deterministic or near-deterministic behavior across seeds up to t=5980.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   5980
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=5980",
+  "why": "The digest is an aggregate summary without per-tick trace, event, or cycle-table detail, so the mechanism of the power lane failure (e.g., lane_neglect, batching failure, routing) cannot be established from this data alone"
+ },
+ "turning_point_tick": 5980,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_vs_first_offline_lag",
+   "definition": "median idle fraction over the horizon up to first-offline tick, computed from bin idle spans, correlated with time-to-first-offline per lane",
+   "why": "This episode shows a very high idle fraction (0.719) coincident with early power-lane failure at t=5980, suggesting idle time may be diagnostic of impending lane starvation for the heuristic controller",
+   "evidence_ticks": [
+    0,
+    5980
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 idle fraction median: 0.719"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k64 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 deposits-by-tick median: 2000:6 4000:13 8000:17 18000:17"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cycle-length median (median of per-seed medians): 2176t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k64 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k64 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k64 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k64 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k64 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What actual events, cycles, and controller turns occurred between t=0 and t=5980 that led to power lane offline?",
+  "Why do deposit counts appear identical across all three seeds at every tick bin, including bins after the recorded death tick of 5980 (e.g., 8000, 18000)?",
+  "Is the idle fraction of 0.719 driven by agent idling, controller decision latency, or both?",
+  "What is the per-agent breakdown of activity (COORD codes) since no A0.C or A1.C cycle lines are present in this digest?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-aggregate (A) lines; no T (trip/cycle), E (event), C (controller turn), S (compaction summary), R (reasoning), or X (step list) sections are present, severely limiting code assignment and evidence granularity",
+  "Deposit-by-tick bins extend to 18000 and 8000 even though survival max is 5980, suggesting the deposits-by-tick field may aggregate across a nominal horizon rather than truncating at actual death tick, which could mislead readers about post-death activity"
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest provided is only the cell-aggregate summary (section A) with no per-cycle, per-event, or per-turn detail. Codes and rubric verdicts requiring cycle-level or event-level evidence (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be supported and are omitted or marked not_applicable. Only the DEATH code and R1/R3/R5/R11 rubric dimensions could be grounded in the aggregate lines actually present.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "9f1aeca3651fe4de9cb7d8f9a66016d7393b0d64df2e012de04de0000454d986",
+  "usage": {
+   "inputTokens": 476,
+   "outputTokens": 2864,
+   "totalTokens": 11897,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04696,
+  "wall_s": 25.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:20:08Z"
+ }
+}

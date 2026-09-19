@@ -1,0 +1,513 @@
+{
+ "unit_id": "seed-p_terra_econ/terra_E133B50_paused/s213_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      941
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      16291,
+      18000
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      5126,
+      6789
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      6790,
+      7858
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 25, 'power': 20, 'biofilter': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 28, 'biofilter': 12, 'thermal': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      10871,
+      10871
+     ],
+     "quote": "power first < 10% of max (3.85/50)"
+    },
+    {
+     "ticks": [
+      12124,
+      13146
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      9478,
+      10871
+     ],
+     "quote": "power first < 25% of max (12.28/50)"
+    },
+    {
+     "ticks": [
+      8935,
+      9879
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12001,
+      13050
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      12001,
+      13049
+     ],
+     "quote": "integrity floor 2.10"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      12001,
+      12122
+     ],
+     "quote": "power OFFLINE 121t | at onset: A0 Z0 deposit, A1 Z0 move:pending"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1337,
+      1337
+     ],
+     "quote": "Next: deposit Agent 1 slot 0, wait for Agent 0 to arrive, then process/deposit its crystal load."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      10871,
+      10871
+     ],
+     "quote": "Lesson/problem: power logistics are marginal because Z3 node regenerates slowly."
+    },
+    {
+     "ticks": [
+      13147,
+      13147
+     ],
+     "quote": "Power ran out and integrity fell from 100 to 2.1 because Z3 crystal regeneration is only .0036/tick and local cycles yield only 1 FuelRod from ~2 raw."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      3921,
+      3921
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      13147,
+      13517
+     ],
+     "quote": "Currently departing Z0 for **Z4** with target Z4, on R3 heading to Z3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      15367,
+      15367
+     ],
+     "quote": "energy **46.84**, empty. It just delivered/processed a Z4 4-stack crystal load"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.node_depletion_thrash",
+   "definition": "controller repeatedly waits on a slowly regenerating node to hit a threshold before gathering, causing single-slot trips that starve the lane.",
+   "evidence": [
+    {
+     "ticks": [
+      5126,
+      6789
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      10871,
+      10871
+     ],
+     "quote": "deliberately waited for node10 to regenerate"
+    }
+   ]
+  }
+ ],
+ "narrative": "The run opens with clean 4-slot batching on both agents through t=8327, thermal and biofilter climbing steadily while power stays the shortest runway per the S.1 summary at t=1337. Node 10 (cryo, Z3) depletes repeatedly starting at t=3921 and again through t=10887, forcing agent 1 into a long string of single-slot cryo trips (t=5126-13533) that cannot keep pace with power drain, and the M milestones show power first under 25% at t=9478 and under 10% at t=10871. This lane neglect culminates in three power offline intervals at t=12001-12122, t=12313-12806, and t=12929-13050, driving integrity from 100 down to a floor of 2.10 at t=13049. After the crisis, the compaction at t=13147 explicitly diagnoses the Z3 regeneration problem and redirects agent 0 to the sustainable Z4 crystal node, and no further offline interval occurs before the horizon is reached at t=18000. The episode is a win but only after integrity had already been driven to a near-fatal floor by the power starvation around t=12001-13050.",
+ "notable_failure": {
+  "ticks": [
+   9478,
+   13050
+  ],
+  "what": "Agent 1 was locked into repeated single-slot gathers at the depleted Z3 cryo node (node 10) from roughly t=5126 through t=13533 instead of switching to the abundant Z4 node earlier, letting power fall below 10% at t=10871 and then offline three times between t=12001 and t=13050.",
+  "why": "The controller's own summaries (S.5 at t=10871, S.6 at t=13147) show it recognized Z3's slow 0.0036/tick regen was inadequate for the lane's drain, but only committed to the Z4 reroute after integrity had already collapsed to 2.10, indicating a reactive rather than preemptive lane-management failure."
+ },
+ "turning_point_tick": 13147,
+ "metric_ideas": [
+  {
+   "name": "single_slot_trip_share",
+   "definition": "fraction of an agent's cycles with gather slot count 1 out of node capacity 4, computed from the T table slots-per-trip distribution",
+   "why": "Agent 1's slots/trip={1: 9, 2: 1, 3: 1, 4: 7} shows over half its trips were forced single-slot due to node depletion, correlating with the power crisis window t=5126-13533",
+   "evidence_ticks": [
+    5126,
+    13533
+   ]
+  },
+  {
+   "name": "integrity_floor_recovery_lag",
+   "definition": "ticks between integrity floor tick and the first subsequent compaction/reasoning that names a corrective reroute",
+   "why": "integrity floor hit at t=13049 and the corrective Z4 plan appears in the same compaction window at t=13147, quantifying detection-to-action lag",
+   "evidence_ticks": [
+    13049,
+    13147
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9478,
+     13050
+    ],
+    "quote": "power first < 10% of max (3.85/50)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2,
+     941
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12001,
+     13050
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "cost_usd=12.365"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=7271t (40.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "cycles=15 slots/trip={2: 1, 3: 1, 4: 13}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=639 dispatch=361 dispatch_all=361 observe=5 clock=273"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1337,
+     1337
+    ],
+    "quote": "Z5/Z6 nodes remain thaw-gated at 0.5; thaw has stayed 0 so far."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: 14 dispatch, 0 observe, 10 clock, 0 fail"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "WARNING compaction #6: summary_text differs from checkpoint_input text"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13049,
+     13049
+    ],
+    "quote": "integrity floor 2.10"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller keep sending Agent 1 to the near-depleted Z3 node repeatedly between t=5126 and t=11109 rather than switching to Z4 sooner, given S.4 at t=6790 already noted Z4 was infeasible only due to energy cost?",
+  "What caused the compaction #6 WARNING (summary_text differs from checkpoint_input text) at t=13147, and did it affect the recovery decision quality?",
+  "Was the truncated_output_retry at t=13147 (E.34) related to the same compaction discrepancy or to the crisis-driven reasoning load?"
+ ],
+ "instrument_concerns": [
+  "WARNING compaction #6 summary_text differs from checkpoint_input text at t=0 header line, flagged for t=13147, raises doubt about summary fidelity during the integrity-crisis window",
+  "provider_response truncated_output_retry at t=13147 co-occurs with the critical compaction and could have limited the model's crisis reasoning",
+  "STALE-basis dispatches (12/361) noted at t=0 (E.1) but individual stale ticks are not itemized beyond aggregate stats, limiting precise citation of stale-dispatch effects"
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode is a technical win but with a near-death integrity collapse (floor 2.10) driven by prolonged power lane neglect from a slow-regenerating Z3 node; the model's own compaction summaries explicitly diagnose the mistake after the fact (t=10871, t=13147), consistent with META.mistake_admitted. Rubric R3/R11 clearly not_met despite the win outcome, illustrating that outcome and rubric conformance diverge in this unit.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d204c18c5a0f15e5095ebaffc057b43969d2a85bdcf6d20586a464e5f6a544e9",
+  "usage": {
+   "inputTokens": 18313,
+   "outputTokens": 4691,
+   "totalTokens": 31561,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12787,
+  "wall_s": 41.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:16:40Z"
+ }
+}

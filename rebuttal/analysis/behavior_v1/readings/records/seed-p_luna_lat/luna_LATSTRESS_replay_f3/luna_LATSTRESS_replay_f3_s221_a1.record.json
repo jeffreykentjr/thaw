@@ -1,0 +1,418 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f3/s221_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1445,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      864
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      563,
+      1349
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1445
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={4: 2} lane_mix={'thermal': 4, 'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1445
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={0: 1, 3: 1, 4: 1} lane_mix={'power': 3, 'biofilter': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1445
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={4: 2} lane_mix={'thermal': 4, 'power': 4} mean_cycle=705t idle=1242t (86.0% of survival"
+    },
+    {
+     "ticks": [
+      0,
+      1445
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={0: 1, 3: 1, 4: 1} lane_mix={'power': 3, 'biofilter': 4} mean_cycle=467t idle=1165t (80.6% of survival"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1095,
+      1095
+     ],
+     "quote": "A0 gather(resource_node=10) -> started +18t STALE(ended,age=71)"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 16/52 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      865,
+      1292
+     ],
+     "quote": "power OFFLINE 427t | at onset: A0 R3>Z3@0.09 move:pending, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      1350,
+      1445
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 R0>Z1@0.07 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1384,
+      1384
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process:success, A1 Z1 move"
+    },
+    {
+     "ticks": [
+      1384,
+      1384
+     ],
+     "quote": "n_offline 1->2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      865,
+      1292
+     ],
+     "quote": "integrity 100.0->35.8 over 20 steps (declining)"
+    },
+    {
+     "ticks": [
+      1350,
+      1445
+     ],
+     "quote": "integrity 35.8->0.0 over 5 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1350,
+      1350
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 R0>Z1@0.07 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      710,
+      710
+     ],
+     "quote": "A1 gather(resource_node=8) -> failed_precondition [inventory full] valid=false"
+    },
+    {
+     "ticks": [
+      1116,
+      1116
+     ],
+     "quote": "A0 gather(resource_node=10) -> failed_precondition [inventory full] valid=false"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_aborted_cycle",
+   "definition": "a cycle in the terminal segment is aborted with no gather completed, indicating the controller failed to finish planning before death",
+   "evidence": [
+    {
+     "ticks": [
+      1350,
+      1445
+     ],
+     "quote": "A1.C3 Z0>Z1 34t | ABORTED no gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents cycling on separate lanes, A0 on thermal via zone 1 and A1 on power via zone 3, but idle spans dominate from the start, e.g. t=65-93 and t=97-128 in A0.C1. Power first drops below 25% at t=681 and below 10% at t=802, then goes fully offline at t=865 and stays offline for 427 ticks until t=1292, during which integrity falls from 100.0 to 35.8 by t=1292. A second, fatal cascade begins when thermal goes offline at t=1350 with A1 still en route (R0>Z1@0.07 move:pending), and power drops offline again at t=1384, producing a brief multi-lane collapse (n_offline 1->2) before power recovers at t=1410. Thermal never recovers and integrity collapses from 35.8 to 0.0 between t=1350 and t=1445, with the final A1 cycle (t=1350-1445) aborted with no gather. Stale dispatches recur throughout, with 16 of 52 dispatch turns flagged STALE, including a failed gather at t=1116 with STALE basis age 20 that likely reflects the controller acting on outdated observations near the death spiral.",
+ "notable_failure": {
+  "ticks": [
+   1350,
+   1445
+  ],
+  "what": "Thermal buffer hits zero at t=1350 while A1 is still mid-transit to zone 1 (R0>Z1@0.07 move:pending), and no gather or deposit into thermal occurs before the horizon ends at t=1445; A1's final cycle is aborted entirely.",
+  "why": "The controller had already spent the episode split between two starved lanes (power offline 427t ending t=1292) and failed to re-provision thermal in time; stale dispatches (16/52 flagged) suggest the controller was acting on outdated state near the terminal segment, compounding the neglect."
+ },
+ "turning_point_tick": 865,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE (basis age at dispatch exceeding a threshold), computable from E.2 and X step list STALE flags",
+   "why": "16/52 dispatch turns were STALE in this episode, and several of the failed gathers (t=710, t=1116) coincided with stale bases, suggesting stale dispatch rate predicts failed_precondition incidence",
+   "evidence_ticks": [
+    0,
+    710,
+    1116
+   ]
+  },
+  {
+   "name": "dual_offline_overlap_ticks",
+   "definition": "ticks during which two or more lanes are simultaneously offline, from n_offline transitions in E log",
+   "why": "this episode shows a brief but critical dual-offline window (t=1384-1410) shortly before death, which the M and E offline lines alone do not directly flag as concurrent",
+   "evidence_ticks": [
+    1384,
+    1410
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     865,
+     1292
+    ],
+    "quote": "power OFFLINE 427t | at onset: A0 R3>Z3@0.09 move:pending, A1 Z0 process"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1445
+    ],
+    "quote": "A0 SUMMARY cycles=2 slots/trip={4: 2} lane_mix={'thermal': 4, 'power': 4}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1384,
+     1445
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process:success, A1 Z1 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1445
+    ],
+    "quote": "deposits by 2000/4000/8000/final=13/13/13/13"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1445
+    ],
+    "quote": "idle=1242t (86.0% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1445
+    ],
+    "quote": "idle=1165t (80.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 16/52 dispatch turns (basis action already ended: 14; arrival bets while basis showed en route: 2; failed among stale: 2; basis age p50=30 max=102 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1445
+    ],
+    "quote": "digest_version=1.1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1116,
+     1116
+    ],
+    "quote": "A0 gather(resource_node=10) -> failed_precondition valid=false +20t STALE(ended,age=20)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1445,
+     1445
+    ],
+    "quote": "DEATH killing lane(s): thermal"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1445
+    ],
+    "quote": "mean_cycle=705t idle=1242t (86.0% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever recognize that thermal was falling toward zero while it was busy resolving the power outage, or was the second offline event simply invisible until it happened?",
+  "What was the actual content of the two failed observe/dispatch turns (fail=2 in header) beyond the failed_precondition gather events shown?",
+  "Was the aborted A1.C3 cycle a controller-issued dispatch that never resolved before horizon, or a harness artifact of episode truncation at t=1445?"
+ ],
+ "instrument_concerns": [
+  "16 of 52 dispatch turns are flagged STALE with basis age up to 102 ticks, indicating the replay clock's cost model may be forcing decisions on outdated world state rather than reflecting purely model-driven errors.",
+  "The final cycle A1.C3 is marked ABORTED with no gather, cut off by horizon/death at t=1445, which may reflect episode termination timing rather than a genuine controller failure."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Loss driven by sequential single-lane offline events (power then thermal) rather than simultaneous multi-lane failure, though a brief two-lane overlap occurs at t=1384-1410. High idle fractions (86.0% A0, 80.6% A1) and substantial stale-dispatch rate (16/52) are the dominant signals; the controller appears to under-serve lanes proactively (reactive rather than preemptive refill) though direct M-line evidence for preemptive/reactive refill timing at departure was not itemized per-trip in this digest, so that code was not assigned despite plausible fit.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "07fdce41610e12252ff65303a17b7b6137435fa3d15545ba14a7fc21b4bf9ce5",
+  "usage": {
+   "inputTokens": 7909,
+   "outputTokens": 4450,
+   "totalTokens": 20916,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09304,
+  "wall_s": 39.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:26:21Z"
+ }
+}

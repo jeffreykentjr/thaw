@@ -1,0 +1,499 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_THAW_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11833,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      684
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1661,
+      2396
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      6242,
+      6803
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      6803,
+      7393
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      684,
+      1661
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      6242,
+      10935
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      10192,
+      10192
+     ],
+     "quote": "power first <= 10% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11833
+     ],
+     "quote": "A0 SUMMARY cycles=18 gathers/trip={1: 9, 2: 3, 4: 6} zone_lanes={'T': 8, 'B/T': 12, 'P': 19}"
+    },
+    {
+     "ticks": [
+      0,
+      11833
+     ],
+     "quote": "A1 SUMMARY cycles=18 gathers/trip={1: 10, 2: 1, 4: 7} zone_lanes={'T': 6, 'B/T': 12, 'P': 18, 'B/P': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      11833,
+      11833
+     ],
+     "quote": "DEATH killing lane (last critical readout): thermal (0% at t=11736)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      11106,
+      11106
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout"
+    },
+    {
+     "ticks": [
+      11687,
+      11687
+     ],
+     "quote": "thermal at 0% (offline) per controller critical= readout"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      11089,
+      11089
+     ],
+     "quote": "integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      11833,
+      11833
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      11687,
+      11736
+     ],
+     "quote": "A1 gather critical=thermal(0%) energy=87"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      10344,
+      11578
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      11687,
+      11687
+     ],
+     "quote": "thermal first <= 25% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11113,
+      11113
+     ],
+     "quote": "accessible_resource_nodes 5->7"
+    },
+    {
+     "ticks": [
+      11527,
+      11833
+     ],
+     "quote": "Z0>Z5 139t | gather x4 Z5(B/P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11833
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 13/79"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.batch_collapse_under_single_lane_focus",
+   "definition": "trip batch size drops from 4 to 1 once the controller locks onto one starving lane repeatedly, sacrificing throughput efficiency for cadence.",
+   "evidence": [
+    {
+     "ticks": [
+      6242,
+      10935
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.thermal_blindspot_at_death",
+   "definition": "the controller continued to prioritize power as critical lane long after it went offline, missing the newly critical thermal lane until it too failed.",
+   "evidence": [
+    {
+     "ticks": [
+      11106,
+      11736
+     ],
+     "quote": "A1 gather critical=power(0%) energy=87"
+    },
+    {
+     "ticks": [
+      11687,
+      11687
+     ],
+     "quote": "thermal first <= 25% (controller critical= readout)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric four-slot batching on both agents early, with A0 and A1 executing near-identical Z1/Z2/Z3 cycles through t=5085 (A0.C6, A1.C6). As power's runway shortened, batch sizes collapsed to single-slot trips from around t=6242 through t=10935, with the controller repeatedly dispatching agents to Z3 for power despite the drop in throughput per trip. Power went fully offline at t=11106 (power at 0% (offline)), but integrity did not begin declining until t=11089 (integrity first < 100 (99.90)), and the controller kept sending agents on power-focused gathers even after t=11106. Thermal then crossed critical thresholds rapidly at t=11687 (thermal first <= 25%, <=10%, and <=0% all logged at t=11687), and both lanes being offline simultaneously drove integrity to zero by t=11833 (integrity floor 0.00). The final trips at t=11527-11833 attempted to use the newly unlocked Z5 lane (Z0>Z5 139t | gather x4 Z5(B/P)x4) but arrived too late to avert the thermal collapse.",
+ "notable_failure": {
+  "ticks": [
+   11106,
+   11736
+  ],
+  "what": "power buffer reached 0% and offline at t=11106 while the controller kept issuing power-lane gathers, and by the time thermal also crossed to 0% at t=11687-11736 both lanes were simultaneously offline, causing rapid integrity collapse to zero by t=11833.",
+  "why": "the controller's single-lane reactive refilling on power left thermal unmonitored until it also failed; no reassignment or preemptive service of thermal occurred before it hit zero, producing a multi-lane collapse rather than isolated single-lane starvation."
+ },
+ "turning_point_tick": 11106,
+ "metric_ideas": [
+  {
+   "name": "batch_degradation_slope",
+   "definition": "trend in gathers-per-trip (from T table gather x<n> counts) over the episode, segmented by which lane is critical",
+   "why": "this episode shows batch size collapsing from 4 to 1 as the controller reactively chased a single critical lane (t=5085 to t=10935), a pattern worth quantifying across units",
+   "evidence_ticks": [
+    5085,
+    6242,
+    10935
+   ]
+  },
+  {
+   "name": "critical_lane_switch_lag",
+   "definition": "ticks between a new lane crossing the 25%/10%/0% thresholds (M milestones) and the first subsequent gather/deposit dispatched to that lane",
+   "why": "thermal crossed all three thresholds at the same tick (11687) with no prior preemptive service, suggesting the controller's critical-lane tracking failed to anticipate the thermal drop while fixated on power",
+   "evidence_ticks": [
+    11687,
+    11736
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11106,
+     11106
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6242,
+     10935
+    ],
+    "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11833,
+     11833
+    ],
+    "quote": "DEATH killing lane (last critical readout): thermal (0% at t=11736)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "S. COMPACTION SUMMARIES\nt=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "A0 SUMMARY cycles=18 gathers/trip={1: 9, 2: 3, 4: 6} zone_lanes={'T': 8, 'B/T': 12, 'P': 19} mean_cycle=656t idle=0t"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "A1 SUMMARY cycles=18 gathers/trip={1: 10, 2: 1, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "dispatches=0 log_steps=261 deposits(bin)=73"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11113,
+     11833
+    ],
+    "quote": "accessible_resource_nodes 5->7"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 13/79"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11089,
+     11833
+    ],
+    "quote": "integrity first < 100 (99.90)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x arm=k1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the unlock of zones Z5/Z6 at t=11113 (accessible_resource_nodes 5->7) available to the controller earlier, and why was the Z5 dispatch not initiated until t=11527, only ~150 ticks before death?",
+  "Did the heuristic's critical-lane readout ever flag thermal as critical between t=7200 and t=11687, or did the priority logic strictly focus on the single worst lane (power) to the exclusion of monitoring thermal's independent drain?",
+  "What were the exact buffer levels for thermal between t=10800 (T=4) and t=11687 (0%) -- was there a possible intervention window the digest's 500-tick OBS sampling missed?"
+ ],
+ "instrument_concerns": [
+  "OBS buffer milestones are sampled only every ~500 ticks (t=0 header note), so the exact trajectory of thermal's decline from T=4 at t=10800 to 0% at t=11687 is not directly observable in the M table, only inferable from critical= readouts.",
+  "E.1 warns that '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode', flagging a harness-level measurement gap in this scripted/heuristic run.",
+  "The T table shows '?t' for the final leg of A0.C18 and A1.C18 return trips, meaning the terminal segment's exact return durations are truncated/unavailable in the digest."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic (K=1) run, so several LLM-specific rubric dimensions (R7, R10) and codes (META.*, most TURN.* and LAT.*) are not applicable. The central finding is a critical-lane tracking failure: the controller's readout stayed fixated on power long after it went offline at t=11106, and thermal's independent decline was not addressed until it too crossed to zero at t=11687-11736, producing a near-simultaneous multi-lane collapse that killed integrity within ~150 ticks. The late attempt to use newly unlocked zone Z5 at t=11527 (post accessible_resource_nodes 5->7 at t=11113) came far too late to matter.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "91d3a7dd80cf0b262aa57b700ffb279bb179399be4cf2fcabfb7626906746944",
+  "usage": {
+   "inputTokens": 10827,
+   "outputTokens": 4976,
+   "totalTokens": 24360,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10969,
+  "wall_s": 43.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:31:42Z"
+ }
+}

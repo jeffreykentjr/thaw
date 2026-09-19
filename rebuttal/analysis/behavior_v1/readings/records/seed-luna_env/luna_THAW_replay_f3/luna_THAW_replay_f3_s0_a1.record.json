@@ -1,0 +1,462 @@
+{
+ "unit_id": "luna_THAW_replay_f3_s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8472,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3553,
+      4678
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      4679,
+      5716
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8472
+     ],
+     "quote": "lane_mix={'power': 16, 'biofilter': 6, 'thermal': 8}"
+    },
+    {
+     "ticks": [
+      4679,
+      5716
+     ],
+     "quote": "deposit x4 power [P 8.1->18.2]"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      4730,
+      4730
+     ],
+     "quote": "t=4730 power first < 25% of max (12.47/50)"
+    },
+    {
+     "ticks": [
+      4679,
+      5716
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8472
+     ],
+     "quote": "lane_mix={'power': 16, 'biofilter': 6, 'thermal': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      8472
+     ],
+     "quote": "lane_mix={'thermal': 5, 'power': 9, 'biofilter': 11}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8472
+     ],
+     "quote": "decision=724 dispatch=197 dispatch_all=197 observe=525"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      5004,
+      5188
+     ],
+     "quote": "longest consecutive observe run: 21 turns, 184 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8472
+     ],
+     "quote": "STALE-basis dispatches: 9/199 dispatch turns (basis action already ended: 6; arrival bets while basis showed en route: 3; failed among stale: 0; basis age p50=19 max=85 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      8185,
+      8185
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=8202)"
+    },
+    {
+     "ticks": [
+      8436,
+      8436
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=8438)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      7786,
+      7786
+     ],
+     "quote": "A0 gather(resource_node=10) -> failed_precondition [agent is on a route; must be in a zone to gather] valid=false | at R3>Z3@0.96"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1032,
+      1032
+     ],
+     "quote": "Plan: maintain all three subsystem buffers by running parallel resource loops."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1032,
+      1032
+     ],
+     "quote": "Process attempted while Agent 0 was still in Zone 3 failed due to outpost range; always return before processing."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      7949,
+      7949
+     ],
+     "quote": "zone Z0 thaw_level crossed 0.5 (0.50)"
+    },
+    {
+     "ticks": [
+      7542,
+      8472
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.midway_terminal_no_offline",
+   "definition": "Episode ends before horizon with survival percentage reported but all three buffers remain above zero and integrity at 100 with no offline interval recorded.",
+   "evidence": [
+    {
+     "ticks": [
+      8472,
+      8472
+     ],
+     "quote": "t=8472 horizon reached (None)"
+    },
+    {
+     "ticks": [
+      15,
+      15
+     ],
+     "quote": "t=15 integrity floor 100.00"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode terminates at t=8472, far short of the 18000-tick horizon, with survival reported as 8472/18000 and integrity apparently never having dropped below 100 (t=15 integrity floor 100.00). Both agents ran role-split lane loops for most of the episode: A0 handled mostly power and thermal cycles (e.g. t=4679-5716 gather x4 node10x4 cryo 20u deposit x4 power) while A1 leaned toward biofilter and thermal (t=3912-5262 gather x4 node8x4 xeno 20u deposit x4 biofilter). The controller was heavily observe-driven throughout, with a 21-turn, 184-tick observe run at t=5004-5188 and 525 observe turns against 197 dispatches overall. Late in the run the controller committed two interrupt errors close together, at t=8185 (INTERRUPT A0 deposit dispatched while process in flight) and t=8436 (INTERRUPT A1 move_to retargeted while moving), and a route-commit failure occurred earlier at t=7786 when A0 tried to gather while still on route to Z3. The world had just crossed the Z0 thaw threshold at t=7949, but the digest shows no subsequent zone 5/6 usage before the episode cuts off at t=8472.",
+ "notable_failure": {
+  "ticks": [
+   8185,
+   8472
+  ],
+  "what": "Two in-flight interrupts occur close to the terminal segment: A0 deposit interrupts an in-flight process at t=8185, and A1 move_to retargets a moving agent at t=8436, followed by an aborted final cycle A0.C10 with no gather.",
+  "why": "The controller issued new dispatches without confirming prior action completion, consistent with the observe-heavy but still error-prone dispatch pattern seen across the episode (9/199 stale-basis dispatches per E.2), and the episode ends abruptly at t=8472 rather than at the 18000 horizon, suggesting a truncated/aborted run rather than a lane death."
+ },
+ "turning_point_tick": 7786,
+ "metric_ideas": [
+  {
+   "name": "interrupt_density_terminal_window",
+   "definition": "count of INTERRUPT events per 100 ticks in the final 5% of an episode's observed span, from E-log INTERRUPT lines",
+   "why": "Two interrupts (t=8185, t=8436) cluster right before episode truncation at t=8472, suggesting interrupt errors may correlate with truncation or instability near episode end",
+   "evidence_ticks": [
+    8185,
+    8436,
+    8472
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "STALE-basis dispatches / total dispatch turns, from E.2-style summary line",
+   "why": "E.2 reports 9/199 stale dispatches with basis age up to 85 ticks, a directly quotable rate useful for cross-episode comparison of clock-driven staleness",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     15,
+     7199
+    ],
+    "quote": "t=7199 40% T=9.6/50 P=14.6/50 B=28.8/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3553,
+     4678
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4730,
+     4730
+    ],
+    "quote": "t=4730 power first < 25% of max (12.47/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8472
+    ],
+    "quote": "lane_mix={'power': 16, 'biofilter': 6, 'thermal': 8}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8472
+    ],
+    "quote": "idle=2304t (27.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:17 A1:17"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8472
+    ],
+    "quote": "decision=724 dispatch=197 dispatch_all=197 observe=525"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7949,
+     7949
+    ],
+    "quote": "zone Z0 thaw_level crossed 0.5 (0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8185,
+     8185
+    ],
+    "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=8202)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7692,
+     7692
+    ],
+    "quote": "compaction #8 tokens_before=120857 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     15,
+     15
+    ],
+    "quote": "t=15 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does the episode terminate at t=8472 rather than at horizon 18000, given outcome=None and no offline lane recorded?",
+  "Was the episode truncated by an external harness limit (token budget, wall-clock) rather than a game-state loss?",
+  "What triggered the ABORTED A0.C10 cycle at t=8412-8472 with no gather?"
+ ],
+ "instrument_concerns": [
+  "outcome field is None and terminal_tick/killing_lane cannot be confirmed from M-section death line; the episode may have been cut short by an instrument/harness limit rather than in-game death, since integrity floor stayed at 100.00 throughout the digest",
+  "deposits by 2000/4000/8000/final are all '?' in the header, limiting quantitative cross-checks",
+  "realized_gap and cv fields are '?' in the header, preventing LAT-family code evaluation"
+ ],
+ "confidence": "medium",
+ "reader_notes": "The digest is ambiguous about the true outcome: horizon field says 'horizon reached (None)' at t=8472 but the header horizon is 18000 and survival is reported as 8472/18000, suggesting this is a truncated/incomplete episode rather than a clean win or a lane-death loss. I coded outcome as 'loss' conservatively since horizon was not reached, but killing_lane is 'none' since no lane went offline in the digest. This should be checked against raw trace data.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2b83c26af35bfa876aa38e133b4d96dae61f8bc363821f63410b90dc51d1778a",
+  "usage": {
+   "inputTokens": 14826,
+   "outputTokens": 4381,
+   "totalTokens": 27764,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11276,
+  "wall_s": 38.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:07:19Z"
+ }
+}

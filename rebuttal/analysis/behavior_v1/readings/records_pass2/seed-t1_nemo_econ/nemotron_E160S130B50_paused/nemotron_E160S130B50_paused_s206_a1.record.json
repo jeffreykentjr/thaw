@@ -1,0 +1,464 @@
+{
+ "unit_id": "seed-t1_nemo_econ/nemotron_E160S130B50_paused/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4557,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      923
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      2088,
+      2678
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4557
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={0: 1, 1: 5} lane_mix={'power': 2, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      4557
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 4} lane_mix={'power': 2, 'thermal': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1882,
+      1882
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3399,
+      3399
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      447,
+      447
+     ],
+     "quote": "A1 gather(resource_node=11) -> started STALE(arrival_bet,age=203)"
+    },
+    {
+     "ticks": [
+      2645,
+      2645
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=269)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      244,
+      244
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1296,
+      1296
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      2289,
+      2289
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      4311,
+      4311
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      3633,
+      4557
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z0 noop:exhausted"
+    },
+    {
+     "ticks": [
+      4557,
+      4557
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3633,
+      3633
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3922,
+      4311
+     ],
+     "quote": "integrity 63.5->24.5 over 10 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3633,
+      4557
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3400,
+      3400
+     ],
+     "quote": "The wait_for didn't advance time because agent 1 is exhausted and can't process. Let me use advance_ticks to move time forward and let agent 1 regenerate energy."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_regen_confusion",
+   "definition": "controller repeatedly re-checks/re-tries process on an exhausted agent while iteratively increasing wait durations, unsure of the exhaustion threshold.",
+   "evidence": [
+    {
+     "ticks": [
+      1933,
+      1933
+     ],
+     "quote": "The agent still shows as exhausted even with 9 energy. Let me check the energy costs for processing"
+    },
+    {
+     "ticks": [
+      3481,
+      3481
+     ],
+     "quote": "Agent 1 is still exhausted even with 12.25 energy. Let me check the rules to understand the exhaustion mechanic better"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a reasonable runway analysis, correctly identifying power as the shortest-runway lane at t=1, but repeated failed_precondition process calls at t=244 and t=1296 show it misjudging gather completion timing. Around t=1882 agent 1 became exhausted and the controller spent many turns (t=1882-2034, t=3399-3633) waiting and re-testing process calls without understanding the exhaustion mechanic, burning simulated time while power's buffer kept draining. Power crossed below 10% at t=3117 and went fully offline at t=3633, triggering integrity decline that accelerated through t=3922-4311 as the controller pivoted, too late, to gathering more CryoCrystal. By the terminal segment (t=4073-4557) power stayed at 0.00 the entire time while the controller cycled wait_for and process on thermal/biofilter deposits, and integrity reached zero at t=4557, ending the episode in a single-lane power starvation death.",
+ "notable_failure": {
+  "ticks": [
+   1882,
+   3633
+  ],
+  "what": "Agent 1 repeatedly attempted to process while exhausted (t=1882, 1933, 3399, 3480, 3532) and the controller iterated small wait_for/advance_ticks increments instead of committing a longer wait, consuming simulated time while power buffer drained to zero at t=3633.",
+  "why": "Misunderstanding of the exhaustion/energy-regeneration mechanic (confirmed at t=3400 and t=3481 reasoning lines) caused repeated failed process dispatches and delayed the power-focused deposit cycle past the point where power's runway ran out."
+ },
+ "turning_point_tick": 3633,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_recovery_latency",
+   "definition": "ticks elapsed between first exhausted-agent failure and the first successful action by that agent, computed from E-log exhausted entries and the next success line",
+   "why": "episode shows agent 1 exhausted from t=1882 to t=2035 and again from t=3399 to t=3634, directly delaying power deposits",
+   "evidence_ticks": [
+    1882,
+    2035,
+    3399,
+    3634
+   ]
+  },
+  {
+   "name": "lane_offline_reaction_lag",
+   "definition": "ticks between a lane's buffer crossing below 10 percent (M milestone) and the next deposit into that lane",
+   "why": "power crossed below 10% at t=3117 but no power deposit occurred before offline at t=3633",
+   "evidence_ticks": [
+    3117,
+    3633
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3633,
+     4557
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     923
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3117,
+     3117
+    ],
+    "quote": "power first < 10% of max (4.33/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/8/9/9"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "idle=1615t (35.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:9 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 3/57 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     244,
+     244
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2289,
+     2289
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3633,
+     4557
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exact energy threshold triggers 'exhausted' status, and did the controller ever receive a clear rules answer from get_rules at t=3533/t=4311?",
+  "Why did A0's gather trips consistently return only 1 slot despite node having supply (batch1 pattern) \u2014 was this a tool constraint or a controller choice?",
+  "What caused the repeated failed_precondition 'out of range: 94.9 > 10.0' error at t=244/t=1296 \u2014 was this an input-slot capacity misread?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries (t=2289, t=4311) are unavailable, removing any mid-episode plan-state visibility for R10 assessment.",
+  "The get_rules call at t=3533/t=4311 apparently returned only a partial excerpt ('The get_rules tool didn't show the full rules, just a excerpt'), possibly limiting the model's ability to resolve the exhaustion mechanic confusion.",
+  "Paused arm clock_use via advance_ticks/wait_for makes it hard to separate genuine deliberation cost from mechanical energy-regen waiting; several turns are pure exhaustion polling rather than decision cost."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane (power) starvation death driven substantially by an energy/exhaustion misunderstanding for agent 1 that ate large amounts of simulated time in a paused arm (where time cost is otherwise free except for the world clock during wait_for/advance_ticks). The model's own reasoning traces (R.106, R.109, R.111, R.115) explicitly show repeated confusion about the exhaustion threshold, directly supporting META.mechanics_misbelief and the EMG.energy_regen_confusion code. Batch size stayed at 1 slot per trip throughout (STRAT.batch1), well below the DP ideal of 4, contributing to slow lane replenishment even before the exhaustion episodes.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ad5489e3da8f707a6d33cec14ddac96a5f0fd900a70bd89872ce54b02b3b84a7",
+  "usage": {
+   "inputTokens": 21247,
+   "outputTokens": 4400,
+   "totalTokens": 34204,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.27813,
+  "wall_s": 38.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:16:50Z"
+ }
+}

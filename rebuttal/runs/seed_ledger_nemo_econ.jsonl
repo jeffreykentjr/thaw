@@ -1,0 +1,3 @@
+{"key": "seed-nemo_econ:nemotron_E133B50_paused:seed=0:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-05T13:45:28.721862+00:00"}
+{"actual_usd": 3.1178160999999998, "key": "seed-nemo_econ:nemotron_E133B50_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T14:02:27.832453+00:00"}
+{"key": "seed-nemo_econ:nemotron_E160S130B50_paused:seed=0:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-05T14:02:27.836026+00:00"}

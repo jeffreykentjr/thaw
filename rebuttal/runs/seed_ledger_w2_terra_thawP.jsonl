@@ -1,0 +1,14 @@
+{"key": "seed-w2_terra_thawP:terra_THAW_paused:seed=201:attempt=1", "reserved_usd": 14.0, "status": "reserved", "timestamp": "2026-09-05T16:59:43.966845+00:00"}
+{"actual_usd": 11.770546920000001, "key": "seed-w2_terra_thawP:terra_THAW_paused:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-05T17:18:40.765632+00:00"}
+{"key": "seed-w2_terra_thawP:terra_THAW_paused:seed=202:attempt=1", "reserved_usd": 14.0, "status": "reserved", "timestamp": "2026-09-05T17:18:40.766724+00:00"}
+{"actual_usd": 15.88179241, "key": "seed-w2_terra_thawP:terra_THAW_paused:seed=202:attempt=1", "status": "settled", "timestamp": "2026-09-05T17:43:12.958393+00:00"}
+{"key": "seed-w2_terra_thawP:terra_THAW_paused:seed=203:attempt=1", "reserved_usd": 15.88179241, "status": "reserved", "timestamp": "2026-09-05T17:43:12.962089+00:00"}
+{"actual_usd": 15.17343938, "key": "seed-w2_terra_thawP:terra_THAW_paused:seed=203:attempt=1", "status": "settled", "timestamp": "2026-09-05T18:06:37.127597+00:00"}
+{"key": "seed-w2_terra_thawP:terra_THAW_paused:seed=204:attempt=1", "reserved_usd": 15.88179241, "status": "reserved", "timestamp": "2026-09-05T18:06:37.129232+00:00"}
+{"actual_usd": 14.97748494, "key": "seed-w2_terra_thawP:terra_THAW_paused:seed=204:attempt=1", "status": "settled", "timestamp": "2026-09-05T18:30:17.830474+00:00"}
+{"key": "seed-w2_terra_thawP:terra_THAW_paused:seed=205:attempt=1", "reserved_usd": 15.88179241, "status": "reserved", "timestamp": "2026-09-05T18:30:17.832103+00:00"}
+{"actual_usd": 15.727897900000002, "key": "seed-w2_terra_thawP:terra_THAW_paused:seed=205:attempt=1", "status": "settled", "timestamp": "2026-09-05T18:53:36.157896+00:00"}
+{"key": "seed-w2_terra_thawP:terra_THAW_paused:seed=206:attempt=1", "reserved_usd": 15.88179241, "status": "reserved", "timestamp": "2026-09-05T18:53:36.159280+00:00"}
+{"actual_usd": 13.63007756, "key": "seed-w2_terra_thawP:terra_THAW_paused:seed=206:attempt=1", "status": "settled", "timestamp": "2026-09-05T19:15:44.105689+00:00"}
+{"key": "seed-w2_terra_thawP:terra_THAW_paused:seed=207:attempt=1", "reserved_usd": 15.88179241, "status": "reserved", "timestamp": "2026-09-05T19:15:44.107353+00:00"}
+{"actual_usd": 14.66361886, "key": "seed-w2_terra_thawP:terra_THAW_paused:seed=207:attempt=1", "status": "settled", "timestamp": "2026-09-05T19:38:19.662614+00:00"}

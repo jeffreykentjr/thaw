@@ -1,0 +1,252 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/dp_replay_L0_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-30)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L0_k1"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "the digest contains only a cell-level aggregate table across seeds with no per-tick event, cycle, or controller-turn detail, precluding fine-grained behavioral coding.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 idle fraction median: 0.971"
+    }
+   ]
+  }
+ ],
+ "narrative": "This unit is a 30-seed aggregate of the dp_replay ideal on level0_1x, and every seed reaches the horizon at t=18000 with outcome=win and first_offline=None, so no lane ever went offline across the run. Deposit accumulation is identical across all 30 seeds, rising from 16 at t=2000 to 32 at t=4000, 44 at t=8000, and 100 at t=18000, indicating a deterministic scripted policy. The median cycle length is 1196 ticks and the median idle fraction is 0.971 at t=0-18000, consistent with the DP idling in safe rounds rather than continuous gathering. No event log, cycle table, or controller-turn data is present in this digest, so no tick-level mechanics, coordination, or error codes can be cited beyond the aggregate summary.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No failure occurred; all 30 seeds won with first_offline=None.",
+  "why": "The digest provides only the aggregate table; it shows a clean win across every seed with no offline interval to explain a failure."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_accumulation_curve_variance",
+   "definition": "variance across seeds of deposits-by-tick at fixed checkpoints (2000, 4000, 8000, 18000)",
+   "why": "this episode shows zero variance across all 30 seeds' deposit curves, suggesting a fully deterministic scripted or DP-derived policy worth quantifying as a stability metric",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_at_safe_margin",
+   "definition": "idle fraction reported at t=0-18000 as ratio of idle ticks to horizon, cross-referenced against runway safety per lane",
+   "why": "the median idle fraction of 0.971 is very high for a winning run, matching the rubric's prediction that dp_replay idles only in safe rounds (R5)",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L0_k1 seeds=30 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16.0 4000:32.0 8000:44.0 18000:100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.971"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 1196t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L0_k1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L0_k1 seeds=30 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L0_k1"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the per-cycle trip tables look like for individual seeds -- batch sizes, lane assignments, agent division of labor?",
+  "Is the 0.971 idle fraction driven by DP-optimal safe-round idling or by long transit/process durations counted as idle?",
+  "Are there any event-log entries (errors, station contention, world changes) suppressed by this aggregate-only digest format?",
+  "Which lane (thermal/power/biofilter) received the least buffer margin across the run, given L0's biofilter-binding structure noted in the rubric?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only the cell-level aggregate (section A) with per-seed one-line summaries; there is no M, T, E, C, S, R, or X section, so almost all codebook codes requiring tick-level cycle/event evidence cannot be assigned even though the outcome (win, no offline) is clear.",
+  "errors=0 is reported at the cell level but no event log is present to confirm what error categories were tracked or excluded."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is an aggregate-only digest (30 seeds of the dp_replay ideal on level0_1x) with no cycle table, event log, or controller-turn detail, so the reading record is necessarily thin on codebook codes that require tick-level citations (STRAT, COORD, TURN, ERR, ADAPT, LAT, META). The outcome is unambiguous (uniform win, first_offline=None across all seeds) and several rubric dimensions can be judged from the aggregate numbers alone (deposits, idle fraction, offline histogram), but dimensions requiring per-lane buffer trajectories, batch-size counts, or coordination patterns are marked not_applicable for lack of citable evidence in this digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f13c890000d1bee2fe62a65e6aa1a4a1cd5471ab85cbe858430440ecef605c5f",
+  "usage": {
+   "inputTokens": 2389,
+   "outputTokens": 2985,
+   "totalTokens": 13931,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05451,
+  "wall_s": 29.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:33:43Z"
+ }
+}

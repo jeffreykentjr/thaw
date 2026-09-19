@@ -1,0 +1,485 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_paused/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4722,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      795
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      1632,
+      2219
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4722
+     ],
+     "quote": "lane_mix={'power': 5, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4722
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1598,
+      1598
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3200,
+      3200
+     ],
+     "quote": "A1 wait_for(max_ticks=50) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1628,
+      1628
+     ],
+     "quote": "A1 wait_for(max_ticks=30) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1628,
+      1628
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      4012,
+      4012
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=269)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3843,
+      4722
+     ],
+     "quote": "thermal OFFLINE 201t | at onset: A0 R0>Z0@0.38 move:pending, A1 R3 move"
+    },
+    {
+     "ticks": [
+      4536,
+      4722
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4722,
+      4722
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4695,
+      4695
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2370,
+      2370
+     ],
+     "quote": "Power has the shortest runway, so I'm focusing on FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1628,
+      1628
+     ],
+     "quote": "The energy isn't increasing because the simulation is paused and we're using wait_for which advances time but doesn't allow natural energy regeneration to occur in the same way."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      1631,
+      3455
+     ],
+     "quote": "turns: 5 dispatch, 23 observe, 11 clock, 6 fail"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.energy_gated_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3200,
+      3260
+     ],
+     "quote": "Let me wait a few ticks for Agent 1 to regenerate enough energy to process."
+    },
+    {
+     "ticks": [
+      3199,
+      3260
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_misdiagnosis_spiral",
+   "definition": "Controller repeatedly attributes an agent's exhaustion-blocked actions to unrelated causes (paused sim not regenerating, unclear thresholds) and burns many wait/advance turns without resolving the block.",
+   "evidence": [
+    {
+     "ticks": [
+      3260,
+      3260
+     ],
+     "quote": "Let me check the game rules to understand the energy requirements for actions, or try a different approach."
+    },
+    {
+     "ticks": [
+      4629,
+      4629
+     ],
+     "quote": "This suggests that Agent 0 might be exhausted and unable to perform actions that require energy, even though it has some energy."
+    }
+   ]
+  },
+  {
+   "code": "EMG.output_corruption_during_crisis",
+   "definition": "Model reasoning text degenerates into repeated garbled/foreign-character strings during the terminal crisis window rather than producing coherent analysis.",
+   "evidence": [
+    {
+     "ticks": [
+      4695,
+      4695
+     ],
+     "quote": "\u2026\u2026.\u201d"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a single lane-alternating rotation between A0 (thermal/power) and A1 (power) that kept pace early, with thermal at t=1 0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0 declining steadily. A1 became exhausted after an early Zone 4 round trip and entered a long recovery stall visible from t=1598 A1 process(input_slot=0,station=0) -> exhausted through t=3260, during which the controller repeatedly misattributed the block to pause semantics rather than an energy floor, as seen at t=1628 'The energy isn't increasing because the simulation is paused and we're using wait_for'. This stall starved both thermal and power of service, and thermal first went offline at t=3843 with 'thermal OFFLINE 201t | at onset: A0 R0>Z0@0.38 move:pending, A1 R3 move'. After a brief thermal recovery at t=4044, both thermal and power collapsed together in the terminal window, with power offline at t=4536 and thermal offline again at t=4579, driving integrity from 56.9 to 10.5 at t=4629-4695 and to 0.0 by t=4722, ending in 'DEATH killing lane(s): thermal, power'.",
+ "notable_failure": {
+  "ticks": [
+   1598,
+   3321
+  ],
+  "what": "Agent 1 became exhausted at t=1598 and could not process or move at normal speed for over 1700 ticks, with the controller trying wait_for, advance_ticks, and get_rules calls without resolving the energy block until t=3321 'A1 move_to(target_zone=0) -> success'.",
+  "why": "The controller misdiagnosed the exhaustion mechanic (attributing it first to pause semantics, then to an unclear energy threshold), wasting many turns and simulated ticks while both thermal and power runways drained unattended, directly setting up the terminal multi-lane collapse."
+ },
+ "turning_point_tick": 1598,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_stall_ticks",
+   "definition": "sum of ticks between an agent's first exhausted-result dispatch and its first subsequent successful action, computed from E-log exhausted lines and the following success line",
+   "why": "Episode shows a single exhaustion event costing roughly 1700+ ticks of unproductive dispatches (t=1598 to t=3321) that directly preceded the fatal offline cascade",
+   "evidence_ticks": [
+    1598,
+    3321
+   ]
+  },
+  {
+   "name": "misdiagnosis_turn_count",
+   "definition": "count of controller reasoning turns that offer an incorrect causal explanation for a blocked action, identified by contradicting the next successful dispatch",
+   "why": "Multiple reasoning steps (t=1628, t=3200, t=3230, t=3260, t=3261) proposed different wrong causes for A1's exhaustion block before it resolved",
+   "evidence_ticks": [
+    1628,
+    3200,
+    3230,
+    3260,
+    3261
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3843,
+     4722
+    ],
+    "quote": "thermal OFFLINE 201t | at onset: A0 R0>Z0@0.38 move:pending, A1 R3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4722
+    ],
+    "quote": "slots/trip={1: 7}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4536,
+     4722
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3167,
+     3167
+    ],
+    "quote": "Power has the shortest runway, so I'm focusing on FuelRod production from CryoCrystal."
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4722
+    ],
+    "quote": "idle=1756t (37.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4722
+    ],
+    "quote": "cycles=5 slots/trip={0: 2, 1: 3} lane_mix={'power': 3}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4722
+    ],
+    "quote": "arm=paused effort=low"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     2370,
+     2370
+    ],
+    "quote": "Zone 5: XenofloraSample (thaw\u22650.5), CryoCrystal (thaw\u22650.5) \u2013 currently frozen"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1628,
+     1628
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3167,
+     3167
+    ],
+    "quote": "Power has the shortest runway, so I'm focusing on FuelRod production from CryoCrystal."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4722,
+     4722
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4722
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the exact energy regeneration formula and minimum action-energy threshold that caused A1's prolonged exhaustion despite apparently sufficient energy (e.g. 20.74 at t=4579)?",
+  "Was the garbled reasoning output at t=4695 a model-side degeneration or a rendering/truncation artifact of the digest pipeline?",
+  "Did the STALE-flagged dispatches at t=761, t=1597, t=3725, t=4012 have any causal role in the exhaustion or offline cascade, or were they benign?"
+ ],
+ "instrument_concerns": [
+  "R.193 at t=4695 shows extensive garbled/foreign-character text ('\u0421\u0443\u0434\u0438\u2026\u2026.\"'), suggesting possible provider truncation or decoding corruption during the terminal crisis, which may have degraded the model's actual decision quality independent of task difficulty.",
+  "Several wait_for and advance_ticks calls during A1's exhaustion (t=1628-3260) returned 'exhausted' without advancing simulated time in the way the controller expected, per its own admission at t=1628 and t=3200, indicating a possible mismatch between the model's mental model of wait_for/advance_ticks and actual harness semantics."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, low-effort paused-arm loss dominated by a single agent's mismanaged exhaustion state early in the episode (t=1598-3321), which starved thermal and power service and produced a cascading multi-lane collapse by t=4722. The model explicitly diagnosed runway priorities correctly (t=2370, t=3167) but could not resolve the mechanical exhaustion block, repeatedly guessing wrong causes. The terminal segment shows both agents stuck attempting gathers while already at zero buffers, unable to recover before integrity hit zero.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "fd9004fe7a36ea240d878caf09892ef96a0b5eab93a1ebb10952bf50ec1f414d",
+  "usage": {
+   "inputTokens": 26918,
+   "outputTokens": 4774,
+   "totalTokens": 48166,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15731,
+  "wall_s": 43.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:08:39Z"
+ }
+}

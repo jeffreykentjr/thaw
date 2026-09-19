@@ -1,0 +1,210 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k24 (cell aggregate, config=econ_m133_b50_1x)",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 14416,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds=30)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:1 power:28 thermal:1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14416
+     ],
+     "quote": "t=0-14416 seed=30 outcome=loss first_offline=power deposits={'2000': 13, '4000': 24, '8000': 58, '18000': 99} cycle_med=1052 idle=0.533"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 seed=1 outcome=win first_offline=power deposits={'2000': 15, '4000': 26, '8000': 57, '18000': 137} cycle_med=985 idle=0.531"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 seed=7 outcome=win first_offline=None deposits={'2000': 12, '4000': 24, '8000': 58, '18000': 137} cycle_med=1010 idle=0.512"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_baseline",
+   "definition": "aggregate idle fraction stays near or above 0.5 across nearly all seeds regardless of outcome, suggesting idle time is structural to the policy/gap rather than outcome-linked.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 idle fraction median: 0.516"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across the 30-seed cell, power is overwhelmingly the first lane to fail, with 28 of 30 seeds showing first_offline=power (t=0-18000) against a single thermal case and one none. Losses cluster at earlier terminal ticks, from t=14416 (seed=30) through t=17951 (seed=4), while the nine wins all reach the t=18000 horizon, several after an initial power offline that was subsequently recovered (t=0-18000, seed=1). Deposit trajectories separate winners from losers by t=8000, where losing seeds plateau near 55-58 total deposits while winning seeds reach 57-62, and this gap widens further by t=18000 (99-135 for losses versus 130-142 for wins). Idle fraction stays uniformly high (median 0.516 at t=0-18000) across both outcomes, indicating idle time alone does not discriminate win from loss in this cell. The single thermal-first-offline seed (seed=15, terminal t=16201) is an outlier against the otherwise power-dominated failure pattern.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   14416
+  ],
+  "what": "Seed=30 lost earliest in the cell, with power offlining first and only 99 total deposits accrued by t=18000 window (episode ended t=14416).",
+  "why": "Power's drain outpaced the policy's deposit cadence from an early point, consistent with the cell-wide pattern in which power was first-offline in 28 of 30 seeds (t=0-18000, 'first-offline-lane histogram: none:1 power:28 thermal:1'), indicating a systemic undersupply to the power lane rather than an isolated error in this seed."
+ },
+ "turning_point_tick": 8000,
+ "metric_ideas": [
+  {
+   "name": "power_deposit_rate_by_bin",
+   "definition": "deposits to the power lane specifically (not aggregate deposits) computed per tick-bin from trace deposit events, compared against the drain-implied requirement",
+   "why": "the aggregate deposit counts at t=2000/4000/8000/18000 conflate all three lanes; since power is the near-universal first-offline lane (28/30 seeds), a lane-specific rate would show exactly when the shortfall opens relative to drain",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "win_loss_deposit_gap_at_8000",
+   "definition": "difference in cumulative deposits between winning and losing seeds at t=8000, computed from the deposits-by-tick field per seed",
+   "why": "this digest shows winners at 58-62 deposits by t=8000 versus losers at 55-58, a small but consistent early gap that predicts the terminal outcome well before terminal_tick",
+   "evidence_ticks": [
+    8000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:1 power:28 thermal:1"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14416
+    ],
+    "quote": "t=0-14416 seed=30 outcome=loss first_offline=power"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.516"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=econ-screen-v1/heuristic_E133B50_k24 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=9 losses=21"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=econ-screen-v1/heuristic_E133B50_k24 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What per-agent cycle-level data (T table, E events) underlies these aggregates, and does it show consistent lane-neglect of power specifically versus thermal/biofilter?",
+  "What is the k=24 dispatch gap doing mechanistically to starve power relative to the other two lanes?",
+  "Are the win seeds' recoveries (power first_offline then win) driven by a specific tactical shift visible in per-seed cycle tables?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only the cell-aggregate (A) section; no T/E/C/S/R/X segments are present, so no per-cycle, per-event, or per-turn evidence is available to support codes below the aggregate level.",
+  "All codes and rubric judgments in this record are necessarily inferred from summary statistics only; fine-grained codebook codes requiring cycle-level or event-level citations (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be assigned from this digest."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is exclusively a Cell Aggregate (A) table across 30 seeds for a heuristic controller on config econ_m133_b50_1x; it lacks any per-agent cycle table, event log, controller-turn, compaction summary, or reasoning sections. Because the codebook's evidence rules for most STRAT/COORD/TURN/ERR/ADAPT/LAT/META codes require T/E/C/S/R/X-level citations, almost none of those codes can be responsibly assigned; only the DEATH/WIN family and a couple of R-dimension judgments are supportable directly from the aggregate. The unit_id field is a best guess built from the header line since no explicit per-episode unit_id is given; this is a cell-level digest, not a single-episode digest, which is a mismatch with the schema's implied single 'episode' framing.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0217670452fb3cdb3919a6d31a029d322873f38eef16c1f3e82a9c88d88e5054",
+  "usage": {
+   "inputTokens": 2414,
+   "outputTokens": 3066,
+   "totalTokens": 14037,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.0558,
+  "wall_s": 30.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:42:19Z"
+ }
+}

@@ -1,0 +1,572 @@
+{
+ "unit_id": "seed-p_luna_inj4/luna_LATSTRESS_injected/s205_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2252,
+      2383
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      345
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      32,
+      357
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      345
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      1011,
+      1223
+     ],
+     "quote": "gather x2 node7x2 ore 10u"
+    },
+    {
+     "ticks": [
+      2252,
+      2383
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=15 slots/trip={1: 1, 2: 11, 3: 1, 4: 2} lane_mix={'thermal': 26, 'biofilter': 6, 'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=18 slots/trip={2: 16, 4: 2} lane_mix={'power': 34, 'biofilter': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      903,
+      903
+     ],
+     "quote": "t=903 power first < 25% of max (7.46/30)"
+    },
+    {
+     "ticks": [
+      634,
+      803
+     ],
+     "quote": "deposit x2 power [P 8.0->12.8]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1856,
+      1890
+     ],
+     "quote": "power OFFLINE 34t | at onset: A0 Z1 gather, A1 Z0 move:success"
+    },
+    {
+     "ticks": [
+      3087,
+      3276
+     ],
+     "quote": "power OFFLINE 189t | at onset: A0 Z0 process:started, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1856,
+      1890
+     ],
+     "quote": "power OFFLINE 34t"
+    },
+    {
+     "ticks": [
+      2042,
+      2052
+     ],
+     "quote": "power OFFLINE 10t"
+    },
+    {
+     "ticks": [
+      2869,
+      2985
+     ],
+     "quote": "power OFFLINE 116t"
+    },
+    {
+     "ticks": [
+      3087,
+      3276
+     ],
+     "quote": "power OFFLINE 189t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3382,
+      3500
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 R0>Z0@0.80 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "T=13.9/30 P=0.0/30(OFF) B=3.3/30 I=27.5"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1856,
+      1856
+     ],
+     "quote": "t=1856 integrity first < 100 (99.70)"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 integrity floor 27.55"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      1856,
+      1890
+     ],
+     "quote": "power OFFLINE 34t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      580,
+      580
+     ],
+     "quote": "Prioritize the shortest runway, especially Power, then Biofilter/Thermal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3330,
+      3330
+     ],
+     "quote": "A Power-offline episode lasted long enough to lower integrity from ~75 to ~46."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3490,
+      3490
+     ],
+     "quote": "A0 gather(resource_node=10) -> started +5t STALE(ended,age=5)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "decision=519 dispatch=283 dispatch_all=283 observe=236"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deep_node_travel_escalation",
+   "definition": "controller shifts a lane's carrier to progressively farther/longer-route nodes as the near node depletes, increasing per-cycle transit ticks",
+   "evidence": [
+    {
+     "ticks": [
+      2471,
+      2644
+     ],
+     "quote": "t=2471-2644 A1.C14 Z0>Z4 24t | gather x2 node11x2 cryo 10u"
+    },
+    {
+     "ticks": [
+      2645,
+      2834
+     ],
+     "quote": "t=2645-2834 A1.C15 Z0>Z4 25t | gather x2 node11x2 cryo 10u"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with clean parallel role assignment, thermal/biofilter to A0 and power to A1, and full 4-slot trips at t=21 and t=32, but power's runway erodes quickly, crossing below 25% at t=903 and below 10% at t=1327. The first power offline interval hits at t=1856 and recurs three more times by t=3087-3276, each time reported and 'fixed' in the compaction summaries (t=1713, t=2247, t=2780, t=3330) yet the underlying cause, a lane run too close to zero with A1's carrier cycling long Z3/Z4 hauls, is never structurally corrected. Integrity begins draining at t=1856 and by t=3087-3276 a 189-tick outage drives integrity from 75.1 to 46.6, and the final outage starting t=3382 never recovers before the horizon at t=3500. Despite the terminal power collapse (P=0.0/30(OFF) at t=3500) and integrity floor of 27.55, the episode is scored a win because integrity never reached zero by the horizon tick t=3500.",
+ "notable_failure": {
+  "ticks": [
+   3087,
+   3276
+  ],
+  "what": "A 189-tick power offline interval beginning at t=3087 while both agents were occupied with process/deposit at Z0, driving integrity from 75.1 to 46.6",
+  "why": "Power's runway was repeatedly allowed to run to zero because A1's cryo hauls migrated to farther nodes (Z3 then Z4, seen at t=2471 with a 24-tick trip) as regeneration lagged demand, lengthening cycle time and outpacing the drain rate; the controller's compaction summaries flagged Power as 'critical' but did not shorten haul distance or add a second carrier."
+ },
+ "turning_point_tick": 2869,
+ "metric_ideas": [
+  {
+   "name": "power_runway_vs_haul_distance",
+   "definition": "per-cycle round-trip transit time for the carrier serving the binding lane, tracked against the lane's runway (buffer/drain) at departure",
+   "why": "The episode shows power outages coinciding with A1's shift from Z3 (near) to Z4 (far) hauls, lengthening cycle time beyond the lane's shrinking runway",
+   "evidence_ticks": [
+    2471,
+    2869
+   ]
+  },
+  {
+   "name": "offline_interval_recurrence_count",
+   "definition": "count of distinct offline intervals for a single lane before death or horizon, from M offline lines",
+   "why": "Power went offline and recovered four times (t=1856, t=2042, t=2869, t=3087) before a fifth unresolved outage at t=3382, showing degrading recovery capacity over the episode",
+   "evidence_ticks": [
+    1856,
+    2042,
+    2869,
+    3087,
+    3382
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "T=13.9/30 P=0.0/30(OFF) B=3.3/30 I=27.5"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "A1 SUMMARY cycles=18 slots/trip={2: 16, 4: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1856,
+     1890
+    ],
+    "quote": "power OFFLINE 34t | at onset: A0 Z1 gather, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     700,
+     700
+    ],
+    "quote": "t=700 20% T=15.2/30 P=9.4/30 B=26.3/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "A0 SUMMARY cycles=15 slots/trip={1: 1, 2: 11, 3: 1, 4: 2} lane_mix={'thermal': 26, 'biofilter': 6, 'power': 2} mean_cycle=231t idle=2632t (75.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:15 A1:14"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 27/283 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     580,
+     580
+    ],
+    "quote": "Z5 resources and Z6 ore require thaw >=0.5; currently thaw is 0 everywhere."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3490,
+     3490
+    ],
+    "quote": "A0 gather(resource_node=10) -> started +5t STALE(ended,age=5)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3330,
+     3330
+    ],
+    "quote": "Power is the main priority because it has the shortest runway; thermal next; biofilter can be replenished less frequently."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3382,
+     3500
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 R0>Z0@0.80 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "mean_cycle=192t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was A1's decision to shift to Z4 (t=2471) an explicit response to node depletion at Z3, or an independent controller choice unrelated to depletion events?",
+  "Did the win occur because integrity floor 27.55 stayed above zero purely due to horizon timing, and would a slightly longer horizon have produced a loss?",
+  "What fraction of A0/A1 idle time (75.2%/69.9%) was energy-gated versus decision-latency-gated?"
+ ],
+ "instrument_concerns": [
+  "STALE flags appear on the two final gather/move dispatches (t=3490, t=3495) right at the terminal segment, raising the question of whether the near-death dispatches were built on outdated observation bases due to clock advancement under the injected latency arm.",
+  "The compaction summaries (S.1-S.6) consistently state a coherent plan and never show META.summary_unavailable or META.state_error, suggesting the model's self-reporting was reliable throughout, but this could mask basis staleness not reflected in prose."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a nominal win with severe safety-margin failure: integrity fell to 27.55 and power was offline at the horizon tick itself. The outcome label (win) reflects only that integrity did not hit zero by t=3500, not that the lane management was sound; R11 and R3 clearly fail despite the win outcome, consistent with WIN.recovered rather than WIN.clean. The recurring power outages (four resolved, one unresolved at death) show a genuine death-spiral pattern arrested only by the horizon cutoff.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f36605152263c7f3f1601529f151cd5e47dc72c738c2d46b1bac25b9f5207368",
+  "usage": {
+   "inputTokens": 15606,
+   "outputTokens": 5263,
+   "totalTokens": 31670,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.27321,
+  "wall_s": 45.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:38:14Z"
+ }
+}

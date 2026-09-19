@@ -1,0 +1,220 @@
+{
+ "unit_id": "econ-probe-s2-terra/terra_E140_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "E.1",
+  "E.2"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_terminal",
+   "definition": "episode terminates immediately due to a provider/infra failure before any decision turn occurs, not due to any in-game mechanic.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 E.1 provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 E.2 final_state -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=0 the episode begins with all three lanes at their starting buffers (thermal 20/100, power 25/100, biofilter 20/100) and integrity at 100. Before any controller decision turn could be issued, the provider request at t=0 failed, immediately terminating the episode as recorded in E.1 and E.2. No dispatches, observes, or other controller actions occurred, as confirmed by the trip/cycle table and controller turn use sections both showing zero activity at t=0. The horizon line at t=0 explicitly marks the outcome as provider_failure, meaning survival was 0/18000 ticks with no gameplay behavior to evaluate.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "The provider request failed at t=0 (E.1 provider_request -> provider_failure), producing an immediate terminal state (E.2 final_state -> provider_failure) with zero decision turns taken.",
+  "why": "This is an infrastructure/model-provider failure rather than a gameplay or mechanics failure; the episode never advanced past t=0 so no in-game behavior (gathering, processing, depositing) could occur."
+ },
+ "turning_point_tick": 0,
+ "metric_ideas": [
+  {
+   "name": "provider_failure_rate",
+   "definition": "fraction of episodes per model/condition that terminate with outcome=provider_failure at t=0 with zero decision turns, computable from header outcome field and turn counts",
+   "why": "This episode shows a complete infra-level failure that should be excluded from or flagged separately in behavioral analysis since it carries no gameplay signal",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=provider_failure survival=0/18000"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 dispatch balance -"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-1800 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 (empty)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=provider_failure survival=0/18000"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specific provider error (timeout, rate limit, malformed response) caused the failure at t=0?",
+  "Was this failure retried, and would a retry have allowed the episode to proceed normally?",
+  "Should provider_failure episodes be excluded from behavioral scoring entirely rather than scored as losses?"
+ ],
+ "instrument_concerns": [
+  "The episode terminated due to an infrastructure/provider failure (E.1, E.2) rather than any model or mechanics behavior, so this digest contains no evaluable gameplay; the harness's provider_failure classification makes all rubric dimensions not_applicable rather than reflecting model competence or error.",
+  "censored=False infra_excluded=True in the header suggests the harness itself flags this as an infra exclusion candidate, which conflicts with treating it as a scoreable loss outcome."
+ ],
+ "confidence": "high",
+ "reader_notes": "This digest documents a degenerate episode: a provider_failure at t=0 with zero decision turns, zero dispatches, and no compactions. There is no controller behavior to code against the codebook or rubric; all codes and rubric dimensions are correctly marked not_applicable or omitted. The only substantive content is the infra-level failure itself, captured as an emergent code EMG.provider_failure_terminal.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f2f5adcee1d94b1cfd7fd39fd39b632c20aea147e10675324bf6c26c50cb614c",
+  "usage": {
+   "inputTokens": 786,
+   "outputTokens": 2358,
+   "totalTokens": 11701,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.0403,
+  "wall_s": 21.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:11:58Z"
+ }
+}

@@ -1,0 +1,213 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13017,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13017
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell aggregate over three seeds of the heuristic K1 controller on econ_m160_s130_b50_1x, all ending in loss at t=13017 with power as the first-offline lane in every seed. Deposit cadence was identical across seeds, reaching 16 by t=2000, 34 by t=4000, 68 by t=8000, and 85 by t=18000, though the episode terminated at t=13017 before the horizon of 18000 was reached. The median cycle length was 591 ticks and idle fraction was 0.000 across all three seeds, suggesting continuous agent activity with no idle spans. The uniform outcome and identical deposit trajectories across seeds (seed=1, seed=2, seed=3) indicate a deterministic or near-deterministic failure mode tied to power-lane supply shortfall rather than seed-specific variance.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   13017
+  ],
+  "what": "All three seeds died with power as the first-offline lane at t=13017, short of the 18000-tick horizon.",
+  "why": "The digest shows identical deposit cadence and zero idle time across seeds, implying the heuristic K1 policy could not sustain power lane supply against its drain rate on this config, consistent with the rubric's prediction that K1/heuristic may still fall short on power on harder configs."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_runway_at_death",
+   "definition": "power buffer level and drain rate at the tick preceding first-offline, computed from trace M lines",
+   "why": "The aggregate shows power as the uniform first-offline lane across all three seeds but the underlying M milestone data is not present in this digest to confirm runway margins",
+   "evidence_ticks": [
+    13017
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13017
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the power buffer level and drain rate immediately before offline at t=13017 in each seed?",
+  "Were there per-agent cycle tables (T), event logs (E), or milestone lines (M) available for these seeds to confirm STRAT/COORD/ERR codes?",
+  "Was the identical deposit trajectory across all three seeds due to a deterministic policy or a coincidence of seeding?",
+  "What specific mechanic caused power to run out despite zero idle time and continuous deposit cadence?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only the cell aggregate (section A) with no T/E/M/C/S/R sections, so no per-cycle, per-event, or per-agent evidence is available to support most codebook codes.",
+  "The aggregate reports identical per-seed deposit counts and cycle medians, which may indicate the underlying per-seed trace data was not independently varied or the digest collapsed seed-level detail."
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest provided is only a cell-level aggregate (section A) rather than a full episode digest with cycle tables, event logs, or controller turn data. Coverage is limited to the aggregate summary; no A<agent>.C<n> or E.<n> segment ids are present in this digest, so the coverage_attestation lists only the 'A' aggregate section itself. Most codebook codes requiring cycle-line or event-line evidence cannot be assigned. Rubric judgments are made cautiously from aggregate deposit/idle/outcome statistics only.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0a1368cdff8e1e32f659a53cceeeef792e36f7c9042f25a634217dab3f70e5ca",
+  "usage": {
+   "inputTokens": 472,
+   "outputTokens": 2484,
+   "totalTokens": 11513,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04124,
+  "wall_s": 22.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:18:35Z"
+ }
+}

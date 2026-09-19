@@ -1,0 +1,216 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_FLOODR3_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12585,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.aggregate"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12585
+     ],
+     "quote": "t=0-12585 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell-level aggregate over three seeds of the heuristic controller on FLOODR3, not a per-tick episode trace, so behavioral codes cannot be cited at fine granularity; all three seeds ended in loss at t=12585 with power as the first-offline lane. Deposit medians climbed steadily from t=2000 to t=18000 (15, 31, 59, 64) yet were insufficient to prevent power lane collapse by t=12585. The median cycle length of 880t and idle fraction of 0.121 are reported only as aggregate statistics without cycle-level (T) or event-level (E) evidence to substantiate specific STRAT, COORD, TURN, ADAPT, ERR, or LAT codes. Because the digest lacks A<agent>.C<n> cycle rows and E.<n> event rows, most rubric dimensions and codebook behaviors cannot be evidenced beyond the outcome-level DEATH code drawn from the first-offline-lane histogram at t=0-12585.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12585
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=12585, per 't=0-12585 first-offline-lane histogram: power:3'",
+  "why": "The digest gives no cycle- or event-level detail to determine the mechanism (e.g., flood detour failure, dispatch gap, or lane neglect) that caused power to run out; only the aggregate outcome is available."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_growth_rate_by_bin",
+   "definition": "slope of deposits-by-tick median across the reported bins (2000/4000/8000/18000) to quantify whether deposit cadence kept pace with drain",
+   "why": "the aggregate shows deposits plateauing between t=8000 (59) and t=18000 (64) while the episode terminated at t=12585, suggesting a stall in deposit growth prior to death",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cycle-length median (median of per-seed medians): 880t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 idle fraction median: 0.121"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 survival min/p25/median/p75/max=12585/12585/12585/12585/12585"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cell=behavior-heuristic-ref-v1/heuristic_FLOODR3_k16 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cell=behavior-heuristic-ref-v1/heuristic_FLOODR3_k16 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 seed=1 outcome=loss first_offline=power"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Which specific flood windows occurred and did the agents attempt the z0->z5->z3 bypass or wait?",
+  "What was the power lane's buffer trajectory (runway) in the ticks immediately before t=12585?",
+  "Were there cycle-level (T) or event-level (E) records available in the raw trace that were omitted from this aggregate digest?",
+  "Was the loss at t=12585 identical in mechanism across all three seeds or coincidentally the same tick?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-level aggregate statistics (A section) with no per-agent cycle table (T), event log (E), controller turn use (C), compaction summaries (S), or reasoning (R) sections, severely limiting code assignment and rubric evidencing.",
+  "All three seeds report identical deposit counts and cycle medians, which may indicate the aggregate collapses seed-level variance or that the scripted heuristic is deterministic across seeds under this config."
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest provided is an aggregate summary only, lacking the granular cycle/event/turn sections referenced throughout the codebook and rubric. Only outcome-level and lane-level death information could be reliably cited; most codebook behaviors (STRAT, COORD, TURN, ADAPT, ERR, LAT, META) could not be evidenced from this material and were omitted per the cite-or-omit rule.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a5d6d794467527323a5b12b19bc96df7359869c12e5031fada4feddd96bc0d20",
+  "usage": {
+   "inputTokens": 469,
+   "outputTokens": 2567,
+   "totalTokens": 11593,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04248,
+  "wall_s": 24.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:22:05Z"
+ }
+}

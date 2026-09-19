@@ -267,3 +267,176 @@ def test_build_report_and_markdown(tmp_path):
     assert "luna_L0_paused" in md
     assert "decision_eff" in md
     assert "power_gather_rate" in md
+
+
+# ---------------------------------------------------------------------------
+# Clock actions, decision turns, node resolution, deposits_by_tick
+# ---------------------------------------------------------------------------
+
+def _write_metrics_bin(path: Path, goods_per_tick: list[int], base_health=100.0):
+    """Write a metrics .bin in the sim's layout: [u32 LE length][msgpack
+    positional TickMetrics array], one record per tick starting at tick 1."""
+    import struct
+
+    import msgpack
+
+    from tools import decode_metrics as dm
+
+    with open(path, "wb") as fh:
+        for i, goods in enumerate(goods_per_tick, start=1):
+            rec = [None] * len(dm.TICK_METRICS_FIELDS)
+            rec[dm.TICK_METRICS_FIELDS.index("tick")] = i
+            rec[dm.TICK_METRICS_FIELDS.index("base_health")] = base_health
+            rec[dm.TICK_METRICS_FIELDS.index("goods_delivered_this_tick")] = goods
+            rec[dm.TICK_METRICS_FIELDS.index("per_agent")] = []
+            rec[dm.TICK_METRICS_FIELDS.index("active_disasters")] = []
+            payload = msgpack.packb(rec, use_bin_type=True)
+            fh.write(struct.pack("<I", len(payload)))
+            fh.write(payload)
+
+
+def test_clock_actions_counted_separately_from_dispatch_and_observe():
+    steps = [
+        _step(0, 0, 1, 0, "observe"),
+        _step(1, 1, 5, 0, "gather"),
+        _step(2, 5, 30, 0, "wait_for"),
+        _step(3, 30, 40, 1, "advance_ticks"),
+        _step(4, 40, 41, 1, "deposit"),
+    ]
+    r = br.episode_readout(steps)
+    assert r["n_clock"] == 2
+    assert r["n_observe"] == 1
+    assert r["n_dispatch"] == 2
+    assert r["n_decision"] == 5
+    # Clock turns stay in the decision denominator (they are model choices)
+    # but are reported so the paused arm's time-passing is visible.
+    assert r["decision_efficiency"] == pytest.approx(2 / 5)
+
+
+def test_control_rows_and_header_excluded_from_decision_turns():
+    header = {"record_type": "episode_header", "system_prompt": "x"}
+    control = _step(2, 5, 5, -1, "provider_request", action_valid=False)
+    control["record_type"] = "step"
+    steps = [
+        header,
+        _step(0, 0, 1, 0, "observe"),
+        _step(1, 1, 5, 0, "gather"),
+        control,
+    ]
+    r = br.episode_readout(steps)
+    assert r["n_steps"] == 3  # header dropped; control row still a step
+    assert r["n_decision"] == 2
+    assert r["decision_efficiency"] == pytest.approx(0.5)
+
+
+def test_gather_by_node_id_resolves_through_observation_can_gather():
+    obs = json.dumps({
+        "tick": 1,
+        "available_actions": {
+            "can_gather": [
+                {"node_id": 9, "resource_type": "GeothermalOre"},
+                {"node_id": 3, "resource_type": "CryoCrystal"},
+            ]
+        },
+    })
+    s0 = _step(0, 0, 1, 0, "observe")
+    s0["tool_result_content"] = obs
+    s1 = _step(1, 1, 5, 0, "gather")
+    s1["tool_args_json"] = json.dumps({"agent_id": 0, "resource_node": 9})
+    s1["action_result"] = "started"
+    s2 = _step(2, 5, 9, 1, "gather")
+    s2["tool_args_json"] = json.dumps({"agent_id": 1, "resource_node": 3})
+    s3 = _step(3, 9, 12, 1, "gather")  # unknown node: unattributed
+    s3["tool_args_json"] = json.dumps({"agent_id": 1, "resource_node": 77})
+    r = br.episode_readout([s0, s1, s2, s3])
+    assert br.node_resource_map([s0]) == {9: "GeothermalOre", 3: "CryoCrystal"}
+    assert r["gather_by_lane"] == {"thermal": 1, "power": 1, "biofilter": 0}
+    assert r["n_gather_unattributed"] == 1
+    assert r["division_of_labor"]["division_score"] == pytest.approx(1.0)
+
+
+def test_deposits_by_tick_from_metrics_file(tmp_path):
+    goods = [0] * 5000
+    goods[100] = 1
+    goods[1999] = 1   # tick 2000
+    goods[2500] = 2
+    goods[4999] = 1   # tick 5000
+    bin_path = tmp_path / "ep.bin"
+    _write_metrics_bin(bin_path, goods)
+    steps = [_step(0, 0, 1, 0, "observe"), _step(1, 1, 5000, 0, "deposit", terminal=True)]
+    r = br.episode_readout(steps, bin_path)
+    d = r["deposits_by_tick"]
+    assert d["2000"] == 2
+    assert d["4000"] == 4
+    assert d["8000"] == 5
+    assert d["final"] == 5
+    assert br.episode_readout(steps, tmp_path / "missing.bin")["deposits_by_tick"] is None
+
+
+def test_condition_readouts_picks_up_metrics_file(tmp_path):
+    cond = tmp_path / "terra_L1_paused"
+    (cond / "traces").mkdir(parents=True)
+    (cond / "metrics").mkdir()
+    steps = [
+        _step(0, 0, 1, 0, "observe"),
+        _step(1, 1, 3000, 0, "deposit", terminal=True),
+    ]
+    (cond / "traces" / "terra_L1_paused_s1_a1.jsonl").write_text(
+        "\n".join(json.dumps(s) for s in steps) + "\n"
+    )
+    goods = [0] * 3000
+    goods[10] = 3
+    _write_metrics_bin(cond / "metrics" / "terra_L1_paused_s1_a1.bin", goods)
+    readouts, excluded = br.condition_readouts(tmp_path, "terra_L1_paused")
+    assert excluded == 0
+    assert readouts[0]["deposits_by_tick"]["final"] == 3
+    agg = br.aggregate(readouts)
+    assert agg["deposits_final"] == 3
+    assert agg["n_clock"] == 0
+
+
+def test_observe_and_clock_counts_exclude_control_rows():
+    steps = [
+        _step(0, 0, 10, 0, "observe"),
+        _step(1, 10, 20, 0, "wait_for"),
+        _step(2, 20, 30, 0, "gather"),
+    ]
+    # runner control rows reuse the tool's name with the sentinel agent id
+    for i, name in ((3, "observe"), (4, "wait_for")):
+        row = _step(i, 30, 30, -1, name)
+        row["action_valid"] = False
+        steps.append(row)
+    steps[-1]["terminal"] = True
+    r = br.episode_readout(steps)
+    assert r["n_decision"] == 3
+    assert r["n_observe"] == 1
+    assert r["n_clock"] == 1
+    assert r["n_dispatch"] == 1
+
+
+def test_latest_attempt_traces_handles_gzipped_files(tmp_path):
+    import gzip
+    traces = tmp_path / "cond" / "traces"
+    traces.mkdir(parents=True)
+    (traces / "cond_s3_a1.jsonl").write_text("{}\n")
+    with gzip.open(traces / "cond_s3_a2.jsonl.gz", "wt") as handle:
+        handle.write("{}\n")
+    with gzip.open(traces / "cond_s4_a1.jsonl.gz", "wt") as handle:
+        handle.write("{}\n")
+    latest = br._latest_attempt_traces(tmp_path / "cond")
+    assert latest[3].name == "cond_s3_a2.jsonl.gz"
+    assert latest[4].name == "cond_s4_a1.jsonl.gz"
+
+
+def test_compaction_rows_counted_as_n_compactions():
+    steps = [
+        _step(0, 0, 1, 0, "observe"),
+        _step(1, 1, 2, 1, "gather"),
+        {"record_type": "step", "step": 2, "tick_before": 2, "tick_after": 2, "agent_id": -1,
+         "action_name": "compaction", "action_valid": False, "model_response": True,
+         "tokens_prompt": 120000, "tokens_completion": 300},
+        _step(3, 2, 3, 0, "gather", terminal=True),
+    ]
+    r = br.episode_readout(steps)
+    assert r["n_compactions"] == 1
+    assert r["n_decision"] == 3

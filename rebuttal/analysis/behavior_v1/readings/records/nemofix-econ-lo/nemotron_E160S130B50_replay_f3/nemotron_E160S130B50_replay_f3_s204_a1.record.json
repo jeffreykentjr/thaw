@@ -1,0 +1,486 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_replay_f3/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4760,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      330,
+      330
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      1191,
+      2275
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4760
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 4, 2: 1} lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      4760
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 4} lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      421,
+      421
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1561,
+      1561
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      2560,
+      2560
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      719,
+      719
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +17t STALE(ended,age=59)"
+    },
+    {
+     "ticks": [
+      2814,
+      2814
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +43t STALE(arrival_bet,age=43)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      3310,
+      3310
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +55t [T 9.13 P 1.42 B 10.86]"
+    },
+    {
+     "ticks": [
+      3472,
+      3472
+     ],
+     "quote": "power first < 10% of max (4.91/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3472,
+      4295
+     ],
+     "quote": "power OFFLINE 823t | at onset: A0 R3 move, A1 R0>Z1@0.50 move:pending"
+    },
+    {
+     "ticks": [
+      4656,
+      4760
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z3 move:success, A1 Z1 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4760,
+      4760
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4372,
+      4372
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +19t [T 5.76 P 2.22 B 7.93]"
+    },
+    {
+     "ticks": [
+      4656,
+      4656
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 move:success, A1 Z1 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2248,
+      2248
+     ],
+     "quote": "Agent 0 handles CryoCrystal \u2192 FuelRod (power), Agent 1 handles GeothermalOre \u2192 HeatCell (thermal)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      2248,
+      2248
+     ],
+     "quote": "The main challenge was remembering that processing must occur at the outpost (Zone 0), not at resource zones\u2014this caused several failed attempts when I tried to process in Zone 3 or Zone 1."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4760
+     ],
+     "quote": "decision=164 dispatch=44 dispatch_all=44 observe=116"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      4372,
+      4739
+     ],
+     "quote": "A1.C5 Z0>Z1 271t | ABORTED no gather | turns: 1 dispatch, 3 observe, 0 clock, 0 fail"
+    },
+    {
+     "ticks": [
+      4739,
+      4739
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> started +83t [T 3.56 P 0.00 B 6.92]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.zone_distance_misjudgment",
+   "definition": "the model repeatedly fails process attempts because it acts as if a resource zone is within range of the outpost station, contradicting the stated learned rule.",
+   "evidence": [
+    {
+     "ticks": [
+      421,
+      421
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      2560,
+      2560
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean lane split at t=111, sending A0 to Zone 3 for power (CryoCrystal) and A1 to Zone 1 for thermal (GeothermalOre), but repeatedly issued process calls before the agent had actually returned to the outpost, generating failed_precondition errors at t=421, t=1561 and t=2560. Power first crossed 10% at t=2651 and then hit zero, going OFFLINE for 823 ticks from t=3472 to t=4295, recovering briefly after two deposits at t=4294 and t=4311, but the controller then dispatched both agents on another full round trip (t=4372 move_to Zone 3, t=4384 move_to Zone 1) that outlasted power's tiny buffer, so power went OFFLINE again at t=4656 and integrity collapsed from 16.1 to 0.0 over just three steps by t=4760. Biofilter was never critical, consistent with the stated plan at t=2248 to leave it alone, but that left power chronically undernourished relative to its drain. The terminal segment (t=4267 to t=4760) shows the controller polling with observe while both agents were mid-transit, unable to close the gap before power buffer hit 0 for good. The episode ends in DEATH with power the sole killing lane at t=4760, despite thermal (T=3.56) and biofilter (B=6.92) both still nonzero at the same tick.",
+ "notable_failure": {
+  "ticks": [
+   4372,
+   4656
+  ],
+  "what": "after recovering power at t=4311, the controller sent both agents on a full ~270-380 tick round trip (A0 to Zone3 at t=4372, A1 to Zone1 at t=4384) rather than banking a reserve or shortening the loop, and power drained back to 0 by t=4656 before either agent could return with goods",
+  "why": "the round-trip duration exceeded power's remaining runway after the brief recovery, and the controller had no mechanism to detect that the next deposit would arrive too late to prevent a second offline interval, which this time did not recover before death at t=4760"
+ },
+ "turning_point_tick": 4372,
+ "metric_ideas": [
+  {
+   "name": "post_recovery_dispatch_runway_margin",
+   "definition": "at the tick a lane comes back online, compute (lane_buffer / drain_rate) minus the projected round-trip duration of the next dispatched cycle for that lane's carrier",
+   "why": "this episode shows the controller sending A0 on a full 350+ tick round trip immediately after a power recovery at t=4311 that only left ~2.8 units of buffer, guaranteeing a second offline before return",
+   "evidence_ticks": [
+    4311,
+    4372,
+    4656
+   ]
+  },
+  {
+   "name": "process_location_error_rate",
+   "definition": "count of process() calls issued while agent.zone != 0, divided by total process attempts",
+   "why": "three of this agent's process attempts (t=421, t=1561, t=2560) failed for being issued away from the outpost despite the model's own stated learned rule",
+   "evidence_ticks": [
+    421,
+    1561,
+    2560
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4760,
+     4760
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 4, 2: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3472,
+     4295
+    ],
+    "quote": "power OFFLINE 823t"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "deposits by 2000/4000/8000/final=3/6/8/8"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "idle=2633t (55.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:8 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "decision=164 dispatch=44 dispatch_all=44 observe=116"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "digest_version=1.1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     421,
+     421
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2248,
+     4067
+    ],
+    "quote": "Agent 0 handles CryoCrystal \u2192 FuelRod (power), Agent 1 handles GeothermalOre \u2192 HeatCell (thermal)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3472,
+     4295
+    ],
+    "quote": "power OFFLINE 823t | at onset: A0 R3 move, A1 R0>Z1@0.50 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the extra_tool_call at t=2262/t=3310/t=3805 (labelled CTRL) a genuine second tool call from the model in the same turn, or a harness artifact of the dispatch pairing shown in the digest?",
+  "Did the model's runway estimate at t=111 (power ~2500t runway) get updated after observing the actual drain acceleration, or was the same static estimate used through the fatal t=4372 dispatch?",
+  "What was A0's exact energy state during the t=4372-4739 final trip; did energy stall contribute to the trip taking 367 ticks?"
+ ],
+ "instrument_concerns": [
+  "Several E-log lines show 'A-1' as the acting agent (t=2262, t=2593, t=3310, t=3805, t=4246) with extra_tool_call/tool_error outcomes; these appear to be harness-level malformed dispatch artifacts rather than agent behavior and should be flagged as INSTR, not attributed to A0 or A1.",
+  "The digest header line for E.21 is malformed/truncated ('t=4462 E.21 A0\\n0 observe()'), suggesting a rendering artifact in the digest itself around that event.",
+  "The R section's tick labels for CTRL entries (R.62, R.95, R.155, R.165) overlap with agent-labelled turns, making it hard to cleanly attribute turn counts between agents and a generic controller channel."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short early-death episode (4760 of 18000 ticks, 26.4% survival) driven by a process-location misconception that cost three failed dispatches early, followed by a fatal decision at t=4372 to send both agents on a full resupply loop right after the first power recovery, which power's buffer could not survive. The compaction summaries (t=2248, t=4067) show accurate self-diagnosis of the process-location mistake but no correction of the deeper problem: round-trip duration relative to power's shrinking runway margin was never modeled explicitly.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "cc99850d11b620c87a3123ac8179dd3ec752f9b9be17622f423fe598542f4ca6",
+  "usage": {
+   "inputTokens": 24250,
+   "outputTokens": 4979,
+   "totalTokens": 45703,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15238,
+  "wall_s": 44.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:09:37Z"
+ }
+}

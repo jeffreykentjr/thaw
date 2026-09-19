@@ -1,0 +1,391 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s237_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      306
+     ],
+     "quote": "t=42-306 A0.C1 Z0>Z3 21t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      307,
+      697
+     ],
+     "quote": "t=307-697 A0.C2 Z0>Z3 16t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "t=0-1042 A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "t=0-1042 A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      670,
+      670
+     ],
+     "quote": "t=670 R.40 A1 observe (pinned, verbatim)"
+    },
+    {
+     "ticks": [
+      697,
+      697
+     ],
+     "quote": "t=697 A0 move_to(target_zone=1) -> pending +27t [T 3.25 P 7.53 B 12.29]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      540,
+      540
+     ],
+     "quote": "t=540 thermal first < 25% of max (7.04/30)"
+    },
+    {
+     "ticks": [
+      850,
+      1042
+     ],
+     "quote": "t=850-1042 thermal OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z2 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "decision=54 dispatch=27 dispatch_all=27 observe=27"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      907,
+      907
+     ],
+     "quote": "t=907 E.6 power OFFLINE (buffer 0.00) | agents: A0 R0>Z0@0.07 move:pending, A1 Z2 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      850,
+      1042
+     ],
+     "quote": "t=850-1042 thermal OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z2 gather"
+    },
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      86,
+      86
+     ],
+     "quote": "t=86 A1 gather(resource_type=CryoCrystal) -> started +9t STALE(arrival_bet,age=35) [T 17.91 P 21.58 B 19.04]"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_fixation",
+   "definition": "the controller repeatedly reprioritizes to the single most-critical lane (power then thermal) rather than balancing across lanes proactively, leaving the newly-neglected lane to collapse next.",
+   "evidence": [
+    {
+     "ticks": [
+      670,
+      670
+     ],
+     "quote": "t=670 R.40 A1 observe (pinned, verbatim)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents symmetrically cycling CryoCrystal into power at t=42 and t=51, briefly lifting power from 16.4 to 20.1 by t=251, but thermal is left unattended and its buffer drains steadily, crossing below 25% at t=540. At t=670 the controller notices thermal is critical only after power had already been serviced twice, and at t=697 it redirects both agents to gather GeothermalOre for thermal, but this pivot comes too late given the travel and gather latencies. Thermal goes offline at t=850 while both agents are still en route or gathering, and power follows into offline at t=907 with agent A0's return move still pending. Integrity then bleeds from 100.0 to 0.0 between t=850 and t=1042 as neither lane recovers, and the episode ends in a multi-lane collapse loss at t=1042 with thermal named the primary killing lane. Throughout, the controller relied heavily on observe turns (27 of 54 decision turns) to track state, contributing to slow reaction as the world advanced under the replay clock (latency_advanced_ticks p50=18 at t=0).",
+ "notable_failure": {
+  "ticks": [
+   670,
+   850
+  ],
+  "what": "At t=670 the controller finally recognized thermal was critical after two consecutive cycles serving only power, and dispatched a reactive GeothermalOre run starting at t=697 (move_to target_zone=1), but the thermal buffer hit zero at t=850 before the agents even finished gathering the ore, let alone returning to process and deposit it.",
+  "why": "The controller used a purely reactive, single-lane-at-a-time prioritization strategy rather than proactively balancing thermal alongside power from early cycles, and the reaction lagged behind the drain rate given replay-clock travel and gather latencies, so the reassignment came too late to prevent thermal collapse."
+ },
+ "turning_point_tick": 670,
+ "metric_ideas": [
+  {
+   "name": "lane_priority_switch_lag",
+   "definition": "ticks between a lane crossing the 25%-of-max threshold (M milestone) and the first dispatch targeting that lane's resource",
+   "why": "this episode shows thermal crossed 25% at t=540 but the first corrective dispatch did not occur until t=697, a lag that directly preceded thermal's collapse at t=850",
+   "evidence_ticks": [
+    540,
+    697,
+    850
+   ]
+  },
+  {
+   "name": "concurrent_lane_coverage",
+   "definition": "fraction of cycles in which an agent's trip lane differs from the other agent's trip lane, measured against the number of lanes below 40% buffer at cycle start",
+   "why": "both agents ran identical power-lane cycles (A0.C1/C2 and A1.C1/C2) while thermal quietly drained, showing zero lane-splitting despite thermal being at risk",
+   "evidence_ticks": [
+    42,
+    51,
+    307,
+    323
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     850,
+     850
+    ],
+    "quote": "t=850-1042 thermal OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z2 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "t=0-1042 A0 SUMMARY cycles=3 slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     540,
+     540
+    ],
+    "quote": "t=540 thermal first < 25% of max (7.04/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "t=0-1042 deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "t=0-1042 A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=333t idle=876t (84.1% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "t=0-350 dispatch=12 observe=12 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=18 p90=27 max=38 over 54 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     670,
+     670
+    ],
+    "quote": "t=670 R.40 A1 observe (pinned, verbatim)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     86,
+     86
+    ],
+    "quote": "t=86 A1 gather(resource_type=CryoCrystal) -> started +9t STALE(arrival_bet,age=35)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     850,
+     850
+    ],
+    "quote": "t=850-1042 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "t=0-1042 A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=333t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there a viable dispatch window between t=540 (thermal below 25%) and t=670 (controller notices) where the controller could have preemptively split lanes?",
+  "Did the STALE dispatch at t=86 (arrival_bet, age=35) have any downstream effect on the cycle timing or was it benign?",
+  "What was the exact energy state of both agents during the terminal segment, given the extended idle spans reported in the trip table?"
+ ],
+ "instrument_concerns": [
+  "The controller's observe-heavy pattern (27 observe vs 27 dispatch turns) combined with the replay clock's advance-per-turn cost (p50=18t) means each observe consumed simulated time without changing world state, compounding the reaction lag to thermal's decline.",
+  "Only one STALE dispatch flag is reported (t=86) despite the high observe-to-dispatch ratio; it is unclear whether later dispatches near the terminal segment (e.g., t=906, t=934 move_to during offline state) were also stale but unflagged."
+ ],
+ "confidence": "high",
+ "reader_notes": "Episode shows a clean single-cause narrative: symmetric power-focused early cycling causes thermal starvation, reactive pivot at t=670 comes too late under replay-clock latencies, and both thermal and power go offline within 57 ticks of each other (t=850, t=907), producing a fast multi-lane collapse. The model's own reasoning trace (R.21, R.40) explicitly shows correct diagnosis of runway priority but consistently one cycle too late to act on it.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "fbc9661135da20e0ee52c9c614babd6048411639df706b9fe8ebb44e1ac6e474",
+  "usage": {
+   "inputTokens": 10764,
+   "outputTokens": 4537,
+   "totalTokens": 23858,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.21701,
+  "wall_s": 41.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:49:59Z"
+ }
+}

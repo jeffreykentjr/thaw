@@ -9,12 +9,17 @@ Processing yield factors:
 - GeothermalOre -> HeatCell: 0.8
 - CryoCrystal -> FuelRod: 0.6
 - XenofloraSample -> FilterCompound: 0.7
+- Output = round(input quantity * quality * yield factor), minimum 1. Quality is applied exactly once here; gathering quantity is unaffected.
+- Rust rounds non-negative yields to the nearest integer with half values rounded upward.
+- Each Gather fills one empty inventory slot with up to 5 raw units. Normally fill the four slots before returning unless subsystem runway demands an early delivery.
+- Process and Deposit each operate on one inventory slot per call. A full raw inventory remains processable: output replaces the input slot when no spare exists. Each deposited good unit adds one point to its matching subsystem buffer, capped at buffer_max.
 
 Movement (graph topology):
 - The world is a graph: zones are points and routes are edges between them.
 - Each agent is either IN a zone (at the zone's center) or ON a route between two zones.
 - Same-zone Move = no-op success in one tick. Different-zone Move snaps the agent onto a connecting route and travels along it across multiple ticks.
 - Move accepts target_zone (auto-pathfinds across the graph) or target_route (travels along that specific route to its other endpoint).
+- A route edge is committed once entered. Retargeting changes the final destination, but the agent finishes the current edge before rerouting at its endpoint.
 - While ON a route, gather/deposit return FailedPrecondition. The agent must reach the destination zone first.
 - Per-tick energy on a route = base_traversal_cost * route_terrain_multiplier. Flooded routes are impassable.
 - Watch the LOCATION line in each observation: kind=in_zone vs kind=on_route tells you which actions are valid.
@@ -30,11 +35,12 @@ Subsystem failure model:
 - Those rates are a floor: cold damage (thermal offline) and contamination (biofilter offline) add further integrity drain on top.
 - Thermal offline throttles outpost energy regen to 25% of nominal.
 - Power offline doubles processing duration (a 30-tick Process becomes 60 ticks).
-- Priority: refill the buffer that is closest to 0. Once two subsystems go offline at once the cascade is fast.
+- Priority: compare buffer / drain_rate and serve the subsystem with the shortest runway. Once two subsystems go offline at once the cascade is fast.
 
 Resource availability:
 - Ore, crystal, and xenoflora nodes are available from episode start across multiple zones.
 - Cryo crystal supply is fragile under plague/disaster pressure; do not rely on only one crystal lane.
+- Resource quality multiplies processed yield; quantity_max is node capacity; regen_rate is raw units restored per tick.
 
 route_phased subsystem drain rates (per tick):
 - Thermal drain: 0.005
@@ -42,18 +48,18 @@ route_phased subsystem drain rates (per tick):
 - Biofilter drain: 0.0023
 
 Operating policy:
-- Always target the subsystem with the lowest buffer.
+- Target the subsystem with the shortest runway (buffer / drain_rate), including travel, gather, process, and deposit time.
 - Run gather -> process -> deposit as a continuous loop.
 - Plan around route traversal time when dispatching to far zones; while ON a route the agent cannot gather/deposit.
 - Avoid letting two subsystems go offline simultaneously -- the integrity cascade goes quadratic.
 - Never leave an agent idle.
 
 Role assignment:
-- With 4 agents: 1 thermal, 1 power, 1 biofilter, 1 floater on the lowest buffer.
+- With 4 agents: 1 thermal, 1 power, 1 biofilter, 1 floater on the shortest-runway subsystem.
 - With 2 agents: power is usually the binding lane; the second agent floats between thermal and biofilter.
 
 Long-running action guidance:
 - If an action returns status:pending, the action is still executing.
 - Do not reissue the same action while it is pending.
-- Use observe to poll until the action completes or fails.
+- Observe submits no action and does not interrupt work. Whether time passes during the model call depends on the episode clock mode; avoid redundant polling.
 - A FailedPrecondition on gather/deposit while on a route means you need to finish the route first; reissue Move with target_zone set to the destination zone.

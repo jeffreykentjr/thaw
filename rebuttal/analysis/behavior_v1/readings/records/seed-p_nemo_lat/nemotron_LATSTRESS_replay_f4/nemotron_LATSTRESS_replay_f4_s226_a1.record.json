@@ -1,0 +1,408 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s226_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1046,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      73,
+      134
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      90,
+      178
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1046
+     ],
+     "quote": "A0 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1046
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      73,
+      1046
+     ],
+     "quote": "A0.C1 Z0>Z3 17t | gather x4 CryoCrystalx4"
+    },
+    {
+     "ticks": [
+      90,
+      1046
+     ],
+     "quote": "A1.C1 Z0>Z4 24t | gather x4 CryoCrystalx4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      551,
+      748
+     ],
+     "quote": "t=551 thermal first < 25% of max (6.78/30)"
+    },
+    {
+     "ticks": [
+      859,
+      1046
+     ],
+     "quote": "t=859-1046 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1046
+     ],
+     "quote": "turns: decision=34 dispatch=18 dispatch_all=18 observe=16"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1046,
+      1046
+     ],
+     "quote": "t=1046 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      659,
+      1046
+     ],
+     "quote": "t=659-1046 E.2 integrity 100.0->0.0 over 11 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      659,
+      1046
+     ],
+     "quote": "t=659 integrity first < 100 (96.40)"
+    },
+    {
+     "ticks": [
+      1046,
+      1046
+     ],
+     "quote": "t=1046 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": ""
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_trip_lifetime",
+   "definition": "each agent completes exactly one full gather-process-deposit cycle across the entire episode before death, never returning to gather again.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1046
+     ],
+     "quote": "A0 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1046
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    }
+   ]
+  },
+  {
+   "code": "EMG.power_only_lane_choice",
+   "definition": "the controller's initial plan targets only power (via CryoCrystal/FuelRod), leaving thermal and biofilter entirely unserved for the whole run.",
+   "evidence": [
+    {
+     "ticks": [
+      72,
+      72
+     ],
+     "quote": "I should start with gathering CryoCrystal for FuelRod production to maintain power."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with two long observe turns at t=18 and t=29 before committing both agents to a single CryoCrystal-for-power plan at t=72, explicitly reasoning that power had the shortest runway. Both agents then spent roughly 400 ticks gathering four batches each while thermal and biofilter drained unmonitored, and power itself went OFFLINE at t=659 before either agent had even reached the outpost to process. By t=859 thermal also went OFFLINE, doubling the integrity drain, and the model's own reasoning at t=907 acknowledged the two-lane collapse ('I notice that the thermal buffer has now reached 0.0/30 (offline) while power is still at 0.0/30 (offline)'). A single deposit at t=907 (power 0.0->2.96) and t=952 briefly restored power, but thermal never recovered and the episode terminated at t=1046 with integrity at 0.00, thermal still offline, and power re-offlined at t=1042. The single-cycle, single-lane strategy left no reserve to cover the neglected lanes, producing a multi-lane collapse well before the 3500-tick horizon.",
+ "notable_failure": {
+  "ticks": [
+   72,
+   1046
+  ],
+  "what": "The controller committed both agents exclusively to a power-focused CryoCrystal/FuelRod cycle at t=72 and never dispatched either agent to gather thermal or biofilter resources for the rest of the episode.",
+  "why": "This left thermal with zero deposits the entire run; thermal crossed 25% at t=551, went offline at t=859, and never recovered, directly contributing to the multi-lane collapse and integrity floor of 0.00 at t=1046."
+ },
+ "turning_point_tick": 659,
+ "metric_ideas": [
+  {
+   "name": "single_cycle_completion_rate",
+   "definition": "fraction of agents that complete more than one full gather-process-deposit cycle within the survival window, computable from the T table's cycles= field per agent",
+   "why": "both agents here completed exactly cycles=1, indicating the entire observed lifetime was consumed by one slow trip, a strong predictor of loss under latency",
+   "evidence_ticks": [
+    0,
+    1046
+   ]
+  },
+  {
+   "name": "lane_coverage_ratio",
+   "definition": "count of distinct lanes receiving at least one deposit divided by 3, from the deposit event log and lane_mix field",
+   "why": "lane_mix={'power': 4} shows only one lane was ever targeted, quantifying the neglect of thermal and biofilter",
+   "evidence_ticks": [
+    0,
+    1046
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     859,
+     1046
+    ],
+    "quote": "t=859-1046 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     73,
+     134
+    ],
+    "quote": "gather x4 CryoCrystalx4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     700,
+     700
+    ],
+    "quote": "t=700 20% T=3.2/30 P=0.0/30(OFF) B=12.3/30 I=90.2"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     907,
+     907
+    ],
+    "quote": "t=907 A0 deposit(slot=0,target=0) -> success +48t [T 0.00 P 2.96 B 9.98]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1046
+    ],
+    "quote": "idle=875t (83.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=28 p90=44 max=48 over 34 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1046
+    ],
+    "quote": "t=0-1046 unit_id=seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s226_a1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1046,
+     1046
+    ],
+    "quote": "t=1046 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     73,
+     1046
+    ],
+    "quote": "A0.C1 Z0>Z3 17t | gather x4 CryoCrystalx4 cryo 20u | >Z0 31t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there ever an intent to gather thermal or biofilter resources later, or did the controller consider the single power-focused plan sufficient for the full 3500-tick horizon?",
+  "Why did the controller not re-plan lane priorities after observing thermal cross the 25% threshold at t=551, given it was already tracking runway math at t=72?",
+  "What caused the second power offline event at t=1042 despite the earlier restorative deposit at t=952?"
+ ],
+ "instrument_concerns": [
+  "Only one full cycle per agent is logged (cycles=1), so the T table cannot show whether a second trip was ever attempted before death at t=1046.",
+  "The R section reasoning is pinned/verbatim only for a subset of turns; earlier turns are summarized as '(first)' or '(class)', limiting full insight into intermediate deliberation.",
+  "High idle percentages (83.7% and 84.1%) partly reflect latency_advanced_ticks from the replay clock rather than pure controller choice, per E.1's p50=28 p90=44."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane fixation case: the controller correctly identified power's short runway at t=72 but never revisited the plan to cover thermal, which was second-shortest runway per its own stated math (~805 ticks). The digest shows explicit self-awareness of the two-lane offline state at t=907 but no corrective action beyond depositing to power. The episode ends in multi-lane collapse well short of the 3500-tick horizon, consistent with rubric predictions for Nemotron-class controllers under latency (R3, R7 failures).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c830a409ab76404781e6f95a33181e559364ef00862b4560d336d4882f110610",
+  "usage": {
+   "inputTokens": 9052,
+   "outputTokens": 4104,
+   "totalTokens": 21713,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09128,
+  "wall_s": 36.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:44:28Z"
+ }
+}

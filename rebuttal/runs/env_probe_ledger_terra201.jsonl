@@ -1,0 +1,2 @@
+{"key": "env-terra201:terra_THAW_paused:seed=0:attempt=1", "reserved_usd": 18.0, "status": "reserved", "timestamp": "2026-09-05T00:56:44.594584+00:00"}
+{"actual_usd": 15.836592090000002, "key": "env-terra201:terra_THAW_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T01:22:14.493218+00:00"}

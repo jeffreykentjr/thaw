@@ -1,0 +1,4 @@
+{"key": "env-terra-r3bypass:terra_FLOODR3_paused:seed=0:attempt=1", "reserved_usd": 20.0, "status": "reserved", "timestamp": "2026-09-05T12:00:38.103630+00:00"}
+{"actual_usd": 9.705721850000002, "key": "env-terra-r3bypass:terra_FLOODR3_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T12:17:04.860960+00:00"}
+{"key": "env-terra-r3bypass:terra_FLOODR3_replay_f3:seed=0:attempt=1", "reserved_usd": 20.0, "status": "reserved", "timestamp": "2026-09-05T12:17:04.862757+00:00"}
+{"actual_usd": 19.9504294, "key": "env-terra-r3bypass:terra_FLOODR3_replay_f3:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T12:47:15.029194+00:00"}

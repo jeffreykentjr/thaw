@@ -1,0 +1,498 @@
+{
+ "unit_id": "seed-nemo_env/nemotron_THAW_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6105,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      1150
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      4240,
+      5739
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6105
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={0: 1, 4: 3} lane_mix={'power': 8, 'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      6105
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={0: 4, 1: 1, 4: 1} lane_mix={'power': 1, 'thermal': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2357,
+      2357
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> ok INERT"
+    },
+    {
+     "ticks": [
+      2895,
+      2895
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> ok INERT"
+    },
+    {
+     "ticks": [
+      3276,
+      3276
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> ok INERT"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      5722,
+      5738
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      539,
+      539
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started STALE(arrival_bet,age=536)"
+    },
+    {
+     "ticks": [
+      1638,
+      1638
+     ],
+     "quote": "A1 move_to(target_zone=1) -> pending STALE(ended,age=486)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      6113,
+      6113
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3958,
+      4875
+     ],
+     "quote": "thermal OFFLINE 917t | at onset: A0 Z0 deposit, A1 R3>Z3@0.79 move:pending"
+    },
+    {
+     "ticks": [
+      4240,
+      4874
+     ],
+     "quote": "integrity 70.3->6.4 over 18 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5722,
+      5738
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1638,
+      1638
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      4239,
+      4239
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      5739,
+      5739
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      5739,
+      5739
+     ],
+     "quote": "The \"offline_effect\" field might just be describing what would happen if it went offline, not that it currently is offline. Since buffer > 0, it should be online."
+    },
+    {
+     "ticks": [
+      6113,
+      6113
+     ],
+     "quote": "power OFFLINE (buffer 0.00)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      2357,
+      4038
+     ],
+     "quote": "inert gather (rejected) x4 A1 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      1765,
+      2265
+     ],
+     "quote": "A1 wait_for(max_ticks=100) -> pending [T 10.64 P 35.64 B 15.69]"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.rest_starved_processing_loop",
+   "definition": "An exhausted agent is repeatedly commanded to process/move despite zero energy, producing a run of exhausted results while resources sit unused in inventory.",
+   "evidence": [
+    {
+     "ticks": [
+      5722,
+      5738
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [ore5,ore5,ore5,ore5]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=5722)"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=1 the controller correctly identified power as the critical lane and dispatched both agents to cryo nodes, but A1 was rerouted mid-transit at t=1639 to chase thermal, aborting four consecutive trips (t=2357 through t=4038) as inert gathers at supposedly-available nodes. Thermal went offline for 917 ticks from t=3958 to t=4875, driving integrity from 100 down to 6.4 by t=4874 while A0 scrambled to gather geothermal ore. By t=5739 the controller, still holding a full load of GeothermalOre on A1, misjudged the thermal 'offline_effect' field as merely descriptive and failed to notice power (2.68/50) was the true emergency, and from t=5722 to t=5738 A1 was locked in an exhausted process/move loop unable to deposit anything. The episode ended at t=6113 when power hit zero, triggering integrity collapse to 0.00 and terminal_loss, even though the controller's own reasoning at t=5739 had correctly computed power's runway as only ~326 ticks.",
+ "notable_failure": {
+  "ticks": [
+   5722,
+   6113
+  ],
+  "what": "A1 sat exhausted at the outpost with a full load of GeothermalOre it could not process while power drained from 2.68/50 to 0, and the controller kept re-issuing process/move_to on the exhausted agent instead of switching A0 (full energy, idle) to rescue power.",
+  "why": "The controller misdiagnosed subsystem status (t=5739 reasoning concluded thermal was merely showing a descriptive offline_effect field rather than recognizing power's critical 326-tick runway warranted an immediate power-lane deposit from A0), and repeatedly dispatched the wrong (exhausted) agent rather than the idle, full-energy one."
+ },
+ "turning_point_tick": 3958,
+ "metric_ideas": [
+  {
+   "name": "inert_gather_rate",
+   "definition": "count of gather calls returning ok with 0 ticks elapsed and no gather started (can_gather empty), normalized per agent per 1000 ticks",
+   "why": "A1 accumulated at least four separate 4x-inert-gather bursts (t=2357, t=2895, t=3276, t=3657, t=4038) indicating repeated dispatch to nodes without checking availability",
+   "evidence_ticks": [
+    2357,
+    2895,
+    3276,
+    3657,
+    4038
+   ]
+  },
+  {
+   "name": "exhausted_action_run_length",
+   "definition": "length of consecutive same-agent action attempts returning 'exhausted' result, from trace step list",
+   "why": "A1 produced 8 consecutive exhausted process attempts from t=5722 to t=5738 while inventory sat unused",
+   "evidence_ticks": [
+    5722,
+    5738
+   ]
+  },
+  {
+   "name": "cross_lane_misprioritization_lag",
+   "definition": "ticks between a lane crossing below 10 percent of buffer_max and the first deposit command targeting that lane",
+   "why": "power crossed below 10 percent at t=5506 but no power deposit occurred before death at t=6113",
+   "evidence_ticks": [
+    5506,
+    6113
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6113,
+     6113
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 move:success, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2,
+     1150
+    ],
+    "quote": "gather x4 CryoCrystalx4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5506,
+     5506
+    ],
+    "quote": "t=5506 power first < 10% of max (4.72/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6105
+    ],
+    "quote": "deposits by 2000/4000/8000/final=9/9/13/13"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6105
+    ],
+    "quote": "idle=3745t (61.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:28 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 3/99 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3958,
+     4875
+    ],
+    "quote": "thermal OFFLINE 917t | at onset: A0 Z0 deposit, A1 R3>Z3@0.79 move:pending"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2357,
+     2357
+    ],
+    "quote": "inert gather (rejected) x4 A1 gather(resource_type=GeothermalOre)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1638,
+     1638
+    ],
+    "quote": "compaction #1 tokens_before=120254 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3958,
+     4875
+    ],
+    "quote": "thermal OFFLINE 917t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x arm=paused effort=low seed=0"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the four consecutive gather calls at t=2357, t=2895, t=3276, t=3657 return INERT despite the controller believing the target node had supply -- was this a node-availability desync between the model's observation and the actual world state?",
+  "What was the exact tick A1's energy hit 0, and did the controller ever receive a clear 'energy 0' signal before t=5722?",
+  "Did the compaction summaries being unavailable (t=1638, t=4239, t=5739) cause the observed lane-priority confusion, or was it independent of memory loss?"
+ ],
+ "instrument_concerns": [
+  "Header warns survival_ticks=6105 vs trace last tick=6113, an 8-tick discrepancy between summary and trace.",
+  "All three compaction summaries are 'Summary unavailable.', denying any META.plan_explicit or META.state_error read after t=1638.",
+  "R section is heavily abridged (class-change steps to one sentence) per digest_version note, limiting confidence in reconstructing the model's full reasoning between pinned/flagged excerpts."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a controller that correctly triaged the power lane at t=1 but got derailed by a mid-transit retarget at t=1639 chasing thermal, then repeatedly dispatched A1 to nodes that returned INERT gathers for four cycles running (t=2357-4038), during which thermal ran offline for 917 ticks (t=3958-4875) and integrity collapsed to 6.4. The final death was driven by power silently draining under everyone's attention while A1 sat exhausted holding unusable ore inventory and the controller kept reissuing failing process commands rather than switching to A0.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "421ced64ee75a4d02e12d7e52d12de79de37cbc7ec3fa630dc34a32df115f308",
+  "usage": {
+   "inputTokens": 26392,
+   "outputTokens": 4862,
+   "totalTokens": 39811,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.15467,
+  "wall_s": 44.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:20:43Z"
+ }
+}

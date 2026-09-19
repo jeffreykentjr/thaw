@@ -1,0 +1,76 @@
+{"key": "luna_eq_paused:luna_L0_paused:seed=1:attempt=1", "reserved_usd": 0.11, "status": "reserved", "timestamp": "2026-09-03T16:08:46.461771+00:00"}
+{"key": "luna_eq_replayL0_a:luna_L0_replay_f1:seed=1:attempt=1", "reserved_usd": 1.24, "status": "reserved", "timestamp": "2026-09-03T16:08:48.254309+00:00"}
+{"key": "luna_eq_replayL0_b:luna_L0_replay_f1:seed=7:attempt=1", "reserved_usd": 1.24, "status": "reserved", "timestamp": "2026-09-03T16:08:50.296341+00:00"}
+{"key": "luna_eq_replayL1_a:luna_L1_replay_f1:seed=1:attempt=1", "reserved_usd": 0.98, "status": "reserved", "timestamp": "2026-09-03T16:08:52.293839+00:00"}
+{"key": "luna_eq_replayL1_b:luna_L1_replay_f1:seed=7:attempt=1", "reserved_usd": 0.98, "status": "reserved", "timestamp": "2026-09-03T16:08:54.308440+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=1:attempt=1", "reserved_usd": 0.08, "status": "reserved", "timestamp": "2026-09-03T16:08:56.299539+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=1:attempt=1", "reserved_usd": 0.08, "status": "reserved", "timestamp": "2026-09-03T16:08:58.324290+00:00"}
+{"key": "luna_effort_high:luna_L1_paused:seed=1:attempt=1", "reserved_usd": 0.08, "status": "reserved", "timestamp": "2026-09-03T16:09:00.345509+00:00"}
+{"actual_usd": 0.047774045, "key": "luna_effort_none:luna_L1_paused:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:10:53.899917+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=2:attempt=1", "reserved_usd": 0.08, "status": "reserved", "timestamp": "2026-09-03T16:10:53.901012+00:00"}
+{"actual_usd": 0.13592473400000002, "key": "luna_eq_paused:luna_L0_paused:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:12:18.424175+00:00"}
+{"key": "luna_eq_paused:luna_L1_paused:seed=1:attempt=1", "reserved_usd": 0.08, "status": "reserved", "timestamp": "2026-09-03T16:12:18.425258+00:00"}
+{"actual_usd": 0.133651881, "key": "luna_effort_medium:luna_L1_paused:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:12:45.505304+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=2:attempt=1", "reserved_usd": 0.133651881, "status": "reserved", "timestamp": "2026-09-03T16:12:45.506084+00:00"}
+{"actual_usd": 0.067001319, "key": "luna_effort_none:luna_L1_paused:seed=2:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:13:28.705107+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=3:attempt=1", "reserved_usd": 0.133651881, "status": "reserved", "timestamp": "2026-09-03T16:13:28.706070+00:00"}
+{"actual_usd": 0.11002508, "key": "luna_eq_paused:luna_L1_paused:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:15:10.381024+00:00"}
+{"key": "luna_eq_paused:luna_L0_paused:seed=2:attempt=1", "reserved_usd": 0.13592473400000002, "status": "reserved", "timestamp": "2026-09-03T16:15:10.382170+00:00"}
+{"actual_usd": 0.071453954, "key": "luna_effort_none:luna_L1_paused:seed=3:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:16:02.917495+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=4:attempt=1", "reserved_usd": 0.133651881, "status": "reserved", "timestamp": "2026-09-03T16:16:02.918552+00:00"}
+{"actual_usd": 0.117086431, "key": "luna_effort_medium:luna_L1_paused:seed=2:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:16:20.449347+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=3:attempt=1", "reserved_usd": 0.133651881, "status": "reserved", "timestamp": "2026-09-03T16:16:20.450362+00:00"}
+{"actual_usd": 0.226078831, "key": "luna_effort_high:luna_L1_paused:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:16:35.894262+00:00"}
+{"key": "luna_effort_high:luna_L1_paused:seed=2:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:16:35.895148+00:00"}
+{"actual_usd": 0.055567556000000004, "key": "luna_effort_none:luna_L1_paused:seed=4:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:18:06.677854+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=5:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:18:06.678774+00:00"}
+{"actual_usd": 0.050401483000000004, "key": "luna_effort_none:luna_L1_paused:seed=5:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:20:08.163013+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=6:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:20:08.164033+00:00"}
+{"actual_usd": 0.17304689600000003, "key": "luna_eq_paused:luna_L0_paused:seed=2:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:20:09.667351+00:00"}
+{"key": "luna_eq_paused:luna_L1_paused:seed=2:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:20:09.668602+00:00"}
+{"actual_usd": 0.154220671, "key": "luna_effort_medium:luna_L1_paused:seed=3:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:20:34.309483+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=4:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:20:34.310556+00:00"}
+{"actual_usd": 0.047799631, "key": "luna_effort_none:luna_L1_paused:seed=6:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:22:03.288729+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=7:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:22:03.289857+00:00"}
+{"actual_usd": 0.161593498, "key": "luna_effort_high:luna_L1_paused:seed=2:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:23:04.141945+00:00"}
+{"key": "luna_effort_high:luna_L1_paused:seed=3:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:23:04.143089+00:00"}
+{"actual_usd": 0.15336117500000002, "key": "luna_eq_paused:luna_L1_paused:seed=2:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:23:58.075748+00:00"}
+{"key": "luna_eq_paused:luna_L0_paused:seed=3:attempt=1", "reserved_usd": 0.17304689600000003, "status": "reserved", "timestamp": "2026-09-03T16:23:58.077210+00:00"}
+{"actual_usd": 0.06892164400000002, "key": "luna_effort_none:luna_L1_paused:seed=7:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:24:30.821893+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=8:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:24:30.823074+00:00"}
+{"actual_usd": 0.150231796, "key": "luna_effort_medium:luna_L1_paused:seed=4:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:25:13.498880+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=5:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:25:13.500103+00:00"}
+{"actual_usd": 0.057168089000000005, "key": "luna_effort_none:luna_L1_paused:seed=8:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:26:36.357138+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=9:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:26:36.358587+00:00"}
+{"actual_usd": 0.10850606800000001, "key": "luna_eq_paused:luna_L0_paused:seed=3:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:27:30.577622+00:00"}
+{"key": "luna_eq_paused:luna_L1_paused:seed=3:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:27:30.578861+00:00"}
+{"actual_usd": 0.049408480000000005, "key": "luna_effort_none:luna_L1_paused:seed=9:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:28:37.253007+00:00"}
+{"key": "luna_effort_none:luna_L1_paused:seed=10:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:28:37.254358+00:00"}
+{"actual_usd": 0.17921427700000003, "key": "luna_effort_high:luna_L1_paused:seed=3:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:28:53.622937+00:00"}
+{"key": "luna_effort_high:luna_L1_paused:seed=4:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:28:53.624225+00:00"}
+{"actual_usd": 0.139954243, "key": "luna_effort_medium:luna_L1_paused:seed=5:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:29:14.775704+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=6:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:29:14.776914+00:00"}
+{"actual_usd": 0.112733841, "key": "luna_eq_paused:luna_L1_paused:seed=3:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:30:36.430560+00:00"}
+{"key": "luna_eq_paused:luna_L0_paused:seed=4:attempt=1", "reserved_usd": 0.17304689600000003, "status": "reserved", "timestamp": "2026-09-03T16:30:36.431974+00:00"}
+{"actual_usd": 0.07401930799999999, "key": "luna_effort_none:luna_L1_paused:seed=10:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:31:17.869740+00:00"}
+{"actual_usd": 0.132433048, "key": "luna_effort_medium:luna_L1_paused:seed=6:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:32:56.997528+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=7:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:32:56.998800+00:00"}
+{"actual_usd": 0.144201684, "key": "luna_eq_paused:luna_L0_paused:seed=4:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:34:20.064650+00:00"}
+{"key": "luna_eq_paused:luna_L1_paused:seed=4:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:34:20.066076+00:00"}
+{"actual_usd": 0.204517269, "key": "luna_effort_high:luna_L1_paused:seed=4:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:35:46.553203+00:00"}
+{"key": "luna_effort_high:luna_L1_paused:seed=5:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:35:46.554673+00:00"}
+{"actual_usd": 0.109890594, "key": "luna_effort_medium:luna_L1_paused:seed=7:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:36:08.819469+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=8:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:36:08.821103+00:00"}
+{"actual_usd": 0.07335456700000001, "key": "luna_eq_paused:luna_L1_paused:seed=4:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:36:38.183098+00:00"}
+{"key": "luna_eq_paused:luna_L0_paused:seed=5:attempt=1", "reserved_usd": 0.17304689600000003, "status": "reserved", "timestamp": "2026-09-03T16:36:38.184691+00:00"}
+{"actual_usd": 0.11028391000000001, "key": "luna_eq_paused:luna_L0_paused:seed=5:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:39:53.883273+00:00"}
+{"key": "luna_eq_paused:luna_L1_paused:seed=5:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:39:53.885058+00:00"}
+{"actual_usd": 0.13166234400000001, "key": "luna_effort_medium:luna_L1_paused:seed=8:attempt=1", "status": "settled", "timestamp": "2026-09-03T16:40:00.018719+00:00"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=9:attempt=1", "reserved_usd": 0.226078831, "status": "reserved", "timestamp": "2026-09-03T16:40:00.020558+00:00"}
+{"key": "luna_eq_replayL0_a:luna_L0_replay_f1:seed=1:attempt=1", "status": "settled", "actual_usd": 1.11499524, "timestamp": "2026-09-03T16:42:28.927178+00:00", "note": "partial: stopped by operator 2026-09-03T16:42:28.927178+00:00; 1639 calls billed from the trace; no summary row; not a measurement"}
+{"key": "luna_eq_replayL0_b:luna_L0_replay_f1:seed=7:attempt=1", "status": "settled", "actual_usd": 1.18438414, "timestamp": "2026-09-03T16:42:28.927178+00:00", "note": "partial: stopped by operator 2026-09-03T16:42:28.927178+00:00; 1743 calls billed from the trace; no summary row; not a measurement"}
+{"key": "luna_eq_replayL1_a:luna_L1_replay_f1:seed=1:attempt=1", "status": "settled", "actual_usd": 1.19821692, "timestamp": "2026-09-03T16:42:28.927178+00:00", "note": "partial: stopped by operator 2026-09-03T16:42:28.927178+00:00; 1760 calls billed from the trace; no summary row; not a measurement"}
+{"key": "luna_eq_replayL1_b:luna_L1_replay_f1:seed=7:attempt=1", "status": "settled", "actual_usd": 1.10319252, "timestamp": "2026-09-03T16:42:28.927178+00:00", "note": "partial: stopped by operator 2026-09-03T16:42:28.927178+00:00; 1616 calls billed from the trace; no summary row; not a measurement"}
+{"key": "luna_effort_high:luna_L1_paused:seed=5:attempt=1", "status": "settled", "actual_usd": 0.20180029, "timestamp": "2026-09-03T16:42:28.927178+00:00", "note": "partial: stopped by operator 2026-09-03T16:42:28.927178+00:00; 279 calls billed from the trace; no summary row; not a measurement"}
+{"key": "luna_eq_paused:luna_L1_paused:seed=5:attempt=1", "status": "settled", "actual_usd": 0.0897646, "timestamp": "2026-09-03T16:42:28.927178+00:00", "note": "partial: stopped by operator 2026-09-03T16:42:28.927178+00:00; 137 calls billed from the trace; no summary row; not a measurement"}
+{"key": "luna_effort_medium:luna_L1_paused:seed=9:attempt=1", "status": "settled", "actual_usd": 0.07814789, "timestamp": "2026-09-03T16:42:28.927178+00:00", "note": "partial: stopped by operator 2026-09-03T16:42:28.927178+00:00; 118 calls billed from the trace; no summary row; not a measurement"}

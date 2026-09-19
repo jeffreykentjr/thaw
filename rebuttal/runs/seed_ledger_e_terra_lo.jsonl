@@ -1,0 +1,8 @@
+{"key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=201:attempt=1", "reserved_usd": 12.0, "status": "reserved", "timestamp": "2026-09-05T21:46:20.975117+00:00"}
+{"actual_usd": 13.75879637, "key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-05T22:07:27.901969+00:00"}
+{"key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=202:attempt=1", "reserved_usd": 13.75879637, "status": "reserved", "timestamp": "2026-09-05T22:07:27.904306+00:00"}
+{"actual_usd": 13.80339807, "key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=202:attempt=1", "status": "settled", "timestamp": "2026-09-05T22:28:03.141062+00:00"}
+{"key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=203:attempt=1", "reserved_usd": 13.80339807, "status": "reserved", "timestamp": "2026-09-05T22:28:03.142233+00:00"}
+{"actual_usd": 10.76749586, "key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=203:attempt=1", "status": "settled", "timestamp": "2026-09-05T22:44:41.305843+00:00"}
+{"key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=204:attempt=1", "reserved_usd": 13.80339807, "status": "reserved", "timestamp": "2026-09-05T22:44:41.307402+00:00"}
+{"actual_usd": 11.16845818, "key": "seed-e_terra_lo:terra_FLOODR3_paused:seed=204:attempt=1", "status": "settled", "timestamp": "2026-09-05T23:02:00.922851+00:00"}

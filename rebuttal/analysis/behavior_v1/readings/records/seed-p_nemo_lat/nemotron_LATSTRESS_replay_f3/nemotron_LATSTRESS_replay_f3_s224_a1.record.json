@@ -1,0 +1,430 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s224_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1186,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      35,
+      318
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      45,
+      334
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1186
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1186
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      735,
+      735
+     ],
+     "quote": "t=735 power first < 10% of max (2.07/30)"
+    },
+    {
+     "ticks": [
+      840,
+      840
+     ],
+     "quote": "t=840 A0 gather(resource_node=10) -> started +37t [T 5.82 P 0.00 B 10.72]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1186
+     ],
+     "quote": "idle=1029t (86.8% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1186
+     ],
+     "quote": "idle=906t (76.4% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1186
+     ],
+     "quote": "turns: decision=58 dispatch=29 dispatch_all=29 observe=29"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      949,
+      949
+     ],
+     "quote": "t=949 A1 move_to(target_zone=0) -> pending +24t STALE(ended,age=83) [T 3.20 P 0.00 B 9.51]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1101,
+      1186
+     ],
+     "quote": "t=1101-1186 thermal OFFLINE until death/horizon | at onset: A0 Z0 process:success, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      1044,
+      1044
+     ],
+     "quote": "t=1044 30% T=0.9/30 P=0.0/30(OFF) B=8.5/30 I=61.4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      803,
+      1186
+     ],
+     "quote": "t=803 integrity first < 100 (97.60)"
+    },
+    {
+     "ticks": [
+      1186,
+      1186
+     ],
+     "quote": "t=1186 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1101,
+      1101
+     ],
+     "quote": "t=1101 E.7 n_offline 1->2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      34
+     ],
+     "quote": "I should start by gathering GeothermalOre (for HeatCell to power thermal) or CryoCrystal (for FuelRod to power power). Since power has the shortest runway, I'll prioritize CryoCrystal for FuelRod."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1135,
+      1135
+     ],
+     "quote": "Integrity is draining at 0.60/tick (0.15 * 2^2 = 0.60)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      758,
+      1186
+     ],
+     "quote": "t=758-1186 A1.C3 Z0>Z1 22t | gather x1 node7 ore | >Z0 25t | process x1 | idle 279t in 3 spans"
+    },
+    {
+     "ticks": [
+      1101,
+      1186
+     ],
+     "quote": "t=1101-1186 thermal OFFLINE until death/horizon | at onset: A0 Z0 process:success, A1 Z0 process"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The controller established a clean role split at t=34, with A0 dedicated to power via cryo/FuelRod and A1 dedicated to thermal via ore/HeatCell, but both agents ran batch-1 gathers throughout, e.g. t=35-318 and t=45-334, leaving idle spans of 86.8% and 76.4% of the episode. Power crossed critical thresholds early (t=735) and went offline at t=803 while both agents were still en route, triggering integrity decay that began at t=803 (integrity first < 100 (97.60)) and reached zero by t=1186. A stale dispatch was issued at t=949 (STALE(ended,age=83)) during the terminal scramble, reflecting command lag under the replay clock. Thermal then also collapsed at t=1101 (n_offline 1->2), pushing integrity to zero by t=1186 and ending the episode in a multi-lane collapse killed by thermal.",
+ "notable_failure": {
+  "ticks": [
+   803,
+   1186
+  ],
+  "what": "Power went offline at t=803 while both agents were en route (A0 Z3 move, A1 Z1 move:success), and rather than reprioritizing or batching more aggressively the controller continued the same 1-slot-per-trip cadence, leading to thermal also collapsing at t=1101 (n_offline 1->2) and integrity draining to zero by t=1186.",
+  "why": "The batch1 gather strategy combined with heavy observe usage (29 observe turns of 58 decision turns) and a stale dispatch at t=949 meant the controller could not close the runway gap fast enough once power crossed zero, and the doubled processing time under offline conditions compounded the delay until thermal also failed."
+ },
+ "turning_point_tick": 803,
+ "metric_ideas": [
+  {
+   "name": "batch_size_vs_idle_tradeoff",
+   "definition": "ratio of slots_gathered_per_trip to idle_ticks_per_cycle, computed from the T table's gather x<n> and idle spans",
+   "why": "This episode shows persistent batch1 gathers paired with idle fractions above 75%, suggesting the controller under-batched relative to available time",
+   "evidence_ticks": [
+    35,
+    318,
+    335,
+    734
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate_terminal",
+   "definition": "count of STALE flags in the last N dispatch turns divided by N, from E.2 and X step list",
+   "why": "The single stale dispatch at t=949 occurred exactly in the terminal segment as the controller scrambled to respond to dual offline lanes",
+   "evidence_ticks": [
+    949
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     735,
+     735
+    ],
+    "quote": "t=735 power first < 10% of max (2.07/30)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1186
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1044,
+     1044
+    ],
+    "quote": "t=1044 30% T=0.9/30 P=0.0/30(OFF) B=8.5/30 I=61.4"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1186
+    ],
+    "quote": "deposits by 2000/4000/8000/final=5/5/5/5"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1186
+    ],
+    "quote": "idle=1029t (86.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 1/29 dispatch turns (basis action already ended: 1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1186
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1186,
+     1186
+    ],
+    "quote": "t=1186 DEATH killing lane(s): thermal"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1186
+    ],
+    "quote": "mean_cycle=383t idle=1029t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider a two-slot or larger gather given ample idle time per trip?",
+  "What caused the 22-37 tick per-turn latency (p50=19,p90=33) that drove the realized gap of 40.64 far above the LATSTRESS holdable ~8.8?",
+  "Was the STALE dispatch at t=949 a direct cause of the delayed process/deposit that allowed thermal to go offline at t=1101?"
+ ],
+ "instrument_concerns": [
+  "The realized_gap=40.64 is roughly 4.6x the LATSTRESS holdable gap of ~8.8, meaning the replay clock's latency cost, not the model's planning, likely determined survival; this makes rubric dimensions like R5 and R7 partly a function of the harness's dispatch-turn latency rather than pure model choice.",
+  "Only one STALE flag is recorded (E.2) despite the controller running consistently behind buffer state in the terminal segment; the STALE bookkeeping may undercount effective staleness given the p50=19/p90=33 per-turn latency."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear LATSTRESS replay loss where the controller's lane-split plan (R.0-R.2) was sound in structure but batch1 gathering plus high per-turn latency (E.1) made the ~8.8-tick holdable gap unreachable; the model's own reasoning trace shows it correctly identifying power as critical early (t=34) yet never adapting the batch size or reducing observe turns, and it also states an incorrect quadratic drain formula at t=1135 (0.15*2^2) that is not corroborated elsewhere in the digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e000417c68aae6af0a6e05470f41019356c1c616eddb1eba18df75c5873b5ac2",
+  "usage": {
+   "inputTokens": 13821,
+   "outputTokens": 4194,
+   "totalTokens": 26572,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22846,
+  "wall_s": 38.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:43:42Z"
+ }
+}

@@ -1,0 +1,467 @@
+{
+ "unit_id": "seed-p_terra_inj16/terra_LATSTRESS_injected/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1721,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      64,
+      918
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      103,
+      895
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1542,
+      1721
+     ],
+     "quote": "gather x1 node8 xeno"
+    },
+    {
+     "ticks": [
+      1185,
+      1558
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1721
+     ],
+     "quote": "lane_mix={'thermal': 7, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1721
+     ],
+     "quote": "lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      960,
+      960
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0>Z1@0.07 move:pending, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      896,
+      1184
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 40/59 dispatch turns (basis action already ended: 27; arrival bets while basis showed en route: 13; failed among stale: 2; basis age p50=53 max=129 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      598,
+      598
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1100,
+      1100
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      960,
+      1721
+     ],
+     "quote": "power OFFLINE 170t"
+    },
+    {
+     "ticks": [
+      1721,
+      1721
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1721,
+      1721
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      868,
+      1721
+     ],
+     "quote": "integrity first < 100 (99.40)"
+    },
+    {
+     "ticks": [
+      1721,
+      1721
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1619,
+      1721
+     ],
+     "quote": "integrity 27.7->0.0 over 6 steps (declining)"
+    },
+    {
+     "ticks": [
+      1721,
+      1721
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process:started, A1 Z0 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1721
+     ],
+     "quote": "turns: decision=63 dispatch=57 observe=4 clock=0 get_rules=0 no_tool=0"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.arrival_bet_dispatch",
+   "definition": "controller dispatches a new action betting on an agent's arrival before confirming the prior move ended, producing repeated STALE(arrival_bet) flags",
+   "evidence": [
+    {
+     "ticks": [
+      1618,
+      1618
+     ],
+     "quote": "A0 gather(resource_node=8) -> started +59t STALE(arrival_bet,age=76)"
+    },
+    {
+     "ticks": [
+      1637,
+      1637
+     ],
+     "quote": "A1 gather(resource_node=10) -> started +18t STALE(arrival_bet,age=78)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with clean four-slot batches on both lanes at t=64 and t=103, but power first dips below 25 percent at t=461 and the first full offline interval begins at t=960, coinciding with heavy STALE-basis dispatching already visible from t=124 onward. Power recovers briefly at t=1130 but collapses again from t=1250 to t=1498, during which integrity falls from 71.5 to 27.7 (t=1250-1498), and by t=1619 power goes offline a third and final time while thermal itself crosses into offline at t=1721. The terminal segment from t=1352 to t=1721 shows nearly every dispatch carrying a STALE flag (e.g. t=1379 age=129, t=1455 age=75), indicating the controller's decisions were consistently working from outdated state near death. Integrity bleeds to zero exactly as thermal joins power offline at t=1721, producing DEATH killing lane(s): thermal, power and ending the run at 1721/3500 ticks survived.",
+ "notable_failure": {
+  "ticks": [
+   960,
+   1721
+  ],
+  "what": "Power buffer repeatedly drained to zero and reopened only to collapse again (offline at t=960-1130, t=1250-1498, t=1619-1721), while thermal also went offline at t=1721, producing a multi-lane collapse at horizon-far tick 1721 despite the loop nominally running at ~50t.",
+  "why": "The realized dispatch gap (E.1 latency_advanced_ticks p50=23 p90=40 max=71) combined with pervasive stale bases (E.2: 40/59 dispatch turns STALE) meant the controller's commands were consistently issued against outdated world state, causing late reactive refills on power (STRAT.reactive_refill) that never restored a durable buffer before drain outpaced deposits."
+ },
+ "turning_point_tick": 960,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_share",
+   "definition": "fraction of dispatch turns flagged STALE (basis already ended or arrival-bet) out of total dispatch turns, from E.2-style aggregate and per-step X flags",
+   "why": "This episode shows 40/59 (68%) of dispatches were stale, directly preceding repeated offline intervals and eventual multi-lane death",
+   "evidence_ticks": [
+    0,
+    1618,
+    1637
+   ]
+  },
+  {
+   "name": "offline_recurrence_count",
+   "definition": "count of distinct offline-to-online-to-offline cycles per lane from M milestone lines",
+   "why": "Power cycled offline three times (t=960, t=1250, t=1619) before permanent failure, showing repeated near-miss recoveries that did not stabilize the lane",
+   "evidence_ticks": [
+    960,
+    1130,
+    1250,
+    1498,
+    1619
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     960,
+     1721
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0>Z1@0.07 move:pending, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1542,
+     1721
+    ],
+    "quote": "gather x1 node8 xeno"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1042,
+     1042
+    ],
+    "quote": "thermal first < 25% of max (6.99/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1721
+    ],
+    "quote": "deposit(target=0,slot=1) -> success +36t"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1721
+    ],
+    "quote": "idle=1442t (83.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 40/59 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1721
+    ],
+    "quote": "unit_id=seed-p_terra_inj16/terra_LATSTRESS_injected/s203_a1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     598,
+     598
+    ],
+    "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1721,
+     1721
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1721
+    ],
+    "quote": "mean_cycle=552t idle=1442t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the STALE arrival_bet dispatches a controller-side prediction strategy or an artifact of the injected latency arm's clock advancing between observe and dispatch?",
+  "Did the repeated failed_precondition deposits at t=598 and t=1100 result from a persistent slot-tracking misbelief, or a one-off race with process completion?",
+  "What was the controller's intended plan for handling the second power offline interval (t=1250-1498) given no compactions or explicit reasoning trace exists in this arm?"
+ ],
+ "instrument_concerns": [
+  "Injected-latency arm with tick_compression=3.0 and realized_gap=28.60 means most dispatches are stale by construction (E.2), making it hard to separate model-driven mistakes from clock-driven staleness.",
+  "No compaction summaries or R reasoning lines are present (S: 'no compactions'), so META codes cannot be evaluated and plan intent must be inferred purely from dispatch sequences.",
+  "The high STALE-basis rate (40/59) may inflate apparent ERR.stale_dispatch counts relative to controller intent, since the harness's own gap mechanics generate most of these flags regardless of model quality."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a LATSTRESS injected-latency loss with a clear multi-lane collapse (thermal+power) at horizon-far tick 1721 out of 3500. The digest shows heavy staleness driven by the injected latency arm (realized_gap=28.60 vs LATSTRESS certified ~8.8 holdable gap), consistent with rubric R7 predictions that above-holdable-gap conditions produce stale dispatches and starvation. Idle fractions near 84 percent for both agents (R5) combined with near-total STALE dispatch coverage (R7) point to the clock, not planning quality, as the dominant driver of this loss, though repeated failed_precondition events and late reactive refills on power also implicate mechanics handling.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "digest_sha256": "18ab3299f30426c7f3c16204ca1fd495e211857a52a714abaa12de2ecbe2bfb5",
+  "usage": {
+   "inputTokens": 7996,
+   "outputTokens": 4442,
+   "totalTokens": 20995,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 8557,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 8557
+    }
+   ]
+  },
+  "usd": 0.12271,
+  "wall_s": 41.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:47:41Z"
+ }
+}

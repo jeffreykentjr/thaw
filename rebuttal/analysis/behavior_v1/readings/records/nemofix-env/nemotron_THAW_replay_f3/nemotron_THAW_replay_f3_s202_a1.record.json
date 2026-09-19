@@ -1,0 +1,288 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_replay_f3/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 143,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3"
+ ],
+ "codes": [
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      54,
+      143
+     ],
+     "quote": "A0.C1 Z0>Z3 ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      71,
+      143
+     ],
+     "quote": "longest consecutive observe run: 4 turns, 72 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      71,
+      143
+     ],
+     "quote": "Agent 0 is now about 43.2% through route 3 to zone 3. Let me check agent 1:"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      143
+     ],
+     "quote": "slots/trip={0: 1} lane_mix={} mean_cycle=89t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      53,
+      53
+     ],
+     "quote": "Let me send agent 0 to zone 3 to gather CryoCrystal for FuelRod production:"
+    },
+    {
+     "ticks": [
+      62,
+      62
+     ],
+     "quote": "Let me send agent 1 to zone 1 to gather GeothermalOre for HeatCell production (thermal subsystem):"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_termination",
+   "definition": "Episode terminates not from game mechanics but from an infrastructure/provider failure of the underlying LLM API.",
+   "evidence": [
+    {
+     "ticks": [
+      143,
+      143
+     ],
+     "quote": "provider_request -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode terminated at t=143 due to a provider_failure rather than any in-game mechanical loss, with both subsystem buffers still near their starting levels and integrity at 100 (t=16, t=143). Both agents spent the entire short episode either observing or in transit: agent 0 departed for zone 3 at t=53 and agent 1 for zone 1 at t=62, neither completing a gather before the episode ended (t=53, t=62). The controller polled repeatedly with observe calls narrating route progress percentages while agents were still in flight (t=71, t=126, t=135, t=143), consuming turns without advancing any deposits. No deposits were ever recorded (t=0, t=143 deposits by 2000/4000/8000/final=0/0/0/0), and the episode is too short to evaluate most rubric dimensions meaningfully.",
+ "notable_failure": {
+  "ticks": [
+   143,
+   143
+  ],
+  "what": "The episode ended via provider_failure at t=143, with both agents mid-transit and zero gathers, deposits, or completed cycles.",
+  "why": "This is an infrastructure-level termination (provider_request -> provider_failure), not a mechanics or strategy failure by the controller; the model was still executing a plausible early-game plan (dispatching each agent toward a resource zone based on runway calculations) when the API call failed."
+ },
+ "turning_point_tick": 143,
+ "metric_ideas": [
+  {
+   "name": "provider_failure_rate",
+   "definition": "fraction of episodes in a cell that terminate via outcome=provider_failure rather than win/loss, computed from the H header outcome field",
+   "why": "This episode shows an infrastructure censoring event unrelated to model behavior, which would otherwise distort survival and rubric metrics if not separated out",
+   "evidence_ticks": [
+    143
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     143
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     143
+    ],
+    "quote": "slots/trip={0: 1} lane_mix={} mean_cycle=89t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     53,
+     53
+    ],
+    "quote": "Power actually has the shortest runway despite having higher buffer, due to its higher drain rate. I should prioritize power (FuelRod from CryoCrystal)."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     143
+    ],
+    "quote": "0% T=19.9/50 P=24.9/50 B=20.0/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     143
+    ],
+    "quote": "idle=0t (0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:1 A1:1"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     71,
+     143
+    ],
+    "quote": "longest consecutive observe run: 4 turns, 72 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     143
+    ],
+    "quote": "thaw_rate=8.33e-06 (zones requiring thaw>=0.5: Z5,Z6)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     16,
+     16
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     143
+    ],
+    "quote": "config=thaw_econ133_1x arm=replay 8.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure caused by the API infrastructure or the harness's handling of a specific model response, and would the episode have continued to a normal win/loss had it not failed?",
+  "Would the agents have completed their gather trips to zones 3 and 1 (started at t=53 and t=62) had the episode continued?"
+ ],
+ "instrument_concerns": [
+  "Episode terminated after only 143 of 18000 ticks due to outcome=provider_failure, which is an infrastructure/harness failure rather than a model behavioral outcome; nearly all rubric dimensions and codes are not_applicable or based on minimal evidence due to the truncated survival window.",
+  "censored=False but infra_excluded=True in the header suggests this episode may be excluded from certain aggregate analyses; readers should confirm how such units are handled downstream."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is an extremely short, provider_failure-terminated episode (143 ticks of an 18000-tick horizon) with essentially no gameplay to evaluate. The model's single reasoning chain (t=16 to t=143) shows coherent runway-based prioritization (correctly identifying power's shorter runway despite higher buffer) and a sensible lane-split dispatch to two different zones, but the episode ends before any gather, process, or deposit occurs. Most codes and rubric dimensions are not_applicable given the truncation; this record should likely be flagged as a censored/instrument artifact rather than a substantive behavioral sample.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b6f0a59fbd9131bd8ed13cd98f454179ca2a1bf18a2801414bbdb325eea3e083",
+  "usage": {
+   "inputTokens": 3149,
+   "outputTokens": 2969,
+   "totalTokens": 22592,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.05892,
+  "wall_s": 28.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:01:40Z"
+ }
+}

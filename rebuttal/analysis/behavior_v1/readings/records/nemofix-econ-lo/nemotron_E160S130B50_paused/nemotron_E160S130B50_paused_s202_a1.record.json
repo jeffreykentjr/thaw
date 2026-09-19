@@ -1,0 +1,498 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4465,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      856
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      1711,
+      2321
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4465
+     ],
+     "quote": "lane_mix={'power': 2, 'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      4465
+     ],
+     "quote": "lane_mix={'power': 3, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.serial_lane_rescue",
+   "evidence": [
+    {
+     "ticks": [
+      2320,
+      2320
+     ],
+     "quote": "Power now has the shortest runtime and is the immediate priority."
+    },
+    {
+     "ticks": [
+      3339,
+      3339
+     ],
+     "quote": "the critical power subsystem (currently at ~2.14/50), then deposit it. After that, I'll have Agent 0 gather more GeothermalOre for thermal."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      3371,
+      3371
+     ],
+     "quote": "A0 Z0>Z1 280t"
+    },
+    {
+     "ticks": [
+      3572,
+      3572
+     ],
+     "quote": "20% T=4.6/50 P=2.9/50 B=10.1/50"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1709,
+      1709
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1276,
+      1276
+     ],
+     "quote": "A1 gather(resource_node=11) -> started STALE(arrival_bet,age=202)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4443,
+      4443
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=4503)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4435,
+      4436
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      4436,
+      4436
+     ],
+     "quote": "A0 wait_for() -> failed_precondition [target does not accept this item type]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      4436,
+      4436
+     ],
+     "quote": "The deposit failed because Agent 0 still has GeothermalOre in slots 0-1, not HeatCell. I need to check what actually got processed."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4465,
+      4465
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4060,
+      4435
+     ],
+     "quote": "integrity 90.1->11.9 over 11 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3903,
+      4465
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather, A1 R0>Z1@0.93 move:pending"
+    },
+    {
+     "ticks": [
+      4381,
+      4465
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process:pending, A1 Z0 process"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      4381,
+      4431
+     ],
+     "quote": "A0 advance_ticks(ticks=29) -> pending [T 0.00 P 0.00 B 7.83]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2320,
+      2320
+     ],
+     "quote": "**Current Roles & Plan:**"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      2320,
+      2320
+     ],
+     "quote": "Power now has the shortest runtime and is the immediate priority."
+    },
+    {
+     "ticks": [
+      2322,
+      2322
+     ],
+     "quote": "A1 advance_ticks(ticks=29) -> success"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.simultaneous_process_race",
+   "definition": "Two dispatches target processing at the same station concurrently, causing one to interrupt the other.",
+   "evidence": [
+    {
+     "ticks": [
+      4442,
+      4443
+     ],
+     "quote": "A0 process(input_slot=1,station=0) -> interrupted [target changed]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with the controller correctly identifying power as the shortest-runway lane at t=1 and dispatching Agent 0 to gather CryoCrystal, but single-slot batching (gather x1) throughout A0.C1-C4 and A1.C1-C3 limited per-trip yield. Agent 1 became exhausted at t=1709 mid-process, stalling power deposits, and by t=2320 the compaction summary itself flagged power as critical with thermal also declining. Power went offline at t=3903 while both agents were still en route (A0 gathering, A1 mid-move), triggering integrity decline from t=3903-3960, and thermal followed at t=4381, doubling the offline lane count and accelerating the integrity bleed from 90.1 to 11.9 between t=4060 and t=4435. In the terminal segment the controller repeatedly used advance_ticks to wait out processing (t=4381-4431) then hit a failed deposit at t=4435 because it misjudged which slots held processed goods, followed by a self-interrupted process dispatch at t=4443, and integrity reached 0.00 at t=4465.",
+ "notable_failure": {
+  "ticks": [
+   4435,
+   4444
+  ],
+  "what": "At t=4435 the controller attempted to deposit slot 0 believing it held HeatCell, but the process had not replaced the raw GeothermalOre; the deposit failed with 'target does not accept this item type', and at t=4443 a second process dispatch interrupted the in-flight process on the same station.",
+  "why": "The model misread which slot had completed processing versus still held raw ore, compounding the terminal collapse by wasting decision turns on failed actions instead of successful deposits during the final minutes before death."
+ },
+ "turning_point_tick": 3903,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_recovery_lag",
+   "definition": "ticks between an 'exhausted' event (E.2) and the agent's next successful process or deposit",
+   "why": "Agent 1's exhaustion at t=1709 stalled power deposits for an extended span that likely contributed to the eventual power offline event",
+   "evidence_ticks": [
+    1709,
+    2320
+   ]
+  },
+  {
+   "name": "terminal_advance_ticks_share",
+   "definition": "fraction of turns in the last N ticks before death that are advance_ticks calls versus productive dispatches",
+   "why": "The terminal segment (t=4381-4445) shows repeated small advance_ticks calls instead of corrective dispatches",
+   "evidence_ticks": [
+    4381,
+    4431
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4465,
+     4465
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4465
+    ],
+    "quote": "slots/trip={1: 4, 2: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3903,
+     4381
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2320,
+     2320
+    ],
+    "quote": "raising its buffer from ~6.09 to ~9.08/50"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4465
+    ],
+    "quote": "idle=1671t (37.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:11 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4465
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     2320,
+     2320
+    ],
+    "quote": "Zones 5\u20136 resources are thaw-gated (requires thaw\u22650.50); currently frozen."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4443,
+     4443
+    ],
+    "quote": "INTERRUPT A0 process dispatched while process in flight"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4435,
+     4436
+    ],
+    "quote": "The deposit failed because Agent 0 still has GeothermalOre in slots 0-1, not HeatCell."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3903,
+     4465
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather, A1 R0>Z1@0.93 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4465
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the slot-mapping confusion at t=4435-4436 due to a genuine harness output-slot placement issue, or purely a model misreading of its own inventory?",
+  "Did the exhausted state at t=1709 have a recovery cost visible in the raw trace beyond the digest's compressed idle spans?"
+ ],
+ "instrument_concerns": [
+  "provider_response truncated_output_retry at t=3960 (E.9) may have affected the model's terminal-segment reasoning quality",
+  "no_tool_call event at t=2582 indicates a turn produced no dispatch, contributing to wasted decision economy even in a paused arm"
+ ],
+ "confidence": "high",
+ "reader_notes": "Loss driven by cascading multi-lane offline (power then thermal) starting t=3903, compounded by a terminal slot-misread and self-interrupted process during the final ~80 ticks before integrity hit zero at t=4465. Batch1 gathering throughout limited throughput relative to the DP's batch-4 ideal, and the model's own compaction summary at t=2320 correctly identified power as most critical but subsequent dispatches (A1 advance_ticks at t=2322 rather than immediate gather) show a lag between stated priority and action.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3d950d80325c3e4399671e81628920cdb5a92ba4eb9d85ae482b4610f0886246",
+  "usage": {
+   "inputTokens": 19539,
+   "outputTokens": 4371,
+   "totalTokens": 40384,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.27189,
+  "wall_s": 39.5,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.long_haul_beyond_runway: A0 Z0>Z1 280t"
+  ],
+  "read_at": "2026-09-10T23:08:07Z"
+ }
+}

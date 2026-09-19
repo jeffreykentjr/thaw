@@ -1,0 +1,419 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s236_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      338
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      339,
+      786
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      786,
+      814
+     ],
+     "quote": "Thermal: ~2.12/30 (critical status)"
+    },
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "Let me start gathering GeothermalOre to make HeatCells for the thermal subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=778t (74.7% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=800t (76.8% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=778t (74.7% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=800t (76.8% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "The situation is now quite dire - both thermal and power subsystems are in critical status, with thermal having the shortest runway at only ~88 ticks."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      905,
+      905
+     ],
+     "quote": "Wait, I notice the integrity went from 94.87 to 98.94, which seems wrong."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      905,
+      905
+     ],
+     "quote": "Base integrity is dropping** due to thermal being offline: 94.87 \u2192 98.94 (it's actually increasing? Let me check this...)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      41,
+      41
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "decision=51 dispatch=24 observe=27 clock=0 get_rules=0 no_tool=0"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thermal_deprioritized_despite_visibility",
+   "definition": "controller repeatedly identifies power as the priority lane while thermal drains unaddressed until it is critical, despite runway calculations showing both lanes falling",
+   "evidence": [
+    {
+     "ticks": [
+      338,
+      338
+     ],
+     "quote": "Power still has the shortest runway, so we should continue focusing on CryoCrystal gathering. However, thermal is getting lower and might need attention soon."
+    },
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "thermal having the shortest runway at only ~88 ticks. We need to address the thermal subsystem immediately"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=41 and executed two symmetric CryoCrystal-to-FuelRod cycles ending in deposits at t=260-277 and t=678-701, but by t=338 thermal was already flagged as a growing concern that went unaddressed. By t=786 both thermal and power were critical, and the controller pivoted to GeothermalOre gathering for thermal only after thermal buffer hit zero at t=840 and power followed at t=906. The terminal segment (t=626-1042) shows both agents stuck alternating observe and pending move/gather actions while integrity collapsed from 100 to 0 between t=840 and t=1042, with the controller unable to close the developing double offline before death at t=1042. A state-tracking confusion appears at t=905 when the model second-guesses an integrity value that appeared to rise before falling, revealing a misreading of per-agent observation staleness under the replay clock.",
+ "notable_failure": {
+  "ticks": [
+   786,
+   1042
+  ],
+  "what": "controller recognized thermal as critically low (t=786, runway ~88 ticks) and dispatched agents to gather GeothermalOre, but the round trip and processing time exceeded thermal's remaining runway, so thermal went offline at t=840 followed by power at t=906, triggering a fatal integrity bleed",
+  "why": "the two-cycle exclusive focus on power (t=42-786) let thermal drain unaddressed past the point where a single reactive response could recover it, and the replay clock's per-decision latency (mean ~18-41 ticks per turn) consumed the thin remaining runway before the corrective gather-process-deposit loop could complete"
+ },
+ "turning_point_tick": 786,
+ "metric_ideas": [
+  {
+   "name": "lane_switch_lag",
+   "definition": "ticks between a lane's runway crossing a critical threshold (e.g. <100 ticks) in the model's own stated reasoning and the first dispatch targeting that lane's resource",
+   "why": "this episode shows the model naming thermal's critical runway at t=338 but not dispatching a thermal-targeted gather until t=786, a ~450 tick lag that directly precedes thermal's collapse",
+   "evidence_ticks": [
+    338,
+    786
+   ]
+  },
+  {
+   "name": "single_lane_focus_duration",
+   "definition": "consecutive cycles serving only one lane while another lane's buffer percentage is monitored but not acted on, from cycle table lane_mix and M milestone lines",
+   "why": "both agents ran two consecutive power-only cycles (t=42-786) while thermal fell from ok to offline, illustrating a lane-neglect pattern quantifiable per episode",
+   "evidence_ticks": [
+    42,
+    786
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     840,
+     1042
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     42,
+     338
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     786,
+     786
+    ],
+    "quote": "both thermal and power subsystems are in critical status, with thermal having the shortest runway at only ~88 ticks"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "no bank_to_max deposit observed in trip table"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=778t (74.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "latency_advanced_ticks p50=18 p90=29 max=41 over 51 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     786,
+     786
+    ],
+    "quote": "The situation is now quite dire - both thermal and power subsystems are in critical status"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     840,
+     1042
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=333t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the discrepancy the model flagged at t=905 (integrity 94.87 vs 98.94) an actual per-agent observation staleness artifact of the replay clock, or a model misreading of the same snapshot?",
+  "Did the controller ever consider a combo trip gathering both CryoCrystal and GeothermalOre to hedge against thermal decay while still servicing power?",
+  "What would the realized gap (40.39) have needed to be for the corrective thermal response at t=786 to succeed before offline at t=840?"
+ ],
+ "instrument_concerns": [
+  "The model's own reasoning at t=905 suggests confusion about per-agent observation timestamps under the replay clock, potentially reflecting a genuine artifact of asynchronous per-agent state snapshots rather than pure model error",
+  "Terminal segment shows repeated observe calls (t=840,867,937,998,1022) that add latency without changing world state meaningfully once both lanes were already offline, consistent with polling under a clock that charges time per turn"
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode is a clean single-arm case of reactive-only lane management: the controller verbalized correct runway math from t=41 onward but consistently deferred action on the second-most-critical lane (thermal) in favor of the currently-most-critical lane (power), a strategy that works only if there is slack to return to the deferred lane in time. Under the LATSTRESS replay clock with realized_gap=40.39 (well above the ~8.8 holdable gap), that slack did not exist, and the double-lane collapse was essentially locked in by t=786 given the trip times shown in the cycle table.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "digest_sha256": "10e7ce77a0ce0cc4df41336230460418dd6104950af17c2a16e8947e65a4eeb0",
+  "usage": {
+   "inputTokens": 13291,
+   "outputTokens": 4195,
+   "totalTokens": 26043,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10537,
+  "wall_s": 39.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:49:53Z"
+ }
+}

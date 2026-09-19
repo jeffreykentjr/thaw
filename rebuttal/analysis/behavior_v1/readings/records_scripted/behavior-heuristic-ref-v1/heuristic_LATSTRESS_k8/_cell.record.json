@@ -1,0 +1,241 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3371,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3371
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3371
+     ],
+     "quote": "idle fraction median: 0.926"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_level_aggregate_only",
+   "definition": "digest provides only cell-aggregate statistics across seeds with no per-tick cycle table, event log, or controller turn data available for citation.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3371
+     ],
+     "quote": "t=0-3371 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k8 seeds=3 errors=0 config=latstress_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest is a cell-level aggregate over three seeds of the heuristic K8 controller on LATSTRESS, all three ending in loss at t=3371 with power as the first-offline lane. Deposits accumulated steadily through t=2000 (59 deposits) before plateauing at 102 by t=3500-8000, suggesting the power lane's drain outpaced the heuristic's replenishment before the terminal tick. The median idle fraction of 0.926 at t=0-3371 indicates agents were idle the overwhelming majority of the episode, far above the 30 percent threshold associated with idle-agent behavior. All three seeds show identical deposit and cycle statistics at t=0-3371, indicating a deterministic or near-deterministic failure mode for this heuristic configuration.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   3371
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=3371, following a deposit plateau at 102 units that began by t=3500.",
+  "why": "The digest does not provide per-cycle or event-level detail to establish the mechanism, only that power ran out first across all seeds while idle fraction was extremely high (0.926), consistent with insufficient servicing of the power lane relative to its drain."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_vs_lane_runway",
+   "definition": "correlate per-seed idle fraction (bin) against power lane runway decline (buffer/drain) to test whether high idle time directly predicts single_lane_starvation",
+   "why": "this episode shows uniformly high idle fraction (0.926) co-occurring with power-lane death across all three seeds, suggesting idle time may be a leading indicator worth quantifying against lane runway",
+   "evidence_ticks": [
+    0,
+    3371
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 cycle-length median (median of per-seed medians): 256t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 deposits-by-tick median: 2000:59 3500:102 4000:102 8000:102"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "idle fraction median: 0.926"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k8"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k8 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "t=0-3371 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 256t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the per-cycle trip tables (T) show for gather batch sizes and departure buffer levels for the power lane before t=3371?",
+  "What event log (E) entries mark the power lane going offline, and how long before t=3371 did that occur?",
+  "Why is idle fraction so high (0.926) for a K8 heuristic controller: is this idle time within safe rounds or during a critical power shortage?",
+  "Are the three seeds truly identical in deposit counts and cycle medians, or is this an artifact of aggregation rounding?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only cell-aggregate (A) lines; no T (cycle table), E (event log), C (controller turn), S (compaction summary), R (reasoning), or X (step list) sections are present, preventing citation of specific mechanics, coordination, or error codes.",
+  "Deposit-by-tick figures list 2000:59 alongside 3500:102, 4000:102, 8000:102 despite the episode terminating at t=3371, suggesting either a reporting window beyond death or an aggregation artifact that could not be resolved from this digest alone."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin, consisting solely of cell-level aggregate statistics for three seeds of a heuristic K8 controller on LATSTRESS. Because no cycle-level, event-level, or controller-turn detail is present, most codebook codes and several rubric dimensions cannot be supported with tick-level citations and are marked not_applicable or omitted per the cite-or-omit rule. The single robust finding is a uniform loss at t=3371 across all three seeds with power as the first-offline lane, alongside a very high idle fraction (0.926), which is reported here with appropriately low confidence given the sparse evidence.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d4ccba7391a79a688f4202b540122f48a7e77e14ee6bb33624e3a5c7a36bd980",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 2637,
+   "totalTokens": 11659,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04352,
+  "wall_s": 25.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:30:18Z"
+ }
+}

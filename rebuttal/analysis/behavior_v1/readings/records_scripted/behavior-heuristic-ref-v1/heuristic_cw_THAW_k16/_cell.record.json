@@ -1,0 +1,213 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_THAW_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13405,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate only; no per-agent cycle table, event log, controller turn, compaction summary, or reasoning sections present in this digest)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13405
+     ],
+     "quote": "t=0-13405 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell-level aggregate over three seeds of the heuristic controller on the THAW config, all three seeds ending in loss at t=13405 with power as the first-offline lane in every case. Deposits accumulated steadily through the run, with a median of t=2000:15, t=4000:31, t=8000:57, rising to 85 by t=18000, though the episode terminated at t=13405, before the nominal horizon of 18000 was reached. Median cycle length was 752 ticks and median idle fraction was 0.162 across seeds, consistent across all three seeds identically reported. No cycle table, event log, or per-tick trace is present in this digest, so behavior-level codes describing batching, coordination, or error mechanics cannot be cited from ticks within this aggregate.",
+ "notable_failure": {
+  "ticks": [
+   13405,
+   13405
+  ],
+  "what": "all three seeds lost with power as the first-offline lane at t=13405",
+  "why": "the digest only reports the aggregate; the specific mechanics of why power ran out (e.g., lane_neglect, banking mistakes) are not evidenced at the tick level in this cell aggregate"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deficit_rate",
+   "definition": "computable from bin deposits-by-tick series split by lane versus power drain_rate, to quantify how far behind power deposits fall relative to demand before offline",
+   "why": "this episode shows uniform power-first-offline across all three seeds, suggesting a systematic deficit rather than noise",
+   "evidence_ticks": [
+    13405
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k16 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 idle fraction median: 0.162"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 idle fraction median: 0.162"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 cycle-length median (median of per-seed medians): 752t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k16 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 deposits-by-tick median: 2000:15 4000:31 8000:57 18000:85"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k16 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k16 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 survival min/p25/median/p75/max=13405/13405/13405/13405/13405"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13405
+    ],
+    "quote": "t=0-13405 config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the per-seed cycle table (T) showing gather/deposit actions and buffer levels leading up to the power offline event?",
+  "What event log (E) entries mark the power subsystem going offline and the integrity drain to death at t=13405?",
+  "Was there any compaction summary (S) or controller reasoning (R) available for the heuristic controller, or is this cell strictly non-LLM?",
+  "Why did all three seeds produce identical deposit counts and cycle medians -- is this expected determinism of the heuristic policy or a reporting artifact?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only the cell aggregate (section A); no per-agent cycle table, event log, controller turn counts, compaction summaries, or reasoning sections are present, so no codes beyond the death-lane histogram can be cited with tick-level evidence.",
+  "Deposits-by-tick median reports a value at tick 18000 ('18000:85') despite the episode terminating at t=13405, suggesting the median column headers are fixed bins rather than actual observed ticks, which could mislead readers about horizon reached."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate-only cell summary with no cycle-level, event-level, or narrative detail; nearly all codebook codes and most rubric dimensions cannot be evidenced at the tick level and are marked not_applicable or given only low-confidence, coarse citations from the aggregate lines themselves. The three seeds are reported as fully identical in every metric, which is unusual and worth flagging as a possible artifact of aggregation rather than genuine per-seed variation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3982bdde5e96030a71c767a6f8d077bd13732baa9d2669fc8e8fdefc73f46150",
+  "usage": {
+   "inputTokens": 468,
+   "outputTokens": 2628,
+   "totalTokens": 11653,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04339,
+  "wall_s": 23.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:13:16Z"
+ }
+}

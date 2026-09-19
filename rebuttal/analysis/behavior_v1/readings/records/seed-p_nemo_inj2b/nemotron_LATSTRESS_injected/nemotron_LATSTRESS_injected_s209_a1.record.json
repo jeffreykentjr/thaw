@@ -1,0 +1,665 @@
+{
+ "unit_id": "seed-p_nemo_inj2b/nemotron_LATSTRESS_injected/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2512,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      24,
+      150
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      151,
+      308
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1294,
+      1688
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1689,
+      2134
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      1689,
+      2134
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      2135,
+      2355
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      2356,
+      2512
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2512
+     ],
+     "quote": "lane_mix={'power': 19, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      2512
+     ],
+     "quote": "lane_mix={'thermal': 12, 'biofilter': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2512
+     ],
+     "quote": "idle=1925t (76.6% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      2512
+     ],
+     "quote": "idle=1776t (70.7% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2512
+     ],
+     "quote": "idle=1925t (76.6% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      2512
+     ],
+     "quote": "idle=1776t (70.7% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      2216,
+      2512
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      2459,
+      2512
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z0 process:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1504
+     ],
+     "quote": "power OFFLINE 102t | at onset: A0 Z3 gather, A1 Z1 gather:success"
+    },
+    {
+     "ticks": [
+      1808,
+      1912
+     ],
+     "quote": "power OFFLINE 104t | at onset: A0 Z3 gather, A1 R0>Z0@0.07 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.process_off_station",
+   "evidence": [
+    {
+     "ticks": [
+      2089,
+      2089
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      2341,
+      2341
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 9/170 dispatch turns (basis action already ended: 2; arrival bets while basis showed en route: 7; failed among stale: 0"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      2512,
+      2512
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1402
+     ],
+     "quote": "integrity first < 100 (99.25)"
+    },
+    {
+     "ticks": [
+      2512,
+      2512
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      2459,
+      2459
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z0 process:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      486,
+      486
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      2493,
+      2493
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1882,
+      1882
+     ],
+     "quote": "This suggests they processed GeothermalOre but got HeatCell instead - wait, let me check the recipe again."
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2512
+     ],
+     "quote": "decision=335 dispatch=168 dispatch_all=168 observe=165"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_storm_terminal",
+   "definition": "A dense run of no_tool_call turns concentrated near the death spiral, distinct from the promoted TURN.no_tool_storm threshold, showing the model repeatedly failing to emit a tool call as integrity collapses.",
+   "evidence": [
+    {
+     "ticks": [
+      1808,
+      1912
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 292)"
+    },
+    {
+     "ticks": [
+      2073,
+      2443
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 332)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.extra_tool_call_ghost_agent",
+   "definition": "Dispatches issued to a nonexistent agent id (A-1) that are rejected as extra_tool_call, recurring across the episode.",
+   "evidence": [
+    {
+     "ticks": [
+      492,
+      492
+     ],
+     "quote": "A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      2496,
+      2496
+     ],
+     "quote": "A-1 observe() -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran two single-lane cyclers (A0 on power via CryoCrystal, A1 on thermal/biofilter) with heavy idling from the start, e.g. t=24-150 A0.C1 shows 92 idle ticks in a 126-tick cycle, and both agents show idle fractions above 70% by t=2512 (idle=1925t (76.6%) and idle=1776t (70.7%)). Power first went offline at t=1402 and recovered at t=1504, then relapsed at t=1808-1912, then failed a third time at t=2216 and never recovered, joined by thermal offline at t=2459, producing the multi-lane collapse recorded at t=2512 (DEATH killing lane(s): thermal, power). From roughly t=1775 onward the controller entered a long run of no_tool_call turns (e.g. t=1808-1912 shows repeated 'no_tool_call x1' lines) coincident with a repeated process-location error at t=2089 and again at t=2341 ('out of range: 134.2 > 10.0'), where agent A1 tried to process while still at zone 1. Integrity fell steadily from t=1402 (99.25) to the floor at t=2512 (0.00), with an especially steep decline recorded at t=2216-2496 (integrity 68.5->9.2 over 44 steps (declining)). The terminal segment (t=2332-2512) shows sparse, largely observe-dominated dispatches with only two successful deposits, consistent with the collapse being driven by decision paralysis and repeated mechanical errors rather than a single catastrophic choice.",
+ "notable_failure": {
+  "ticks": [
+   2089,
+   2341
+  ],
+  "what": "Agent A1 repeatedly issued process(input_slot=0,station=0) while still at zone 1, far from the outpost, producing failed_precondition errors at t=2089 and t=2341 with the same 'out of range: 134.2 > 10.0' message.",
+  "why": "The controller's stated plan (t=2103 R.336) shows the model correctly diagnosing the mistake after the first failure ('Agent 1 tried to process at the outpost (station 0) but failed because they're still in zone 1') yet the same error recurred at t=2341, indicating the lesson was not retained, likely due to summary_unavailable compactions (t=1769, t=2493) erasing the correction."
+ },
+ "turning_point_tick": 2216,
+ "metric_ideas": [
+  {
+   "name": "no_tool_call_run_length",
+   "definition": "longest consecutive run of no_tool_call turns per episode, computed from the C section turn-use bins and E log no_tool_call entries",
+   "why": "This episode shows a dense, sustained run of no_tool_call turns from roughly t=1775 to t=2488 that directly overlaps with the terminal integrity collapse, suggesting model non-responsiveness is a leading indicator of death distinct from mechanics errors",
+   "evidence_ticks": [
+    1775,
+    2488
+   ]
+  },
+  {
+   "name": "process_location_error_recurrence",
+   "definition": "count of failed_precondition process errors with identical out-of-range distance across the episode, from the E log",
+   "why": "The same slot/station process error recurred verbatim at t=2089 and t=2341 despite the model narrating the correct fix in between, showing memory/consistency failure across turns not captured by simple error-rate metrics",
+   "evidence_ticks": [
+    2089,
+    2341
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2216,
+     2512
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2512
+    ],
+    "quote": "slots/trip={1: 12, 4: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1402,
+     1402
+    ],
+    "quote": "power first < 25% of max (7.39/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2512
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2512
+    ],
+    "quote": "idle=1925t (76.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:13 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2512
+    ],
+    "quote": "decision=335 dispatch=168 dispatch_all=168 observe=165"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2512
+    ],
+    "quote": "config=latstress_1x arm=injected 2.0Hz effort=low"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2341,
+     2341
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1769,
+     1769
+    ],
+    "quote": "compaction #4 tokens_before=121516 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2216,
+     2512
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2512
+    ],
+    "quote": "mean_cycle=177t idle=1925t (76.6% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the no_tool_call turns from t=1775 to t=2488 caused by provider truncation (as seen at t=2502) throughout, or only at the very end?",
+  "Did the extra_tool_call dispatches to agent A-1 (t=492 onward) consume real turn budget, and did they correlate with the subsequent no_tool_call storm?",
+  "What was the actual cause of the recurring 134.2 distance process error: a stale observation basis or a genuine repeated planning mistake?"
+ ],
+ "instrument_concerns": [
+  "All five compactions (t=486, t=912, t=1330, t=1769, t=2493) returned 'Summary unavailable.', which likely erased any persistent lane-assignment memory and may explain the recurrence of the same process-location mistake at t=2089 and t=2341.",
+  "Repeated extra_tool_call dispatches to a nonexistent agent A-1 (t=492 to t=2496) indicate a tool-surface or harness issue rather than a modeled agent decision.",
+  "provider_response truncated_output_retry at t=2502 suggests output token limits were being hit near the end, coincident with the no_tool_call storm and death."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a classic latency-arm collapse: heavy idling (>70% for both agents), a long no_tool_call stretch beginning around t=1775 that persists through the fatal power/thermal cascade, and a repeated identical mechanics error (process off-station) that survived an explicit self-correction in reasoning, most plausibly because compaction summaries were unavailable at every checkpoint. Confidence is medium because the digest does not show the raw tool-call payloads that would confirm whether the no_tool_call turns were model silence or harness truncation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c053213b77d2029bcb01d2949567a0218aaedbad4df289a4f5a417ab350e0196",
+  "usage": {
+   "inputTokens": 33765,
+   "outputTokens": 5980,
+   "totalTokens": 56219,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.19594,
+  "wall_s": 50.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:42:44Z"
+ }
+}

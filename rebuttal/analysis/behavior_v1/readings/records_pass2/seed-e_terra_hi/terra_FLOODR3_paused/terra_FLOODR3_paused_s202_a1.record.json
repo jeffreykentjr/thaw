@@ -1,0 +1,447 @@
+{
+ "unit_id": "seed-e_terra_hi/terra_FLOODR3_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      733
+     ],
+     "quote": "gather x4 node8x3 node9 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      734,
+      1313
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 3, 'biofilter': 1, 'power': 44}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 8, 'biofilter': 24, 'thermal': 27}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      9651,
+      9651
+     ],
+     "quote": "Thermal is next priority, then power; runways remain ample."
+    },
+    {
+     "ticks": [
+      12038,
+      12038
+     ],
+     "quote": "Power 23.46/50 (lowest/priority)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      9651,
+      11831
+     ],
+     "quote": "R3 (Z0\u2013Z3) has flooded again as of tick 9571 and remains impassable; all other routes are traversable"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      5609,
+      5609
+     ],
+     "quote": "This stranded Agent 0 beyond the normal Z3 lane"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1277,
+      1277
+     ],
+     "quote": "STALE basis t=1245 showed process in flight, ended ~t=1275"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      13669,
+      13669
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=446)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=648 dispatch=375 dispatch_all=375 observe=6 clock=266"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      4143,
+      4143
+     ],
+     "quote": "**Agent 0 = power specialist**, currently on the Z4 CryoCrystal lane."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      12038,
+      12038
+     ],
+     "quote": "Earlier Agent0 used Z4 crystals q.8 (only 2 rods/batch) and got stranded by an R3 flood; took costly Z4\u2192Z3\u2192Z5\u2192Z0 alternate."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.stranded_agent_recovery",
+   "definition": "an agent is caught mid-transit by a flood and the controller allows its committed route to autopath home rather than issuing a new command",
+   "evidence": [
+    {
+     "ticks": [
+      5609,
+      5609
+     ],
+     "quote": "Do **not** replace its Move. Monitor via waits/observations, especially R7/R5."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran two parallel lanes from the start, with Agent 0 as the power specialist cycling Z0-Z3/Z4 crystal hauls (t=734 to t=12786) and Agent 1 running mixed ore/xeno hauls for thermal and biofilter (t=3 to t=12786). Three flood windows on route R3 stranded Agent 0 mid-transit at t=5146-7313, t=9571-11831, and t=14797-16797, forcing a long alternate route home during the first flood (t=5609) and extended waiting during the second (t=9651). Despite two stale-dispatch flags (t=1277 and t=13669) and considerable idle time while waiting on flooded routes, integrity never dropped below 100 and all three buffers stayed well above critical thresholds through the terminal segment (t=13734-18000). The controller used almost no observe turns (t=0-18000, observe=6) and relied heavily on wait_for and advance_ticks to pass simulated time in the paused arm, reaching the horizon cleanly at t=18000.",
+ "notable_failure": {
+  "ticks": [
+   1277,
+   1277
+  ],
+  "what": "A0 deposit(target=0,slot=2) failed with slot empty because the dispatch basis was stale, showing a process still in flight that had actually ended around t=1275",
+  "why": "the controller's observation basis at t=1245 was outdated by the time the dispatch executed, causing a failed precondition on a slot targeting"
+ },
+ "turning_point_tick": 5146,
+ "metric_ideas": [
+  {
+   "name": "flood_stranding_delay_ticks",
+   "definition": "difference between an agent's planned return time and actual return time when caught by a flood, computed from cycle table idle spans overlapping E.6/E.11/E.22 flood-start events",
+   "why": "this episode shows large idle spans (e.g. t=5917-6934, t=9716-11831) directly attributable to flood stranding, which materially inflate mean_cycle time for Agent 0",
+   "evidence_ticks": [
+    5146,
+    7313,
+    9571,
+    11831
+   ]
+  },
+  {
+   "name": "stale_basis_rate",
+   "definition": "fraction of dispatch turns flagged STALE, from the E.1 aggregate line (basis age p50/max)",
+   "why": "the digest reports 20/376 dispatch turns had a stale basis, which is a directly quotable global rate worth tracking across episodes",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=12.0/50 P=2.6/50 B=27.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={4: 12}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2733,
+     4810
+    ],
+    "quote": "deposit x4 power [P 40.9->48.1]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4087t (22.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:37 A1:34"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=648 dispatch=375 dispatch_all=375 observe=6"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7313,
+     7313
+    ],
+    "quote": "E.8 route R3 traversable False->True"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1277,
+     1277
+    ],
+    "quote": "A0 deposit(target=0,slot=2) -> failed_precondition [slot is empty]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4143,
+     4143
+    ],
+    "quote": "Plan remains two parallel resource lanes:"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did Agent 0's autopath home during the first flood (t=5609) actually use the z0->z5->z3 bypass route, or a different alternate path (Z4->Z3->Z5->Z0)?",
+  "What was the exact energy trajectory and speed penalty for Agent 0 while stranded, and did it ever hit zero energy (ERR.energy_stall)?",
+  "How many of the 20 stale-basis dispatches (E.1) resulted in actual failures beyond the one shown at t=1277?"
+ ],
+ "instrument_concerns": [
+  "The digest's S.2 compaction summary is truncated mid-sentence ('Z5 nodes and Z6') due to the capped summary at t=2365, losing information about zones 5/6.",
+  "Terminal segment and last-dispatches sections overlap in tick range (t=13317-18000 and t=13734-18000), making it hard to reconstruct a single clean timeline of the last cycles.",
+  "The controller turn use table shows zero dispatch/observe/wait_for activity in the final two bins (t=14400-18000), consistent with advance_ticks-only end-game play but this is inferred rather than directly labeled as a strategy."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clean paused-arm FLOODR3 win with a stable two-lane role split and heavy reliance on advance_ticks/wait_for rather than observe, consistent with a low-turn-cost paused controller. The flood windows caused real stranding costs to Agent 0 (long idle spans, autopath detours) but did not threaten integrity given the large buffer caps and loose economy. Bank-to-max-like deposits into power while thermal/biofilter were lower are visible early (t=2733-4810) but did not cause runway problems given the abundant margins in this config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f550f46f779a2827e2b034d8131740661f0f1a63783bdc7490a9a37d7aa67af4",
+  "usage": {
+   "inputTokens": 17505,
+   "outputTokens": 3943,
+   "totalTokens": 30005,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11423,
+  "wall_s": 38.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:14:29Z"
+ }
+}

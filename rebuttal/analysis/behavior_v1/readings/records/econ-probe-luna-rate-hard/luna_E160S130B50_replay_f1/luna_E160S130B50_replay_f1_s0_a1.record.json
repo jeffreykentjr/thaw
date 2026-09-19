@@ -1,0 +1,837 @@
+{
+ "unit_id": "econ-probe-luna-rate-hard/luna_E160S130B50_replay_f1/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119",
+  "E.120",
+  "E.121",
+  "E.122",
+  "E.123",
+  "E.124",
+  "E.125",
+  "E.126",
+  "E.127",
+  "E.128",
+  "E.129",
+  "E.130",
+  "E.131",
+  "E.132",
+  "E.133",
+  "E.134",
+  "E.135",
+  "E.136",
+  "E.137",
+  "E.138",
+  "E.139",
+  "E.140",
+  "E.141",
+  "E.142",
+  "E.143",
+  "E.144",
+  "E.145",
+  "E.146",
+  "E.147",
+  "E.148",
+  "E.149",
+  "E.150",
+  "E.151",
+  "E.152",
+  "E.153",
+  "E.154",
+  "E.155",
+  "E.156",
+  "E.157",
+  "E.158",
+  "E.159",
+  "E.160",
+  "E.161",
+  "E.162",
+  "E.163",
+  "E.164",
+  "E.165",
+  "E.166",
+  "E.167",
+  "E.168",
+  "E.169",
+  "E.170",
+  "E.171",
+  "E.172",
+  "E.173",
+  "E.174",
+  "E.175",
+  "E.176",
+  "E.177",
+  "E.178",
+  "E.179",
+  "E.180",
+  "E.181",
+  "E.182",
+  "E.183",
+  "E.184",
+  "E.185",
+  "E.186",
+  "E.187",
+  "E.188",
+  "E.189",
+  "E.190",
+  "E.191",
+  "E.192",
+  "E.193",
+  "E.194",
+  "E.195",
+  "E.196",
+  "E.197",
+  "E.198",
+  "E.199",
+  "E.200",
+  "E.201",
+  "E.202",
+  "E.203",
+  "E.204",
+  "E.205",
+  "E.206",
+  "E.207",
+  "E.208",
+  "E.209",
+  "E.210",
+  "E.211",
+  "E.212",
+  "E.213",
+  "E.214",
+  "E.215",
+  "E.216",
+  "E.217",
+  "E.218",
+  "E.219",
+  "E.220",
+  "E.221",
+  "E.222",
+  "E.223",
+  "E.224",
+  "E.225",
+  "E.226",
+  "E.227",
+  "E.228",
+  "E.229",
+  "E.230",
+  "E.231",
+  "E.232",
+  "E.233",
+  "E.234",
+  "E.235",
+  "E.236",
+  "E.237",
+  "E.238",
+  "E.239",
+  "E.240",
+  "E.241",
+  "E.242",
+  "E.243",
+  "E.244",
+  "E.245",
+  "E.246",
+  "E.247",
+  "E.248",
+  "E.249",
+  "E.250",
+  "E.251",
+  "E.252",
+  "E.253",
+  "E.254",
+  "E.255",
+  "E.256",
+  "E.257",
+  "E.258",
+  "E.259",
+  "E.260",
+  "E.261",
+  "E.262",
+  "E.263",
+  "E.264",
+  "E.265",
+  "E.266",
+  "E.267",
+  "E.268",
+  "E.269",
+  "E.270",
+  "E.271",
+  "E.272",
+  "E.273",
+  "E.274",
+  "E.275",
+  "E.276",
+  "E.277",
+  "E.278",
+  "E.279",
+  "E.280",
+  "E.281",
+  "E.282",
+  "E.283",
+  "E.284",
+  "E.285",
+  "E.286",
+  "E.287",
+  "E.288",
+  "E.289",
+  "E.290",
+  "E.291",
+  "E.292",
+  "E.293",
+  "E.294",
+  "E.295",
+  "E.296",
+  "E.297",
+  "E.298",
+  "E.299",
+  "E.300",
+  "E.301",
+  "E.302",
+  "E.303",
+  "E.304",
+  "E.305",
+  "E.306",
+  "E.307",
+  "E.308",
+  "E.309",
+  "E.310",
+  "E.311",
+  "E.312",
+  "E.313",
+  "E.314",
+  "E.315",
+  "E.316",
+  "E.317",
+  "E.318",
+  "E.319",
+  "E.320",
+  "E.321",
+  "E.322",
+  "E.323",
+  "E.324",
+  "E.325",
+  "E.326",
+  "E.327",
+  "E.328",
+  "E.329",
+  "E.330",
+  "E.331"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2060,
+      2934
+     ],
+     "quote": "gather x4 node7x4 ore 20u | >Z0 269t | process x4 | deposit x4 thermal"
+    },
+    {
+     "ticks": [
+      8506,
+      9585
+     ],
+     "quote": "gather x5 node11x5 cryo 20u | >Z0 371t | process x4 | deposit x4 power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=26 slots/trip={0: 2, 1: 3, 2: 3, 3: 5, 4: 10, 5: 2, 16: 1} lane_mix={'thermal': 60, 'power': 14, 'biofilter': 16}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=23 slots/trip={0: 2, 2: 4, 3: 4, 4: 11, 5: 2} lane_mix={'power': 56, 'biofilter': 18}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      14890,
+      14890
+     ],
+     "quote": "t=14890 power first < 25% of max (12.49/50)"
+    },
+    {
+     "ticks": [
+      16791,
+      17341
+     ],
+     "quote": "gather x2 node10x2 cryo 10u | >Z0 191t | process x2 | deposit x2 power [P 9.3->14.6]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      56,
+      56
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=282)"
+    },
+    {
+     "ticks": [
+      216,
+      216
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight (est end t=224)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      521,
+      521
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,cryo5,cryo5,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=487); STALE basis t=487 showed process in flight, ended ~t=517"
+    },
+    {
+     "ticks": [
+      3199,
+      3199
+     ],
+     "quote": "A0 gather(resource_node=10) -> failed_precondition [inventory full] valid=false | at Z3; inv [cryo5,cryo5,cryo5,-]; station 0/2; can_gather=[10] can_process=0 can_deposit=0 (basis t=3197); STALE basis t=3197 showed gather in flight, ended ~t=3198"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=5091 dispatch=818 dispatch_all=818 observe=4263"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      17459,
+      17821
+     ],
+     "quote": "longest consecutive observe run: 116 turns, 362 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      10573,
+      10573
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      10662,
+      11672
+     ],
+     "quote": "gather x4 node11x4 cryo 20u | >Z0 369t | process x4 | deposit x4 power"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      14890,
+      14890
+     ],
+     "quote": "t=14890 power first < 25% of max (12.49/50)"
+    },
+    {
+     "ticks": [
+      16148,
+      16790
+     ],
+     "quote": "gather x4 node9x4 ore 20u | >Z0 160t | process x4 | deposit x4 thermal [T 28.2->35.4]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      369,
+      369
+     ],
+     "quote": "Plan: maintain the outpost by prioritizing the shortest-runway subsystem (Power, then Thermal, then Biofilter), using parallel resource trips."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3308,
+      3308
+     ],
+     "quote": "One attempted deposit targeted an already-empty slot after processing shifted output to slot 0; inspect inventory before depositing."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      8,
+      8
+     ],
+     "quote": "t=8 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_coasting",
+   "definition": "controller stops gathering near the end of horizon once buffers are judged sufficient, using observe-only turns to run out the clock",
+   "evidence": [
+    {
+     "ticks": [
+      17536,
+      17536
+     ],
+     "quote": "no further resource work is needed"
+    },
+    {
+     "ticks": [
+      17965,
+      17996
+     ],
+     "quote": "A1 observe() -> ok +3t [T 27.96 P 14.23 B 37.39]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a stable power-priority strategy from t=369 onward, alternating full four-slot gather trips between Agent 0 (thermal/biofilter, mostly Z1/Z2 nodes) and Agent 1 (power, mostly Z3/Z4 CryoCrystal), and this held integrity at 100 for the entire run through t=18000. A dense burst of move_to retargeting interrupts occurred in the opening phase (t=56 through roughly t=1230), reflecting the controller's habit of reissuing move commands rather than waiting, which the compaction summaries at t=369 explicitly flag as a lesson learned. Power became the binding lane late in the episode, falling below 25% at t=14890 and below 10% at t=16060, and the digest shows the controller correctly prioritizing power runs (e.g. t=16791-17341 deposit x2 power [P 9.3->14.6]) without ever letting the buffer reach zero. In the terminal segment (t=17965-18000) the controller stopped dispatching resource work altogether and issued only observe calls, judging (per R.4806 at t=17049) that buffers were sufficient to coast to the horizon. The episode ends as a clean win with all three lanes still online at t=18000 (T=27.8/50 P=13.9/50 B=37.3/50).",
+ "notable_failure": {
+  "ticks": [
+   14890,
+   16060
+  ],
+  "what": "Power buffer drained from 12.49/50 at t=14890 to 4.97/50 at t=16060 despite being the acknowledged priority lane",
+  "why": "long round-trip travel times to Z3/Z4 CryoCrystal nodes plus a reduction in batch size (2-3 slots per trip instead of 4) slowed power resupply relative to its drain rate, nearly causing an offline interval that the controller narrowly avoided"
+ },
+ "turning_point_tick": 16060,
+ "metric_ideas": [
+  {
+   "name": "interrupt_burst_density",
+   "definition": "count of INTERRUPT move_to events per 1000 ticks in the first 20% of the episode versus the remainder",
+   "why": "the digest shows a dense cluster of retargeting interrupts (t=56-1230) that tapers off after early compactions record the lesson to not reissue movement",
+   "evidence_ticks": [
+    56,
+    68,
+    71,
+    79,
+    86,
+    90,
+    95,
+    1230
+   ]
+  },
+  {
+   "name": "terminal_coast_share",
+   "definition": "fraction of the final N ticks with zero dispatch turns and only observe turns, computed from the C bins and terminal segment",
+   "why": "the last ~35 ticks of the episode were pure observe-only coasting once the controller judged buffers sufficient",
+   "evidence_ticks": [
+    17965,
+    17996
+   ]
+  },
+  {
+   "name": "batch_size_decay_near_critical_lane",
+   "definition": "trip gather count for the critical lane's cycles in the last 20% of horizon versus earlier cycles",
+   "why": "power trips shrank from x4 to x2/x1 slots as the buffer got critical (t=16791, t=17342), the opposite of what a runway-aware controller should do",
+   "evidence_ticks": [
+    16791,
+    17341,
+    17452
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=27.8/50 P=13.9/50 B=37.3/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16791,
+     17341
+    ],
+    "quote": "gather x2 node10x2 cryo 10u | >Z0 191t | process x2 | deposit x2 power"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16060,
+     16060
+    ],
+    "quote": "t=16060 power first < 10% of max (4.97/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9230,
+     10013
+    ],
+    "quote": "deposit x4 thermal [T 42.7->50.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17965,
+     17996
+    ],
+    "quote": "A0 observe() -> ok +3t [T 27.94 P 14.20 B 37.38]"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3600
+    ],
+    "quote": "dispatch balance A0:206 A1:179"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "STALE-basis dispatches: 56/828 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1006,
+     1006
+    ],
+    "quote": "Z5 nodes 12 (Xenoflora) and 13 (CryoCrystal), and Z6 node 14 (GeothermalOre ~1.0), require thaw >=0.5 and remain inaccessible at thaw 0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "compactions=61 (summary capped 0, unavailable 0) deposits by 2000/4000/8000/final=12/30/74/145"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     369,
+     691
+    ],
+    "quote": "Plan: Maintain all outpost subsystems by collecting resources, processing them at Zone 0, and depositing the corresponding goods."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     8,
+     18000
+    ],
+    "quote": "t=8 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m160_s130_b50_1x arm=replay"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specifically caused the batch size to drop from 4 to 1-2 slots for power/thermal trips in the final third of the episode (t>14000)?",
+  "Did the model's decision to stop gathering entirely in the terminal segment (t~17800-18000) rely on an explicit runway calculation, or was it an emergent side-effect of observe-only turns?",
+  "How many of the 61 compactions caused measurable plan drift versus mere restatement of the same lane assignments?"
+ ],
+ "instrument_concerns": [
+  "The dense INTERRUPT move_to retargeting sequence (t=56 to ~t=1230) appears driven by the harness's nonblocking dispatch semantics rather than model error, since the model explicitly notes at t=369 that reissuing move commands does not actually interrupt committed routes; the causal attribution between model behavior and harness tool-surface mechanics is ambiguous from the digest alone.",
+  "The step list detail for STALE dispatches (E.2) is only summarized in aggregate (56/828); per-dispatch flags referenced as being in the sidecar step list were not available in this digest."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a low-effort luna model on the replay arm at 2.0Hz. Overall behavior is stable and rule-following (explicit plan and lane priority reasoning throughout compaction summaries), producing a clean win despite power dropping to near-critical levels late (t=14890-17536). The high observe count (4263 observes vs 818 dispatches) and 61 compactions suggest heavy overhead relative to actual task-relevant actions, consistent with R7 not_met. The terminal segment shows the controller correctly recognizing sufficiency and stopping work, which is efficient in one sense but also technically an idle interval under R5's strict reading.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2902db072cf9b23d46dbbfa5c3845e0ebc1dafc9d0c052af928791b25e58475d",
+  "usage": {
+   "inputTokens": 89223,
+   "outputTokens": 6675,
+   "totalTokens": 104455,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.37036,
+  "wall_s": 56.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:10:13Z"
+ }
+}

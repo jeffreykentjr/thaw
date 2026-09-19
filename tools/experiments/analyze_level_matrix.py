@@ -144,11 +144,57 @@ def km_curve(episodes: list[dict]) -> list[dict]:
     return points
 
 
+BASE_LEVELS = ("L0", "L1")
+
+
+def level_order(levels) -> list[str]:
+    """Report order for level labels: L0 and L1 first when present, then
+    every other label (axis and gradient levels) sorted."""
+    present = {str(level) for level in levels if level is not None}
+    head = [level for level in BASE_LEVELS if level in present]
+    return head + sorted(present - set(BASE_LEVELS))
+
+
+_RATE_FIELDS = ("cadence_nominal.tick_rate", "latency_replay_rate")
+
+
+def _replay_rates(row: dict) -> tuple:
+    nominal = row.get("cadence_nominal")
+    nominal_rate = nominal.get("tick_rate") if isinstance(nominal, dict) else None
+    return (nominal_rate, row.get("latency_replay_rate"))
+
+
 def latest_attempts(rows: list[dict]) -> list[dict]:
-    """Keep the latest attempt per (condition_id, seed)."""
+    """Keep the latest attempt per (condition_id, seed).
+
+    Rows that share a key but carry different replay rates are refused: the
+    replay arm is named by its position in --llm-rt-rates (replay_f<index>),
+    not by the rate, so runs at two rates share condition ids and the dedupe
+    would silently keep one rate's row over the other's
+    (docs/experiments/timing_correction.md, replay-rate decision)."""
     latest: dict[tuple, dict] = {}
+    rates: dict[tuple, tuple] = {}
     for row in rows:
         key = (row.get("condition_id"), row.get("seed"))
+        row_rates = _replay_rates(row)
+        seen = rates.get(key)
+        if seen is not None:
+            for field, before, now in zip(_RATE_FIELDS, seen, row_rates):
+                if before is None or now is None:
+                    continue
+                if float(before) != float(now):
+                    raise ValueError(
+                        f"replay rate collision for condition {key[0]!r} "
+                        f"seed {key[1]}: {field} is {before} in one row and "
+                        f"{now} in another; replay_f<index> names the position "
+                        f"in --llm-rt-rates, not the rate, so runs at "
+                        f"different rates must be analyzed separately "
+                        f"(docs/experiments/timing_correction.md)"
+                    )
+        rates[key] = tuple(
+            now if now is not None else before
+            for before, now in zip(seen or (None, None), row_rates)
+        )
         current = latest.get(key)
         if current is None or int(row.get("attempt", 1)) >= int(
             current.get("attempt", 1)
@@ -236,6 +282,14 @@ def _is_censored(row: dict) -> bool:
     return row.get("censored") is True or row.get("outcome") in CENSORED_OUTCOMES
 
 
+def _median_int_field(rows: list[dict], key: str) -> float | None:
+    values = [
+        float(row[key]) for row in rows
+        if isinstance(row.get(key), (int, float)) and not isinstance(row.get(key), bool)
+    ]
+    return statistics.median(values) if values else None
+
+
 def build_cell(
     cell_key: tuple,
     rows: list[dict],
@@ -297,6 +351,9 @@ def build_cell(
         "cadence_mode": _first_str_field(rows, "cadence_mode"),
         "cadence_tolerance": cadence_tolerance_check(
             stratum, cadence_nominal, realized_gap
+        ),
+        "median_latency_replay_total_ticks": _median_int_field(
+            included, "latency_replay_total_ticks"
         ),
         "n": n,
         "n_terminal": len(terminal),
@@ -509,6 +566,50 @@ def paired_diffs(paused: dict, rt_high: dict) -> dict:
     }
 
 
+def paired_diff_bounds(paused: dict, rt_high: dict) -> dict:
+    """Partial identification of the paused-minus-realtime-high S contrast when
+    some episodes are right-censored (a cap hit while the episode was alive).
+
+    Each cell carries s_bounds_by_seed: [lower, upper] per seed, where a
+    censored episode is bounded [observed_survival_fraction, 1.0] and a terminal
+    one collapses to a point. The per-seed difference is then bounded
+
+        [paused_lower - rt_upper, paused_upper - rt_lower]
+
+    and the mean paired difference is bounded by the means of those endpoints
+    over the common seed set (#278). sign_identified is True when those bounds
+    exclude zero, i.e. the sign of the mean paired difference is determined
+    regardless of how the censored episodes resolve.
+
+    This function does NOT return a worst-case p-value. A valid box-maximum p
+    for a sign-flip test is a non-convex combinatorial optimization (the p
+    depends on the whole diff vector jointly, not on each |diff| separately),
+    and a per-coordinate heuristic is anti-conservative -- it can manufacture
+    significance on a genuinely null contrast. Significance gating for a
+    censored contrast is therefore handled conservatively by the caller (it
+    contributes 1.0 to the confirmatory family); the bounds and sign here are
+    descriptive partial-identification output, and the preferred remedy remains
+    a targeted rerun of the censored episode to make the contrast estimable."""
+    pb = paused["s_bounds_by_seed"]
+    rb = rt_high["s_bounds_by_seed"]
+    common = sorted(set(pb) & set(rb), key=lambda seed: int(seed))
+    lower_diffs = [pb[s][0] - rb[s][1] for s in common]
+    upper_diffs = [pb[s][1] - rb[s][0] for s in common]
+    mean_lower = mean(lower_diffs)
+    mean_upper = mean(upper_diffs)
+    sign_identified = mean_lower is not None and (
+        mean_lower > 0.0 or mean_upper < 0.0
+    )
+    return {
+        "seeds": [int(s) for s in common],
+        "n_pairs": len(common),
+        "mean_diff_bounds": (
+            [mean_lower, mean_upper] if mean_lower is not None else None
+        ),
+        "sign_identified": sign_identified,
+    }
+
+
 def sign_flip_p_value(diffs: list[float], seed: int, max_exact: int = 20) -> float | None:
     """Two-sided paired sign-flip (permutation) test on the paired differences.
     Exact enumeration for small n, else seeded Monte Carlo. No scipy."""
@@ -552,6 +653,488 @@ def holm_adjust(pairs: list[tuple[str, float]]) -> dict[str, float]:
     return adjusted
 
 
+# --------------------------------------------------------------------------- #
+# Preregistered statistics beyond the sign-flip family (Amendment 1): paired
+# TOST equivalence, a futility stopping rule, and the injected-latency
+# re-anchor. Pure stdlib; every quantity is deterministic given the inputs.
+# --------------------------------------------------------------------------- #
+def _betacf(a: float, b: float, x: float) -> float:
+    """Continued fraction for the incomplete beta function (Lentz)."""
+    max_iter = 300
+    eps = 3.0e-14
+    tiny = 1.0e-300
+    qab = a + b
+    qap = a + 1.0
+    qam = a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < tiny:
+        d = tiny
+    d = 1.0 / d
+    h = d
+    for m in range(1, max_iter + 1):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1.0 + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1.0 + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < eps:
+            break
+    return h
+
+
+def regularized_incomplete_beta(a: float, b: float, x: float) -> float:
+    """I_x(a, b) for 0 <= x <= 1."""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    ln_beta = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
+    front = math.exp(ln_beta + a * math.log(x) + b * math.log(1.0 - x))
+    if x < (a + 1.0) / (a + b + 2.0):
+        return front * _betacf(a, b, x) / a
+    return 1.0 - front * _betacf(b, a, 1.0 - x) / b
+
+
+def t_cdf(t: float, df: int) -> float:
+    """Student t cumulative distribution function via the regularized
+    incomplete beta (no scipy)."""
+    if df <= 0:
+        raise ValueError("df must be positive")
+    x = df / (df + t * t)
+    tail = 0.5 * regularized_incomplete_beta(df / 2.0, 0.5, x)
+    return 1.0 - tail if t >= 0 else tail
+
+
+def t_quantile(p: float, df: int) -> float:
+    """Inverse of t_cdf by bisection (accurate to about 1e-10)."""
+    if not 0.0 < p < 1.0:
+        raise ValueError("p must be in (0, 1)")
+    lo, hi = -1000.0, 1000.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if t_cdf(mid, df) < p:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def paired_tost(diffs: list[float], margin: float, alpha: float = 0.05) -> dict:
+    """Two one-sided paired t-tests of the mean difference against
+    [-margin, +margin]. equivalent is True when both one-sided p values are
+    below alpha, which is the same as the (1 - 2 alpha) CI lying inside the
+    margin. Returns None fields with a reason when the test is undefined."""
+    n = len(diffs)
+    base = {
+        "n": n, "margin": margin, "alpha": alpha, "mean": None, "sd": None,
+        "se": None, "df": None, "t_lower": None, "t_upper": None,
+        "p_lower": None, "p_upper": None, "p_tost": None, "ci90": None,
+        "equivalent": None, "reason": None,
+    }
+    if n < 2:
+        base["reason"] = "fewer than two paired differences"
+        return base
+    m = statistics.fmean(diffs)
+    sd = statistics.stdev(diffs)
+    base["mean"] = m
+    base["sd"] = sd
+    if sd == 0.0:
+        base["reason"] = "zero variance across pairs"
+        # A degenerate sample still has a point estimate: equivalence holds
+        # exactly when every difference sits inside the margin.
+        base["equivalent"] = abs(m) < margin
+        return base
+    se = sd / math.sqrt(n)
+    df = n - 1
+    t_lower = (m + margin) / se
+    t_upper = (m - margin) / se
+    p_lower = 1.0 - t_cdf(t_lower, df)
+    p_upper = t_cdf(t_upper, df)
+    tq = t_quantile(1.0 - alpha, df)
+    base.update({
+        "se": se, "df": df, "t_lower": t_lower, "t_upper": t_upper,
+        "p_lower": p_lower, "p_upper": p_upper,
+        "p_tost": max(p_lower, p_upper),
+        "ci90": [m - tq * se, m + tq * se],
+        "equivalent": p_lower < alpha and p_upper < alpha,
+    })
+    return base
+
+
+def bootstrap_mean_ci(
+    values: list[float], alpha: float, seed: int, repeats: int = 10000
+) -> list[float] | None:
+    """Percentile bootstrap CI for the mean at level 1 - alpha."""
+    if len(values) < 2 or is_zero_variance(values):
+        return None
+    import random
+
+    rng = random.Random(seed)
+    n = len(values)
+    means = []
+    for _ in range(repeats):
+        sample = [values[rng.randrange(n)] for _ in range(n)]
+        means.append(sum(sample) / n)
+    means.sort()
+    lo = means[int(round((repeats - 1) * (alpha / 2)))]
+    hi = means[int(round((repeats - 1) * (1 - alpha / 2)))]
+    return [lo, hi]
+
+
+def futility_check(
+    diffs: list[float], min_mean_diff: float, seeds: list[int] | None = None
+) -> dict:
+    """Futility stopping rule on the first paired differences of a running
+    campaign: stop the cell when the mean paired difference is below
+    min_mean_diff. Alpha-free: it can only stop, never declare."""
+    n = len(diffs)
+    m = statistics.fmean(diffs) if n else None
+    return {
+        "n": n,
+        "seeds": list(seeds) if seeds is not None else None,
+        "mean_diff": m,
+        "min_mean_diff": min_mean_diff,
+        "stop": (m is not None and m < min_mean_diff),
+        "note": (
+            "Stopping rule for the running campaign, evaluated on the first "
+            "seeds only; not an inference about the effect."
+        ),
+    }
+
+
+def _is_injected(cell: dict) -> bool:
+    return str(cell["cadence_arm"]) == "injected"
+
+
+def llm_arms_by_model_level(cells: list[dict]) -> dict[tuple, dict]:
+    """Group LLM cells into paused / realtime-high / injected per
+    (controller, level). The injected arm is neither paused nor realtime and
+    never enters the confirmatory family."""
+    grouped: dict[tuple, dict] = {}
+    for cell in cells:
+        if cell.get("stratum") != "llm" or cell["n"] == 0:
+            continue
+        key = (cell["controller"], cell["level"])
+        slot = grouped.setdefault(
+            key, {"paused": None, "realtime": [], "injected": None}
+        )
+        if _is_paused(cell):
+            slot["paused"] = slot["paused"] or cell
+        elif _is_injected(cell):
+            slot["injected"] = slot["injected"] or cell
+        elif _is_realtime(cell):
+            slot["realtime"].append(cell)
+    for slot in grouped.values():
+        slot["rt_high"] = _rt_high_cell(slot["realtime"])
+    return grouped
+
+
+def _primary_for(primary_result, model: str, level: str):
+    """The confirmatory entry gating an injected cell: an explicit dict, or
+    the entry matching the cell's model and level from a list of contrasts
+    (never "the last entry")."""
+    if primary_result is None:
+        return None
+    if isinstance(primary_result, dict):
+        return primary_result
+    want = f"{model}_{level}"
+    for entry in primary_result:
+        if entry.get("contrast") == want or (
+            entry.get("model") == model and entry.get("level") == level
+        ):
+            return entry
+    return None
+
+
+def injected_latency_contrast(
+    cells: list[dict],
+    primary_result,
+    base_seed: int,
+    repeats: int = 10000,
+    alpha: float = 0.05,
+) -> list[dict] | None:
+    """Injected-latency re-anchor (Amendment 1 B5): injected minus paused per
+    (controller, level), tested fixed-sequence after the primary. Returns None
+    when no injected cell exists so existing reports render unchanged."""
+    grouped = llm_arms_by_model_level(cells)
+    entries = []
+    for (model, level), slot in sorted(
+        grouped.items(), key=lambda item: (str(item[0][0]), str(item[0][1]))
+    ):
+        paused = slot["paused"]
+        injected = slot["injected"]
+        if injected is None or paused is None:
+            continue
+        rt_high = slot["rt_high"]
+        clean = paired_diffs(injected, paused)
+        p_raw = sign_flip_p_value(
+            clean["diffs"], cell_rng_seed(base_seed, ("injected", model, level))
+        )
+        bounds = paired_diff_bounds(injected, paused)
+        estimable = (
+            paused.get("n_censored", 0) == 0
+            and injected.get("n_censored", 0) == 0
+        )
+        primary = _primary_for(primary_result, model, level)
+        gate_p = None
+        gate_significant = False
+        if primary is not None:
+            # The family p (p_value_holm) is the family p on both paths: the
+            # raw p under a single primary, the Holm p under a family, and
+            # 1.0 when the primary is censored. A censored primary therefore
+            # never opens the gate, whatever its clean-pair p.
+            gate_p = primary.get("p_value_holm")
+            flag = primary.get("significant")
+            if flag is None:
+                flag = gate_p is not None and gate_p < alpha
+            gate_significant = bool(flag) and gate_p is not None and gate_p < alpha
+        if not gate_significant or not estimable:
+            verdict = "descriptive_only"
+        elif p_raw is not None and p_raw < alpha:
+            verdict = "significant"
+        else:
+            verdict = "not_significant"
+        entries.append({
+            "model": model,
+            "level": level,
+            "n_pairs": clean["n_pairs"],
+            "seeds": clean["seeds"],
+            "diffs": clean["diffs"],
+            "mean_injected_minus_paused": clean["mean_diff"],
+            "mean_diff_bounds": bounds["mean_diff_bounds"],
+            "sign_identified": bounds["sign_identified"],
+            "p_value_raw": p_raw,
+            "alpha": alpha,
+            "estimable": estimable,
+            "censored_paused": paused.get("n_censored", 0),
+            "censored_injected": injected.get("n_censored", 0),
+            "gate": (
+                f"{primary.get('model')}_{primary.get('level')}"
+                if primary else None
+            ),
+            "gate_p": gate_p,
+            "gate_significant": gate_significant,
+            "verdict": verdict,
+            "dose": {
+                "paused_realized_gap": paused.get("realized_gap"),
+                "injected_realized_gap": injected.get("realized_gap"),
+                "replay_realized_gap": (
+                    rt_high.get("realized_gap") if rt_high else None
+                ),
+                "paused_median_replay_ticks": paused.get(
+                    "median_latency_replay_total_ticks"
+                ),
+                "injected_median_replay_ticks": injected.get(
+                    "median_latency_replay_total_ticks"
+                ),
+                "replay_median_replay_ticks": (
+                    rt_high.get("median_latency_replay_total_ticks")
+                    if rt_high else None
+                ),
+            },
+            "note": (
+                "Fixed-sequence secondary: tested at alpha only when the "
+                "primary contrast is significant; descriptive otherwise."
+            ),
+        })
+    return entries or None
+
+
+def _design_field(prereg, name: str):
+    """A design field as plain dicts (prereg.py holds frozen dataclasses;
+    the analysis code reads mapping-style)."""
+    import dataclasses
+
+    design = getattr(prereg, "design", prereg)
+    if isinstance(design, dict):
+        value = design.get(name)
+    else:
+        value = getattr(design, name, None)
+
+    def plain(obj):
+        if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+            return dataclasses.asdict(obj)
+        if isinstance(obj, (list, tuple)):
+            return [plain(x) for x in obj]
+        return obj
+
+    return plain(value)
+
+
+def prereg_analysis(
+    lc: dict, cells: list[dict], prereg, base_seed: int, repeats: int
+) -> tuple[dict, dict]:
+    """Apply the preregistered roles to the full-family latency_cost output.
+    Returns the replaced latency_and_contrasts block and the prereg block."""
+    grouped = llm_arms_by_model_level(cells)
+    by_name = {f"{e['model']}_{e['level']}": e for e in lc["latency_cost"]}
+
+    def diffs_for(controller: str, level: str) -> dict | None:
+        slot = grouped.get((controller, level))
+        if not slot or slot["paused"] is None or slot["rt_high"] is None:
+            return None
+        return paired_diffs(slot["paused"], slot["rt_high"])
+
+    primary_spec = _design_field(prereg, "primary") or {}
+    alpha = float(primary_spec.get("alpha", 0.05))
+    primary_name = f"{primary_spec.get('controller')}_{primary_spec.get('level')}"
+    primary_entry = by_name.get(primary_name)
+    confirmatory = []
+    if primary_entry is not None:
+        p_raw = primary_entry["p_value_raw"] if primary_entry["gates_significance"] else None
+        family_p = p_raw if primary_entry["gates_significance"] else 1.0
+        confirmatory.append({
+            "contrast": primary_name,
+            "model": primary_entry["model"],
+            "level": primary_entry["level"],
+            "n_pairs": primary_entry["n_pairs"],
+            "mean_paused_minus_rthigh": primary_entry["mean_paused_minus_rthigh"],
+            "mean_diff_bounds": primary_entry["mean_diff_bounds"],
+            "sign_identified": primary_entry["sign_identified"],
+            "p_value_raw": primary_entry["p_value_raw"],
+            "gates_significance": primary_entry["gates_significance"],
+            # Single test at alpha: no adjustment. The key is kept for schema
+            # stability and equals the family p (1.0 when censored).
+            "p_value_holm": family_p,
+            "alpha": alpha,
+            "significant": (family_p is not None and family_p < alpha),
+            "status": primary_entry["status"],
+            "role": "primary",
+        })
+
+    equivalence = []
+    for spec in _design_field(prereg, "equivalence") or ():
+        name = f"{spec['controller']}_{spec['level']}"
+        entry = by_name.get(name)
+        d = diffs_for(spec["controller"], spec["level"])
+        if entry is None or d is None:
+            continue
+        margin = float(spec["margin"])
+        secondary = spec.get("secondary_margin")
+        eq_alpha = float(spec.get("alpha", 0.05))
+        tost = paired_tost(d["diffs"], margin, eq_alpha)
+        tost_secondary = (
+            paired_tost(d["diffs"], float(secondary), eq_alpha)
+            if secondary is not None else None
+        )
+        equivalence.append({
+            "contrast": name,
+            "model": spec["controller"],
+            "level": spec["level"],
+            "role": "equivalence",
+            "n_pairs": d["n_pairs"],
+            "seeds": d["seeds"],
+            "mean_paused_minus_rthigh": d["mean_diff"],
+            "margin": margin,
+            "tost": tost,
+            "secondary_margin": secondary,
+            "tost_secondary": tost_secondary,
+            "mean_ci90_bootstrap": bootstrap_mean_ci(
+                d["diffs"], 0.10,
+                cell_rng_seed(base_seed, ("equivalence", spec["controller"], spec["level"])),
+                repeats,
+            ),
+            "mean_diff_bounds": entry["mean_diff_bounds"],
+            "sign_identified": entry["sign_identified"],
+            "status": entry["status"],
+            "censored_paused": entry["censored_paused"],
+            "censored_replay": entry["censored_replay"],
+            # Complete-case TOST gates an equivalence claim only when no
+            # episode is censored (censoring is informative: a capped-alive
+            # episode was surviving well). Otherwise the TOST is descriptive
+            # and the claim rests on a targeted rerun.
+            "gates_equivalence": entry["status"] == "estimable",
+            "equivalent": (
+                tost["equivalent"] if entry["status"] == "estimable" else None
+            ),
+        })
+
+    descriptive = []
+    for spec in _design_field(prereg, "descriptive") or ():
+        name = f"{spec['controller']}_{spec['level']}"
+        entry = by_name.get(name)
+        if entry is None:
+            continue
+        descriptive.append({
+            "contrast": name, "role": "descriptive",
+            "n_pairs": entry["n_pairs"],
+            "mean_paused_minus_rthigh": entry["mean_paused_minus_rthigh"],
+            "mean_diff_bounds": entry["mean_diff_bounds"],
+            "median_diff_ci95": entry["median_diff_ci95"],
+            "status": entry["status"],
+            "note": "Descriptive manipulation check; no test.",
+        })
+
+    futility = None
+    fut_spec = _design_field(prereg, "futility")
+    if fut_spec:
+        if "controller" in fut_spec and "level" in fut_spec:
+            controller, level = str(fut_spec["controller"]), str(fut_spec["level"])
+        else:
+            controller, level = str(fut_spec["contrast"]).rsplit("_", 1)
+        d = diffs_for(controller, level)
+        if d is not None:
+            after_n = int(fut_spec["after_n"])
+            campaign_seeds = [int(x) for x in (_design_field(prereg, "campaign_seeds") or [])]
+            # B4: the look happens after seeds 1..after_n of the campaign are
+            # settled in both arms, never after the first after_n clean pairs
+            # in whatever order they arrived.
+            look_seeds = campaign_seeds[:after_n] if campaign_seeds else sorted(d["seeds"])[:after_n]
+            by_seed = dict(zip(d["seeds"], d["diffs"]))
+            missing = [seed for seed in look_seeds if seed not in by_seed]
+            present = [seed for seed in look_seeds if seed in by_seed]
+            futility = futility_check(
+                [by_seed[seed] for seed in present],
+                float(fut_spec["min_mean_diff"]),
+                seeds=present,
+            )
+            futility["contrast"] = fut_spec.get("contrast") or f"{controller}_{level}"
+            futility["after_n"] = after_n
+            futility["look_seeds"] = look_seeds
+            futility["missing_seeds"] = missing
+            futility["applicable"] = not missing and len(present) == after_n
+            if missing:
+                futility["stop"] = False
+                futility["note"] = (
+                    "not applicable: seeds "
+                    f"{missing} have no clean pair yet (censored, infra, or unrun)"
+                )
+
+    new_lc = dict(lc)
+    new_lc["confirmatory_contrasts"] = confirmatory
+    new_lc["family_size"] = len(confirmatory)
+    new_lc["note"] = (
+        f"Preregistered roles ({getattr(prereg, 'name', 'prereg')}): the single "
+        f"confirmatory contrast is {primary_name} at alpha {alpha} (no "
+        "multiplicity family). Equivalence cells use paired TOST; descriptive "
+        "cells carry no test. latency_cost lists every model x level."
+    )
+    prereg_block = {
+        "name": getattr(prereg, "name", "prereg"),
+        "primary": confirmatory[0] if confirmatory else None,
+        "equivalence": equivalence,
+        "descriptive": descriptive,
+        "futility": futility,
+    }
+    return new_lc, prereg_block
+
+
 def latency_cost_and_contrasts(
     cells: list[dict], base_seed: int, repeats: int = 10000
 ) -> dict:
@@ -580,39 +1163,79 @@ def latency_cost_and_contrasts(
         paused = arms["paused"][0]
         rt_high = _rt_high_cell(arms["realtime"])
         name = f"{model}_{level}"
-        estimable = paused.get("n_censored", 0) == 0 and rt_high.get("n_censored", 0) == 0
-        pairs = paired_diffs(paused, rt_high) if estimable else {
-            "seeds": [], "diffs": [], "n_pairs": 0, "mean_diff": None,
-        }
+        estimable = (
+            paused.get("n_censored", 0) == 0
+            and rt_high.get("n_censored", 0) == 0
+        )
         contrast_seed = cell_rng_seed(base_seed, ("contrast", model, level))
-        p_value = sign_flip_p_value(pairs["diffs"], contrast_seed)
+        # Clean paired differences over seeds terminal in BOTH arms. When no
+        # episode is censored these ARE the full sample.
+        clean = paired_diffs(paused, rt_high)
+        clean_p = sign_flip_p_value(clean["diffs"], contrast_seed)
         ci = bootstrap_median_ci(
-            pairs["diffs"],
+            clean["diffs"],
             repeats,
             cell_rng_seed(base_seed, ("latency", model, level)),
-        ) if pairs["n_pairs"] > 1 else None
+        ) if clean["n_pairs"] > 1 else None
+
+        if estimable:
+            status = "estimable"
+            bounds = None
+            sign_identified = None
+            # No censoring: the clean pairs are the full sample and their
+            # sign-flip p gates significance.
+            family_p = clean_p
+        else:
+            # Partial identification (#278): a censored episode no longer voids
+            # the whole contrast. Report the clean-pair point estimate and the
+            # mean-difference bounds descriptively, but do NOT let a censored
+            # contrast gate significance: contribute 1.0 to the confirmatory
+            # family. A per-coordinate "worst-case" sign-flip p is
+            # anti-conservative and can manufacture significance (red-team
+            # CRITICAL), and a valid box-maximum p is intractable here.
+            # Complete-case p is also unsafe because censoring is informative
+            # (a capped-alive episode was surviving well, so dropping it biases
+            # the replay arm downward). The sound path to a significant censored
+            # contrast is a targeted rerun that makes it estimable.
+            bounds_info = paired_diff_bounds(paused, rt_high)
+            bounds = bounds_info["mean_diff_bounds"]
+            sign_identified = bounds_info["sign_identified"]
+            status = (
+                "partially_identified"
+                if sign_identified or clean["n_pairs"] > 0
+                else "not_estimable_censoring"
+            )
+            family_p = 1.0
         entry = {
             "model": model,
             "level": level,
             "rt_high_arm": rt_high["cadence_arm"],
             "rt_high_realized_gap": rt_high["realized_gap"],
-            "n_pairs": pairs["n_pairs"],
-            "seeds": pairs["seeds"],
-            "mean_paused_minus_rthigh": pairs["mean_diff"],
+            "n_pairs": clean["n_pairs"],
+            "seeds": clean["seeds"],
+            "mean_paused_minus_rthigh": (
+                clean["mean_diff"] if clean["n_pairs"] else None
+            ),
+            "mean_diff_bounds": bounds,
+            "sign_identified": sign_identified,
             "median_diff_ci95": ci,
-            "p_value_raw": p_value,
-            "status": "estimable" if estimable else "not_estimable_censoring",
+            # Complete-case sign-flip p over the clean pairs. Gates significance
+            # ONLY when the contrast is fully estimable; for a censored contrast
+            # it is descriptive and does not enter the Holm family.
+            "p_value_raw": clean_p,
+            "gates_significance": estimable,
+            "status": status,
             "censored_paused": paused.get("n_censored", 0),
             "censored_replay": rt_high.get("n_censored", 0),
         }
         latency_cost.append(entry)
         contrasts_raw[name] = entry
         # A defined contrast (both arms present) always stays in the Holm
-        # family. When every paired diff is 0 the permutation p is undefined;
-        # it contributes p = 1.0 rather than dropping out, so an all-null
-        # contrast cannot shrink the family and make the surviving contrasts
-        # optimistically less conservative (review finding: family < 4).
-        contrast_pvalues.append((name, 1.0 if p_value is None else p_value))
+        # family so the family size is stable (review finding: family < 4). An
+        # estimable contrast contributes its real p; a censored contrast
+        # contributes 1.0 and therefore cannot manufacture a significant Holm
+        # verdict.
+        contrast_pvalues.append((name, 1.0 if family_p is None else family_p))
 
     holm = holm_adjust(contrast_pvalues) if contrast_pvalues else {}
     confirmatory = []
@@ -624,7 +1247,10 @@ def latency_cost_and_contrasts(
                 "level": entry["level"],
                 "n_pairs": entry["n_pairs"],
                 "mean_paused_minus_rthigh": entry["mean_paused_minus_rthigh"],
+                "mean_diff_bounds": entry["mean_diff_bounds"],
+                "sign_identified": entry["sign_identified"],
                 "p_value_raw": entry["p_value_raw"],
+                "gates_significance": entry["gates_significance"],
                 "p_value_holm": holm.get(name),
                 "status": entry["status"],
             }
@@ -698,7 +1324,7 @@ def matched_cadence_comparison(cells: list[dict]) -> dict:
     holdable at all. At matched cadence the LLM and heuristic are comparable.
     This is descriptive/exploratory, not a confirmatory test."""
     per_level = {}
-    for level in ("L0", "L1"):
+    for level in level_order(c["level"] for c in cells):
         curve = heuristic_gap_curve(cells, level)
         threshold = holdable_gap_threshold(curve)
         llm_rows = []
@@ -848,6 +1474,7 @@ def build_analysis(
     summary_path: Path | list[Path] | tuple[Path, ...],
     base_seed: int,
     repeats: int,
+    prereg=None,
 ) -> dict:
     summary_paths = (
         [summary_path] if isinstance(summary_path, Path) else list(summary_path)
@@ -857,7 +1484,23 @@ def build_analysis(
     ]
     rows = latest_attempts(raw_rows)
     cells = build_cells(rows, base_seed, repeats, all_attempt_rows=raw_rows)
-    return {
+    lc = latency_cost_and_contrasts(cells, base_seed, repeats)
+    prereg_block = None
+    if prereg is not None:
+        lc, prereg_block = prereg_analysis(lc, cells, prereg, base_seed, repeats)
+    injected_spec = _design_field(prereg, "injected") if prereg is not None else None
+    if injected_spec:
+        gate_name = f"{injected_spec['controller']}_{injected_spec['level']}"
+    else:
+        gate_name = None
+    contrasts = [
+        dict(entry, family_size=lc["family_size"])
+        for entry in lc["confirmatory_contrasts"]
+    ]
+    if gate_name is not None:
+        contrasts = [c for c in contrasts if c.get("contrast") == gate_name]
+    injected = injected_latency_contrast(cells, contrasts, base_seed, repeats)
+    analysis = {
         "source": (
             str(summary_paths[0])
             if len(summary_paths) == 1
@@ -868,12 +1511,15 @@ def build_analysis(
         "bootstrap": {"repeats": repeats, "seed": base_seed, "method": "percentile"},
         "cells": cells,
         "fall_points": fall_points(cells),
-        "latency_and_contrasts": latency_cost_and_contrasts(
-            cells, base_seed, repeats
-        ),
+        "latency_and_contrasts": lc,
         "matched_cadence": matched_cadence_comparison(cells),
         "dp_replay_under_k": dp_replay_under_k(rows),
     }
+    if prereg_block is not None:
+        analysis["prereg"] = prereg_block
+    if injected is not None:
+        analysis["injected_latency_contrast"] = injected
+    return analysis
 
 
 def _fmt(value, spec: str = ".3f") -> str:
@@ -1039,6 +1685,13 @@ def render_report(analysis: dict) -> str:
             f"{_fmt(entry['p_value_raw'])} | {_fmt(entry['p_value_holm'])} |"
         )
 
+    prereg = analysis.get("prereg")
+    if prereg:
+        lines += _render_prereg_sections(prereg)
+    injected = analysis.get("injected_latency_contrast")
+    if injected:
+        lines += _render_injected_section(injected)
+
     mc = analysis["matched_cadence"]
     lines += [
         "",
@@ -1047,8 +1700,7 @@ def render_report(analysis: dict) -> str:
         mc["note"],
         "",
     ]
-    for level in ("L0", "L1"):
-        pl = mc["per_level"][level]
+    for level, pl in mc["per_level"].items():
         thr = pl["holdable_gap_threshold"]
         curve = ", ".join(
             f"gap {p['realized_gap']}->{p['median_s']}"
@@ -1115,6 +1767,111 @@ def render_report(analysis: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _render_prereg_sections(prereg: dict) -> list[str]:
+    lines = [
+        "",
+        f"## Preregistered analysis ({prereg['name']})",
+        "",
+    ]
+    primary = prereg.get("primary")
+    if primary:
+        lines += [
+            f"Primary contrast {primary['contrast']}: n pairs {primary['n_pairs']}, "
+            f"mean (paused - replay) {_fmt(primary['mean_paused_minus_rthigh'])}, "
+            f"p {_fmt(primary['p_value_raw'])} at alpha {primary['alpha']}, "
+            f"status {primary['status']}, "
+            f"{'significant' if primary['significant'] else 'not significant'}.",
+        ]
+    else:
+        lines.append("Primary contrast: not present in this run.")
+    if prereg.get("equivalence"):
+        lines += [
+            "",
+            "Equivalence cells (paired TOST; equivalent when both one-sided p "
+            "values are below alpha):",
+            "",
+            "| Contrast | n pairs | mean | 90pct CI (t) | margin | p TOST | equivalent | secondary margin | p TOST secondary | status |",
+            "|---|---:|---:|---|---:|---:|---|---:|---:|---|",
+        ]
+        for e in prereg["equivalence"]:
+            t = e["tost"]
+            ts = e.get("tost_secondary") or {}
+            ci = t.get("ci90")
+            ci_txt = f"[{_fmt(ci[0])}, {_fmt(ci[1])}]" if ci else "-"
+            lines.append(
+                f"| {e['contrast']} | {e['n_pairs']} | "
+                f"{_fmt(e['mean_paused_minus_rthigh'])} | {ci_txt} | "
+                f"{e['margin']} | {_fmt(t.get('p_tost'), '.4f')} | "
+                f"{e['equivalent']} | {e.get('secondary_margin')} | "
+                f"{_fmt(ts.get('p_tost'), '.4f')} | {e['status']} |"
+            )
+    if prereg.get("descriptive"):
+        lines += ["", "Descriptive cells (no test):", ""]
+        for e in prereg["descriptive"]:
+            lines.append(
+                f"- {e['contrast']}: n pairs {e['n_pairs']}, mean "
+                f"{_fmt(e['mean_paused_minus_rthigh'])}, status {e['status']}."
+            )
+    fut = prereg.get("futility")
+    if fut:
+        lines += [
+            "",
+            f"Futility look on {fut['contrast']} after {fut['after_n']} seeds "
+            f"(seeds {fut['seeds']}): mean paired difference "
+            f"{_fmt(fut['mean_diff'])} against the floor {fut['min_mean_diff']}; "
+            f"{'STOP' if fut['stop'] else 'continue'}"
+            f"{'' if fut['applicable'] else ' (not yet applicable: fewer seeds than the look)'}. "
+            + fut["note"],
+        ]
+    return lines
+
+
+def _render_injected_section(entries: list[dict]) -> list[str]:
+    lines = [
+        "",
+        "## Injected-latency re-anchor (fixed-sequence after the primary)",
+        "",
+        "| Contrast | n pairs | mean (injected - paused) | p raw | gate | gate p | verdict | bounds |",
+        "|---|---:|---:|---:|---|---:|---|---|",
+    ]
+    for e in entries:
+        b = e.get("mean_diff_bounds")
+        b_txt = f"[{_fmt(b[0])}, {_fmt(b[1])}]" if b else "-"
+        lines.append(
+            f"| {e['model']}_{e['level']} | {e['n_pairs']} | "
+            f"{_fmt(e['mean_injected_minus_paused'])} | {_fmt(e['p_value_raw'])} | "
+            f"{e['gate']} | {_fmt(e['gate_p'])} | {e['verdict']} | {b_txt} |"
+        )
+        d = e["dose"]
+        lines.append("")
+        lines.append(
+            f"Dose check {e['model']}_{e['level']}: realized gap paused "
+            f"{_fmt(d['paused_realized_gap'], '.1f')}, injected "
+            f"{_fmt(d['injected_realized_gap'], '.1f')}, replay "
+            f"{_fmt(d['replay_realized_gap'], '.1f')}; median replay ticks "
+            f"injected {_fmt(d['injected_median_replay_ticks'], '.0f')} vs replay "
+            f"{_fmt(d['replay_median_replay_ticks'], '.0f')}."
+        )
+    lines.append("")
+    lines.append(entries[0]["note"])
+    return lines
+
+
+def load_prereg(name: str):
+    """Resolve a preregistration by name from tools/experiments/prereg.py."""
+    import importlib
+    import sys as _sys
+
+    here = str(Path(__file__).resolve().parent)
+    if here not in _sys.path:
+        _sys.path.insert(0, here)
+    module = importlib.import_module("prereg")
+    key = name.upper()
+    if not hasattr(module, key):
+        raise ValueError(f"unknown preregistration {name!r}")
+    return getattr(module, key)
+
+
 def resolve_summary_path(target: Path) -> Path:
     if target.is_dir():
         return target / "summary.jsonl"
@@ -1150,6 +1907,14 @@ def main() -> int:
         default=10000,
         help="bootstrap resample count B (default 10000)",
     )
+    parser.add_argument(
+        "--prereg",
+        choices=["amendment1"],
+        default=None,
+        help="apply the preregistered roles (single primary, equivalence "
+        "cells, futility look, injected re-anchor); omit to keep the "
+        "historical Holm-of-4 family",
+    )
     args = parser.parse_args()
 
     summary_paths = [resolve_summary_path(run) for run in args.runs]
@@ -1166,7 +1931,8 @@ def main() -> int:
         out_dir = base / "analysis"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    analysis = build_analysis(summary_paths, args.seed, args.bootstrap)
+    prereg = load_prereg(args.prereg) if args.prereg else None
+    analysis = build_analysis(summary_paths, args.seed, args.bootstrap, prereg=prereg)
     (out_dir / "analysis.json").write_text(
         json.dumps(analysis, indent=2, sort_keys=False) + "\n"
     )

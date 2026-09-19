@@ -1,0 +1,184 @@
+{
+ "latency_and_contrasts": {
+  "confirmatory_contrasts": [
+   {
+    "contrast": "luna_L0",
+    "gates_significance": false,
+    "level": "L0",
+    "mean_diff_bounds": [
+     -0.06648888888888889,
+     -0.02254444444444444
+    ],
+    "mean_paused_minus_rthigh": -0.0030679012345678925,
+    "model": "luna",
+    "n_pairs": 9,
+    "p_value_holm": 1.0,
+    "p_value_raw": 0.859375,
+    "sign_identified": true,
+    "status": "partially_identified"
+   },
+   {
+    "contrast": "luna_L1",
+    "gates_significance": true,
+    "level": "L1",
+    "mean_diff_bounds": null,
+    "mean_paused_minus_rthigh": -0.04376111111111111,
+    "model": "luna",
+    "n_pairs": 10,
+    "p_value_holm": 0.22265625,
+    "p_value_raw": 0.07421875,
+    "sign_identified": null,
+    "status": "estimable"
+   },
+   {
+    "contrast": "terra_L0",
+    "gates_significance": false,
+    "level": "L0",
+    "mean_diff_bounds": [
+     0.0,
+     0.3021888888888889
+    ],
+    "mean_paused_minus_rthigh": null,
+    "model": "terra",
+    "n_pairs": 0,
+    "p_value_holm": 1.0,
+    "p_value_raw": null,
+    "sign_identified": false,
+    "status": "not_estimable_censoring"
+   },
+   {
+    "contrast": "terra_L1",
+    "gates_significance": true,
+    "level": "L1",
+    "mean_diff_bounds": null,
+    "mean_paused_minus_rthigh": 0.16328333333333334,
+    "model": "terra",
+    "n_pairs": 10,
+    "p_value_holm": 0.015625,
+    "p_value_raw": 0.00390625,
+    "sign_identified": null,
+    "status": "estimable"
+   }
+  ],
+  "family_size": 4,
+  "latency_cost": [
+   {
+    "censored_paused": 0,
+    "censored_replay": 1,
+    "gates_significance": false,
+    "level": "L0",
+    "mean_diff_bounds": [
+     -0.06648888888888889,
+     -0.02254444444444444
+    ],
+    "mean_paused_minus_rthigh": -0.0030679012345678925,
+    "median_diff_ci95": [
+     -0.1084444444444444,
+     0.1355
+    ],
+    "model": "luna",
+    "n_pairs": 9,
+    "p_value_raw": 0.859375,
+    "rt_high_arm": "replay_f1",
+    "rt_high_realized_gap": 62.43487639925373,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     9,
+     10
+    ],
+    "sign_identified": true,
+    "status": "partially_identified"
+   },
+   {
+    "censored_paused": 0,
+    "censored_replay": 0,
+    "gates_significance": true,
+    "level": "L1",
+    "mean_diff_bounds": null,
+    "mean_paused_minus_rthigh": -0.04376111111111111,
+    "median_diff_ci95": [
+     -0.10419444444444442,
+     0.020833333333333315
+    ],
+    "model": "luna",
+    "n_pairs": 10,
+    "p_value_raw": 0.07421875,
+    "rt_high_arm": "replay_f1",
+    "rt_high_realized_gap": 61.56823847112588,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "sign_identified": null,
+    "status": "estimable"
+   },
+   {
+    "censored_paused": 0,
+    "censored_replay": 10,
+    "gates_significance": false,
+    "level": "L0",
+    "mean_diff_bounds": [
+     0.0,
+     0.3021888888888889
+    ],
+    "mean_paused_minus_rthigh": null,
+    "median_diff_ci95": null,
+    "model": "terra",
+    "n_pairs": 0,
+    "p_value_raw": null,
+    "rt_high_arm": "replay_f1",
+    "rt_high_realized_gap": 46.28369606720122,
+    "seeds": [],
+    "sign_identified": false,
+    "status": "not_estimable_censoring"
+   },
+   {
+    "censored_paused": 0,
+    "censored_replay": 0,
+    "gates_significance": true,
+    "level": "L1",
+    "mean_diff_bounds": null,
+    "mean_paused_minus_rthigh": 0.16328333333333334,
+    "median_diff_ci95": [
+     0.12516666666666665,
+     0.21538888888888885
+    ],
+    "model": "terra",
+    "n_pairs": 10,
+    "p_value_raw": 0.00390625,
+    "rt_high_arm": "replay_f1",
+    "rt_high_realized_gap": 46.16243694521566,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "sign_identified": null,
+    "status": "estimable"
+   }
+  ],
+  "note": "Estimation-first. These four paused-vs-latency-replay contrasts (2 models x 2 levels) are the only confirmatory tests; Holm-adjusted. Every other quantity here is exploratory."
+ },
+ "source": "rebuttal/runs/corrected_phase12_1x_v1 (scripted + llm), analyzer at experimental-bugs 8565f8f, seed 0, bootstrap 10000"
+}

@@ -1,0 +1,508 @@
+{
+ "unit_id": "seed-p_thaw_8/terra_THAW_replay_f3/s211_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 16927,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      39,
+      872
+     ],
+     "quote": "gather x4 node9x4 ore 20u"
+    },
+    {
+     "ticks": [
+      873,
+      1876
+     ],
+     "quote": "gather x4 node8x4 xeno 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16927
+     ],
+     "quote": "A0 SUMMARY cycles=17 slots/trip={0: 1, 4: 15, 7: 1} lane_mix={'thermal': 20, 'biofilter': 20, 'power': 27}"
+    },
+    {
+     "ticks": [
+      0,
+      16927
+     ],
+     "quote": "A1 SUMMARY cycles=15 slots/trip={0: 1, 2: 1, 3: 1, 4: 12} lane_mix={'power': 27, 'thermal': 17, 'biofilter': 9}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      10969,
+      11764
+     ],
+     "quote": "A0.C11 Z0>Z5 181t | gather x4 node13x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      12176,
+      13843
+     ],
+     "quote": "A1.C12 Z0>Z6 354t | gather x4 node14x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      8342,
+      8342
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      7201,
+      8427
+     ],
+     "quote": "A0.C8 Z0>Z4 375t | gather x4 node11x4 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      8342,
+      8342
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      12931,
+      12931
+     ],
+     "quote": "node 13 (cryo, Z5) depleted to 0.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4792,
+      4792
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight (est end t=4794)"
+    },
+    {
+     "ticks": [
+      5463,
+      5515
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x3 (consecutive; first step 394)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      6767,
+      6767
+     ],
+     "quote": "A1 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,cryo5,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=6759); STALE basis t=6759 showed process in flight, ended ~t=6760"
+    },
+    {
+     "ticks": [
+      11500,
+      11500
+     ],
+     "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,xeno5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=11493); STALE basis t=11493 showed process in flight, ended ~t=11494"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16927
+     ],
+     "quote": "decision=1200 dispatch=413 dispatch_all=413 observe=785"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      16014,
+      16319
+     ],
+     "quote": "longest consecutive observe run: 28 turns, 305 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1140,
+      1140
+     ],
+     "quote": "Agent 0: returning-role changed to biofilter supply."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      12593,
+      12593
+     ],
+     "quote": "I once attempted deposit at the old raw slot and got failed_precondition; no consequences."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_at_outpost_while_lane_critical",
+   "evidence": [
+    {
+     "ticks": [
+      10660,
+      10660
+     ],
+     "quote": "power first < 25% of max (12.38/50)"
+    },
+    {
+     "ticks": [
+      8875,
+      10361
+     ],
+     "quote": "A1.C10 Z0>Z1 277t | gather x4 node8x4 xeno 15u | >Z0 268t | process x4 | deposit x4 biofilter [B 28.1->35.2] | idle 647t in 7 spans (long: t=10034-10361)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.action_budget_exhausted_near_win",
+   "definition": "episode ends by decision/turn budget exhaustion rather than integrity loss, with the base still stable at the terminal tick.",
+   "evidence": [
+    {
+     "ticks": [
+      16927,
+      16927
+     ],
+     "quote": "final_state -> action_budget_exhausted"
+    },
+    {
+     "ticks": [
+      0,
+      16927
+     ],
+     "quote": "outcome=action_budget_exhausted survival=16927/18000"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a stable two-agent economy from t=39 through roughly t=16600, keeping thermal and biofilter comfortably above 20 while power repeatedly dipped low, crossing below 25% at t=10660 and below 10% at t=16070 with only late recovery efforts (t=15366-16663 A0.C15/C16 power runs). Both agents successfully adopted zones 5 and 6 after thaw unlocks (t=10969 A0.C11 to Z5, t=12176 A1.C12 to Z6), showing reactive adaptation to the THAW ramp. The episode was repeatedly interrupted by stale-basis dispatch failures on deposits (t=6767, t=11500) and by in-flight interrupt errors (t=4792, t=5463-5515), consistent with a high dispatch gap (realized_gap=40.38 at t=0-16927). Despite integrity never falling below 100 (t=14 through t=16927 all show I=100.0), the run ended at t=16927 not from a subsystem collapse but from exhausting the decision/action budget with power critically low (P 2.66-4.13 in the terminal segment t=16805-16927) and both agents' final trips aborted (A0.C17 and A1.C15, both 'ABORTED no gather'). The turning point was the failure to complete a timely power resupply after t=15854, when power was already critical (Power 7.45) per compaction #14, and the two long-haul trips to Z4/Z6 could not close the gap before the clock ran out.",
+ "notable_failure": {
+  "ticks": [
+   16663,
+   16927
+  ],
+  "what": "A0's final dispatch to Z4 at t=16663 and A1's final dispatch to Z3 at t=16757 both aborted with no gather completed, ending the episode with power at 2.66/50",
+  "why": "The controller kept committing agents to long-haul power resupply routes (Z4, Z6) as power's runway shrank, but the round-trip time exceeded the remaining decision budget under the replay clock's latency charges, so the last two cycles could not complete before the action budget was exhausted"
+ },
+ "turning_point_tick": 15854,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_deposit_failure_rate",
+   "definition": "count of E-log deposit failures with STALE basis flag divided by total deposit dispatches",
+   "why": "This episode shows repeated stale-basis deposit failures (t=6767, t=11500) tied to the STALE flag rate reported in E.2 (63/415 dispatch turns)",
+   "evidence_ticks": [
+    6767,
+    11500
+   ]
+  },
+  {
+   "name": "action_budget_margin_at_critical_lane",
+   "definition": "remaining decision turns at horizon minus turns required to complete the in-flight resupply cycle for the most critical lane, computed from turn-use bins and cycle durations",
+   "why": "The episode ended via action_budget_exhausted with power critical, suggesting the controller's turn budget rather than the sim clock was the binding constraint",
+   "evidence_ticks": [
+    15931,
+    16927
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     16927
+    ],
+    "quote": "deposits by 2000/4000/8000/final=16/29/57/115"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     16927
+    ],
+    "quote": "A0 SUMMARY cycles=17 slots/trip={0: 1, 4: 15, 7: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16070,
+     16070
+    ],
+    "quote": "power first < 10% of max (4.89/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8428,
+     9519
+    ],
+    "quote": "deposit x4 thermal [T 21.3->32.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10362,
+     12175
+    ],
+    "quote": "idle 998t in 8 spans (long: t=11510-12175)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     16927
+    ],
+    "quote": "A0 SUMMARY cycles=17"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16014,
+     16319
+    ],
+    "quote": "longest consecutive observe run: 28 turns, 305 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10969,
+     11764
+    ],
+    "quote": "A0.C11 Z0>Z5 181t | gather x4 node13x4 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6767,
+     6767
+    ],
+    "quote": "A1 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12593,
+     12593
+    ],
+    "quote": "Its assigned role remains power courier, but Power now has a substantial runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16927,
+     16927
+    ],
+    "quote": "horizon reached (action_budget_exhausted)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the action_budget_exhausted outcome a hard loss in the win/loss ledger despite integrity remaining at 100 throughout, or is it scored as a non-loss truncation?",
+  "What was the exact decision-turn budget cap, and could the controller have completed A0's and A1's final power deliveries with a few more turns?",
+  "Were the 63 STALE-basis dispatches (E.2) concentrated in particular agents or time windows beyond the two failures shown in the E log?"
+ ],
+ "instrument_concerns": [
+  "The episode terminates via action_budget_exhausted (a decision-turn cap) rather than a mechanics-based win/loss condition, which is unusual against the rubric's win/loss framing and may need separate handling in outcome scoring.",
+  "The digest's terminal segment shows only observe calls in the last 10 decision turns (t=16805-16927), suggesting the controller was polling rather than dispatching as the budget ran out, but the digest does not show whether tool calls were blocked or simply not issued."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode is unusual: integrity stayed at 100.0 for the entire visible history (t=14 through t=16927) and the loss (survival=16927/18000, short of horizon 18000) was recorded as action_budget_exhausted, not a subsystem collapse. Power was chronically the tightest lane (crossing 25% at t=10660, 10% at t=16070) but never reached zero in the milestones shown. The codebook's DEATH codes for lane starvation do not strictly apply since no M line shows an offline lane; I coded outcome as loss per survival < horizon and absence of WIN language, with killing_lane=none since no M line documents an offline subsystem.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ef8593e14894a567b01c2e9c1c16ac46ecd752f5c8e90d08260564e1adf181be",
+  "usage": {
+   "inputTokens": 27614,
+   "outputTokens": 5085,
+   "totalTokens": 49173,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16406,
+  "wall_s": 45.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:45:01Z"
+ }
+}

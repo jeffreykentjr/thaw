@@ -1,0 +1,380 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k24/s29_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      961
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      961,
+      1956
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=18 gathers/trip={4: 18} zone_lanes={'T': 20, 'P': 40, 'B/T': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=18 gathers/trip={1: 1, 3: 1, 4: 16} zone_lanes={'T': 19, 'B/T': 12, 'P': 37}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      1956,
+      3237
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1512,
+      1512
+     ],
+     "quote": "t=1512 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1047,
+      1129
+     ],
+     "quote": "t=1047 A1 gather critical=power(33%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "critical-lane priority flips per 1000 ticks: 0:2 1000:1 2000:1 4000:1 5000:2 6000:2 7000:1 8000:1 9000:1 12000:1 13000:1 14000:1 15000:2 16000:1 17000:5"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      16819,
+      16819
+     ],
+     "quote": "t=16819 E.2 power at 0% (offline) per controller critical= readout | agents: A0 route>Z0 move, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      16842,
+      16842
+     ],
+     "quote": "t=16842 A1 process critical=power(6%) energy=100"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      16819,
+      16819
+     ],
+     "quote": "t=16819 power first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.instant_recovery_from_offline",
+   "definition": "a lane that hits 0% offline is deposited into and returns above 0% within a few ticks, without integrity ever falling.",
+   "evidence": [
+    {
+     "ticks": [
+      16819,
+      16880
+     ],
+     "quote": "t=16880 A1 deposit critical=power(5%) energy=100"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller alternated agents A0 and A1 across the thermal (Z2), power (Z3), and combined biofilter/thermal (Z1) lanes with consistent full four-slot gathers throughout, as seen at t=21-961 and t=961-1956. Power buffer repeatedly dipped low, crossing 25% at t=1512, 10% at t=3892, and finally hitting 0% at t=16819, but each time was quickly restocked, e.g. deposit at t=16880 pushed it back to 5%. Integrity stayed at 100.0 for the entire run, including at the moment power went offline at t=16819, per the M milestone line 't=16200 90% T=7 P=7 B=7 (OBS t=16009) I=100.0'. The terminal segment from t=17645 to t=18000 shows both agents continuing steady gather/process/deposit cycles on biofilter and power right up to the horizon, with A1 depositing at t=17982 at biofilter(5%). The episode ended in a clean win at t=18000 with all three buffers nonzero (T=3 P=5 B=3), despite the brief power offline event at t=16819.",
+ "notable_failure": {
+  "ticks": [
+   16819,
+   16819
+  ],
+  "what": "power buffer hit 0% (offline) at t=16819 per the controller's critical readout, with A0 en route and A1 idle at the outpost",
+  "why": "the reactive refill cadence on the power lane, which drains fastest (0.0082/tick vs 0.005 thermal and 0.0023 biofilter), let the buffer run down to zero between deposits despite consistent 4-slot batching; the event log flags realtime interrupt-penalty undercounting that may mask true dispatch cost around this tick"
+ },
+ "turning_point_tick": 16819,
+ "metric_ideas": [
+  {
+   "name": "lane_offline_duration_ticks",
+   "definition": "ticks between a lane's 0% crossing (M or E line) and its next successful deposit that restores it above 0%, per lane",
+   "why": "this episode shows a power-lane offline event at t=16819 followed by rapid recovery at t=16880, so the duration and its effect (or lack thereof) on integrity is a natural metric to formalize",
+   "evidence_ticks": [
+    16819,
+    16880
+   ]
+  },
+  {
+   "name": "critical_lane_flip_rate",
+   "definition": "count of controller critical-lane readout changes per 1000-tick bin, from the C section flip counts",
+   "why": "the C section already reports this per-bin (e.g. 17000:5) and it spikes near the terminal power crisis, suggesting a leading indicator of lane stress",
+   "evidence_ticks": [
+    17000,
+    17000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "deposits(bin)=136"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=18 gathers/trip={4: 18}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16819,
+     16819
+    ],
+    "quote": "t=16819 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={4: 18} zone_lanes={'T': 20, 'P': 40, 'B/T': 12}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4672t (26.0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=18 ... A1 SUMMARY cycles=18"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "controller=heuristic condition=heuristic_E133B50_k24"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "critical-lane priority flips per 1000 ticks: 0:2 1000:1 2000:1 4000:1 5000:2 6000:2 7000:1 8000:1 9000:1 12000:1 13000:1 14000:1 15000:2 16000:1 17000:5"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 17/140"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16819,
+     16819
+    ],
+    "quote": "t=16819 E.2 power at 0% (offline) per controller critical= readout | agents: A0 route>Z0 move, A1 Z0 noop"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x arm=k24"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did integrity actually stay at 100.0 through the t=16819 power-offline tick, or is the M line's I=100.0 at t=16200/16819 masking a brief dip not captured by the 1800-tick sampling interval?",
+  "What is the exact duration in ticks that power stayed at or below 0% before A1's deposit at t=16880 restored it?",
+  "Does the realtime interrupt-penalty undercounting flagged in E.1 materially change the dispatch/idle accounting reported in the T and C sections?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that 12 ticks elapsed between dispatch observations may cause interrupt penalties to be undercounted in realtime mode, meaning the reward/idle accounting for this run is flagged as not parity-comparable with the harness path",
+  "Buffer milestones (M section) are sampled only every ~1800 ticks via OBS lines, so the t=16819 power-zero event is not directly visible in the M table and must be cross-referenced against the E and X sections"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic controller (S section explicitly n/a), so META and TURN codes tied to LLM decision-making (observe turns, compaction, reasoning) are not applicable. The win is achieved despite a genuine power-lane offline event at t=16819, immediately closed by deposit at t=16880, which supports WIN.recovered over WIN.clean even though the M section's coarse sampling shows I=100.0 throughout.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4129b79fd47a9d9f19eda008f84bc812d3a16da3eec9d0307a2ab7b6d4ab5d96",
+  "usage": {
+   "inputTokens": 16026,
+   "outputTokens": 3979,
+   "totalTokens": 28562,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11033,
+  "wall_s": 35.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:42:54Z"
+ }
+}

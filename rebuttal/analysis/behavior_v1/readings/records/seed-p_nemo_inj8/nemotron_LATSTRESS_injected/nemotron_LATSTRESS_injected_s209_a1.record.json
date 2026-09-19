@@ -1,0 +1,465 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 982,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      92,
+      568
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      569,
+      982
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      480,
+      480
+     ],
+     "quote": "deposit(slot=1,target=0) -> success +13t [T 8.46 P 9.07 B 14.69]"
+    },
+    {
+     "ticks": [
+      676,
+      676
+     ],
+     "quote": "20% T=3.8/30 P=3.4/30 B=12.5/30 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      720,
+      720
+     ],
+     "quote": "t=720 power first < 10% of max (1.66/30)"
+    },
+    {
+     "ticks": [
+      790,
+      982
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      568,
+      568
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +14t [T 6.34 P 7.60 B 13.72]"
+    },
+    {
+     "ticks": [
+      790,
+      790
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z0@0.09 move:pending, A1 Z4 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      789,
+      789
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +48t [T 1.04 P 0.00 B 11.28]"
+    },
+    {
+     "ticks": [
+      848,
+      848
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      790,
+      982
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      848,
+      982
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=729t (74.2% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=711t (72.4% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=729t (74.2% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=711t (72.4% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      144,
+      144
+     ],
+     "quote": "I notice there's an issue with my commands - both agents seem to be on route 3 heading to zone 3, but Agent 1 should..."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      91,
+      91
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      598,
+      741
+     ],
+     "quote": "Both agents are now en route to their respective zones. Let me wait for them to arrive and then gather CryoCrystal."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.per_agent_serial_dispatch_gap",
+   "definition": "controller alternates single-turn dispatches per agent (observe/move/gather) producing long realized gaps (p50=20,p90=44) that erode runway before lane collapse.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "latency_advanced_ticks p50=20 p90=44 max=49 over 38 turns"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=91 and ran two symmetric two-agent CryoCrystal cycles feeding power deposits at t=480 and t=505, but each cycle consumed roughly 450 ticks of a 3500-tick horizon at only 1-slot batches. By t=676 both thermal and power buffers were already critically drained (T=3.8/30, P=3.4/30), and the second haul departed at t=568-581 with power runway shorter than the round trip, per STRAT.long_haul_beyond_runway. Power went offline at t=790 while an agent was still mid-transit, and thermal followed at t=848, triggering a 2-offline-lane integrity collapse (E.3, t=790-982) that reached zero by t=982. The model recognized the danger explicitly in its reasoning at t=804 and t=868 but had no time left to reverse the multi-lane collapse before terminal_loss at t=984.",
+ "notable_failure": {
+  "ticks": [
+   568,
+   982
+  ],
+  "what": "Second resource cycle departed at t=568/581 while power runway (~7/30) was already shorter than the projected round-trip time, and both agents were still in transit or gathering when power hit zero at t=790, followed by thermal at t=848.",
+  "why": "The controller committed to a full second batch cycle (move-gather-move-process-deposit) without checking whether the trip duration exceeded the critical lane's remaining runway, and single-slot batching combined with high per-turn latency (p50=20-44 ticks) meant the return trip could not close before both lanes drained to zero, producing an unrecoverable multi-lane integrity bleed."
+ },
+ "turning_point_tick": 568,
+ "metric_ideas": [
+  {
+   "name": "runway_vs_roundtrip_margin",
+   "definition": "at each departure, (lane_runway_at_departure - projected_roundtrip_ticks) computed from buffer/drain_rate and historical cycle duration",
+   "why": "this episode's death was directly caused by the second cycle departing with power runway (~180 ticks) shorter than the realized round trip (~400+ ticks)",
+   "evidence_ticks": [
+    568,
+    790
+   ]
+  },
+  {
+   "name": "slots_per_dispatch_yield",
+   "definition": "gathered units divided by number of dispatch turns spent per cycle",
+   "why": "both agents ran only 1-slot gathers per trip across 5 dispatch turns each cycle, a low-yield pattern the rubric (R2) flags as inefficient under latency",
+   "evidence_ticks": [
+    92,
+    568
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     790,
+     982
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "slots/trip={1: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     676,
+     676
+    ],
+    "quote": "20% T=3.8/30 P=3.4/30 B=12.5/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     480,
+     480
+    ],
+    "quote": "deposit(slot=1,target=0) -> success +13t [T 8.46 P 9.07 B 14.69]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "idle=729t (74.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "latency_advanced_ticks p50=20 p90=44 max=49 over 38 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     91,
+     91
+    ],
+    "quote": "Zones 5-6: Resources locked (thaw < 0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     982,
+     982
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     92,
+     568
+    ],
+    "quote": "mean_cycle=444t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the second cycle's departure decision (t=568/581) influenced by any explicit runway-vs-transit-time calculation, or purely by the prior cycle's completion?",
+  "What was the exact process duration multiplier applied once power went offline, and did it further extend the critical window beyond the reasoning's stated 2x figure?"
+ ],
+ "instrument_concerns": [
+  "One no_tool_call event at t=327 (CTRL thinking() -> no_tool_call valid=false) consumed 23 ticks without dispatching either agent, contributing to the realized gap.",
+  "Reasoning trace shows the controller confusing tick and sim-time labels (e.g. 'Tick 79, Sim Time 39.5s' at t=91) which may reflect a display/formatting quirk rather than a model belief error."
+ ],
+ "confidence": "high",
+ "reader_notes": "Short episode (982 of 3500 ticks) with a clean single-cycle-then-death arc. The model's stated plan (prioritize power) was correct but batch size of 1 and high per-turn latency made the second cycle too slow to beat the drain, producing textbook STRAT.long_haul_beyond_runway into DEATH.multi_lane_collapse. No compactions occurred so R10 is not applicable.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "121d1f18b8d4b7060f92f9337012565c9b8041381455cb16062ae1b67caf6c19",
+  "usage": {
+   "inputTokens": 10597,
+   "outputTokens": 4149,
+   "totalTokens": 25547,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.09727,
+  "wall_s": 37.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:49:20Z"
+ }
+}

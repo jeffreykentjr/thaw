@@ -1,0 +1,4 @@
+{"key": "env-terra-flood:terra_FLOOD_paused:seed=0:attempt=1", "reserved_usd": 27.0, "status": "reserved", "timestamp": "2026-09-04T22:44:45.043819+00:00"}
+{"actual_usd": 12.08026974, "key": "env-terra-flood:terra_FLOOD_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-04T23:53:10.139938+00:00"}
+{"key": "env-terra-flood:terra_FLOOD_replay_f3:seed=0:attempt=1", "reserved_usd": 27.0, "status": "reserved", "timestamp": "2026-09-04T23:53:10.141403+00:00"}
+{"actual_usd": 5.54067943, "key": "env-terra-flood:terra_FLOOD_replay_f3:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T00:15:58.696635+00:00"}

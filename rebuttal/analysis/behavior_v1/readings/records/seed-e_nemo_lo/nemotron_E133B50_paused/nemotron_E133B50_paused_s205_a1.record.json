@@ -1,0 +1,442 @@
+{
+ "unit_id": "seed-e_nemo_lo/nemotron_E133B50_paused/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2418,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      796,
+      2116
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      797,
+      1735
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2418
+     ],
+     "quote": "lane_mix={'power': 5, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      2418
+     ],
+     "quote": "lane_mix={'power': 5}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1728,
+      1728
+     ],
+     "quote": "deposit(slot=0,target=0) -> success STALE(ended,age=210)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1734,
+      1734
+     ],
+     "quote": "process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1729,
+      1729
+     ],
+     "quote": "process(input_slot=1,station=0) -> failed_precondition [input slot does not contain a raw resource]"
+    },
+    {
+     "ticks": [
+      1732,
+      1732
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource]"
+    },
+    {
+     "ticks": [
+      1736,
+      1736
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      827,
+      827
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      1728,
+      1728
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      2116,
+      2116
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2116,
+      2116
+     ],
+     "quote": "Agent 1 tried to gather CryoCrystal in zone 3 but got \"no_match\" - this suggests they might be trying to gather from a node that doesn't exist or isn't accessible"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      2116,
+      2418
+     ],
+     "quote": "inert gather (rejected) x1 A1 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.inert_gather_spam",
+   "definition": "controller repeatedly re-issues the same gather command against an exhausted/depleted node, each returning zero-tick INERT with no state change, without redirecting the agent",
+   "evidence": [
+    {
+     "ticks": [
+      2116,
+      2116
+     ],
+     "quote": "inert gather (rejected) x1 A1 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 153; at Z3"
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhausted_agent_stranding",
+   "definition": "an agent reaches zero energy while holding a full inventory and is left unable to process or deposit until the episode ends",
+   "evidence": [
+    {
+     "ticks": [
+      1728,
+      1728
+     ],
+     "quote": "Energy: 0/100 (exhausted!)"
+    },
+    {
+     "ticks": [
+      1734,
+      1734
+     ],
+     "quote": "process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=1 the controller correctly identified power as the shortest-runway lane and dispatched both agents to gather CryoCrystal, and the first cycle completed cleanly with a deposit at t=793-794 raising power from 18.51 to 23.48. A slot-mapping confusion emerged at t=1729-1736 where repeated failed_precondition process calls targeted empty slots after a stale deposit at t=1728 (age=210), suggesting the controller lost track of agent 1's inventory state. Agent 1 became fully exhausted by t=1728 (Energy: 0/100) while still carrying a full CryoCrystal inventory, and from t=2116 onward the controller issued at least twenty-four consecutive inert gather calls against an unavailable node at Zone 3 (E.15 through E.43) without ever redirecting the agent. Meanwhile agent 0 wandered to Zone 1 at t=2116 and began gathering GeothermalOre for thermal at t=2385-2417, but the episode terminated at t=2418 not from a lane collapse (T 7.91 P 22.17 B 14.44, all lanes healthy) but from a provider_failure when the model emitted an undeclared_tool_call (E.45-E.47). The three subsystems never came close to offline (integrity floor remained 100.00 per the M section) so the loss was purely an infrastructure/provider fault rather than a mechanics death.",
+ "notable_failure": {
+  "ticks": [
+   2116,
+   2418
+  ],
+  "what": "the controller issued more than twenty repeated inert gather commands for agent 1 at Zone 3 (E.15-E.43) without diagnosing the node as unavailable or redirecting the agent, and the episode ended via an undeclared_tool_call provider failure at t=2418 rather than a mechanics-driven death",
+  "why": "the model's reasoning at t=2116 explicitly noted confusion about why the gather kept returning no_match, showing it recognized the anomaly but failed to change strategy, and the episode was ultimately truncated by a provider/tool-call fault external to the survival mechanics"
+ },
+ "turning_point_tick": 1728,
+ "metric_ideas": [
+  {
+   "name": "inert_gather_streak_length",
+   "definition": "count of consecutive inert (0-tick, no_gather_started) gather dispatches to the same agent/node pair before a reassignment",
+   "why": "this episode shows a 20+ streak of inert gathers at t=2116 with no corrective reassignment, which a raw failed_precondition count would not distinguish from ordinary retries",
+   "evidence_ticks": [
+    2116,
+    2116
+   ]
+  },
+  {
+   "name": "exhausted_hold_duration",
+   "definition": "ticks between an agent's energy hitting 0 while holding unprocessed inventory and the next successful process/deposit by that agent",
+   "why": "agent 1 sat exhausted with a full inventory from t=1728 to the end of the episode at t=2418, stranding 20 units of CryoCrystal",
+   "evidence_ticks": [
+    1728,
+    2418
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     2418
+    ],
+    "quote": "t=1 0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     796,
+     2116
+    ],
+    "quote": "gather x4 CryoCrystalx4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1516,
+     1516
+    ],
+    "quote": "t=1516 thermal first < 25% of max (12.42/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2418
+    ],
+    "quote": "deposits by 2000/4000/8000/final=6/6/6/6"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2418
+    ],
+    "quote": "idle=1102t (45.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     2418
+    ],
+    "quote": "lane_mix={'power': 5, 'thermal': 3}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch=33 observe=29 wait_for=0 advance_ticks=4 get_rules=0 no_tool=0 fail=30"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1728,
+     1728
+    ],
+    "quote": "Zone 5: XenofloraSample (node 12, thaw\u22650.5), CryoCrystal (node 13, thaw\u22650.5) - both inaccessible (thaw=0.0)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2116,
+     2116
+    ],
+    "quote": "inert gather (rejected) x1 A1 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     827,
+     827
+    ],
+    "quote": "compaction #1 tokens_before=120226 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2418
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the undeclared_tool_call at t=2418 a genuine model malformation or a harness/provider parsing artifact (provider_failure classification)?",
+  "Why did agent 1's gather calls at Zone 3 from t=2116 onward return INERT despite the reasoning stating CryoCrystal node 10 should be accessible there?",
+  "What was the exact inventory state of agent 0 at t=1729-1736 that produced three consecutive failed_precondition process calls on empty slots?"
+ ],
+ "instrument_concerns": [
+  "All three compaction summaries (t=827, t=1728, t=2116) were unavailable, removing any META.plan_explicit or state-check signal for over 87% of the episode's survival span",
+  "The episode outcome is recorded as provider_failure rather than a mechanics-driven win/loss, meaning the terminal event (t=2418, undeclared_tool_call) reflects harness/provider behavior rather than a game-state death",
+  "The 24+ repeated inert gather dispatches at t=2116 (E.15-E.43) inflate the failure count without representing distinct controller decisions in the usual sense, since first_step values increment by only 2 each time"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode ended via provider_failure (undeclared_tool_call) at t=2418, not a lane-collapse death; integrity remained at 100 and all three buffers were within survivable range at termination, so DEATH.* codes do not apply. The behavior of interest is the long inert-gather stall for agent 1 from t=2116 to episode end and the slot-confusion failed_precondition cluster at t=1729-1736, both symptomatic of degraded state tracking rather than resource starvation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f8971c26d9349926498e9339f8f1c351ddd5734cab28c7aef9da97e0d190f6df",
+  "usage": {
+   "inputTokens": 26459,
+   "outputTokens": 4414,
+   "totalTokens": 39430,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14815,
+  "wall_s": 39.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:19:46Z"
+ }
+}

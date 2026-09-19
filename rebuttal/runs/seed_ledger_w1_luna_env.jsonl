@@ -1,0 +1,6 @@
+{"key": "seed-w1_luna_env:luna_THAW_paused:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T15:37:10.383262+00:00"}
+{"actual_usd": 1.155061127, "key": "seed-w1_luna_env:luna_THAW_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T15:53:07.524318+00:00"}
+{"key": "seed-w1_luna_env:luna_THAW_replay_f3:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T15:53:07.525735+00:00"}
+{"actual_usd": 0.9355601640000001, "key": "seed-w1_luna_env:luna_THAW_replay_f3:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T16:11:25.655384+00:00"}
+{"key": "seed-w1_luna_env:luna_FLOODR3_paused:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T16:11:25.656705+00:00"}
+{"actual_usd": 0.8338874059999999, "key": "seed-w1_luna_env:luna_FLOODR3_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T16:22:15.080076+00:00"}

@@ -1,0 +1,216 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E133B50_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 16023,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-3)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16023
+     ],
+     "quote": "t=0-16023 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "Across all three seeds the cell aggregate shows an identical outcome pattern, with survival ending at t=16023 in every run (t=0-16023 survival min/p25/median/p75/max=16023/16023/16023/16023/16023). The first-offline lane is power in all three seeds (t=0-16023 first-offline-lane histogram: power:3), consistent with power being the binding lane predicted by the rubric. Deposit cadence is identical across seeds, reaching 92 deposits by t=18000 (t=0-16023 deposits-by-tick median: 2000:15 4000:31 8000:59 18000:92), though the episode terminates before t=18000 is reached. Idle fraction holds steady at 0.152 (t=0-16023 idle fraction median: 0.152) and cycle length medians at 624 ticks (t=0-16023 cycle-length median (median of per-seed medians): 624t) across all seeds, indicating a highly deterministic heuristic policy with no seed-to-seed variance in this aggregate view.",
+ "notable_failure": {
+  "ticks": [
+   16023,
+   16023
+  ],
+  "what": "All three seeds lose with power as the first-offline lane at the same terminal tick t=16023",
+  "why": "The digest gives only cell-level aggregates without per-tick lane buffer trajectories, so the specific mechanism of power depletion (e.g., banking to another lane, batching failure, runway neglect) cannot be cited from this level of aggregation"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "seed_variance_in_aggregate",
+   "definition": "standard deviation or range of terminal_tick, deposits, and idle_fraction across seeds within a cell",
+   "why": "this episode's aggregate shows zero variance across seeds (identical survival, deposits, cycle_med, idle for seeds 1,2,3), which is itself informative about heuristic determinism and worth quantifying directly",
+   "evidence_ticks": [
+    0,
+    16023
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 idle fraction median: 0.152"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16023
+    ],
+    "quote": "t=0-16023 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the per-lane buffer trajectory (thermal, power, biofilter) leading up to t=16023 for each seed?",
+  "Which specific cycles or trips show the heuristic underserving the power lane relative to thermal and biofilter?",
+  "Were there any bank_to_max deposits into thermal or biofilter while power was critical?",
+  "What was the batching pattern (slots per trip) for this heuristic policy given no per-cycle trace lines are present in this digest?",
+  "Is the reported deposits-by-tick series (up to 18000) consistent with a run that actually terminates at 16023, or is this a template/median across differently-terminating seeds?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-level (A) aggregate lines with no per-cycle (T), per-event (E), controller-turn (C), summary (S), or reasoning (R) sections, so almost all codebook codes cannot be evidenced at the individual-decision level",
+  "The deposits-by-tick median reports a value at tick 18000 even though survival max is 16023, suggesting the deposit series may be a fixed reporting template rather than truncated to the actual death tick",
+  "No agent-level (A0/A1) cycle data is present, preventing assessment of coordination, batching, or turn-economy codes despite the rubric requiring them"
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an unusually coarse cell-aggregate summary (three seeds of a scripted heuristic policy) with no cycle table, event log, controller-turn counts, or summaries. Most codebook codes and several rubric dimensions cannot be assessed and are marked not_applicable or omitted per the cite-or-omit rule. The only well-supported findings are the loss outcome, the power lane as first-offline across all seeds, and the aggregate idle/cycle/deposit statistics, all of which are identical across the three seeds, suggesting either a fully deterministic heuristic or coarse rounding in the aggregation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c0972e2b99c09dedfef59e3a117caaadef52a0596b87881d91926a3017bf4102",
+  "usage": {
+   "inputTokens": 467,
+   "outputTokens": 2935,
+   "totalTokens": 11959,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04799,
+  "wall_s": 26.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:16:08Z"
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12810,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.CellAggregate"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12810
+     ],
+     "quote": "t=0-12810 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12810
+     ],
+     "quote": "t=0-12810 survival min/p25/median/p75/max=12810/12810/12810/12810/12810"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_seed_outcome",
+   "definition": "all seeds in the cell produce identical outcome, deposits, and cycle length, indicating deterministic scripted behavior rather than per-seed variation.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12810
+     ],
+     "quote": "t=0-12810 seed=1 outcome=loss first_offline=power deposits={'2000': 16, '4000': 32, '8000': 59, '18000': 67} cycle_med=760 idle=0.000"
+    }
+   ]
+  }
+ ],
+ "narrative": "All three seeds in this cell terminate at t=12810 with power as the first-offline lane, per the histogram at t=0-12810. Deposit medians climb from 16 at t=2000 to 67 by t=18000, but the identical trajectory across seeds at t=0-12810 suggests the heuristic's power-lane shortfall is structural rather than stochastic. Idle fraction remains at 0.000 for t=0-12810, so the controller is not failing due to inactivity. The cycle-length median of 760t at t=0-12810 is far above the FLOODR3 K<=2 commit-window witness, consistent with a mismatch between dispatch cadence and the flood-route constraint that starves power.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12810
+  ],
+  "what": "Power subsystem goes offline first and the episode ends in loss across all three seeds at t=12810.",
+  "why": "The digest shows first_offline=power for every seed at t=0-12810, with deposits per lane not broken out, so the exact mechanism (bypass avoidance, misroute, or drain rate mismatch) cannot be determined from this aggregate-only digest."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deposit_share",
+   "definition": "fraction of total deposits at each tick bin directed to the power lane, computed from per-lane deposit trace fields",
+   "why": "the digest only reports aggregate deposit counts (16/32/59/67) without lane breakdown, so power-specific undersupply cannot be confirmed without lane-level data",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "flood_window_overlap_with_power_trips",
+   "definition": "count of power-lane dispatches whose transit window overlaps a flood interval, from cycle table and flood event log",
+   "why": "FLOODR3 predicts flood-induced route blocking as a cause of lane starvation, which this aggregate cannot directly test",
+   "evidence_ticks": [
+    0,
+    12810
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k8 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What per-lane deposit counts (thermal/power/biofilter) were achieved, to confirm power was undersupplied relative to drain?",
+  "Did the heuristic controller take the z0->z5->z3 bypass during flood windows, or wait, or get blind-dispatched across the flooded route?",
+  "What tick range did the flood windows occupy relative to the cycle table, and did power-lane trips coincide with flood closures?",
+  "Is the identical outcome/deposits/cycle_med across all three seeds an artifact of a deterministic scripted policy, or a digest aggregation issue masking real per-seed variation?"
+ ],
+ "instrument_concerns": [
+  "The digest provides only a cell-level aggregate with per-seed summary lines; there is no cycle table (T), event log (E), or controller turn (C) detail, so codes about specific mechanics (ERR.*, ADAPT.flood_*, TURN.*) cannot be cited with tick-level evidence.",
+  "All three seeds report byte-identical deposits, cycle_med, and idle values, which may indicate the aggregation collapsed seed-level variation or that the underlying policy is fully deterministic; this cannot be distinguished from the digest alone."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually sparse: only the cell aggregate (A section) is present, with no T, E, C, S, R, or X sections. Most codebook codes require cycle-line or event-line evidence that is simply absent here, so the coding is necessarily thin and largely limited to the DEATH family and the R1/R3/R5/R11 rubric dimensions inferable from the aggregate. The uniform first-offline=power result across all three seeds is the strongest and only well-supported finding.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2413089a40ee55f037e77aa5750a827028db451eea8ecbe538962a7852540389",
+  "usage": {
+   "inputTokens": 472,
+   "outputTokens": 2432,
+   "totalTokens": 11461,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04046,
+  "wall_s": 25.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:12:09Z"
+ }
+}

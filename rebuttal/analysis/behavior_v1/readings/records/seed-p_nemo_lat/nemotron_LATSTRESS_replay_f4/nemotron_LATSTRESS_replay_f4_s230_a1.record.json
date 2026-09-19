@@ -1,0 +1,408 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s230_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1107,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      65,
+      625
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      83,
+      657
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1107
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1107
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1107
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1107
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      148,
+      148
+     ],
+     "quote": "Since we're focusing on power (which has the shortest runway), I'll have both agents gather GeothermalOre."
+    },
+    {
+     "ticks": [
+      459,
+      459
+     ],
+     "quote": "power first < 25% of max (6.93/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      658,
+      1107
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z2 move, A1 R0>Z1@0.07 move:pending"
+    },
+    {
+     "ticks": [
+      0,
+      1107
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1107,
+      1107
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1062,
+      1062
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 move, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      64,
+      64
+     ],
+     "quote": "Power has the shortest runway (buffer/drain rate \u2248 23.9/0.039 \u2248 613 ticks), followed by thermal (~804 ticks), then biofilter (~1790 ticks). I should prioritize power first."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      529,
+      529
+     ],
+     "quote": "Agent 0 has successfully deposited 2 HeatCells, increasing the power buffer from ~6.9 to ~5.4 + 2 = ~7.4."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1107
+     ],
+     "quote": "turns: decision=34 dispatch=16 dispatch_all=16 observe=18"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_undersizing",
+   "definition": "gathers deliver only 1 slot of resource per trip despite slots=4 capacity, halving throughput relative to full batching.",
+   "evidence": [
+    {
+     "ticks": [
+      148,
+      148
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      0,
+      1107
+     ],
+     "quote": "tick_compression=3.0 gather=3 process=5 speed=9.0 slots=4"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=64 and sent both agents on parallel gather trips, but each trip only carried a single slot of GeothermalOre (t=148, t=785) rather than filling the four available slots, which halved effective throughput per round-trip. Power went offline at t=658 while both agents were mid-transit (t=625 A0 move_to zone 2, t=657 A1 move_to zone 1), and the controller only re-dispatched gathers after arrival at t=785 and t=821, well after the lane had already died. Thermal, which had been deposited into twice early (t=496, t=529) at the expense of power, itself drained to zero and went OFFLINE at t=1062 just as agents were finishing a second GeothermalOre round-trip back to zone 0. By t=1107 both thermal and power were offline, integrity had collapsed from 96.5 at t=658 to 0.0 at t=1107, and the episode ended in a multi-lane collapse death.",
+ "notable_failure": {
+  "ticks": [
+   625,
+   1062
+  ],
+  "what": "After identifying power as critical at t=625, the controller dispatched both agents on a full gather-process-deposit round trip using only single-slot gathers (t=785, t=821) instead of maximizing batch size, and this trip took until t=1062 to complete, by which point thermal had also gone offline.",
+  "why": "The single-slot gathers per trip meant each round trip yielded far less HeatCell/ThermalCell output per unit time than the loop-cycle slack allowed (slots=4 available), so the two-lane rescue attempt could not outrun the drain rates of both power and thermal simultaneously, producing a cascading multi-lane failure rather than recovery of the initially critical lane."
+ },
+ "turning_point_tick": 658,
+ "metric_ideas": [
+  {
+   "name": "gather_slot_utilization",
+   "definition": "ratio of slots actually gathered per trip to slots_used_max (4) across all cycles, computed from the T trip table gather x<n> entries",
+   "why": "Both A0 and A1 cycles show gather x1 despite 4-slot capacity (t=148, t=785, t=178, t=821), directly limiting recovery throughput once a lane went critical.",
+   "evidence_ticks": [
+    148,
+    178,
+    785,
+    821
+   ]
+  },
+  {
+   "name": "cross_lane_deposit_ratio",
+   "definition": "fraction of deposits directed to the lane the controller itself identified as most critical in its own reasoning, versus other lanes, within the same decision window",
+   "why": "At t=64 the controller named power as most critical but both agents' first deposits (t=496, t=529) went to thermal instead of power.",
+   "evidence_ticks": [
+    64,
+    496,
+    529
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     658,
+     1107
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z2 move, A1 R0>Z1@0.07 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     148,
+     148
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     658,
+     658
+    ],
+    "quote": "power first < 25% of max (6.93/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     496,
+     529
+    ],
+    "quote": "Agent 0 has successfully deposited 2 HeatCells, increasing the power buffer from ~6.9 to ~5.4 + 2 = ~7.4."
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1107
+    ],
+    "quote": "idle=833t (75.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch=6 observe=8 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1107
+    ],
+    "quote": "turns: decision=34 dispatch=16 dispatch_all=16 observe=18"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1107,
+     1107
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1107
+    ],
+    "quote": "mean_cycle=520t idle=833t (75.2% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the single-slot gather (x1) a node supply constraint or a controller choice, given node 7 had quantity 80 (t=148)?",
+  "What was the actual holdable dispatch gap comparison for this seed vs the LATSTRESS 8.8 baseline, given realized_gap=61.00 reported in header?",
+  "Did the controller ever reconsider prioritizing power over thermal deposits after its own t=64 runway analysis, or was that plan abandoned silently?"
+ ],
+ "instrument_concerns": [
+  "Header reports realized_gap=61.00 which is far above the certified LATSTRESS holdable gap (~8.8), suggesting the replay clock cost dominated regardless of controller choices; this makes it hard to separate model reasoning quality from harness-induced latency.",
+  "The digest's T table batch counts (gather x1) may reflect node supply limits rather than a controller batching failure; raw trace would clarify node quantity at gather time."
+ ],
+ "confidence": "high",
+ "reader_notes": "The model's reasoning is explicit and mechanically sound (correct runway math at t=64), but execution consistently under-batches (x1 gathers) and misallocates early deposits to thermal instead of the self-identified critical lane (power), producing a slow-motion double-lane collapse. The realized_gap of 61 ticks per decision (versus ~8.8 holdable) suggests the replay clock's latency cost was the dominant driver of the loss, independent of any single controller mistake; this could not be teased apart further from the digest alone.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2dd39a87021a360f715d88548dafdfb41de48c0a107ea8e0f85cd1a4e2e31d49",
+  "usage": {
+   "inputTokens": 9344,
+   "outputTokens": 4165,
+   "totalTokens": 22066,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09307,
+  "wall_s": 38.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:46:23Z"
+ }
+}

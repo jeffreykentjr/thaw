@@ -1,0 +1,391 @@
+{
+ "unit_id": "seed-w2_nemo_eff/nemotron_E133B50_paused/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3231,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch2",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      840
+     ],
+     "quote": "gather x3 GeothermalOrex3 ore 15u"
+    },
+    {
+     "ticks": [
+      841,
+      1326
+     ],
+     "quote": "gather x3 GeothermalOrex3 ore 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      1327,
+      1906
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u | >Z0 190t | process x1 | deposit x1 power"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3231
+     ],
+     "quote": "lane_mix={'thermal': 11, 'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      3231
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3231
+     ],
+     "quote": "idle=1411t (43.7% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1067,
+      1067
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      2224,
+      2224
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      2896,
+      2896
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      1907,
+      2224
+     ],
+     "quote": "A0.C4 Z0>Z1 269t | gather x3 GeothermalOrex3 ore 15u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1325,
+      1325
+     ],
+     "quote": "S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3199,
+      3199
+     ],
+     "quote": "With tick compression 2.0, effective drain per tick is double? Actually the drain per tick is already per tick"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.process_at_wrong_zone",
+   "definition": "controller repeatedly issues process() while agent is still at a remote gather zone away from station 0, causing repeated failed_precondition until the agent finally returns to zone 0.",
+   "evidence": [
+    {
+     "ticks": [
+      2224,
+      2224
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      2896,
+      2896
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.provider_truncation_death",
+   "definition": "episode terminates not from buffer collapse but from repeated provider truncated_output failures ending the run.",
+   "evidence": [
+    {
+     "ticks": [
+      3231,
+      3231
+     ],
+     "quote": "provider_response -> truncated_output_failure status=incomplete/max_output_tokens"
+    },
+    {
+     "ticks": [
+      3231,
+      3231
+     ],
+     "quote": "final_state -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ends abruptly at t=3231 not from buffer exhaustion but from a provider_failure after two truncated_output events (t=3231), with integrity still at or near 100 and all three lanes healthy (T 27.85, P 19.51, B 12.57 at t=3230). Agent 0 repeatedly tried to process ore while still at a remote gather zone, producing failed_precondition errors at t=1067, t=2224, and t=2896 that wasted turns before the agent finally returned to zone 0 to process. Agent 1 was comparatively idle, accumulating 1411 ticks of idle time (43.7% of survival) while agent 0 carried most of the thermal lane traffic (lane_mix thermal:11 versus power:1 for A0). The single compaction at t=1325 produced an unavailable summary, though the model's own reasoning at t=1325 and t=3199 continued to track buffer state manually without apparent loss of plan continuity. The terminal segment (t=2896-3231) shows the controller still functioning coherently, issuing valid deposit and process actions right up to the provider failure at t=3231.",
+ "notable_failure": {
+  "ticks": [
+   3231,
+   3231
+  ],
+  "what": "Two consecutive provider truncated_output events (truncated_output_retry then truncated_output_failure) at t=3231 caused a final_state -> provider_failure, ending the episode with all subsystems still operational.",
+  "why": "The failure is an infrastructure/provider issue (max_output_tokens truncation), not a mechanics or buffer-management failure; the episode was cut short by the harness rather than by in-world subsystem collapse."
+ },
+ "turning_point_tick": 3231,
+ "metric_ideas": [
+  {
+   "name": "remote_process_attempt_rate",
+   "definition": "count of process() calls issued while agent.zone != station zone, divided by total process calls, from E and X lines showing 'at Z1'/'at Z2'/'at Z3' with failed_precondition out-of-range errors",
+   "why": "this episode shows a recurring pattern of process attempts issued before the agent physically returns to the outpost station, at t=1067, t=2224, t=2896",
+   "evidence_ticks": [
+    1067,
+    2224,
+    2896
+   ]
+  },
+  {
+   "name": "provider_truncation_terminations",
+   "definition": "count of episodes whose final_state is provider_failure preceded by truncated_output_retry/failure events, from H and E sections",
+   "why": "this episode's ending is attributable to the LLM provider truncating output rather than to in-simulation failure, confounding survival-tick comparisons",
+   "evidence_ticks": [
+    3231
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3230,
+     3230
+    ],
+    "quote": "[T 27.85 P 19.51 B 12.57]"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1327,
+     1906
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3231
+    ],
+    "quote": "deposits by 2000/4000/8000/final=11/17/17/17"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3231
+    ],
+    "quote": "idle=1411t (43.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3231
+    ],
+    "quote": "cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'power': 6} mean_cycle=1075t idle=1411t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1
+    ],
+    "quote": "longest consecutive observe run: 2 turns, 1 ticks"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2224,
+     2224
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1325,
+     1325
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3231
+    ],
+    "quote": "outcome=provider_failure survival=3231/18000"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=3231 a hard cutoff from the API (max_output_tokens) unrelated to any in-simulation trigger, or did some sim condition prompt increasingly verbose reasoning that caused truncation?",
+  "Would the episode have continued to survive past t=3231 absent the provider failure, given all lanes were healthy at termination?",
+  "What was the actual content/plan lost in the unavailable compaction summary at t=1325?"
+ ],
+ "instrument_concerns": [
+  "Episode terminated by provider_failure (truncated_output_retry then truncated_output_failure at t=3231), not by in-simulation subsystem collapse, so outcome=loss reflects an infrastructure limit rather than model or mechanics failure.",
+  "Compaction summary at t=1325 is unavailable (META.summary_unavailable), preventing assessment of whether plan continuity was preserved through the compaction boundary from the summary text alone.",
+  "R.0 and several R entries are middle-elided or class/flag-abridged per the digest compression rule, limiting visibility into full reasoning chains at t=0, t=1325, t=2559."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode's ending is an infrastructure artifact (provider truncation) rather than a simulation-mechanics or strategy failure; all three subsystem buffers were healthy at the last observed tick (t=3230). The reading therefore treats most survival/death-related rubric dimensions (R11, R12) as not_applicable, and focuses codes on the observable behavioral patterns: agent 0's repeated remote-zone process attempts (t=1067, t=2224, t=2896), agent 1's high idle fraction, and role division by lane.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b05f38a479dd50fbf7d2123cd48d68a86f1ec5eb020fdeb15566256de4ca40fa",
+  "usage": {
+   "inputTokens": 21703,
+   "outputTokens": 4051,
+   "totalTokens": 34311,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12844,
+  "wall_s": 37.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:06:01Z"
+ }
+}

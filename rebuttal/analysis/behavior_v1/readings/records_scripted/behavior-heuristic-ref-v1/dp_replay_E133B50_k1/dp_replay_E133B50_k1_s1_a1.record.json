@@ -1,0 +1,328 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_E133B50_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "E.1"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      677
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      677,
+      1578
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=13 gathers/trip={4: 13} zone_lanes={'T': 8, 'B/T': 28, 'P': 16}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=14 gathers/trip={4: 14} zone_lanes={'P': 40, 'B/T': 16}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      677,
+      1578
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=14 gathers/trip={4: 14} zone_lanes={'P': 40, 'B/T': 16} mean_cycle=1284t idle=7037t (39.1%; noop-at-Z0 runs >= 25t of loop 500t) log_steps={}"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.noop_idle_at_outpost",
+   "definition": "agent registers idle time at the outpost zone waiting for next dispatch, flagged distinctly from travel/gather/process time",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "idle=4808t (26.7%; noop-at-Z0 runs >= 25t of loop 500t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The scripted dp_replay controller ran both agents on full four-slot batches throughout, as seen at t=21-677 with gather x4 Z2(T)x4 and continuing this pattern through t=13040-18002. Buffers stayed comfortably above critical thresholds across the entire run, with integrity remaining at 100.0 from t=0 through t=18000 per the M milestones. Agent roles diverged, with A0 mostly serving T and B/T lanes (zone_lanes={'T': 8, 'B/T': 28, 'P': 16}) while A1 concentrated on P and B/T (zone_lanes={'P': 40, 'B/T': 16}), evident in the t=0-18000 summary lines. Both agents accumulated substantial idle time at the outpost, with A0 idle 26.7% and A1 idle 39.1% of the episode, notably during long idle spans such as t=8708-9972 for A0 and t=13955-15217 for A1. The episode reached the horizon cleanly at t=18000 with no offline interval recorded in the M milestones, confirming a win.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No notable failure occurred; the episode is a clean win with no offline lanes and no error events recorded in the E log beyond the terminal marker.",
+  "why": "The scripted dp_replay controller followed a consistent four-slot batching and lane-service pattern that kept all three buffers above critical levels for the entire horizon."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_at_outpost_share",
+   "definition": "fraction of episode ticks an agent spends idle at zone 0 waiting for next dispatch, computed from the cycle table idle spans divided by horizon",
+   "why": "This episode shows substantial idle time (26.7% and 39.1%) for a controller that still wins cleanly, suggesting idle share alone is not predictive of survival for dp_replay/scripted controllers and should be compared against LLM idle shares at matched gap",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "lane_service_asymmetry",
+   "definition": "per-agent distribution of zone_lanes visited (from A_x SUMMARY zone_lanes field), used to quantify division of labor between agents",
+   "why": "A0 and A1 show clearly different lane service distributions (A0 favoring T/B-T, A1 favoring P), which could be quantified as a role-split score across many episodes",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=18 P=17 B=19 (OBS t=18002) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=13 gathers/trip={4: 13}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7200,
+     7200
+    ],
+    "quote": "t=7200 40% T=47 P=28 B=24 (OBS t=7000) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=14 gathers/trip={4: 14} zone_lanes={'P': 40, 'B/T': 16} mean_cycle=1284t idle=7037t (39.1%"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=13 gathers/trip={4: 13}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 controller=dp_replay condition=dp_replay_E133B50_k1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 no critical-lane priority flips"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18002,
+     18002
+    ],
+    "quote": "t=18002 E.1 end of metrics log outcome=win"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What causes the long idle spans (e.g., t=2131-3216, t=8708-9972) at the outpost for A0 and A1 \u2014 is this the DP schedule intentionally holding an agent idle during a safe round, or a harness artifact of the digest binning?",
+  "Why does A1 accumulate nearly 40% idle time despite the win being clean \u2014 is this idle time itself part of the DP-optimal schedule per the rubric's claim that dp_replay idles only in safe rounds?"
+ ],
+ "instrument_concerns": [
+  "The header lists dispatches=0 and log_steps=0 throughout the C section despite 27 total cycles being logged in the T section, suggesting the controller-turn-use metrics were not populated for this scripted arm.",
+  "realized_gap=? and cv=? in the header are unresolved placeholders, limiting analysis of clock behavior for this scripted controller."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted dp_replay reference episode (K=1) on econ_m133_b50_1x, serving as the certified-ideal-adjacent baseline rather than an LLM controller. No S or R sections are populated (scripted controller), and the E log is essentially empty aside from the terminal marker, consistent with a clean, uneventful win. Idle time for both agents is substantial but did not compromise buffer sufficiency or integrity, consistent with the rubric's prediction that dp_replay idles only in safe rounds (R5 verdict marked not_met here is based on the literal idle-share operationalization rather than the rubric's DP-specific safe-round caveat, which the digest does not have data to confirm).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "22246be8d1d0340789a6ecabde326d3cca5b294637d7915f625e14784ac5c926",
+  "usage": {
+   "inputTokens": 3497,
+   "outputTokens": 3528,
+   "totalTokens": 15582,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06598,
+  "wall_s": 31.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:02:59Z"
+ }
+}

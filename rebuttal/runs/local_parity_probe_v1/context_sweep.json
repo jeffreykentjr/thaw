@@ -1,0 +1,41 @@
+{
+ "kind": "local_context_sweep",
+ "generated_utc": "2026-09-04",
+ "server": "LM Studio 0.4.23 at http://localhost:1235, lms CLI commit 07b7252",
+ "machine": "125 GB unified memory; unloaded 44 to 46 GB used, 78 to 80 GB available",
+ "method": "lms unload --all; lms load <model> --gpu max -c <ctx> --parallel 1 --identifier <id> --yes; GET /api/v0/models; free -g; one effort-none Responses request carrying a reconstructed 19-step stateless turn (developer item, initial user item, function_call / function_call_output / Continue triplets from rebuttal/runs/compaction_probe_120k_v1/terra_L1_paused/traces/terra_L1_paused_s0_a1.jsonl.gz), nine tools, tool_choice auto, max_output_tokens 256",
+ "memory_note": "free -g columns are used / free / available in GB. The free column is depressed by the page cache of the memory-mapped GGUF files (44 to 58 GB of buff/cache during the sweep); available is the usable headroom.",
+ "rows": [
+  {"model": "qwen3.8-27b", "context": 40960, "loaded_context_length": 40960, "load_s": 21, "after_load_gb": {"used": 64, "free": 34, "available": 60}, "request": {"ok": true, "input_tokens": 33722, "output_tokens": 40, "latency_s": 300.0, "prompt_eval_s": 295.8, "prompt_tok_per_s": 114.0}, "after_request_gb": {"used": 68, "free": 15, "available": 56}},
+  {"model": "qwen3.8-27b", "context": 73728, "loaded_context_length": 73728, "load_s": 10, "after_load_gb": {"used": 67, "free": 17, "available": 57}, "request": {"ok": true, "input_tokens": 33722, "output_tokens": 40, "latency_s": 323.0, "prompt_eval_s": 319.2, "prompt_tok_per_s": 105.7}, "after_request_gb": {"used": 68, "free": 9, "available": 56}},
+  {"model": "qwen3.8-27b", "context": 143360, "loaded_context_length": 143360, "load_s": 10, "after_load_gb": {"used": 71, "free": 10, "available": 53}, "request": {"ok": true, "input_tokens": 33722, "output_tokens": 40, "latency_s": 307.3, "prompt_eval_s": 303.5, "prompt_tok_per_s": 111.1}, "after_request_gb": {"used": 73, "free": 5, "available": 51}},
+  {"model": "qwen3.6-35b-a3b", "context": 40960, "loaded_context_length": 40960, "load_s": 23, "after_load_gb": {"used": 67, "free": 1, "available": 57}, "request": {"ok": true, "input_tokens": 33646, "output_tokens": 40, "latency_s": 75.2, "prompt_eval_s": 73.8, "prompt_tok_per_s": 455.8}, "after_request_gb": {"used": 66, "free": 1, "available": 58}},
+  {"model": "qwen3.6-35b-a3b", "context": 73728, "loaded_context_length": 73728, "load_s": 7, "after_load_gb": {"used": 67, "free": 5, "available": 57}, "request": {"ok": true, "input_tokens": 33646, "output_tokens": 40, "latency_s": 85.6, "prompt_eval_s": 84.2, "prompt_tok_per_s": 399.6}, "after_request_gb": {"used": 68, "free": 1, "available": 56}},
+  {"model": "qwen3.6-35b-a3b", "context": 143360, "loaded_context_length": 143360, "load_s": 10, "after_load_gb": {"used": 69, "free": 4, "available": 55}, "request": {"ok": true, "input_tokens": 33646, "output_tokens": 40, "latency_s": 93.5, "prompt_eval_s": 92.1, "prompt_tok_per_s": 365.5}, "after_request_gb": {"used": 69, "free": 3, "available": 55}}
+ ],
+ "concurrent_40960": {
+  "loaded": ["qwen3.8-27b", "qwen3.6-35b-a3b"],
+  "after_dense_load_gb": {"used": 65, "free": 6, "available": 59},
+  "after_both_loads_gb": {"used": 86, "free": 1, "available": 38},
+  "requests": [
+   {"model": "qwen3.8-27b", "input_tokens": 5067, "output_tokens": 27, "function_name": "observe", "latency_s": 37.3},
+   {"model": "qwen3.6-35b-a3b", "input_tokens": 5067, "output_tokens": 14, "function_name": "observe", "latency_s": 11.8}
+  ],
+  "after_both_requests_gb": {"used": 85, "free": 2, "available": 39}
+ },
+ "restored_default": {
+  "model": "qwen3.8-27b", "context": 143360, "loaded_context_length": 143360,
+  "after_load_gb": {"used": 69, "free": 4, "available": 55},
+  "cold_turn": {"input_tokens": 33722, "cached_tokens": 0, "output_tokens": 40, "latency_s": 292.0, "prompt_eval_s": 288.3, "prompt_tok_per_s": 117.0},
+  "warm_turn_one_step_longer": {"input_tokens": 35274, "cached_tokens": 33762, "output_tokens": 28, "latency_s": 21.6, "prompt_eval_s": 18.8, "prompt_tok_per_s": 80.2},
+  "same_turn_effort_low": {"input_tokens": 35310, "cached_tokens": 0, "reasoning_tokens": 456, "latency_s": 389.0, "prompt_eval_s": 330.2, "decode_tok_per_s": 8.3},
+  "same_turn_effort_none_again": {"input_tokens": 35274, "cached_tokens": 0, "output_tokens": 28, "latency_s": 341.8, "prompt_eval_s": 337.0},
+  "at_end_gb": {"used": 78, "free": 2, "available": 46}
+ },
+ "notes": [
+  "lms load --estimate-only reports 16.52 GiB (dense) and 20.55 GiB (MoE) at every context length with LOW confidence; it does not size the KV cache.",
+  "Dense prefill rates fall with prompt length: 279 tok/s at 5.6k, 267 at 12k, 148 at 21.5k, 105 to 117 at 33.7k; dense decode 20 tok/s at 5.6k, 10.5 at 21.5k, 8.3 at 35k.",
+  "On the dense model an effort switch between none and on drops the whole prefix cache in both directions; on the MoE the switch kept the cached prefix (21488 of 21490).",
+  "Memory used by the dense instance at 143360 grew from 69 GB after load to 78 to 80 GB after four distinct 33.7k to 35.3k-token prompts."
+ ]
+}

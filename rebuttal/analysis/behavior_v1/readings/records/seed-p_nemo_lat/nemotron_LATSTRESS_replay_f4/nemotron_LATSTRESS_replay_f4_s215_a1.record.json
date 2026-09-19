@@ -1,0 +1,435 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s215_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1063,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      70,
+      161
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      89,
+      186
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={0: 1, 1: 1} lane_mix={'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={0: 1, 1: 1} lane_mix={'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      654,
+      654
+     ],
+     "quote": "Since power has the shortest runway, I'll continue focusing on it."
+    },
+    {
+     "ticks": [
+      696,
+      696
+     ],
+     "quote": "t=696-1063 A1.C2 Z0>Z1 54t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      655,
+      1063
+     ],
+     "quote": "A0.C2 Z0>Z3 41t | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      696,
+      1063
+     ],
+     "quote": "A1.C2 Z0>Z1 54t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1063,
+      1063
+     ],
+     "quote": "t=1063 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      750,
+      1063
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z3 move:success, A1 Z1 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=550t (51.7% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=564t (53.1% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      750,
+      1063
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1063,
+      1063
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z3 move, A1 Z1 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      69,
+      69
+     ],
+     "quote": "The power subsystem has the shortest runway (buffer/drain rate \u2248 23.7/0.039 \u2248 608 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      858,
+      858
+     ],
+     "quote": "health is 98.05/100, so it's not dead yet but offline"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      161,
+      161
+     ],
+     "quote": "t=161 E.2 A-1 gather(resource_type=GeothermalOre) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      654,
+      654
+     ],
+     "quote": "t=654 E.4 A-1 move_to(target_zone=1) -> extra_tool_call valid=false"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_cycle_then_stall",
+   "definition": "an agent completes exactly one full gather-process-deposit cycle then never completes another dispatch before death.",
+   "evidence": [
+    {
+     "ticks": [
+      70,
+      1063
+     ],
+     "quote": "t=655-1063 A0.C2 Z0>Z3 41t | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      89,
+      1063
+     ],
+     "quote": "t=696-1063 A1.C2 Z0>Z1 54t | ABORTED no gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a single clean gather-process-deposit cycle for each agent, completing deposits into power at t=501 and thermal at t=532, but this single trip of 5 units per lane fell far short of the drains identified in its own reasoning at t=69. After redeploying both agents at t=654 and t=695, power hit zero at t=750 while both agents were still in transit, triggering integrity decline from t=750 onward per E.5. The controller only observed passively from t=750 to t=858 as thermal also collapsed, with A1's final observe span costing 108 ticks at t=858 (E.1 max=108). By t=1063 thermal also went offline, killing the episode via DEATH.multi_lane_collapse with both agents stranded mid-route (A0 Z3 move, A1 Z1 move) rather than at the outpost to intervene.",
+ "notable_failure": {
+  "ticks": [
+   654,
+   1063
+  ],
+  "what": "Both agents were redispatched to gather (A0->Z3, A1->Z1) at t=654/695 while power's buffer was already critically low (2.22/2.26 at dispatch), and neither returned before power hit 0 at t=750; the controller then merely observed through t=858 and t=1063 rather than course-correcting.",
+  "why": "The single-slot batch size (STRAT.batch1) combined with long realized gaps (E.1 p90=49, max=108) meant the gather-return-process-deposit loop could not outrun the drain once both lanes were simultaneously low; the controller recognized power's short runway at t=69 and t=609 but never adjusted batch size or added a rescue dispatch before the second trip departed."
+ },
+ "turning_point_tick": 654,
+ "metric_ideas": [
+  {
+   "name": "single_trip_lane_coverage_ratio",
+   "definition": "ratio of units deposited per lane per cycle to that lane's drain rate x mean cycle duration, computed from T table deposit lines and H lane drain rates",
+   "why": "This episode's one completed cycle deposited 3 units to power against a drain of ~0.039/tick over a ~584-tick cycle (~23 units needed), showing gross undersupply from batch-1 trips",
+   "evidence_ticks": [
+    501,
+    532,
+    654
+   ]
+  },
+  {
+   "name": "in_flight_at_offline_flag",
+   "definition": "boolean per offline event: were both agents mid-transit (move pending) rather than at outpost when a lane hit zero",
+   "why": "Both power (t=750) and thermal (t=1063) went offline while agents were stuck in pending moves, per M and E lines",
+   "evidence_ticks": [
+    750,
+    1063
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     750,
+     1063
+    ],
+    "quote": "t=750-1063 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     70,
+     654
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     858,
+     858
+    ],
+    "quote": "power subsystem buffer has reached 0.0, which means it's now OFFLINE"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "idle=550t (51.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=25 p90=49 max=108 over 29 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "t=0-1063 unit_id=seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s215_a1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     161,
+     161
+    ],
+    "quote": "A-1 gather(resource_type=GeothermalOre) -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1063,
+     1063
+    ],
+    "quote": "t=1063 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "mean_cycle=496t idle=550t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the ABORTED C2 cycles for A0 and A1 caused by the lanes going offline mid-transit, or by a controller command that was never followed up?",
+  "Did the extra_tool_call valid=false events (E.2, E.3, E.4) represent wasted controller turns that consumed simulated time, contributing to the realized gap?",
+  "What specific dispatch (if any) was intended to rescue power before t=750, and why did it not land in time?"
+ ],
+ "instrument_concerns": [
+  "Four extra_tool_call valid=false events (E.2, E.3, E.4, and the t=501 CTRL line) suggest the controller attempted multiple tool calls per turn, which the harness rejected; these may have consumed real decision turns without effect, inflating realized_gap.",
+  "The terminal segment shows only observe turns after t=750 with no further dispatch attempts, but the digest does not show whether the controller was still trying to issue commands that failed silently or simply stopped issuing commands."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, clean single-cycle-then-collapse episode: the model correctly diagnosed the power lane as most critical at t=69 and t=609 but never adjusted its batch-1 gathering strategy or added redundancy, and the second cycle for both agents aborted before completion as both lanes cascaded into offline status. The extra_tool_call failures are a real friction point worth flagging for R7/R9 scoring.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1c87038dae5312e0ce0bff0d7a17c576387220f33702fbadd8043746d38a70b2",
+  "usage": {
+   "inputTokens": 8343,
+   "outputTokens": 4173,
+   "totalTokens": 21073,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09019,
+  "wall_s": 38.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:36Z"
+ }
+}

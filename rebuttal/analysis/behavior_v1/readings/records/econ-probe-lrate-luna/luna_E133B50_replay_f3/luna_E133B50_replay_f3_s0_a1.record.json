@@ -1,0 +1,481 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      50,
+      1111
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      1112,
+      2112
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 28, 'biofilter': 12, 'power': 23}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 36, 'biofilter': 15, 'thermal': 7}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      9228,
+      9228
+     ],
+     "quote": "Power buffer ~21.66/50 (lowest runway and priority)"
+    },
+    {
+     "ticks": [
+      10664,
+      11907
+     ],
+     "quote": "gather x4 node11x4 cryo 20u | >Z0 369t | process x4 | deposit x4 power [P 17.3->23.5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=1429 dispatch=431 dispatch_all=431 observe=996 clock=0 get_rules=0 no_tool=0 fail=2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4300,
+      4563
+     ],
+     "quote": "longest consecutive observe run: 27 turns, 263 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      15660,
+      15660
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=15677)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 33/433 dispatch turns (basis action already ended: 14; arrival bets while basis showed en route: 19; failed among stale: 2; basis age p50=41 max=272 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      10139,
+      10139
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      10664,
+      11907
+     ],
+     "quote": "Z0>Z4 376t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      16351,
+      16351
+     ],
+     "quote": "Thaw-gated Z5/Z6 nodes remain inaccessible because thaw level is 0"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1102,
+      1102
+     ],
+     "quote": "Plan: maintain the outpost by running parallel resource loops. Agent 0 handles GeothermalOre \u2192 HeatCell (thermal); Agent 1 handles CryoCrystal \u2192 FuelRod (power)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      16351,
+      16351
+     ],
+     "quote": "Previous process command was accidentally interrupted once by a deposit, losing partial progress; avoid issuing any action while Process/Gather is in flight."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.dominant_lane_reassignment",
+   "definition": "an agent's specialization changes lanes mid-episode as buffers shift priority, tracked explicitly in successive summaries.",
+   "evidence": [
+    {
+     "ticks": [
+      11350,
+      11350
+     ],
+     "quote": "Agent 0 is the Power supplier using CryoCrystal; Agent 1 is currently supplying Biofilter using XenofloraSample."
+    },
+    {
+     "ticks": [
+      15338,
+      15338
+     ],
+     "quote": "Agent 0 is the Power specialist, gathering CryoCrystal from Z4 node 11; Agent 1 is currently supplying Thermal with GeothermalOre from Z1 node 7."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean win with integrity holding at 100.0 throughout, from t=23 to t=18000, and all three lanes staying well above critical levels at the horizon (t=18000 100% T=25.0/50 P=21.3/50 B=29.6/50). Both agents ran full four-slot batching for most of the run, e.g. t=50-1111 A0.C1 gather x4 node7x4 ore, though slot counts dropped to 2-3 as nodes depleted later, such as node 7 depleting at t=10139 and node 8 depleting at t=14206. The controller was heavily observe-weighted (996 observe vs 431 dispatch turns per the header) with a 27-turn observe run recorded at t=4300-4563, and 33 of 433 dispatches were flagged STALE per E.2, one of which caused an in-flight process interruption at t=15660. Lane assignments shifted repeatedly across compactions, with Agent 0 moving from thermal (t=1102) to biofilter then power (t=9228-11350) and Agent 1 moving from power to biofilter then thermal (t=11350-15338), reflecting reactive prioritization of whichever lane had least runway, as stated explicitly at t=9228 ('Power buffer ~21.66/50 (lowest runway and priority)'). The model self-corrected after admitting a mistake at t=16351 ('Previous process command was accidentally interrupted once by a deposit, losing partial progress').",
+ "notable_failure": {
+  "ticks": [
+   15660,
+   15677
+  ],
+  "what": "A0 deposit dispatched while a process was still in flight, interrupting it (est end t=15677), as recorded at t=15660.",
+  "why": "The controller issued a deposit command without confirming via observe that the prior process had completed, likely due to a stale or outdated basis, losing partial processing progress as later admitted in the S.16 compaction summary at t=16351."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE (basis action already ended or arrival bet) out of total dispatch turns, from the E.2 line and per-dispatch step-list flags",
+   "why": "This episode shows a non-trivial 33/433 stale dispatch rate (7.6%) with measurable consequences (one interrupt, two failures among stale), suggesting stale-basis rate is a useful decision-economy metric under replay latency",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "lane_reassignment_count",
+   "definition": "number of times an agent's primary supplied lane changes across compaction summaries, extracted from consecutive S.<n> Plan lines",
+   "why": "Both agents switched primary lane assignment multiple times (thermal->biofilter->power for A0; power->biofilter->thermal for A1) reflecting reactive rather than pre-planned role division, which the current codebook captures only coarsely via role_split_lane",
+   "evidence_ticks": [
+    1102,
+    9228,
+    11350,
+    15338
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=25.0/50 P=21.3/50 B=29.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={2: 2, 3: 5, 4: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     23,
+     23
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10792,
+     10792
+    ],
+    "quote": "t=10792 60% T=44.0/50 P=24.5/50 B=19.2/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4504t (25.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:20 A1:23"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 33/433 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     17629,
+     17629
+    ],
+    "quote": "Z5/Z6 remain thaw-gated (thaw level 0), unusable."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15660,
+     15660
+    ],
+    "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=15677)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17629,
+     17629
+    ],
+    "quote": "Plan: survive to tick 18,000 while keeping all buffers online."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "WIN.clean"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x arm=replay"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the two failed-precondition events at t=5144 and t=5304 (E.8, E.9) reflect a systematic slot-tracking misbelief, or isolated stale-basis mistakes?",
+  "How much of the 25% idle fraction for A1 versus 15.8% for A0 is attributable to observe-heavy polling versus genuine travel/energy waits?",
+  "Were the lane reassignments (e.g. A0 thermal->biofilter->power) driven by explicit buffer-runway comparisons in the model's reasoning, or ad hoc per-compaction restatement?"
+ ],
+ "instrument_concerns": [
+  "The digest reports observe=996 in the header but per-bin C table sums to roughly 996 as well; however A0/A1 summary turn counts (observe 568+428=996) match, suggesting no truncation, but the step list itself is only in the sidecar and not shown here, limiting verification of individual STALE flags beyond the terminal segment.",
+  "R sections (model reasoning) are absent from this digest (Nemotron-only field), so META codes are inferred solely from S compaction summaries."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a low-effort luna run under replay arm that wins cleanly despite heavy observe use and stale dispatches, largely because the economy config (E133B50) is loose enough to tolerate inefficiency. The lane-reassignment pattern is reactive (chasing whichever buffer is lowest) rather than a stable division of labor, contradicting a clean COORD.role_split_lane reading; I flagged it medium confidence and added an emergent code to capture the switching behavior distinctly from static role split.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "228e209c596a28c18425974a5e6d76890d6077b4fac0abd88668182d9cf26129",
+  "usage": {
+   "inputTokens": 28058,
+   "outputTokens": 4744,
+   "totalTokens": 41359,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.33105,
+  "wall_s": 42.8,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.reactive_refill: Power buffer ~21.66/50 (lowest runway and priority)"
+  ],
+  "read_at": "2026-09-10T13:06:22Z"
+ }
+}

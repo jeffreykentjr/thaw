@@ -1,0 +1,348 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L1_k96/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4127,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      3175
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      3175,
+      4127
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4127
+     ],
+     "quote": "A0 SUMMARY cycles=2 gathers/trip={4: 2} zone_lanes={'T': 4, 'P': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      4127
+     ],
+     "quote": "A1 SUMMARY cycles=2 gathers/trip={4: 2} zone_lanes={'T': 4, 'P': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3392,
+      3392
+     ],
+     "quote": "power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      3175,
+      4127
+     ],
+     "quote": "A0.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      3392,
+      3392
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z3 move, A1 route>Z3 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3392,
+      4127
+     ],
+     "quote": "integrity 100.0->0.0 (declining, until end)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4127,
+      4127
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=4061)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3392,
+      4127
+     ],
+     "quote": "A0 gather critical=power(0%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.idle_after_deposit_plateau",
+   "definition": "an agent idles in long spans immediately after completing its deposit cycle while the critical lane keeps draining, rather than being redispatched to the critical lane sooner.",
+   "evidence": [
+    {
+     "ticks": [
+      1301,
+      1845
+     ],
+     "quote": "idle 1858t in 5 spans (long: t=1301-1845,t=1875-2335,t=2365-2793,t=2823-3156)"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran identical two-cycle plans, gathering thermal at t=21-3175 (A0) and t=179-3306 (A1) before finally switching to power at t=3175 and t=3306 respectively, but by then power had already crossed 25% critical at t=1270 and hit 0% at t=3392. Despite steady deposits into power through t=1527-3055 (visible in the X step list), the buffer kept falling because both agents spent most of the middle of the episode idle (long idle spans overlapping t=1301-2793) instead of accelerating power gathering. Once power reached 0% at t=3392, both agents were shown still gathering the dead lane repeatedly from t=3392 to t=4061 with no reassignment. Integrity began declining at t=3127 and reached the floor at t=4127, ending the episode in loss with power as the killing lane recorded at t=4061.",
+ "notable_failure": {
+  "ticks": [
+   3392,
+   4127
+  ],
+  "what": "After power hit 0% at t=3392, both agents continued gathering at the offline power node repeatedly (t=3392, t=3634, t=3868, t=3540, t=3740, t=3912, t=4061) instead of being reassigned or accelerating deposits, and integrity fell from 100 to 0 over this span.",
+  "why": "The controller's critical-lane switch came too late relative to power's drain (first <=25% at t=1270, <=10% at t=1844, 0% at t=3392) and once offline there was no adaptive reassignment, matching ADAPT.no_reassign and producing a terminal integrity bleed."
+ },
+ "turning_point_tick": 3392,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_lag_ticks",
+   "definition": "ticks elapsed between a lane first crossing the <=25% critical threshold (M milestone) and the first gather dispatch targeting that lane (T cycle start)",
+   "why": "power crossed 25% at t=1270 but agents did not begin gathering power until t=3175/t=3306, a lag of roughly 1900-2000 ticks that directly explains the lane's collapse",
+   "evidence_ticks": [
+    1270,
+    3175,
+    3306
+   ]
+  },
+  {
+   "name": "post_offline_gather_futility_count",
+   "definition": "count of gather actions logged against a lane after its buffer milestone shows 0% offline",
+   "why": "eight gather actions (t=3392 through t=4061) targeted power after it was already at 0%, indicating wasted dispatches with no salvage value",
+   "evidence_ticks": [
+    3392,
+    3540,
+    3634,
+    3740,
+    3868,
+    3912,
+    3989,
+    4061
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3392,
+     3392
+    ],
+    "quote": "power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     3175
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1844,
+     1844
+    ],
+    "quote": "power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4127
+    ],
+    "quote": "digest_version=1.1 est_tokens=1340 compressed=none"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1301,
+     1845
+    ],
+    "quote": "idle 1858t in 5 spans (long: t=1301-1845,t=1875-2335,t=2365-2793,t=2823-3156)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     4127
+    ],
+    "quote": "A1 SUMMARY cycles=2 gathers/trip={4: 2} zone_lanes={'T': 4, 'P': 4} mean_cycle=1974t idle=2031t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4127
+    ],
+    "quote": "controller=heuristic condition=heuristic_L1_k96"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3392,
+     4127
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z3 move, A1 route>Z3 move"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     4127
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/16"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4127,
+     4127
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4127
+    ],
+    "quote": "config=level1_1x arm=k96 K=96"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did both agents remain idle for such long overlapping spans (t=1301-2793) while power was already critical, rather than being redispatched sooner?",
+  "Was the heuristic's critical-lane priority switch (thermal to power) triggered at t=1270 or only acted upon starting at t=3175/t=3306, and what caused that gap?",
+  "Did the eight post-offline gather dispatches to power (t=3392-t=4061) reflect a hard-coded commit-to-trip behavior that ignored the lane's offline status?"
+ ],
+ "instrument_concerns": [
+  "Buffer state is only sampled from OBS lines roughly every 500 ticks plus controller critical= readouts, so the exact tick power actually reached 0% between t=1844 and t=3392 cannot be pinned down more precisely than the M milestones allow.",
+  "The T trip/cycle table shows only 2 cycles per agent across 4127 ticks with large idle spans, but the digest gives no explicit reason (e.g., waiting on process slots, energy, or dispatch gating) for those idle spans beyond 'noop-at-Z0 runs'."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic run (K=96, no S/R sections), so META and TURN codes related to LLM reasoning are not applicable. The core failure pattern is a lane-switch that came too late (thermal served fully before power was addressed) combined with large idle spans during the window when power was already critical, followed by futile gathers against an already-offline lane in the terminal segment.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "14d8efcea6a1f4ac69c8f9053844c5c881ad5d399ebd90f6501c63fe0cba2db5",
+  "usage": {
+   "inputTokens": 2879,
+   "outputTokens": 3606,
+   "totalTokens": 15042,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06529,
+  "wall_s": 33.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:33Z"
+ }
+}

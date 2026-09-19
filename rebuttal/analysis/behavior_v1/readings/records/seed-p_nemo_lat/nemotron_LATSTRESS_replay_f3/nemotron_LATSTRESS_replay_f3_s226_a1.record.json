@@ -1,0 +1,396 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s226_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1080,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      50,
+      1080
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1080
+     ],
+     "quote": "idle=495t (45.8% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      50,
+      1080
+     ],
+     "quote": "A0.C1 Z0>Z3 14t | gather x4 node10x4 cryo 20u | >Z0 12t | process x4 (1 stalls) | deposit x4 power"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1080
+     ],
+     "quote": "decision=58 dispatch=15 dispatch_all=15 observe=42"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      634,
+      1065
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 431 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      700,
+      1050
+     ],
+     "quote": "dispatch=0 observe=11 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      854,
+      1080
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z1 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      58,
+      1080
+     ],
+     "quote": "A1.C1 Z0>Z1 14t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      191,
+      191
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1080,
+      1080
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1015,
+      1015
+     ],
+     "quote": "A-1 observe() -> tool_error valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      49,
+      49
+     ],
+     "quote": "I'll send agent 0 to zone 3 to gather CryoCrystal, and agent 1 to zone 4 to gather CryoCrystal as well for parallelism."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_agent_supply_chain",
+   "definition": "Only one agent (A0) performs the full gather-process-deposit cycle while the other agent's trip aborts and never gathers again.",
+   "evidence": [
+    {
+     "ticks": [
+      58,
+      1080
+     ],
+     "quote": "A1.C1 Z0>Z1 14t | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      0,
+      1080
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={0: 1} lane_mix={} mean_cycle=1022t idle=0t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The plan stated at t=49 committed agent 0 to CryoCrystal gathering for power while agent 1 was sent to zone 1, but agent 1's trip aborted with no gather recorded at t=58, leaving A0 as the sole producer for the rest of the episode. A0 ran a single long cycle depositing four batches of power (t=291, t=387, t=492, t=612) while thermal, never targeted, drained steadily and crossed below 25% at t=530 and below 10% at t=721. From t=634 onward the controller entered a 16-turn, 431-tick observe run with zero dispatches (t=700-1050), watching thermal go offline at t=854 and power at t=958 without issuing any corrective command. Integrity collapsed from 100 to 0 between t=854 and t=1080, and the episode ended in a multi-lane death at t=1080 with thermal and power both offline.",
+ "notable_failure": {
+  "ticks": [
+   634,
+   1080
+  ],
+  "what": "The controller issued a 16-turn, 431-tick consecutive observe run (t=634-1065) with zero dispatches in the t=700-1050 window while thermal and power buffers fell to zero and offline.",
+  "why": "No corrective gather/deposit was dispatched despite both agents being available and thermal/power visibly crashing in every observe response, indicating a failure to translate observed state into action under the replay clock's ticking cost."
+ },
+ "turning_point_tick": 634,
+ "metric_ideas": [
+  {
+   "name": "post_abort_agent_recovery_lag",
+   "definition": "ticks between an ABORTED cycle for an agent and that agent's next successful gather dispatch",
+   "why": "A1 aborted at t=58 and never gathered again through t=1080, a full-episode recovery failure not captured by idle fraction alone",
+   "evidence_ticks": [
+    58,
+    1080
+   ]
+  },
+  {
+   "name": "zero_dispatch_observe_run_length",
+   "definition": "max consecutive observe turns with zero intervening dispatches, from C turn-use bins",
+   "why": "the t=700-1050 bin shows dispatch=0 observe=11 immediately preceding both lane offline events",
+   "evidence_ticks": [
+    700,
+    1050
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1080,
+     1080
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     50,
+     1080
+    ],
+    "quote": "gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     530,
+     530
+    ],
+    "quote": "thermal first < 25% of max (7.28/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1080
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     700,
+     1050
+    ],
+    "quote": "dispatch=0 observe=11 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1080
+    ],
+    "quote": "A1 SUMMARY cycles=1 slots/trip={0: 1} lane_mix={} mean_cycle=1022t idle=0t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     634,
+     1065
+    ],
+    "quote": "longest consecutive observe run: 16 turns, 431 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1080
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     191,
+     191
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     854,
+     1080
+    ],
+    "quote": "integrity 100.0->0.0 over 8 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1080
+    ],
+    "quote": "realized_gap=37.53 cv=0.44"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did A1's C1 trip to Z1 register as ABORTED with no gather at t=58, and was this a mechanics failure or a controller decision?",
+  "What caused the tool_error at t=1015 attributed to agent 'A-1'?",
+  "Was the single process failed_precondition at t=191 due to a slot/station misread or a genuine resource shortfall?"
+ ],
+ "instrument_concerns": [
+  "The t=1015 event attributes the tool_error to agent 'A-1', an unusual agent id that may indicate a harness/controller-level call rather than a per-agent dispatch, muddying attribution of the terminal-segment failure.",
+  "Only one cycle per agent is recorded in the T table despite 58 decision turns, suggesting the digest's cycle segmentation collapses long idle-laden spans into a single nominal cycle, obscuring the actual dispatch pattern."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clear single-producer failure: A0 sustained power via repeated process/deposit cycles while A1's aborted trip left it contributing nothing for the entire 1080-tick survival, and thermal (never served) died first, dragging power down with it as the controller stalled in a long observe run precisely across the critical decline window.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "9be86fc4c0a8498bcb5a54bd814f12691bc9e0f89ca061e9c4c0b70889c2d8d4",
+  "usage": {
+   "inputTokens": 5920,
+   "outputTokens": 3813,
+   "totalTokens": 18290,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07752,
+  "wall_s": 34.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:44:20Z"
+ }
+}

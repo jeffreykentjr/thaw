@@ -1,0 +1,518 @@
+{
+ "unit_id": "seed-nemo_econ/nemotron_E133B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 7464,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1186,
+      1776
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      4970,
+      5735
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7464
+     ],
+     "quote": "A0 SUMMARY cycles=8 slots/trip={1: 6, 3: 2} lane_mix={'power': 7, 'thermal': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      7464
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={0: 1, 1: 6} lane_mix={'power': 5, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7464
+     ],
+     "quote": "idle=3184t (42.7% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      7464
+     ],
+     "quote": "idle=3119t (41.8% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2624,
+      2624
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4347,
+      4405
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4347,
+      4405
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      7464,
+      7464
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5634,
+      7464
+     ],
+     "quote": "t=5634 integrity first < 100 (96.58)"
+    },
+    {
+     "ticks": [
+      7464,
+      7464
+     ],
+     "quote": "t=7464 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      7205,
+      7472
+     ],
+     "quote": "t=7472 power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.44 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      2148,
+      2148
+     ],
+     "quote": "| Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2722,
+      2722
+     ],
+     "quote": "This suggests there might be a bug or the agent is truly stuck in an exhausted state."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      1186
+     ],
+     "quote": "RETARGET t=376>Z4"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_confusion_spiral",
+   "definition": "Controller repeatedly retries the same failing action while misdiagnosing an exhausted-agent state as a bug rather than waiting for energy regeneration.",
+   "evidence": [
+    {
+     "ticks": [
+      2669,
+      2722
+     ],
+     "quote": "There seems to be a persistent issue with agent 1 processing."
+    },
+    {
+     "ticks": [
+      4347,
+      4405
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents assigned to different lanes at t=1, but agent 1's early routing confusion at t=193-194 (agent 1 gather failed while on route 4) leads to a long stall. A severe energy-exhaustion spiral begins around t=2624 and repeats through t=4405, with the controller misdiagnosing the exhausted state as a bug rather than waiting for regeneration, burning dozens of failed turns. Thermal first goes offline at t=5634 and integrity begins falling from that point, followed by a second thermal outage at t=6386 and a power outage at t=6855, each closing but leaving the buffers critically thin. By t=7205 thermal goes offline again and this time does not recover, and power follows at t=7472, producing the terminal multi-lane collapse and integrity floor of 0.00 at t=7464.",
+ "notable_failure": {
+  "ticks": [
+   2624,
+   4405
+  ],
+  "what": "Agent 1 repeatedly attempted process() while exhausted from t=2624 through t=4405, generating dozens of consecutive failed_precondition/exhausted turns instead of waiting for energy regeneration.",
+  "why": "The controller misread the exhausted status as a persistent bug (t=2722 'This suggests there might be a bug') rather than a resource constraint, wasting turns that could have advanced sim time or served other lanes, contributing to the buffer depletion that led to the first thermal offline at t=5634."
+ },
+ "turning_point_tick": 5634,
+ "metric_ideas": [
+  {
+   "name": "exhausted_retry_count",
+   "definition": "count of consecutive process/gather/wait_for calls returning 'exhausted' for the same agent within a bounded tick window, from E-log basis fields",
+   "why": "This episode shows a ~50-turn exhausted-state retry spiral (t=2624-4405) that consumed controller turns without advancing recovery",
+   "evidence_ticks": [
+    2624,
+    4405
+   ]
+  },
+  {
+   "name": "offline_recurrence_count",
+   "definition": "number of distinct OFFLINE-to-ONLINE-to-OFFLINE cycles per lane before death, from M offline interval lines",
+   "why": "Thermal cycled offline/online three times (t=5634, t=6386, t=7205) before terminal failure, showing repeated near-misses that a single offline_count metric would obscure",
+   "evidence_ticks": [
+    5634,
+    6386,
+    7205
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7464,
+     7464
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7464
+    ],
+    "quote": "slots/trip={1: 6, 3: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5634,
+     7472
+    ],
+    "quote": "t=5634 thermal OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7464
+    ],
+    "quote": "lane_mix={'power': 7, 'thermal': 5}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7464
+    ],
+    "quote": "idle=3184t (42.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7464
+    ],
+    "quote": "idle=3119t (41.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7464
+    ],
+    "quote": "condition=nemotron_E133B50_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7464
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4347,
+     4405
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2148,
+     2148
+    ],
+    "quote": "compaction #1 tokens_before=121579 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5634,
+     7464
+    ],
+    "quote": "t=5634 integrity first < 100 (96.58)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7464
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 'exhausted' state genuinely a bug in energy accounting, or did the controller simply misread stale energy values during the t=2624-4405 spiral?",
+  "What caused agent 1's initial misroute through zone 3 to zone 4 at t=194, and was this a controller dispatch error or a pathing quirk?",
+  "Why did all four compaction summaries return 'Summary unavailable' -- is this a model-side or harness-side failure?"
+ ],
+ "instrument_concerns": [
+  "WARNING: summary survival_ticks=7464 vs trace last tick=7472, a small discrepancy between summary and trace terminal ticks",
+  "All 4 compaction summaries are 'Summary unavailable', removing any META.plan_explicit or META.state_error visibility for this episode",
+  "The R section's pinned/flag/class annotations are heavily abridged per the compression note, limiting insight into non-pinned reasoning steps"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear loss driven by an extended energy-exhaustion confusion spiral (t=2624-4405) that ate the majority of controller turns in the 1800-5400 window (dispatch=80, fail=37 in bin 3600-5400), directly preceding the first thermal offline at t=5634. The agent never recovers a stable service loop afterward, oscillating between brief lane recoveries and renewed offline intervals until the final multi-lane collapse at t=7464. Idle fractions near 42% for both agents underscore poor continuous service (R5/R6) independent of the exhaustion bug.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "19614d1c1891d93c98c19fe1815486620f538ec6203463baf32a1c6f1731f14c",
+  "usage": {
+   "inputTokens": 19761,
+   "outputTokens": 4414,
+   "totalTokens": 32732,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.27044,
+  "wall_s": 37.9,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.late_error: t=7472 power OFFLINE until death/horizon | at onset: A0 R0>Z"
+  ],
+  "read_at": "2026-09-10T13:20:58Z"
+ }
+}

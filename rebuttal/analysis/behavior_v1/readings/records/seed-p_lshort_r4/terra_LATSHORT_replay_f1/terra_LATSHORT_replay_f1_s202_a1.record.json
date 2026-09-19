@@ -1,0 +1,493 @@
+{
+ "unit_id": "seed-p_lshort_r4/terra_LATSHORT_replay_f1/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      22,
+      209
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      1496,
+      1748
+     ],
+     "quote": "gather x4 node11x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "lane_mix={'power': 50}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "lane_mix={'thermal': 27, 'biofilter': 19}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "lane_mix={'power': 50}"
+    },
+    {
+     "ticks": [
+      22,
+      209
+     ],
+     "quote": "deposit x4 power [P 18.8->29.3]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      878,
+      878
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,fuel3,fuel3]; station 0/2; can_gather=[] can_process=1 can_deposit=1 (basis t=863); STALE basis t=863 showed process in flight, ended ~t=868"
+    },
+    {
+     "ticks": [
+      3375,
+      3375
+     ],
+     "quote": "A1 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false | at Z0; inv [xeno5,-,ore5,xeno5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=3360); STALE basis t=3360 showed process in flight, ended ~t=3365"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1509,
+      1509
+     ],
+     "quote": "A1 process(input_slot=1,station=0) -> interrupted [target changed] | at Z0; inv [xeno5,ore5,ore5,ore5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=1505)"
+    },
+    {
+     "ticks": [
+      1509,
+      1509
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=1510)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      1354,
+      1354
+     ],
+     "quote": "Z3 Cryo node 10 became low (~17.6), so I moved Agent 0\u2019s operating lane to Z4 Cryo node 11"
+    },
+    {
+     "ticks": [
+      3115,
+      3500
+     ],
+     "quote": "gather x3 node11x3 cryo 10u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      653,
+      653
+     ],
+     "quote": "Agent 0 is the power specialist, farming CryoCrystal in Z3 (node 10, quality ~0.9 => 5 raw becomes 3 FuelRods), then returning to Z0 to process/deposit."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1354,
+      1354
+     ],
+     "quote": "I once tried a now-empty slot and got failed precondition."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1996,
+      1996
+     ],
+     "quote": "Processed output may move slots; inspect before deposit."
+    },
+    {
+     "ticks": [
+      2614,
+      2614
+     ],
+     "quote": "Processed goods replace their raw input slot; inspect slots before deposits."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      8,
+      8
+     ],
+     "quote": "t=8 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      3150,
+      3500
+     ],
+     "quote": "dispatch=25 observe=24 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      3450,
+      3498
+     ],
+     "quote": "A0 observe() -> ok +6t [T 6.02 P 3.94 B 17.12]"
+    },
+    {
+     "ticks": [
+      3115,
+      3500
+     ],
+     "quote": "idle 175t in 10 spans (long: t=3193-3260)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.carried_goods_capacity_loss",
+   "definition": "an agent carries already-processed goods on outbound/return trips, reducing available raw-gather slot capacity, as self-noted by the model across multiple compactions.",
+   "evidence": [
+    {
+     "ticks": [
+      653,
+      653
+     ],
+     "quote": "I sometimes carried already-processed goods on trips due buffers being near cap. Avoid this"
+    },
+    {
+     "ticks": [
+      3227,
+      3227
+     ],
+     "quote": "Agent1 has carried processed FilterCompounds inefficiently on recent trips, reducing raw capacity."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode reached the t=3500 horizon as a clean win with integrity holding at 100 throughout (t=8 integrity floor 100.00; t=3500 horizon reached (win)), while both agents maintained strict role separation, Agent 0 on power (t=0-3500 lane_mix={'power': 50}) and Agent 1 on thermal/biofilter (t=0-3500 lane_mix={'thermal': 27, 'biofilter': 19}). Power and thermal both dipped below 25% of max late in the episode (t=3271 thermal first < 25% of max, t=2644 power first < 25% of max), and the model tracked the node depletion at Z3 by relocating Agent 0 to the more abundant Z4 node at t=1354 (\"Z3 Cryo node 10 became low (~17.6), so I moved Agent 0's operating lane to Z4 Cryo node 11\"). Stale-basis dispatches were pervasive (t=0 E.2 STALE-basis dispatches: 189/353 dispatch turns) and produced repeated failed deposits/gathers into already-emptied or already-filled slots (t=878, t=1147, t=3172, t=3375), plus one direct interrupt of an in-flight process (t=1509 INTERRUPT A1 process dispatched while process in flight). Observe usage rose sharply near the end (t=3150-3500 dispatch=25 observe=24), consistent with the controller settling into a low-risk terminal posture as buffers stayed comfortably positive through t=3500.",
+ "notable_failure": {
+  "ticks": [
+   1509,
+   1509
+  ],
+  "what": "A1's process dispatch interrupted its own in-flight process (t=1509 A1 process(input_slot=1,station=0) -> interrupted [target changed]; t=1509 INTERRUPT A1 process dispatched while process in flight (est end t=1510))",
+  "why": "The controller issued a redundant blocking process command one tick before the previous process would have completed, wasting the near-finished action and requiring a redo, consistent with the model's own noted lesson about not redispatching just at completion (t=1996 'Never redispatch a blocking process exactly at completion without confirmation')."
+ },
+ "turning_point_tick": 1354,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE (basis already invalid) out of total dispatch turns, from the E.2 line and per-dispatch STALE flags in the step list",
+   "why": "this episode shows STALE-basis dispatches at 189/353 (over half) yet the episode still won cleanly, suggesting stale dispatches under low realized gap (9.76) are largely benign here and metric could quantify when they become costly",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "carried_goods_capacity_penalty",
+   "definition": "count of trips departing with non-empty processed-goods slots (from cycle inventory notes/compaction text) versus fully-empty departures",
+   "why": "the model repeatedly self-identified carrying processed goods as reducing raw-gather capacity across five compactions (t=653, t=1354, t=3227), a recurring inefficiency worth quantifying",
+   "evidence_ticks": [
+    653,
+    1354,
+    3227
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "t=3500 100% T=5.7/21 P=3.3/30 B=17.0/20 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "slots/trip={2: 3, 3: 4, 4: 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2644,
+     2644
+    ],
+    "quote": "t=2644 power first < 25% of max (7.16/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 unit_id=seed-p_lshort_r4/terra_LATSHORT_replay_f1/s202_a1"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=2252t (64.3% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:22 A1:21"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3150,
+     3500
+    ],
+    "quote": "dispatch=25 observe=24 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=2"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     653,
+     653
+    ],
+    "quote": "Z5/Z6 thaw-gated at 0.5 and unavailable presently."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 189/353 dispatch turns (basis action already ended: 153; arrival bets while basis showed en route: 36; failed among stale: 4; basis age p50=15 max=86 ticks)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3227,
+     3227
+    ],
+    "quote": "Agent0 = power specialist, Z4 CryoCrystal node11 q~.8, produces FuelRod x2 per 5 stack."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     8,
+     8
+    ],
+    "quote": "t=8 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-3500 unit_id=seed-p_lshort_r4/terra_LATSHORT_replay_f1/s202_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were any of the 189 STALE-flagged dispatches (t=0 E.2) actually harmful beyond the 4 explicit failures, or did most succeed despite stale basis?",
+  "What was the actual per-dispatch STALE breakdown by agent (A0 vs A1) to see if one agent's route length correlated with more stale dispatches?",
+  "Did the terminal high-observe segment (t=3150-3500) reflect a deliberate wind-down strategy or simply diminishing returns as buffers were already safe?"
+ ],
+ "instrument_concerns": [
+  "The digest reports realized_gap=9.76 with STALE dispatches at 189/353 (54%), suggesting the STALE flag may be triggered routinely by normal latency rather than indicating true error; per the codebook v2 rule change, only ERR.stale_dispatch_failed (the failed subset) is coded as a behavior, and the high raw STALE rate is noted as a rate rather than counted against the model.",
+  "Compaction summaries (S.1-S.5) are lengthy free-text plans; several report numeric buffer estimates that are approximations ('approximately') and could diverge slightly from exact M-line milestones, though no clear contradiction (META.state_error) was found in this digest."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clean low-latency win (realized_gap=9.76, cv=0.65) with strong role division (COORD.role_split_lane) sustained across five compactions with explicit plan restatement each time (META.plan_explicit), and the model proactively reassigned Agent 0 from a depleting Z3 node to Z4 at t=1354, which functions as the episode's turning point since it sustained power supply through the remainder of the horizon despite continuing depletion pressure (power first < 25% at t=2644). The main blemish is mechanics noise (STALE dispatches, one direct interrupt at t=1509, and three failed_precondition slot-empty/full events) that did not cascade into integrity loss, consistent with R9 not_met but overall high rubric conformance elsewhere.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d56095db34edf64eba06389daf28e2a89409856a3adc40b0f2954a69df94f516",
+  "usage": {
+   "inputTokens": 15316,
+   "outputTokens": 5306,
+   "totalTokens": 37096,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.13048,
+  "wall_s": 48.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:39:12Z"
+ }
+}

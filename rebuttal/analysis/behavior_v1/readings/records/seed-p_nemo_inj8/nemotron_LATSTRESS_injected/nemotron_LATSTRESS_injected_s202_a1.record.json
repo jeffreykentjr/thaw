@@ -1,0 +1,260 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 67,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      24,
+      24
+     ],
+     "quote": "A0  Agent 0 ==\n  Zone 0 (frozen, thaw=0.00) | Energy 100/100\n  Location: IN ZONE Z0\n  Inventory: [0] empty | [1] empty | [2] empty | [3] empty\n  Last Action: noop -() -> undeclared_tool_call valid=false"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_termination",
+   "definition": "Episode terminates because the model provider itself fails to return a valid response, not because of any in-world mechanics.",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      67
+     ],
+     "quote": "t=67 E.4 provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      67,
+      67
+     ],
+     "quote": "t=67 E.5 final_state -> provider_failure"
+    }
+   ]
+  },
+  {
+   "code": "EMG.undeclared_tool_call",
+   "definition": "The model emits an action that is not a valid declared tool call, producing an invalid/no-op turn.",
+   "evidence": [
+    {
+     "ticks": [
+      24,
+      24
+     ],
+     "quote": "Last Action: noop -() -> undeclared_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode collapses almost immediately: at t=24 the only recorded controller turn produces an extra_tool_call and an undeclared_tool_call, both invalid, with Agent 0 still frozen in zone 0 and no inventory. The controller's reasoning at t=24 shows an intent to command both agents back to the outpost to process and deposit resources, but this intent never resolves into a valid dispatch. By t=67 the provider itself fails (provider_request -> provider_failure), ending the episode at 67 of 3500 ticks with zero deposits recorded at every checkpoint (0/0/0/0). No trips, cycles, or lane servicing ever occurred, so the world state at death is identical to the initial buffer milestone at t=24 (T=19.4, P=24.1, B=19.7, I=100.0).",
+ "notable_failure": {
+  "ticks": [
+   24,
+   67
+  ],
+  "what": "The controller's only turn at t=24 produced two consecutive invalid tool calls (extra_tool_call, undeclared_tool_call) instead of a valid dispatch, and the episode terminated at t=67 via provider_failure before any agent action, gather, or deposit occurred.",
+  "why": "This is an instrument/provider-level failure rather than a strategic or mechanics failure by the model; the model's stated plan (return agents to outpost to process and deposit) never reached the tool interface in a valid form, and the underlying LLM provider then failed outright, truncating the episode at survival=67/3500."
+ },
+ "turning_point_tick": 67,
+ "metric_ideas": [
+  {
+   "name": "provider_failure_rate",
+   "definition": "Fraction of episodes terminating with outcome=provider_failure rather than win/loss, computed from header outcome field across units",
+   "why": "This episode shows the harness/provider layer, not agent behavior, determined the outcome; distinguishing this from behavioral losses is necessary for fair model comparison",
+   "evidence_ticks": [
+    67
+   ]
+  },
+  {
+   "name": "invalid_tool_call_rate_pre_failure",
+   "definition": "Count of extra_tool_call/undeclared_tool_call events per decision turn before termination",
+   "why": "Two invalid tool call flags occurred in the single decision turn before provider failure, suggesting a possible link between malformed outputs and subsequent provider failure",
+   "evidence_ticks": [
+    24
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     67
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     24,
+     24
+    ],
+    "quote": "t=24 0% T=19.4/30 P=24.1/30 B=19.7/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     67
+    ],
+    "quote": "t=0-67 turns: decision=0 dispatch=0 dispatch_all=0 observe=0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     24,
+     24
+    ],
+    "quote": "Last Action: noop -() -> undeclared_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     67
+    ],
+    "quote": "t=0-67 turns: decision=0 dispatch=0 dispatch_all=0 observe=0"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=0 p90=23 max=23 over 2 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     67
+    ],
+    "quote": "t=0-67 unit_id=seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s202_a1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     24,
+     24
+    ],
+    "quote": "A-1 observe() -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     67,
+     67
+    ],
+    "quote": "t=67 horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     67
+    ],
+    "quote": "t=0-67 outcome=provider_failure survival=67/3500"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=67 caused by malformed model output (the extra_tool_call/undeclared_tool_call at t=24), or was it an unrelated infrastructure fault?",
+  "What was the exact content of the model's output that triggered extra_tool_call and undeclared_tool_call flags?",
+  "Was Agent 1 ever dispatched or does A-1 in E.2 indicate a harness artifact (invalid agent id)?"
+ ],
+ "instrument_concerns": [
+  "The episode terminates via provider_failure at t=67, an infrastructure-level event rather than an in-world mechanics or strategic outcome, making behavioral coding of strategy/coordination/adaptation largely not_applicable.",
+  "E.2 references agent 'A-1', which appears to be an invalid or placeholder agent identifier rather than Agent 0 or Agent 1, suggesting a tool-surface or logging artifact.",
+  "Only one decision turn (t=24) exists before termination, with two consecutive invalid tool call flags in that single turn; this is too little data to assess most codebook dimensions.",
+  "R.1 reasoning text is truncated with a stray '</think>' tag, suggesting possible truncation or parsing artifact in the reasoning capture."
+ ],
+ "confidence": "high",
+ "reader_notes": "This unit is a near-total instrument/provider failure rather than a substantive behavioral episode: the world never advances past its initial frozen state (thaw=0.00), no dispatches occur, and the episode ends at t=67 via provider_failure with zero deposits and 100% integrity intact throughout. Most codebook and rubric dimensions are not_applicable for lack of evidence; the only assignable codes concern the invalid tool calls at t=24 and the provider-level termination itself. This should likely be flagged for exclusion or separate handling in cross-model comparisons given infra_excluded=True in the header.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "33f4f5f2e84951cc7c92cf67e7de6dda432d8a55f97306972be87b0f25dab7ec",
+  "usage": {
+   "inputTokens": 1325,
+   "outputTokens": 3201,
+   "totalTokens": 15327,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.05523,
+  "wall_s": 29.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:46:55Z"
+ }
+}

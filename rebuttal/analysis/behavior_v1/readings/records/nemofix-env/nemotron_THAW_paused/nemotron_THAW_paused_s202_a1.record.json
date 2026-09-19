@@ -1,0 +1,568 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 7484,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      609
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      610,
+      1224
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7484
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 11} lane_mix={'power': 11}"
+    },
+    {
+     "ticks": [
+      0,
+      7484
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={0: 1, 1: 8} lane_mix={'thermal': 8}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      4692,
+      4692
+     ],
+     "quote": "A1 wait_for(max_ticks=50) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4887,
+      4887
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> failed_precondition [agent is exhausted] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4692,
+      4695
+     ],
+     "quote": "A1 wait_for(max_ticks=100) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4693,
+      4693
+     ],
+     "quote": "A1 wait_for(max_ticks=200) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3059,
+      3059
+     ],
+     "quote": "power first < 25% of max (11.68/50)"
+    },
+    {
+     "ticks": [
+      4696,
+      5396
+     ],
+     "quote": "A0.C8 Z0>Z3 190t | gather x1 CryoCrystal cryo 5u | >Z0 190t | process x1 | deposit x1 power [P 0.7->3.7]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      7484,
+      7484
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      7182,
+      7182
+     ],
+     "quote": "40% T=3.7/50 P=0.0/50(OFF) B=2.8/50 I=30.1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      5892,
+      6052
+     ],
+     "quote": "power OFFLINE 160t | at onset: A0 R3>Z0@0.80 move:pending, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      6394,
+      6604
+     ],
+     "quote": "power OFFLINE 210t | at onset: A0 R3>Z0@0.54 move:pending, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      7006,
+      7484
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R3>Z3@0.69 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5892,
+      5892
+     ],
+     "quote": "integrity first < 100 (92.30)"
+    },
+    {
+     "ticks": [
+      7484,
+      7484
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1625,
+      1625
+     ],
+     "quote": "Agent 0 handles power subsystem by gathering CryoCrystal from Zone 3, processing into FuelRod, and depositing at the outpost. Agent 1 handles thermal subsystem by gathering GeothermalOre from Zone 1, processing into HeatCell, and depositing at the outpost."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1625,
+      1625
+     ],
+     "quote": "Monitor biofilter subsystem which has the lowest buffer but slowest drain rate."
+    },
+    {
+     "ticks": [
+      7337,
+      7337
+     ],
+     "quote": "No biofilter runs yet"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      4693,
+      4693
+     ],
+     "quote": "This might be a game mechanic where agents need a minimum energy threshold to perform actions."
+    },
+    {
+     "ticks": [
+      4693,
+      4693
+     ],
+     "quote": "This suggests there might be an issue with the simulation or Agent 1 is somehow blocked."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_never_served",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7484
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 11} lane_mix={'power': 11}"
+    },
+    {
+     "ticks": [
+      0,
+      7484
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={0: 1, 1: 8} lane_mix={'thermal': 8}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "Zone 5 and 6 resources remain frozen and inaccessible (thaw < 0.5 threshold)."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_confusion_spiral",
+   "definition": "the controller repeatedly narrates confusion about a stuck low-energy state and tries redundant wait_for calls instead of recognizing an energy-stall mechanic.",
+   "evidence": [
+    {
+     "ticks": [
+      4693,
+      4693
+     ],
+     "quote": "The energy is not regenerating and Agent 1 remains stuck at 4.8125 energy with exhaustion."
+    },
+    {
+     "ticks": [
+      4695,
+      4695
+     ],
+     "quote": "The energy is completely stuck at 5.104167 and"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean two-lane split at t=1, sending A0 to Zone 3 for power (CryoCrystal/FuelRod) and A1 to Zone 1 for thermal (GeothermalOre/HeatCell), and this division persisted through all four compactions (t=1625, t=3521, t=5174, t=7337). Biofilter was named as a monitoring priority as early as t=1625 but never received a single deposit across the episode, leaving power as the true binding constraint despite the stated plan. A1 fell into a severe energy-exhaustion spiral beginning around t=1872 and worsening near t=4692-4887, during which the model repeatedly issued wait_for and process calls that failed with exhausted, misattributing the stall to a possible bug (t=4693) rather than pacing gathers to energy. Power buffer hit zero and the subsystem went offline three times (t=5892-6052, t=6394-6604, t=7006-7484), with integrity draining steadily from t=5892 to the terminal loss at t=7484. The third power outage never recovered, and integrity collapsed from 41.6 to 0.0 between t=7006 and t=7484, ending the episode in a single-lane (power) starvation death.",
+ "notable_failure": {
+  "ticks": [
+   4692,
+   4887
+  ],
+  "what": "Agent 1 becomes exhausted at the outpost and the controller issues at least eight consecutive wait_for/process calls that all return 'exhausted', while narrating confusion about whether this is a bug rather than adjusting dispatch cadence.",
+  "why": "The controller lacked a correct model of the energy-regeneration mechanic, wasting many turns on failed re-tries instead of reassigning the idle agent or reducing trip frequency, which slowed thermal servicing and left power undefended during the same window."
+ },
+ "turning_point_tick": 5892,
+ "metric_ideas": [
+  {
+   "name": "energy_stall_turns",
+   "definition": "count of consecutive dispatch turns where an agent's action returns 'exhausted' before a successful action, computed from the E event log status field",
+   "why": "this episode shows a long confused exhaustion loop (t=4692-4887) that consumed controller turns without advancing state",
+   "evidence_ticks": [
+    4692,
+    4693,
+    4695,
+    4887
+   ]
+  },
+  {
+   "name": "lane_never_served_flag",
+   "definition": "boolean per lane: zero deposits across the episode, computed from lane_mix in the agent summary lines",
+   "why": "biofilter received zero deposits despite being named a monitoring priority in every compaction summary",
+   "evidence_ticks": [
+    1625,
+    3521,
+    5174,
+    7337
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7182,
+     7182
+    ],
+    "quote": "40% T=3.7/50 P=0.0/50(OFF) B=2.8/50 I=30.1"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7484
+    ],
+    "quote": "A0 SUMMARY cycles=11 slots/trip={1: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5397,
+     5397
+    ],
+    "quote": "30% T=4.4/50 P=3.7/50 B=7.3/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7484
+    ],
+    "quote": "deposits by 2000/4000/8000/final=5/8/17/17"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7484
+    ],
+    "quote": "idle=2716t (36.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:13 A1:13"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7484
+    ],
+    "quote": "arm=paused effort=low"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "Zones 3-6 resources are frozen and inaccessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7484
+    ],
+    "quote": "turns: decision=265 dispatch=93 dispatch_all=100 observe=13 clock=144 get_rules=0 no_tool=6 fail=27"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7337,
+     7337
+    ],
+    "quote": "Agent 0 handles power (CryoCrystal \u2192 FuelRod) from Zone 3, Agent 1 handles thermal (GeothermalOre \u2192 HeatCell) from Zone 1."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7006,
+     7484
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 R3>Z3@0.69 move:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "condition=nemotron_THAW_paused config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the energy exhaustion of A1 at t=1872-4887 a genuine mechanic (minimum energy threshold) or a controller misdispatch, and what was the actual regen rate observed in the raw trace?",
+  "Why did biofilter receive zero deposits over the entire 7484 ticks despite being flagged in every compaction summary as needing attention?",
+  "Did the model ever attempt to reassign A1 to a shorter-energy-cost task during the exhaustion spiral, or only repeat wait_for/process?"
+ ],
+ "instrument_concerns": [
+  "E.11 and E.12 show malformed/garbled tool call text (e.g. 'A-1 wait_for(agent_id 1 earlier? Actually we sent agent 1 to move to zone 1?...') suggesting an agent_id=-1 or parsing artifact in the harness rather than model intent",
+  "E.7, E.10, E.21, E.23, E.33 record no_tool_call events which may reflect a harness/tool-surface hiccup rather than a deliberate model choice",
+  "The R section's abridgement ('R class-change steps abridged to one sentence') means several class-change reasoning steps are only summarized, limiting confidence in some inferred motivations"
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode is a clean single-lane (power) starvation death in a THAW paused low-effort Nemotron run, driven substantially by an energy-management misunderstanding (t=1872-4887) that stalled agent 1's thermal servicing and left agent 0 alone to fight power's faster drain, then failed on three successive outages culminating in death at t=7484. Biofilter's total neglect despite being repeatedly flagged in summaries is a strong META.priority_named_not_acted case supporting H7 (energy management is a rubric miss) and the general R3/R1 failure pattern predicted for Nemotron.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "001a7070105521dde1f5518cd8c321ec28d44d1fb10f58e3f1abe2b488d7147f",
+  "usage": {
+   "inputTokens": 22801,
+   "outputTokens": 5337,
+   "totalTokens": 44612,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.1534,
+  "wall_s": 46.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:00:52Z"
+ }
+}

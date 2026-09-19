@@ -1,0 +1,306 @@
+{
+  "attempts": 4,
+  "episodes": 4,
+  "evidence_episodes": 10,
+  "overall": "PASS",
+  "predicates": [
+    {
+      "detail": "4 planned pairs present, cap not hit",
+      "evaluated": 0,
+      "name": "plan_complete",
+      "per_condition": {
+        "cap_hit": false,
+        "missing": [],
+        "planned_pairs": 4,
+        "run_status_present": true
+      },
+      "status": "PASS"
+    },
+    {
+      "detail": "4/4 attempts disclosed",
+      "evaluated": 0,
+      "name": "terminal_or_disclosed_cap",
+      "per_condition": {},
+      "status": "PASS"
+    },
+    {
+      "detail": "threshold 0.2; all conditions under",
+      "evaluated": 0,
+      "name": "infra_fraction_under_threshold",
+      "per_condition": {
+        "luna_L1_paused": {
+          "attempts": 1,
+          "fraction": 0.0,
+          "infra": 0
+        },
+        "luna_L1_replay_f1": {
+          "attempts": 1,
+          "fraction": 0.0,
+          "infra": 0
+        },
+        "terra_L1_paused": {
+          "attempts": 1,
+          "fraction": 0.0,
+          "infra": 0
+        },
+        "terra_L1_replay_f1": {
+          "attempts": 1,
+          "fraction": 0.0,
+          "infra": 0
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "detail": "uncalibrated: limits date from the 8-turn reset instrument; 4 episodes evaluated, 4 above the old limit (terra_L1_paused seed 0 12.23 > 7.27; terra_L1_replay_f1 seed 0 107.29 > 66.24; luna_L1_paused seed 0 1.30 > 0.12; luna_L1_replay_f1 seed 0 11.08 > 6.36); re-derive per_call_cost_usd and episode_cost_estimate_usd from the compaction smoke",
+      "evaluated": 4,
+      "name": "cost_within_projection",
+      "per_condition": {
+        "luna_L1_paused": {
+          "episodes": [
+            {
+              "calls": null,
+              "cost_usd": 1.3006,
+              "limit_usd": 0.12,
+              "ok": false,
+              "per_call_limit_usd": null,
+              "seed": 0,
+              "table_limit_usd": 0.12
+            }
+          ],
+          "estimate_usd": 0.08,
+          "limit_usd": 0.12
+        },
+        "luna_L1_replay_f1": {
+          "episodes": [
+            {
+              "calls": 5888,
+              "cost_usd": 11.0809,
+              "limit_usd": 6.359,
+              "ok": false,
+              "per_call_limit_usd": 6.359,
+              "seed": 0,
+              "table_limit_usd": 1.47
+            }
+          ],
+          "estimate_usd": 0.98,
+          "limit_usd": 1.47
+        },
+        "terra_L1_paused": {
+          "episodes": [
+            {
+              "calls": null,
+              "cost_usd": 12.2308,
+              "limit_usd": 7.275,
+              "ok": false,
+              "per_call_limit_usd": null,
+              "seed": 0,
+              "table_limit_usd": 7.275
+            }
+          ],
+          "estimate_usd": 4.85,
+          "limit_usd": 7.275
+        },
+        "terra_L1_replay_f1": {
+          "episodes": [
+            {
+              "calls": 6168,
+              "cost_usd": 107.2873,
+              "limit_usd": 66.2443,
+              "ok": false,
+              "per_call_limit_usd": 66.2443,
+              "seed": 0,
+              "table_limit_usd": 35.4
+            }
+          ],
+          "estimate_usd": 23.6,
+          "limit_usd": 35.4
+        }
+      },
+      "status": "SKIP"
+    },
+    {
+      "detail": "one prompt, schema, and config hash per condition",
+      "evaluated": 0,
+      "name": "hash_freeze",
+      "per_condition": {
+        "config:level1_1x": [
+          "c8970b7848fe11d006f729a21031a51fd162e469b16473278144d37e2ff7ec2a"
+        ],
+        "luna_L1_paused": {
+          "system_prompt_sha256": [
+            "1f9cc2095afe70e0a8580554fe111d3d4825e087d2548dc2ec7f4537d952b517"
+          ],
+          "tool_schema_sha256": [
+            "a960ba9c8d68fb3460525295777079e960a7df291dc42cd41718eb851ae2f60a"
+          ]
+        },
+        "luna_L1_replay_f1": {
+          "system_prompt_sha256": [
+            "738bf18854bf57f7209f56d2290e972fdec4de66a3d1d0204aef5f19d6566c00"
+          ],
+          "tool_schema_sha256": [
+            "7e30cb3ff37b7f82227d1f1f71671c8370af2e3927497bfd94645ad68c22071f"
+          ]
+        },
+        "terra_L1_paused": {
+          "system_prompt_sha256": [
+            "459fac1b2e23d9dfe12a2a982eadc3d4ebcd4f18964258189fb099a1c6fb6757"
+          ],
+          "tool_schema_sha256": [
+            "a960ba9c8d68fb3460525295777079e960a7df291dc42cd41718eb851ae2f60a"
+          ]
+        },
+        "terra_L1_replay_f1": {
+          "system_prompt_sha256": [
+            "4c0e9a47f8196e4daac2fa738b4b454acc83012ca74f6f918e868fa741b472e6"
+          ],
+          "tool_schema_sha256": [
+            "7e30cb3ff37b7f82227d1f1f71671c8370af2e3927497bfd94645ad68c22071f"
+          ]
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "detail": "2 episodes reconcile",
+      "evaluated": 2,
+      "name": "replay_clock_reconciles",
+      "per_condition": {
+        "luna_L1_replay_f1/s0": {
+          "billed_rows_without_latency_ticks": 2,
+          "billed_seconds": 8603.5,
+          "calls": 5958,
+          "expected_ticks": 17209.0,
+          "latency_replay_total_ticks": 17208,
+          "ok": true,
+          "rate": 2.0,
+          "sum_latency_advanced_ticks": 17208,
+          "tolerance_ticks": 7.958,
+          "unlogged_final_call_ticks": 0
+        },
+        "terra_L1_replay_f1/s0": {
+          "billed_rows_without_latency_ticks": 3,
+          "billed_seconds": 8728.414,
+          "calls": 6220,
+          "expected_ticks": 17459.8,
+          "latency_replay_total_ticks": 17459,
+          "ok": true,
+          "rate": 2.0,
+          "sum_latency_advanced_ticks": 17459,
+          "tolerance_ticks": 8.22,
+          "unlogged_final_call_ticks": 0
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "detail": "4 episodes match",
+      "evaluated": 4,
+      "name": "deposits_match",
+      "per_condition": {
+        "luna_L1_paused/s0": {
+          "metrics": 118,
+          "ok": true,
+          "trace": 118
+        },
+        "luna_L1_replay_f1/s0": {
+          "metrics": 126,
+          "ok": true,
+          "trace": 126
+        },
+        "terra_L1_paused/s0": {
+          "metrics": 109,
+          "ok": true,
+          "trace": 109
+        },
+        "terra_L1_replay_f1/s0": {
+          "metrics": 134,
+          "ok": true,
+          "trace": 134
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "detail": "bands not calibrated for compaction_mode tokens (measured on the 8-turn reset instrument)",
+      "evaluated": 0,
+      "name": "stateless_cache_band",
+      "per_condition": {},
+      "status": "SKIP"
+    },
+    {
+      "detail": "4 episodes within budget and under the 272K tier",
+      "evaluated": 4,
+      "name": "context_budget_respected",
+      "per_condition": {
+        "luna_L1_paused/s0": {
+          "billed_rows": 709,
+          "budget": 120000,
+          "limit": 128000,
+          "ok": true,
+          "peak_prompt_tokens": 122421
+        },
+        "luna_L1_replay_f1/s0": {
+          "billed_rows": 5958,
+          "budget": 120000,
+          "limit": 128000,
+          "ok": true,
+          "peak_prompt_tokens": 122846
+        },
+        "terra_L1_paused/s0": {
+          "billed_rows": 656,
+          "budget": 120000,
+          "limit": 128000,
+          "ok": true,
+          "peak_prompt_tokens": 122727
+        },
+        "terra_L1_replay_f1/s0": {
+          "billed_rows": 6220,
+          "budget": 120000,
+          "limit": 128000,
+          "ok": true,
+          "peak_prompt_tokens": 122840
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "detail": "4 episodes, every summary call completed",
+      "evaluated": 4,
+      "name": "compaction_summaries_ok",
+      "per_condition": {
+        "luna_L1_paused/s0": {
+          "compactions": 8,
+          "failed": 0,
+          "ok": true
+        },
+        "luna_L1_replay_f1/s0": {
+          "compactions": 71,
+          "failed": 0,
+          "ok": true
+        },
+        "terra_L1_paused/s0": {
+          "compactions": 8,
+          "failed": 0,
+          "ok": true
+        },
+        "terra_L1_replay_f1/s0": {
+          "compactions": 53,
+          "failed": 0,
+          "ok": true
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "detail": "no injected arm",
+      "evaluated": 0,
+      "name": "injected_tool_surface",
+      "per_condition": {},
+      "status": "SKIP"
+    }
+  ],
+  "prereg": "reset8_2hz_amendment1",
+  "run_dir": "~/code/thaw-compact/rebuttal/runs/compaction_probe_120k_v1"
+}

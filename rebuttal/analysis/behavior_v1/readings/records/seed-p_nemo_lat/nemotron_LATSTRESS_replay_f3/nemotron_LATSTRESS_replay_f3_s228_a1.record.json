@@ -1,0 +1,408 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s228_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1113,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      33,
+      377
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      378,
+      769
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1113
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1113
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      33,
+      394
+     ],
+     "quote": "A0.C1 Z0>Z2 10t | gather x1 GeothermalOre"
+    },
+    {
+     "ticks": [
+      43,
+      394
+     ],
+     "quote": "A1.C1 Z0>Z3 11t | gather x1 CryoCrystal"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1113
+     ],
+     "quote": "turns: decision=53 dispatch=28 dispatch_all=28 observe=25"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      870,
+      870
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started +23t STALE(arrival_bet,age=76) [T 3.10 P 0.00 B 10.38]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      794,
+      1113
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z2 move, A1 R3>Z3@0.09 move:pending"
+    },
+    {
+     "ticks": [
+      1024,
+      1113
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1113,
+      1113
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      794,
+      1113
+     ],
+     "quote": "integrity 100.0->0.0 over 13 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1062,
+      1090
+     ],
+     "quote": "process(input_slot=0,station=0) -> started +38t [T 0.00 P 0.00 B 8.26]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      32,
+      32
+     ],
+     "quote": "I'll send agent 0 to Zone 2 to gather GeothermalOre (which is also available there) and agent 1 to Zone 3 to gather CryoCrystal. This gives us parallel resource gathering."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1062,
+      1062
+     ],
+     "quote": "Oh no! Both subsystems are now offline:"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.runway_math_correct_but_late",
+   "definition": "the controller correctly computes lane runway estimates but the recommended action is issued too late to prevent lane offline.",
+   "evidence": [
+    {
+     "ticks": [
+      769,
+      769
+     ],
+     "quote": "Power: 2.31 / 0.03936 \u2248 59 ticks (CRITICAL!)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller began at t=9 with a clear plan, splitting agent 0 onto thermal (GeothermalOre, Zone 2) and agent 1 onto power (CryoCrystal, Zone 3), and correctly identified at t=32 that power had the shortest runway. Despite this correct diagnosis, batching stayed at 1 slot per trip throughout (t=66, t=427, t=846), and each replay-arm decision cost 20-40 ticks of simulated time, causing power to hit zero at t=794 and thermal to follow at t=1024. Once power went offline at t=794 the controller acknowledged the failure explicitly at t=821 ('the power subsystem has gone OFFLINE') but the ongoing gather/return cycle (t=846-1090) could not close the gap before thermal also failed at t=1024, producing a double offline that at t=1062 the model itself flagged with 'Oh no! Both subsystems are now offline'. Integrity then collapsed from 100 at t=794 to 0 by t=1113, ending the episode as a loss with both thermal and power implicated (t=1113 'DEATH killing lane(s): thermal, power').",
+ "notable_failure": {
+  "ticks": [
+   794,
+   1113
+  ],
+  "what": "Power buffer reached zero at t=794 while both agents were mid-transit (A0 Z2 move, A1 R3>Z3@0.09 move:pending), and thermal followed at t=1024, producing a multi-lane collapse that integrity could not survive.",
+  "why": "Single-slot gather trips (batch size 1, e.g. t=66, t=427, t=846) combined with the replay clock's per-decision latency (p50=19, max=40 ticks per E.1) meant each resupply round consumed far more simulated time than the lanes' short runways (power drain 0.03936/tick) could absorb, so even a correctly-diagnosed critical lane (t=769 estimate of 59 ticks runway) could not be resupplied before going offline."
+ },
+ "turning_point_tick": 794,
+ "metric_ideas": [
+  {
+   "name": "batch_size_vs_gap_penalty",
+   "definition": "ratio of realized per-dispatch latency (E.1 p50/p90) to slots gathered per trip (T table slots/trip), aggregated per agent",
+   "why": "This episode shows batch1 trips combined with ~20-40 tick dispatch latency directly causing lane runway exhaustion before resupply could complete",
+   "evidence_ticks": [
+    66,
+    427,
+    846
+   ]
+  },
+  {
+   "name": "diagnosis_to_action_lag",
+   "definition": "ticks between a reasoning line stating a lane is critical and the next dispatch/action targeting that lane",
+   "why": "The model verbalized power criticality at t=769 (59 ticks runway) but the resupply cycle already in flight could not close before t=794 offline",
+   "evidence_ticks": [
+    769,
+    794
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     794,
+     1113
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z2 move, A1 R3>Z3@0.09 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     33,
+     377
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1024,
+     1113
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "idle=944t (84.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:5 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 3/28 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "config=latstress_1x arm=replay"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     870,
+     870
+    ],
+    "quote": "A1 gather(resource_type=CryoCrystal) -> started +23t STALE(arrival_bet,age=76)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1024,
+     1113
+    ],
+    "quote": "n_offline 1->2"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "mean_cycle=359t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the single-slot gather batch a controller choice or a node supply constraint (only 5u available per gather)?",
+  "Did the controller ever consider dispatching more than one gather action per trip before returning, and was that option available given the observed node yields?",
+  "What was the exact realized gap distribution per decision (beyond p50/p90/max) that determined whether resupply could beat the drain rate?"
+ ],
+ "instrument_concerns": [
+  "The replay arm's latency_advanced_ticks (p50=19, p90=27, max=40) directly consumes simulated time per decision, making it hard to separate model reasoning quality from harness-imposed clock cost.",
+  "Only 3 cycles per agent were completed before death, limiting the sample size for judging batching or lane-balancing strategy codes."
+ ],
+ "confidence": "high",
+ "reader_notes": "The model's reasoning trace (R section) shows genuinely correct runway arithmetic and prioritization logic at every checkpoint (t=32, t=377, t=769), but the replay clock's per-turn latency combined with batch-1 gathers meant the plan could not physically outrun the drains. This looks like a case where R3-style runway balancing was attempted but defeated by R2 (batching) and R7 (decision economy) failures compounding under the clock, matching the rubric's P4/P5 predictions about latency degrading R7.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b3704ed4b55d16b923bd8966a03e5823324d886d8828372f65db39e7cbead0ac",
+  "usage": {
+   "inputTokens": 12966,
+   "outputTokens": 4125,
+   "totalTokens": 25648,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10334,
+  "wall_s": 35.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:45:25Z"
+ }
+}

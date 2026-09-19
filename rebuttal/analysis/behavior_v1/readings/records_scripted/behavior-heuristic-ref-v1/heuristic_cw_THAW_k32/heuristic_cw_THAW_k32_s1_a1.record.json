@@ -1,0 +1,410 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_THAW_k32/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10621,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1333
+     ],
+     "quote": "A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1333,
+      2677
+     ],
+     "quote": "A0.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      2677,
+      4277
+     ],
+     "quote": "A0.C3 Z0>Z1 229t | gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10621
+     ],
+     "quote": "A0 SUMMARY cycles=9 gathers/trip={0: 1, 4: 8} zone_lanes={'T': 20, 'P': 8, 'B/T': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      10621
+     ],
+     "quote": "A1 SUMMARY cycles=8 gathers/trip={4: 8} zone_lanes={'T': 16, 'P': 12, 'B/T': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      5217,
+      5217
+     ],
+     "quote": "t=5217 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      5589,
+      6965
+     ],
+     "quote": "A0.C5 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      10621,
+      10621
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=10561)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5816,
+      10621
+     ],
+     "quote": "integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      10621,
+      10621
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      5793,
+      5793
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z3 noop, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      10343,
+      10621
+     ],
+     "quote": "integrity 27.8->0.0 (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=36 {'move_to': 2, 'gather': 16, 'noop': 2, 'process': 8, 'deposit': 8} bin_action_starts=32"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10621
+     ],
+     "quote": "critical-lane priority flips per 1000 ticks: 0:1 2000:1 3000:1 4000:1 6000:1 8000:1 9000:1 10000:1"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.recovery_then_relapse",
+   "definition": "a lane briefly recovers above 0% after going offline but relapses to 0% again before death, without ever stabilizing above a safe threshold",
+   "evidence": [
+    {
+     "ticks": [
+      6529,
+      6625
+     ],
+     "quote": "t=6529 A0 deposit critical=power(0%) energy=100"
+    },
+    {
+     "ticks": [
+      9089,
+      9121
+     ],
+     "quote": "t=9089 A0 deposit critical=power(0%) energy=100"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric four-slot gather cycles for both agents from t=21 through t=10621, cycling zones Z2 (thermal), Z3 (power), and Z1 (biofilter/thermal combo) in a fixed rotation. Power first crossed 25% at t=1505 and then 10% at t=5217, going fully offline at t=5793, which triggered the first integrity decline at t=5816. Despite continued full 4-slot gather-process-deposit cycles (e.g. A0.C5 at t=5589-6965, A0.C6 at t=6965-8213), power oscillated near 0% repeatedly (t=6529, t=9089, t=9121, t=10561) without ever stabilizing, and integrity bled from 100.0 at t=5816 to 0.00 by t=10621. The terminal segment from t=10081 to t=10561 shows both agents still executing process/deposit actions on thermal and power at essentially 0-4% criticality, unable to close the gap before death at t=10621. The episode ends in DEATH.single_lane_starvation(power) with integrity_bleed_slow visible across roughly 4800 ticks (t=5816 to t=10621).",
+ "notable_failure": {
+  "ticks": [
+   5793,
+   10621
+  ],
+  "what": "Power buffer went offline at t=5793 and never recovered durably; despite repeated deposits it oscillated at or near 0% (t=6529, t=9089, t=9121, t=10561) while integrity drained continuously to 0 by t=10621.",
+  "why": "The heuristic's fixed rotation through Z2/Z3/Z1 did not increase power-lane service frequency enough once power went critical; deposits into power kept arriving too late relative to its drain rate (25/50@0.0082), producing a slow bleed rather than a quick recovery."
+ },
+ "turning_point_tick": 5793,
+ "metric_ideas": [
+  {
+   "name": "lane_recovery_duration",
+   "definition": "ticks between a lane hitting 0% offline and its next sustained rise above 25%, computed from OBS/critical readouts in the X step list",
+   "why": "power hit 0% at t=5793 and repeatedly relapsed to 0% (t=6529, t=9089-9121, t=10561) without sustained recovery, showing recovery attempts failing structurally",
+   "evidence_ticks": [
+    5793,
+    6529,
+    9089,
+    9121,
+    10561
+   ]
+  },
+  {
+   "name": "critical_lane_dwell_time",
+   "definition": "fraction of ticks where controller critical= readout names a given lane, from X step list",
+   "why": "power dominates the critical= readout from t=1505 through t=10621, suggesting the rotation under-serves power relative to its drain",
+   "evidence_ticks": [
+    1505,
+    5217,
+    5793,
+    10561
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5793,
+     5793
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     1333
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5217,
+     5217
+    ],
+    "quote": "t=5217 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "idle=3319t (31.2%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "A0 SUMMARY cycles=9 gathers/trip={0: 1, 4: 8}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "S. COMPACTION SUMMARIES t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 7/64"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10613,
+     10623
+    ],
+    "quote": "A0.C9 Z0>? ?t | ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5816,
+     10621
+    ],
+    "quote": "integrity 100.0->28.6 (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did power keep relapsing to 0% (t=6529, t=9089, t=9121, t=10561) despite repeated deposits \u2014 was the deposit magnitude insufficient relative to drain, or was routing simply not prioritizing power enough?",
+  "What was the exact deposit quantity per trip into the power lane versus its drain rate over the same window?",
+  "Was the A0.C9 abort at t=10613-10623 caused by the death event itself or an independent dispatch failure?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', which may affect interpretation of interrupt-related codes.",
+  "S section is entirely n/a since this is a scripted heuristic controller, so META and R10 cannot be evaluated from summaries.",
+  "A0.C9 is truncated ('ABORTED no gather') at the death boundary, limiting causal read on the final cycle."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic_cw controller (K=32) on THAW config, not an LLM controller; several rubric dimensions built around LLM behavior (R4, R7, R10, R12) are marked not_applicable because the scripted policy has no compaction summaries and the config-specific loop-discipline rubric (R12) is defined for LATSTRESS specifically. The death pattern shows classic single-lane (power) starvation with slow integrity bleed rather than a sudden multi-lane collapse.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d6777bb41aa40be5a3aa39902b0751277fcbeeb9d8a8024aa20e0b0e985f37fe",
+  "usage": {
+   "inputTokens": 8492,
+   "outputTokens": 4123,
+   "totalTokens": 21172,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08989,
+  "wall_s": 36.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:14:22Z"
+ }
+}

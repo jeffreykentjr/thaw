@@ -1,0 +1,203 @@
+{
+ "unit_id": "terra_E140_paused_s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.empty_episode_record",
+   "definition": "digest contains no dispatches, cycles, events, or compactions, indicating no simulated activity was recorded",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 no dispatches recorded"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=0 the header reports survival=0/18000 with all turn counters (decision, dispatch, observe, clock, get_rules) at zero, indicating the episode produced no recorded controller activity. At t=0 the buffer milestones section only states 'horizon reached (None)' with no lane data. At t=0 the trip/cycle table shows 'no dispatches recorded' and the event log shows a terminal segment with 'last 0 decision turns'. At t=0-1800 the controller turn use section confirms dispatch=0 observe=0 wait_for=0 advance_ticks=0, meaning no decisions were made over that window. The digest as a whole does not support any behavioral coding since no agent actions, trips, or events occurred.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "the episode recorded zero decision turns, zero dispatches, and no buffer or trip data across the entire digest",
+  "why": "the digest provides no evidence of controller or agent activity, suggesting either an instrumentation failure or an episode that terminated before any simulated action could be logged"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=None survival=0/18000"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 config=econ_m140_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was this episode truncated at t=0 before any simulation occurred, or is the digest itself corrupted/incomplete?",
+  "Why does the header show survival=0/18000 with outcome=None rather than a definite win/loss?",
+  "Were there any raw trace events beyond t=0 that were not captured in this digest?",
+  "Is config econ_m140_1x consistent with the header's lane values (T:20/100, P:25/100, B:20/100), or was there a config mismatch that caused early termination?"
+ ],
+ "instrument_concerns": [
+  "The digest contains no dispatches, cycles, events, or compactions at all; this appears to be an instrument or logging failure rather than a substantive record of model behavior.",
+  "Header fields realized_gap, cv, deposits by 2000/4000/8000/final, and cost_usd are all '?' (unavailable), suggesting the digest generation or underlying trace was incomplete.",
+  "outcome=None at t=0 with survival=0/18000 is inconsistent with the required outcome_check schema (win|loss) and cannot be reliably determined from this digest."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest contains no substantive behavioral content: all sections (M, T, E, C, S, X) are empty or state zero activity. No codes, coordination patterns, errors, or adaptations can be evidenced. The outcome field is ambiguous (None) but is forced to 'loss' here only because terminal_tick=0 and survival=0/18000 imply the episode did not proceed; this is a low-confidence inference given the total absence of corroborating data. This unit likely represents an instrument failure (empty trace) rather than a scorable episode of model behavior.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "44f16a11599e858f826bfd1dda7bcd4def1e859dd20509d6ebedd0e73b600144",
+  "usage": {
+   "inputTokens": 608,
+   "outputTokens": 2237,
+   "totalTokens": 11402,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.03795,
+  "wall_s": 20.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:06:44Z"
+ }
+}

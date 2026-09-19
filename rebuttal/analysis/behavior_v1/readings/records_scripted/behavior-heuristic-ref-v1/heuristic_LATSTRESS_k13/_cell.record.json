@@ -1,0 +1,227 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1824,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1824
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1824
+     ],
+     "quote": "idle fraction median: 0.933"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell-level aggregate rather than a per-tick trace, covering the span t=0-1824 across three seeds of the heuristic controller on LATSTRESS at k13. All three seeds ended in loss at t=1824 with power as the first-offline lane, per the first-offline-lane histogram at t=0-1824. Deposit medians were flat and identical across seeds at t=2000, t=3500, t=4000, and t=8000 windows despite the episode terminating at t=1824, suggesting these bins reflect cumulative or windowed reporting beyond the actual survival horizon. The idle fraction of 0.933 reported for t=0-1824 indicates the agents (or controller) spent the overwhelming majority of ticks not gathering, consistent with a controller that failed to sustain power supply before integrity collapse at t=1824. No finer-grained cycle table, event log, or per-agent breakdown is present in this digest, so no lane-level buffer trajectory or specific error events can be cited.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   1824
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=1824, and the idle fraction across the episode was 0.933.",
+  "why": "The digest only provides aggregate statistics (cell aggregate and per-seed summary lines), so the mechanism behind the high idle fraction and power starvation cannot be traced to specific decisions, dispatches, or buffer events."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_vs_survival",
+   "definition": "correlate per-seed idle fraction (from A cell aggregate) with terminal tick and first-offline lane across heuristic k-sweep cells",
+   "why": "This episode shows a very high idle fraction (0.933) coincident with an early loss (t=1824) driven by power starvation, suggesting idle time may be a strong leading indicator of lane collapse under LATSTRESS at this k value",
+   "evidence_ticks": [
+    0,
+    1824
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "idle fraction median: 0.933"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 403t"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1824
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k13"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the deposit-by-tick windows (2000, 3500, 4000, 8000) mean given the episode terminates at t=1824? Are these misaligned bin labels or cumulative counts from a longer nominal horizon?",
+  "What specific dispatches or gather/process cycles produced the 0.933 idle fraction?",
+  "Is there a per-agent breakdown (A0, A1) or event log (E.*) available for this unit that was omitted from this digest?",
+  "What is the k13 parameter setting and how does it map to the realized dispatch gap referenced in the rubric (LATSTRESS ~8.8 holdable gap)?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only a cell-level (A) aggregate with no T cycle table, E event log, C controller turn use, S compaction summaries, or X step list, so most codebook evidence rules requiring cycle- or event-level citations cannot be applied.",
+  "Deposit-by-tick labels (2000, 3500, 4000, 8000) exceed the reported terminal tick of 1824, indicating either stale/misaligned binning or a reporting window inconsistent with the survival horizon shown."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it is a pure cell/seed aggregate with no per-tick, per-cycle, or per-event detail. Most codes and rubric dimensions that require T/E/C/S/X evidence cannot be assigned beyond what the aggregate lines directly support (outcome, first-offline lane, idle fraction, cycle-length median). Coverage attestation lists only the single 'A' aggregate section since no A<agent>.C<n> or E.<n> segment ids appear anywhere in the digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ae018ada659228b831f3bbf82bf4135ba361bfca481033d7e86e148f68cb3e9a",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 2704,
+   "totalTokens": 11726,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04452,
+  "wall_s": 25.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:26:53Z"
+ }
+}

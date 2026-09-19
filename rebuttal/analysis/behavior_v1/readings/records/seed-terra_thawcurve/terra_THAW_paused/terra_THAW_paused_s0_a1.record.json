@@ -1,0 +1,477 @@
+{
+ "unit_id": "seed-terra_thawcurve/terra_THAW_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1372,
+      2232
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      640,
+      1611
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 14, 'biofilter': 3, 'power': 43}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 21, 'thermal': 24, 'biofilter': 24}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      640,
+      1611
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u | >Z0 269t | process x4 | deposit x2 thermal [T 19.6->25.3] deposit x2 biofilter [B 21.0->24.8]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      13216,
+      13216
+     ],
+     "quote": "power first < 25% of max (12.42/50)"
+    },
+    {
+     "ticks": [
+      13010,
+      13908
+     ],
+     "quote": "deposit x4 power [P 9.5->20.4]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      10839,
+      11593
+     ],
+     "quote": "Z0>Z5 200t | gather x4 node13x2 node12x2 cryo/xeno 20u"
+    },
+    {
+     "ticks": [
+      13009,
+      14398
+     ],
+     "quote": "Z0>Z6 353t | gather x4 node14x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      16054,
+      16054
+     ],
+     "quote": "Late-game drains are approximately thermal .0072/tick, power .0119/tick, bio .0033/tick."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=771 dispatch=453 dispatch_all=453 observe=5 clock=312 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      17630,
+      17630
+     ],
+     "quote": "A1 move_to(target_zone=0) -> pending STALE(ended,age=192)"
+    },
+    {
+     "ticks": [
+      17437,
+      17437
+     ],
+     "quote": "A1 gather(resource_node=11) -> started STALE(arrival_bet,age=370)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1610,
+      1610
+     ],
+     "quote": "Agent 0 is IN Z3, energy 85.25, inventory: slots 0,1,2 each CryoCrystal 5 q=.9, slot 3 empty."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      16054,
+      16054
+     ],
+     "quote": "I accidentally tried Agent0 processing Agent1\u2019s thermal inventory at tick15480; it failed harmlessly."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      12408,
+      12408
+     ],
+     "quote": "70% T=25.2/50 P=21.2/50 B=44.3/50 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_power_priority",
+   "definition": "Controller consistently prioritizes power lane over thermal/biofilter across most of the episode despite adequate runway elsewhere.",
+   "evidence": [
+    {
+     "ticks": [
+      10773,
+      10773
+     ],
+     "quote": "power is lowest (~18)."
+    },
+    {
+     "ticks": [
+      14365,
+      14365
+     ],
+     "quote": "Power remains the recurring limiting resource."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean paused-arm win in which both agents ran full 4-slot batch trips throughout, with A0 specializing in power-lane crystal runs (e.g. t=1372-4033) and A1 running mixed ore/xeno thermal-biofilter trips to Z1 (e.g. t=640-8404). Power stayed the tightest lane throughout, crossing below 25% at t=13216 and repeatedly flagged in compaction summaries as the priority lane (t=10773, t=14365). Newly unlocked zones Z5 and Z6 were used promptly after thaw crossed 0.5 (t=11112, t=13008), with A1 running a Z5 mixed trip at t=10839-11593 and A0 a Z6 ore run at t=13009-14398, showing good reactivity to the thaw ramp. A minor mechanics error occurred at t=15479 when A0 attempted to process an empty input slot, but this caused no lasting damage, and the terminal segment (t=17439-18000) shows stale dispatch flags but the episode reached the horizon at t=18000 with integrity at 100 the entire time.",
+ "notable_failure": {
+  "ticks": [
+   15479,
+   15479
+  ],
+  "what": "A0 attempted process(input_slot=0,station=0) which failed with 'input slot does not contain a raw resource'",
+  "why": "The controller misjudged the current inventory/slot state, a single one-off failed precondition rather than a repeated loop, consistent with a minor state-tracking slip noted in the compaction summary at t=16054 ('I accidentally tried Agent0 processing Agent1's thermal inventory at tick15480; it failed harmlessly')."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_priority_deposit_share",
+   "definition": "fraction of total deposits directed to the power lane over rolling 2000-tick windows, computed from the T table lane_mix and deposit lines",
+   "why": "The episode shows a persistent power-first prioritization strategy (lane_mix power=43 for A0) that a rolling deposit-share metric would quantify against buffer_max thresholds",
+   "evidence_ticks": [
+    1372,
+    10773,
+    14365
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate_terminal",
+   "definition": "count of STALE flags per decision in the final 10% of horizon versus overall episode rate, from E.1 and terminal segment lines",
+   "why": "STALE flags cluster in the terminal segment (t=17064-18000) at a higher rate than the overall 26/454 baseline reported at E.1",
+   "evidence_ticks": [
+    17630,
+    17437,
+    17065
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=33.9/50 P=12.7/50 B=29.3/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={1: 1, 4: 17}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13216,
+     13216
+    ],
+    "quote": "power first < 25% of max (12.42/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12408,
+     12408
+    ],
+    "quote": "70% T=25.2/50 P=21.2/50 B=44.3/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=6287t (34.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:20 A1:29"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "observe=5 clock=312 get_rules=0 no_tool=0 fail=1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10839,
+     11593
+    ],
+    "quote": "Z0>Z5 200t | gather x4 node13x2 node12x2 cryo/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     15479,
+     15479
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     16054,
+     16054
+    ],
+    "quote": "Processed output consistently lands in slot0 when an empty slot exists; deposits are instant but advance 1 tick."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=thaw_econ133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the 26 stale-basis dispatches (E.1) concentrated near compactions or evenly distributed across the episode?",
+  "Did the single failed_precondition at t=15479 have any downstream effect on the subsequent deposit cadence at t=14399-15544?",
+  "What was the actual inventory state at t=15479 that caused the process failure, versus the summary's claim it was harmless?"
+ ],
+ "instrument_concerns": [
+  "The digest reports zero observe turns for most 1800-tick controller bins (t=1800-3600, t=3600-5400, etc.) alongside high wait_for counts, suggesting the paused arm's clock-passing mechanism may obscure true decision cadence.",
+  "STALE flags appear heavily in the terminal segment (t=17064-18000) but E.1's aggregate rate (26/454) does not distinguish terminal-segment concentration from the raw event log alone."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a strong paused-arm win with clear role division (A0 power-focused, A1 thermal/biofilter-focused with power support), consistent 4-slot batching, and good reactivity to zone unlocks. The single failed_precondition at t=15479 and the STALE flags in the terminal window are the only mechanical blemishes; neither affected the win outcome. Compaction summaries (S.1-S.9) show explicit, largely consistent plan articulation across all 9 compactions with only minor mechanics uncertainty (output slot behavior, noted and self-corrected).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a8853f1054bc8004ff256b01d8300eb8c8b94b0314b44ffb1797ff8a9289b432",
+  "usage": {
+   "inputTokens": 20360,
+   "outputTokens": 4498,
+   "totalTokens": 33415,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.13112,
+  "wall_s": 40.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:50:37Z"
+ }
+}

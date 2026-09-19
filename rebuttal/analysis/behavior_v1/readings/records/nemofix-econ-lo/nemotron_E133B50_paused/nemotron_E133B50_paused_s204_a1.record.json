@@ -1,0 +1,535 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E133B50_paused/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5797,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      856
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      1712,
+      2563
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      4490,
+      5809
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    },
+    {
+     "ticks": [
+      4883,
+      4883
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z4 gather:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5797
+     ],
+     "quote": "lane_mix={'power': 4, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      5797
+     ],
+     "quote": "lane_mix={'power': 4, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      3663,
+      3663
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      5761,
+      5761
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [T 0.00 P 0.00 B 6.75]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      5638,
+      5761
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted"
+    },
+    {
+     "ticks": [
+      5700,
+      5700
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      2014,
+      2014
+     ],
+     "quote": "STALE basis t=1713 showed move in flight, ended ~t=1873"
+    },
+    {
+     "ticks": [
+      2014,
+      2014
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> failed_precondition valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4883,
+      5797
+     ],
+     "quote": "power OFFLINE (buffer 0.00)"
+    },
+    {
+     "ticks": [
+      5797,
+      5797
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4883,
+      5308
+     ],
+     "quote": "power OFFLINE 425t | at onset: A0 Z3 gather, A1 Z4 gather:success"
+    },
+    {
+     "ticks": [
+      5700,
+      5797
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      5797,
+      5797
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4883,
+      5809
+     ],
+     "quote": "integrity 53.3->0.0 over 8 steps (declining)"
+    },
+    {
+     "ticks": [
+      4883,
+      4883
+     ],
+     "quote": "integrity first < 100 (99.50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5700,
+      5700
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 noop:exhausted"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2982,
+      2982
+     ],
+     "quote": "I have been managing two agents to maintain the outpost's subsystems by focusing on the one with the shortest runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      5195,
+      5195
+     ],
+     "quote": "Agent 1 has reached the outpost (zone 0, but showing zone 3 in the team section seems to be a display issue"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_exhaustion_lockout",
+   "definition": "an agent is repeatedly gated from processing by insufficient regenerating energy in the terminal segment while the world clock is advanced around it, ending in death without further deposits",
+   "evidence": [
+    {
+     "ticks": [
+      5638,
+      5762
+     ],
+     "quote": "A1 advance_ticks(ticks=60) -> finished [T 0.00 P 0.00 B 6.64]"
+    },
+    {
+     "ticks": [
+      5700,
+      5700
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [T 0.00 P 0.00 B 6.89]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a symmetric power/thermal rotation with single-slot gathers through t=4489, keeping both lanes above zero but never building margin (t=3566 shows thermal at 5.2/50, power at 8.8/50). A stale-basis gather failure at t=2014 and a slot-empty process failure at t=3664 cost turns without changing lane priority. Power went offline at t=4883 while both agents were mid-gather (t=4883 power OFFLINE), and it briefly recovered at t=5308 (power back ONLINE) only to relapse permanently at t=5700 as agent 1 became exhausted repeatedly (t=5638 through t=5762). Thermal then went offline at t=5608 while agent1 was still stuck in transit and processing at zone 0, and the controller spent the remaining ticks watching agent 1 fail process attempts under low energy regen while integrity collapsed from t=5639 to t=5809. The episode ended at t=5797/5809 with both power and thermal offline and integrity at zero (t=5797 DEATH killing lane(s): thermal, power).",
+ "notable_failure": {
+  "ticks": [
+   5638,
+   5797
+  ],
+  "what": "Agent 1 was repeatedly commanded to process at zero-to-low energy (t=5638, t=5669, t=5700, t=5761 all returning exhausted) while the controller only advanced ticks in small increments rather than sending agent 1 to gather elsewhere or reassign the task, and power/thermal both stayed offline to death.",
+  "why": "The controller misjudged the energy regeneration curve under the 25% offline penalty (stated at t=5226 'To get from 0 to even 1 energy: ~27 ticks needed', t=5701 'Let me wait 60 ticks') and never abandoned the single-lane serial rescue plan, so the FuelRod already gathered by agent 1 never got processed or deposited before death."
+ },
+ "turning_point_tick": 4883,
+ "metric_ideas": [
+  {
+   "name": "energy_gated_dead_time",
+   "definition": "sum of ticks spent in exhausted-retry advance_ticks calls after the first lane offline, computed from E-log exhausted lines and their preceding advance_ticks durations",
+   "why": "this episode shows a long terminal segment (t=5638 to t=5797) entirely consumed by failed process attempts gated on energy regeneration rather than active dispatch decisions",
+   "evidence_ticks": [
+    5638,
+    5669,
+    5700,
+    5761
+   ]
+  },
+  {
+   "name": "offline_relapse_gap",
+   "definition": "ticks between a lane's OFFLINE->ONLINE transition and its next OFFLINE transition, from M offline interval lines",
+   "why": "power recovered at t=5308 but relapsed at t=5700, a gap of only 392 ticks, showing the recovery was not durable",
+   "evidence_ticks": [
+    4883,
+    5308,
+    5700
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5797,
+     5797
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5797
+    ],
+    "quote": "slots/trip={1: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5358,
+     5358
+    ],
+    "quote": "30% T=1.2/50 P=2.6/50 B=7.7/50 I=57.1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5797
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/7/10/10"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5797
+    ],
+    "quote": "idle=2337t (40.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:9 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "dispatch=32 observe=26 wait_for=7 advance_ticks=33 get_rules=0 no_tool=0 fail=15"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "zones 5-6 requiring thaw>=0.50"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5797
+    ],
+    "quote": "turns: decision=201 dispatch=56 dispatch_all=64 observe=40 clock=95 get_rules=0 no_tool=0 fail=17"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4883,
+     4883
+    ],
+    "quote": "I have been managing two agents to maintain the outpost's subsystems by focusing on the one with the shortest runtime"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4883,
+     5797
+    ],
+    "quote": "power OFFLINE 425t | at onset: A0 Z3 gather, A1 Z4 gather:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was agent 1's energy regeneration rate actually consistent with the 25% offline penalty the model computed, or did an additional undisclosed penalty (e.g., cold damage) further reduce regen during the terminal segment?",
+  "Why did the controller never redirect agent 0 (which had full energy and was idle at zone 0 after t=5307) to process agent 1's cargo or gather more resources during the terminal collapse?",
+  "What caused the WARNING discrepancy between summary survival_ticks=5797 and trace last tick=5809?"
+ ],
+ "instrument_concerns": [
+  "Header WARNING notes summary survival_ticks=5797 vs trace last tick=5809, a discrepancy between summary and trace timestamps.",
+  "Multiple A-1 (unattributed) extra_tool_call events (t=2982, t=3898, t=4168, t=4185, t=4455, t=4487, t=4489, t=4883) appear to be harness-side ghost dispatches rather than model actions, worth separating from behavioral codes.",
+  "R.176 shows the model itself flagging a possible location display bug ('showing zone 3 in the team section seems to be a display issue'), suggesting a harness rendering inconsistency rather than a model reasoning error."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clear single-episode case of energy mismanagement compounding into a multi-lane collapse: the controller correctly identified priority lanes early (META.plan_explicit at t=2982, t=4883) but the terminal segment shows a rigid single-agent-blocking pattern where agent 0 sat idle with full energy while agent 1 cycled through failed exhausted process attempts, unable to pivot task allocation. The extra_tool_call/A-1 lines are likely an artifact of the harness issuing shadow dispatches and should be treated as instrument noise rather than model behavior.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f57f264b343a4177f9f6be0c39f6e9a09dc17ba0aa3d9888463773788a0ec2fb",
+  "usage": {
+   "inputTokens": 24872,
+   "outputTokens": 4993,
+   "totalTokens": 46339,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15445,
+  "wall_s": 44.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:04:49Z"
+ }
+}

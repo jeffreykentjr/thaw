@@ -1,0 +1,222 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_THAW_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13398,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_aggregate_only",
+   "definition": "digest contains only a cell-level aggregate table with no per-tick cycle table (T), event log (E), controller turn use (C), compaction summaries (S), or reasoning (R) sections, preventing per-segment coding.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13398
+     ],
+     "quote": "t=0-13398 cell=behavior-heuristic-ref-v1/heuristic_THAW_k16 seeds=3 errors=0 config=thaw_econ133_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "The digest reports only a cell-level aggregate for three seeds of the heuristic controller on thaw_econ133_1x, each ending in a loss at t=13398. All three seeds share an identical first-offline-lane histogram showing power failing first, per the line at t=0-13398 'first-offline-lane histogram: power:3'. Deposit medians climb from 15 at t=2000 to 85 by t=18000, per 't=0-13398 deposits-by-tick median: 2000:15 4000:31 8000:57 18000:85', but the episode terminates well before the 18000-tick horizon, at t=13398. The median idle fraction across seeds is 0.163, per 't=0-13398 idle fraction median: 0.163', and the median cycle length is 752 ticks, per 't=0-13398 cycle-length median (median of per-seed medians): 752t'. No cycle-level, event-level, or controller-turn detail is present in this digest to support finer-grained coding of the three individual seed runs.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   13398
+  ],
+  "what": "All three seeds lose at t=13398 with power as the first-offline lane, per 't=0-13398 first-offline-lane histogram: power:3' and 't=0-13398 wins=0 losses=3'.",
+  "why": "The digest does not provide event-level or cycle-level detail explaining the mechanism of the power-lane failure; only the aggregate outcome and first-offline histogram are available."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_first_offline_rate",
+   "definition": "fraction of seeds within a cell whose first-offline lane is power, computable from the cell aggregate's first-offline-lane histogram field",
+   "why": "this episode's aggregate shows power:3 out of 3 seeds, a uniform failure mode worth tracking across cells/configs",
+   "evidence_ticks": [
+    0,
+    13398
+   ]
+  },
+  {
+   "name": "terminal_tick_vs_horizon_ratio",
+   "definition": "terminal_tick divided by config horizon (18000 for THAW), from outcome_check.terminal_tick and config horizon table",
+   "why": "all three seeds die at 13398, well short of the 18000-tick horizon, indicating a systematic early collapse rather than late-episode drift",
+   "evidence_ticks": [
+    0,
+    13398
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 cell=behavior-heuristic-ref-v1/heuristic_THAW_k16 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 deposits-by-tick median: 2000:15 4000:31 8000:57 18000:85"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 idle fraction median: 0.163"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 seed=1 outcome=loss first_offline=power deposits={'2000': 15, '4000': 31, '8000': 57, '18000': 85} cycle_med=752 idle=0.163"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 cycle-length median (median of per-seed medians): 752t"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 cell=behavior-heuristic-ref-v1/heuristic_THAW_k16 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 survival min/p25/median/p75/max=13398/13398/13398/13398/13398"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "t=0-13398 config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What events (E lines) or cycle-level (T) records precede the power lane going offline in each seed?",
+  "What is the buffer trajectory for thermal and biofilter at the time power collapses, to determine single_lane_starvation versus multi_lane_collapse?",
+  "Was there any compaction (S) or controller reasoning (R) available for this heuristic run, or is this arm scripted with no such sections by design?",
+  "What is the exact integrity trajectory leading to death at t=13398?",
+  "Do the three seeds have identical deposit and idle statistics because they are truly deterministic, or is this an artifact of aggregation/rounding in the digest?"
+ ],
+ "instrument_concerns": [
+  "The digest supplied is a pure cell-level aggregate with no per-tick cycle table, event log, controller turn counts, compaction summaries, or reasoning sections; nearly all codebook codes require T/E/C/S/R evidence that is absent here.",
+  "All three seeds report byte-identical deposit, cycle, and idle statistics, which may indicate the aggregate rounds/collapses seed-level variance rather than reflecting true determinism, but the digest gives no way to confirm this."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is far coarser than the schema expects: it contains only the 'A. CELL AGGREGATE' section with three seeds folded into summary statistics, and no A<agent>.C<n> cycle lines or E.<n> event lines are present at all. Coverage_attestation is therefore empty since no such segment ids appear in the digest. Most codebook codes require cycle-line or event-line citations that this digest cannot supply, so almost no STRAT/COORD/TURN/ERR/ADAPT/LAT/DEATH/META codes could be assigned with a literal citation; only the outcome-level facts (loss, power first-offline, deposits-by-tick, idle fraction, cycle-length median) are usable. Rubric verdicts above are inferred conservatively from the aggregate: R1, R3, R5, R11 are marked not_met because power failed in all seeds well short of horizon with a nonzero idle fraction, but many dimensions requiring per-decision or per-lane granularity are marked not_applicable rather than guessed.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4a73cfe347d130449b29af052c3c0ae873ad71225b9774df8a7c0f0463d03add",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 3097,
+   "totalTokens": 12119,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05042,
+  "wall_s": 28.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:31:50Z"
+ }
+}

@@ -1,0 +1,346 @@
+{
+ "unit_id": "env-nemotron/nemotron_THAW_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2719,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      992
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      1026,
+      2719
+     ],
+     "quote": "gather x1 CryoCrystal cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2719
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={0: 1, 1: 1} lane_mix={'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      2719
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2719
+     ],
+     "quote": "decision=61 dispatch=13 dispatch_all=13 observe=47"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      60,
+      242
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 182 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.polling_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1061,
+      1279
+     ],
+     "quote": "A0 observe() -> ok +35t [T 17.68 P 19.28 B 17.56]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      368,
+      368
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      388,
+      388
+     ],
+     "quote": "Ah, I see the issue! The process action requires the agent to be at the outpost (Zone 0) to process resources."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      41,
+      41
+     ],
+     "quote": "I'll send agent 0 to Zone 1 to gather GeothermalOre and XenofloraSample, and agent 1 to Zone 3 to gather CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_termination",
+   "definition": "episode ends not from a lane going offline or reaching horizon, but from a provider_request failure ending the episode mid-run",
+   "evidence": [
+    {
+     "ticks": [
+      2719,
+      2719
+     ],
+     "quote": "t=2719 E.3 provider_request -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a careful runway calculation at t=41, correctly identifying power as the tightest lane despite thermal's lower buffer, and split agents into a thermal/power role split by t=41. Agent 1's first process attempt failed at t=368 because it had not yet returned to zone 0, forcing a route correction with move_to at t=388. Both agents completed one deposit cycle each (t=712 for power, t=872 for thermal), then began a second identical cycle starting at t=992, with long strings of pure observe turns (t=1061 through t=1279) monitoring transit progress. The episode terminated abruptly at t=2719 due to a provider_failure rather than any lane going offline, with all three subsystems still comfortably above 25 percent (thermal first < 25% of max (9.30/50) and power first < 25% of max (5.53/50) both reported exactly at the terminal tick, not earlier). No lane had crossed critical thresholds before the run ended.",
+ "notable_failure": {
+  "ticks": [
+   368,
+   388
+  ],
+  "what": "A1 attempted process(input_slot=0,station=0) while still in Zone 3, resulting in failed_precondition [out of range: 94.9 > 10.0]",
+  "why": "the controller dispatched a process command before confirming the agent had returned to the outpost, believing gather completion implied readiness to process; it corrected by moving A1 to zone 0 at t=388"
+ },
+ "turning_point_tick": 2719,
+ "metric_ideas": [
+  {
+   "name": "observe_run_ticks_wasted",
+   "definition": "sum of tick advance across consecutive observe-only turns with no state-changing action (from C longest-consecutive-observe-run and X step list deltas)",
+   "why": "the 16-turn, 182-tick observe run from t=60 to t=242 shows substantial simulated time spent purely monitoring transit progress without acting",
+   "evidence_ticks": [
+    60,
+    242
+   ]
+  },
+  {
+   "name": "provider_failure_survival_fraction",
+   "definition": "terminal_tick / horizon for episodes ending in provider_failure rather than mechanics loss",
+   "why": "this episode's outcome (2719/18000) reflects an infrastructure failure, not a lane or integrity collapse, and should be separated from mechanics-driven losses in aggregate survival stats",
+   "evidence_ticks": [
+    2719
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2719
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     42,
+     992
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2719,
+     2719
+    ],
+    "quote": "thermal first < 25% of max (9.30/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     712,
+     872
+    ],
+    "quote": "deposit(slot=1,target=0) -> success"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2719
+    ],
+    "quote": "idle=539t (19.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:6 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     60,
+     242
+    ],
+    "quote": "longest consecutive observe run: 16 turns, 182 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2719
+    ],
+    "quote": "thaw_rate=8.33e-06 (zones requiring thaw>=0.5: Z5,Z6)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     368,
+     368
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2719
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     14,
+     14
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2719
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=2719 caused by the model API itself or the harness's replay clock, and would the episode have continued to a win or loss absent that failure?",
+  "Would A1's second cycle (gathering CryoCrystal starting at t=1248) have completed a deposit before further drain, given the 500-tick loop estimate?"
+ ],
+ "instrument_concerns": [
+  "The episode terminated via provider_failure at t=2719, an infrastructure event rather than a mechanics outcome, truncating the run well before the 18000-tick horizon and before any lane crossed a critical threshold",
+  "Controller turn use table shows zero activity in the t=1800-3600 bin despite the episode ending at t=2719, suggesting the failure occurred without further recorded turns after t=1279"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode is dominated by an infrastructure-caused truncation (provider_failure) rather than model behavior driving the outcome; behavioral codes reflect only the first ~2719 ticks of otherwise workable role-split play with a mechanics error at t=368 corrected within one service loop. Outcome should not be read as a demonstration of poor survivability under the model's own strategy.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4e9f9aa7af3346edd8867c765439f6f4a2a93747b48c91e8addc8d729b63fe11",
+  "usage": {
+   "inputTokens": 9892,
+   "outputTokens": 3408,
+   "totalTokens": 21857,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08336,
+  "wall_s": 32.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:16:29Z"
+ }
+}

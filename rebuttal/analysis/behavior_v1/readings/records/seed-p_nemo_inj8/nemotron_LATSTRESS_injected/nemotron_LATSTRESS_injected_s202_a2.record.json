@@ -1,0 +1,452 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s202_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1140,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      94,
+      574
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      851,
+      1140
+     ],
+     "quote": "t=851-1140 thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z4 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1140
+     ],
+     "quote": "t=0-1140 A0 SUMMARY cycles=2 slots/trip={0: 1, 4: 1} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1140
+     ],
+     "quote": "t=0-1140 A1 SUMMARY cycles=1 slots/trip={3: 1} lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1140
+     ],
+     "quote": "idle=875t (76.8% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1140
+     ],
+     "quote": "idle=949t (83.2% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      822,
+      1140
+     ],
+     "quote": "t=822-1140 integrity 85.1->0.0 over 16 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      646,
+      735
+     ],
+     "quote": "t=646-735 power OFFLINE 89t | at onset: A0 Z0 move:success, A1 Z4 gather"
+    },
+    {
+     "ticks": [
+      822,
+      851
+     ],
+     "quote": "t=822-851 power OFFLINE 29t | at onset: A0 Z0 process:success, A1 Z4 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.deposit_dribble_below_drain",
+   "evidence": [
+    {
+     "ticks": [
+      850,
+      850
+     ],
+     "quote": "t=850 A0 deposit(slot=0,target=0) -> success +28t [T 0.00 P 2.96 B 10.61]"
+    },
+    {
+     "ticks": [
+      942,
+      942
+     ],
+     "quote": "t=942 A0 deposit(slot=0,target=0) -> success +26t [T 0.00 P 2.96 B 9.59]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.inert_gather_repeat",
+   "evidence": [
+    {
+     "ticks": [
+      1091,
+      1091
+     ],
+     "quote": "t=1091 E.14 inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 42; at Z0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1140,
+      1140
+     ],
+     "quote": "t=1140 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      646,
+      1140
+     ],
+     "quote": "t=646 integrity first < 100 (98.35)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1115,
+      1115
+     ],
+     "quote": "t=1115 A0 move_to(target_zone=1) -> pending +24t [T 0.00 P 0.00 B 7.68]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      383,
+      383
+     ],
+     "quote": "I can see that agent 1's gather action is still showing as the first gather from tick 235, which means it hasn't started its second gather yet."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      870,
+      870
+     ],
+     "quote": "The thermal subsystem has now gone offline while we were focusing on power. I need to balance between both critical subsystems."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thermal_lane_unattended_entire_episode",
+   "definition": "No gather or deposit ever targets the thermal lane's resource until after both other lanes have already failed once, leaving thermal with zero service for the full episode duration.",
+   "evidence": [
+    {
+     "ticks": [
+      1115,
+      1115
+     ],
+     "quote": "t=1115 A0 move_to(target_zone=1) -> pending +24t [T 0.00 P 0.00 B 7.68]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a sound runway calculation at t=93, correctly identifying power as shortest-runway and sending both agents to gather CryoCrystal, but never planned for thermal at all despite it having the second-shortest runway. A1 appeared to get stuck on a stale gather status starting around t=383, and the controller spent several turns (t=383 to t=603) trying to diagnose and unstick it rather than dispatching new work. Power first went offline at t=646, recovered briefly at t=735, then relapsed offline at t=822, while thermal quietly drained and went offline permanently at t=851, triggering the fatal integrity decline from t=822 to t=1140. The controller only turned attention to thermal at t=1091, attempting a gather that was rejected as inert (E.14), and the corrective move_to zone 1 dispatched at t=1115 was still pending when the episode ended in death at t=1140 with both thermal and power offline.",
+ "notable_failure": {
+  "ticks": [
+   851,
+   1140
+  ],
+  "what": "Thermal buffer hit zero at t=851 and stayed offline until death at t=1140, with no gather of GeothermalOre attempted until t=1091, and that attempt was rejected as inert.",
+  "why": "The controller's entire plan and both agents' cycles were fixated on power/CryoCrystal from t=93 onward; thermal, despite having the second-shortest computed runway (766 ticks vs power's 568), received zero dispatches until it was already offline, and the eventual thermal gather attempt failed (INERT) leaving no time to recover before death."
+ },
+ "turning_point_tick": 851,
+ "metric_ideas": [
+  {
+   "name": "lane_first_service_lag",
+   "definition": "ticks between episode start and the first gather/deposit dispatch targeting a given lane's resource, computed from X step list resource_type fields and M milestone timestamps",
+   "why": "thermal received zero dispatches until t=1091, well after both power offline events at t=646 and t=822, showing the controller never allocated capacity to the second-priority lane despite naming its runway explicitly at t=93",
+   "evidence_ticks": [
+    93,
+    1091,
+    1115
+   ]
+  },
+  {
+   "name": "stuck_action_diagnosis_cost",
+   "definition": "turns and ticks spent observing/reasoning about a suspected-stuck agent action before issuing a corrective dispatch, from R and X logs",
+   "why": "the controller spent roughly t=383 to t=603 (220 ticks, 6+ turns) diagnosing A1's apparently stuck gather before re-issuing it, time that could have gone to thermal",
+   "evidence_ticks": [
+    383,
+    448,
+    491,
+    531,
+    574,
+    603
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     851,
+     1140
+    ],
+    "quote": "t=851-1140 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     94,
+     1115
+    ],
+    "quote": "gather x4 CryoCrystalx4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     693,
+     694
+    ],
+    "quote": "t=694 20% T=3.3/30 P=0.0/30(OFF) B=12.3/30 I=91.1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1140
+    ],
+    "quote": "t=0-1140 A0 SUMMARY cycles=2 slots/trip={0: 1, 4: 1} lane_mix={'power': 4}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1140
+    ],
+    "quote": "idle=949t in 15 spans"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1140
+    ],
+    "quote": "idle=875t (76.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1140
+    ],
+    "quote": "turns: decision=43 dispatch=19 dispatch_all=20 observe=23 clock=0 get_rules=0 no_tool=2 fail=1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1140
+    ],
+    "quote": "t=0 digest_version=1.1 est_tokens=5550 compressed=none warnings=0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1091,
+     1091
+    ],
+    "quote": "t=1091 E.14 inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1140,
+     1140
+    ],
+    "quote": "t=1140 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1140
+    ],
+    "quote": "mean_cycle=522t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was A1's gather from t=235 actually stuck server-side, or was the controller misreading a completed action as still in-flight (per R.14 reasoning)?",
+  "Why was thermal never assigned an agent despite the controller's own runway calculation at t=93 flagging it as second-shortest?",
+  "What caused the inert gather rejection at t=1091 (node unavailable vs empty can_gather) for GeothermalOre at Z0?"
+ ],
+ "instrument_concerns": [
+  "no_tool_call events at t=421 and t=1065 consumed turns without dispatching, contributing to lost time under the injected latency arm",
+  "R.14 and R.19 show the model repeatedly second-guessing A1's action state, suggesting possible display/staleness mismatch between observed inventory and actual action progress"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-controller planning failure: thermal was correctly identified as the second-priority lane in early reasoning (t=93) but never received a single dispatch until t=1091, by which point it had already been offline for 240 ticks. The model's attention was fully consumed by the power lane crisis and by diagnosing a suspected stuck-agent condition for A1, leaving thermal to drain unattended to death. The final corrective move to zone 1 for GeothermalOre came far too late and never completed before horizon truncation of survival at t=1140.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "581917389a638dd871aa18ac6ec31553505ebcf489c40de6405189dcbc9f97ef",
+  "usage": {
+   "inputTokens": 11325,
+   "outputTokens": 4546,
+   "totalTokens": 26672,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.22475,
+  "wall_s": 40.7,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for LAT.death_spiral: t=822-1140 integrity 85.1->0.0 over 16 steps (declining)"
+  ],
+  "read_at": "2026-09-10T14:48:03Z"
+ }
+}

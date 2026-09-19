@@ -1,0 +1,552 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E133B50_replay_f3/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4994,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      130,
+      3608
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      149,
+      3594
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      3609,
+      4919
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      3595,
+      4948
+     ],
+     "quote": "gather x1 node11 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      1898,
+      1898
+     ],
+     "quote": "Agent 0 has been stationed at the outpost, handling processing and depositing FuelRods from CryoCrystal gathered by Agent 1."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={0: 1, 1: 1, 4: 1} lane_mix={'power': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={0: 1, 1: 1, 4: 1} lane_mix={'power': 5}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4021,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:success, A1 Z4 move"
+    },
+    {
+     "ticks": [
+      1518,
+      1518
+     ],
+     "quote": "thermal first < 25% of max (12.41/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1905,
+      2328
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight x4 (consecutive; first step 76)"
+    },
+    {
+     "ticks": [
+      2467,
+      3391
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight x5 (consecutive; first step 113)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1933,
+      1975
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    },
+    {
+     "ticks": [
+      2065,
+      2103
+     ],
+     "quote": "A1 deposit(slot=1,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      3438,
+      3438
+     ],
+     "quote": "A1 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,-,fuel2,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3425,
+      3425
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started +12t STALE(ended,age=12)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3371,
+      3371
+     ],
+     "quote": "A recurring issue is that deposit actions fail when attempted on slots containing CryoCrystal instead of processed goods (FuelRod)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      3594,
+      3594
+     ],
+     "quote": "However, power is still at ~15.70, which is below our target of >20. Let me continue focusing on power for a bit more"
+    },
+    {
+     "ticks": [
+      1518,
+      1518
+     ],
+     "quote": "thermal first < 25% of max (12.41/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4994,
+      4994
+     ],
+     "quote": "DEATH killing lane(s): thermal"
+    },
+    {
+     "ticks": [
+      4021,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:success, A1 Z4 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4021,
+      4994
+     ],
+     "quote": "integrity 100.0->0.0 over 31 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "decision=207 dispatch=49 dispatch_all=69 observe=115"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      164,
+      345
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 181 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      164,
+      345
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 181 ticks"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.item_type_deposit_confusion",
+   "definition": "the controller repeatedly attempts to deposit raw resource items instead of processed goods, misreading the mechanics semantics for many consecutive turns.",
+   "evidence": [
+    {
+     "ticks": [
+      1933,
+      1975
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened cleanly with a power-focused strategy at t=129, sending both agents to gather full four-slot CryoCrystal loads and successfully raising power from ~17.5 to ~26.3 by t=1303. From roughly t=1905 through t=3240, agent A1 fell into a long chain of interrupted processes and failed deposits attempting to deposit raw CryoCrystal instead of processed FuelRod, an error the model itself named in the compaction summary at t=3371. This churn consumed the runway of the neglected thermal lane, which had already crossed 25% of max at t=1518 and 10% at t=3010 while attention stayed on power, and thermal went fully offline at t=4021, triggering integrity decline that reached zero by t=4994. Even after the offline event the model continued reasoning about restoring power toward a >20 buffer target at t=4919 rather than addressing thermal, and the episode ended in a multi-lane-adjacent single-lane death on thermal at t=4994.",
+ "notable_failure": {
+  "ticks": [
+   1905,
+   3438
+  ],
+  "what": "Agent A1 spent from t=1905 to t=3438 stuck in repeated interrupted process and failed_precondition deposit calls, attempting to deposit raw CryoCrystal into the power target and misreading slot state after processing (e.g. depositing into an emptied slot at t=3438).",
+  "why": "The controller misunderstood that deposit requires processed goods (FuelRod) not raw ore, and re-dispatched deposit/process commands before prior actions completed, causing repeated interrupts; this consumed hundreds of ticks and turns while thermal's runway ran out unattended."
+ },
+ "turning_point_tick": 1905,
+ "metric_ideas": [
+  {
+   "name": "interrupt_chain_length",
+   "definition": "count of consecutive INTERRUPT events for one agent between successful actions, computed from the E event log timestamps and agent id.",
+   "why": "This episode shows a single agent (A1) accumulating dozens of interrupted process/deposit calls in a row (t=1905-3438), a pattern that directly consumed decision turns without progress.",
+   "evidence_ticks": [
+    1905,
+    2467,
+    3391
+   ]
+  },
+  {
+   "name": "lane_attention_skew",
+   "definition": "ratio of dispatches/deposits directed at the binding lane versus the neglected lane over a moving window, from the trace deposit records and buffer milestones.",
+   "why": "Power received all 5 deposits (lane_mix={'power': 5}) while thermal received zero, despite thermal crossing 25% and 10% thresholds earlier than power.",
+   "evidence_ticks": [
+    1518,
+    3010,
+    3241
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "lane_mix={'power': 5}"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3609,
+     4919
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4021,
+     4994
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:success, A1 Z4 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/8/10/10"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "idle=3741t (74.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:14 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     164,
+     345
+    ],
+    "quote": "longest consecutive observe run: 16 turns, 181 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1905,
+     3438
+    ],
+    "quote": "INTERRUPT A1 process dispatched while process in flight x5 (consecutive; first step 113)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3371,
+     3371
+    ],
+    "quote": "A recurring issue is that deposit actions fail when attempted on slots containing CryoCrystal instead of processed goods (FuelRod)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4021,
+     4994
+    ],
+    "quote": "integrity first < 100 (97.89)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the harness's failed_precondition messaging for 'target does not accept this item type' clearly distinguish raw versus processed items to the model, or is this a genuine UI/tool-surface ambiguity?",
+  "What was the exact energy/state basis that caused repeated process interrupts between t=1905 and t=3391 -- was this the harness re-issuing stale dispatches or the model re-sending commands before completion?",
+  "Was thermal ever explicitly considered by the model in its internal reasoning outside the pinned/flag/class R excerpts shown, or was it entirely absent from planning after t=129?"
+ ],
+ "instrument_concerns": [
+  "The digest shows a tool_error at t=3214 ('A1 </parameter deposit(slot=0,target=0) -> tool_error') suggesting a malformed tool call / parsing artifact rather than a model mechanics failure.",
+  "Turn-use table shows fail=43 in the t=1800-3600 bin and fail=44 dispatch bin, largely attributable to the same interrupt/failed_precondition chain rather than independent errors, risking double counting in aggregate error metrics.",
+  "The digest's E.2 STALE flag rate (1/92) undercounts what appears to be a much larger repeated interrupt problem not tagged STALE, suggesting the STALE flag and the interrupt event are distinct instrumentation channels that should be read together."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane (thermal) starvation death driven by a mechanics confusion about deposit targets (raw ore vs processed goods) that consumed agent A1's attention for roughly 1500 ticks (t=1905-3438) while the neglected lane (thermal) ran to zero. The model's own compaction summary at t=3371 explicitly names the mistake, which is unusually self-aware, but the episode shows the insight did not change behavior in time: thermal went offline shortly after at t=4021 and integrity bled to zero by t=4994 with the model still focused on restoring power (t=4919 reasoning). The R3/R9/R10 rubric misses are strongly evidenced; R1 is a partial call since power itself was arguably served reasonably, but two of three lanes (thermal, and biofilter approaching critical at t=3276) were neglected.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "66cf30aeeddf76cf4c10677bca662e445dbee8631ae6a155ce46a6ddd5a64bfa",
+  "usage": {
+   "inputTokens": 26138,
+   "outputTokens": 5169,
+   "totalTokens": 47781,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16089,
+  "wall_s": 46.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:05:44Z"
+ }
+}

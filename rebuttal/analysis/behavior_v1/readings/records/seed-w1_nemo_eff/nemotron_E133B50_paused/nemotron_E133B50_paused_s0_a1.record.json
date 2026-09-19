@@ -1,0 +1,535 @@
+{
+ "unit_id": "seed-w1_nemo_eff/nemotron_E133B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10576,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      5216,
+      6043
+     ],
+     "quote": "gather x1 node10 cryo 5u | >Z0 190t | process x1"
+    },
+    {
+     "ticks": [
+      7126,
+      7798
+     ],
+     "quote": "gather x1 node9 ore 5u | >Z0 160t | process x1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      8735,
+      8735
+     ],
+     "quote": "t=8735 power first < 10% of max (4.37/50)"
+    },
+    {
+     "ticks": [
+      8800,
+      9916
+     ],
+     "quote": "A1.C9 Z0>Z3 220t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10576
+     ],
+     "quote": "A0 SUMMARY cycles=14 slots/trip={1: 10, 3: 2, 4: 2} lane_mix={'power': 17, 'thermal': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      10576
+     ],
+     "quote": "A1 SUMMARY cycles=10 slots/trip={1: 9, 4: 1} lane_mix={'thermal': 8, 'biofilter': 2, 'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2609,
+      2609
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    },
+    {
+     "ticks": [
+      3213,
+      3213
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    },
+    {
+     "ticks": [
+      6250,
+      6250
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    },
+    {
+     "ticks": [
+      8543,
+      8543
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      7799,
+      7799
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=8068)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      8377,
+      8377
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0"
+    },
+    {
+     "ticks": [
+      10440,
+      10440
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      10576,
+      10576
+     ],
+     "quote": "DEATH killing lane(s): power, biofilter"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      10439,
+      10439
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1409,
+      1409
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      2943,
+      2943
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      5804,
+      5804
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      8766,
+      8766
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      10441,
+      10441
+     ],
+     "quote": "Agent 0 can move? It has very low energy, but can still move at half speed when exhausted?"
+    },
+    {
+     "ticks": [
+      10440,
+      10440
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10576
+     ],
+     "quote": "A1 SUMMARY cycles=10 slots/trip={1: 9, 4: 1} lane_mix={'thermal': 8, 'biofilter': 2, 'power': 3} mean_cycle=1056t idle=4891t (46.2% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.repeated_slot_geometry_misread",
+   "definition": "the controller repeatedly issues process on a slot with a stale offset argument (94.9 or 134.2) that the mechanics reject as out-of-range, without adapting the argument across many recurrences.",
+   "evidence": [
+    {
+     "ticks": [
+      1185,
+      1185
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    },
+    {
+     "ticks": [
+      2066,
+      2066
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      9933,
+      9933
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with full-slot gathers (t=2-2944) but degraded to single-slot trips for most of the episode, dropping to slots/trip={1: 10} for A0 by the summary at t=10576. Repeated failed_precondition errors with the same out-of-range distance argument recurred across the whole run, first at t=1185 and still occurring at t=9933, suggesting a persistent mechanics misunderstanding the model never corrected. All four compactions produced 'Summary unavailable' (t=1409, t=2943, t=5804, t=8766), likely contributing to the model repeating the same reasoning about drain rates and runway at nearly every decision instead of building on prior state. Power first went offline briefly at t=9641-9646 and integrity began declining only then, but the second power outage at t=10107 combined with biofilter offline at t=10439 triggered a fast integrity collapse from 98.9 to 0.0 by t=10576. In the terminal segment both agents were exhausted or stuck in failed process calls (t=10439-10441), unable to recover before horizon-death at t=10576.",
+ "notable_failure": {
+  "ticks": [
+   10107,
+   10576
+  ],
+  "what": "Power went offline a second time at t=10107 and biofilter followed at t=10439, and neither lane recovered before death at t=10576; both agents were exhausted (t=10440, t=10441) and A1 kept hitting failed_precondition on process at t=10439.",
+  "why": "The controller had spent most of the mid-episode on single-slot trips (A0 slots/trip={1: 10}) and repeatedly failed the same process call with an out-of-range distance argument, leaving buffers thin heading into the terminal window and agents too depleted in energy to close the gap once both lanes failed together."
+ },
+ "turning_point_tick": 9641,
+ "metric_ideas": [
+  {
+   "name": "repeated_arg_failure_rate",
+   "definition": "count of failed_precondition events sharing the same numeric argument (e.g. out-of-range distance value) divided by total process attempts, from the E event log",
+   "why": "this episode shows the same 94.9/134.2 out-of-range failure recurring at least six times (t=1185 to t=9933) without correction",
+   "evidence_ticks": [
+    1185,
+    1792,
+    2609,
+    3213,
+    6250,
+    7495,
+    8543,
+    9307,
+    9933,
+    10439
+   ]
+  },
+  {
+   "name": "summary_availability_rate",
+   "definition": "fraction of compactions producing a non-unavailable summary, from the S section",
+   "why": "all 4 compactions in this episode were unavailable (t=1409, 2943, 5804, 8766), likely forcing repeated re-derivation of runway math each time",
+   "evidence_ticks": [
+    1409,
+    2943,
+    5804,
+    8766
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9641,
+     10576
+    ],
+    "quote": "DEATH killing lane(s): power, biofilter"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10576
+    ],
+    "quote": "A0 SUMMARY cycles=14 slots/trip={1: 10, 3: 2, 4: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8735,
+     8735
+    ],
+    "quote": "t=8735 power first < 10% of max (4.37/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10576
+    ],
+    "quote": "deposits by 2000/4000/8000/final=13/21/31/35"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10576
+    ],
+    "quote": "A1 SUMMARY cycles=10 slots/trip={1: 9, 4: 1} lane_mix={'thermal': 8, 'biofilter': 2, 'power': 3} mean_cycle=1056t idle=4891t (46.2% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10576
+    ],
+    "quote": "A0 SUMMARY cycles=14 ... A1 SUMMARY cycles=10"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10576
+    ],
+    "quote": "turns: decision=324 dispatch=157 dispatch_all=159 observe=14 clock=136"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10576
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1185,
+     1185
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1409,
+     1409
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9641,
+     9641
+    ],
+    "quote": "t=9641 integrity first < 100 (99.30)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10576
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the recurring 'out of range: 94.9/134.2 > 10.0' failure a fixed argument the model kept resubmitting, or does the raw trace show it varying the argument slightly each time without success?",
+  "Did the paused arm's clock ticks (turns: clock=136) reflect genuine deliberation time or fixed per-turn overhead, and how did that interact with the 4 unavailable compactions?",
+  "What was A1's exact energy trajectory before t=8377 exhaustion, and could earlier energy management have avoided the terminal stall?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are 'Summary unavailable.' (t=1409, 2943, 5804, 8766), which likely forced the model to re-derive buffer/drain runway reasoning from scratch each time rather than build continuity, an instrument limitation on the summarizer rather than a pure model failure.",
+  "provider_response truncated_output_retry events recur (t=622, 1409, 2065, 5804, 7125, 9933) indicating the model's own outputs were being cut off by max_output_tokens, which may have truncated planning before action commitment."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a paused-arm Nemotron run with heavy per-decision reasoning (long R sidecar entries) but persistent unresolved mechanics errors (same out-of-range failure recurring across ~9000 ticks) and idle agent A1 at 46.2% idle. The death is a fast multi-lane collapse (power then biofilter) following a slow integrity bleed pattern that is compressed into the final ~900 ticks (t=9641 to t=10576), not a long gradual decline over 20% of horizon, so DEATH.integrity_bleed_slow was not assigned despite offline-to-death being multi_lane.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "336711638868c987b16e40623e4d5b44a0322b5f121eca179bfe04075b468bc7",
+  "usage": {
+   "inputTokens": 30864,
+   "outputTokens": 5178,
+   "totalTokens": 44599,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.17283,
+  "wall_s": 45.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:03:36Z"
+ }
+}

@@ -1,0 +1,455 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f4/s216_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1424,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      54,
+      549
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      83,
+      828
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      550,
+      1398
+     ],
+     "quote": "gather x2 node8x2 xeno 20u"
+    },
+    {
+     "ticks": [
+      829,
+      1424
+     ],
+     "quote": "gather x2 node10x2 cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1424
+     ],
+     "quote": "lane_mix={'thermal': 4, 'biofilter': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1424
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1424
+     ],
+     "quote": "idle=1200t (84.3% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1424
+     ],
+     "quote": "idle=1217t (85.5% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 30/54 dispatch turns (basis action already ended: 24; arrival bets while basis showed en route: 6; failed among stale: 10; basis age p50=53 max=118 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      445,
+      685
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      577,
+      685
+     ],
+     "quote": "A1 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "latency_advanced_ticks p50=22 p90=38 max=59 over 58 turns"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1424,
+      1424
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      955,
+      1315
+     ],
+     "quote": "integrity 100.0->21.3 over 14 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1421,
+      1421
+     ],
+     "quote": "A1 deposit(target=0,slot=1) -> failed_precondition valid=false +22t STALE(ended,age=82)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      955,
+      1424
+     ],
+     "quote": "power OFFLINE (buffer 0.00)"
+    },
+    {
+     "ticks": [
+      1399,
+      1424
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deposit_slot_mistiming",
+   "definition": "Repeated deposit attempts on slots that appear empty because the basis snapshot predates process completion, producing chained failed_precondition errors without changing dispatch strategy.",
+   "evidence": [
+    {
+     "ticks": [
+      445,
+      445
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1238,
+      1238
+     ],
+     "quote": "A0 deposit(target=0,slot=3) -> failed_precondition valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents batching four slots per trip on separate lanes (t=54-549 A0 on thermal/ore, t=83-828 A1 on power/cryo), consistent with the loose early economy. Under replay latency, stale-basis dispatches accumulate quickly (t=0 basis age p50=53 max=118), producing repeated failed_precondition deposit errors from t=445 through t=1421 as agents act on outdated slot-state snapshots. Power goes offline at t=955 and stays offline for 360 ticks until t=1315, while thermal first goes offline at t=1239-1259 and again permanently at t=1399, triggering a fast integrity collapse from 21.3 to 0.0 between t=1399 and t=1424. The terminal segment shows A0 stuck in a pending move (t=1398 move_to target_zone=1 +59t) while both lanes died simultaneously at t=1399, and the episode ends at t=1424 with integrity floor 0.00 and both thermal and power offline (t=1424 DEATH killing lane(s): thermal, power).",
+ "notable_failure": {
+  "ticks": [
+   955,
+   1424
+  ],
+  "what": "Power offline for 360 ticks (t=955-1315) while thermal later joins collapse at t=1399-1424, with both lanes dying together at the horizon-approaching terminal segment despite an initial recovery of power at t=1315.",
+  "why": "Chronic stale-basis dispatching (30/54 dispatch turns stale) caused repeated failed deposits that wasted turns and delayed replenishment, and the controller's slow, latency-costly cadence (realized_gap=25.81) left both lanes exposed simultaneously near the end, compounding into an unrecoverable multi-lane collapse."
+ },
+ "turning_point_tick": 955,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_failure_rate",
+   "definition": "count of dispatch turns flagged STALE that resulted in failed_precondition, divided by total dispatch turns (from E.2 and X step list STALE flags)",
+   "why": "This episode shows 10 of 30 stale dispatches failed outright, directly wasting turns under the replay clock and likely contributing to the death spiral",
+   "evidence_ticks": [
+    445,
+    480,
+    577,
+    685,
+    954,
+    1074,
+    1238,
+    1285,
+    1421
+   ]
+  },
+  {
+   "name": "offline_recovery_duration",
+   "definition": "ticks between an offline event and the corresponding back-online event per lane, from M/E offline lines",
+   "why": "power's 360-tick offline span (t=955 to t=1315) versus thermal's shorter 20-tick span (t=1239-1259) then permanent offline at t=1399 shows differential lane fragility worth quantifying",
+   "evidence_ticks": [
+    955,
+    1315,
+    1239,
+    1259,
+    1399
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     955,
+     1424
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     550,
+     1398
+    ],
+    "quote": "gather x2 node8x2 xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1035,
+     1035
+    ],
+    "quote": "t=1035 30% T=1.2/30 P=0.0/30(OFF) B=12.6/30 I=85.7"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1424
+    ],
+    "quote": "deposits by 2000/4000/8000/final=11/11/11/11"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1424
+    ],
+    "quote": "idle=1217t (85.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1424
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 30/54 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1424
+    ],
+    "quote": "digest_version=1.1 est_tokens=3865"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     445,
+     1421
+    ],
+    "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1424,
+     1424
+    ],
+    "quote": "t=1424 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1424
+    ],
+    "quote": "mean_cycle=670t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the controller's high stale-dispatch rate (30/54) primarily a byproduct of the replay clock's fixed latency advance, or did the model's own decision cadence exacerbate it?",
+  "Did the model ever recognize the power offline event at t=955 in its reasoning, and did it attempt to reprioritize power deposits afterward?",
+  "What caused A0's final move_to dispatch at t=1398 to remain pending through the death at t=1424 -- was this a dispatch timing artifact or a genuine controller decision made too late?"
+ ],
+ "instrument_concerns": [
+  "High stale-dispatch rate (30/54 dispatch turns, basis age up to 118 ticks) suggests the replay clock's fixed per-turn latency advance frequently invalidated the basis before the next dispatch, producing failed_precondition errors that may reflect harness timing rather than model reasoning error.",
+  "No compaction occurred (compactions=0) so META codes about summary/plan continuity could not be evaluated in this short 1424-tick episode."
+ ],
+ "confidence": "high",
+ "reader_notes": "Short truncated episode (1424 of 3500 ticks, survival ratio 0.407) with clear multi-lane collapse driven by cascading stale-basis deposit failures under replay latency. Both agents show very high idle fractions (84-85%) despite modest dispatch counts, consistent with LAT.command_starvation and TURN inefficiency under the clock rather than deliberate idling. The two offline events (power t=955-1315, thermal t=1239-1259 and t=1399-death) overlap only briefly before the terminal collapse, matching DEATH.multi_lane_collapse.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "038b4c64cd52cbf3bb58806d63713e1c08a5375d318558b33a68e83854689e59",
+  "usage": {
+   "inputTokens": 8865,
+   "outputTokens": 4336,
+   "totalTokens": 21758,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.0942,
+  "wall_s": 37.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:23:56Z"
+ }
+}

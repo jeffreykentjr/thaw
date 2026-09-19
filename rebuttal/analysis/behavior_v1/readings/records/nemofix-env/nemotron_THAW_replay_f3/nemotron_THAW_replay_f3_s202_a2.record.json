@@ -1,0 +1,500 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_replay_f3/s202_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6492,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      252,
+      1126
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      2717,
+      3713
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6492
+     ],
+     "quote": "A0 SUMMARY cycles=7 slots/trip={0: 1, 1: 6} lane_mix={'power': 4, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      6492
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={0: 1, 1: 5, 2: 1} lane_mix={'power': 5, 'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      5178
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather:started, A1 Z3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      6218,
+      6492
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z1@0.60 move:pending, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      570
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      1553
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      5421
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3557
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started +8t STALE(arrival_bet,age=34)"
+    },
+    {
+     "ticks": [
+      5303
+     ],
+     "quote": "A1 gather(resource_node=10) -> started +44t STALE(ended,age=94)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      6218,
+      6492
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z1@0.60 move:pending, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6057
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +38t [T 0.81 P 7.11 B 5.65]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      5178,
+      5846
+     ],
+     "quote": "power OFFLINE 668t | at onset: A0 Z3 gather:started, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      5846
+     ],
+     "quote": "power back ONLINE (offline since t=5178)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1784
+     ],
+     "quote": "I am managing two agents to keep the Thaw outpost alive by maintaining thermal, power, and biofilter subsystems. The power subsystem has the shortest runway (buffer/drain rate), so I am prioritizing CryoCrystal gathering from Zone 3 to produce FuelRods."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      2057
+     ],
+     "quote": "So thermal actually now has the shortest runway (1984 ticks), followed by power (2496 ticks), then biofilter (6678 ticks). I should shift my focus to thermal now!"
+    },
+    {
+     "ticks": [
+      2207
+     ],
+     "quote": "Now I should have both agents gather CryoCrystal from Zone 3."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6492
+     ],
+     "quote": "decision=244 dispatch=65 dispatch_all=65 observe=176"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      267,
+      459
+     ],
+     "quote": "longest consecutive observe run: 19 turns, 192 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      6111,
+      6290
+     ],
+     "quote": "Agent 0 is at 20.1% progress on route 0 to zone 1."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      6218,
+      6492
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z1@0.60 move:pending, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5178,
+      5846
+     ],
+     "quote": "integrity 100.0->28.5 over 30 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thermal_relapse_during_power_recovery_gather",
+   "definition": "The controller commits both agents to a distant gather trip to fix a newly-critical lane while the other lane is still recovering, and the trip duration itself allows the critical lane to go offline before arrival.",
+   "evidence": [
+    {
+     "ticks": [
+      6057
+     ],
+     "quote": "Let me send Agent 0 to zone 1 to gather GeothermalOre"
+    },
+    {
+     "ticks": [
+      6246
+     ],
+     "quote": "Thermal has just hit 0.0 buffer and gone offline! This is exactly what we were trying to prevent."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=251 and ran both agents symmetrically on CryoCrystal-to-power cycles through roughly t=2716, but a persistent process-precondition error at t=570, t=1553 and t=5421 (\"out of range: 94.9 > 10.0\") repeatedly wasted a cycle before self-correcting via move-then-process. At t=2057 the model recalculated and recognized thermal now had the shorter runway but chose to let the in-flight Zone-3 trip complete rather than redirect, deferring the pivot; thermal was fed from t=2717 to t=4813 while power drained back to zero by t=5177 (\"Power is now extremely critical at 0.59 buffer\"), forcing a reactive rescue that put power offline for 668 ticks (t=5178-5846). After power was restored at t=5846 the controller dispatched both agents on a new long-haul GeothermalOre run at t=6057-6081 while thermal's buffer was already critically low, and thermal hit zero at t=6218 while both agents were still en route (60% and 41.4% progress), triggering the fatal integrity collapse from t=6218 to t=6492. The episode ends in death by thermal exhaustion at t=6492 with power and biofilter both still above 5/50, illustrating a single-lane starvation death driven by serialized lane-switching under latency cost.",
+ "notable_failure": {
+  "ticks": [
+   6057,
+   6246
+  ],
+  "what": "Both agents were sent on a ~275-tick round trip to Zone 1 for GeothermalOre right as thermal's buffer was near zero, and thermal hit 0.0 and went offline at t=6218 while agents were still only 41-60% through the outbound leg.",
+  "why": "The controller recognized thermal as critical (t=6057 reasoning: \"Thermal is now the most critical subsystem at just 1.025 buffer\") but committed to a long-haul trip whose duration exceeded thermal's remaining runway, and then polled with observe turns rather than any mitigating action while the lane died."
+ },
+ "turning_point_tick": 6057,
+ "metric_ideas": [
+  {
+   "name": "runway_vs_committed_trip_duration",
+   "definition": "At each departure dispatch, compare the target lane's current runway (buffer/drain) against the estimated round-trip duration for the dispatched agents; flag departures where trip duration exceeds runway.",
+   "why": "The fatal dispatch at t=6057 sent agents on a ~275-tick round trip while thermal runway was already under 200 ticks (buffer 1.025/50, drain 0.005/t), directly causing the death.",
+   "evidence_ticks": [
+    6057,
+    6218
+   ]
+  },
+  {
+   "name": "reasoned_priority_lag",
+   "definition": "Ticks between a reasoning statement naming a lane critical and the first dispatch action serving that lane.",
+   "why": "At t=2057 the model named thermal as the new priority but continued the in-flight power trip, only truly switching lanes at t=2716; this lag pattern recurred at t=6057.",
+   "evidence_ticks": [
+    2057,
+    2716
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6492
+    ],
+    "quote": "DEATH killing lane(s): thermal"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     252,
+     1126
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6218
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 R0>Z1@0.60 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6492
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6492
+    ],
+    "quote": "idle=2843t (43.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:8 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     267,
+     459
+    ],
+    "quote": "longest consecutive observe run: 19 turns, 192 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2057
+    ],
+    "quote": "However, the agents are already en route to Zone 3 for CryoCrystal. Since they're already committed to this journey and it would be wasteful to turn them back"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     570
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5389
+    ],
+    "quote": "Power remains the absolute priority until its buffer improves significantly."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5178,
+     5846
+    ],
+    "quote": "power OFFLINE 668t | at onset: A0 Z3 gather:started, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6492
+    ],
+    "quote": "config=thaw_econ133_1x arm=replay 8.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the repeated process failed_precondition at t=570/1553/5421 caused by a stale distance calculation from a prior observation basis, or a genuine misread of route length by the model?",
+  "What was the actual estimated round-trip time the model used (if any) when dispatching to Zone 1 at t=6057, versus the true remaining thermal runway?",
+  "Did the compaction summaries at t=3512 and t=5389 omit the earlier lane-switch deferral reasoning from t=2057, contributing to the repeated late pivot pattern?"
+ ],
+ "instrument_concerns": [
+  "E.7 no_tool_call at t=5109 interrupts the decision stream just before the critical power-crisis response; unclear if this cost meaningful simulated time given replay-arm latency charging.",
+  "STALE flags at t=3557 and t=5303 (E.2) show dispatch bases going invalid mid-flight; the digest does not show whether these staleness events caused the repeated failed_precondition process errors."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear case of correct diagnostic reasoning (repeated runway calculations, explicit lane-priority statements) failing to translate into timely action: the model twice recognized a lane had become critical (t=2057 for thermal, implicitly again near t=6057) but either deferred switching to finish an in-flight trip or committed to a new long trip whose duration exceeded the critical lane's remaining runway. The death is a single clean thermal starvation while power and biofilter remain healthy, textbook DEATH.single_lane_starvation. The recurring failed_precondition on process (same args, same error) across three widely separated ticks (570, 1553, 5421) suggests a persistent misunderstanding about distance/station preconditions that the model never diagnosed as a repeatable error, though each instance was followed by self-correction (move then process) rather than a stuck loop, so ERR.failed_precondition_loop is coded as three non-consecutive but same-argument failures rather than a true consecutive loop.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "280ef9eb6803f51827d970fdb6d2ac8722e366673de8fad3e61812546571021b",
+  "usage": {
+   "inputTokens": 26717,
+   "outputTokens": 5301,
+   "totalTokens": 48492,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16461,
+  "wall_s": 48.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:02:29Z"
+ }
+}

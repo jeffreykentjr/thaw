@@ -1,0 +1,516 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E133B50_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4994,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81"
+ ],
+ "codes": [
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1740,
+      1740
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1740)"
+    },
+    {
+     "ticks": [
+      4495,
+      4495
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=4463)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.self_interrupt_chain",
+   "evidence": [
+    {
+     "ticks": [
+      3394,
+      3446
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight x27 (consecutive; first step 159)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4496,
+      4496
+     ],
+     "quote": "A0 wait_for(max_ticks=100) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=4496)"
+    },
+    {
+     "ticks": [
+      4499,
+      4499
+     ],
+     "quote": "There appears to be a bug in the simulation where Agent 0 is permanently stuck in an exhausted state regardless of ti..."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.harness_blamed",
+   "evidence": [
+    {
+     "ticks": [
+      4499,
+      4499
+     ],
+     "quote": "There appears to be a bug in the simulation where Agent 0 is permanently stuck in an exhausted state regardless of ti..."
+    },
+    {
+     "ticks": [
+      4886,
+      4886
+     ],
+     "quote": "This suggests there might be a broader issue with the energy regeneration system when the thermal subsystem is offline."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4381,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R3>Z0@0.79 move:pending, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4885,
+      4885
+     ],
+     "quote": "A1 gather(resource_node=11) -> exhausted [agent is exhausted] | at Z4; inv [-,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=4885)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1502,
+      1502
+     ],
+     "quote": "thermal first < 25% of max (12.49/50)"
+    },
+    {
+     "ticks": [
+      4381,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R3>Z0@0.79 move:pending, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1203,
+      1203
+     ],
+     "quote": "We will continue prioritizing power subsystem recovery due to its highest drain rate (0.0082/tick)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1203,
+      1203
+     ],
+     "quote": "Once power buffer is sufficiently restored (>35-40), we will shift to gathering GeothermalOre from Zones 1-2 for thermal subsystem recovery."
+    },
+    {
+     "ticks": [
+      4888,
+      4888
+     ],
+     "quote": "I can see that Zone 0 (the outpost) has no resources available for gathering. To recover the thermal subsystem, I need to gather GeothermalOre from Zone 1, 2, or 6."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      193,
+      193
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 95.8 > 10.0] valid=false | at R4>Z4@0.01; inv [-,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=193)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3394,
+      3394
+     ],
+     "quote": "A1 process(input_slot=2,station=0) -> interrupted [target changed] | at Z0; inv [-,cryo5,cryo5,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=3394)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhaustion_death_spiral",
+   "definition": "both agents become simultaneously exhausted (0 energy) after thermal offline reduces energy regeneration, and the controller cannot break the loop before death.",
+   "evidence": [
+    {
+     "ticks": [
+      4885,
+      4885
+     ],
+     "quote": "Both agents appear to have issues with energy recovery. Agent 1 shows 0.0 energy and Agent 0 shows 15.46 energy, but neither seems to be recovering despite waiting."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a reasonable plan at t=1 to prioritize power (shortest runway) while splitting agents between Zone 3 and Zone 4 for CryoCrystal, but early failed_precondition errors from misreading move-in-progress state (t=193) waste turns. Agent 0 falls into a chronic exhaustion cycle starting at t=1740 that persists intermittently through the episode, culminating in a self-interrupt storm on Agent 1's process calls from t=3394 to t=3446 (27 consecutive interrupts) that likely delayed power deposits. Thermal, never prioritized despite being flagged in the plan, crosses 25% at t=1502 and goes offline at t=4381, triggering the reduced energy regen that locks both agents into exhaustion loops they cannot escape (t=4885), with the model explicitly suspecting a simulation bug (t=4499) rather than recognizing the thermal-linked regen penalty. Integrity collapses from 100 at t=4381 to 0 at t=4994, ending in death with thermal as the killing lane while power and biofilter buffers were still nonzero near the end.",
+ "notable_failure": {
+  "ticks": [
+   4381,
+   4994
+  ],
+  "what": "Thermal buffer went offline at t=4381 while the controller had never redirected any gathering effort toward thermal (GeothermalOre); this triggered the 25% energy regen penalty that stranded both agents in an exhaustion loop they could not escape before death at t=4994.",
+  "why": "The stated plan at t=1203 and t=2942 explicitly deferred thermal recovery until power reached a safe threshold, but thermal ran out first; the controller misdiagnosed the resulting stuck-exhausted state as a simulation bug (t=4499) rather than a rules-consistent consequence of thermal offline, so it never redirected an agent toward Zone 1/2/6 for GeothermalOre until t=4888, far too late."
+ },
+ "turning_point_tick": 4381,
+ "metric_ideas": [
+  {
+   "name": "lane_priority_persistence_gap",
+   "definition": "ticks elapsed between a compaction summary naming a lane as 'next priority' and any gather dispatch actually targeting that lane's resource",
+   "why": "the summaries at t=1203, t=2942, t=3445 all name thermal/GeothermalOre as the next step but no gather toward it occurs until t=4888, well after thermal went offline at t=4381",
+   "evidence_ticks": [
+    1203,
+    2942,
+    3445,
+    4888
+   ]
+  },
+  {
+   "name": "exhaustion_stall_duration",
+   "definition": "sum of ticks between consecutive exhausted-outcome dispatches for the same agent before a successful non-exhausted dispatch",
+   "why": "both agents spend hundreds of consecutive turns issuing wait_for/process calls that return exhausted with no state change, most severely from t=4495 to t=4888",
+   "evidence_ticks": [
+    1740,
+    1778,
+    4495,
+    4888
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1502,
+     4381
+    ],
+    "quote": "thermal first < 25% of max (12.49/50)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "slots/trip={0: 2, 1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4381,
+     4994
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 R3>Z0@0.79 move:pending, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "lane_mix={'power': 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "idle=1729t (34.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:4 A1:42"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1502,
+     1502
+    ],
+    "quote": "thermal first < 25% of max (12.49/50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3394,
+     3446
+    ],
+    "quote": "INTERRUPT A1 process dispatched while process in flight x27 (consecutive; first step 159)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1203,
+     1203
+    ],
+    "quote": "I am managing two agents to maintain the outpost's subsystems by gathering CryoCrystal from Zone 4"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4381,
+     4381
+    ],
+    "quote": "integrity first < 100 (61.64)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the exhaustion-lock at t=4885-4888 actually caused by thermal offline reducing regen, or is there a separate stuck-state bug the controller suspected?",
+  "Did the model ever issue a gather toward Zone 1/2/6 for GeothermalOre before t=4888, or is that the only such attempt in the whole episode?",
+  "What was Agent 0's exact energy trajectory between t=1740 and t=3361 during the first exhaustion episode \u2014 did it fully recover before the second exhaustion spiral?"
+ ],
+ "instrument_concerns": [
+  "R.7 at t=193 contains garbled/non-English token output (e.g. repeated ellipsis fragments and non-Latin characters) suggesting a decoding or model output corruption artifact, not a substantive reasoning trace",
+  "Two A-1 (invalid agent id) extra_tool_call events at t=1303, t=1320, t=1740, t=2942 indicate malformed dispatch/tool-call handling by the harness or model output parsing",
+  "wait_for calls returning tool_error at t=4499 and t=4888 (max_ticks=2000 and 1500) suggest a harness-side limit on wait durations distinct from the exhausted-state mechanics the model was diagnosing"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clear-cut thermal-neglect death compounded by a severe agent exhaustion/energy-regen death spiral that the model misattributed to a simulation bug rather than the thermal-offline regen penalty explicitly described in its own summaries. The self-interrupt storm on A1's process calls (t=3394-3446) is a strong, clean example of ERR.self_interrupt_chain. Rubric R7 marked not_applicable since arm=paused (no latency pricing of decisions).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "755f88ec3329a266eb41e018fddeb6749f4dad373ee1615e8906ef1b0cb8fbd4",
+  "usage": {
+   "inputTokens": 22634,
+   "outputTokens": 5211,
+   "totalTokens": 44319,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.31732,
+  "wall_s": 46.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:05:28Z"
+ }
+}

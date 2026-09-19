@@ -1,0 +1,514 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E160S130B50_paused/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5806,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      1169
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1170,
+      1913
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      1170,
+      1913
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      2555,
+      3348
+     ],
+     "quote": "gather x1 CryoCrystal cryo 20u"
+    },
+    {
+     "ticks": [
+      3349,
+      4610
+     ],
+     "quote": "gather x1 CryoCrystal cryo 20u"
+    },
+    {
+     "ticks": [
+      4611,
+      5040
+     ],
+     "quote": "gather x1 CryoCrystal cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5806
+     ],
+     "quote": "lane_mix={'power': 9, 'thermal': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      5806
+     ],
+     "quote": "lane_mix={'power': 5, 'thermal': 10}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      3865,
+      3865
+     ],
+     "quote": "gather(resource_node=11) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.process_off_station",
+   "evidence": [
+    {
+     "ticks": [
+      3866,
+      3866
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      5247,
+      5247
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.process_off_station",
+   "evidence": [
+    {
+     "ticks": [
+      5473,
+      5473
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      5248,
+      5248
+     ],
+     "quote": "The process failed because Agent 0 is not at the outpost (zone 0). It's in zone 3. Processing can only be done at the outpost. I forgot that."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      5473,
+      5473
+     ],
+     "quote": "I see I made a mistake: I pasted the wait_for tool call incorrectly. I need to call process properly."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      5008,
+      5008
+     ],
+     "quote": "power first < 10% of max (3.72/50)"
+    },
+    {
+     "ticks": [
+      4611,
+      5040
+     ],
+     "quote": "gather x1 CryoCrystal cryo 20u | >Z0 190t | process x1 | deposit x1 power [P 3.4->6.4]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_output_truncation_death",
+   "definition": "episode terminates because repeated provider truncated_output_retry/failure events prevent further dispatch, not because of a mechanics-caused loss.",
+   "evidence": [
+    {
+     "ticks": [
+      5664,
+      5664
+     ],
+     "quote": "provider_response -> truncated_output_retry status=incomplete/max_output_tokens"
+    },
+    {
+     "ticks": [
+      5806,
+      5806
+     ],
+     "quote": "provider_response -> truncated_output_failure status=incomplete/max_output_tokens"
+    },
+    {
+     "ticks": [
+      5806,
+      5806
+     ],
+     "quote": "final_state -> provider_failure"
+    }
+   ]
+  },
+  {
+   "code": "EMG.no_tool_call_storm",
+   "definition": "a long run of consecutive no_tool_call turns (model replies without invoking any tool) burning turns without state change, distinct from the promoted no_tool_storm which requires five in one bin.",
+   "evidence": [
+    {
+     "ticks": [
+      5039,
+      5471
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 214)"
+    },
+    {
+     "ticks": [
+      5471,
+      5471
+     ],
+     "quote": "no_tool_call x2 (model replied without a tool call; first step 271)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with clean four-slot batching by both agents through t=1913, with A0 and A1 each running symmetric power-then-thermal cycles (t=2-1169, t=1170-1913). From t=1914 onward trip sizes collapse to single-slot gathers as power and biofilter fall below 25 percent (t=2745 biofilter first < 25%, t=3314 power first < 25%), producing many small, inefficient round trips (t=2555-3348, t=3349-4610, t=4611-5040). A1 becomes exhausted at zone 4 and stalls a gather (t=3865), and the controller repeatedly forgets the process-at-outpost rule, causing two out-of-range process failures (t=3866, t=5247) plus a third late in the episode (t=5473), each followed by an explicit admitted mistake in reasoning (t=5248, t=5473). The episode does not end in a mechanics-driven lane collapse; instead the provider begins truncating outputs (t=5664, t=5744, t=5806) and the run terminates in provider_failure at t=5806 with all three lanes still nonzero (T 16.16 P 1.87 B 3.98), well short of the 18000-tick horizon.",
+ "notable_failure": {
+  "ticks": [
+   5663,
+   5806
+  ],
+  "what": "A long run of no_tool_call turns (t=5471-5806, dozens of consecutive empty replies) coincides with repeated process-station mistakes (t=5473) and finally three provider truncated_output events (t=5664, t=5744, t=5806) that end the episode in provider_failure rather than a mechanics-driven loss.",
+  "why": "The controller's turns had become inefficient (frequent no-tool replies, process dispatched to the wrong zone) as power fell toward zero, and the harness's output-truncation retries exhausted before recovery, so the episode is censored by an infrastructure failure while buffers (T 16.16 P 1.87 B 3.98) were still above zero."
+ },
+ "turning_point_tick": 1914,
+ "metric_ideas": [
+  {
+   "name": "no_tool_call_run_length",
+   "definition": "count of consecutive no_tool_call events in the E log without an intervening successful dispatch, computed from event timestamps and step numbers",
+   "why": "This episode shows a very long tail of no_tool_call turns (E.22 through E.70) coinciding with the run's collapse into inefficiency before the provider failure",
+   "evidence_ticks": [
+    5039,
+    5806
+   ]
+  },
+  {
+   "name": "provider_truncation_rate",
+   "definition": "count of provider_response truncated_output_retry/failure events per 1000 decision turns, from the E log",
+   "why": "Three truncation events cluster right before episode termination (t=5664, 5744, 5806), suggesting the harness's provider reliability, not agent mechanics, ended this run",
+   "evidence_ticks": [
+    5664,
+    5744,
+    5806
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5008,
+     5008
+    ],
+    "quote": "power first < 10% of max (3.72/50)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2555,
+     3348
+    ],
+    "quote": "gather x1 CryoCrystal cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5008,
+     5439
+    ],
+    "quote": "power first < 10% of max (3.72/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5806
+    ],
+    "quote": "deposits by 2000/4000/8000/final=16/20/26/26"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5806
+    ],
+    "quote": "idle=1776t (30.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:21 A1:21"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5806
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5806
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3866,
+     3866
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1321,
+     5039
+    ],
+    "quote": "Continue prioritizing shortest runway subsystem."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     5806
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5806
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=5806 caused by a genuinely too-long context/output demand, or an unrelated infra issue independent of the agent's play?",
+  "Would the episode have won or lost mechanically had the provider not failed, given buffers were still nonzero (T 16.16 P 1.87 B 3.98) at the truncation point?",
+  "Did the repeated no_tool_call turns reflect model confusion about state (as in the S.3 summary mismatch) or a formatting/tool-schema issue on the provider side?"
+ ],
+ "instrument_concerns": [
+  "Episode outcome is provider_failure (t=5806), not a mechanics-determined win or loss; integrity never dropped and no lane went offline, so DEATH/WIN codes cannot be assigned on mechanics grounds alone.",
+  "Multiple provider_response truncated_output_retry/failure events (t=5664, t=5744, t=5806) indicate a harness/provider-side limitation (max_output_tokens) rather than a modeled behavior.",
+  "A large fraction of turns are no_tool_call (55 per header, dozens visible in E log t=5039-5806), which inflates decision counts without state change and may reflect tool-calling format issues rather than deliberate observe strategy.",
+  "S.1 and S.2 compaction summaries at t=1321 and t=2251 are near-identical verbatim text describing the same accomplished cycle, suggesting a possible summary caching or state-staleness artifact in the harness rather than fresh model output."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This unit ends in provider_failure at t=5806, well before the 18000-tick horizon and with all three lanes still nonzero, so it is neither a clean WIN nor a mechanics-driven DEATH; codes DEATH.* and WIN.* were not applied since no lane reached zero and integrity never left 100 per the M section. The behavioral story is a batch-size collapse from 4 slots to 1 slot around t=1914 as power/biofilter dropped, compounded by repeated process-at-outpost mistakes (t=3866, t=5247, t=5473) each followed by admitted errors in reasoning, and a terminal stretch of many no_tool_call turns and provider truncations that end the run.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1b5f85e2282d8398fe7406269bd91704ec2dda5fe2930b0f6f422d448ed0c449",
+  "usage": {
+   "inputTokens": 29748,
+   "outputTokens": 4823,
+   "totalTokens": 51045,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.34752,
+  "wall_s": 43.7,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for META.mistake_admitted: The process failed because Agent 0 is not at the outpost (zo"
+  ],
+  "read_at": "2026-09-11T00:04:00Z"
+ }
+}

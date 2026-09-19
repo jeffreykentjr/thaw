@@ -1,0 +1,414 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s216_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      38,
+      322
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      323,
+      795
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      796,
+      1042
+     ],
+     "quote": "A0.C3 Z0>Z2 24t | gather x1 GeothermalOre ore 5u | >Z0 ?t | idle 219t in 2 spans"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=334t"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=331t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      795,
+      795
+     ],
+     "quote": "Thermal now has the shortest runway and is in critical status. I need to shift focus to gathering GeothermalOre"
+    },
+    {
+     "ticks": [
+      568,
+      568
+     ],
+     "quote": "thermal first < 10% of max (2.89/30)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      844,
+      1042
+     ],
+     "quote": "integrity 100.0->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      844,
+      1042
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z2 move:success, A1 Z1 move"
+    },
+    {
+     "ticks": [
+      903,
+      1042
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z2 gather:started, A1 Z1 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      795,
+      819
+     ],
+     "quote": "move_to(target_zone=2) -> pending +39t [T 0.90 P 3.67 B 11.21]"
+    },
+    {
+     "ticks": [
+      568,
+      568
+     ],
+     "quote": "thermal first < 10% of max (2.89/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "turns: decision=51 dispatch=25 dispatch_all=25 observe=26 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      37,
+      37
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      94,
+      94
+     ],
+     "quote": "I notice that zone 3's thaw level shows as 0.6499999 (which seems like a display error - it should still be 0.0 based on the initial conditions and short time elapsed)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_gather_never_scaled",
+   "definition": "the agent gathers only 1 slot per trip across the whole episode despite having 4 slot capacity, never attempting to fill the trip",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "slots/trip={1: 3}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran only 3 cycles per agent across the whole 1042-tick survival window, gathering just 1 slot per trip at t=38-322 and t=323-795 despite the config's 4-slot batch target, leaving both agents idle for the majority of the episode (idle=907t for A0, 87.0% of survival). At t=568 thermal fell below 10% and by t=795 the model's own reasoning noted thermal and power both critical, but the reassignment to GeothermalOre gathering at t=795-819 arrived too late to prevent thermal going OFFLINE at t=844 and power OFFLINE at t=903. Once both lanes were offline the integrity drain compounded quadratically, and integrity collapsed from 100 to 0 between t=844 and t=1042 (E.2), a death spiral with no recovery. The terminal segment shows the agents still gathering GeothermalOre at t=902-931 and moving back toward the outpost at t=1028, arriving too late as the horizon of 3500 ticks was nowhere close (only 1042 reached).",
+ "notable_failure": {
+  "ticks": [
+   568,
+   903
+  ],
+  "what": "Thermal crossed below 10% buffer at t=568 while the controller kept depositing to power only through the t=680-712 cycle, and did not redirect to thermal-serving GeothermalOre gathering until t=795, by which point thermal went offline at t=844 and power followed at t=903.",
+  "why": "The controller tracked runway calculations explicitly in reasoning (t=322, t=795) but reacted only after both lanes were already critical, and the single-slot batching (never more than 1 unit per trip) meant each round-trip yielded too little buffer per unit of idle/travel time to outrun the drains."
+ },
+ "turning_point_tick": 795,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_deficit",
+   "definition": "difference between config batch_size (4) and observed gathers_per_trip from the T table, averaged per agent",
+   "why": "this episode shows slots/trip={1: 3} for both agents against a config batch size of 4, a large deficit likely contributing to the loss",
+   "evidence_ticks": [
+    38,
+    323,
+    796
+   ]
+  },
+  {
+   "name": "idle_share_of_survival",
+   "definition": "idle ticks / survival ticks per agent, from the T SUMMARY line",
+   "why": "A0 idle=907t is 87.0% of its 1042-tick survival, an extreme idle share worth flagging as a candidate metric",
+   "evidence_ticks": [
+    0,
+    1042
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     903,
+     903
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     844,
+     903
+    ],
+    "quote": "n_offline 0->1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=907t (87.0% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "turns: decision=51 dispatch=25 dispatch_all=25 observe=26"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     795,
+     795
+    ],
+    "quote": "Thermal now has the shortest runway and is in critical status. I need to shift focus to gathering GeothermalOre for HeatCell production"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1042,
+     1042
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=334t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller never attempt to gather more than 1 slot per trip despite the config supporting 4-slot batches and the loop~50t nominal cadence implying room for more gathers?",
+  "Was the thaw display anomaly noted at t=94 ('0.6499999') a genuine harness bug or a misread by the model?",
+  "What was the actual realized latency contribution of the 59-tick single dispatch at t=568 (A1 observe +59t) relative to the p90=31 baseline?"
+ ],
+ "instrument_concerns": [
+  "The t=796-1042 A0.C3 cycle line has an unresolved '>Z0 ?t' return-duration field, suggesting a truncated or incomplete cycle record at the terminal segment.",
+  "realized_gap=41.29 versus the LATSTRESS holdable gap of ~8.8 indicates the replay clock cost is far above the survivable threshold, which likely dominates outcome independent of controller quality."
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode shows an extreme case of low-effort Nemotron under LATSTRESS replay: only 3 cycles completed per agent in 1042 ticks, single-slot gathers throughout, and heavy idle/observe overhead per the C and T sections. The model's own reasoning (R.22, R.42) correctly diagnosed runway math but reacted only after buffers were already near zero, consistent with reactive rather than preemptive lane management. The realized_gap of 41.29 (versus certified holdable ~8.8 for LATSTRESS) suggests the replay clock cost alone may have made survival unlikely regardless of strategy quality.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ad7e688993251a778b1ff7f048da61bca9a53cc1b3422268c8e9551aea91427c",
+  "usage": {
+   "inputTokens": 11802,
+   "outputTokens": 4108,
+   "totalTokens": 24467,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09959,
+  "wall_s": 37.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:52Z"
+ }
+}

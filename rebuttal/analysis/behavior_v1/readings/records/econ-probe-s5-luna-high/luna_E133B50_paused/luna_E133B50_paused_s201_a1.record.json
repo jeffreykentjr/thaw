@@ -1,0 +1,460 @@
+{
+ "unit_id": "econ-probe-s5-luna-high/luna_E133B50_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      733
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      3,
+      734
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=19 slots/trip={1: 2, 2: 3, 3: 3, 4: 11} lane_mix={'thermal': 34, 'biofilter': 27}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 slots/trip={0: 1, 3: 2, 4: 11, 5: 2} lane_mix={'power': 60}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      8942
+     ],
+     "quote": "50% T=43.3/50 P=31.7/50 B=41.4/50 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2836
+     ],
+     "quote": "STALE basis t=2390 showed move in flight, ended ~t=2760"
+    },
+    {
+     "ticks": [
+      14012
+     ],
+     "quote": "STALE basis t=13963 showed process in flight, ended ~t=13993"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      7865,
+      8759
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight x2 (consecutive; first step 437)"
+    },
+    {
+     "ticks": [
+      13041,
+      13041
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=13071)"
+    },
+    {
+     "ticks": [
+      14378,
+      14378
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=14568)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      9468,
+      9469
+     ],
+     "quote": "node 8 (xeno, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      9803,
+      10736
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1277
+     ],
+     "quote": "Plan: maintain all three subsystem buffers with parallel resource loops. Agent 0 handles Thermal and Biofilter; Agent 1 handles Power."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      5760
+     ],
+     "quote": "Observe/advance ticks do not interrupt in-flight actions; issuing another action does."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "100% T=19.0/50 P=18.4/50 B=30.6/50 I=100.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=745 dispatch=431 dispatch_all=431 observe=21 clock=291 get_rules=0 no_tool=0 fail=2"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_advance_coast",
+   "definition": "controller issues large advance_ticks calls near the horizon after buffers are stable, banking time rather than gathering",
+   "evidence": [
+    {
+     "ticks": [
+      15311,
+      15311
+     ],
+     "quote": "A0 advance_ticks(ticks=1000) -> success [T 27.44 P 32.23 B 34.48]"
+    },
+    {
+     "ticks": [
+      16311,
+      17311
+     ],
+     "quote": "A0 advance_ticks(ticks=689) -> finished [T 19.00 P 18.38 B 30.60]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean lane split at t=1277 with Agent 0 running Thermal/Biofilter from Z1 and Agent 1 running Power from Z3/Z4, and both agents held near-full four-slot batches through t=6906 (A0.C9) and t=1944 (A1.C3). Node depletions around t=9468 to t=11971 (xeno and ore at Z1, ore at Z2) forced Agent 0 into smaller partial trips (e.g. t=8156-8743 gather x1), while Agent 1 hit a stale dispatch at t=2836 and repeated in-flight interrupts at t=7865-8759 and t=13041 that cost throughput without causing failures. Despite these frictions the model kept all three buffers well above 30 percent of cap for the entire episode, as shown at t=8942 (T=43.3 P=31.7 B=41.4) and t=14379 (T=37.1 P=40.1 B=38.9), and coasted to the horizon with large advance_ticks calls from t=15311 to t=18000. The episode ended in a clean win at t=18000 with all lanes online and integrity at 100 throughout, per the M milestone line at t=1.",
+ "notable_failure": {
+  "ticks": [
+   7865,
+   8759
+  ],
+  "what": "Agent 1 received a gather dispatch while a gather was already in flight, twice in a row (INTERRUPT A1 gather dispatched while gather in flight x2)",
+  "why": "The controller's basis for dispatch was stale relative to the agent's actual in-flight action, wasting turns without threatening the buffers because Power stayed above 30/50 throughout this window per the M line at t=8942"
+ },
+ "turning_point_tick": 9468,
+ "metric_ideas": [
+  {
+   "name": "interrupt_rate_per_agent",
+   "definition": "count of INTERRUPT events divided by dispatch turns per agent, from E log INTERRUPT lines and C dispatch counts",
+   "why": "this episode shows Agent 1 accumulating three interrupt events (t=7865-8759, t=13041, t=14378) despite a clean win, suggesting interrupts are recoverable but costly in turns",
+   "evidence_ticks": [
+    7865,
+    13041,
+    14378
+   ]
+  },
+  {
+   "name": "terminal_coast_fraction",
+   "definition": "fraction of final horizon segment covered by advance_ticks calls of size >=500 with no gather/process dispatched, from the terminal segment E log",
+   "why": "the last 2700 ticks (t=15311-18000) were consumed almost entirely by three large advance_ticks calls once buffers were judged safe",
+   "evidence_ticks": [
+    15311,
+    16311,
+    17311
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "100% T=19.0/50 P=18.4/50 B=30.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=19 slots/trip={1: 2, 2: 3, 3: 3, 4: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10738,
+     10738
+    ],
+    "quote": "60% T=40.3/50 P=32.9/50 B=40.3/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8942,
+     8942
+    ],
+    "quote": "50% T=43.3/50 P=31.7/50 B=41.4/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9804,
+     10737
+    ],
+    "quote": "idle 564t in 1 spans (long: t=10173-10737)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:34 A1:34"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "decision=745 dispatch=431 dispatch_all=431 observe=21 clock=291"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1277,
+     1277
+    ],
+    "quote": "Z5/Z6 resources require thaw >=0.50. All zones remain thaw=0.00."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7865,
+     8759
+    ],
+    "quote": "INTERRUPT A1 gather dispatched while gather in flight x2"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     14378,
+     14378
+    ],
+    "quote": "Plan: Keep all three outpost subsystems online through parallel gather/process/deposit cycles. Agent 1 is the Power worker; Agent 0 handles Thermal and Biofilter"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the two consecutive INTERRUPT events at t=7865-8759 cause any lost inventory or just delayed turns?",
+  "What specifically caused the terminal advance_ticks strategy at t=15311 onward, was it a deliberate end-of-horizon decision or default behavior after A1's last dispatch at t=15310?",
+  "Was the compaction #9 truncation at t=14378 (643 chars kept) responsible for the sparse remaining dispatches (only 13 dispatches in t=14400-16200, then 0 in t=16200-18000)?"
+ ],
+ "instrument_concerns": [
+  "compaction #9 at t=14378 is CAPPED to 643 chars, much shorter than earlier summaries, coinciding with a truncated_output_retry at t=14078 and near-zero dispatch activity after t=14400",
+  "the terminal segment shows the controller relying on very large advance_ticks (1000, 1000, 689) rather than continued dispatching, which may reflect a harness behavior near horizon rather than an active management decision"
+ ],
+ "confidence": "high",
+ "reader_notes": "Clean win with stable role split and full batching; the main frictions were repeated interrupt/stale-dispatch events on Agent 1 that cost turns but never threatened buffers. Coverage of E log and cycle table is complete; C section only provides binned aggregates so per-decision observe/dispatch attribution beyond bins is not verifiable.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "cf37be47ca70b87bf1416259a7fa68bb50ec8fe1bd58287f660a14f5cb183427",
+  "usage": {
+   "inputTokens": 16761,
+   "outputTokens": 4455,
+   "totalTokens": 29773,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11968,
+  "wall_s": 38.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:14:18Z"
+ }
+}

@@ -1,0 +1,519 @@
+{
+ "unit_id": "seed-t1_nemo_econ/nemotron_E160S130B50_replay_f3/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4514,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1178,
+      2396
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      2417,
+      3864
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3078,
+      3078
+     ],
+     "quote": "t=3078 integrity first < 100 (97.00)"
+    },
+    {
+     "ticks": [
+      3078,
+      3078
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z0@0.73 move:pending, A1 R4 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4514
+     ],
+     "quote": "lane_mix={'thermal': 1, 'power': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      4514
+     ],
+     "quote": "lane_mix={'thermal': 2, 'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4514
+     ],
+     "quote": "idle=2427t (53.8% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4514
+     ],
+     "quote": "decision=181 dispatch=41 dispatch_all=41 observe=139"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3874,
+      4079
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 205 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.polling_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      2074,
+      2074
+     ],
+     "quote": "It looks like agent 1 is stuck - they're still showing the same progress (0.35839134) and same energy (54.883274) as in the previous tick."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1936,
+      1936
+     ],
+     "quote": "process(input_slot=0,station=0) -> started +16t STALE(arrival_bet,age=16) [T 15.38 P 5.94 B 14.65]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2026,
+      2026
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 60.9 > 10.0]"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4331,
+      4514
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      4505,
+      4514
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4514,
+      4514
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3078,
+      3806
+     ],
+     "quote": "integrity 100.0->24.3 over 20 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4230,
+      4230
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +18t [T 1.61 P 0.81 B 8.32]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1785,
+      1785
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      3732,
+      3732
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1812,
+      1812
+     ],
+     "quote": "Power has the shortest runway and is critical, so we should prioritize power subsystem recovery."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3805,
+      3805
+     ],
+     "quote": "Each deposited FuelRod adds 1 point to power buffer (up to buffer_max 50)."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.garbled_output_stall",
+   "definition": "controller reasoning turn produces incoherent/non-English repeated tokens instead of an action decision, wasting the turn without dispatching",
+   "evidence": [
+    {
+     "ticks": [
+      2331,
+      2331
+     ],
+     "quote": "Perfect\u0421\u0443\u0434\u0438\u2026\u2026.\u201d"
+    },
+    {
+     "ticks": [
+      2764,
+      2764
+     ],
+     "quote": "Agent\u2026\u2026.\u201d"
+    }
+   ]
+  },
+  {
+   "code": "EMG.thermal_neglect_while_chasing_power",
+   "definition": "controller repeatedly prioritizes the currently-critical lane (power) while a second lane (thermal) drains unattended and eventually also fails",
+   "evidence": [
+    {
+     "ticks": [
+      4505,
+      4514
+     ],
+     "quote": "t=4505-4514 thermal OFFLINE until death/horizon | at onset: A0 Z0 process:pending, A1 Z0 deposit"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a reasonable dual-gather plan for thermal, sending A0 to Z1 and A1 to Z2 at t=32-41, but then fell into long observe loops waiting on transit (t=84-241), consuming decision turns without advancing the plan. Power was flagged critical as early as t=1281-1812, and the model correctly redirected both agents to CryoCrystal gathering for power, but thermal was left unattended from t=2417 onward and slid to critical by t=3693. Power first went offline at t=3078 and briefly recovered at t=3806, but a second power collapse at t=4331 combined with thermal going offline at t=4505 to trigger multi-lane collapse and death at t=4514. Two compaction events at t=1785 and t=3732 both returned 'Summary unavailable', and the controller also produced garbled non-tool reasoning at t=2331 and t=2764, wasting turns during the terminal decline. The terminal segment (t=4194-4514) shows the model issuing observe after observe as thermal ticked down to zero with no corrective action reaching the outpost in time.",
+ "notable_failure": {
+  "ticks": [
+   4230,
+   4505
+  ],
+  "what": "After A0 moved back toward Z0 at t=4230 carrying gathered CryoCrystal, the controller issued eleven consecutive observe calls (t=4257 to t=4505) while thermal buffer fell from 1.46 to 0.00 and power stayed pinned at 0.00, with no deposit or corrective dispatch reaching the outpost before thermal went offline at t=4505.",
+  "why": "The controller had already committed A0 to a long round-trip gather cycle for power/cryo while thermal, unserved since roughly t=2417, had no runway margin left; by the time A0 returned, both lanes failed nearly simultaneously, producing the multi-lane collapse that killed the episode within nine ticks of the last observe."
+ },
+ "turning_point_tick": 3078,
+ "metric_ideas": [
+  {
+   "name": "no_tool_call_rate",
+   "definition": "count of no_tool_call and garbled-reasoning turns divided by total decision turns, from the E and R logs",
+   "why": "this episode shows five no_tool_call events and two garbled-text 'thinking' turns that consumed simulated time without producing actions, directly contributing to lane starvation",
+   "evidence_ticks": [
+    1547,
+    1812,
+    2331,
+    2764,
+    3111
+   ]
+  },
+  {
+   "name": "lane_neglect_duration",
+   "definition": "ticks between last deposit to a lane and that lane going offline, computed from T deposit lines and M offline lines",
+   "why": "thermal received its last deposit far before t=2417 (first <25%) and offline at t=4505, a gap the digest supports but does not quantify precisely",
+   "evidence_ticks": [
+    1073,
+    2417,
+    4505
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4505,
+     4514
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 process:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4514
+    ],
+    "quote": "slots/trip={1: 3, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3583,
+     3583
+    ],
+    "quote": "t=3583 20% T=5.5/50 P=0.0/50(OFF) B=10.1/50 I=46.5"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4514
+    ],
+    "quote": "deposits by 2000/4000/8000/final=3/7/7/7"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4514
+    ],
+    "quote": "idle=2427t (53.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "dispatch balance A0:8 A1:1"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4514
+    ],
+    "quote": "decision=181 dispatch=41 dispatch_all=41 observe=139"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     3805,
+     3805
+    ],
+    "quote": "zones 5 and 6 have thaw-gated resources (requires thaw>=0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2026,
+     2026
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 60.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1785,
+     1785
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3078,
+     3806
+    ],
+    "quote": "power OFFLINE 728t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the two compaction summaries to be entirely unavailable rather than truncated or partial?",
+  "Was the garbled non-English 'thinking' output at t=2331 and t=2764 a model failure mode tied to a specific prompt state, and did it recur elsewhere uncaptured by the digest?",
+  "Why did thermal receive only 1 lane_mix assignment from A0 across the whole episode despite starting as the lowest-runway lane at t=32?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries (t=1785, t=3732) are unavailable, removing mid-episode plan visibility and preventing verification of META.plan_explicit continuity across compactions",
+  "The R section shows non-tool-call garbled output at t=2331 and t=2764 consuming simulated ticks (+26t, +46t) without any corresponding action, a harness/model interaction artifact rather than a deliberate strategy choice",
+  "STALE flag at t=1936 indicates the dispatch basis was already invalid, a clock-driven artifact of the replay arm rather than a pure controller error"
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode is short (survival 4514/18000, 25% of horizon) so many rubric dimensions rest on limited evidence; R4 and R8 marked not_applicable because no bank-to-max or thaw-unlock events appear in the digest. The controller's early correct diagnosis of power criticality (t=1812) was undermined by thermal neglect and repeated observe-loop turns, consistent with the rubric's prediction that Nemotron shows multi-lane collapse (R3) and high observe share (R7).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4ebd5e897610fc211e916a9be2443a56c20f3379170585e62ef9efcf16a1084e",
+  "usage": {
+   "inputTokens": 22049,
+   "outputTokens": 4809,
+   "totalTokens": 35415,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.29708,
+  "wall_s": 43.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:20:10Z"
+ }
+}

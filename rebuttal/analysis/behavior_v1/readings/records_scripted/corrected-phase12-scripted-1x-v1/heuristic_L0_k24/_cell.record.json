@@ -1,0 +1,249 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L0_k24",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-30, t=0-18000)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 seed=1 outcome=win first_offline=None deposits={'2000': 11, '4000': 24, '8000': 54, '18000': 126} cycle_med=1059 idle=0.503"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_win",
+   "definition": "agent idle fraction exceeds 50 percent of horizon while still reaching a clean win, suggesting large safety margin rather than continuous service",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 idle fraction median: 0.513"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across all 30 seeds the scripted heuristic controller (K=24) on level0_1x reached the t=18000 horizon with no lane ever going offline, as shown by the first-offline-lane histogram of none:30 at t=0-18000. Deposit cadence built steadily from a median of about 10 by t=2000 to 24 by t=4000, 55 by t=8000, and 130 by t=18000, indicating sustained servicing of the drains rather than front-loaded banking. Median cycle length across seeds was 1038 ticks with individual seeds ranging narrowly, for example seed=1 with cycle_med=1059 and seed=16 with cycle_med=1002, showing consistent loop discipline across seeds. Idle fraction was surprisingly high, median 0.513 at t=0-18000, with seed=27 idle=0.554 and seed=12 idle=0.470, implying the controller frequently found both lanes safe and withheld dispatch rather than continuously gathering. No seed showed any offline interval or lane starvation event across the full t=0-18000 window.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No failure occurred; this is a uniform 30/30 win cell with zero recorded errors.",
+  "why": "The digest reports errors=0 and first-offline-lane histogram: none:30 at t=0-18000, so there is no notable failure to cite."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_to_deposit_efficiency_ratio",
+   "definition": "idle fraction divided by deposits-per-1000-ticks at the final bin, computed from the aggregate idle fraction median and the t=18000 deposits median",
+   "why": "This episode shows a controller sustaining zero offline intervals despite idle fraction above 0.5, which the rubric predicts should be near zero for continuous service (R5); a ratio would quantify whether high idle here reflects genuine safety margin or wasted capacity",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "deposit_cadence_slope",
+   "definition": "rate of change of deposits-by-tick median across the four reported bins (2000, 4000, 8000, 18000)",
+   "why": "Deposit counts rise from 10 to 24 to 55 to 130 across bins, a slope that could be compared across configs to test drain-ramp reactivity (R8) even though this is a level0 config without an explicit ramp event logged",
+   "evidence_ticks": [
+    2000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 1038t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.513"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L0_k24 seeds=30 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L0_k24 seeds=30 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:10.0 4000:24.0 8000:55.0 18000:130.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L0_k24 seeds=30 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L0_k24 seeds=30 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-agent breakdown of idle time and lane assignment (COORD.role_split_lane vs symmetric) since the digest only reports cell-level aggregates without per-agent cycle tables?",
+  "Are there any per-seed cycle-level (T) or event (E) records that would show trip batch sizes (STRAT.batch4) or lane departure buffer levels (STRAT.preemptive_refill vs reactive_refill)?",
+  "Does the high median idle fraction (0.513) reflect genuine K=24 gating safe-round idling per the heuristic's design, or unused capacity that a tighter K would exploit?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-level (A) aggregate and per-seed summary lines; no T (cycle table), E (event log), C (controller turn), S (compaction summary), R (reasoning), or X (step list) sections are present, so most codebook codes requiring cycle- or event-level citations cannot be assigned.",
+  "Idle fraction and deposit counts are reported only as medians/bins per seed, preventing verification of continuous-service (R5) or batching (R2) claims at finer granularity."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest is a scripted-heuristic aggregate cell summary (30 seeds, all wins, zero errors) rather than an episode-level trace with cycle/event granularity. Most codebook codes and several rubric dimensions are marked not_applicable because the digest lacks the T/E/C/S/R/X sections needed to cite lane-level, cycle-level, or turn-level behavior. The clean 30/30 win record with first-offline-lane histogram none:30 and errors=0 supports R1, R3, R9, and R11 at the aggregate level, but the high idle fraction (median 0.513) argues against R5 being met, an interesting tension worth flagging given the rubric's prediction that heuristic K=1-like controllers show near-zero idle.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "9e4df45c20cc881c744b2a35e3eb85fdd7375f4f0c91f960100ccaa50dc790d4",
+  "usage": {
+   "inputTokens": 2388,
+   "outputTokens": 3253,
+   "totalTokens": 14198,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05853,
+  "wall_s": 30.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:35:59Z"
+ }
+}

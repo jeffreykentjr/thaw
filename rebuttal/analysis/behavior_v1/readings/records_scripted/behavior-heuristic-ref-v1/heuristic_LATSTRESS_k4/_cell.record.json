@@ -1,0 +1,238 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-3)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 wins=3 losses=0"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "the digest contains only cell-level aggregate statistics across seeds, with no per-tick trace, cycle table, event log, or controller turn data available for behavior coding.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest is a cell-level aggregate over three seeds of the heuristic controller on LATSTRESS, not a per-episode trace, so no individual cycles, events, or reasoning can be cited beyond t=0 and t=3500. All three seeds won at t=3500, the horizon, with first-offline-lane recorded as power in every seed despite the win outcome, per 't=0-3500 first-offline-lane histogram: power:3'. Deposit counts plateau at 149 by t=3500 and remain flat through the reported t=4000 and t=8000 markers, which exceed the stated horizon of t=3500, suggesting these are cumulative post-horizon padding values rather than in-episode events. Median cycle length is 68 ticks and median idle fraction is 0.529 across all three seeds uniformly, indicating substantial idle time relative to the LATSTRESS loop-discipline expectation of ~98-tick cycles. No agent-level, lane-level, or tick-resolved detail is present to support finer-grained coding at t=0-3500.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   3500
+  ],
+  "what": "no notable failure is evidenced; all three seeds reached the horizon as wins with errors=0",
+  "why": "the aggregate reports 't=0-3500 wins=3 losses=0 errors=0', leaving no failure to cite"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "aggregate_idle_fraction_uniformity",
+   "definition": "variance of idle_fraction across seeds within a cell, computed from the per-seed idle= values in the aggregate line",
+   "why": "all three seeds report an identical idle fraction of 0.529, which is unusual and worth flagging as either a genuine deterministic policy or a computation artifact",
+   "evidence_ticks": [
+    0,
+    3500
+   ]
+  },
+  {
+   "name": "post_horizon_deposit_padding_flag",
+   "definition": "boolean flag from comparing deposits-by-tick keys against the stated episode horizon to detect keys beyond horizon (e.g. 4000, 8000 vs horizon 3500)",
+   "why": "the digest reports deposits at t=4000 and t=8000 even though the horizon is 3500, indicating a reporting artifact rather than in-episode activity",
+   "evidence_ticks": [
+    3500,
+    8000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 deposits-by-tick median: 2000:104 3500:149 4000:149 8000:149"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 idle fraction median: 0.529"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cycle-length median (median of per-seed medians): 68t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the per-agent cycle tables and event logs for each seed show, given only cell-level aggregates are provided here?",
+  "Why do first-offline-lane counts show power offline in all three seeds despite all three being clean wins with integrity implied intact?",
+  "Are the t=4000 and t=8000 deposit figures artifacts of a fixed reporting window beyond the 3500-tick horizon, or do they reflect a different horizon than stated?",
+  "What produces the identical idle fraction (0.529) and cycle median (68) across all three seeds -- is this seed-invariant heuristic behavior or a data reduction artifact?"
+ ],
+ "instrument_concerns": [
+  "The digest provides only cell-level aggregate statistics (section A) with no cycle table (T), event log (E), controller turn use (C), compaction summaries (S), or model reasoning (R) sections, preventing citation of any specific behavior codes beyond outcome-level facts.",
+  "Deposits-by-tick keys (2000, 3500, 4000, 8000) extend beyond the stated horizon of 3500, suggesting a fixed-bin reporting scheme that does not align with the actual episode length and may misrepresent deposit timing.",
+  "Identical values (idle=0.529, cycle_med=68, deposits) across all three seeds raise a concern that per-seed variation was not actually computed or that seeds are not independent in this aggregate."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is far coarser than the schema and codebook assume: it is a multi-seed cell aggregate, not a single-episode trace with cycles, events, and reasoning. Most codebook codes require T/E/C/S/R sections that are entirely absent here, so almost all codes and many rubric dimensions must be marked not_applicable or given only weak, aggregate-level support. The unit_id was taken as the cell identifier since no single-episode header was present; outcome and terminal_tick reflect the uniform seed outcomes reported.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f664756dca0377b70f3a0d7d5ab8533690a48ecec4961abeaa16ee7714a7ffae",
+  "usage": {
+   "inputTokens": 462,
+   "outputTokens": 3242,
+   "totalTokens": 12261,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05258,
+  "wall_s": 29.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:29:23Z"
+ }
+}

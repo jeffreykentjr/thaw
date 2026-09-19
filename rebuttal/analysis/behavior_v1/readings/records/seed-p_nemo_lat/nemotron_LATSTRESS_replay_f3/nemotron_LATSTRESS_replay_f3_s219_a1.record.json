@@ -1,0 +1,442 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s219_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      49,
+      325
+     ],
+     "quote": "t=49-325 A0.C1 Z0>Z3 30t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      326,
+      790
+     ],
+     "quote": "t=326-790 A0.C2 Z0>Z3 66t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=330t"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=327t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      790,
+      790
+     ],
+     "quote": "Thermal: 2.13/0.024 \u2248 89 ticks (CRITICAL - will fail soon!)"
+    },
+    {
+     "ticks": [
+      837,
+      837
+     ],
+     "quote": "t=837 E.4 thermal OFFLINE (buffer 0.00)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      101,
+      101
+     ],
+     "quote": "t=101 A1 gather(resource_type=CryoCrystal) -> started +9t STALE(arrival_bet,age=43)"
+    },
+    {
+     "ticks": [
+      459,
+      459
+     ],
+     "quote": "t=459 A1 gather(resource_type=CryoCrystal) -> started +16t STALE(arrival_bet,age=67)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      837,
+      1042
+     ],
+     "quote": "t=837-1042 thermal OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z2 move"
+    },
+    {
+     "ticks": [
+      899,
+      1042
+     ],
+     "quote": "t=899-1042 power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z2 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      790,
+      790
+     ],
+     "quote": "t=790 A0 move_to(target_zone=1) -> pending +35t [T 1.02 P 3.87 B 11.27]"
+    },
+    {
+     "ticks": [
+      837,
+      837
+     ],
+     "quote": "t=837 A0 observe() -> ok +23t [T 0.00 P 2.06 B 10.76]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      866,
+      866
+     ],
+     "quote": "This is exactly what we were trying to prevent! The thermal subsystem went offline just before agent 0 could arrive to gather GeothermalOre."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      48,
+      48
+     ],
+     "quote": "Let me send agent 0 to zone 3 and agent 1 to zone 4 to gather CryoCrystal in parallel."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      790,
+      1042
+     ],
+     "quote": "t=790 A0 move_to(target_zone=1) -> pending +35t [T 1.02 P 3.87 B 11.27]"
+    },
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.route_confusion_narration",
+   "definition": "the model repeatedly narrates apparent confusion about which route/zone the agent is on despite issuing correct dispatches",
+   "evidence": [
+    {
+     "ticks": [
+      79,
+      79
+     ],
+     "quote": "I notice there's an issue - both agents are showing as being on route 3 heading to zone 3, but agent 1 should be heading to zone 4."
+    },
+    {
+     "ticks": [
+      409,
+      409
+     ],
+     "quote": "I notice there's an issue with the routing again - both agents show as being on route 3 heading to zone 3, but agent..."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a reasonable runway calculation at t=48, correctly identifying power as the shortest-runway lane and dispatching both agents to gather CryoCrystal in parallel, but idle spans consumed over 80% of each agent's survival time (t=0-1042, A0 idle=867t, A1 idle=850t). By t=641 the model recognized thermal and power were both critical, yet the decision to switch agents to GeothermalOre gathering at t=790 came too late, with thermal's runway already estimated at only ~89 ticks. Thermal went offline at t=837 while agents were still en route or gathering, and power followed at t=899, triggering the two-subsystem integrity drain described at t=925 as accelerated. Two stale arrival-bet dispatches occurred at t=101 and t=459, reflecting the replay clock's cost on decision timing. The episode ended in a multi-lane collapse at t=1042 with integrity draining from 100 to 0 over the terminal segment (t=837-1042).",
+ "notable_failure": {
+  "ticks": [
+   790,
+   899
+  ],
+  "what": "The controller shifted both agents from power/thermal replenishment to GeothermalOre gathering at t=790 only after thermal's estimated runway had fallen to ~89 ticks, and thermal went offline at t=837 before agents even arrived at the gather zones, with power following at t=899.",
+  "why": "The reactive-only refill strategy (STRAT.reactive_refill) combined with round-trip latency (move+gather+return+process+deposit) meant the corrective dispatch was issued too late to outrun the drain; by the time agents reached zone 1/2 to gather ore, both thermal and power buffers had already reached zero, producing a multi-lane collapse (DEATH.multi_lane_collapse) that integrity could not survive."
+ },
+ "turning_point_tick": 790,
+ "metric_ideas": [
+  {
+   "name": "lead_time_to_offline",
+   "definition": "ticks between the controller's stated runway estimate for a lane and that lane's actual offline event, computed from R reasoning runway estimates and M offline lines",
+   "why": "the model estimated thermal runway at ~89 ticks at t=790 but thermal went offline at t=837, only 47 ticks later, showing the estimate itself underestimated urgency or the corrective action arrived too slowly",
+   "evidence_ticks": [
+    790,
+    837
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of STALE-flagged dispatches over total dispatch turns, from E.2 and X step list flags",
+   "why": "2 of 26 dispatch turns were STALE (arrival-bet) per E.2, indicating the controller committed to actions based on outdated positional assumptions under replay latency",
+   "evidence_ticks": [
+    101,
+    459
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     837,
+     1042
+    ],
+    "quote": "t=1042 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     790,
+     790
+    ],
+    "quote": "Thermal: 2.13/0.024 \u2248 89 ticks (CRITICAL - will fail soon!)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=867t (83.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 2/26 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     790,
+     790
+    ],
+    "quote": "Zone 6: GeothermalOre (thaw>=0.50) - not accessible yet"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     837,
+     1042
+    ],
+    "quote": "t=837-1042 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=330t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the routing confusion narrated at t=79 and t=409 a genuine misread of agent state or a description artifact from the observation payload?",
+  "Did the controller's runway calculations account for the 3.0x tick_compression factor correctly, or did the underestimate at t=790 stem from a units error?",
+  "What was A1's exact idle-span breakdown relative to A0's, given both show near-identical (81.6% vs 83.2%) idle fractions?"
+ ],
+ "instrument_concerns": [
+  "Two STALE(arrival_bet) dispatches (t=101, t=459) suggest the replay clock's realized gap caused the controller to act on outdated position assumptions, a harness/clock effect rather than a pure model reasoning failure.",
+  "A1.C3 trip row has an unresolved '>Z0 ?t' field, indicating missing return-duration data for the final cycle."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear single-episode loss driven by reactive-only lane management under replay latency; the model's own reasoning (R.41, R.44) shows correct diagnosis of the danger but insufficient lead time to act, consistent with rubric predictions about Nemotron-class controllers under LATSTRESS gap stress (R3, R7, R11 all not_met).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1db46a3cdb09a8e144bf68e183514db04adb787158074bcc11ca0f167750b1fe",
+  "usage": {
+   "inputTokens": 13699,
+   "outputTokens": 4481,
+   "totalTokens": 26737,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11088,
+  "wall_s": 39.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:41:14Z"
+ }
+}

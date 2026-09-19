@@ -1,0 +1,432 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_paused/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 378,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55"
+ ],
+ "codes": [
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      339,
+      341
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,cryo5,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=339)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      21
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> started STALE(arrival_bet,age=7) [T 19.47 P 24.13 B 19.76]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      190,
+      190
+     ],
+     "quote": "t=190 longest consecutive observe run: 3 turns, 0 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      61
+     ],
+     "quote": "A0.C1 Z0>Z3 11t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      62,
+      116
+     ],
+     "quote": "A0.C2 Z0>Z3 11t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      378
+     ],
+     "quote": "A0 SUMMARY cycles=7 slots/trip={0: 1, 1: 5, 2: 1} lane_mix={'power': 6, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      378
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={0: 3, 1: 3} lane_mix={'thermal': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      190,
+      190
+     ],
+     "quote": "S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      345,
+      345
+     ],
+     "quote": "Still exhausted. Energy increased from 6.125 to 7.0 (increase 0.875). So each tick we gain 0.875 regen, but process fails. Something is definitely wrong."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      339,
+      345
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,cryo5,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=339)"
+    },
+    {
+     "ticks": [
+      341,
+      341
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,cryo5,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=341)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_call_stall",
+   "definition": "the controller repeatedly replies with no tool call at all, halting progress without any dispatch, distinct from failed_precondition or observe loops.",
+   "evidence": [
+    {
+     "ticks": [
+      222,
+      358
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 82)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.provider_truncation_death",
+   "definition": "episode terminates because the model provider truncates output repeatedly, ending the episode independent of world state.",
+   "evidence": [
+    {
+     "ticks": [
+      378,
+      378
+     ],
+     "quote": "provider_response -> truncated_output_failure status=incomplete/max_output_tokens"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents establishing simple single-slot gather loops, A0 on CryoCrystal for power (t=2-222) and A1 on GeothermalOre for thermal (t=3-172), both cycles running cleanly with deposits succeeding. Around t=189 A1 becomes exhausted (energy 0) mid-gather, triggering an inert gather at t=189 and a stalled process at t=189-190, after which compaction #1 at t=190 returns 'Summary unavailable.' and the controller enters a long stretch of no_tool_call turns from t=222 to t=358. The model becomes trapped in a mechanics misbelief loop from t=339 to t=346, repeatedly attempting process() while exhausted and misdiagnosing the energy regen mechanic ('Still exhausted. Energy increased from 6.125 to 7.0... process fails. Something is definitely wrong' at t=345). No further deposits occur after t=274 (A0's last successful deposit), and the buffers remain healthy (T/P/B all above 15) when the episode is cut short at t=378 by provider truncation rather than by any lane depletion. The terminal cause is thus an infrastructure/provider failure superimposed on a controller that was already stuck in a diagnostic loop about agent exhaustion.",
+ "notable_failure": {
+  "ticks": [
+   339,
+   358
+  ],
+  "what": "Repeated process() calls fail with 'exhausted' while the controller misattributes the cause, cycling through move_to no-ops and advance_ticks trying to raise energy, never resolving the underlying block before the episode ends via provider truncation.",
+  "why": "The controller's mental model of the energy/process mechanic was wrong (assumed regen alone would unblock process), so it kept retrying the same action pattern instead of recognizing a different precondition was unmet, wasting turns while producing no_tool_call outputs from t=222 onward."
+ },
+ "turning_point_tick": 189,
+ "metric_ideas": [
+  {
+   "name": "no_tool_call_run_length",
+   "definition": "count of consecutive no_tool_call events between dispatches, from E log first-step numbering",
+   "why": "this episode shows a long unproductive stretch (t=222 to t=358) dominated by no_tool_call turns that consumed wall-clock/API budget without advancing simulated ticks",
+   "evidence_ticks": [
+    222,
+    358
+   ]
+  },
+  {
+   "name": "exhausted_retry_count",
+   "definition": "count of process/gather/deposit attempts returning 'exhausted' outcome per agent per episode",
+   "why": "captures the repeated failed process attempts at t=339-346 stemming from a misdiagnosed energy mechanic",
+   "evidence_ticks": [
+    339,
+    341,
+    344,
+    345,
+    346
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     378
+    ],
+    "quote": "t=378 horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     61
+    ],
+    "quote": "A0.C1 Z0>Z3 11t | gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     346,
+     346
+    ],
+    "quote": "t=346 10% T=23.7/30 P=23.4/30 B=16.2/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     378
+    ],
+    "quote": "deposits by 2000/4000/8000/final=8/8/8/8"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     378
+    ],
+    "quote": "A0 SUMMARY cycles=7 slots/trip={0: 1, 1: 5, 2: 1} lane_mix={'power': 6, 'thermal': 1} mean_cycle=53t idle=100t (26.5% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:32 A1:21"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     222,
+     358
+    ],
+    "quote": "no_tool_call x1 (model replied without a tool call; first step 82)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     378
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     339,
+     345
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,cryo5,-,-]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     190,
+     190
+    ],
+    "quote": "compaction #1 tokens_before=120503 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     378
+    ],
+    "quote": "mean_cycle=53t idle=100t (26.5% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specific game rule was actually blocking process() at t=339-346 (energy threshold, hidden cost, or station state) that the model never correctly diagnosed?",
+  "Was the provider_failure at t=378 caused by the model's own verbosity/reasoning length (7581-char pinned thinking at t=190) exceeding token budgets, and would a higher-effort setting have avoided it?",
+  "Did the harness's max_output_tokens limit interact with the model's tendency to produce long diagnostic reasoning chains, effectively causing the death independent of in-game mechanics?"
+ ],
+ "instrument_concerns": [
+  "The episode terminates via provider_response truncated_output_failure (t=378) rather than any in-game mechanic, meaning survival=378/3500 reflects an infrastructure failure, not gameplay outcome; outcome_check killing_lane is 'none' but this should be flagged as a non-mechanics death.",
+  "Compaction summary at t=190 is unavailable, removing the model's own account of its plan at exactly the point confusion begins.",
+  "Long stretch of no_tool_call turns (t=222-358) may reflect the model's verbose reasoning exceeding token limits repeatedly, an artifact of the harness's token cap rather than a deliberate behavior choice."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, truncated episode (378 of 3500 ticks) ending in provider_failure, not a mechanics-driven loss; buffers were all still healthy at the cutoff. The dominant behavioral signal is the model's escalating misdiagnosis of the exhausted/energy mechanic from t=339 onward, compounded by an unavailable compaction summary at t=190 that likely deprived the model of continuity. Most rubric dimensions about lane starvation, banking, and reactivity are not really testable given the short survival window; R7 and R9 are the clearest failures, driven by the no_tool_call stretch and the failed_precondition/exhausted loop.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4a0afd8ee03e7af41f7fd82a8539a9a35f90f14086cb68ee78a081b823e0483f",
+  "usage": {
+   "inputTokens": 25836,
+   "outputTokens": 4480,
+   "totalTokens": 38873,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14728,
+  "wall_s": 41.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:58:50Z"
+ }
+}

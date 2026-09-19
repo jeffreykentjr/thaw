@@ -1,0 +1,519 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k48/s2_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 9829,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1404
+     ],
+     "quote": "t=21-1404 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      1447,
+      3001
+     ],
+     "quote": "t=1447-3001 A1.C2 Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 149t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "t=0-9829 A0 SUMMARY cycles=7 gathers/trip={2: 1, 4: 6} zone_lanes={'T': 12, 'P': 10, 'B/T': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "t=0-9829 A1 SUMMARY cycles=7 gathers/trip={0: 1, 4: 6} zone_lanes={'T': 12, 'P': 8, 'B/T': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1584,
+      1605
+     ],
+     "quote": "t=1584 A0 gather critical=power(24%) energy=100"
+    },
+    {
+     "ticks": [
+      5217,
+      5422
+     ],
+     "quote": "t=5217 A1 gather critical=power(12%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      6493,
+      9763
+     ],
+     "quote": "t=7926-9763 A1.C6 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4 | idle 709t in 5 spans"
+    },
+    {
+     "ticks": [
+      7751,
+      9410
+     ],
+     "quote": "t=7751-9410 A0.C6 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4 | idle 621t in 5 spans"
+    },
+    {
+     "ticks": [
+      5979,
+      5979
+     ],
+     "quote": "t=5979 power first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      5979,
+      9803
+     ],
+     "quote": "t=9829 DEATH killing lane (last critical readout): power (0% at t=9803)"
+    },
+    {
+     "ticks": [
+      7751,
+      9763
+     ],
+     "quote": "t=7926-9763 A1.C6 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4 | idle 709t in 5 spans"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "mean_cycle=1402t idle=3815t (38.8%; noop-at-Z0 runs >= 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "mean_cycle=1387t idle=4141t (42.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "mean_cycle=1387t idle=4141t (42.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      3001,
+      5004
+     ],
+     "quote": "t=3001-5004 A1.C3 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4 | idle 977t in 5 spans (long: t=4436-4729)"
+    },
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "realized_gap=53.56 cv=0.53 dispatches=184"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      5979,
+      9829
+     ],
+     "quote": "t=5979 E.3 power at 0% (offline) per controller critical= readout | agents: A0 Z0 noop, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      8931,
+      9829
+     ],
+     "quote": "t=8931-9829 E.6 integrity 89.9->0.0 (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      8588,
+      9829
+     ],
+     "quote": "t=8588 E.4 thermal at 0% (offline) per controller critical= readout | agents: A0 Z0 noop, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      9829,
+      9829
+     ],
+     "quote": "t=9829 DEATH killing lane (last critical readout): power (0% at t=9803)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5976,
+      9829
+     ],
+     "quote": "t=5976 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      9829,
+      9829
+     ],
+     "quote": "t=9829 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      9763,
+      9833
+     ],
+     "quote": "t=9763-9833 A1.C7 Z0>? ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.gap_capped_loop_period",
+   "definition": "The controller's realized dispatch gap inflates each service loop far beyond the config's nominal loop length, so cycle period rather than agent speed sets throughput.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "tick_compression=2.0 gather=15 process=30 speed=0.5 slots=4 loop~500t"
+    },
+    {
+     "ticks": [
+      21,
+      1404
+     ],
+     "quote": "mean_cycle=1402t"
+    }
+   ]
+  },
+  {
+   "code": "EMG.post_offline_futile_service",
+   "definition": "Agents keep processing and depositing at full cadence after a lane is already at 0% and integrity is bleeding, without the cadence being enough to reopen the lane.",
+   "evidence": [
+    {
+     "ticks": [
+      9124,
+      9626
+     ],
+     "quote": "t=9124 A0 deposit critical=power(0%) energy=100"
+    },
+    {
+     "ticks": [
+      9626,
+      9626
+     ],
+     "quote": "t=9626 A1 deposit critical=power(0%) energy=100"
+    }
+   ]
+  }
+ ],
+ "narrative": "The scripted heuristic ran a clean, textbook loop shape: every trip but two gathered a full four slots and both agents mirrored each other on the same lanes (t=21-1404 A0.C1 gather x4, t=1447-3001 A1.C2 gather x4), and only 5/50 gathers targeted a zone not serving the critical lane at t=0-9829. What killed it was the clock, not the policy: at K=48 with realized_gap=53.56 the mean cycle stretched to 1402t against a nominal loop~500t, and each agent sat idle 38.8 percent (A0) and 42.1 percent (A1) of the episode in noop runs at the outpost. Power crossed 25 percent by t=1584, 10 percent by t=5375 and went offline at t=5979 while both agents were noop at Z0; integrity first slipped at t=5976 and thermal followed offline at t=8588. From t=8894 to t=9803 the terminal segment shows a continuous process/deposit cadence against critical=power(0%) that never reopened the lane, and integrity fell 89.9->0.0 over t=8931-9829. The episode ends at t=9829 with two lanes offline and power named as the killing lane (0% at t=9803).",
+ "notable_failure": {
+  "ticks": [
+   5375,
+   5979
+  ],
+  "what": "Power was allowed to fall from 10 percent at t=5375 to 0 percent at t=5979 while the commanded loop period (mean_cycle=1402t) was nearly three times the nominal loop~500t, so the deposit stream that arrived at t=5491/t=5648/t=5784/t=5979 was too late and too sparse to hold the lane.",
+  "why": "At K=48 the realized_gap=53.56 inflates each dispatch boundary; the heuristic re-targets the critical lane correctly but cannot compress the loop, so supply rate per lane falls below drain and the largest-drain lane (power at 0.0082) goes offline first."
+ },
+ "turning_point_tick": 5979,
+ "metric_ideas": [
+  {
+   "name": "loop_period_inflation_ratio",
+   "definition": "mean_cycle from the agent SUMMARY line divided by the config's nominal loop length (loop~500t in the header); computable from trip table cycle boundaries and header.",
+   "why": "This episode's policy was correct in shape (batch 4, critical-lane targeting) yet lost purely because cycle period tripled under K=48.",
+   "evidence_ticks": [
+    21,
+    1404,
+    9829
+   ]
+  },
+  {
+   "name": "post_offline_deposit_yield",
+   "definition": "Deposits logged while the critical readout shows 0% for a lane, divided by ticks that lane stayed at 0%; from the X step list critical= field and deposit steps.",
+   "why": "From t=8894 to t=9626 the agents deposited repeatedly against critical=power(0%) with no recovery, showing wasted service after collapse.",
+   "evidence_ticks": [
+    8894,
+    9124,
+    9425,
+    9626
+   ]
+  },
+  {
+   "name": "min_runway_at_dispatch_by_lane",
+   "definition": "For each gather dispatch, the critical lane percentage in the X step list at that tick, aggregated per lane as a minimum and mean.",
+   "why": "Gathers for power began only at 24 percent (t=1584) and 12 percent (t=5217), evidencing reactive rather than preemptive refill.",
+   "evidence_ticks": [
+    1584,
+    5217,
+    5422
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5979,
+     9829
+    ],
+    "quote": "t=5979 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "t=0-9829 A0 SUMMARY cycles=7 gathers/trip={2: 1, 4: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5375,
+     5979
+    ],
+    "quote": "t=5375 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "zone inference: within interact_range 10.0 of a zone center = in zone; buffers only from OBS lines every ~500t and the controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "mean_cycle=1387t idle=4141t (42.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "bin_action_starts=28 | per-agent A0:18 A1:16"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "realized_gap=53.56 cv=0.53 dispatches=184"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "config=econ_m133_b50_1x arm=k48 K=48 jitter_cv=0.5 seed=2"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "log_steps={'move_to': 1, 'gather': 26, 'noop': 6, 'process': 24, 'deposit': 24}"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8931,
+     9829
+    ],
+    "quote": "t=8931-9829 E.6 integrity 89.9->0.0 (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "config=econ_m133_b50_1x arm=k48 K=48 jitter_cv=0.5 seed=2"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Exact per-deposit buffer snapshots are not in the digest (buffers only from OBS lines every ~500t and the critical= readout), so R4 bank_to_max cannot be evaluated.",
+  "What zone was A1 dispatched to in the aborted A1.C7 at t=9763-9833, and was the abort caused by episode end or by a failed precondition?",
+  "How many units per deposit reached each lane, to compute lane supply rate against drain for R1 rather than inferring from the critical= readout.",
+  "Were the long noop spans (e.g. A1 idle t=4436-4729) K-gate waits or waits for a queued command, i.e. is the idle attributable to the gate or to the dispatch schedule?"
+ ],
+ "instrument_concerns": [
+  "t=0 E.1 warns '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', so interrupt/error counts used for R9 may be understated.",
+  "Buffer levels are reconstructed from ~500t OBS samples plus the controller's critical= percentage readout, so milestone ticks (e.g. t=5979 power 0%) are approximations of the true offline moment.",
+  "Idle fractions are inferred from 'noop-at-Z0 runs >= 25t of loop 500t', a digest heuristic, so the 38.8/42.1 percent idle figures conflate K-gate waiting with genuine agent idleness.",
+  "The K=48 gate with jitter_cv=0.5 is a harness-imposed dispatch gap (realized_gap=53.56); the loss is largely attributable to the arm rather than to policy quality."
+ ],
+ "confidence": "high",
+ "reader_notes": "Scripted heuristic under a severe latency gate. Policy quality is high by the rubric's action-level dimensions (R2 four-slot batching on 12 of 14 trips, R6 balanced dispatch, R9 no failed-precondition or interrupt lines, only 5/50 gathers off the critical lane) while every timing dimension fails (R1, R3, R5, R7, R11). Consistent with P5: the heuristic degrades with K through R5 idle and command starvation rather than through mechanics errors. Two lanes were offline at death, so DEATH.multi_lane_collapse is coded rather than single_lane_starvation, though power is named the killing lane.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f62f6a4a7c4b01394e6b4de632b84034562ee0b90c13145c72f54fefed36f8d6",
+  "usage": {
+   "inputTokens": 7206,
+   "outputTokens": 6374,
+   "totalTokens": 22137,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.59898,
+  "wall_s": 65.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:48:39Z"
+ }
+}

@@ -1,0 +1,441 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12848,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1717,
+      2477
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      7133,
+      7621
+     ],
+     "quote": "gather x1 Z2(T)"
+    },
+    {
+     "ticks": [
+      9317,
+      9925
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12848
+     ],
+     "quote": "zone_lanes={'T': 11, 'B/T': 12, 'P': 19}"
+    },
+    {
+     "ticks": [
+      0,
+      12848
+     ],
+     "quote": "zone_lanes={'T': 11, 'B/T': 12, 'P': 21}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1521,
+      1521
+     ],
+     "quote": "t=1521 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1717,
+      2477
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12848,
+      12848
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=12425)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      12196,
+      12225
+     ],
+     "quote": "integrity 100.0->97.0 (declining)"
+    },
+    {
+     "ticks": [
+      12429,
+      12848
+     ],
+     "quote": "integrity 97.0->0.0 (declining)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12177,
+      12177
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z0 process, A1 Z0 noop"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      12177,
+      12177
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z0 process, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      12848,
+      12848
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=54 {'move_to': 2, 'gather': 16, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=42"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.throughput_decay_mid_episode",
+   "definition": "gathers-per-trip and controller log_steps taper from 4-slot batches to 1-slot batches over the middle third of the episode without a triggering node depletion event in the digest.",
+   "evidence": [
+    {
+     "ticks": [
+      5997,
+      6565
+     ],
+     "quote": "gather x2 Z2(T)x2"
+    },
+    {
+     "ticks": [
+      7133,
+      7621
+     ],
+     "quote": "gather x1 Z2(T)"
+    },
+    {
+     "ticks": [
+      7200,
+      9000
+     ],
+     "quote": "log_steps=32 {'gather': 10, 'noop': 6, 'process': 8, 'deposit': 8} bin_action_starts=32"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric 4-slot batching for both agents through t=5997, cycling thermal, biofilter/thermal combo, and power lanes evenly (A0.C1-C7, A1.C1-C7). Around t=5997-7621 batch sizes collapsed from 4 to 2 to 1 slot per trip for both agents (A0.C8-C10, A1.C8-C10), and controller log_steps per 1800-tick bin fell from 52 to 32 by t=7200-9000. Power crossed critical thresholds early and repeatedly (t=1521 <=25%, t=2281 <=10%) but was refilled each time until t=12177 when power hit 0% while A0 was processing and A1 was noop at Z0. Integrity then bled from 100.0 at t=12196 down to 0.00 by t=12848 (t=12196-12225 integrity 100.0->97.0; t=12429-12848 97.0->0.0), ending the episode in a loss with power as the killing lane (t=12848, power 0% at t=12425).",
+ "notable_failure": {
+  "ticks": [
+   7133,
+   12425
+  ],
+  "what": "Batch sizes per trip degraded from 4 to 1 slot across both agents starting around t=6565-7133 and stayed at 1 for most of the remaining episode, while power kept dipping into critical territory (t=9833 power(24%), t=10449 power(16%), t=11577 power(6%)) until it hit 0% at t=12177.",
+  "why": "Reduced batch size lowers per-trip yield of the process/deposit pipeline relative to fixed travel overhead, so power deposits could not keep pace with its drain once trips shrank to single-slot gathers, precipitating the terminal power outage at t=12177 and the integrity collapse by t=12848."
+ },
+ "turning_point_tick": 7133,
+ "metric_ideas": [
+  {
+   "name": "batch_size_trend_slope",
+   "definition": "linear slope of gathers-per-trip over cycle index per agent, computed from the T table's gather x<n> tokens",
+   "why": "This episode shows batch size decaying from 4 to 1 mid-episode (t=21-709 gather x4 vs t=7133-7621 gather x1), which directly precedes the terminal power failure.",
+   "evidence_ticks": [
+    21,
+    7133,
+    12425
+   ]
+  },
+  {
+   "name": "critical_lane_flip_rate",
+   "definition": "count of controller critical-lane readout changes per 1000 ticks, from the C section's 'critical-lane priority flips per 1000 ticks' line",
+   "why": "The digest reports flip counts (e.g. 8000:3) that could quantify how often the controller re-targeted lanes as power repeatedly dipped and recovered before finally failing.",
+   "evidence_ticks": [
+    0,
+    8000,
+    12848
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12177,
+     12177
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z0 process, A1 Z0 noop"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7133,
+     7621
+    ],
+    "quote": "gather x1 Z2(T)"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12177,
+     12177
+    ],
+    "quote": "t=12177 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "gathers/trip={1: 10, 2: 2, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "per-agent A0:27 A1:27"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "controller=heuristic condition=heuristic_E160S130B50_k8"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "dispatches=368 log_steps=294 deposits(bin)=84"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12177,
+     12177
+    ],
+    "quote": "t=12177 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "config=econ_m160_s130_b50_1x arm=k8 K=8"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did gathers-per-trip drop from 4 to 1 starting around t=6565-7133 without any explicit node-depletion event logged?",
+  "Was the power node (Z3) supply-limited at that point, or was this a controller batching policy change tied to K=8 gating?",
+  "What specific decision or dispatch at t=12153-12225 caused power to reach exactly 0% at t=12177 despite deposits at t=12193 and t=12225?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that 8 ticks elapsed between dispatch observations and interrupt penalties may be undercounted in realtime mode, meaning reward/behavior counts here may not be parity-comparable with the harness path.",
+  "The digest's M section buffer milestones are sampled only every ~500-1800 ticks via OBS lines, so exact lane trajectories between milestones (e.g. the batch-size collapse at t=6565-7133) are inferred rather than directly observed.",
+  "Controller turn use (C section) log_steps drop to 0 for t=12600-14400, consistent with episode termination at t=12848 but truncating visibility into the final moments beyond the terminal segment."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic run (K=8), not an LLM controller, so many rubric dimensions tied to controller reasoning (R7, R8, R10) and LLM-specific META codes are not applicable. The batch-size decay from 4 to 1 slot mid-episode (t=6565 onward) is the most salient behavioral feature and directly precedes the terminal power failure at t=12177, despite power having been flagged critical repeatedly and seemingly recovered multiple times earlier (t=1521, t=2281, t=7529, t=9833, t=10449, t=11577).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "33876b4cb983b2219c2498dd7ce383e63e099b38dba5ecec099f5858a0169536",
+  "usage": {
+   "inputTokens": 11631,
+   "outputTokens": 4211,
+   "totalTokens": 24399,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.21496,
+  "wall_s": 37.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:21:41Z"
+ }
+}

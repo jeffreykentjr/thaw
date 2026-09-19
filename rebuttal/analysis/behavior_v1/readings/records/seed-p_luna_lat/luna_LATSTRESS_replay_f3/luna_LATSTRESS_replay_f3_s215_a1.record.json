@@ -1,0 +1,416 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f3/s215_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1986,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      346,
+      1073
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      723,
+      723
+     ],
+     "quote": "t=723 power first < 10% of max (2.54/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1986
+     ],
+     "quote": "lane_mix={'thermal': 7, 'power': 7}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1134,
+      1134
+     ],
+     "quote": "STALE basis t=1116 showed process in flight, ended ~t=1121"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1134,
+      1134
+     ],
+     "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1325,
+      1325
+     ],
+     "quote": "A0 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1555,
+      1690
+     ],
+     "quote": "t=1555-1690 power OFFLINE 135t | at onset: A0 Z3 move:success, A1 Z1 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      1986,
+      1986
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      796,
+      1986
+     ],
+     "quote": "t=796 integrity first < 100 (98.65)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1055,
+      1055
+     ],
+     "quote": "Agent 0 primarily gathers GeothermalOre for HeatCells (thermal); Agent 1 gathers CryoCrystal for FuelRods (power)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1055,
+      1055
+     ],
+     "quote": "Power went offline because crystal trips were delayed; depositing 3 FuelRods restored it briefly, but it drained again."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1986
+     ],
+     "quote": "decision=143 dispatch=97 dispatch_all=97 observe=44"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_dual_agent",
+   "definition": "both agents individually idle over 65 percent of survival time despite continuous dispatching",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1986
+     ],
+     "quote": "idle=1414t (71.2% of survival; threshold 3t of loop 50t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with balanced thermal/power gathering, but power's short runway (drain 0.03936) drives it offline as early as t=796 and again at t=920 for 176 ticks, each interval starting with agents still mid-deposit or mid-process at the outpost (t=796, t=920). Integrity bleeds steadily from t=796 through repeated offline intervals at t=1182 and t=1555, falling from 65.2 to 33.1 by t=1690 as power keeps cycling offline and online without ever stabilizing. Stale dispatches recur throughout, for example at t=1134 where a deposit fails because the basis showed a process still in flight that had actually ended at t=1121, and again at t=1325 with the same failed_precondition pattern. By t=1986 power drops offline one final time while A0 is mid-process and A1 mid-gather, integrity collapses from 33.1 to 0.0 in a single step, ending the run in death. The compaction summary at t=1055 shows the model explicitly recognized the power runway problem but the fix (processing and depositing frequently) was not sustained, leading to the same failure recurring at t=1555.",
+ "notable_failure": {
+  "ticks": [
+   1555,
+   1986
+  ],
+  "what": "Power went offline for the fourth time at t=1555 for 135 ticks, and the controller kept dispatching gather/move actions on both agents without correcting the power shortfall, culminating in a final power offline event at t=1986 that zeroed integrity in one step.",
+  "why": "The controller's plan (stated at t=1055) prioritized power but subsequent cycles (A0.C4, A1.C6) show batches of 3-4 slots going to thermal/biofilter gathers rather than urgent power delivery, and heavy idle time (71.2% for A0) meant deposits into power lagged the drain, producing repeated offline intervals that eroded integrity to zero."
+ },
+ "turning_point_tick": 1555,
+ "metric_ideas": [
+  {
+   "name": "power_offline_recurrence_count",
+   "definition": "count of distinct power OFFLINE intervals per episode from the M buffer milestones section",
+   "why": "this episode shows power going offline five separate times (t=796, t=920, t=1182, t=1555, t=1986), a pattern that a single offline-duration metric would miss",
+   "evidence_ticks": [
+    796,
+    920,
+    1182,
+    1555,
+    1986
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate_terminal_segment",
+   "definition": "fraction of dispatches flagged STALE in the last N ticks before death, from the terminal segment X step list",
+   "why": "the terminal segment (t=1538-1986) shows STALE flags on 5 of 10 last dispatches, suggesting stale basis contributed to the final collapse",
+   "evidence_ticks": [
+    1579,
+    1591,
+    1603,
+    1668,
+    1715
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1986,
+     1986
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     346,
+     1073
+    ],
+    "quote": "gather x4 node7x4 ore 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1021,
+     1021
+    ],
+    "quote": "t=1021 30% T=16.5/30 P=0.0/30(OFF) B=14.7/30 I=76.3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1986
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1986
+    ],
+    "quote": "idle=1414t (71.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1986
+    ],
+    "quote": "dispatch balance A0:12 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 30/99 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1055,
+     1055
+    ],
+    "quote": "Z5 nodes 12/13 and Z6 node 14 are thaw-gated at 0.50 and currently inaccessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1134,
+     1134
+    ],
+    "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1055,
+     1690
+    ],
+    "quote": "Need immediately process Agent 1\u2019s crystal and deposit FuelRod, even though processing now takes 10 ticks while power offline."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1986,
+     1986
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1986
+    ],
+    "quote": "mean_cycle=490t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the plan stated at t=1055 (prioritize power) actually followed in dispatch choices after compaction, or did the controller revert to thermal/biofilter gathers due to stale context?",
+  "What caused the 71.2% and 69.5% idle fractions for A0 and A1 respectively despite continuous dispatch activity \u2014 waiting on travel/process durations, or controller latency gaps?",
+  "Did the STALE flags at t=1579, 1591, 1603 in the terminal segment actually cause wasted gather attempts on an exhausted node, or were they benign re-confirmations?"
+ ],
+ "instrument_concerns": [
+  "High idle fractions (71.2% A0, 69.5% A1) alongside continuous dispatch turns suggest idle time may be dominated by in-flight travel/gather/process durations rather than controller inaction, which the digest does not disambiguate.",
+  "30/99 dispatch turns flagged STALE indicates the replay clock's realized gap (p50=10, max=26) frequently outpaced the controller's basis, producing decisions made on outdated state \u2014 a harness/clock effect rather than a pure model reasoning failure."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane (power) starvation death under LATSTRESS replay conditions, with the model's own compaction summary at t=1055 correctly diagnosing the power problem but failing to sustain the fix through four subsequent offline intervals. High STALE dispatch rate and elevated idle fractions point to clock-driven degradation (R7) compounding the buffer-management failure (R3).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5acf802e2264f7c00f102947873950fbaeb5f414cc8b467961b6a255d2e82ed4",
+  "usage": {
+   "inputTokens": 13230,
+   "outputTokens": 4013,
+   "totalTokens": 25800,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10245,
+  "wall_s": 37.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:23:18Z"
+ }
+}

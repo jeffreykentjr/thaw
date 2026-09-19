@@ -1,0 +1,238 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_THAW_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11768,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11768
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11768
+     ],
+     "quote": "idle fraction median: 0.000"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "All three seeds of this heuristic THAW config ended in loss at t=11768, well short of the 18000 horizon. Every seed's first offline lane was power (t=0-11768, \"first-offline-lane histogram: power:3\"), matching the multi-seed pattern of a single-lane failure mode. Deposit accumulation was identical across seeds through t=2000 to t=18000 markers (16/32/59/71), suggesting a deterministic policy that nonetheless could not keep power's buffer above zero. Idle fraction stayed at 0.000 for all seeds, so the failure was not from inactivity but from insufficient allocation to the power lane relative to its drain. The digest offers only cell-level aggregates, so the exact tick of power's depletion and the terminal integrity collapse are not resolvable from this data alone.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   11768
+  ],
+  "what": "All three seeds lost with power as the first-offline lane, terminating at t=11768 rather than reaching the 18000 horizon.",
+  "why": "The heuristic's deposit allocation across lanes, though consistent (deposits-by-tick median identical across seeds), was insufficient to keep power's buffer above zero, producing a single-lane starvation death in every seed."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "lane_first_offline_rate",
+   "definition": "fraction of seeds in a cell whose first-offline lane is a given lane, computed from per-seed first_offline field",
+   "why": "This episode's aggregate shows power:3 out of 3 seeds, a clean signal of a systematic lane-specific weakness rather than random variance",
+   "evidence_ticks": [
+    0,
+    11768
+   ]
+  },
+  {
+   "name": "deposit_rate_lane_breakdown",
+   "definition": "per-lane deposit counts at the same tick checkpoints (2000/4000/8000/18000) rather than aggregate deposits",
+   "why": "the digest only reports combined deposit counts (16/32/59/71); without a lane breakdown it is impossible to confirm whether power specifically received fewer deposits",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k8 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 612t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "errors=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the actual tick at which power's buffer hit zero, and how long before integrity reached zero at t=11768?",
+  "What per-lane deposit rates existed at each checkpoint (2000/4000/8000/18000), since only combined deposit counts are given?",
+  "Was the heuristic's K=8 gating a factor in the power lane's starvation, and did the other two lanes (thermal, biofilter) remain healthy at death as required for single_lane_starvation?",
+  "Why is deposits-by-tick reported through '18000' when survival stopped at t=11768 for all seeds - is this a reporting artifact of the aggregate window?"
+ ],
+ "instrument_concerns": [
+  "The digest is a cell-level aggregate only; no per-cycle (T), per-event (E), controller-turn (C), or summary (S) sections are present, severely limiting code assignment to only what the aggregate statistics reveal.",
+  "Deposit-by-tick figures list a '18000' key even though all seeds terminated at t=11768, suggesting either a fixed reporting schedule unrelated to actual survival or a labeling inconsistency in the aggregate."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest contains only the cell aggregate section (A); no T, E, C, S, R, or X sections were provided, so most codebook codes requiring cycle-level or event-level evidence cannot be assigned. Judgments are necessarily coarse and rely solely on the aggregate first-offline histogram, deposit counts, cycle-length median, and idle fraction.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e000e7c893520f2953e034661e58b58fe96e624055b0267250268357db2c26e2",
+  "usage": {
+   "inputTokens": 468,
+   "outputTokens": 2576,
+   "totalTokens": 11601,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04261,
+  "wall_s": 23.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:14:19Z"
+ }
+}

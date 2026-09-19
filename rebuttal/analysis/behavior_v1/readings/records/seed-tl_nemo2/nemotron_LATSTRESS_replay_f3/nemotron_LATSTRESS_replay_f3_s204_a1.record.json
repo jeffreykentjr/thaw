@@ -1,0 +1,429 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_replay_f3/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1065,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      493
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      494,
+      1035
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      814,
+      814
+     ],
+     "quote": "Power buffer: 0.0/30** - The power subsystem is now OFFLINE (buffer empty)"
+    },
+    {
+     "ticks": [
+      1035,
+      1061
+     ],
+     "quote": "A0.C3 Z0>Z3 26t | ABORTED no gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1065
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={0: 1, 1: 2} lane_mix={'power': 1, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1065
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={0: 1, 1: 2} lane_mix={'power': 1, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      493,
+      512
+     ],
+     "quote": "Let me send both agents to gather GeothermalOre. I'll send agent 0 to Zone 1 (has GeothermalOre and XenofloraSample) and agent 1 to Zone 2 (has GeothermalOre)"
+    },
+    {
+     "ticks": [
+      700,
+      700
+     ],
+     "quote": "t=700 20% T=3.2/30 P=2.4/30 B=12.3/30 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1065
+     ],
+     "quote": "decision=42 dispatch=22 dispatch_all=22 observe=20 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      1050,
+      1400
+     ],
+     "quote": "dispatch=1 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A1:1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      771,
+      1065
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      1065,
+      1065
+     ],
+     "quote": "t=1065 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1035,
+      1061
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +47t [T 3.03 P 0.00 B 8.56]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      66,
+      66
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRod for power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      814,
+      814
+     ],
+     "quote": "This is exactly what we were trying to prevent! The power subsystem went offline while we were focused on thermal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      99,
+      99
+     ],
+     "quote": "I notice there's an issue with the movement commands. Agent 1 seems to have incorrectly calculated the route"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.lane_priority_thrash",
+   "definition": "the controller repeatedly re-ranks lanes by runway and switches both agents' target lane each cycle, spreading effort thin rather than committing to the most critical lane",
+   "evidence": [
+    {
+     "ticks": [
+      493,
+      493
+     ],
+     "quote": "Thermal has now become the subsystem with the shortest runway! I should shift focus to gathering GeothermalOre"
+    },
+    {
+     "ticks": [
+      814,
+      814
+     ],
+     "quote": "Now I need to prioritize getting the power subsystem back online by depositing FuelRod, while also continuing to address the thermal subsystem."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with heavy paired observes at t=14 and t=23 before committing both agents to CryoCrystal gathering by t=135, correctly identifying power as the shortest-runway lane at t=66. After the first power deposit at t=380-407, the controller re-ranked thermal as most critical at t=493 and redirected both agents to GeothermalOre, leaving power unattended while it drained; power went offline at t=771 during a return move (E.3), and thermal followed at t=844 (E.5), producing the double-offline cascade the model itself flagged at t=893 with n_offline 2. Thermal was brought back online at t=954-987 via HeatCell deposits, but the controller only dispatched agents toward CryoCrystal for power recovery at t=1035-1061, too late as integrity reached zero at t=1065 with power still offline since t=771. The single reactive swing between lanes without ever pre-positioning power's runway produced a single-lane starvation death (power) despite thermal and biofilter remaining relatively healthy at death.",
+ "notable_failure": {
+  "ticks": [
+   493,
+   814
+  ],
+  "what": "the controller shifted both agents from power-support work to thermal gathering at t=493 based on updated runway math, leaving power to drain to zero by t=771 while agents were still en route/gathering for thermal",
+  "why": "the reactive lane-switching heuristic re-evaluated the most-critical lane per cycle rather than pre-committing enough buffer to power before switching, so power's shorter absolute drain (0.03936/tick) outran the response time of a single dedicated cycle"
+ },
+ "turning_point_tick": 493,
+ "metric_ideas": [
+  {
+   "name": "lane_switch_rate",
+   "definition": "count of times per episode the controller's stated priority lane (from R reasoning or dispatch target) changes, normalized by number of decision cycles",
+   "why": "this episode shows the controller switching priority lane from power to thermal at t=493 and back to power intent at t=1035, contributing to the power lane's unaddressed drain",
+   "evidence_ticks": [
+    66,
+    493,
+    1035
+   ]
+  },
+  {
+   "name": "offline_to_response_lag",
+   "definition": "ticks between a lane going offline (M/E offline event) and the first subsequent dispatch (gather/process/deposit) targeting that lane's resource",
+   "why": "power went offline at t=771 (E.3) but the first gather dispatch aimed at power recovery (CryoCrystal) only occurred at t=1035/1061, well after horizon-relevant integrity loss",
+   "evidence_ticks": [
+    771,
+    1035
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1065,
+     1065
+    ],
+    "quote": "t=1065 DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     67,
+     493
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1036,
+     1036
+    ],
+    "quote": "t=1036 30% T=3.0/30 P=0.0/30(OFF) B=8.6/30 I=4.3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1065
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1065
+    ],
+    "quote": "idle=886t (83.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1065
+    ],
+    "quote": "decision=42 dispatch=22 dispatch_all=22 observe=20 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     66,
+     66
+    ],
+    "quote": "Zones 5-6: Resources locked (need thaw>=0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     771,
+     1065
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1065
+    ],
+    "quote": "mean_cycle=332t idle=886t (83.2% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the route-calculation error the controller flagged at t=99 a genuine misread of agent 1's state, or a display artifact in the observation payload?",
+  "Why did the controller not dispatch a power-recovery gather until t=1035, roughly 264 ticks after power went offline at t=771?",
+  "Did energy regeneration slowdown from thermal offline (noted at t=893) materially affect the agents' movement/gather speeds during the terminal segment?"
+ ],
+ "instrument_concerns": [
+  "The digest's R reasoning log shows the controller believing it corrected a route misread at t=99, but no corresponding E-line documents an actual route change, making it hard to verify whether this was a real error or a misreading of static observation data.",
+  "Terminal segment and LAST DISPATCHES sections overlap heavily (t=613-1065), which could double count events if used for automated feature extraction without deduplication."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-lane (power) starvation death driven by a lane-priority switch at t=493 that left power unattended for roughly 278 ticks (493 to 771) while thermal was rescued. The model's own reasoning trace explicitly narrates the cascade and its own recognition of the mistake at t=814 and t=893, making META.mistake_admitted and META.plan_explicit strong, high-confidence codes. High idle fractions (83%+) reflect the loop structure (move/gather/observe cadence) more than deliberate idling, consistent with LAT.command_starvation in the final decision bin.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d8306772db694463b645f2f233eebab0e9c3079a06bddd06ae92ed81027e2d60",
+  "usage": {
+   "inputTokens": 13083,
+   "outputTokens": 4385,
+   "totalTokens": 26025,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10759,
+  "wall_s": 41.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:58:32Z"
+ }
+}

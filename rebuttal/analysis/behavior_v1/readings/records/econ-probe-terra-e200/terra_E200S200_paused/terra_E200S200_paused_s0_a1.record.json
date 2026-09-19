@@ -1,0 +1,506 @@
+{
+ "unit_id": "econ-probe-terra-e200/terra_E200S200_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      582
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      7824,
+      8959
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=20 slots/trip={4: 20} lane_mix={'power': 80}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=23 slots/trip={0: 1, 3: 1, 4: 21} lane_mix={'thermal': 44, 'biofilter': 43}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=20 slots/trip={4: 20} lane_mix={'power': 80}"
+    },
+    {
+     "ticks": [
+      2,
+      582
+     ],
+     "quote": "deposit x4 power [P 19.1->29.8]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      1250,
+      1991
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      15358,
+      15358
+     ],
+     "quote": "Z5/Z6 remain thaw-gated because thaw stubbornly stays 0.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      244,
+      244
+     ],
+     "quote": "STALE basis t=228 showed gather in flight, ended ~t=243"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 61/588 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      17497,
+      17497
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 Z1 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      17497,
+      17618
+     ],
+     "quote": "power OFFLINE 121t | at onset: A0 Z0 move:success, A1 Z1 move"
+    },
+    {
+     "ticks": [
+      17618,
+      17618
+     ],
+     "quote": "power back ONLINE (offline since t=17497)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      17497,
+      17497
+     ],
+     "quote": "n_offline 0->1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1246,
+      1246
+     ],
+     "quote": "Agent 0 is the power lane: Z0\u2194Z3 CryoCrystal (route R3, 94.9 length / ~190 ticks each way)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2666,
+      2666
+     ],
+     "quote": "Use output often lands in slot 0 after processing because output replaces raw slot; inspect/remember before deposit."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=981 dispatch=584 dispatch_all=584 observe=12 clock=381"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=68 observe=8 wait_for=14 advance_ticks=17"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.reserve_drawdown_gamble",
+   "definition": "The controller explicitly plans to let a lane run offline temporarily to finish a long-distance gather trip rather than aborting it, judging the integrity cost acceptable.",
+   "evidence": [
+    {
+     "ticks": [
+      17110,
+      17110
+     ],
+     "quote": "Power will hit zero around tick 17318. This is acceptable temporarily; processing then takes 60 ticks and integrity loses 0.1/tick from one offline subsystem, but there is ample integrity."
+    }
+   ]
+  },
+  {
+   "code": "EMG.node_switch_by_depletion",
+   "definition": "Agent voluntarily switches gather node/zone lane when the original node's stock declines, without any hard game-forced trigger.",
+   "evidence": [
+    {
+     "ticks": [
+      6363,
+      6363
+     ],
+     "quote": "Agent 0 is power runner, now using the plentiful Z4 CryoCrystal node 11."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean lane split early, with A0 dedicated to power via CryoCrystal runs at t=2-9430 and A1 covering thermal/biofilter via mixed ore/xenoflora trips at t=3-16497, and this division persisted almost the entire episode. Around t=6363 A0 switched its power-lane source from the depleting Z3 node10 to the more plentiful Z4 node11, a self-initiated adaptation captured in the compaction summary. Power buffer bled down steadily through the last third of the run, reaching 2.56/100 at t=17110 and finally hitting zero, causing an offline interval from t=17497 to t=17618 that pushed integrity down to 70.1 by t=17617. The controller had anticipated this at t=17110, explicitly accepting the temporary offline state as survivable while it finished hauling the last crystal batch, and the recovery closed within 121 ticks, letting the episode reach the horizon at t=18000 as a win with integrity at 70.1. Minor mechanics friction appeared early, with stale-basis deposit failures at t=519 and t=1924 stemming from misjudged in-flight process completion timing.",
+ "notable_failure": {
+  "ticks": [
+   17110,
+   17618
+  ],
+  "what": "Power buffer was allowed to run to zero (t=17497) while A0 was still returning from the distant Z4 crystal node, causing a 121-tick power offline interval and an integrity drop from 100 to 70.1",
+  "why": "The controller's own compaction summary at t=17110 shows this was a deliberate, foreseen tradeoff: it judged the offline interval and integrity cost acceptable rather than restructuring the lane earlier or pulling A1 in to cover, prioritizing finishing the long Z4 haul over closing the power gap sooner"
+ },
+ "turning_point_tick": 17110,
+ "metric_ideas": [
+  {
+   "name": "lane_source_switch_lag",
+   "definition": "Ticks between a node's stock crossing a depletion threshold and the controller redirecting the assigned agent to an alternate node of the same lane, computed from S summary node-quantity mentions and cycle table zone changes",
+   "why": "A0 switched from Z3 node10 (depleted to ~24-46 units) to Z4 node11 around t=5598-6363, a voluntary reassignment worth quantifying against DP-optimal timing",
+   "evidence_ticks": [
+    4954,
+    5598,
+    6363
+   ]
+  },
+  {
+   "name": "foreseen_offline_buffer_margin",
+   "definition": "Difference between the controller's predicted offline-onset tick (stated in S summaries) and the actual M-log offline tick, indicating planning accuracy under known drain rates",
+   "why": "The t=17110 summary predicted power would hit zero around t=17318 but the M log shows onset at t=17497, a 179-tick planning error worth tracking across episodes",
+   "evidence_ticks": [
+    17110,
+    17497
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=0-18000 outcome=win survival=18000/18000"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2,
+     582
+    ],
+    "quote": "gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17497,
+     17497
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 Z1 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16192,
+     16192
+    ],
+    "quote": "t=16192 90% T=26.6/100 P=5.9/100 B=46.1/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=20 slots/trip={4: 20} lane_mix={'power': 80} mean_cycle=899t idle=2079t (11.6% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:35 A1:31"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=981 dispatch=584 dispatch_all=584 observe=12 clock=381 get_rules=0 no_tool=0 fail=4"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     15358,
+     15358
+    ],
+    "quote": "Z5/Z6 remain thaw-gated because thaw stubbornly stays 0.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "fail=4"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17110,
+     17110
+    ],
+    "quote": "compaction #12 tokens_before=120736 checkpoint_tick=17110 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17497,
+     17618
+    ],
+    "quote": "power OFFLINE 121t | at onset: A0 Z0 move:success, A1 Z1 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m200_s200_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller consider redirecting A1 to shorten the power gap before t=17497, or was the tradeoff at t=17110 truly forced by travel-time constraints?",
+  "What was the exact node10 vs node11 crystal stock trajectory that triggered the lane switch around t=5598-6363?",
+  "Were the 4 failed turns (fail=4 in header) all captured by the E.2/E.3/E.5/E.12 stale-basis lines, or is there a fifth uncited failure?"
+ ],
+ "instrument_concerns": [
+  "The step list detail was moved to a sidecar (digest_version=1.1 compressed=X step list moved to sidecar), so per-dispatch STALE flags beyond the four cited E lines are not fully visible in this digest",
+  "A1.C23 is an ABORTED cycle with no gather at t=16498-18000, truncated by horizon; the digest does not show whether this was a controller decision or a forced end-of-episode truncation"
+ ],
+ "confidence": "high",
+ "reader_notes": "Clean single-episode win with a late self-inflicted power shortfall the controller foresaw and accepted rather than prevented; role split between agents was stable and explicit throughout all 12 compaction summaries, supporting high confidence in COORD.role_split_lane and META.plan_explicit. The terminal power offline interval closed before horizon, satisfying WIN.recovered rather than WIN.clean.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b954765400370a3b64f23baa4df2df41d9c5b2fbe86004928b75e149c64f4ef6",
+  "usage": {
+   "inputTokens": 25840,
+   "outputTokens": 4884,
+   "totalTokens": 39281,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.15335,
+  "wall_s": 43.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:15:43Z"
+ }
+}

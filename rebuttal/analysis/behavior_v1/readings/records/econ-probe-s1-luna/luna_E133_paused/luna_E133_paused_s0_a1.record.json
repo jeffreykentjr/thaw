@@ -1,0 +1,422 @@
+{
+ "unit_id": "econ-probe-s1-luna/luna_E133_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1412,
+      2454
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      3,
+      641
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=16 slots/trip={2: 1, 4: 14, 5: 1} lane_mix={'thermal': 2, 'biofilter': 2, 'power': 59}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=18 slots/trip={2: 3, 3: 2, 4: 13} lane_mix={'power': 4, 'thermal': 33, 'biofilter': 27}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      12448,
+      13477
+     ],
+     "quote": "deposit x4 power [P 22.1->28.5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      16959,
+      16959
+     ],
+     "quote": "A0 gather(resource_node=11) -> started STALE(arrival_bet,age=466)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      11885,
+      11885
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight (est end t=11899)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      4455,
+      4455
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.3"
+    },
+    {
+     "ticks": [
+      5287,
+      6364
+     ],
+     "quote": "A0.C6 Z0>Z4 387t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      4806,
+      4806
+     ],
+     "quote": "Agent 0 specializes in power: gather CryoCrystal, process to FuelRod, deposit. Agent 1 handles thermal and biofilter"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1711,
+      1711
+     ],
+     "quote": "A prior long advance only resolved the current action then left the agent idle, so issue each gather/process explicitly."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      10800,
+      12600
+     ],
+     "quote": "dispatch=46 observe=11 wait_for=1 advance_ticks=24"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.node_specific_lane_pivot",
+   "definition": "the controller shifts a lane's gather target from a depleting node to an alternate node serving the same lane in response to depletion, as stated in successive compaction summaries.",
+   "evidence": [
+    {
+     "ticks": [
+      4806,
+      4806
+     ],
+     "quote": "Z3 node 10 CryoCrystal quality ~0.9, now nearly depleted after repeated Agent 0 hauls (only ~1.2 raw remains, regenerating slowly); Z4 node 11 CryoCrystal quality ~0.8 is plentiful (~120) and should be used next for power"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a clean two-agent role split from the start, with Agent 0 as the power specialist cycling Z3/Z4 cryo crystal and Agent 1 covering thermal and biofilter from Z1 (t=3-641, t=1412-2454), and this division persisted across all nine compactions through t=15993. A node depletion event at t=4455 (node 10 cryo at Z3 dropping to 0.3) triggered a documented pivot to the richer Z4 node 11 by t=5287-6364, and later a symmetric depletion of Z1's ore/xenoflora nodes (t=10424, t=11437) forced Agent 1 into smaller partial-slot trips (e.g. gather x2 at t=14230-15044). Mechanical friction appeared as stale dispatches basis-invalid at issue time (t=0 E.1: 25/449 dispatch turns flagged STALE) and one clear in-flight interrupt at t=11885 where a gather was redispatched onto an already-running gather. Despite these frictions, all three buffers stayed comfortably above 20% of max throughout (t=1 through t=18000 in the M milestones), integrity never left 100, and the episode reached the horizon at t=18000 as a clean win with no offline interval.",
+ "notable_failure": {
+  "ticks": [
+   11885,
+   11899
+  ],
+  "what": "A0 gather dispatched while a prior gather was still in flight (est end t=11899), producing an interrupt.",
+  "why": "The controller issued a redundant dispatch without confirming the in-flight action had resolved, consistent with the broader pattern of stale-basis dispatches (25/449 flagged) that this episode's turn cadence produced."
+ },
+ "turning_point_tick": 4455,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of dispatch turns flagged STALE (basis action already ended or arrival-bet) divided by total dispatch turns, from the E.1 event summary and per-dispatch step-list flags",
+   "why": "this episode shows a nontrivial 25/449 stale rate coexisting with a clean win, suggesting stale dispatches alone are not fatal in paused/loose-economy configs but may matter more under tighter gaps",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "node_depletion_reassignment_lag",
+   "definition": "ticks between a node-depletion E line and the next cycle line showing a gather at an alternate node for the same lane",
+   "why": "the episode shows two depletion events (t=4455 cryo Z3, t=10424/t=11437 ore/xeno Z1) each followed by an observable but delayed shift in gather targets documented in compaction summaries",
+   "evidence_ticks": [
+    4455,
+    5287,
+    10424,
+    11437,
+    14230
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=18000 100% T=21.0/100 P=24.4/100 B=35.6/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1412,
+     2454
+    ],
+    "quote": "gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15559,
+     16492
+    ],
+    "quote": "deposit x4 power [P 26.6->33.8]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4871t (27.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:28 A1:28"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 25/449 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     6364,
+     6364
+    ],
+    "quote": "Z5 nodes 12/13 and Z6 node 14 remain thaw-gated (thaw is still 0.0, threshold 0.5); do not use yet."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11885,
+     11885
+    ],
+    "quote": "INTERRUPT A0 gather dispatched while gather in flight (est end t=11899)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     15993,
+     15993
+    ],
+    "quote": "Plan: keep all three outpost subsystems online through parallel gather \u2192 return \u2192 process \u2192 deposit loops."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the exact arguments of the two no_tool_call turns at t=578 and t=642 - did they indicate the model forgot to act, or was this a benign pass-through?",
+  "Were the 2 failed dispatches (t=5400-7200 and t=7200-9000 bins) related to the same failed_precondition pattern seen at t=4887/t=5906 (inventory full)?",
+  "Did any deposit at high buffer levels (e.g. t=8814-9940 power deposits while thermal/biofilter were mid-range) actually violate the bank_to_max threshold, or were all lanes above 40% at those times?"
+ ],
+ "instrument_concerns": [
+  "The step list was moved to a sidecar (digest_version=1.1 compressed=X) so per-dispatch STALE flags referenced in E.1 could not be individually verified beyond the two cited terminal-segment examples.",
+  "Compaction summaries are self-reported narrative and may not perfectly reflect the underlying buffer state at the same tick; only spot cross-checks against M lines were possible from this digest."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode is a clean paused-arm win with strong role division and multiple documented node-depletion pivots. Idle fractions near 27% for both agents and a nontrivial stale-dispatch rate (25/449) suggest R5/R7 friction that did not translate into buffer risk in this loose-economy paused config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "00c00266135e56d16a7e4bb030cfc5ecbcc8caa3db3ce46002cc9fb5e4fd287c",
+  "usage": {
+   "inputTokens": 18429,
+   "outputTokens": 4195,
+   "totalTokens": 31181,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12078,
+  "wall_s": 38.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:10:51Z"
+ }
+}

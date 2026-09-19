@@ -1,0 +1,243 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L1_k8",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A.CELL_AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 idle fraction median: 0.035"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_seed_convergence",
+   "definition": "All 30 seeds under a scripted heuristic policy converge to nearly identical outcomes (deposits, cycle length, idle fraction), indicating deterministic-like policy behavior across randomized seeds.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 survival min/p25/median/p75/max=18000/18000/18000/18000/18000"
+    }
+   ]
+  }
+ ],
+ "narrative": "This is a cell-aggregate digest for the scripted heuristic_L1_k8 policy on level1_1x, covering 30 seeds from t=0 to t=18000, with every seed reaching the horizon at t=18000 as a win. The first-offline-lane histogram shows none:30 across the full t=0-18000 span, meaning no subsystem ever went offline in any seed. Deposit counts climb steadily across checkpoints, e.g. at t=2000 median deposits are 16.0, rising to 40.0 by t=4000, 79.0 by t=8000, and 180.0 by t=18000, showing sustained servicing of all lanes throughout the episode. Median cycle length across seeds is 699t and median idle fraction is 0.035, indicating the scripted policy stayed highly active with short, consistent service loops from t=0 through t=18000. Individual seed lines (e.g. seed=1 cycle_med=706 idle=0.043, seed=22 idle=0.014) show low variance in idle fraction and deposits, consistent with a deterministic, well-tuned heuristic maintaining buffers safely across the entire horizon.",
+ "notable_failure": null,
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "seed_variance_of_idle_fraction",
+   "definition": "standard deviation of idle fraction across seeds for a fixed scripted policy, computed from the per-seed idle values in the aggregate table",
+   "why": "This episode's aggregate table shows idle fraction ranging narrowly from 0.014 to 0.053 across 30 seeds, suggesting the heuristic's robustness to seed variation could be quantified directly",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "deposit_growth_rate_by_checkpoint",
+   "definition": "slope of median deposits between consecutive tick checkpoints (2000,4000,8000,18000) from the deposits-by-tick median row",
+   "why": "the digest reports deposit medians at four checkpoints (16.0, 40.0, 79.0, 180.0) which could be used to compute and compare deposit cadence acceleration/deceleration across configs",
+   "evidence_ticks": [
+    2000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k8 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16.0 4000:40.0 8000:79.0 18000:180.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.035"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 699t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k8 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k8 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k8 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level1_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were there any per-cycle gather batch sizes (STRAT.batch1-4) that this aggregate digest omits, since no T (trip/cycle) table lines were provided?",
+  "What is the exact lane-level buffer trajectory (thermal/power/biofilter) across the episode, since only aggregate deposit counts are given, not per-lane breakdowns?",
+  "Was there any agent-level idle asymmetry (COORD.idle_agent) hidden within the aggregate 0.035 median idle fraction?",
+  "Did the controller ever approach a lane threshold below 20 percent buffer (R3 runway balancing) despite the clean outcome, since no M milestone lines are present in this digest?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate (30 seeds) rather than a single-episode trace; no T (cycle table), E (event log), C (controller turn), S (compaction summary), or R (model reasoning) sections are present, so most codebook codes requiring cycle-, event-, or turn-level evidence cannot be assigned with citation support.",
+  "Because this is a scripted heuristic policy aggregate, several rubric dimensions (R2, R6, R7, R8, R10, R12) that depend on controller decision-making detail (batching per trip, agent balance, turn economy, reactivity, memory continuity) cannot be judged from this aggregate-only digest and are marked not_applicable rather than met/not_met."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest is unusually coarse: it is a 30-seed cell aggregate for a scripted heuristic (heuristic_L1_k8) rather than a single-episode trace with cycle/event/turn detail. Consequently most codebook codes and several rubric dimensions cannot be cited with the granularity the schema calls for; I have restricted codes and rubric verdicts to what the aggregate numbers directly support (uniform win outcome, no offline lanes, low idle fraction, deposit growth). No agent-level (A0/A1) or event (E.n) segment ids appear in this digest, so the coverage_attestation lists the single aggregate segment actually present.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6cb10439e9e6be96e979d9df24b3595f39b22497aec6097d7bb09acfc3069834",
+  "usage": {
+   "inputTokens": 2357,
+   "outputTokens": 3194,
+   "totalTokens": 14108,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05755,
+  "wall_s": 28.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:37:48Z"
+ }
+}

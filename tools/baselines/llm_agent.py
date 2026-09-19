@@ -8,10 +8,12 @@ import hashlib
 import json
 import math
 import os
+import random
 import re
 import statistics
 import sys
 import time
+import uuid
 from pathlib import Path
 
 # Add project root to path so openreward imports work.
@@ -33,11 +35,36 @@ except ModuleNotFoundError:
 from pydantic import ValidationError
 
 from llm_providers import (
+    CONVERSE_EFFORT_SEMANTICS,
+    DEFAULT_ENDPOINT,
+    DEFAULT_LOCAL_API_KEY,
+    ENDPOINTS,
+    REASONING_REPLAY_MODES,
+    SUMMARY_FALLBACK,
+    SUMMARY_MAX_OUTPUT_TOKENS,
+    ConverseProvider,
     LmStudioProvider,
     MantleProvider,
     ProviderRequestError,
+    base_url_host,
+    model_ids_match,
 )
-from openreward.observation import render_observation_json
+# The fake Responses client is an optional module (it ships with the provider
+# layer). Guarded so this file stays importable when it is absent; the fake
+# provider path then fails closed with a clear message.
+try:
+    from fake_responses_client import (
+        FakeResponsesClient,
+        PrefixCache,
+        RoundRobinPolicy,
+        ScriptedPolicy,
+    )
+except ModuleNotFoundError:
+    FakeResponsesClient = None
+    PrefixCache = None
+    RoundRobinPolicy = None
+    ScriptedPolicy = None
+from openreward.observation import _mechanics_json, render_observation_json
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
@@ -350,7 +377,7 @@ def build_tools(
 
     if synchronous and sync_tool_mode in {"legacy_pending", "nonblocking"}:
         clock_guidance = (
-            "Simulation time advances automatically from measured inference "
+            "Simulation time advances automatically from replayed inference "
             "latency between turns. "
             if latency_replay else
             "Command other agents, then use advance_ticks or wait_for to progress time. "
@@ -376,11 +403,33 @@ def build_tools(
                 properties["agent_id"]["description"] = _agent_id_description(agent_count)
 
     tool_by_name = {tool["function"]["name"]: tool for tool in tools}
+    if synchronous and not latency_replay:
+        observe_note = (
+            "Submits no action and does not advance the paused simulation or "
+            "interrupt an in-flight action."
+        )
+    elif latency_replay:
+        observe_note = (
+            "Submits no action and does not interrupt an in-flight action, but "
+            "the model call's replayed latency advances simulated time before "
+            "the next turn."
+        )
+    else:
+        observe_note = (
+            "Submits no action and does not interrupt an in-flight action, but "
+            "the realtime world continues ticking."
+        )
+    tool_by_name["observe"]["function"]["description"] = (
+        "Observe an agent's current state. " + observe_note + " Use this when "
+        "state is needed; avoid redundant polling."
+    )
     tool_by_name["move_to"]["function"]["description"] = (
         "Move an agent across the zone graph. Provide exactly one of target_zone "
         "(auto-pathfinds across the graph) or target_route (travels along that "
         "specific route to its other endpoint). Same-zone Move = no-op success in "
         "one tick. While ON a route, gather/deposit return FailedPrecondition. "
+        "The current route edge is committed: retargeting changes the final "
+        "destination only after the agent reaches the next endpoint. "
         "Per-tick energy on a route scales with route terrain. "
         f"{long_action_note}"
     )
@@ -388,7 +437,9 @@ def build_tools(
         "Command an agent to gather from a resource node. Provide either "
         "resource_node (node_id from available_actions) or resource_type "
         "(GeothermalOre/CryoCrystal/XenofloraSample, resolves to a node in "
-        f"the agent's current zone). Takes {gather_duration} ticks. "
+        f"the agent's current zone). Takes {gather_duration} ticks and fills "
+        "one empty inventory slot with up to 5 units; repeat to fill available "
+        "slots before a return trip when subsystem runway permits. "
         f"{long_action_note}"
         "Agent must be IN the resource node's zone (Location: IN ZONE Z<k>); "
         "on-route agents get FailedPrecondition."
@@ -398,12 +449,16 @@ def build_tools(
         f"{process_duration} ticks normally, doubled to "
         f"{process_duration * 2} ticks while the Power subsystem is offline. "
         f"{long_action_note}"
-        "GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
-        "XenofloraSample -> FilterCompound."
+        "Processes one slot per call. GeothermalOre -> HeatCell (0.8 yield), "
+        "CryoCrystal -> FuelRod (0.6), XenofloraSample -> FilterCompound "
+        "(0.7); output is round(quantity * quality * yield), minimum 1. A "
+        "full raw inventory is processable; output replaces its input slot "
+        "when no spare slot exists."
     )
     tool_by_name["deposit"]["function"]["description"] = (
-        "Deposit goods from inventory into the outpost. Instant action. "
-        "Depositing refills the corresponding subsystem buffer."
+        "Deposit one processed inventory slot into the outpost. Instant "
+        "action. Each good unit refills one point of the corresponding "
+        "subsystem buffer, capped at buffer_max."
     )
     tool_by_name["repel"]["function"]["description"] = (
         "Contribute to repelling a leviathan in a zone. "
@@ -458,13 +513,25 @@ _DISPATCH_ACTION_TOOLS = frozenset(
 )
 
 
-def _observation_json_content(env, agent_id, metadata, char_limit):
+def _observation_json_content(
+    env, agent_id, metadata, char_limit, *, drop_mechanics=False,
+    outcome_currency=False,
+):
     """Build the JSON tool-result content for an observation-returning tool.
 
     Reads the current structured state from the environment bridge and renders
     it through openreward.observation.render_observation_json, then fits it to
     the char budget structurally (never a mid-JSON string slice) so the payload
     is always valid JSON. Returns a JSON string.
+
+    drop_mechanics removes the config-derived mechanics block from the per-turn
+    payload. That block is byte-identical on every turn of an episode, so when
+    the system prompt carries it once (see mechanics_block_text) repeating it
+    per observation only re-bills static tokens.
+
+    outcome_currency adds agent.last_action_outcome.is_current (see
+    render_observation_json); off by default so the archived instrument's
+    observation payload is unchanged.
     """
     all_obs = {}
     if env.bridge is not None:
@@ -472,13 +539,22 @@ def _observation_json_content(env, agent_id, metadata, char_limit):
     obs_for_agent = all_obs.get(agent_id)
     if obs_for_agent is None:
         obs_for_agent = all_obs.get(str(agent_id), {})
+    commanded_targets = {}
+    target_getter = getattr(env, "commanded_target_zones", None)
+    if callable(target_getter):
+        commanded_targets = target_getter() or {}
     obs_json = render_observation_json(
         agent_id,
         obs_for_agent,
         all_obs,
         env.episode_info,
         last_action_metadata=(metadata or None),
+        commanded_targets=commanded_targets,
+        outcome_currency=outcome_currency,
     )
+    if drop_mechanics:
+        obs_json = dict(obs_json)
+        obs_json.pop("mechanics", None)
     return _fit_observation_json(obs_json, char_limit)
 
 
@@ -539,7 +615,16 @@ def _fit_observation_json(obs_json, char_limit):
         }
         dropped.append("available_actions_detail")
     payload["_truncated"] = dropped
-    return dump(payload)
+    text = dump(payload)
+    if len(text) > char_limit:
+        # Even the preserved core (tick, agent, base, action) plus a compacted
+        # action list exceeds the contract. This is a genuine core overflow,
+        # distinct from dropping optional sections (#277): the caller makes it a
+        # terminal outcome the runner does not retry, rather than delivering a
+        # trimmed-but-valid observation.
+        payload["_core_overflow"] = True
+        return dump(payload)
+    return text
 
 
 def realized_cadence_from_dispatch_ticks(dispatch_ticks):
@@ -576,6 +661,7 @@ def build_llm_gate_metadata(
     realtime,
     tick_rate,
     latency_replay_rate=None,
+    injected_latency=False,
 ):
     """Build the RESULT_JSON "gate" dict for the LLM stratum (S4, #209).
 
@@ -611,10 +697,10 @@ def build_llm_gate_metadata(
         "rate_limit_skips": None,
         "k0_k1_identical_by_design": False,
         # LLM-specific descriptors of the cadence arm:
-        "mode": (
-            "latency_replay" if latency_replay_rate is not None
-            else "realtime" if realtime
-            else "paused"
+        "mode": clock_mode_label(
+            realtime=realtime,
+            latency_replay_rate=latency_replay_rate,
+            injected_latency=injected_latency,
         ),
         "tick_rate": (
             latency_replay_rate if latency_replay_rate is not None
@@ -627,6 +713,19 @@ def build_llm_gate_metadata(
             else "advanced_ticks"
         ),
     }
+
+
+def clock_mode_label(*, realtime, latency_replay_rate, injected_latency=False):
+    """One label for the clock arm, shared by the gate dict, the trace header,
+    and RESULT_JSON. The injected arm runs on the replay clock but substitutes
+    a drawn latency for the measured one (Amendment 1, B5)."""
+    if latency_replay_rate is not None and injected_latency:
+        return "injected_latency"
+    if latency_replay_rate is not None:
+        return "latency_replay"
+    if realtime:
+        return "realtime"
+    return "paused"
 
 
 def latency_replay_ticks(
@@ -644,6 +743,79 @@ def latency_replay_ticks(
     return whole_ticks, total - whole_ticks
 
 
+INJECTED_LATENCY_KIND = "injected_latency_draws"
+
+
+def injected_values_sha256(values_ms) -> str:
+    """Canonical digest of a draw pool: sha256 of the compact JSON list."""
+    text = json.dumps(list(values_ms), separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_injected_latency(path, expected_model: str) -> dict:
+    """Load and validate an injected-latency draw file (Amendment 1, B5).
+
+    The file is produced by tools/experiments/build_injected_latency.py from
+    the campaign replay arm's own measured per-call latencies. Validation is
+    strict: the pool must be the declared kind, self-consistent in length and
+    digest, finite and non-negative, and generated from the same model the
+    episode runs, so an injected arm can never be dosed with another model's
+    latencies.
+    """
+    path = Path(path)
+    with path.open(encoding="utf-8") as handle:
+        payload = json.load(handle)
+    if not isinstance(payload, dict):
+        raise ValueError(f"{path}: expected a JSON object")
+    if payload.get("kind") != INJECTED_LATENCY_KIND:
+        raise ValueError(
+            f"{path}: kind must be {INJECTED_LATENCY_KIND!r}, "
+            f"got {payload.get('kind')!r}"
+        )
+    values = payload.get("values_ms")
+    if not isinstance(values, list) or not values:
+        raise ValueError(f"{path}: values_ms must be a non-empty list")
+    cleaned = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{path}: non-numeric latency value {value!r}")
+        value = float(value)
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{path}: latency value {value!r} is not finite and non-negative")
+        cleaned.append(value)
+    declared_n = payload.get("n")
+    if declared_n != len(cleaned):
+        raise ValueError(f"{path}: n={declared_n!r} but values_ms has {len(cleaned)} entries")
+    digest = injected_values_sha256(values)
+    if payload.get("values_sha256") != digest:
+        raise ValueError(
+            f"{path}: values_sha256 mismatch (declared "
+            f"{payload.get('values_sha256')!r}, computed {digest!r})"
+        )
+    model = payload.get("model")
+    if model != expected_model:
+        raise ValueError(
+            f"{path}: draw pool is for model {model!r}, episode runs {expected_model!r}"
+        )
+    return {
+        "values_ms": cleaned,
+        "n": len(cleaned),
+        "sha256": digest,
+        "model": model,
+        "source_run": payload.get("source_run"),
+        "source_condition_id": payload.get("source_condition_id"),
+        "seeds": payload.get("seeds"),
+        "path": str(path),
+    }
+
+
+def make_injected_sampler(values_ms, seed):
+    """Deterministic with-replacement sampler over the draw pool."""
+    pool = list(values_ms)
+    rng = random.Random(int(seed))
+    return lambda: rng.choice(pool)
+
+
 # -- Context management --
 
 # Conservative chars-per-token ratio for Thaw's dense numeric/coordinate content.
@@ -651,6 +823,175 @@ def latency_replay_ticks(
 # closer to 1:1 with characters than typical English prose (~3.5).
 CHARS_PER_TOKEN = 2.5
 PRIMARY_OBSERVATION_CHAR_LIMIT = 6000
+
+STATE_SNAPSHOT_PREFIX = "STATE SNAPSHOT (json):\n"
+COMPACTION_MODES = ("turns", "tokens")
+DEFAULT_COMPACTION_MODE = "tokens"
+DEFAULT_CONTEXT_BUDGET_TOKENS = 120000
+COMPACTION_PROMPT_PARAGRAPH = (
+    "\n\nCONTEXT COMPACTION: your conversation history is compacted when it "
+    "grows past a token budget. You will be asked to write a summary for your "
+    "future self, and the earlier history is then replaced by that summary "
+    "plus a state snapshot (each agent's zone or route, energy, inventory, "
+    "last action and commanded target; base buffers; node quantities and "
+    "zones; recent commands). Keep your plan and each agent's role "
+    "explicit in your reasoning so the summary can carry them."
+)
+
+
+def _in_flight(outcome):
+    """True while a multi-tick action is still running (started or pending)."""
+    if not outcome:
+        return False
+    return str(outcome.get("result") or "") in {"started", "pending"}
+
+
+def _zone_lookup(episode_info):
+    """zone_id -> (x, y) from the registration EpisodeInfo, for placing nodes."""
+    zones = {}
+    for zone in (episode_info or {}).get("zones", []) or []:
+        pos = zone.get("position") or {}
+        try:
+            zones[int(zone.get("zone_id"))] = (float(pos.get("x")), float(pos.get("y")))
+        except (TypeError, ValueError):
+            continue
+    return zones
+
+
+def _node_zone(resource, zone_positions, gather_zone_by_node):
+    """The zone a visible node sits in.
+
+    VisibleResource carries a position but no zone field. Nodes are placed at
+    zone centers, so the nearest zone position identifies the zone exactly;
+    a node an agent can gather from is in that agent's current zone, which is
+    used when the position is missing. None when neither source applies.
+    """
+    node_id = resource.get("node_id")
+    if node_id in gather_zone_by_node:
+        return gather_zone_by_node[node_id]
+    pos = resource.get("position") or {}
+    try:
+        x, y = float(pos.get("x")), float(pos.get("y"))
+    except (TypeError, ValueError):
+        return None
+    best = None
+    for zone_id, (zx, zy) in sorted(zone_positions.items()):
+        dist = (zx - x) ** 2 + (zy - y) ** 2
+        if best is None or dist < best[0]:
+            best = (dist, zone_id)
+    return best[1] if best is not None else None
+
+
+def _usage_int(usage, field: str) -> int:
+    """An integer usage field, zero when the usage object or field is absent."""
+    if usage is None:
+        return 0
+    return int(getattr(usage, field, 0) or 0)
+
+
+def build_state_snapshot(env):
+    """Deterministic structured state for the compaction record.
+
+    Read from the live sim (every agent's latest observation plus the env's
+    command bookkeeping); no model call. Agents and nodes are sorted by id so
+    two snapshots of the same state serialize identically.
+    """
+    bridge = getattr(env, "bridge", None)
+    all_obs = bridge.get_all_latest() if bridge else {}
+    all_obs = all_obs or {}
+    zone_positions = _zone_lookup(getattr(env, "episode_info", None) or {})
+    gather_zone_by_node = {}
+    for obs in all_obs.values():
+        obs = obs or {}
+        ss = obs.get("self_state") or {}
+        loc = ss.get("location") or {}
+        if loc.get("kind") != "in_zone" or ss.get("current_zone") is None:
+            continue
+        actions = obs.get("available_actions") or {}
+        for target in actions.get("can_gather") or []:
+            if isinstance(target, dict) and target.get("node_id") is not None:
+                gather_zone_by_node[target["node_id"]] = ss.get("current_zone")
+    targets = {}
+    getter = getattr(env, "commanded_target_zones", None)
+    if callable(getter):
+        targets = {int(k): v for k, v in (getter() or {}).items()}
+    history = []
+    getter = getattr(env, "command_history", None)
+    if callable(getter):
+        history = list(getter() or [])
+    tick = 0
+    agents = []
+    nodes = {}
+    base = None
+    for raw_id, obs in sorted(all_obs.items(), key=lambda kv: int(kv[0])):
+        aid = int(raw_id)
+        obs = obs or {}
+        tick = max(tick, int(obs.get("tick", 0) or 0))
+        ss = obs.get("self_state") or {}
+        loc = ss.get("location") or {}
+        outcome = obs.get("last_action_outcome") or {}
+        executed = outcome.get("action_executed") or {}
+        entry = {
+            "agent_id": aid,
+            "zone_id": (
+                None if loc.get("kind") == "on_route" else ss.get("current_zone")
+            ),
+            "route_id": loc.get("route_id") if loc.get("kind") == "on_route" else None,
+            "energy": round(float(ss.get("energy", 0.0) or 0.0), 3),
+            "inventory": [
+                {"item": slot.get("item_type"), "quantity": slot.get("quantity", 0)}
+                for slot in (ss.get("inventory") or [])
+            ],
+            "last_action": {
+                "type": executed.get("action_type"),
+                "result": outcome.get("result"),
+                "in_flight": _in_flight(outcome),
+            },
+            "target_zone": targets.get(aid),
+        }
+        agents.append(entry)
+        for res in obs.get("visible_resources") or []:
+            nid = res.get("node_id")
+            if nid is None:
+                continue
+            nodes[nid] = {
+                "node_id": nid,
+                "type": res.get("resource_type"),
+                "zone_id": _node_zone(res, zone_positions, gather_zone_by_node),
+                "quantity": res.get("estimated_quantity"),
+                "quantity_max": res.get("quantity_max"),
+                "quality": res.get("estimated_quality"),
+                "regen_rate": res.get("regen_rate"),
+                "accessible": bool(res.get("accessible", False)),
+                "gathered_by": res.get("being_gathered_by"),
+            }
+        if base is None and obs.get("base_status"):
+            bs = obs.get("base_status") or {}
+            base = {"integrity": round(float(bs.get("integrity", 0.0) or 0.0), 3)}
+            for lane in ("thermal", "power", "biofilter"):
+                sub = bs.get(lane) or {}
+                base[lane] = {
+                    "buffer": round(float(sub.get("buffer", 0.0) or 0.0), 3),
+                    "operational": bool(sub.get("operational", False)),
+                }
+    return {
+        "tick": tick,
+        "agents": agents,
+        "base": base,
+        "nodes": [nodes[k] for k in sorted(nodes, key=lambda k: str(k))],
+        "recent_commands": [
+            {"tick": int(t), "agent_id": int(aid), "command": str(text)}
+            for (t, aid, text) in history[-20:]
+        ],
+    }
+
+
+def state_snapshot_message(env):
+    """The STATE SNAPSHOT user message the provider reads only at compaction."""
+    snapshot = build_state_snapshot(env)
+    body = json.dumps(snapshot, sort_keys=True, separators=(",", ":"))
+    return {"role": "user", "content": STATE_SNAPSHOT_PREFIX + body}
+
 
 class RollingSummary:
     """Rolling buffer of recent action summaries."""
@@ -678,6 +1019,10 @@ class ContextManager:
         self.system_tokens = self._estimate_tokens(system_message)
         self.summary = RollingSummary()
         self.messages = []  # excludes system msg and summary
+        # Set only for the stateless Mantle path: a callable returning the
+        # STATE SNAPSHOT user message. The provider reads it at compaction
+        # time only; it never enters the per-turn wire input.
+        self.snapshot_provider = None
 
     def _estimate_tokens(self, text):
         """Conservative token estimate for dense numeric/coordinate content."""
@@ -696,6 +1041,15 @@ class ContextManager:
         summary_text = self.summary.as_text()
         if summary_text:
             result.append({"role": "user", "content": f"ACTION HISTORY (recent):\n{summary_text}"})
+        if self.snapshot_provider is not None and any(
+            m.get("role") in ("assistant", "tool") for m in self.messages
+        ):
+            # Not before the first model response: the provider's first call
+            # sends every user message, and the snapshot must stay off the
+            # per-turn wire (it is read only at compaction).
+            snapshot = self.snapshot_provider()
+            if snapshot:
+                result.append(snapshot)
         result.extend(self.messages)
         return result
 
@@ -880,15 +1234,59 @@ def _lm_studio_http_base(base_url):
 
 
 def _lm_studio_model_matches(requested_model, key):
-    requested = str(requested_model or "").strip().lower()
-    key = str(key or "").strip().lower()
-    if not requested or not key:
-        return False
-    if requested == key:
-        return True
-    if "/" in requested and requested.split("/", 1)[1] == key:
-        return True
-    return False
+    return model_ids_match(requested_model, key)
+
+
+def list_openai_compatible_models(base_url, timeout=10, api_key=None):
+    """Model ids from GET {base}/v1/models on an OpenAI-compatible server.
+    The static key goes in the Authorization header (a keyed server would
+    otherwise answer 401 to the listing)."""
+    import urllib.error
+    import urllib.request
+
+    url = _lm_studio_http_base(base_url) + "/v1/models"
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.load(response)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise RuntimeError(f"cannot list models at {url}: {exc}") from exc
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, list):
+        raise RuntimeError(f"unexpected /v1/models payload at {url}")
+    return [str(item.get("id")) for item in data if isinstance(item, dict) and item.get("id")]
+
+
+def require_openai_compatible_model(base_url, requested_model, models=None, api_key=None):
+    """Fail fast unless the requested model is served. Returns the served id
+    (the id the server lists, which may drop a publisher prefix)."""
+    ids = (
+        list_openai_compatible_models(base_url, api_key=api_key)
+        if models is None else list(models)
+    )
+    matches = [m for m in ids if model_ids_match(requested_model, m)]
+    if not matches:
+        raise RuntimeError(
+            f"model {requested_model!r} is not served at {base_url}; "
+            f"served ids: {ids or 'none'}"
+        )
+    return matches[0]
+
+
+def endpoint_of(args):
+    """The provider endpoint of a parsed argument set (mantle unless the
+    openai-compatible endpoint was requested)."""
+    return getattr(args, "mantle_endpoint", DEFAULT_ENDPOINT) or DEFAULT_ENDPOINT
+
+
+def local_base_url_of(args):
+    """The openai-compatible base URL (flag, then THAW_LM_STUDIO_BASE_URL,
+    then localhost), or None on the Bedrock endpoint so that nothing local
+    is ever recorded on a Bedrock run."""
+    if endpoint_of(args) != "openai-compatible":
+        return None
+    return getattr(args, "mantle_base_url", None) or DEFAULT_BASE_URL
 
 
 def ensure_lm_studio_model(base_url, requested_model, context_limit):
@@ -986,11 +1384,30 @@ def require_lm_studio_instance(
     return api_model
 
 
+MECHANICS_BLOCK_HEADER = "MECHANICS (constant for this episode, JSON):"
+
+
+def mechanics_block_text(episode_info):
+    """Render the config-derived mechanics reference block once for the system
+    prompt. The dict is exactly openreward.observation._mechanics_json, the
+    same object the JSON observation used to repeat on every turn, serialized
+    with sorted keys so the text is deterministic for a given config."""
+    return (
+        "\n\n" + MECHANICS_BLOCK_HEADER + "\n"
+        + json.dumps(_mechanics_json(episode_info), sort_keys=True)
+    )
+
+
 def build_system_message(
     initial_prompt,
     *,
     process_duration=30,
     tick_compression=1.0,
+    episode_info=None,
+    mechanics_in_system_prompt=False,
+    flood_rules=False,
+    compaction_mode="turns",
+    clock_mode="realtime",
 ):
     """Build the system message from the initial prompt.
 
@@ -999,20 +1416,60 @@ def build_system_message(
     quote the active config's numbers: the power-offline example doubles the
     real process duration, and the integrity-drain base is scaled by
     tick_compression exactly as the sim scales it.
+
+    With mechanics_in_system_prompt the constant mechanics block is appended
+    once here (mechanics_block_text) and the caller strips it from every
+    per-turn observation.
     """
     integrity_base = 0.05 * float(tick_compression or 1.0)
+    if clock_mode == "paused":
+        observe_hint = (
+            "Use observe to inspect an agent; it submits no action, does not "
+            "advance the paused simulation, and does not interrupt the current "
+            "action."
+        )
+    elif clock_mode in ("latency_replay", "injected_latency"):
+        observe_hint = (
+            "Observe submits no action and does not interrupt current work, but "
+            "the model call's replayed latency advances simulated time; use it "
+            "when state is needed and avoid redundant polling."
+        )
+    else:
+        observe_hint = (
+            "Observe submits no action and does not interrupt current work, but "
+            "the realtime world continues ticking; avoid redundant polling."
+        )
+    outpost = (episode_info or {}).get("outpost") or {}
+    drain_parts = []
+    for lane in ("thermal", "power", "biofilter"):
+        rate = float(((outpost.get(lane) or {}).get("drain_rate", 0.0)) or 0.0)
+        if rate > 0:
+            drain_parts.append(f"{lane}=buffer/{rate:g}")
+    runway_formula = (
+        " Configured-runway references: " + ", ".join(drain_parts) + "."
+        if drain_parts else ""
+    )
     strategy = (
         "\n\nSTRATEGY HINTS:\n"
-        "- Use observe (free, no-action) to inspect any agent's current state without consuming a tick. Survey your team before deciding what to do.\n"
+        f"- {observe_hint} Survey your team before deciding what to do.\n"
         "- When in a zone with unknown nodes, call observe first -- it lists every gatherable node with its resource_type, node_id, and current quantity/quality. Don't guess names or IDs.\n"
         "- Watch zone thaw_level. Some resources are thaw-gated (see the NODE DIRECTORY in the initial prompt for thresholds); attempting to gather a node in a zone whose thaw_level is below the gate just fails. Move agents to higher-thaw zones first when waiting for early-game lanes to unlock.\n"
-        "- Prioritize keeping subsystem buffers from emptying. "
-        "Check which buffer is lowest and gather/process/deposit that resource first.\n"
+        "- Prioritize the subsystem with the shortest runway, not the smallest "
+        "raw buffer: compare buffer / configured drain_rate, then subtract the "
+        "time needed to gather, return, process, and deposit. Drain rises up to "
+        f"1.5x as thaw progresses.{runway_formula}\n"
         "- Subsystem failure is graceful: when a buffer empties, the subsystem stops being operational and health begins to decay; refilling the buffer before health hits 0 recovers it. Power buffer empty does NOT instantly fail the subsystem.\n"
         f"- Integrity drains 0 when all subsystems are operational and at least {integrity_base:.3f} * n_offline^2 per tick otherwise (cold damage and contamination add more); one offline subsystem is survivable for many ticks, two offline cascades fast.\n"
-        "- Movement is graph-constrained: each agent is either IN a zone or ON a route. While ON a route, gather/deposit will fail -- watch the LOCATION line. Once Move is dispatched the agent auto-continues every tick until it arrives; you do NOT need to reissue Move. Issuing a new command overrides the previous one.\n"
+        "- Movement is graph-constrained: each agent is either IN a zone or ON a route. While ON a route, gather/deposit will fail. Once Move is dispatched it auto-continues; do not reissue it. The current edge is committed: retargeting changes commanded_target_zone, but the agent reaches heading_to_zone before rerouting. Any non-Move action replaces movement.\n"
         "- Assign agents to different resource types for parallelism.\n"
-        "- The resource chain is: gather raw -> process at station -> deposit at outpost.\n"
+        "- Each gather fills one empty slot with up to 5 raw units. Normally "
+        "gather repeatedly to fill the four slots before returning because "
+        "travel is expensive; return early only when a subsystem's runway is "
+        "shorter than the extra gather plus return/process/deposit time.\n"
+        "- Process and deposit one slot per call. Yields are ore->HeatCell 0.8, "
+        "crystal->FuelRod 0.6, xenoflora->FilterCompound 0.7, multiplied by "
+        "raw quantity and quality then rounded (minimum 1). Each deposited good "
+        "adds one buffer point; quality is applied only during processing.\n"
         "- Keep agents near the outpost zone for energy regeneration. Thermal offline throttles regen to 25%, so prioritize thermal recovery if energy is bottlenecking the team.\n"
         f"- Power offline doubles processing duration; if power is offline, expect process tools to take ~{process_duration * 2} ticks instead of {process_duration}.\n"
         "- Watch for fauna threats and low energy.\n"
@@ -1020,7 +1477,25 @@ def build_system_message(
         "- Focus on observe, move_to, gather, process, deposit, and get_rules.\n"
         "- Do not invent messaging or coordination payloads. Communication tools are not part of this evaluation."
     )
-    return initial_prompt + strategy
+    if flood_rules:
+        strategy += (
+            "\n- Routes can FLOOD mid-episode and become TEMPORARILY impassable: "
+            "visible_routes shows the affected route with traversable=false and "
+            "terrain=flooded. An agent already ON a route when it floods freezes "
+            "in place -- its position holds, its location stays on_route, and its "
+            "Move returns FailedPrecondition and is consumed from the action "
+            "buffer. The agent's progress along the edge is saved, so once the "
+            "route clears you must reissue a Move for it to resume from where it "
+            "stopped; an agent still in a zone auto-paths around flooded edges. "
+            "Watch visible_routes and re-dispatch a frozen agent promptly, "
+            "because subsystem buffers keep draining while it is stuck."
+        )
+    message = initial_prompt + strategy
+    if compaction_mode == "tokens":
+        message += COMPACTION_PROMPT_PARAGRAPH
+    if mechanics_in_system_prompt:
+        message += mechanics_block_text(episode_info or {})
+    return message
 
 
 def classify_final_outcome(
@@ -1029,10 +1504,13 @@ def classify_final_outcome(
     provider_error,
     wall_budget_exhausted,
     terminal_data,
+    observation_contract_overflow=None,
 ):
     """Apply the preregistered failure precedence to one completed run."""
     if infrastructure_error:
         return "infrastructure_error"
+    if observation_contract_overflow:
+        return "observation_contract_overflow"
     if terminal_data:
         return terminal_data.get("outcome", "unknown")
     if provider_error:
@@ -1062,6 +1540,140 @@ def semantic_action_valid(action_result):
     }
 
 
+# Providers that speak the Mantle Responses shape (the real Bedrock endpoint
+# and the offline fake that plugs into the same MantleProvider via
+# client_factory). Every Mantle-only knob applies to both.
+MANTLE_LIKE_PROVIDERS = frozenset({"mantle", "fake"})
+
+
+def derive_prompt_cache_key(args):
+    """Stable per-episode cache routing key. The run id (batch/condition/seed)
+    is used verbatim when present so an infra retry of the same seed starts
+    with an identical prefix and can hit the cache; otherwise a model/seed key
+    with a short random suffix keeps concurrent local runs apart."""
+    run_id = getattr(args, "run_id", None)
+    if run_id:
+        return str(run_id)
+    return f"{args.model}:seed={args.seed}:{uuid.uuid4().hex[:8]}"
+
+
+
+def effective_compaction_mode(args):
+    """The compaction mode actually used: the chained conversation mode has no
+    local history to compact, so it always runs the legacy turn-count reset;
+    the stateless mode follows --mantle-compaction-mode (default tokens)."""
+    if getattr(args, "mantle_conversation_mode", "stateless") == "chained":
+        return "turns"
+    return getattr(args, "mantle_compaction_mode", DEFAULT_COMPACTION_MODE)
+
+def mantle_provider_kwargs(args, prompt_cache_key):
+    """Cache/conversation kwargs shared by the mantle and fake branches."""
+    return {
+        "effort": args.reasoning_effort,
+        "max_output_tokens": args.max_output_tokens,
+        "timeout_seconds": args.request_timeout,
+        "reset_interval": args.mantle_reset_interval,
+        "conversation_mode": args.mantle_conversation_mode,
+        "cache_mode": args.mantle_cache_mode,
+        "prompt_cache_key": prompt_cache_key,
+        "reasoning_replay": args.mantle_reasoning_replay,
+        "dump_input": bool(getattr(args, "mantle_dump_input", False)),
+        "compaction_mode": effective_compaction_mode(args),
+        "context_budget_tokens": int(
+            getattr(args, "mantle_context_budget", DEFAULT_CONTEXT_BUDGET_TOKENS)
+        ),
+        "endpoint": endpoint_of(args),
+        "base_url": local_base_url_of(args),
+        "api_key": getattr(args, "mantle_api_key", DEFAULT_LOCAL_API_KEY),
+        "send_prompt_cache_key": getattr(args, "mantle_send_prompt_cache_key", None),
+        "summary_max_output_tokens": summary_max_output_tokens_of(args),
+    }
+
+
+def summary_max_output_tokens_of(args) -> int:
+    """Output cap of the compaction summary call (--mantle-summary-max-output-tokens,
+    default the provider's SUMMARY_MAX_OUTPUT_TOKENS)."""
+    return int(
+        getattr(args, "mantle_summary_max_output_tokens", None)
+        or SUMMARY_MAX_OUTPUT_TOKENS
+    )
+
+
+def converse_provider_kwargs(args):
+    """Constructor kwargs for the native Converse (open-model) instrument.
+
+    Reuses the generic decoding flags (--reasoning-effort, --max-output-tokens,
+    --mantle-summary-max-output-tokens, --request-timeout, --mantle-context-budget)
+    that carry the same meaning across instruments; the Responses-only knobs
+    (conversation mode, cache mode, reasoning replay) do not apply."""
+    return {
+        "effort": args.reasoning_effort,
+        "max_output_tokens": args.max_output_tokens,
+        "timeout_seconds": args.request_timeout,
+        "summary_max_output_tokens": summary_max_output_tokens_of(args),
+        "context_budget_tokens": int(
+            getattr(args, "mantle_context_budget", DEFAULT_CONTEXT_BUDGET_TOKENS)
+        ),
+        "request_retries": int(getattr(args, "request_retries", 0) or 0),
+        "cache_point": bool(getattr(args, "converse_cache_point", False)),
+        "dump_input": bool(getattr(args, "mantle_dump_input", False)),
+    }
+
+
+def build_fake_policy(spec, agent_count):
+    """Resolve --fake-policy: "roundrobin" or "scripted:<json path>"."""
+    if RoundRobinPolicy is None or ScriptedPolicy is None:
+        raise RuntimeError(
+            "fake_responses_client is not importable; the fake provider "
+            "requires the provider layer that ships it"
+        )
+    if spec == "roundrobin":
+        return RoundRobinPolicy(agent_count)
+    if spec.startswith("scripted:"):
+        path = Path(spec[len("scripted:"):])
+        return ScriptedPolicy(json.loads(path.read_text()))
+    raise ValueError(f"unknown --fake-policy {spec!r}")
+
+
+def build_fake_provider(args, agent_count, prompt_cache_key):
+    """One shared FakeResponsesClient behind the real MantleProvider so the
+    chain/reset/cache code paths are the ones exercised offline."""
+    if FakeResponsesClient is None or PrefixCache is None:
+        raise RuntimeError(
+            "fake_responses_client is not importable; the fake provider "
+            "requires the provider layer that ships it"
+        )
+    shared_fake = FakeResponsesClient(
+        build_fake_policy(args.fake_policy, agent_count),
+        cache=PrefixCache(),
+        cache_simulation=(args.mantle_cache_mode != "off"),
+        summary_failures=int(getattr(args, "fake_summary_failures", 0) or 0),
+        request_failures=int(getattr(args, "fake_request_failures", 0) or 0),
+        request_failure_ms=float(getattr(args, "fake_request_failure_ms", 0.0) or 0.0),
+        latency_ms=float(args.fake_latency_ms),
+    )
+    return MantleProvider(
+        model=args.model,
+        profile="unused",
+        region="unused",
+        client_factory=lambda: shared_fake,
+        **mantle_provider_kwargs(args, prompt_cache_key),
+    )
+
+
+def cache_telemetry(response):
+    """Per-call cache/conversation telemetry for the trace row: every
+    request_meta key the provider reports plus the cached-token split from
+    usage. Tolerates providers that predate either field."""
+    meta = getattr(response, "request_meta", None) or {}
+    usage = getattr(response, "usage", None)
+    return {
+        **dict(meta),
+        "tokens_cached": int(getattr(usage, "cached_tokens", 0) or 0),
+        "tokens_cache_write": int(getattr(usage, "cache_write_tokens", 0) or 0),
+    }
+
+
 def run_agent(args):
     """Run the LLM baseline agent."""
     sync_tool_mode = getattr(args, "sync_tool_mode", None)
@@ -1069,6 +1681,55 @@ def run_agent(args):
         sync_tool_mode = "nonblocking" if args.synchronous else "blocking"
     latency_replay_rate = getattr(args, "latency_replay_rate", None)
     api_model = args.api_model or args.model
+    injected_latency = None
+    injected_sampler = None
+    injected_latency_seed = None
+    injected_file = getattr(args, "injected_latency_file", None)
+    if injected_file:
+        injected_latency = load_injected_latency(injected_file, args.model)
+        injected_latency_seed = getattr(args, "injected_latency_seed", None)
+        if injected_latency_seed is None:
+            injected_latency_seed = args.seed if args.seed is not None else 0
+        injected_sampler = make_injected_sampler(
+            injected_latency["values_ms"], injected_latency_seed
+        )
+    clock_mode = clock_mode_label(
+        realtime=args.realtime,
+        latency_replay_rate=latency_replay_rate,
+        injected_latency=injected_latency is not None,
+    )
+    mantle_like = args.provider in MANTLE_LIKE_PROVIDERS
+    converse_like = args.provider == "converse"
+    # Providers that produce a ProviderResponse and want the shared LLM
+    # instrument report fields (effort, output caps, compaction, endpoint).
+    instrument_like = mantle_like or converse_like
+    prompt_cache_key = derive_prompt_cache_key(args) if mantle_like else None
+    if mantle_like:
+        compaction_mode = effective_compaction_mode(args)
+    elif converse_like:
+        # The Converse open-model instrument compacts by token budget only.
+        compaction_mode = "tokens"
+    else:
+        compaction_mode = None
+    context_budget_tokens = (
+        int(getattr(args, "mantle_context_budget", DEFAULT_CONTEXT_BUDGET_TOKENS))
+        if compaction_mode == "tokens" else None
+    )
+    reset_interval_reported = (
+        args.mantle_reset_interval
+        if (mantle_like and compaction_mode != "tokens") else None
+    )
+    effort_semantics = CONVERSE_EFFORT_SEMANTICS if converse_like else None
+    mechanics_in_system_prompt = bool(
+        getattr(args, "mechanics_in_system_prompt", True)
+    )
+    # Off by default: the archived cells were run without the flag and the
+    # observation payload must stay byte-comparable across models.
+    outcome_currency = bool(getattr(args, "observation_outcome_currency", False))
+    flood_rules = (
+        str(getattr(args, "flood_rules", "off") or "off").lower() == "on"
+    )
+    model_provider = None
     if args.provider == "lm-studio":
         if OpenAI is None:
             print("ERROR: the openai package is required for the lm-studio provider")
@@ -1103,6 +1764,75 @@ def run_agent(args):
             ),
             api_model,
         )
+    elif args.provider == "fake":
+        # Built after env.setup() below: the round-robin policy needs the
+        # episode's agent count.
+        if FakeResponsesClient is None:
+            print("ERROR: fake_responses_client is not importable")
+            sys.exit(2)
+    elif args.provider == "converse":
+        # Native bedrock-runtime Converse instrument for open-weights models
+        # (nvidia.nemotron-super-3-120b and the like), which are not served on
+        # the Mantle Responses gateway. Same stateless-window instrument, its
+        # own toolConfig shape and reasoning_effort semantics.
+        converse_model = getattr(args, "converse_model", None) or args.model
+        api_model = converse_model
+        if not args.aws_profile:
+            print(
+                "ERROR: --provider converse requires --aws-profile or "
+                "THAW_AWS_PROFILE (the bedrock-runtime Converse credential)"
+            )
+            sys.exit(2)
+        model_provider = ConverseProvider(
+            model=converse_model,
+            profile=args.aws_profile,
+            region=args.aws_region,
+            **converse_provider_kwargs(args),
+        )
+    elif endpoint_of(args) == "openai-compatible":
+        # The stateless Responses instrument against a local OpenAI-compatible
+        # server (LM Studio). Same provider, static key, no AWS. The served
+        # model must already be loaded: fail before the sim boots.
+        local_base_url = local_base_url_of(args)
+        if args.api_model:
+            # An explicit served id is honored as on the LM Studio chat path:
+            # it is sent as the request model; the listing is only checked.
+            api_model = args.api_model
+            try:
+                listed = list_openai_compatible_models(
+                    local_base_url, api_key=args.mantle_api_key
+                )
+            except RuntimeError as exc:
+                print(f"ERROR: {exc}")
+                sys.exit(2)
+            if not any(model_ids_match(api_model, m) for m in listed):
+                print(
+                    f"WARNING: --api-model {api_model!r} is not among the served "
+                    f"ids {listed or 'none'}; the served-model check will stop "
+                    "the run if the server answers with a different id"
+                )
+        else:
+            try:
+                api_model = require_openai_compatible_model(
+                    local_base_url, args.model, api_key=args.mantle_api_key
+                )
+            except RuntimeError as exc:
+                print(f"ERROR: {exc}")
+                print(
+                    "Load the model in LM Studio (or pass its served id with "
+                    "--model or --api-model) and retry."
+                )
+                sys.exit(2)
+        if api_model != args.model:
+            print(f"local server lists {api_model!r} for requested {args.model!r}")
+        # The request carries the id the server lists; args.model stays in
+        # the header as the requested id.
+        model_provider = MantleProvider(
+            model=api_model,
+            profile="unused",
+            region="unused",
+            **mantle_provider_kwargs(args, prompt_cache_key),
+        )
     else:
         if not args.model.startswith("openai.gpt-5.6-"):
             print("ERROR: Mantle rebuttal runs require an openai.gpt-5.6-* model")
@@ -1111,10 +1841,7 @@ def run_agent(args):
             model=args.model,
             profile=args.aws_profile,
             region=args.aws_region,
-            effort=args.reasoning_effort,
-            max_output_tokens=args.max_output_tokens,
-            timeout_seconds=args.request_timeout,
-            reset_interval=args.mantle_reset_interval,
+            **mantle_provider_kwargs(args, prompt_cache_key),
         )
 
     # Create and start environment
@@ -1135,6 +1862,10 @@ def run_agent(args):
 
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
     env.setup()
+    if args.provider == "fake":
+        model_provider = build_fake_provider(
+            args, env._agent_count, prompt_cache_key
+        )
     # Episode-derived durations for tool docs and strategy hints (#187):
     # mirror server.py's _apply_config_derived_tool_docs so the baseline's
     # prompt surfaces track the real config instead of hardcoded 15/30/60.
@@ -1164,7 +1895,13 @@ def run_agent(args):
         injected_delay_ms = round(float(args.injected_delay) * 1000.0, 1)
         step_logger = StepLogger(
             step_log_path,
-            source="mantle_llm" if args.provider == "mantle" else "local_llm",
+            source=(
+                "mantle_llm"
+                if (args.provider == "mantle" and endpoint_of(args) == "mantle")
+                else "fake_llm" if args.provider == "fake"
+                else "converse_llm" if args.provider == "converse"
+                else "local_responses_llm"
+            ),
             run_id=args.run_id,
             api_model=api_model,
             realtime=args.realtime,
@@ -1179,8 +1916,15 @@ def run_agent(args):
             initial_prompt,
             process_duration=process_duration,
             tick_compression=tick_compression,
+            episode_info=env.episode_info,
+            mechanics_in_system_prompt=mechanics_in_system_prompt,
+            flood_rules=flood_rules,
+            compaction_mode=compaction_mode or "turns",
+            clock_mode=clock_mode,
         )
         ctx = ContextManager(args.context_limit, system_msg)
+        if instrument_like and compaction_mode == "tokens":
+            ctx.snapshot_provider = lambda: state_snapshot_message(env)
         tool_schema_text = json.dumps(active_tools, sort_keys=True, separators=(",", ":"))
         config_file = Path(_project_root) / "episodes" / f"{args.config}.toml"
         config_text = config_file.read_text() if config_file.exists() else ""
@@ -1195,21 +1939,66 @@ def run_agent(args):
             tool_schema=active_tools,
             tool_schema_sha256=_sha256_text(tool_schema_text),
             config_sha256=_sha256_text(config_text),
-            clock_mode=(
-                "latency_replay" if latency_replay_rate is not None
-                else "realtime" if args.realtime else "paused"
-            ),
+            clock_mode=clock_mode,
             dispatch_mode=sync_tool_mode,
             tick_rate=args.tick_rate,
             latency_replay_rate=latency_replay_rate,
+            injected_latency_sha256=(
+                injected_latency["sha256"] if injected_latency else None
+            ),
+            injected_latency_n=(
+                injected_latency["n"] if injected_latency else None
+            ),
+            injected_latency_seed=injected_latency_seed,
+            injected_latency_source=(
+                {
+                    "file": Path(injected_latency["path"]).name,
+                    "source_run": injected_latency["source_run"],
+                    "source_condition_id": injected_latency["source_condition_id"],
+                }
+                if injected_latency else None
+            ),
             reasoning_effort=(
-                args.reasoning_effort if args.provider == "mantle" else None
+                args.reasoning_effort if instrument_like else None
             ),
             max_output_tokens=args.max_output_tokens,
-            mantle_reset_interval=(
-                args.mantle_reset_interval if args.provider == "mantle" else None
+            summary_max_output_tokens=(
+                summary_max_output_tokens_of(args) if instrument_like else None
+            ),
+            mantle_reset_interval=reset_interval_reported,
+            compaction_mode=compaction_mode,
+            context_budget_tokens=context_budget_tokens,
+            endpoint=(
+                ("converse" if converse_like else endpoint_of(args))
+                if instrument_like else None
+            ),
+            base_url_host=(
+                base_url_host(getattr(model_provider, "base_url", None))
+                if instrument_like else None
             ),
             observation_char_limit=PRIMARY_OBSERVATION_CHAR_LIMIT,
+            conversation_mode=(
+                args.mantle_conversation_mode if mantle_like else None
+            ),
+            cache_mode=(args.mantle_cache_mode if mantle_like else None),
+            prompt_cache_key=prompt_cache_key,
+            store=(
+                (args.mantle_reasoning_replay != "encrypted")
+                if mantle_like else None
+            ),
+            reasoning_replay=(
+                args.mantle_reasoning_replay if mantle_like else None
+            ),
+            mechanics_in_system_prompt=mechanics_in_system_prompt,
+            # Emit effort_semantics only for the converse instrument so the
+            # preregistered Mantle/local/fake header rows stay byte-identical
+            # (the key was absent before the converse instrument was added).
+            **(
+                {"effort_semantics": effort_semantics}
+                if effort_semantics is not None else {}
+            ),
+            # Emitted only when on, for the same byte-identity reason.
+            **({"observation_outcome_currency": True} if outcome_currency else {}),
         )
 
         # Initial user message
@@ -1226,6 +2015,63 @@ def run_agent(args):
         # Sim/advanced tick at which each dispatched action was issued, in
         # order. Feeds the realized-cadence "gate" dict (S4, #209).
         dispatch_ticks = []
+        # Billed-token totals over every model response (including truncated
+        # attempts), mirrored in RESULT_JSON so the runner can cross-check the
+        # trace sums.
+        token_totals = {
+            "tokens_prompt": 0,
+            "tokens_completion": 0,
+            "tokens_cached": 0,
+            "tokens_cache_write": 0,
+        }
+
+        compaction_totals = {
+            "compaction_count": 0,
+            "compaction_tokens_prompt": 0,
+            "compaction_tokens_completion": 0,
+            "compaction_summary_failures": 0,
+        }
+
+        def summary_failed(comp_meta, summary_text):
+            """A compaction whose summary errored, was cut off, or fell back."""
+            return bool(
+                comp_meta.get("summary_error")
+                or comp_meta.get("summary_status") == "incomplete"
+                or summary_text is None
+                or summary_text == SUMMARY_FALLBACK
+            )
+
+        def account_compaction(comp_usage):
+            # comp_usage is None when the summary call failed: the compaction
+            # still counts, its tokens are zero.
+            compaction_totals["compaction_count"] += 1
+            compaction_totals["compaction_tokens_prompt"] += _usage_int(
+                comp_usage, "prompt_tokens"
+            )
+            compaction_totals["compaction_tokens_completion"] += _usage_int(
+                comp_usage, "completion_tokens"
+            )
+            token_totals["tokens_prompt"] += _usage_int(comp_usage, "prompt_tokens")
+            token_totals["tokens_completion"] += _usage_int(
+                comp_usage, "completion_tokens"
+            )
+            token_totals["tokens_cached"] += _usage_int(comp_usage, "cached_tokens")
+            token_totals["tokens_cache_write"] += _usage_int(
+                comp_usage, "cache_write_tokens"
+            )
+
+        def account_usage(resp):
+            usage = resp.usage
+            token_totals["tokens_prompt"] += int(usage.prompt_tokens or 0)
+            token_totals["tokens_completion"] += int(
+                usage.completion_tokens or 0
+            )
+            token_totals["tokens_cached"] += int(
+                getattr(usage, "cached_tokens", 0) or 0
+            )
+            token_totals["tokens_cache_write"] += int(
+                getattr(usage, "cache_write_tokens", 0) or 0
+            )
         step = 0
         finished = False
         wall_start = time.monotonic()
@@ -1233,19 +2079,52 @@ def run_agent(args):
         last_tick = 0
         provider_error = None
         infrastructure_error = None
+        # #277: a core-observation overflow (cannot fit the contract budget even
+        # after dropping every optional section) is terminal but distinct from
+        # infra; dropping optional sections is graded degradation, not failure.
+        observation_contract_overflow = None
+        observation_sections_dropped_total = 0
         wall_budget_exhausted = False
         latency_tick_carry = 0.0
         latency_replay_total_ticks = 0
+        # #276: count max_output_tokens truncation retries across the episode so
+        # the attributed wall time is auditable in RESULT_JSON rather than
+        # invisible.
+        output_cap_retries_total = 0
         last_latency_advanced_ticks = 0
+        last_injected_latency_ms = None
+        # Set by apply_latency_replay and consumed by the first row logged
+        # afterwards, so exactly one trace row per provider call carries
+        # clock_billed=True together with the ticks that call advanced.
+        clock_bill_pending = False
+        active_tool_names = {t["function"]["name"] for t in active_tools}
+
+        def take_clock_billed():
+            nonlocal clock_bill_pending
+            billed = clock_bill_pending
+            clock_bill_pending = False
+            return billed
 
         def apply_latency_replay(inference_wall_ms):
-            """Advance paused time for one completed provider request window."""
+            """Advance paused time for one completed provider request window.
+
+            Under the injected-latency arm the measured window is replaced by
+            a draw from the pool (the measured value is still recorded as
+            inference_wall_ms); every other arm bills the measured window.
+            """
             nonlocal latency_tick_carry, latency_replay_total_ticks
             nonlocal last_latency_advanced_ticks, last_tick, finished
+            nonlocal last_injected_latency_ms, clock_bill_pending
             last_latency_advanced_ticks = 0
+            last_injected_latency_ms = None
             if latency_replay_rate is None:
                 return 0
-            elapsed_seconds = max(0.0, float(inference_wall_ms) / 1000.0)
+            clock_bill_pending = True
+            if injected_sampler is not None:
+                last_injected_latency_ms = float(injected_sampler())
+                elapsed_seconds = max(0.0, last_injected_latency_ms / 1000.0)
+            else:
+                elapsed_seconds = max(0.0, float(inference_wall_ms) / 1000.0)
             elapsed_seconds += max(0.0, float(args.injected_delay))
             ticks, latency_tick_carry = latency_replay_ticks(
                 elapsed_seconds,
@@ -1307,9 +2186,11 @@ def run_agent(args):
             tokens_completion=0,
             request_retries=0,
             model_response=False,
+            clock_billed=None,
             consume_step=True,
             provider_extra=None,
         ):
+            billed = take_clock_billed() if clock_billed is None else bool(clock_billed)
             nonlocal step
             final_tick = last_tick if tick_after is None else int(tick_after)
             step_logger.log(
@@ -1352,16 +2233,20 @@ def run_agent(args):
                     "inference_wall_ms": inference_wall_ms,
                     "request_retries": request_retries,
                     "reasoning_effort": (
-                        args.reasoning_effort
-                        if args.provider == "mantle"
-                        else None
+                        args.reasoning_effort if instrument_like else None
                     ),
                     "conversation_reset": False,
                     "dispatched": False,
                     "model_response": model_response,
                     "tool_metadata": None,
                     "latency_replay_rate": latency_replay_rate,
-                    "latency_advanced_ticks": last_latency_advanced_ticks,
+                    "clock_billed": billed,
+                    "latency_advanced_ticks": (
+                        last_latency_advanced_ticks if billed else 0
+                    ),
+                    "injected_latency_ms": (
+                        last_injected_latency_ms if billed else None
+                    ),
                     **(provider_extra or {}),
                 },
             )
@@ -1382,12 +2267,18 @@ def run_agent(args):
             # Call LLM
             step_wall_start = time.monotonic()
             inference_wall_start = time.monotonic()
+            request_issued = False
             api_messages = ctx.get_messages()
             response = None
             request_retries = 0
             output_cap_retries = 0
             output_limit = args.max_output_tokens
             request_event_logged = False
+            # Wall time of provider requests that raised this step (timeout,
+            # transport error, provider-side error). No model output stands
+            # behind it, so it is never billed to the replay clock; it is
+            # recorded on the row that ends the step (harness_fixes_2026_09_10).
+            unbilled_wall_ms = 0.0
             while response is None:
                 call_timeout = remaining_request_timeout(
                     wall_start,
@@ -1396,8 +2287,18 @@ def run_agent(args):
                 )
                 if call_timeout is None:
                     wall_budget_exhausted = True
+                    # #276: bill any latency accrued this step (e.g. a prior
+                    # truncation retry) before the wall-budget break, matching
+                    # the provider_failure/infrastructure_error exits. When no
+                    # request went out this step there is nothing to bill and
+                    # the injected arm must not consume a draw.
+                    if request_issued:
+                        apply_latency_replay(
+                            (time.monotonic() - inference_wall_start) * 1000
+                        )
                     break
                 try:
+                    request_issued = True
                     response = model_provider.complete(
                         api_messages,
                         active_tools,
@@ -1411,6 +2312,8 @@ def run_agent(args):
                             and output_cap_retries < 1
                         ):
                             output_cap_retries += 1
+                            output_cap_retries_total += 1
+                            account_usage(incomplete)
                             log_control_event(
                                 "truncated_output_retry",
                                 action_name="provider_response",
@@ -1429,17 +2332,26 @@ def run_agent(args):
                                     "output_status": incomplete.output_status,
                                     "incomplete_reason": incomplete.incomplete_reason,
                                     "max_output_tokens": incomplete.max_output_tokens,
+                                    "output_cap_inferred": incomplete.output_cap_inferred,
                                     "checkpoint_input": incomplete.checkpoint_input,
+                                    **cache_telemetry(incomplete),
                                 },
                             )
                             response = None
                             output_limit = max(2048, output_limit * 2)
-                            inference_wall_start = time.monotonic()
+                            # #276: do NOT reset inference_wall_start here. The
+                            # wall time spent on the truncated first attempt is
+                            # real provider latency and must advance the replay
+                            # clock. Leaving the timer running means the single
+                            # apply_latency_replay at this inference's successful
+                            # exit bills the full elapsed window (truncated
+                            # attempt + retry), the same as every other action.
                             continue
                         provider_error = (
                             "incomplete provider response: "
                             f"{incomplete.incomplete_reason or 'unknown'}"
                         )
+                        account_usage(incomplete)
                         log_control_event(
                             "truncated_output_failure",
                             action_name="provider_response",
@@ -1457,52 +2369,76 @@ def run_agent(args):
                                 "output_status": incomplete.output_status,
                                 "incomplete_reason": incomplete.incomplete_reason,
                                 "max_output_tokens": incomplete.max_output_tokens,
+                                "output_cap_inferred": incomplete.output_cap_inferred,
                                 "checkpoint_input": incomplete.checkpoint_input,
+                                **cache_telemetry(incomplete),
                             },
                         )
                         response = None
                         request_event_logged = True
+                        # #276: bill the truncated attempt's latency window on
+                        # this terminal exit too, symmetric with the
+                        # provider_failure / infrastructure_error breaks below.
+                        apply_latency_replay(
+                            (time.monotonic() - inference_wall_start) * 1000
+                        )
                         break
                 except ProviderRequestError as e:
+                    # The attempt produced no output: its window is excluded
+                    # from the billed inference wall (the timer restarts for
+                    # the retry) and never reaches apply_latency_replay.
+                    # Before this rule a timed-out attempt that was retried
+                    # billed its whole wait as replay latency ahead of the
+                    # retry's action, and a fault that exhausted the retry
+                    # budget was billed on the provider_failure row.
+                    failed_wall_ms = (
+                        time.monotonic() - inference_wall_start
+                    ) * 1000
+                    unbilled_wall_ms += failed_wall_ms
                     if (
-                        args.provider == "mantle"
+                        args.provider in MANTLE_LIKE_PROVIDERS
                         and request_retries < args.request_retries
                     ):
                         request_retries += 1
                         delay = min(2.0, 0.5 * (2 ** (request_retries - 1)))
                         print(
                             f"  LLM API error: {e}; retry "
-                            f"{request_retries}/{args.request_retries}"
+                            f"{request_retries}/{args.request_retries} "
+                            f"({failed_wall_ms:.0f} ms not clock-billed)"
                         )
                         time.sleep(delay)
+                        inference_wall_start = time.monotonic()
                         continue
                     if time.monotonic() - wall_start >= wall_budget:
                         wall_budget_exhausted = True
-                        inference_wall_ms = (
-                            time.monotonic() - inference_wall_start
-                        ) * 1000
-                        apply_latency_replay(inference_wall_ms)
                         log_control_event(
                             "wall_budget_exhausted",
                             action_name="provider_request",
-                            wall_clock_ms=inference_wall_ms,
-                            inference_wall_ms=round(inference_wall_ms, 1),
+                            wall_clock_ms=failed_wall_ms,
+                            inference_wall_ms=round(failed_wall_ms, 1),
                             request_retries=request_retries,
+                            clock_billed=False,
+                            provider_extra={
+                                "unbilled_wall_ms": round(unbilled_wall_ms, 1),
+                            },
                         )
                         request_event_logged = True
                         break
-                    print(f"  LLM API error: {e}")
+                    print(
+                        f"  LLM API error: {e} "
+                        f"({failed_wall_ms:.0f} ms not clock-billed)"
+                    )
                     provider_error = f"{type(e).__name__}: {e}"
-                    inference_wall_ms = (
-                        time.monotonic() - inference_wall_start
-                    ) * 1000
-                    apply_latency_replay(inference_wall_ms)
                     log_control_event(
                         "provider_failure",
                         action_name="provider_request",
-                        wall_clock_ms=inference_wall_ms,
-                        inference_wall_ms=round(inference_wall_ms, 1),
+                        wall_clock_ms=failed_wall_ms,
+                        inference_wall_ms=round(failed_wall_ms, 1),
                         request_retries=request_retries,
+                        clock_billed=False,
+                        provider_extra={
+                            "unbilled_wall_ms": round(unbilled_wall_ms, 1),
+                        },
                     )
                     request_event_logged = True
                     break
@@ -1536,11 +2472,91 @@ def run_agent(args):
                 time.sleep(1)
                 continue
             inference_wall_ms = (time.monotonic() - inference_wall_start) * 1000
+            comp_usage = getattr(response, "compaction_usage", None)
+            comp_meta = getattr(response, "request_meta", None) or {}
+            if comp_meta.get("compaction_index") is not None:
+                # A context compaction ran inside this request: its summary
+                # call is billed on its own row (agent_id -1, no step), and its
+                # wall time is billed to the replay clock separately from the
+                # turn's own window so the two are never double counted. The
+                # row is written even when the summary call failed (usage is
+                # then None and the tokens are zero) so the compaction count
+                # and the failure count stay truthful.
+                comp_wall = comp_meta.get("compaction_wall_ms")
+                snapshot_msg = ctx.snapshot_provider() if ctx.snapshot_provider else None
+                account_compaction(comp_usage)
+                summary_text = getattr(response, "compaction_summary", None)
+                if summary_failed(comp_meta, summary_text):
+                    compaction_totals["compaction_summary_failures"] += 1
+                    print(
+                        "  WARNING: compaction "
+                        f"{comp_meta.get('compaction_index')} summary "
+                        f"{comp_meta.get('summary_status')}: "
+                        f"{comp_meta.get('summary_error') or 'fallback used'}"
+                    )
+                comp_billed = False
+                # A summary request that raised (timeout, transport or
+                # provider error) produced no output and is not clock-billed,
+                # the same rule as a failed turn request.
+                comp_request_failed = comp_meta.get("summary_status") == "error"
+                comp_unbilled_ms = 0.0
+                if comp_wall is not None:
+                    # The turn's own window excludes the summary call in every
+                    # arm; only the replay arm bills that time to the clock.
+                    inference_wall_ms = max(0.0, inference_wall_ms - float(comp_wall))
+                    if comp_request_failed:
+                        comp_unbilled_ms = float(comp_wall)
+                    elif latency_replay_rate is not None:
+                        apply_latency_replay(comp_wall)
+                        comp_billed = True
+                log_control_event(
+                    "compaction",
+                    action_name="compaction",
+                    wall_clock_ms=float(comp_wall or 0.0),
+                    provider_response_id=response.provider_response_id,
+                    inference_wall_ms=(
+                        round(float(comp_wall), 1) if comp_wall is not None else None
+                    ),
+                    tokens_prompt=_usage_int(comp_usage, "prompt_tokens"),
+                    tokens_completion=_usage_int(comp_usage, "completion_tokens"),
+                    model_response=True,
+                    clock_billed=comp_billed,
+                    consume_step=False,
+                    provider_extra={
+                        "compaction_index": comp_meta.get("compaction_index"),
+                        "compaction_tokens_before": comp_meta.get(
+                            "compaction_tokens_before"
+                        ),
+                        "summary_text": summary_text,
+                        "summary_status": comp_meta.get("summary_status"),
+                        "summary_error": comp_meta.get("summary_error"),
+                        "summary_failed": summary_failed(comp_meta, summary_text),
+                        "state_snapshot_chars": (
+                            len(snapshot_msg["content"]) if snapshot_msg else 0
+                        ),
+                        "tokens_cached": _usage_int(comp_usage, "cached_tokens"),
+                        "tokens_cache_write": _usage_int(comp_usage, "cache_write_tokens"),
+                        "reasoning_tokens": _usage_int(comp_usage, "reasoning_tokens"),
+                        "unbilled_wall_ms": round(comp_unbilled_ms, 1),
+                    },
+                )
+                if finished:
+                    break
             apply_latency_replay(inference_wall_ms)
             if finished:
                 break
             served_model = response.served_model
-            if args.provider == "lm-studio" and served_model != api_model:
+            served_mismatch = (
+                (args.provider == "lm-studio" and served_model != api_model)
+                or (
+                    args.provider == "mantle"
+                    and endpoint_of(args) == "openai-compatible"
+                    and served_model is not None
+                    and not model_ids_match(args.model, served_model)
+                    and not model_ids_match(api_model, served_model)
+                )
+            )
+            if served_mismatch:
                 infrastructure_error = (
                     "served model mismatch: "
                     f"{served_model!r} != {api_model!r}"
@@ -1580,6 +2596,7 @@ def run_agent(args):
             usage = response.usage
             tokens_prompt = usage.prompt_tokens
             tokens_completion = usage.completion_tokens
+            account_usage(response)
             provider_extra = {
                 "provider": args.provider,
                 "provider_response_id": response.provider_response_id,
@@ -1588,24 +2605,30 @@ def run_agent(args):
                 "reasoning_tokens": usage.reasoning_tokens,
                 "request_retries": request_retries,
                 "reasoning_effort": (
-                    args.reasoning_effort if args.provider == "mantle" else None
+                    args.reasoning_effort if instrument_like else None
                 ),
                 "conversation_reset": response.conversation_reset,
                 "model_response": True,
                 "latency_replay_rate": latency_replay_rate,
+                "clock_billed": True if take_clock_billed() else False,
                 "latency_advanced_ticks": last_latency_advanced_ticks,
+                "injected_latency_ms": last_injected_latency_ms,
+                "unbilled_wall_ms": round(unbilled_wall_ms, 1),
                 "assistant_text": response.content,
                 "reasoning_summary": response.reasoning,
                 "output_status": response.output_status,
                 "incomplete_reason": response.incomplete_reason,
                 "max_output_tokens": response.max_output_tokens,
+                "output_cap_inferred": response.output_cap_inferred,
                 "checkpoint_input": response.checkpoint_input,
+                **cache_telemetry(response),
             }
 
             if len(assistant_msg.tool_calls) > 1:
                 for extra_call in assistant_msg.tool_calls[1:]:
                     log_control_event(
                         "extra_tool_call",
+                        clock_billed=False,
                         action_name=extra_call.function.name,
                         wall_clock_ms=inference_wall_ms,
                         tool_call_json=extra_call.function.arguments,
@@ -1737,13 +2760,25 @@ def run_agent(args):
                             **provider_extra,
                             "dispatched": False,
                             "tool_metadata": None,
+                            "tool_result_content": error_text,
+                            "tool_result_chars": len(error_text),
                         },
                     )
                     step += 1
                     continue
 
+                undeclared = name not in active_tool_names
                 try:
-                    result, text = dispatch_tool_call(env, name, tool_args)
+                    if undeclared:
+                        # The model named a tool that exists in the harness
+                        # but is not in this arm's schema (a clock tool in a
+                        # replay or injected arm): no sim action, error back.
+                        result, text = None, (
+                            f"Error: tool {name!r} is not available in this "
+                            "episode."
+                        )
+                    else:
+                        result, text = dispatch_tool_call(env, name, tool_args)
                 except (TypeError, ValidationError) as e:
                     error_text = f"Tool error: {e}"
                     print(f"  [{step}] {name} -> error: {e}")
@@ -1775,6 +2810,11 @@ def run_agent(args):
                             "dispatched": False,
                             "tool_metadata": None,
                             "error_text": error_text,
+                            # The same text is the tool result the model
+                            # receives (record_tool_output above); recorded
+                            # here so the trace shows it (harness_fixes).
+                            "tool_result_content": error_text,
+                            "tool_result_chars": len(error_text),
                         },
                     )
                     step += 1
@@ -1817,7 +2857,9 @@ def run_agent(args):
                         prompt_variant=args.prompt_variant,
                         synchronous=args.synchronous,
                         condition_id=args.condition_id,
-                        action_result="unknown_tool",
+                        action_result=(
+                            "undeclared_tool_call" if undeclared else "unknown_tool"
+                        ),
                         terminal=False,
                         buffer_snapshot=current_buffer_snapshot(),
                         final_corruption_state=current_corruption_state(),
@@ -1825,6 +2867,8 @@ def run_agent(args):
                             **provider_extra,
                             "dispatched": False,
                             "tool_metadata": None,
+                            "tool_result_content": text,
+                            "tool_result_chars": len(text),
                         },
                     )
                     step += 1
@@ -1887,13 +2931,35 @@ def run_agent(args):
                     # valid JSON (never a mid-JSON string slice).
                     json_char_limit = PRIMARY_OBSERVATION_CHAR_LIMIT
                     content = _observation_json_content(
-                        env, agent_id, metadata, json_char_limit
+                        env, agent_id, metadata, json_char_limit,
+                        drop_mechanics=mechanics_in_system_prompt,
+                        outcome_currency=outcome_currency,
                     )
                     parsed_content = json.loads(content)
-                    if parsed_content.get("_truncated"):
-                        infrastructure_error = (
-                            "primary observation exceeded contract budget: "
-                            f"{parsed_content['_truncated']}"
+                    dropped_sections = parsed_content.get("_truncated") or []
+                    if dropped_sections:
+                        # #277: dropping an OPTIONAL section (events, messages,
+                        # visible_fauna, mechanics, visible_routes, team, world,
+                        # or the available_actions detail) is graded degradation,
+                        # not a failure. Record it and continue; the model still
+                        # gets a valid observation with its core intact. This
+                        # preserves the #237 drop-order intent instead of making
+                        # the loss of the least-important section fatal.
+                        observation_sections_dropped_total += len(dropped_sections)
+                        log_control_event(
+                            "observation_sections_dropped",
+                            action_name=name,
+                            provider_extra={"dropped": dropped_sections},
+                        )
+                    if parsed_content.get("_core_overflow"):
+                        # Genuine core overflow: the observation cannot fit the
+                        # contract budget even after dropping every optional
+                        # section. Deterministic in the sim state, so retrying
+                        # replays into the same breach; give it its own terminal
+                        # outcome that the runner does NOT retry as infra (#277).
+                        observation_contract_overflow = (
+                            "primary observation core exceeded contract budget "
+                            f"({len(content)} chars > {json_char_limit})"
                         )
                         break
                 else:
@@ -1948,7 +3014,7 @@ def run_agent(args):
                 if finished:
                     break
 
-            if infrastructure_error:
+            if infrastructure_error or observation_contract_overflow:
                 break
 
             # Qwen and some other models require a user message after tool
@@ -1965,10 +3031,13 @@ def run_agent(args):
             else None
         )
         terminal_data = (
-            observed_terminal if not infrastructure_error else None
+            observed_terminal
+            if not infrastructure_error and not observation_contract_overflow
+            else None
         )
         outcome = classify_final_outcome(
             infrastructure_error=infrastructure_error,
+            observation_contract_overflow=observation_contract_overflow,
             provider_error=provider_error,
             wall_budget_exhausted=wall_budget_exhausted,
             terminal_data=terminal_data,
@@ -1987,6 +3056,7 @@ def run_agent(args):
             final_result = {
                 "provider_error": "provider_failure",
                 "infrastructure_error": "infrastructure_error",
+                "observation_contract_overflow": "observation_contract_overflow",
                 "wall_budget_exhausted": "wall_budget_exhausted",
                 "max_steps_reached": "action_budget_exhausted",
             }[outcome]
@@ -2032,21 +3102,71 @@ def run_agent(args):
             "sync_action_mode": sync_tool_mode,
             "latency_replay_rate": latency_replay_rate,
             "latency_replay_total_ticks": latency_replay_total_ticks,
+            "output_cap_retries": output_cap_retries_total,
+            "observation_sections_dropped": observation_sections_dropped_total,
             "injected_delay_ms": injected_delay_ms,
             "condition_id": args.condition_id,
             "run_id": args.run_id,
-            "clock_mode": (
-                "latency_replay" if latency_replay_rate is not None
-                else "realtime" if args.realtime else "paused"
+            "clock_mode": clock_mode,
+            "injected_latency_sha256": (
+                injected_latency["sha256"] if injected_latency else None
+            ),
+            "injected_latency_n": (
+                injected_latency["n"] if injected_latency else None
+            ),
+            "injected_latency_seed": injected_latency_seed,
+            "injected_latency_source": (
+                {
+                    "file": Path(injected_latency["path"]).name,
+                    "source_run": injected_latency["source_run"],
+                    "source_condition_id": injected_latency["source_condition_id"],
+                }
+                if injected_latency else None
             ),
             "dispatch_mode": sync_tool_mode,
-            "mantle_reset_interval": (
-                args.mantle_reset_interval if args.provider == "mantle" else None
+            "mantle_reset_interval": reset_interval_reported,
+            "compaction_mode": compaction_mode,
+            "context_budget_tokens": context_budget_tokens,
+            "endpoint": (
+                ("converse" if converse_like else endpoint_of(args))
+                if instrument_like else None
             ),
+            "base_url_host": (
+                base_url_host(getattr(model_provider, "base_url", None))
+                if instrument_like else None
+            ),
+            "compaction_count": compaction_totals["compaction_count"],
+            "compaction_tokens_prompt": compaction_totals["compaction_tokens_prompt"],
+            "compaction_tokens_completion": compaction_totals[
+                "compaction_tokens_completion"
+            ],
+            "compaction_summary_failures": compaction_totals[
+                "compaction_summary_failures"
+            ],
             "reasoning_effort": (
-                args.reasoning_effort if args.provider == "mantle" else None
+                args.reasoning_effort if instrument_like else None
             ),
             "max_output_tokens": args.max_output_tokens,
+            "summary_max_output_tokens": (
+                summary_max_output_tokens_of(args) if instrument_like else None
+            ),
+            "conversation_mode": (
+                args.mantle_conversation_mode if mantle_like else None
+            ),
+            "cache_mode": (args.mantle_cache_mode if mantle_like else None),
+            "prompt_cache_key": prompt_cache_key,
+            "store": (
+                (args.mantle_reasoning_replay != "encrypted")
+                if mantle_like else None
+            ),
+            "reasoning_replay": (
+                args.mantle_reasoning_replay if mantle_like else None
+            ),
+            "mechanics_in_system_prompt": mechanics_in_system_prompt,
+            "tokens_prompt": token_totals["tokens_prompt"],
+            "tokens_completion": token_totals["tokens_completion"],
+            "tokens_cached": token_totals["tokens_cached"],
+            "tokens_cache_write": token_totals["tokens_cache_write"],
             "system_prompt_sha256": _sha256_text(system_msg),
             "tool_schema_sha256": _sha256_text(tool_schema_text),
             "config_sha256": _sha256_text(config_text),
@@ -2059,6 +3179,7 @@ def run_agent(args):
                 realtime=args.realtime,
                 tick_rate=args.tick_rate,
                 latency_replay_rate=latency_replay_rate,
+                injected_latency=injected_latency is not None,
             ),
         }
         if provider_error and not terminal_data:
@@ -2067,19 +3188,40 @@ def run_agent(args):
             result_obj["superseded_provider_error"] = provider_error
         if infrastructure_error:
             result_obj["infrastructure_error"] = infrastructure_error
+        if observation_contract_overflow:
+            result_obj["observation_contract_overflow"] = (
+                observation_contract_overflow
+            )
         if terminal_data:
             result_obj["outcome"] = terminal_data.get("outcome", "unknown")
             for k, v in terminal_data.items():
                 if k not in result_obj:
                     result_obj[k] = v
+        elif observation_contract_overflow:
+            # No valid survival measurement: the row is excluded (no_survival),
+            # not counted, not infra, and not retried (#277).
+            result_obj["outcome"] = outcome
+            result_obj["survival_ticks"] = None
         else:
             result_obj["outcome"] = outcome
             result_obj["survival_ticks"] = int(last_tick)
+        # Emit effort_semantics only for the converse instrument so the
+        # preregistered Mantle/local/fake RESULT_JSON stays byte-identical.
+        if effort_semantics is not None:
+            result_obj["effort_semantics"] = effort_semantics
+        if outcome_currency:
+            result_obj["observation_outcome_currency"] = True
         print(f"RESULT_JSON: {json.dumps(result_obj)}")
 
     finally:
         if step_logger is not None:
             step_logger.close()
+        close_provider = getattr(model_provider, "close", None)
+        if callable(close_provider):
+            try:
+                close_provider()
+            except Exception as exc:
+                print(f"WARNING: provider close failed: {exc}")
         env.teardown()
 
 
@@ -2110,9 +3252,33 @@ def main():
     )
     parser.add_argument(
         "--provider",
-        choices=["lm-studio", "mantle"],
+        choices=["lm-studio", "mantle", "fake", "converse"],
         default="lm-studio",
-        help="Inference provider (default: lm-studio)",
+        help=(
+            "Inference provider (default: lm-studio). fake drives the real "
+            "MantleProvider with an offline Responses-shaped client. converse "
+            "drives the native bedrock-runtime Converse instrument for "
+            "open-weights models."
+        ),
+    )
+    parser.add_argument(
+        "--converse-model",
+        default=None,
+        help=(
+            "bedrock-runtime modelId for --provider converse (e.g. "
+            "nvidia.nemotron-super-3-120b). Defaults to --model."
+        ),
+    )
+    parser.add_argument(
+        "--converse-cache-point",
+        dest="converse_cache_point",
+        action="store_true",
+        default=False,
+        help=(
+            "--provider converse: insert a cachePoint on the static prefix and "
+            "count Converse cache tokens (off by default; the price relationship "
+            "is unverified, see llm_pricing.py)."
+        ),
     )
     parser.add_argument(
         "--synchronous", action="store_true",
@@ -2136,6 +3302,23 @@ def main():
             "In paused nonblocking mode, convert measured inference latency "
             "to simulator ticks at HZ before processing each model response."
         ),
+    )
+    parser.add_argument(
+        "--injected-latency-file",
+        default=None,
+        metavar="PATH",
+        help=(
+            "Injected-latency arm (Amendment 1, B5): replace each call's "
+            "measured latency with a draw from this pool before converting "
+            "to ticks at --latency-replay-rate. Requires the replay-arm "
+            "flags; the pool's model must match --model."
+        ),
+    )
+    parser.add_argument(
+        "--injected-latency-seed",
+        type=int,
+        default=None,
+        help="RNG seed for the injected-latency draws (default: --seed).",
     )
     parser.add_argument(
         "--no-realtime",
@@ -2163,8 +3346,11 @@ def main():
     )
     parser.add_argument(
         "--aws-profile",
-        default="bedrock",
-        help="AWS profile used to mint short-lived Mantle tokens",
+        default=os.environ.get("THAW_AWS_PROFILE"),
+        help=(
+            "AWS profile used to mint short-lived Mantle tokens "
+            "(default: THAW_AWS_PROFILE; required for --provider mantle)"
+        ),
     )
     parser.add_argument(
         "--aws-region",
@@ -2173,7 +3359,7 @@ def main():
     )
     parser.add_argument(
         "--reasoning-effort",
-        choices=["low", "medium", "high"],
+        choices=["none", "low", "medium", "high"],
         default="low",
         help="Mantle reasoning effort",
     )
@@ -2182,6 +3368,16 @@ def main():
         type=int,
         default=512,
         help="Mantle per-turn output-token ceiling",
+    )
+    parser.add_argument(
+        "--mantle-summary-max-output-tokens",
+        type=int,
+        default=SUMMARY_MAX_OUTPUT_TOKENS,
+        help=(
+            "Output-token ceiling of the compaction summary call (default "
+            f"{SUMMARY_MAX_OUTPUT_TOKENS}). Raise it for thinking models at "
+            "high effort, which spend reasoning tokens before the summary text."
+        ),
     )
     parser.add_argument(
         "--request-timeout",
@@ -2193,13 +3389,181 @@ def main():
         "--request-retries",
         type=int,
         default=0,
-        help="Explicit Mantle request retries; elapsed retry time remains measured",
+        help=(
+            "Explicit request retries (mantle and fake providers). A failed "
+            "attempt's wall is recorded as unbilled_wall_ms and never billed "
+            "to the replay clock"
+        ),
     )
     parser.add_argument(
         "--mantle-reset-interval",
         type=int,
         default=8,
         help="Start a compact Mantle conversation checkpoint every N turns",
+    )
+    parser.add_argument(
+        "--mantle-compaction-mode",
+        choices=list(COMPACTION_MODES),
+        default=DEFAULT_COMPACTION_MODE,
+        help=(
+            "turns: reset the conversation to a checkpoint every "
+            "--mantle-reset-interval turns (legacy). tokens: compact when the "
+            "billed prompt exceeds --mantle-context-budget, replacing history "
+            "with a model-written summary plus a state snapshot (default)."
+        ),
+    )
+    parser.add_argument(
+        "--mantle-context-budget",
+        type=int,
+        default=DEFAULT_CONTEXT_BUDGET_TOKENS,
+        help=(
+            "Token budget for --mantle-compaction-mode tokens (default 120000; "
+            "must stay under the 272K short-context pricing tier)."
+        ),
+    )
+    parser.add_argument(
+        "--mantle-conversation-mode",
+        choices=["chained", "stateless"],
+        default="chained",
+        help=(
+            "chained: previous_response_id chain (default). stateless: resend "
+            "the local history since the last checkpoint with a cacheable "
+            "static prefix."
+        ),
+    )
+    parser.add_argument(
+        "--mantle-cache-mode",
+        choices=["off", "implicit", "explicit"],
+        default="off",
+        help=(
+            "Prompt-cache request annotations: off (default), implicit "
+            "(prompt_cache_key only), explicit (breakpoints; stateless only)."
+        ),
+    )
+    parser.add_argument(
+        "--mantle-reasoning-replay",
+        choices=list(REASONING_REPLAY_MODES),
+        default="by_id",
+        help=(
+            "Stateless mode only: replay prior reasoning items by id with "
+            "store=true (default) or as encrypted content with store=false."
+        ),
+    )
+    parser.add_argument(
+        "--mantle-endpoint",
+        choices=list(ENDPOINTS),
+        default=DEFAULT_ENDPOINT,
+        help=(
+            "Where --provider mantle sends its Responses API requests: mantle "
+            "(Amazon Bedrock, bearer minted from --aws-profile) or "
+            "openai-compatible (a local server such as LM Studio at "
+            "--mantle-base-url with a static --mantle-api-key; no AWS)"
+        ),
+    )
+    parser.add_argument(
+        "--mantle-base-url",
+        default=None,
+        help=(
+            "Base URL of the openai-compatible endpoint (default: "
+            "THAW_LM_STUDIO_BASE_URL or http://localhost:1234/v1). Ignored, "
+            "and never recorded, on the Bedrock endpoint."
+        ),
+    )
+    parser.add_argument(
+        "--mantle-api-key",
+        default=DEFAULT_LOCAL_API_KEY,
+        help="Static API key for the openai-compatible endpoint (never logged)",
+    )
+    parser.add_argument(
+        "--mantle-send-prompt-cache-key",
+        dest="mantle_send_prompt_cache_key",
+        action="store_true",
+        default=None,
+        help=(
+            "openai-compatible endpoint: also send prompt_cache_key (off by "
+            "default off Bedrock; turn on once the parity probe shows the "
+            "server accepts it)"
+        ),
+    )
+    parser.add_argument(
+        "--mantle-dump-input",
+        action="store_true",
+        help="Record the full request input array in every trace row",
+    )
+    parser.add_argument(
+        "--fake-summary-failures",
+        type=int,
+        default=0,
+        help="fake provider: the first N compaction summary calls fail with a 400",
+    )
+    parser.add_argument(
+        "--fake-latency-ms",
+        type=float,
+        default=0.0,
+        help="fake provider: sleep per call so measured latency is nonzero",
+    )
+    parser.add_argument(
+        "--fake-request-failures",
+        type=int,
+        default=0,
+        help=(
+            "fake provider: the first N turn requests raise 'Request timed "
+            "out.' (exercises retries and the unbilled-fault rule)"
+        ),
+    )
+    parser.add_argument(
+        "--fake-request-failure-ms",
+        type=float,
+        default=0.0,
+        help="fake provider: wall each injected request failure consumes before raising",
+    )
+    parser.add_argument(
+        "--observation-outcome-currency",
+        dest="observation_outcome_currency",
+        action="store_true",
+        default=False,
+        help=(
+            "Add agent.last_action_outcome.is_current to every JSON "
+            "observation (true only when the outcome resolved on the "
+            "observation's tick or is still in flight). Off by default: the "
+            "archived campaign cells were run without it."
+        ),
+    )
+    parser.add_argument(
+        "--fake-policy",
+        default="roundrobin",
+        help=(
+            "fake provider decision policy: roundrobin (default) or "
+            "scripted:<path to a JSON list of scripted responses>"
+        ),
+    )
+    parser.add_argument(
+        "--mechanics-in-system-prompt",
+        dest="mechanics_in_system_prompt",
+        action="store_true",
+        default=True,
+        help=(
+            "Carry the constant mechanics block once in the system prompt and "
+            "strip it from every per-turn observation (default)"
+        ),
+    )
+    parser.add_argument(
+        "--no-mechanics-in-system-prompt",
+        dest="mechanics_in_system_prompt",
+        action="store_false",
+        help="Legacy surface: repeat the mechanics block in every observation",
+    )
+    parser.add_argument(
+        "--flood-rules",
+        choices=("on", "off"),
+        default="off",
+        help=(
+            "Add a strategy hint describing mid-episode route floods "
+            "(temporary impassable routes, mid-transit freeze, re-dispatch "
+            "after the water recedes). Set on only for configs that schedule "
+            "flood disasters; off keeps the system prompt byte-identical for "
+            "non-flood configs (default off)."
+        ),
     )
     parser.add_argument(
         "--wall-timeout", type=int, default=600,
@@ -2231,6 +3595,37 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    if (
+        args.provider == "mantle"
+        and endpoint_of(args) == "mantle"
+        and not args.aws_profile
+    ):
+        parser.error(
+            "--provider mantle requires --aws-profile or THAW_AWS_PROFILE "
+            "(not needed with --mantle-endpoint openai-compatible)"
+        )
+    if args.provider == "converse" and not args.aws_profile:
+        parser.error(
+            "--provider converse requires --aws-profile or THAW_AWS_PROFILE "
+            "(the bedrock-runtime Converse credential)"
+        )
+    if (
+        args.provider == "mantle"
+        and endpoint_of(args) == "openai-compatible"
+        and args.mantle_cache_mode == "explicit"
+    ):
+        parser.error(
+            "--mantle-cache-mode explicit is Bedrock-specific; use implicit "
+            "or off with --mantle-endpoint openai-compatible"
+        )
+    if (
+        args.mantle_reasoning_replay == "none"
+        and args.mantle_conversation_mode != "stateless"
+    ):
+        parser.error(
+            "--mantle-reasoning-replay none requires "
+            "--mantle-conversation-mode stateless"
+        )
     if args.sync_tool_mode is None:
         args.sync_tool_mode = "nonblocking" if args.synchronous else "blocking"
     if not args.realtime and not args.synchronous:
@@ -2241,6 +3636,23 @@ def main():
         )
     if args.injected_delay < 0.0:
         parser.error("--injected-delay must be non-negative")
+    if (
+        args.mantle_cache_mode == "explicit"
+        and args.mantle_conversation_mode != "stateless"
+    ):
+        parser.error(
+            "--mantle-cache-mode explicit requires "
+            "--mantle-conversation-mode stateless (explicit breakpoints attach "
+            "to the resent input array)"
+        )
+    if args.fake_latency_ms < 0.0:
+        parser.error("--fake-latency-ms must be non-negative")
+    if args.max_output_tokens <= 0:
+        parser.error("--max-output-tokens must be positive")
+    if args.mantle_summary_max_output_tokens <= 0:
+        parser.error("--mantle-summary-max-output-tokens must be positive")
+    if args.fake_policy != "roundrobin" and not args.fake_policy.startswith("scripted:"):
+        parser.error("--fake-policy must be roundrobin or scripted:<path>")
     if args.latency_replay_rate is not None:
         if args.latency_replay_rate <= 0.0:
             parser.error("--latency-replay-rate must be positive")
@@ -2251,6 +3663,18 @@ def main():
         if args.sync_tool_mode != "nonblocking":
             parser.error(
                 "--latency-replay-rate requires --sync-tool-mode nonblocking"
+            )
+    if args.injected_latency_file is not None:
+        if args.latency_replay_rate is None:
+            parser.error(
+                "--injected-latency-file requires --latency-replay-rate (the "
+                "tick conversion) together with --synchronous --no-realtime "
+                "--sync-tool-mode nonblocking"
+            )
+        if args.injected_delay != 0.0:
+            parser.error(
+                "--injected-latency-file replaces the measured window; a "
+                "nonzero --injected-delay would add on top of the draw"
             )
     run_agent(args)
 

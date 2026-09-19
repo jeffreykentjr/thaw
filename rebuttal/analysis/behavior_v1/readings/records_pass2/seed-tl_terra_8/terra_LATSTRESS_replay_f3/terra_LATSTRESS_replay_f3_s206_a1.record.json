@@ -1,0 +1,493 @@
+{
+ "unit_id": "seed-tl_terra_8/terra_LATSTRESS_replay_f3/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3347,
+  "killing_lane": "biofilter"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      406
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      1412,
+      1738
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3347
+     ],
+     "quote": "A0 SUMMARY cycles=9 slots/trip={3: 2, 4: 7} lane_mix={'power': 34}"
+    },
+    {
+     "ticks": [
+      0,
+      3347
+     ],
+     "quote": "A1 SUMMARY cycles=10 slots/trip={0: 1, 2: 2, 3: 1, 4: 6} lane_mix={'biofilter': 8, 'thermal': 21, 'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2856,
+      3109
+     ],
+     "quote": "gather x2 node10x2 cryo 5u | >Z0 11t | process x3 | deposit x2 power [P 0.0->4.3]"
+    },
+    {
+     "ticks": [
+      2528,
+      2626
+     ],
+     "quote": "power OFFLINE 98t | at onset: A0 Z4 gather:started, A1 Z1 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3094,
+      3094
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +16t STALE(arrival_bet,age=153) [T 2.72 P 3.60 B 1.83]"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 160/234 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      948,
+      948
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [ore5,ore5,ore5,-]"
+    },
+    {
+     "ticks": [
+      262,
+      262
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      3267,
+      3347
+     ],
+     "quote": "biofilter OFFLINE until death/horizon | at onset: A0 Z0 process, A1 Z0 noop:failed_precondition"
+    },
+    {
+     "ticks": [
+      3300,
+      3339
+     ],
+     "quote": "power OFFLINE 39t | at onset: A0 Z0 process, A1 R0>Z1@0.07 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2319,
+      3347
+     ],
+     "quote": "integrity 100.0->98.9 over 1 steps (declining)"
+    },
+    {
+     "ticks": [
+      3223,
+      3347
+     ],
+     "quote": "integrity 52.3->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3266,
+      3266
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition valid=false +29t STALE(ended,age=29) [T 0.00 P 0.83 B 0.00]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1157,
+      1157
+     ],
+     "quote": "Important mechanic learned: processed output may go into an arbitrary empty slot rather than original input"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1157,
+      1157
+     ],
+     "quote": "inventory contains one leftover raw CryoCrystal in slot 3 (quality .9) because I mistakenly departed without processing it"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1157,
+      1157
+     ],
+     "quote": "Agent 0 role: CryoCrystal/FuelRod supply."
+    },
+    {
+     "ticks": [
+      2280,
+      2280
+     ],
+     "quote": "Keep Agent0 as fuel runner Z4 and Agent1 thermal/bio Z1."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      2528,
+      2626
+     ],
+     "quote": "power OFFLINE 98t | at onset: A0 Z4 gather:started, A1 Z1 gather"
+    },
+    {
+     "ticks": [
+      2838,
+      3035
+     ],
+     "quote": "power OFFLINE 197t | at onset: A0 Z4 gather, A1 Z0 deposit:success"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_dispatch_thrash",
+   "definition": "in the final segment before death, repeated stale/failed dispatch attempts alternate without stabilizing a lane, worsening the drain outcome",
+   "evidence": [
+    {
+     "ticks": [
+      3266,
+      3299
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition valid=false +29t STALE(ended,age=29) [T 0.00 P 0.83 B 0.00]"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran disciplined single-lane batch-4 loops for most of the run, with A0 dedicated to power via cryo crystal at Z3/Z4 and A1 splitting thermal/biofilter at Z1, as shown by the SUMMARY lines at t=0-3347. Buffers eroded steadily through the mid-run, with power first dipping below 25 percent at t=1214 and below 10 percent at t=2280, while thermal and biofilter followed similar trajectories by t=2152 and t=2223 respectively. Integrity held at 100 until t=2319 but then bled quickly through a cascading sequence of offline intervals: power went offline at t=2528-2626 and again at t=2838-3035, followed by thermal offline at t=3223-3281 and finally biofilter offline permanently from t=3267 to death. The terminal segment (t=3094-3347) shows heavy STALE-basis dispatching (STALE(arrival_bet,age=153) at t=3094) and a failed deposit at t=3266 that directly preceded the multi-lane collapse and integrity floor at t=3347. The compaction summaries at t=1157 and t=2280 show explicit role assignments and an admitted mistake about leaving unprocessed cargo, but neither summary anticipated the terminal cascading offline sequence.",
+ "notable_failure": {
+  "ticks": [
+   3223,
+   3347
+  ],
+  "what": "Thermal went offline at t=3223, biofilter permanently offline from t=3267, and power offline again at t=3300, causing integrity to collapse from 52.3 to 0.0 over t=3223-3347 while A1 suffered a failed_precondition deposit at t=3266 amid stale dispatches.",
+  "why": "The controller's dispatches in the terminal window carried high staleness (STALE(arrival_bet,age=153) at t=3094; STALE(ended,age=29) at t=3266), meaning commands were based on outdated world state under the replay clock's per-decision time cost, leaving no slack to recover any of the three near-simultaneous lane failures."
+ },
+ "turning_point_tick": 2528,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_share_over_time",
+   "definition": "fraction of dispatch turns flagged STALE within rolling 350-tick windows, computed from the E.2 basis_age field and per-dispatch STALE flags in the X step list",
+   "why": "the episode-level rate of 160/234 stale dispatches (E.2) masks a likely rise in staleness near death (age=153 at t=3094) that correlates with the terminal collapse",
+   "evidence_ticks": [
+    3094,
+    3266
+   ]
+  },
+  {
+   "name": "multi_lane_offline_overlap_ticks",
+   "definition": "count of ticks where n_offline >= 2, from E.11/E.17/E.23/E.26/E.30 n_offline transition lines",
+   "why": "the episode shows repeated single-lane offline events resolving before compounding into the fatal 2-lane overlap at t=3267 and t=3300",
+   "evidence_ticks": [
+    3267,
+    3300
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1214,
+     2280
+    ],
+    "quote": "power first < 25% of max (7.22/30)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     34,
+     406
+    ],
+    "quote": "gather x4 node10x4 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2528,
+     2626
+    ],
+    "quote": "power OFFLINE 98t | at onset: A0 Z4 gather:started, A1 Z1 gather"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3347
+    ],
+    "quote": "A0 SUMMARY cycles=9 slots/trip={3: 2, 4: 7} lane_mix={'power': 34}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3347
+    ],
+    "quote": "idle=2656t (79.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:12 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 160/234 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1157,
+     1157
+    ],
+    "quote": "Z5/Z6 gated by thaw .5; thaw has remained 0 throughout this early stage."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     159,
+     159
+    ],
+    "quote": "A0 process(input_slot=0,station=1) -> failed_precondition [no processing station found] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2280,
+     2280
+    ],
+    "quote": "Keep Agent0 as fuel runner Z4 and Agent1 thermal/bio Z1."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3223,
+     3347
+    ],
+    "quote": "DEATH killing lane(s): biofilter"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3347
+    ],
+    "quote": "realized_gap=14.18 cv=0.47"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the repeated STALE(arrival_bet) dispatches at t=3094 and t=3155 driven by controller-side latency compounding, or by a specific dispatch strategy choice (e.g., pre-committing moves before observing outcomes)?",
+  "Did the node11 (Z4) reassignment at t=2067 reduce trip efficiency enough to directly cause the t=2528 power offline event, or was it independent of the lane switch?",
+  "What was A0's exact energy/idle state during the long idle spans (e.g., t=2962-3094) in cycle A0.C9 immediately preceding death?"
+ ],
+ "instrument_concerns": [
+  "High STALE-basis dispatch rate (160/234, E.2) suggests the digest's per-turn latency accounting may understate how much of the terminal collapse is attributable to clock-driven staleness versus model planning error.",
+  "The digest's terminal segment and last-dispatches sections overlap substantially, making it hard to disentangle unique causal events near t=3266-3338 from redundant reporting."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a replay-arm LATSTRESS loss with realized_gap=14.18, above the certified holdable gap (~8.8), consistent with rubric R7/R12 predictions that survival degrades once realized gap exceeds the loop slack. The controller (terra) maintained clear lane role division and full-slot batching throughout (R2, R6 met) but could not prevent runway erosion on power and eventual multi-lane collapse (R3, R11 not met), and high staleness (R7 not met) appears central to the terminal failure chain.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "19da3f4dc2b00282ee18143405f61bb052459e7e8cfdce0894ebbe03c2f0e016",
+  "usage": {
+   "inputTokens": 23379,
+   "outputTokens": 5017,
+   "totalTokens": 36953,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14796,
+  "wall_s": 45.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:17:25Z"
+ }
+}

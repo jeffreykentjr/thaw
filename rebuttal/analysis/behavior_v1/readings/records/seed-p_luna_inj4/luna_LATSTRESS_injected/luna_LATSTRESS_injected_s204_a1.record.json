@@ -1,0 +1,541 @@
+{
+ "unit_id": "seed-p_luna_inj4/luna_LATSTRESS_injected/s204_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      18,
+      572
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      573,
+      944
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2699,
+      3004
+     ],
+     "quote": "gather x1 node11 cryo 20u"
+    },
+    {
+     "ticks": [
+      3011,
+      3282
+     ],
+     "quote": "gather x2 node10x2 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={0: 1, 1: 1, 4: 9} lane_mix={'thermal': 8, 'power': 29}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=10 slots/trip={1: 1, 2: 1, 4: 8} lane_mix={'power': 7, 'biofilter': 12, 'thermal': 16}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      356,
+      707
+     ],
+     "quote": "deposit x4 biofilter [B 14.7->21.8]"
+    },
+    {
+     "ticks": [
+      1971,
+      1971
+     ],
+     "quote": "power first < 25% of max (7.42/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      1803,
+      2286
+     ],
+     "quote": "t=1803-2286 A0.C6 Z0>Z4 22t | gather x4 node11x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1971,
+      1971
+     ],
+     "quote": "power first < 25% of max (7.42/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      2369,
+      2432
+     ],
+     "quote": "power OFFLINE 63t | at onset: A0 R4>Z3@0.10 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      2636,
+      2810
+     ],
+     "quote": "power OFFLINE 174t | at onset: A0 Z0 process:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2369,
+      2369
+     ],
+     "quote": "integrity first < 100 (98.95)"
+    },
+    {
+     "ticks": [
+      3443,
+      3443
+     ],
+     "quote": "integrity floor 6.50"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      2993,
+      3209
+     ],
+     "quote": "power OFFLINE 216t | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      2606,
+      2606
+     ],
+     "quote": "A1 gather(resource_node=8) -> failed_precondition [inventory full] valid=false | at Z1; inv [xeno5,xeno5,xeno5,-]; station 0/2; can_gather=[7, 8] can_process=0 can_deposit=0 (basis t=2591); STALE basis t=2591 showed gather in flight, ended ~t=2594"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3125,
+      3125
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=3128)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      628,
+      628
+     ],
+     "quote": "Plan: Maintain all three subsystem buffers by running parallel gather \u2192 return \u2192 process \u2192 deposit loops. Thermal and power have been prioritized first; biofilter was subsequently replenished."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1793,
+      1793
+     ],
+     "quote": "Biofilter is currently shortest absolute buffer (~8.3), though its drain is lowest; Agent 1\u2019s incoming xenoflora is urgent."
+    },
+    {
+     "ticks": [
+      1803,
+      2286
+     ],
+     "quote": "t=1803-2286 A0.C6 Z0>Z4 22t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.accepted_offline_tradeoff",
+   "evidence": [
+    {
+     "ticks": [
+      2395,
+      2395
+     ],
+     "quote": "power offline doubles processing to 10 ticks, then deposit each slot urgently to restore Power"
+    },
+    {
+     "ticks": [
+      2369,
+      2432
+     ],
+     "quote": "power OFFLINE 63t | at onset: A0 R4>Z3@0.10 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.serial_power_reliance",
+   "definition": "The controller relies almost exclusively on the same distant node (Z4 node11) for the binding power lane across multiple cycles, producing repeated offline events on that lane.",
+   "evidence": [
+    {
+     "ticks": [
+      1803,
+      2286
+     ],
+     "quote": "A0.C6 Z0>Z4 22t | gather x4 node11x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      2699,
+      3004
+     ],
+     "quote": "A0.C9 Z0>Z4 22t | gather x1 node11 cryo 20u"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode begins with disciplined four-slot batching on both agents through t=1802, keeping all lanes above 20 percent until power's runway compresses by t=1971 (power first < 25% of max). From t=2369 onward power cycles repeatedly offline and online (t=2369-2432, t=2636-2810, t=2860-2939, t=2993-3209, t=3418-3443), each tied to long hauls to the Z4 cryo node, and integrity falls from 100 at t=2369 to a floor of 6.50 at t=3443. Thermal also goes briefly offline at t=3336-3383 while power was recovering, producing a near multi-lane collapse late in the run. Despite the cascading outages the agents kept dispatching through the terminal segment (e.g. deposits and processes at t=3442-3466), narrowly reaching the horizon at t=3500 with all three lanes still nominally online (T=6.1 P=1.6 B=5.3) for a win.",
+ "notable_failure": {
+  "ticks": [
+   2369,
+   3443
+  ],
+  "what": "Power buffer repeatedly hits zero and comes back online five separate times between t=2369 and t=3443, each tied to A0's long round-trips to the Z4 cryo node, driving integrity from 100 down to a floor of 6.50.",
+  "why": "The controller kept dispatching full four-slot loads on a distant node (Z4, round trip ~45t+ vs. power's runway) even after compaction summaries (S.4, S.5) explicitly flagged power as the emergency, producing STRAT.long_haul_beyond_runway and a cascading integrity bleed that nearly caused a loss just before the horizon."
+ },
+ "turning_point_tick": 2369,
+ "metric_ideas": [
+  {
+   "name": "offline_interval_count_by_lane",
+   "definition": "count of distinct OFFLINE-to-ONLINE intervals per lane from the M milestone log",
+   "why": "this episode shows power cycling offline five times (t=2369-2432, 2636-2810, 2860-2939, 2993-3209, 3418-3443), a repeated relapse pattern not captured by a single offline/online flag",
+   "evidence_ticks": [
+    2369,
+    2432,
+    2636,
+    2810,
+    2860,
+    2939,
+    2993,
+    3209,
+    3418,
+    3443
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "STALE-flagged dispatch turns divided by total dispatch turns, from E.2",
+   "why": "E.2 reports 31/262 dispatch turns were stale-basis, a nontrivial share that likely drove repeated failed_precondition errors under the injected latency arm",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1971,
+     3209
+    ],
+    "quote": "power first < 25% of max (7.42/30)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18,
+     944
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2993,
+     3209
+    ],
+    "quote": "power OFFLINE 216t | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     356,
+     707
+    ],
+    "quote": "deposit x4 biofilter [B 14.7->21.8]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=2663t (76.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:14 A1:14"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 31/262 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1793,
+     1793
+    ],
+    "quote": "Thaw remains 0.00."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2606,
+     2606
+    ],
+    "quote": "A1 gather(resource_node=8) -> failed_precondition [inventory full] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2998,
+     2998
+    ],
+    "quote": "Plan: Keep all three subsystem buffers nonzero, prioritizing Power (fastest drain), then Thermal, then Biofilter."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3443,
+     3443
+    ],
+    "quote": "integrity floor 6.50"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "mean_cycle=316t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever explicitly consider switching power's source node from Z4 to a closer node given the repeated offline relapses?",
+  "What was the exact per-dispatch latency distribution during the five power-offline windows, to confirm whether STALE dispatches directly caused missed deposits?"
+ ],
+ "instrument_concerns": [
+  "E.2 aggregates STALE-basis dispatch statistics at the episode level only (31/262), not per-window, making it hard to attribute specific offline intervals to staleness versus routing choices.",
+  "Several failed_precondition events (E.12, E.16, E.24, E.29, E.30, E.34, E.38) show STALE basis ages up to tens of ticks, suggesting the injected latency arm's clock advancement is a nontrivial contributor to mechanics errors rather than pure model reasoning failure."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a win but a narrow one (integrity floor 6.50), with power cycling offline five separate times late in the episode despite the controller naming power as the priority lane in every compaction summary (S.1-S.5). The gap between META.plan_explicit and repeated STRAT.long_haul_beyond_runway suggests the model understood the priority but under-executed given the injected-latency clock costs and long round trips to Z4.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "59890ace11dbfb7c837aee522bea5c7b70ab903775d9750d996ae9bd6bd4d27d",
+  "usage": {
+   "inputTokens": 14219,
+   "outputTokens": 4826,
+   "totalTokens": 29846,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.11829,
+  "wall_s": 42.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:37:05Z"
+ }
+}

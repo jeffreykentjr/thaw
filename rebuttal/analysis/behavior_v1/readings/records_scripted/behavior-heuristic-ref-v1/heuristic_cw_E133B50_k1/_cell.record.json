@@ -1,0 +1,229 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E133B50_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A.CELL_AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 wins=3 losses=0"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This cell aggregate covers three seeds of the heuristic controller on econ_m133_b50_1x, all of which reached the horizon at t=18000 with no offline lane ever recorded (t=0-18000). Deposits accumulated steadily across the episode, reaching 16 by t=2000, 32 by t=4000, 72 by t=8000, and 181 by t=18000, the same trajectory in every seed. Idle fraction was reported as 0.000 at t=0-18000, indicating the heuristic kept agents continuously productive across the full horizon. Cycle-length median was 764t per seed, consistent across seed=1, seed=2, and seed=3 at t=0-18000, suggesting stable, repeatable loop behavior rather than per-seed variance.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No failure occurred; all three seeds won with no offline lane.",
+  "why": "The digest reports first-offline-lane histogram: none:3 at t=0-18000, so there is no notable failure to cite in this aggregate."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_rate_slope",
+   "definition": "computable from the deposits-by-tick median series (2000:16, 4000:32, 8000:72, 18000:181) as the rate of change of deposits over successive tick windows",
+   "why": "This episode's aggregate shows a clear accelerating-then-steady deposit cadence across t=2000 to t=18000 that could be quantified per seed for comparison against DP-ideal deposit rates",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 seed=1 outcome=win first_offline=None deposits={'2000': 16, '4000': 32, '8000': 72, '18000': 181} cycle_med=764 idle=0.000"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 764t"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What are the per-cycle gather batch sizes (STRAT.batch1/2/4) since the digest gives only an aggregate cell view without cycle-table (T) lines?",
+  "What is the agent-level division of labor (COORD.role_split_lane vs symmetric) since no A0/A1 cycle lines are present in this digest?",
+  "Are there any E (event) lines showing errors, station contention, or route issues, given errors=0 is reported but no event log is included?",
+  "What is the exact per-lane (thermal/power/biofilter) deposit breakdown rather than the aggregate deposits total?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only the cell-aggregate (A) section; no per-agent cycle table (T), event log (E), controller turn use (C), or compaction summaries (S) were provided, limiting citation granularity to aggregate lines only.",
+  "Absence of T/E/C/S sections means many codebook codes (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be evidenced even though they may have occurred."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin, consisting solely of the cell-aggregate (A) block for a 3-seed heuristic run; no cycle-level, event-level, or controller-turn data is present. All codes and rubric verdicts above are constrained to what the aggregate lines can support (win/loss, idle fraction, deposit totals, cycle-length median). Many codebook categories could not be assigned due to missing granular data, and are marked not_applicable rather than assigned speculatively.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "beb923e40827282ae4f97dd8f30accb3ec1adbde264305218ee0032d58a1d013",
+  "usage": {
+   "inputTokens": 467,
+   "outputTokens": 2750,
+   "totalTokens": 11774,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04522,
+  "wall_s": 24.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:04:39Z"
+ }
+}

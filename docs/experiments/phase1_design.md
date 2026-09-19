@@ -8,6 +8,12 @@
 > optima (#241). Do not use its numeric results as corrected primary evidence;
 > see timing_correction.md and the authoritative 1x reruns.
 
+> Pricing notice (2026-09-02): the costs and the pricing basis in this
+> preregistration (2.50 / 10.00 USD per Mtok for both models, reset-2
+> estimates) are the historical flat model. Current per-model list prices,
+> cache-aware billing, and per-episode costs are in
+> docs/experiments/cost_floor_readout.md and docs/experiments/doe_inventory.md.
+
 Status: declared 2026-08-27. Governs the first experiment phase of the plan of
 record (paper/docs/iclr_revision_plan.md, Sections 5-6, milestone 5.7).
 This document is the preregistration artifact: the constants in Section 4 are
@@ -397,6 +403,46 @@ Evidence: trust review F2.
 A8. Methodology rule adopted from the review (R5): no mechanism claim
 enters a results document without either a measured cell behind it or a
 cited per-episode log.
+
+A9. Section 4 preregistered max_output_tokens 256. The corrected campaign uses
+1024. At 256, Terra's reasoning was truncated mid-tool-call and the response
+was logged as no_tool_call at the cost of a step (#250). The forward value is
+1024. Evidence: #250; run_level_matrix.py MAX_OUTPUT_TOKENS.
+
+A10. Section 4 preregistered mantle reset interval 2 (itself lowered from 8 in
+P1 for cost). The corrected campaign restores it to 8. At 2, the server-side
+conversation resets every two calls, collapsing effective memory to a ~2-call
+window, so the run measures single-shot decisions rather than agentic play
+(#272), which defeats the benchmark's purpose. The added prompt-token cost is
+accepted and bounded by the spend cap. Caveat: reset-8 is restored, not
+validated by a memory-cadence ablation; planning-bottleneck claims are scoped
+to this one cadence until such an ablation runs. Evidence: #272;
+run_level_matrix.py MANTLE_RESET_INTERVAL.
+
+A11. Section 3's cell-invalid threshold reads "> 20 percent unrecoverable infra
+exclusions" (lines 128, 203). Reports of the corrected campaign described the
+two Luna replay cells as breaching a 20 percent attempt-based infrastructure
+threshold. These are different rules: every Luna attempt was recovered to a
+final measurement, so the unrecoverable fraction is 0 percent and neither cell
+is invalid under the literal preregistered rule. The attempt-based reading is
+defensible on retry-survivorship grounds but is an amendment, not the
+preregistered rule, and it happens to demote exactly the two cells whose
+contrasts were null. Forward rule: the preregistered unrecoverable-fraction
+threshold governs cell validity; attempt counts are reported per seed as a
+survivorship diagnostic (a retry storm concentrated in one or two seeds is
+flagged for inspection, not automatic cell invalidation). Contrast estimability
+under any residual censoring is handled by partial identification, not by
+voiding the cell (#278; analyze_level_matrix.py paired_diff_bounds). Evidence:
+#278; #271.
+
+A12. Section 4's wall cap (30 minutes / 1800 s, derived in A5 for the 3000-tick
+horizon) no longer applies. The corrected family has an 18000-tick horizon, so
+the current cap is DEFAULT_LLM_WALL_CAP_SECONDS = 14400 s: a pure-replay episode
+surviving to horizon bills 18000 / 2.0 = 9000 s of provider latency at 2 Hz,
+and the cap leaves headroom over that floor for retry and timeout overhead. A
+wall-censored episode is partially identified, not voided (A11, #278). Full
+derivation in docs/experiments/timing_correction.md and the runner help.
+Evidence: run_level_matrix.py DEFAULT_LLM_WALL_CAP_SECONDS.
 
 ## 10. Verification recipes
 

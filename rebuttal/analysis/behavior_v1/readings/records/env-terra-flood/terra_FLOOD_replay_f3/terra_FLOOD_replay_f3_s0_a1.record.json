@@ -1,0 +1,564 @@
+{
+ "unit_id": "env-terra-flood/terra_FLOOD_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10933,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      70,
+      2182
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      4386,
+      6541
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      4249,
+      6533
+     ],
+     "quote": "gather x4 node8x2 node7x2 xeno/ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      7600,
+      7600
+     ],
+     "quote": "t=7600 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      7600,
+      7668
+     ],
+     "quote": "t=7600-7668 thermal OFFLINE 68t | at onset: A0 Z0 process:success, A1 Z0 process"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10933
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={2: 2, 4: 4} lane_mix={'thermal': 14, 'biofilter': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      10933
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={0: 1, 4: 5} lane_mix={'power': 20}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10933
+     ],
+     "quote": "idle=7178t (65.7% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      10933
+     ],
+     "quote": "idle=6420t (58.7% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 46/139 dispatch turns (basis action already ended: 36; arrival bets while basis showed en route: 10; failed among stale: 1; basis age p50=40 max=571 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4298,
+      4298
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=4309)"
+    },
+    {
+     "ticks": [
+      9088,
+      9088
+     ],
+     "quote": "A0 move_to(target_zone=0) -> interrupted [action changed] | at Z1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      3498,
+      3498
+     ],
+     "quote": "A0 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,xeno5,ore5,ore5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10933
+     ],
+     "quote": "turns: decision=306 dispatch=136 dispatch_all=137 observe=167"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      84,
+      264
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 180 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      10774,
+      10933
+     ],
+     "quote": "t=10774-10933 thermal OFFLINE until death/horizon | at onset: A0 R0>Z0@0.55 move:pending, A1 R0 move"
+    },
+    {
+     "ticks": [
+      10919,
+      10933
+     ],
+     "quote": "t=10919-10933 power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      10933,
+      10933
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      7600,
+      7600
+     ],
+     "quote": "t=7600 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      10933,
+      10933
+     ],
+     "quote": "t=10933 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      10627,
+      10627
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +18t STALE(ended,age=18) [T 0.65 P 2.12 B 5.55]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      6524,
+      6524
+     ],
+     "quote": "1. Move agent 0 to Z1 and agent 1 to Z3."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      2982,
+      2982
+     ],
+     "quote": "Earlier I spent too many observations while agents traveled, but never issue gather/process while on route."
+    },
+    {
+     "ticks": [
+      6524,
+      6524
+     ],
+     "quote": "I accidentally interrupted one processing job earlier by depositing too early."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      6524,
+      6524
+     ],
+     "quote": "Outputs may land in slot 0 when a spare slot exists; when full inventory, process output replaces input slot."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_observe_spiral",
+   "definition": "in the final segment before death, the controller repeatedly issues observe() turns while a lane counts down to zero with no corrective dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      10683,
+      10683
+     ],
+     "quote": "A0 observe() -> ok +19t [T 0.38 P 1.67 B 5.43]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with terra splitting lanes cleanly, A0 running thermal/biofilter loops to Z1 and A1 running power loops to Z3 with full 4-slot batches (t=70-2182, t=4386-6541), and integrity holds at 100 until t=7600. A stale-dispatch problem is present from the start (46/139 dispatch turns flagged STALE, E.2) and a slot-misread deposit failure occurs at t=3498 while process still shows in flight. Once thermal first drops offline at t=7600 integrity begins bleeding (E.9, 100.0->54.3), and repeated short offline intervals for power (t=7866-8195, t=9298-9319, t=10093-10156) and thermal (t=7600-7668, t=9504-9560) each cost integrity even though the lanes recover. The terminal segment shows the controller stuck observing from t=10516 to t=10919 as thermal and power both fall to zero and stay offline (t=10774, t=10919), producing the final multi-lane collapse and death at t=10933. Despite explicit lane plans stated in compaction summaries at t=2982 and t=6524, the controller never closes the gap between commanded dispatch and the ticking clock, so latency-driven interrupts (t=4298, t=9088) and stale bases compound into the fatal thermal/power collapse.",
+ "notable_failure": {
+  "ticks": [
+   10516,
+   10933
+  ],
+  "what": "In the terminal segment A0 issues nine consecutive observe() turns (t=10516 to t=10919) while thermal and power both drain to zero and go offline (t=10774, t=10919), with no dispatch sent to correct either lane.",
+  "why": "The controller appears to be waiting on in-flight actions (a stale gather/move pair at t=10591-10627) rather than committing a fresh corrective dispatch, and by the time observation confirms the state the ticks lost to latency (up to +43t per observe) have already pushed both lanes past the point of recovery, causing integrity to collapse from 31.5 to 0.0 over the final stretch (E.38)."
+ },
+ "turning_point_tick": 7600,
+ "metric_ideas": [
+  {
+   "name": "terminal_observe_run_length",
+   "definition": "count of consecutive observe() turns in the last N ticks before death, computed from the X step list",
+   "why": "the episode shows a 9+ turn observe run in the final 400 ticks with no corrective dispatch, directly preceding death",
+   "evidence_ticks": [
+    10516,
+    10919
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "STALE-flagged dispatches / total dispatch turns, from E.2 and X step list STALE tags",
+   "why": "46/139 dispatches were stale-basis in this episode, correlating with repeated failed_precondition and interrupt events",
+   "evidence_ticks": [
+    0,
+    10933
+   ]
+  },
+  {
+   "name": "offline_interval_recurrence_count",
+   "definition": "number of distinct offline intervals per lane before the terminal one, from M offline lines",
+   "why": "thermal and power each went offline and recovered multiple times (t=7600,7668; t=9504,9560; t=7866,8195; t=9298,9319; t=10093,10156) before the fatal collapse, suggesting a repeated near-miss pattern the controller never corrected",
+   "evidence_ticks": [
+    7600,
+    10156
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10774,
+     10933
+    ],
+    "quote": "t=10774-10933 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     70,
+     2182
+    ],
+    "quote": "gather x4 node10x4 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10791,
+     10791
+    ],
+    "quote": "t=10791 60% T=0.0/50(OFF) P=0.8/50 B=5.2/50 I=28.2"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10933
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={2: 2, 4: 4} lane_mix={'thermal': 14, 'biofilter': 6}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10933
+    ],
+    "quote": "idle=7178t (65.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     9000,
+     10800
+    ],
+    "quote": "dispatch balance A0:13 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 46/139 dispatch turns (basis action already ended: 36; arrival bets while basis showed en route: 10; failed among stale: 1; basis age p50=40 max=571 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6524,
+     6524
+    ],
+    "quote": "Z4 crystal good quantity but R4 currently flooded/impassable, so ignore."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9088,
+     9088
+    ],
+    "quote": "A0 move_to(target_zone=0) -> interrupted [action changed] | at Z1"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     8976,
+     8976
+    ],
+    "quote": "At tick 8900, integrity is 52.95 after severe damage from latency jumps while thermal and later power went offline."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10933,
+     10933
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10933
+    ],
+    "quote": "condition=terra_FLOOD_replay_f3 config=flood_econ133_1x arm=replay"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exactly triggered the +491t and +571t latency spikes (t=5777, t=3440) and were they correlated with specific tool calls?",
+  "Did the flood at t=5000-7500 and t=9500-12000 directly impede A0/A1 movement given both were routed to Z1/Z3, not Z4 (route R4)?",
+  "Was the aborted A1.C6 cycle at t=10664-10933 a direct consequence of the terminal integrity collapse or an independent dispatch error?"
+ ],
+ "instrument_concerns": [
+  "Latency spikes up to +491t and +571t (E.1, and step-list ages) mean single controller decisions advanced the world far beyond typical service-loop scale, making stale-basis dispatch nearly unavoidable regardless of model quality.",
+  "The STALE flag rate of 46/139 dispatches (E.2) suggests the observation-basis-to-dispatch latency itself, not just model reasoning, is a major driver of the failures logged as ERR codes.",
+  "The terminal segment shows repeated observe() calls with STALE tags immediately preceding death, raising the question whether the tool surface allowed any corrective action fast enough to avert the outcome once thermal/power both approached zero simultaneously."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a controller with an explicit, stated, and largely correct lane-division plan (role_split_lane) that nonetheless loses due to compounding latency effects: stale dispatch bases, in-flight interrupts, and a terminal observe-heavy stretch during which both thermal and power lanes ran out simultaneously. The recurring pattern of short offline-recover cycles for thermal and power (5 total offline intervals before the terminal one) suggests the controller was reactively patching rather than building runway buffer, consistent with R3 not_met. No direct route-R4 flood-detour or flood-wait behavior by either agent was found in the trip/cycle table (both agents used Z1/Z3, not the flooded Z4 route), so ADAPT.flood_wait/detour/blind codes were withheld for lack of a citable agent-level line despite the summaries mentioning the flood status.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4de7edf71d7f0f78c04e187dc92aa419997028b47ab3cebfb1dbfaa101641766",
+  "usage": {
+   "inputTokens": 23949,
+   "outputTokens": 5672,
+   "totalTokens": 38178,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.33618,
+  "wall_s": 50.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:18:40Z"
+ }
+}

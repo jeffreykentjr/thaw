@@ -1,0 +1,490 @@
+{
+ "unit_id": "seed-t1_luna_econ/luna_E133B50_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 9901,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9901
+     ],
+     "quote": "lane_mix={'thermal': 14, 'biofilter': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      9901
+     ],
+     "quote": "lane_mix={'power': 16}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      591
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      593,
+      1402
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      6688,
+      6688
+     ],
+     "quote": "t=6688 power first < 10% of max (3.16/50)"
+    },
+    {
+     "ticks": [
+      6691,
+      7295
+     ],
+     "quote": "A1.C9 Z0>Z3 300t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      9901,
+      9901
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      7486,
+      9901
+     ],
+     "quote": "t=7486 integrity first < 100 (95.30)"
+    },
+    {
+     "ticks": [
+      9901,
+      9901
+     ],
+     "quote": "t=9901 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      9599,
+      9599
+     ],
+     "quote": "A1 move_to(target_zone=3) -> pending STALE(ended,age=444) [T 14.00 P 0.00 B 9.92]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      7486,
+      9901
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z3 move:success"
+    },
+    {
+     "ticks": [
+      9598,
+      9901
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:success, A1 Z1 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      9599,
+      9599
+     ],
+     "quote": "A1 move_to(target_zone=3) -> pending STALE(ended,age=444)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      5313,
+      5313
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      5414,
+      5414
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      6689,
+      6689
+     ],
+     "quote": "A0 gather(resource_node=7) -> failed_precondition [node 7 is in zone 1 but agent is in zone 0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      8868,
+      9901
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      3185,
+      3185
+     ],
+     "quote": "Plan: Maintain all three outpost buffers by repeatedly sending agents on resource runs, processing goods at station 0, and depositing them. Prioritize Power (shortest runway), then Thermal, with Biofilter replenished periodically."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      8865,
+      8865
+     ],
+     "quote": "Power went offline during a Z3 round trip, causing processing to double in duration and integrity to fall rapidly. Avoid letting two subsystems go offline simultaneously."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_scramble_processing",
+   "definition": "in the terminal segment the controller rapidly processes and deposits all remaining slots sequentially while power stays at zero, unable to prevent integrity collapse",
+   "evidence": [
+    {
+     "ticks": [
+      9471,
+      9598
+     ],
+     "quote": "process(input_slot=0,station=0) -> started [T 2.64 P 1.02 B 10.21]"
+    },
+    {
+     "ticks": [
+      9598,
+      9598
+     ],
+     "quote": "A0 deposit(target=0,slot=0) -> success [T 14.01 P 0.00 B 9.92]"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran single-lane loops from the start, A0 alternating thermal and biofilter from Z1 (t=2-591 onward) and A1 running power exclusively from Z3 (t=3-592 onward), matching the plan stated in the compaction summary at t=3185. Power first crossed below 25 percent at t=2627 and below 10 percent at t=6688, and the lane went offline repeatedly beginning at t=7486, recovering briefly each time until it went offline for good at t=9598. Integrity declined stepwise across each offline interval, from 95.30 at t=7486 down through 62.6, 47.3, 30.4, and finally to 0.00 at t=9901. In the terminal segment A0 scrambled to process and deposit its remaining ore slots at t=9471-9598 while A1's dispatch to Z3 at t=9599 was already stale (age=444), reflecting command starvation on the power lane exactly when it was most needed.",
+ "notable_failure": {
+  "ticks": [
+   9598,
+   9901
+  ],
+  "what": "power went offline for the final time at t=9598 and never recovered before the horizon/death at t=9901, with A1's move_to(target_zone=3) dispatched at t=9599 flagged STALE(ended,age=444)",
+  "why": "the controller's dispatch cadence to the power lane could not keep pace with the drain once repeated offline cycles (t=7486, t=8212, t=8746) had already eroded integrity to 30.4, and the final stale dispatch shows the controller's action basis for A1 was already invalid by the time it committed, wasting the remaining time before death"
+ },
+ "turning_point_tick": 7486,
+ "metric_ideas": [
+  {
+   "name": "offline_recurrence_count",
+   "definition": "count of distinct offline intervals for a lane before death, from M OFFLINE lines",
+   "why": "this episode shows power going offline and recovering three times (t=7486-7814, t=8212-8332, t=8746-8866) before a fatal fourth interval, a repeated-failure pattern not captured by a single offline flag",
+   "evidence_ticks": [
+    7486,
+    8212,
+    8746,
+    9598
+   ]
+  },
+  {
+   "name": "stale_dispatch_age_at_terminal",
+   "definition": "basis age of STALE-flagged dispatches in the terminal segment, from E and X lines",
+   "why": "the final dispatch at t=9599 carried a STALE age of 444 ticks, far above the basis age p50=271 reported episode-wide, suggesting staleness spikes right before death",
+   "evidence_ticks": [
+    9599
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6688,
+     9901
+    ],
+    "quote": "t=6688 power first < 10% of max (3.16/50)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9901
+    ],
+    "quote": "slots/trip={1: 6, 2: 1, 4: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8898,
+     8898
+    ],
+    "quote": "t=8898 50% T=5.5/50 P=5.7/50 B=11.5/50 I=30.4"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9901
+    ],
+    "quote": "Buffers: Thermal ~22.08, Power ~10.88 (critical/shortest runway), Biofilter ~14.67."
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9901
+    ],
+    "quote": "idle=3875t (39.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:13 A1:13"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9901
+    ],
+    "quote": "STALE-basis dispatches: 13/157 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     3185,
+     3185
+    ],
+    "quote": "Z5/Z6 resources are thaw-gated and currently inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6689,
+     6689
+    ],
+    "quote": "A0 gather(resource_node=7) -> failed_precondition [node 7 is in zone 1 but agent is in zone 0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     8865,
+     8865
+    ],
+    "quote": "Plan: Maintain all three subsystem buffers through repeated resource runs, prioritizing Power, then Thermal and Biofilter."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9598,
+     9901
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:success, A1 Z1 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9901
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was A1's final RETARGET at t=9155-9901 an autonomous controller decision or a scripted fallback after the stale dispatch?",
+  "Why did power runway continue shrinking despite A1 running an unbroken single-lane cycle on power the entire episode - was the drain rate underestimated in the plan?",
+  "Did the exhausted-agent failures at t=5313 and t=5414 cost enough real time to directly cause the first offline interval at t=7486?"
+ ],
+ "instrument_concerns": [
+  "The STALE flag basis-age reporting (E.1, t=9599 age=444) suggests the digest's dispatch cadence tracking may understate how often stale dispatches occurred earlier, since only the terminal one is highlighted in detail",
+  "A1.C13 is an ABORTED cycle with a RETARGET mid-trip (t=9155-9901), which complicates trip-table based batching/lane metrics for the final cycle"
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear single-lane role split (A0 thermal/biofilter, A1 power) held throughout, matching all three compaction summaries' stated plan (META.plan_explicit at t=3185, t=5281, t=8865). Death was a slow multi-cycle power-offline death spiral beginning t=7486, not a sudden collapse; integrity fell in discrete steps at each of four offline intervals. The final stale dispatch at t=9599 is the clearest single mechanical failure near death, but the deeper cause looks like insufficient dispatch/response speed relative to power's drain rate given single-slot batching dominance.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2569891ef2a73fb86ca618b7a31b3cfc6a08b455d5a258785d0d65de31a28f5a",
+  "usage": {
+   "inputTokens": 22563,
+   "outputTokens": 4633,
+   "totalTokens": 35753,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.13975,
+  "wall_s": 42.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:12:22Z"
+ }
+}

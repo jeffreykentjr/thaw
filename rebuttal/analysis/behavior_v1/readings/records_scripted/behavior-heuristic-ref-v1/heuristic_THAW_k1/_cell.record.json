@@ -1,0 +1,216 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_THAW_k1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11833,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "digest contains only a cell-aggregate summary table with no per-tick trace, event log, controller turn, or compaction sections, preventing cycle- or event-level coding.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11833
+     ],
+     "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "All three seeds of the heuristic_THAW_k1 cell ended in loss at t=11833 with power as the first-offline lane in every case. Deposit accumulation was identical across seeds through the recorded checkpoints, reaching 16 by t=2000, 34 by t=4000, 61 by t=8000, and 73 by t=18000 (though the run terminated at t=11833 before the horizon). The median cycle length was 591 ticks and idle fraction was 0.000 across all three seeds, indicating continuous activity without idle spans. No per-cycle, per-event, or per-turn detail is present in this digest, so behavior-level coding beyond the aggregate is not possible.",
+ "notable_failure": {
+  "ticks": [
+   11833,
+   11833
+  ],
+  "what": "power subsystem went offline first and the episode terminated in loss at t=11833 across all three seeds",
+  "why": "the digest shows only the aggregate outcome (first_offline=power) without event-level detail explaining the mechanism of the power shortfall"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_deposit_rate_vs_drain",
+   "definition": "computable from deposits-by-tick series divided by elapsed ticks, compared against the known power drain rate for thaw_econ133_1x",
+   "why": "this episode shows deposits plateauing (16,34,61,73 across widening tick windows) while power was consistently the first-offline lane across all seeds, suggesting a persistent supply/drain mismatch on that lane",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 cell=behavior-heuristic-ref-v1/heuristic_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11833
+    ],
+    "quote": "t=0-11833 config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specific events (gathers, deposits, station contention) preceded the power lane going offline in each seed?",
+  "Why does the deposits-by-tick median show a 18000 value (73) when the survival/terminal tick is 11833 - is this a horizon-normalized bucket or an artifact of aggregation across seeds with different terminal ticks?",
+  "What was the integrity trajectory leading up to t=11833 in each seed?",
+  "Were the three seeds identical in every deposit count because of deterministic heuristic behavior, or is this a display rounding/aggregation artifact?"
+ ],
+ "instrument_concerns": [
+  "digest contains only cell-aggregate summary rows; no cycle table (T), event log (E), controller turn (C), compaction summaries (S), or reasoning (R) sections are present, so no per-episode or per-agent behavior codes can be assigned",
+  "deposits-by-tick median includes a '18000' bucket despite terminal_tick=11833, suggesting the aggregation window extends past the actual episode end and may reflect padding or cross-seed averaging rather than in-episode events"
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is a pure cell-aggregate with no cycle-level, event-level, or turn-level detail. All three seeds show identical deposit counts and cycle medians, which is consistent with a deterministic scripted heuristic (k=1) but cannot be verified from event data. Rubric judgments beyond R1, R5, R9, and R11 are largely not_applicable because the digest lacks the granularity (per-lane buffer snapshots, batching evidence, coordination/idle-agent evidence, reactivity evidence) needed to assess them; codes from the codebook could not be assigned because no T/E/C/S/R sections exist in this digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a95f82aa6f5f0575eb653df1449df7b3f2c1ac2614808e64c6c2af0bd9c6ec2d",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 2881,
+   "totalTokens": 11903,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04718,
+  "wall_s": 25.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:31:22Z"
+ }
+}

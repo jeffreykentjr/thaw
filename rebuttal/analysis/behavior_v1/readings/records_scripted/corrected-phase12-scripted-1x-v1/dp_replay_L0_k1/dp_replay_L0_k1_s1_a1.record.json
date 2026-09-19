@@ -1,0 +1,337 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/dp_replay_L0_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "E.1"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      677
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      677,
+      1575
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=11 gathers/trip={4: 11} zone_lanes={'T': 4, 'B/T': 28, 'P': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=14 gathers/trip={4: 14} zone_lanes={'P': 32, 'B/T': 20, 'T': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3600,
+      3600
+     ],
+     "quote": "t=3600 20% T=39 P=39 B=30 (OBS t=3500) I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      13825,
+      15021
+     ],
+     "quote": "Z0>Z3>Z4>Z3 150t | gather x4 Z4(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.long_idle_at_outpost",
+   "definition": "an agent idles at the outpost for a long uninterrupted span while lanes remain safe, well beyond a single loop period",
+   "evidence": [
+    {
+     "ticks": [
+      2478,
+      6135
+     ],
+     "quote": "idle 3085t in 1 spans (long: t=3031-6116)"
+    },
+    {
+     "ticks": [
+      6136,
+      6792
+     ],
+     "quote": "idle 83t in 1 spans"
+    }
+   ]
+  }
+ ],
+ "narrative": "The scripted dp_replay controller ran two agents on lane-splitting round trips of batch size four throughout the episode, with A0 favoring the T and B/T lanes and A1 favoring the P lane, visible from t=21 through t=18000 in the trip table. Buffers stayed comfortably nonzero at every milestone check, e.g. t=3600 showed T=39 P=39 B=30 and t=9000 showed T=26 P=30 B=20, and integrity never left 100.0 across the whole run. Both agents show substantial idle time at the outpost, including a very long idle span for A0 from t=3031 to t=6116 and for A1 from t=3033 to t=6117, coincident with cycles t=2478-6135 (A0.C4) and t=2479-6136 (A1.C4) that both went to Z3 for power. After t=13825 both agents began using the newly available Z4 route for power gathering (A0.C9 t=13825-15021, A1.C9-C11 t=11434-15022), consistent with a later-unlock zone becoming part of the routine. The episode ended cleanly at t=18000 with no offline interval ever recorded and no critical-lane priority flips noted across the whole horizon.",
+ "notable_failure": {
+  "ticks": [
+   2478,
+   6135
+  ],
+  "what": "Both agents show very long idle spans (A0 t=3031-6116, A1 t=3033-6117) during otherwise identical Z3 power-gathering cycles",
+  "why": "This appears to reflect scripted-controller pacing or loop-alignment idling at the outpost rather than a mechanics failure, since integrity and all buffers remained safe throughout (t=5400 M line: T=31 P=27 B=27 I=100.0)"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_span_alignment_ratio",
+   "definition": "fraction of an agent's idle time that occurs in spans coincident (overlapping ticks) with the other agent's idle time, computed from the T-section idle spans per cycle",
+   "why": "A0 and A1 show near-identical idle windows (e.g., t=3031-6116 vs t=3033-6117), suggesting synchronized pacing rather than independent scheduling",
+   "evidence_ticks": [
+    3031,
+    6116,
+    3033,
+    6117
+   ]
+  },
+  {
+   "name": "lane_zone_route_diversity",
+   "definition": "count of distinct zone-routing patterns used per lane over the episode, from the T-section route strings",
+   "why": "The power lane was served via both Z3-only and Z3>Z4>Z3 routes late in the episode (t=13825 onward), indicating a route change without a corresponding M-line world event cited",
+   "evidence_ticks": [
+    13825,
+    15021
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=40 P=29 B=37 (OBS t=18008) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=11 gathers/trip={4: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     9000,
+     9000
+    ],
+    "quote": "t=9000 50% T=26 P=30 B=20 (OBS t=9000) I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     3600
+    ],
+    "quote": "t=3600 20% T=39 P=39 B=30 (OBS t=3500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2478,
+     6135
+    ],
+    "quote": "idle 3085t in 1 spans (long: t=3031-6116)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "log_steps=0 {} bin_action_starts=42 | per-agent"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13825,
+     15021
+    ],
+    "quote": "Z0>Z3>Z4>Z3 150t | gather x4 Z4(P)x4"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level0_1x arm=k1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the very long matched idle spans for both agents around t=3031-6117 despite all buffers being safe?",
+  "Was the Z4 route available from the start or does it correspond to an actual unlock event not logged in this digest?",
+  "Why does bin_action_starts drop to 0 in the t=3600-5400 window and to 2 in t=7200-9000?"
+ ],
+ "instrument_concerns": [
+  "E section contains only a terminal end-of-log line (E.1) with no world-change or unlock events, so ADAPT.unlock_used is inferred from route change in T section rather than an explicit event citation",
+  "S section explicitly n/a for scripted controller, so no META codes are assessable",
+  "C section bin_action_starts fluctuates widely (0 to 42) with no explanation in the digest, limiting TURN code assignment"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a dp_replay scripted-controller win on level0_1x with clean buffers and integrity throughout; several rubric dimensions (R7, R10, R12) are not_applicable because this unit is not a latency-arm LLM run and not LATSTRESS. The long idle spans are notable but not clearly a failure given the win and stable buffers, so they are flagged as an emergent code and a notable_failure candidate rather than a scored ERR/LAT code, since no codebook definition cleanly fits scripted-controller idle without more context.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "521a50e4ac504799b0b4601e544b0391cc9e183c0a2d68ed0b26b51e5e521edb",
+  "usage": {
+   "inputTokens": 3345,
+   "outputTokens": 3492,
+   "totalTokens": 15394,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06498,
+  "wall_s": 32.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:34:01Z"
+ }
+}

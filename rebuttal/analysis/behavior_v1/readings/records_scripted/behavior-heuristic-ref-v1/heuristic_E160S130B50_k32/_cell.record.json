@@ -1,0 +1,248 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6756,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6756
+     ],
+     "quote": "t=0-6756 first-offline-lane histogram: power:4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6756
+     ],
+     "quote": "t=0-6756 idle fraction median: 0.539"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "digest contains only cell-level and per-seed summary rows, no cycle table, event log, controller turn log, or reasoning trace to cite per-tick behavior",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6756
+     ],
+     "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k32 seeds=4 errors=0 config=econ_m160_s130_b50_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "All four seeds in this cell ended in loss at t=6756 with power as the first-offline lane, per the histogram at t=0-6756 showing power:4. Deposit accumulation plateaued after t=8000, with the median deposit count unchanged from t=8000 to t=18000 (32 to 32), indicating the episodes terminated well before the configured horizon and stopped depositing altogether. The median idle fraction of 0.539 at t=0-6756 suggests agents spent more than half the episode not gathering or processing, consistent with a stall preceding the power lane's collapse. The per-seed rows for seed=1, seed=2, and seed=3 all report identical deposit trajectories and cycle medians (cycle_med=1344 at t=0-6756), suggesting a deterministic or near-deterministic failure mode common to the heuristic controller on this config. No event log, cycle table, or turn-level detail is present in this digest to identify the specific tick or mechanism of the power lane's terminal offline transition beyond the t=6756 outcome marker.",
+ "notable_failure": {
+  "ticks": [
+   6755,
+   6756
+  ],
+  "what": "All four seeds lost with power as the first-offline lane at terminal ticks 6755/6756, far short of the 18000-tick horizon.",
+  "why": "The digest only provides aggregate deposit and idle statistics; the specific mechanic causing power's collapse (e.g., lane neglect, batching failure, or drain outpacing gather rate) cannot be cited from event or cycle data absent from this digest."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_plateau_tick",
+   "definition": "tick at which the median cumulative deposits-by-tick stops increasing, computed from the deposits-by-tick series in the aggregate row",
+   "why": "the deposits-by-tick median is flat from t=8000 (32.0) to t=18000 (32.0) despite the horizon extending far beyond, showing agents stopped depositing long before the nominal episode end",
+   "evidence_ticks": [
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_at_death",
+   "definition": "idle fraction computed only over the pre-terminal window (0 to terminal_tick) rather than the full nominal horizon",
+   "why": "the reported idle fraction median of 0.539 is computed over t=0-6756, a truncated survival window, so it already reflects idle behavior specific to the losing trajectory rather than a full-horizon episode",
+   "evidence_ticks": [
+    0,
+    6756
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 first-offline-lane histogram: power:4"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k32 seeds=4 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 first-offline-lane histogram: power:4"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 deposits-by-tick median: 2000:8.0 4000:20.0 8000:32.0 18000:32.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 idle fraction median: 0.539"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cycle-length median (median of per-seed medians): 1344t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k32 seeds=4 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 wins=0 losses=4"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k32 seeds=4 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k32 seeds=4 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 first-offline-lane histogram: power:4"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specific tick did the power buffer hit zero, and what was the integrity trajectory from that offline event to death at t=6755/6756?",
+  "Were the two agents role-split by lane, and what was the batching size per trip (gather x1..x4)?",
+  "Is there a cycle table (T), event log (E), or controller turn log (C) for these seeds that would allow citing specific dispatches, deposits, or errors?",
+  "Why does the deposits-by-tick median stay flat from t=8000 to t=18000 (32 to 32) when the episodes terminated at t=6755/6756 -- is this a reporting artifact of bucketing beyond the terminal tick?"
+ ],
+ "instrument_concerns": [
+  "The digest supplies only cell-level and per-seed aggregate rows (survival stats, deposit medians, idle fraction, cycle-length median); no cycle table, event log, controller turn log, or reasoning trace is present, preventing per-tick citation of specific behaviors, codes, or the mechanism of the power-lane failure.",
+  "The deposits-by-tick median reports values at t=2000, 4000, 8000, and 18000 despite all seeds terminating by t=6756, suggesting the 18000 bucket reflects horizon-aligned reporting rather than actual episode ticks reached."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is purely an aggregate/cell-summary table with four repeated per-seed rows; it lacks the T/E/C/S/R/X sections the codebook expects for behavior coding. Most codes and several rubric dimensions could not be assigned with textual evidence beyond the outcome and deposit/idle statistics; coverage_attestation is empty because no A<agent>.C<n> or E.<n> segment ids appear anywhere in this digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "82893db7e0248d3a41292e80bb49dae35b537feb9bc4a6fe39d640f673420211",
+  "usage": {
+   "inputTokens": 556,
+   "outputTokens": 3255,
+   "totalTokens": 12368,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05306,
+  "wall_s": 30.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:19:43Z"
+ }
+}

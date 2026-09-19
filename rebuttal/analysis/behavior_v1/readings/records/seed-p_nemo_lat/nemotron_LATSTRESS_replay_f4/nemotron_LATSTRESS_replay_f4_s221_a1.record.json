@@ -1,0 +1,407 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s221_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 982,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      538
+     ],
+     "quote": "t=62-538 A0.C1 Z0>Z3 18t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      80,
+      568
+     ],
+     "quote": "t=80-568 A1.C1 Z0>Z4 20t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "t=0-982 A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "t=0-982 A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "t=0-982 A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=460t"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "t=0-982 A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=450t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      539,
+      853
+     ],
+     "quote": "t=539 thermal first < 25% of max (7.06/30)"
+    },
+    {
+     "ticks": [
+      759,
+      759
+     ],
+     "quote": "t=759 thermal first < 10% of max (1.78/30)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "t=982 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      937,
+      937
+     ],
+     "quote": "t=937 A0 move_to(target_zone=0) -> pending +84t [T 0.00 P 0.00 B 9.64]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      796,
+      982
+     ],
+     "quote": "t=796-982 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      853,
+      982
+     ],
+     "quote": "t=853-982 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "decision=30 dispatch=16 dispatch_all=16 observe=14"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      61,
+      61
+     ],
+     "quote": "t=61 R.2 | Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      100,
+      100
+     ],
+     "quote": "t=100 R.4 A0 observe (first) | I notice there's an issue with the observations - agent 1 shows it's on route 3 heading to zone 3, but it should be h..."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thermal_ignored_while_power_chased",
+   "definition": "controller repeatedly reasons about power runway while thermal silently drains to offline first.",
+   "evidence": [
+    {
+     "ticks": [
+      61,
+      61
+     ],
+     "quote": "t=61 R.2 | Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    },
+    {
+     "ticks": [
+      853,
+      853
+     ],
+     "quote": "t=853 E.5 thermal OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z4 gather:success"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with an explicit runway calculation at t=61 favoring power as the priority lane, sending both agents to gather CryoCrystal for FuelRod/power deposits. Both agents completed one full gather-process-deposit cycle by t=538, lifting power from 8.23 to 10.44, but thermal was never targeted despite draining continuously, crossing below 25% at t=539 and below 10% at t=759. Power went OFFLINE at t=796 and thermal followed at t=853, triggering integrity drain from t=796 to death at t=982. The final dispatches at t=937 and t=978 sent both agents back toward the outpost too late to reverse the multi-lane collapse, and the episode ended in loss at t=982 with both thermal and power offline.",
+ "notable_failure": {
+  "ticks": [
+   539,
+   982
+  ],
+  "what": "Thermal buffer crossed below 25% at t=539 and continued draining unaddressed while the controller's gather/process/deposit loop only served the power lane via FuelRod deposits, leading to thermal OFFLINE at t=853 shortly after power OFFLINE at t=796, producing a multi-lane collapse and integrity zero at t=982.",
+  "why": "The controller's stated plan at t=61 fixated on power's shortest runway and repeated the same CryoCrystal-to-power cycle without re-evaluating thermal, which the R.24 reasoning at t=704 finally flags as 'critical' too late to recover before offline at t=853."
+ },
+ "turning_point_tick": 796,
+ "metric_ideas": [
+  {
+   "name": "single_product_lane_bias",
+   "definition": "fraction of deposits directed to one lane (from T deposit lines) versus number of distinct lanes with nonzero drain, computed from lane_mix in agent summaries",
+   "why": "Both agents deposited exclusively into power (lane_mix={'power': 2}) while thermal drained to zero unattended, showing a structural single-lane bias despite two draining lanes.",
+   "evidence_ticks": [
+    463,
+    496,
+    853
+   ]
+  },
+  {
+   "name": "runway_miscalibration_gap",
+   "definition": "difference between the lane identified as most critical in model reasoning (R section) and the lane that actually goes offline first (M section)",
+   "why": "The model's t=61 runway math named power as most urgent (606 ticks), but thermal offlined first at t=853, exposing a miscalibrated initial priority that was never corrected.",
+   "evidence_ticks": [
+    61,
+    796,
+    853
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     853,
+     853
+    ],
+    "quote": "t=853 thermal OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     62,
+     538
+    ],
+    "quote": "t=62-538 A0.C1 Z0>Z3 18t | gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     539,
+     539
+    ],
+    "quote": "t=539 thermal first < 25% of max (7.06/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "t=0-982 A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "idle=825t (84.0% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "t=0-350 dispatch=7 observe=8 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:4 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=28 p90=53 max=84 over 30 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     61,
+     61
+    ],
+    "quote": "t=61 R.2 | Both agents are at the outpost (zone 0) with full energy and empty inventories."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     982,
+     982
+    ],
+    "quote": "t=982 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "mean_cycle=460t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller never send an agent to gather a thermal-specific resource, given thermal's runway was calculated shorter in raw data than reasoning implied?",
+  "Was there a resource type mapped to thermal that the model never queried via observe or get_rules?",
+  "What caused the 84-percent idle fraction per agent given only 30 decision turns over 982 ticks \u2014 was this purely latency-driven (realized_gap=61.13) or also decision spacing choice?"
+ ],
+ "instrument_concerns": [
+  "realized_gap=61.13 with cv=0.73 suggests uneven latency-driven ticks-per-decision, inflating idle spans reported in T table (e.g. 442t idle in A0.C1) that are partly clock artifacts rather than pure agent inactivity.",
+  "R.4 reasoning line is truncated mid-sentence ('but it should be h...') in the digest, limiting confidence on META.mistake_admitted citation."
+ ],
+ "confidence": "high",
+ "reader_notes": "Single short episode (982 ticks of 3500 horizon) with only 2 cycles per agent; the model's own runway math at t=61 targeted power correctly by drain rate but the actual death was driven by thermal offlining first, indicating either a stated-vs-actual drain mismatch or failure to re-check thermal after the initial plan. No compactions occurred, so R10 is not_applicable. Latency arm (replay) drove large per-turn tick costs (up to 84t at t=937), consistent with the LAT/TURN codes assigned.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4e5412630aacab009be4c998850f4912de2f19feaff0d60e9ed9dfbc1b493bc3",
+  "usage": {
+   "inputTokens": 8477,
+   "outputTokens": 4036,
+   "totalTokens": 21070,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08854,
+  "wall_s": 36.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:41:58Z"
+ }
+}

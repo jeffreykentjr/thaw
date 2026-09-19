@@ -1,0 +1,257 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L1_k96 config=level1_1x",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4127,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "seed=1",
+  "seed=2",
+  "seed=3",
+  "seed=4",
+  "seed=5",
+  "seed=6",
+  "seed=7",
+  "seed=8",
+  "seed=9",
+  "seed=10",
+  "seed=11",
+  "seed=12",
+  "seed=13",
+  "seed=14",
+  "seed=15",
+  "seed=16",
+  "seed=17",
+  "seed=18",
+  "seed=19",
+  "seed=20",
+  "seed=21",
+  "seed=22",
+  "seed=23",
+  "seed=24",
+  "seed=25",
+  "seed=26",
+  "seed=27",
+  "seed=28",
+  "seed=29",
+  "seed=30"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4127
+     ],
+     "quote": "t=0-7128 first-offline-lane histogram: power:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7128
+     ],
+     "quote": "t=0-7128 idle fraction median: 0.806"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4127
+     ],
+     "quote": "t=0-4127 seed=8 outcome=loss first_offline=power deposits={'2000': 0, '4000': 8, '8000': 8, '18000': 8} cycle_med=2044 idle=0.902"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_seed_death_lockstep",
+   "definition": "nearly all seeds in the cell die on the same lane at nearly the same tick, indicating a structural rather than stochastic failure mode.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4127
+     ],
+     "quote": "t=0-4127 survival min/p25/median/p75/max=4127/4127/4127/4127/7128"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across the 30-seed cell, the vast majority of runs terminate at t=4127 with power offline (t=0-4127, 'outcome=loss first_offline=power'), and the cell-level histogram confirms this is universal across every seed (t=0-7128, 'first-offline-lane histogram: power:30'). Deposits into the 2000-tick bin are consistently thin, with several seeds showing zero or one deposit by that mark (t=0-4127, seed=8 'deposits={'2000': 0...'), suggesting power starvation sets in early and is never corrected. Idle fractions are extremely high throughout, with the cell median at 0.806 (t=0-7128, 'idle fraction median: 0.806'), indicating the heuristic controller spends most of the horizon not gathering or depositing. Only two seeds (seed=2, seed=23) survive past t=4127 to reach t=7128, both still dying to power exhaustion but after accumulating more deposits in later bins (t=0-7128, seed=2 'deposits={'2000': 4, '4000': 9, '8000': 19, '18000': 19}'). No seed in the cell reaches the horizon; the terminal outcome is loss in all 30 instances (t=0-7128, 'wins=0 losses=30').",
+ "notable_failure": {
+  "ticks": [
+   0,
+   4127
+  ],
+  "what": "Power subsystem goes offline and integrity collapses at t=4127 in the modal case, with the first-offline lane being power in all 30 seeds.",
+  "why": "Deposit cadence into the power lane in the early game (2000-tick bin) is very low (often 0-4 units) while idle fraction is extremely high (median 0.806), indicating the controller under-services power early and never recovers before the lane drains to zero."
+ },
+ "turning_point_tick": 2000,
+ "metric_ideas": [
+  {
+   "name": "early_power_deposit_rate",
+   "definition": "deposits into power lane per 1000 ticks in the [0,2000] window, computed from the deposits-by-tick bin field",
+   "why": "This episode's uniform power-lane death correlates with near-zero deposits in the 2000-tick bin across nearly all seeds",
+   "evidence_ticks": [
+    2000
+   ]
+  },
+  {
+   "name": "idle_fraction_survival_correlation",
+   "definition": "correlation between per-seed idle fraction and survival tick, from the seed-level idle and outcome fields",
+   "why": "Seeds with lower idle fraction (e.g. seed=3 idle=0.547) do not clearly survive longer than high-idle seeds, worth checking if idle fraction predicts death tick at all",
+   "evidence_ticks": [
+    4127
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4127
+    ],
+    "quote": "t=0-4127 seed=1 outcome=loss first_offline=power deposits={'2000': 2, '4000': 8, '8000': 8, '18000': 8}"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7128
+    ],
+    "quote": "t=0-7128 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k96 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7128
+    ],
+    "quote": "t=0-7128 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7128
+    ],
+    "quote": "t=0-7128 deposits-by-tick median: 2000:2.5 4000:8.0 8000:8.0 18000:8.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7128
+    ],
+    "quote": "t=0-7128 idle fraction median: 0.806"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7128
+    ],
+    "quote": "t=0-7128 cycle-length median (median of per-seed medians): 2053t"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7128
+    ],
+    "quote": "t=0-7128 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k96 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4127
+    ],
+    "quote": "t=0-4127 survival min/p25/median/p75/max=4127/4127/4127/4127/7128"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7128
+    ],
+    "quote": "t=0-7128 config=level1_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What are the per-tick M milestone lines showing power buffer decay to zero, to confirm the exact offline interval and whether integrity bleed is slow or fast?",
+  "What is the per-cycle trip table (T) showing gather batching and lane targeting to determine whether STRAT.batch* or COORD.role_split codes apply?",
+  "Why do seeds 2 and 23 survive to 7128 while all others die at 4127 -- is there a seed-specific RNG effect on node placement or agent start position?",
+  "Is there an E event log entry documenting the exact tick of power offline transition and integrity zero for the modal death seeds?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate over 30 seeds with only summary statistics (survival percentiles, deposit bins, idle fractions); no per-tick E event log, T cycle table, C controller-turn, S compaction, or R reasoning sections are present, so most codebook codes requiring cycle-level or event-level citations cannot be assigned.",
+  "The near-identical median cycle length (2053t) and identical death tick (4127) across nearly all seeds suggests either a deterministic scripted heuristic with fixed RNG seeding effects or a possible instrument artifact in survival-tick binning; cannot distinguish from this digest alone."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is a scripted heuristic aggregate (level1_1x, K=96) with no controller turn-by-turn, event, or trip-table detail; only cell- and seed-level summary rows are given. Coding is therefore limited to cell-level DEATH, LAT, and STRAT codes supportable from aggregate deposit/idle/survival fields. No agent-level (A0/A1) cycle data or event (E) ids are present in this digest, so coverage_attestation lists the seed identifiers actually present instead.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0e98f1550aa5400280a3ee9025716deda39bd573f346a5f81b93ff024f29ad76",
+  "usage": {
+   "inputTokens": 2418,
+   "outputTokens": 3283,
+   "totalTokens": 14258,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05907,
+  "wall_s": 31.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:13Z"
+ }
+}

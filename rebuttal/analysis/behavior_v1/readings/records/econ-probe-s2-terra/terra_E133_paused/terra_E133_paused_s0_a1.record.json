@@ -1,0 +1,212 @@
+{
+ "unit_id": "econ-probe-s2-terra/terra_E133_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "E.1",
+  "E.2"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_zero_turns",
+   "definition": "episode terminates at t=0 due to a provider/infra failure before any decision turn is taken",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 outcome=provider_failure survival=0/18000 realized_gap=? cv=? turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=0 the episode terminates immediately with outcome=provider_failure, before any controller decision turn occurs. The event log shows only E.1 provider_request -> provider_failure and E.2 final_state -> provider_failure, both at t=0. No dispatches, gathers, processes, or deposits were recorded in the trip/cycle table at t=0, and the controller turn use section confirms zero of every turn type across t=0-1800. The buffer milestones at t=0 show initial lane levels (T=20.0/100, P=25.0/100, B=20.0/100, I=100.0) unchanged at horizon reached, since the episode never actually progressed. This unit reflects a harness/infrastructure failure rather than any model behavior.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "provider_request failed at t=0, producing provider_failure as final_state before any controller turn was taken",
+  "why": "the digest shows infra_excluded=True and censored=False with zero decision, dispatch, and observe turns, indicating the model/provider never returned a usable response"
+ },
+ "turning_point_tick": 0,
+ "metric_ideas": [
+  {
+   "name": "provider_failure_rate",
+   "definition": "count of episodes with outcome=provider_failure and decision=0 divided by total episodes attempted, from header outcome and turns fields",
+   "why": "this episode shows a complete non-start due to infra rather than model policy, which should be tracked separately from behavioral losses",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-1800 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=provider_failure survival=0/18000 realized_gap=? cv=? turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=provider_failure survival=0/18000 realized_gap=? cv=? turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the underlying provider error (timeout, malformed response, rate limit) behind E.1 provider_request -> provider_failure?",
+  "Was this failure specific to this seed/model combination or a systemic infra issue affecting other units in the same batch?"
+ ],
+ "instrument_concerns": [
+  "The episode terminates at t=0 with outcome=provider_failure and infra_excluded=True, indicating the harness itself (provider/API failure) produced this record rather than any model policy; no behavioral codes can be assigned.",
+  "realized_gap=? and cv=? are unresolved placeholders in the header, suggesting incomplete instrumentation for failed episodes."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a degenerate/null episode: a provider_failure at t=0 with zero decision turns and no world progression. No behavioral codes, coordination patterns, or strategy assessments apply. The record is included purely for coverage of the infra-failure class of outcomes; all rubric dimensions are not_applicable since no controller behavior occurred.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e9acd071d3b4444d9b6e1237210539037a3548d9b0ad43cea57ff8c6a754292f",
+  "usage": {
+   "inputTokens": 776,
+   "outputTokens": 2155,
+   "totalTokens": 11488,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.03722,
+  "wall_s": 19.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:12:07Z"
+ }
+}

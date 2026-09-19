@@ -1,0 +1,421 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s232_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      39,
+      334
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      335,
+      766
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=892t (85.6% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=731t (70.2% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "decision=51 dispatch=25 dispatch_all=25 observe=26"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      843,
+      1042
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 move, A1 Z4 move:success"
+    },
+    {
+     "ticks": [
+      912,
+      1042
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z4 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      819,
+      843
+     ],
+     "quote": "t=819 A0 observe() -> ok +27t [T 0.34 P 2.76 B 10.96]"
+    },
+    {
+     "ticks": [
+      843,
+      911
+     ],
+     "quote": "t=843 A1 observe() -> ok +24t [T 0.00 P 1.82 B 10.69]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      843,
+      1042
+     ],
+     "quote": "integrity 100.0->0.0 over 7 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      38,
+      38
+     ],
+     "quote": "Zones 3 and 4 have CryoCrystal. Zone 3 is closer (route R3: Z0<->Z3 len=94.9) vs Zone 4 (would need to go through Z3 first). I'll send agent 0 to zone 3 to gather CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      59
+     ],
+     "quote": "I see that agent 1 is actually heading to zone 3 (not zone 4 as I intended) because the pathfinding went through route 3 first."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_fixation",
+   "definition": "Controller repeatedly dispatches both agents to gather and deposit for only one lane (power) while other lanes (thermal, biofilter) drain unattended despite being verbally flagged as critical.",
+   "evidence": [
+    {
+     "ticks": [
+      640,
+      640
+     ],
+     "quote": "Thermal: buffer ~5.22/30.0 (critical)"
+    },
+    {
+     "ticks": [
+      766,
+      766
+     ],
+     "quote": "I need to continue gathering and processing CryoCrystal to keep the power subsystem alive."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller began at t=38 by explicitly ranking runway and choosing power as the priority lane, sending both agents to gather CryoCrystal for FuelRod production. Despite repeatedly noting at t=616 and t=667 that thermal was also critical, the model never diverted either agent to gather GeothermalOre for thermal, continuing the same power-focused cycle through t=766 and t=791. Thermal went offline at t=843 while both agents were mid-move, and power followed at t=912 while agents were gathering, triggering a quadratic integrity drain from t=843 to t=1042. Integrity collapsed from 100.0 to 0.0 over the terminal segment (t=843-1042), with the model's own reasoning at t=950 describing the situation as a 'critical failure cascade' but taking no corrective action before death at t=1042.",
+ "notable_failure": {
+  "ticks": [
+   616,
+   1042
+  ],
+  "what": "The model verbally identified thermal as critical or offline starting at t=616 through t=950 but never redirected an agent to gather GeothermalOre or otherwise address thermal; it kept both agents on the power/CryoCrystal lane until both thermal and power went offline.",
+  "why": "This is a single-lane fixation error: correct runway diagnosis (power shortest at t=38, t=334) was not updated when thermal's runway collapsed faster in practice, and no lane-switching action followed the repeated critical-status observations."
+ },
+ "turning_point_tick": 843,
+ "metric_ideas": [
+  {
+   "name": "lane_switch_latency_after_critical_flag",
+   "definition": "ticks between a reasoning trace flagging a lane as critical/offline and the next dispatch targeting that lane's resource",
+   "why": "This episode shows the model naming thermal as critical at t=616 and offline at t=881 without ever dispatching a thermal-targeted gather before death at t=1042",
+   "evidence_ticks": [
+    616,
+    881,
+    1042
+   ]
+  },
+  {
+   "name": "idle_fraction_per_agent",
+   "definition": "idle ticks / survival ticks per agent from the T summary lines",
+   "why": "Both agents show extremely high idle fractions (85.6% and 70.2%) despite low realized_gap survival, suggesting turn cadence rather than travel time dominated the episode",
+   "evidence_ticks": [
+    0,
+    1042
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     843,
+     912
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     616,
+     616
+    ],
+    "quote": "I notice that the thermal subsystem has now dropped to \"critical\" status (buffer ~5.77)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "no deposit event shows a lane above 80 percent while another below 40 percent in this digest"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=892t (85.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "observe=26"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "DISASTER! Both agents have started gathering CryoCrystal, but looking at the base status"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1042,
+     1042
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=334t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was GeothermalOre ever available or considered as an alternative gather target, and did the tool surface expose thermal-lane options equally to power-lane options?",
+  "What caused the pathfinding divergence at t=48 where agent 1 was routed through zone 3 instead of directly to zone 4?",
+  "Did the model's context window or prompt design bias it toward re-deriving runway ranking from scratch each cycle rather than retaining the multi-lane plan?"
+ ],
+ "instrument_concerns": [
+  "The A0.C3 cycle line has a missing return-duration value ('>Z0 ?t'), indicating a possible digest truncation in the trip table.",
+  "No compaction occurred (compactions=0) so R10 cannot be meaningfully evaluated for this short 1042-tick episode."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, information-dense episode: the model's own reasoning trace repeatedly and correctly diagnosed the danger to thermal from t=616 onward but never acted on it, continuing to serve only the power lane with CryoCrystal gathers. The failure is a planning/execution mismatch rather than a perception failure \u2014 the model saw the correct state but did not translate it into a lane switch, consistent with EMG.single_lane_fixation. Idle fractions are very high (85.6%, 70.2%) despite the replay clock; most of this idle likely reflects travel and gather/process durations counted as idle rather than controller latency, but the digest's turn counts (26 observes of 51 decisions) also show heavy non-act turns contributing to lost time near death.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "560b8cbf8dc5ca2efee8d14533964eb440ecaf90469c3b2d0691e8834220505e",
+  "usage": {
+   "inputTokens": 14560,
+   "outputTokens": 4051,
+   "totalTokens": 27168,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10701,
+  "wall_s": 35.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:46:59Z"
+ }
+}

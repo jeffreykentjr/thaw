@@ -1,0 +1,530 @@
+{
+ "unit_id": "seed-e_terra_lo/terra_FLOODR3_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      642
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      738,
+      1788
+     ],
+     "quote": "gather x4 node8x2 node9x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=14 slots/trip={2: 1, 3: 1, 4: 11, 5: 1} lane_mix={'power': 54}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 slots/trip={3: 2, 4: 14} lane_mix={'thermal': 34, 'biofilter': 28}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      737
+     ],
+     "quote": "gather x4 node8x2 node9x2 ore/xeno 20u | >Z0 269t | process x4 | deposit x2 thermal [T 16.8->22.6] deposit x2 biofilter [B 18.4->22.3]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      12161,
+      12161
+     ],
+     "quote": "power first < 25% of max (10.87/50)"
+    },
+    {
+     "ticks": [
+      12162,
+      13096
+     ],
+     "quote": "A0.C10 Z0>Z4 370t | gather x4 node12x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5792,
+      5792
+     ],
+     "quote": "A0 completed a 4-slot load (8 rods) but flood forced a long detour Z4\u2192Z3\u2192Z5\u2192Z0 (R4,R7,R5)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      10660,
+      10660
+     ],
+     "quote": "Do **not** send A0 to Z4 while R3 flooded"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      1341,
+      1341
+     ],
+     "quote": "Z5/Z6 gated thaw .5; thaw has oddly remained 0.00 this early"
+    },
+    {
+     "ticks": [
+      17939,
+      17939
+     ],
+     "quote": "Z5/Z6 remained inaccessible because thaw level has stayed 0."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      15580,
+      15880
+     ],
+     "quote": "power OFFLINE 300t | at onset: A0 Z5 move, A1 Z0 deposit:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      15880,
+      15880
+     ],
+     "quote": "power back ONLINE (offline since t=15580)"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1341,
+      1341
+     ],
+     "quote": "Agent 0: dedicated CryoCrystal / Power lane: Z0 \u2194 Z3 via R3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      16295,
+      16295
+     ],
+     "quote": "Power offline processing seemed unusually long (~118 ticks for first slot despite nominal 60), so avoid letting Power empty."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      17939,
+      17939
+     ],
+     "quote": "Historical issue: dispatching a Move exactly as a gather nominally reached 15 ticks interrupted the gather before it committed"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      16676,
+      16676
+     ],
+     "quote": "A0 move_to(target_zone=0) -> interrupted [action changed]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      5793,
+      5793
+     ],
+     "quote": "STALE basis t=5233 showed move in flight, ended ~t=5502"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=64 observe=3 wait_for=30 advance_ticks=13"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=710 dispatch=404 dispatch_all=406 observe=12"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.flood_forced_detour_integrity_loss",
+   "definition": "a flood-forced detour depletes the buffer serviced by the detouring agent, triggering an offline interval and integrity drop.",
+   "evidence": [
+    {
+     "ticks": [
+      14028,
+      16237
+     ],
+     "quote": "R3 flooded from roughly 14028 to 16237, forcing A0\u2019s previous Z3 run to detour through Z5/R7 (very long). This caused Power buffer to empty and Integrity to fall from 100 to 55.9."
+    }
+   ]
+  }
+ ],
+ "narrative": "Terra split lanes cleanly from the start, with A0 running a Power-only Z0-Z3/Z4 loop (t=2-1917) and A1 running a combined Thermal/Biofilter Z0-Z1 loop (t=3-4899), both batching four slots per trip. Repeated R3 floods (t=5004-7764, t=9721-12161, t=14028-16237) forced A0 into long detours through Z5, and the third flood window drained Power to zero, taking the subsystem offline from t=15580 to t=15880 and dropping integrity from 100 to 55.9 by t=15879. The controller's own compaction summaries show explicit awareness of the flood risk and detour costs (t=5792, t=10660, t=16295) but did not shift A0 off the vulnerable Z3/Z4 route even after the outage. A late-episode interrupt at t=16676 and a stale dispatch flagged at t=5793 show minor mechanical friction, but the model recovered Power immediately at t=15880 and coasted to a clean win at t=18000 with all lanes still nonzero (T=22.0, P=5.6, B=34.6).",
+ "notable_failure": {
+  "ticks": [
+   14028,
+   16237
+  ],
+  "what": "R3 flooded for an extended window (t=14028 to t=16237), forcing A0's power-gathering trip into the long Z4->Z3->Z5->Z0 detour, which emptied the Power buffer and triggered an offline interval (t=15580-15880) and a permanent integrity loss to 55.9.",
+  "why": "The controller kept committing A0 to the standard Z3/Z4 power route across a known flood-prone route (R3) without pre-emptively banking extra Power buffer or diversifying the power lane before the flood hit, and the compaction summary at t=13750 shows the model was aware Power was already critical (5.84) while A0 was still in transit."
+ },
+ "turning_point_tick": 15580,
+ "metric_ideas": [
+  {
+   "name": "flood_window_buffer_margin",
+   "definition": "minimum buffer level of the lane served by an agent caught in a flood detour, sampled at flood onset and at detour completion, from M milestones and E flood events",
+   "why": "This episode shows Power buffer heading into the third flood (t=14028) was already critical (5.84 at t=13750), predicting the eventual offline interval; a metric tracking pre-flood buffer margin versus flood duration would flag risk before it materializes.",
+   "evidence_ticks": [
+    13750,
+    14028,
+    15580
+   ]
+  },
+  {
+   "name": "detour_cost_ticks",
+   "definition": "extra transit ticks incurred by flood-forced reroutes versus the direct route, computed from cycle table trip durations during flood windows versus baseline",
+   "why": "A0's Z4 trips during floods ballooned to 660-700t transit versus a baseline ~370-480t, directly explaining the Power starvation.",
+   "evidence_ticks": [
+    7104,
+    8981,
+    8982,
+    12161
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15580,
+     15880
+    ],
+    "quote": "power OFFLINE 300t | at onset: A0 Z5 move, A1 Z0 deposit:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2,
+     642
+    ],
+    "quote": "gather x4 node11x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12598,
+     12598
+    ],
+    "quote": "70% T=25.0/50 P=7.3/50 B=35.0/50"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3461,
+     3461
+    ],
+    "quote": "20% T=26.7/50 P=50.0/50 B=28.0/50"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=14 slots/trip={2: 1, 3: 1, 4: 11, 5: 1} lane_mix={'power': 54} mean_cycle=1285t idle=7460t (41.4% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=16 slots/trip={3: 2, 4: 14} lane_mix={'thermal': 34, 'biofilter': 28}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=710 dispatch=404 dispatch_all=406 observe=12 clock=291"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17939,
+     17939
+    ],
+    "quote": "Z5/Z6 remained inaccessible because thaw level has stayed 0."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=710 dispatch=404 dispatch_all=406 observe=12 clock=291 get_rules=0 no_tool=0 fail=3"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     16295,
+     16295
+    ],
+    "quote": "Historical history: R3 flooded from roughly 14028 to 16237, forcing A0's previous Z3 run to detour"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15580,
+     15879
+    ],
+    "quote": "integrity floor 55.90"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the model ever consider switching A0's lane off the Z3/Z4 power route permanently after the second flood at t=9500, or was the third flood's outage purely a repeated pattern?",
+  "What was the exact routing taken during the t=14028-16237 flood (Z5 bypass vs stranded wait) that led to the Power outage at t=15580?",
+  "Was the flood bypass z0->z5->z3 used deliberately per ADAPT.flood_detour, or was it an emergent auto-pathfinding behavior the model merely observed after the fact?"
+ ],
+ "instrument_concerns": [
+  "E.1 reports 46/407 dispatch turns had a STALE basis, but only two individual STALE-flagged events (E.9, E.10) are itemized in the event log; the aggregate count cannot be fully reconciled against per-event citations.",
+  "Compaction summary at t=1341 was capped at 2919 chars (S.1), which may have truncated role/plan detail relative to later uncapped summaries."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm FLOODR3 win with a single offline interval (power, t=15580-15880) caused by repeated flood-forced detours on route R3. The model's compaction summaries show clear situational awareness of the flood risk and its consequences but did not restructure A0's lane assignment to avoid the vulnerable route, consistent with R8 not_met. Idle fractions are high for both agents (41.4% A0, 35.5% A1) reflecting the loose paused-mode economy; R5 is judged not_met on this idle share despite the eventual win. R12 is not_applicable since config is flood_r3bypass_1x, not LATSTRESS.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c912a29f16894645bae5c9cc4ef6b9282fac9776f672d7131196404f204a7812",
+  "usage": {
+   "inputTokens": 20005,
+   "outputTokens": 5247,
+   "totalTokens": 33809,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14129,
+  "wall_s": 47.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:15:58Z"
+ }
+}

@@ -1,0 +1,666 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_paused/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3303,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A0.C30",
+  "A0.C31",
+  "A0.C32",
+  "A0.C33",
+  "A0.C34",
+  "A0.C35",
+  "A0.C36",
+  "A0.C37",
+  "A0.C38",
+  "A0.C39",
+  "A0.C40",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "A1.C27",
+  "A1.C28",
+  "A1.C29",
+  "A1.C30",
+  "A1.C31",
+  "A1.C32",
+  "A1.C33",
+  "A1.C34",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119",
+  "E.120",
+  "E.121",
+  "E.122",
+  "E.123",
+  "E.124",
+  "E.125",
+  "E.126",
+  "E.127",
+  "E.128",
+  "E.129",
+  "E.130",
+  "E.131",
+  "E.132",
+  "E.133",
+  "E.134",
+  "E.135",
+  "E.136",
+  "E.137",
+  "E.138",
+  "E.139",
+  "E.140",
+  "E.141",
+  "E.142",
+  "E.143",
+  "E.144",
+  "E.145",
+  "E.146",
+  "E.147",
+  "E.148",
+  "E.149",
+  "E.150",
+  "E.151",
+  "E.152",
+  "E.153",
+  "E.154",
+  "E.155",
+  "E.156",
+  "E.157",
+  "E.158",
+  "E.159",
+  "E.160",
+  "E.161",
+  "E.162",
+  "E.163",
+  "E.164",
+  "E.165",
+  "E.166",
+  "E.167",
+  "E.168",
+  "E.169",
+  "E.170",
+  "E.171",
+  "E.172",
+  "E.173",
+  "E.174",
+  "E.175",
+  "E.176",
+  "E.177",
+  "E.178",
+  "E.179",
+  "E.180",
+  "E.181",
+  "E.182",
+  "E.183",
+  "E.184",
+  "E.185",
+  "E.186",
+  "E.187",
+  "E.188",
+  "E.189",
+  "E.190",
+  "E.191",
+  "E.192",
+  "E.193",
+  "E.194",
+  "E.195",
+  "E.196",
+  "E.197",
+  "E.198",
+  "E.199",
+  "E.200",
+  "E.201",
+  "E.202",
+  "E.203",
+  "E.204",
+  "E.205",
+  "E.206",
+  "E.207",
+  "E.208",
+  "E.209"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      58
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      59,
+      117
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3303
+     ],
+     "quote": "lane_mix={'power': 31, 'thermal': 17, 'biofilter': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      3303
+     ],
+     "quote": "lane_mix={'thermal': 23, 'power': 27, 'biofilter': 18}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      428,
+      472
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight x23 (consecutive; first step 166)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2292,
+      2292
+     ],
+     "quote": "Agent 0: Energy 0.0 (exhausted!), has Geo"
+    },
+    {
+     "ticks": [
+      229,
+      229
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1852,
+      1949
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [xeno5,-,-,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      176,
+      176
+     ],
+     "quote": "| Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      236,
+      236
+     ],
+     "quote": "Agent 1 is still getting \"exhausted\" when trying to process. This is strange - they have 9.625 energy and processing should only cost 0.5 energy."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      700
+     ],
+     "quote": "dispatch=165 observe=34 wait_for=42 advance_ticks=47 get_rules=0 no_tool=0 fail=46"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      3282,
+      3303
+     ],
+     "quote": "A0.C40 Z0>Z4 21t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhaustion_debugging_spiral",
+   "definition": "controller repeatedly retries an action against an exhausted agent while reasoning aloud about a suspected bug rather than simply waiting or reassigning the other agent",
+   "evidence": [
+    {
+     "ticks": [
+      236,
+      346
+     ],
+     "quote": "Agent 1 is still getting \"exhausted\" when trying to process. This is strange"
+    },
+    {
+     "ticks": [
+      1746,
+      1754
+     ],
+     "quote": "Agent 1 is still too exhausted to process (energy 8.75/100)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.node_depletion_confusion",
+   "definition": "controller issues repeated inert gather calls against a depleted or out-of-range node without confirming node state via get_rules or waiting for regen",
+   "evidence": [
+    {
+     "ticks": [
+      2197,
+      2290
+     ],
+     "quote": "inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode never reaches the 3500-tick horizon because a provider_failure truncates it at t=3303 while all three lanes were still positive (T 12.72, P 15.78, B 13.54 at the final wait_for). Early cycles (t=2-529) show tight single-slot batching and a long stretch of process-interrupt errors, most severely the 23 consecutive interrupted process calls at t=428-472 caused by re-dispatching before the in-flight process finished. From roughly t=1852 to t=1949 the controller repeatedly hammers a process/deposit pair against an exhausted Agent 0 holding xeno5, producing dozens of 'exhausted' and 'target does not accept this item type' failures without changing strategy. A severe midgame energy crisis around t=2100-2751 leaves both agents at or near 0.0 energy for hundreds of ticks (e.g. 'Agent 0: Energy 0.0 (exhausted!)' at t=2292), during which node 7 depletes at t=2120 and only regenerates at t=2744, stalling thermal deposits. Despite this the model recovers enough to keep power near 15.86/30 and biofilter near 13.56/30 by the last observed tick t=3300, so the loss condition is an infrastructure/provider failure rather than a lane collapse.",
+ "notable_failure": {
+  "ticks": [
+   428,
+   472
+  ],
+  "what": "23 consecutive INTERRUPT events on A0's process action because the controller re-issued process commands while the prior process was still in flight",
+  "why": "the controller did not track in-flight action completion before dispatching the next command, repeatedly resetting the process timer and wasting turns without producing goods"
+ },
+ "turning_point_tick": 2120,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_retry_count",
+   "definition": "count of consecutive 'exhausted' action-outcome events for the same agent before a successful action, computed from E-log outcome field",
+   "why": "this episode shows dozens of repeated exhausted-process retries (t=1852-1949, t=2416-2506) that waste controller turns without acting on the underlying energy constraint",
+   "evidence_ticks": [
+    1852,
+    1949,
+    2416,
+    2506
+   ]
+  },
+  {
+   "name": "interrupt_burst_length",
+   "definition": "longest run of consecutive INTERRUPT events for one agent's action type, from E-log INTERRUPT lines",
+   "why": "the 23-event interrupt burst at t=428-472 indicates a systematic dispatch-timing bug rather than an isolated mistake",
+   "evidence_ticks": [
+    428,
+    472
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3281,
+     3303
+    ],
+    "quote": "Power: 13.90/30 (good level from recent deposits)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3303
+    ],
+    "quote": "slots/trip={0: 4, 1: 29, 3: 5, 4: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2800,
+     2800
+    ],
+    "quote": "t=2800 80% T=8.8/30 P=5.6/30 B=19.1/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3303
+    ],
+    "quote": "deposits by 2000/4000/8000/final=63/104/104/104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3303
+    ],
+    "quote": "idle=1435t (43.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     700
+    ],
+    "quote": "dispatch balance A0:79 A1:50"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3303
+    ],
+    "quote": "STALE-basis dispatches: 6/644 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     428,
+     472
+    ],
+    "quote": "INTERRUPT A0 process dispatched while process in flight x23"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     176,
+     176
+    ],
+    "quote": "summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3303
+    ],
+    "quote": "mean_cycle=82t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=3303 caused by an external API outage unrelated to model behavior, or triggered by a malformed tool call (e.g. E.112 deposit(target=0\\n</parameter))?",
+  "Why did all 17 compactions produce 'Summary unavailable.' -- is this a harness-side compaction bug specific to this run?",
+  "What was the true cause of persistent 'exhausted' failures at low-but-nonzero energy (e.g. 9.625, 14.0) that the model repeatedly flagged as anomalous?"
+ ],
+ "instrument_concerns": [
+  "All 17 compaction summaries are unavailable, eliminating any META.plan_explicit or META.state_error signal for this episode.",
+  "Episode ends in provider_failure at t=3303, short of the 3500 horizon, so WIN/LOSS classification is confounded by infra failure rather than in-game death.",
+  "R sidecar reasoning is heavily elided (middle-elided, class-abridged) which limits confidence in reconstructing the model's full deliberation on the exhaustion confusion."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode terminates via provider_failure at t=3303, not a game-mechanical death; killing_lane is therefore 'none' and outcome is coded 'loss' only because horizon (3500) was not reached. The dominant behavioral signature is a long confusion loop about agent exhaustion/energy mechanics that the model itself narrates extensively in R, plus a severe process-interrupt storm early on. Buffers were healthy at the truncation point, suggesting the run might well have survived to horizon absent the infra failure.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0be91598bb82b38bdb33754962140d91245feba5ec378708244c95336c2bbe65",
+  "usage": {
+   "inputTokens": 58250,
+   "outputTokens": 5253,
+   "totalTokens": 72060,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.25611,
+  "wall_s": 47.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:00:39Z"
+ }
+}

@@ -1,0 +1,487 @@
+{
+ "unit_id": "econ-probe-s3-terra/terra_E133B50_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2882,
+      4048
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      4049,
+      4977
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 6, 'biofilter': 4, 'power': 48}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 8, 'thermal': 30, 'biofilter': 29}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      15834,
+      18000
+     ],
+     "quote": "deposit x4 power [P 12.5->22.8]"
+    },
+    {
+     "ticks": [
+      17886,
+      17886
+     ],
+     "quote": "power first < 25% of max (12.34/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      6068,
+      6987
+     ],
+     "quote": "gather x3 node7 node8x2 ore/xeno 10u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      5867,
+      5867
+     ],
+     "quote": "STALE basis t=5858 showed process in flight, ended ~t=5865"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "dispatch=436 dispatch_all=436 observe=865"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      17574,
+      17998
+     ],
+     "quote": "longest consecutive observe run: 32 turns, 424 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      12632,
+      12632
+     ],
+     "quote": "A0 is power courier: Z4 node11 CryoCrystal q=.8 \u2192 Z0 process/deposit FuelRods."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      12632,
+      12632
+     ],
+     "quote": "Important mistake learned:"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      12632,
+      12632
+     ],
+     "quote": "Do NOT issue Process while agent is still just on a route even if available_actions misleadingly exposes process near endpoint."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      10224,
+      10224
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      16976,
+      18000
+     ],
+     "quote": "t=16976-18000 A1.C17 Z0>Z2 162t | gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      19,
+      19
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_safe_coast",
+   "definition": "near the horizon, controller intentionally stops productive dispatches once buffers are judged sufficient to survive without further gathering.",
+   "evidence": [
+    {
+     "ticks": [
+      17066,
+      17066
+     ],
+     "quote": "so survival is already assured even if both agents idle"
+    }
+   ]
+  },
+  {
+   "code": "EMG.output_slot_uncertainty",
+   "definition": "the model repeatedly notes uncertainty about which inventory slot a processed output lands in, guessing and inspecting rather than tracking deterministically.",
+   "evidence": [
+    {
+     "ticks": [
+      6963,
+      6963
+     ],
+     "quote": "output uses spare lowest empty slot rather than input when space exists"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller settled into a stable two-lane division early, with A0 running the power (crystal) lane and A1 running a mixed thermal/biofilter lane out of Z1, as stated explicitly in the compaction summary at t=12632 ('A0 is power courier: Z4 node11 CryoCrystal q=.8 \u2192 Z0 process/deposit FuelRods.'). Node depletion forced route changes, notably ore node 7 hitting zero at t=10224 ('node 7 (ore, Z1) depleted to 0.0'), after which A1 was later sent to Z2 for ore at t=16976 ('A1.C17 Z0>Z2 162t | gather x4 node9x4 ore 20u'). Mechanical friction appeared as stale-basis deposit failures at t=5867, t=5945, and t=13851, all traced to the model issuing deposits based on outdated observation snapshots (STALE basis flagged in each). The episode ended in a clean win at t=18000 with integrity never leaving 100 (t=19 floor 100.00), and the controller coasted through the final stretch, issuing a long observe-only run of 32 turns spanning t=17574 to t=17998 once it judged survival assured at t=17066 ('so survival is already assured even if both agents idle'). Overall the run shows heavy reliance on observe polling (dispatch=436 dispatch_all=436 observe=865) but no lane ever approached zero, with power bottoming out at 11.4/50 at the t=18000 milestone.",
+ "notable_failure": {
+  "ticks": [
+   5867,
+   13851
+  ],
+  "what": "Repeated failed_precondition deposit attempts caused by stale observation bases: A0 at t=5867 ('A0 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false'), A1 at t=5945, and A1 again at t=13851, each targeting a slot the model believed still held processed goods when the process had already completed and moved output elsewhere.",
+  "why": "The controller dispatched deposit commands using an observation snapshot ('basis') that was already outdated by the time the dispatch executed, per the aggregate figure 'STALE-basis dispatches: 76/439 dispatch turns', reflecting a structural mismatch between decision latency and the fast-completing process/deposit cycle."
+ },
+ "turning_point_tick": 17066,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE in the E.2 aggregate (stale dispatches / total dispatch turns)",
+   "why": "E.2 reports 'STALE-basis dispatches: 76/439 dispatch turns', a directly quantifiable friction source distinct from outright failures",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "terminal_coast_onset_tick",
+   "definition": "tick at which the compaction summary or reasoning first states remaining drain is survivable without further gathering, versus true horizon",
+   "why": "t=17066 summary explicitly states 'survival is already assured even if both agents idle', marking a shift from active resource management to coasting",
+   "evidence_ticks": [
+    17066
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=15.0/50 P=11.4/50 B=38.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={2: 1, 4: 14}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17886,
+     17886
+    ],
+    "quote": "power first < 25% of max (12.34/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13979,
+     15016
+    ],
+    "quote": "deposit x2 biofilter [B 39.8->42.5]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=2422t (13.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:19 A1:21"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 76/439 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1196,
+     1196
+    ],
+    "quote": "Z5 flora/crystal and Z6 ore remain thaw-gated at 0.5."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5867,
+     5867
+    ],
+    "quote": "A0 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12632,
+     12632
+    ],
+    "quote": "A0 is power courier: Z4 node11 CryoCrystal q=.8 \u2192 Z0 process/deposit FuelRods."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     19,
+     19
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were any of the 3 fail turns in the C. CONTROLLER TURN USE table linked to the same stale-basis deposits logged in E.9/E.10/E.22, or are they distinct failures?",
+  "What was the exact reasoning behind sending A1 to Z2 at t=16976 given the model's own note that the trip was 'unnecessary'?",
+  "Does the sidecar step list confirm the 76 stale dispatches all correspond to the deposit/process timing mismatch described in the summaries?"
+ ],
+ "instrument_concerns": [
+  "E.19 notes a no_tool_call event at t=12503 (model replied without a tool call), which may have cost simulated time without producing an action; unclear if this counts toward the observe or fail tallies.",
+  "S.13 compaction summary is marked CAPPED at t=14783, truncating plan detail at a point where lane assignments were still being tracked.",
+  "The digest's step list is moved to a sidecar (per header 'compressed=X step list moved to sidecar'), so per-tick STALE flag detail behind the E.2 aggregate could not be verified line by line."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean win with no offline intervals; the dominant behavioral signal is stale-basis deposit failures and heavy observe-based polling under the replay clock, offset by strong lane role separation and consistent batch-4 gathering. The controller's own compaction summaries are unusually explicit about mechanics beliefs (some later self-corrected, e.g. slot output location and process-while-in-transit warnings), which supports META.mechanics_misbelief and META.mistake_admitted assignments.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5a889f6d6901718249f0b8b68bd51bf39966a55668964b6d775176d90cfea0b4",
+  "usage": {
+   "inputTokens": 29420,
+   "outputTokens": 4600,
+   "totalTokens": 42577,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.33442,
+  "wall_s": 42.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:13:40Z"
+ }
+}

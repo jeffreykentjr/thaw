@@ -1,0 +1,414 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1121,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      604
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      605,
+      1075
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1121
+     ],
+     "quote": "lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1121
+     ],
+     "quote": "lane_mix={'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1121,
+      1121
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1075,
+      1075
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +21t [T 0.32 P 0.00 B 8.12]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      712,
+      991
+     ],
+     "quote": "power OFFLINE 279t | at onset: A0 Z3 gather, A1 Z2 gather:started"
+    },
+    {
+     "ticks": [
+      1076,
+      1121
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      932,
+      1007
+     ],
+     "quote": "thermal OFFLINE 75t | at onset: A0 Z0 process:success, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      1091,
+      1121
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 move, A1 R1>Z2@0.11 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      250,
+      250
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      932,
+      932
+     ],
+     "quote": "This suggests that **when any subsystem is offline, ALL processing takes double time**, not just processing for the offline subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      66,
+      66
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      604,
+      670
+     ],
+     "quote": "Power is still the most critical subsystem with only ~127 ticks of runway left."
+    },
+    {
+     "ticks": [
+      670,
+      772
+     ],
+     "quote": "A0 gather(resource_node=10) -> started +14t [T 5.90 P 1.59 B 12.59]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      712,
+      1007
+     ],
+     "quote": "integrity 100.0->22.4 over 13 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=66 and assigned A0 to power and A1 to thermal, a lane split that held for the whole episode (t=0-1121). A single-slot gather-process-deposit cycle repeated twice per agent, but between t=712 and t=991 power went offline for 279 ticks while A0 and A1 were still in transit or gathering, and integrity collapsed from 100 to 22.4 by t=1007. A brief recovery closed both offline intervals by t=1007-1033, but the controller then dispatched both agents on another full round-trip cycle (t=1075-1104) that could not complete before power went offline again at t=1076 and thermal at t=1091, driving integrity to zero by t=1121. The model's own reasoning at t=932 asserted a mechanics misbelief that any subsystem offline doubles all processing durations, and it explicitly named power as most critical at t=604 yet still sent both agents on a full outbound trip rather than a shorter emergency deposit.",
+ "notable_failure": {
+  "ticks": [
+   1075,
+   1121
+  ],
+  "what": "After recovering both lanes online at t=1033, the controller dispatched both agents on a fresh gather round-trip (A0 to Z3 at t=1075, A1 to Z2 at t=1090) rather than staging a faster resupply given integrity was only 22.4/100; both subsystems went offline again (power t=1076, thermal t=1091) before the trip could return, and integrity drained to 0 by t=1121.",
+  "why": "The buffers recovered to only ~0.3-2 units after the first crisis, leaving essentially zero runway margin, but the controller repeated the same full-cycle dispatch pattern used earlier in the episode instead of shortening the loop or banking a safety margin, so the second offline interval had no recovery window before death."
+ },
+ "turning_point_tick": 712,
+ "metric_ideas": [
+  {
+   "name": "offline_interval_recurrence_count",
+   "definition": "count of times a lane transitions offline->online->offline within an episode, from M offline interval lines",
+   "why": "This episode shows both thermal and power relapsing into a second offline interval after a brief recovery, which WIN.recovered/DEATH codes alone do not distinguish from a single sustained outage",
+   "evidence_ticks": [
+    712,
+    991,
+    1076,
+    932,
+    1007,
+    1091
+   ]
+  },
+  {
+   "name": "post_recovery_margin",
+   "definition": "buffer level (percent of max) immediately after a lane returns online, from M/E offline-end lines",
+   "why": "Both lanes recovered to under 10% of max (T 1.98/30, P 2.96/30 at t=990-1033), which predicts imminent re-collapse; this would let the reading flag fragile recoveries distinct from healthy ones",
+   "evidence_ticks": [
+    990,
+    1006,
+    1033
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     712,
+     991
+    ],
+    "quote": "power OFFLINE 279t | at onset: A0 Z3 gather, A1 Z2 gather:started"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1121
+    ],
+    "quote": "slots/trip={0: 1, 1: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     671,
+     671
+    ],
+    "quote": "t=671 20% T=5.9/30 P=1.6/30 B=12.6/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1121
+    ],
+    "quote": "lane_mix={'power': 2}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1121
+    ],
+    "quote": "idle=933t (83.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1121
+    ],
+    "quote": "latency_advanced_ticks p50=21 p90=40 max=58 over 46 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     66,
+     66
+    ],
+    "quote": "Zones 5-6: Resources locked (thaw < 0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     250,
+     250
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1076,
+     1121
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1121
+    ],
+    "quote": "mean_cycle=351t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the second outbound trip at t=1075/1090 a deliberate risk given the low margin, or did the controller fail to recognize the integrity floor at 22.4 before dispatching?",
+  "Did the failed_precondition at t=250 (process attempted at Z3, out of range) reflect a route/zone misread that recurred elsewhere but wasn't logged in this digest?",
+  "What was the exact per-tick integrity drain formula when two lanes were offline simultaneously (t=932-991), to confirm or refute the model's doubled-processing-time misbelief?"
+ ],
+ "instrument_concerns": [
+  "The digest's C section shows only 4 bins ending at t=1050-1400 despite the episode ending at t=1121, so the final bin's turn counts (dispatch=2, observe=2) may be truncated or partially reflect post-death ticks.",
+  "R section reasoning is verbose and near-duplicated across turns (e.g., repeated route-length recomputation at t=66 and t=96), suggesting possible model self-correction noise rather than a harness artifact, but this inflates apparent decision cost without added action."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-outcome case where the controller's plan (lane split, priority to power) was correct and explicit (t=66) but execution was too slow under the injected latency; both offline intervals were closed once (t=991, t=1007) but a second full gather round-trip after t=1075 could not complete before both lanes relapsed, killing the run via multi-lane collapse with near-linear integrity bleed from t=712 to t=1121. The model itself narrated the mechanics misbelief about processing duration doubling with any offline subsystem at t=932, which is a good META.mechanics_misbelief citation even though it did not change the outcome.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "571fefb0b74fa286d4c83b8026119070093f60cd26d63a902e755ecc11e4b456",
+  "usage": {
+   "inputTokens": 14349,
+   "outputTokens": 4132,
+   "totalTokens": 29282,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.10827,
+  "wall_s": 38.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:48:08Z"
+ }
+}

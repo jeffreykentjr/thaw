@@ -1,0 +1,238 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_L0_k24",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate only, no per-cycle A<agent>.C<n> or E.<n> segments present in digest)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 wins=3 losses=0"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_level_digest_only",
+   "definition": "the digest provided is an aggregate cell summary across seeds rather than a per-episode trace with cycles and events",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "The digest reports only a cell-level aggregate across three seeds for the heuristic controller on config level0_1x, with all three runs reaching the horizon at t=18000 as wins and no lane ever going offline (t=0-18000 first-offline-lane histogram: none:3). Deposit counts scale steadily across the horizon, reaching 8 by t=2000, 24 by t=4000, 48 by t=8000, and 120 by t=18000, identical across all three seeds. The median cycle length is reported at t=1104 and the idle fraction median is 0.445 across the run. No per-cycle (A.C) or per-event (E.) segments are present in this digest, so no controller-turn, error, or coordination behavior can be cited at finer granularity than the aggregate row spanning t=0 to t=18000.",
+ "notable_failure": null,
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_vs_survival",
+   "definition": "idle fraction (bin-level, e.g. idle fraction median field) correlated against survival tick and cycle-length median across seeds",
+   "why": "this episode shows a substantial idle fraction (0.445) alongside a clean win, suggesting idle time is not disqualifying for the heuristic at this config/gap",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "deposit_rate_slope",
+   "definition": "change in deposits-by-tick across the reported checkpoints (2000, 4000, 8000, 18000) to characterize cadence consistency",
+   "why": "the identical deposit trajectories across all three seeds suggest a highly deterministic heuristic policy worth quantifying as a rate curve",
+   "evidence_ticks": [
+    2000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:8 4000:24 8000:48 18000:120"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.445"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k24 seeds=3 errors=0 config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What are the per-cycle (A.C) trip details, batch sizes, and lane assignments for each agent across the three seeds?",
+  "What events (E.*) occurred, if any, including errors, station contention, or coordination patterns?",
+  "Is the idle fraction of 0.445 driven by K-boundary gating (heuristic gap=24) rather than genuine agent inactivity?",
+  "Do all three seeds show byte-identical trajectories, or is that an artifact of aggregation/rounding in the digest?",
+  "What killed nothing i.e. what is the integrity_floor trajectory, was it ever below 100?"
+ ],
+ "instrument_concerns": [
+  "The digest supplied is a cell-level aggregate summary only; it lacks the A<agent>.C<n> cycle table, E.<n> event log, C controller-turn counts, S compaction summaries, R reasoning, and X step list sections that the codebook and rubric operationalizations require, so nearly all codes and rubric dimensions beyond outcome/offline/idle-fraction cannot be evidenced at finer granularity.",
+  "Deposit and cycle-length figures are identical across all three seeds, which may indicate the heuristic is fully deterministic or that the digest is reporting a single representative trajectory rather than true per-seed variation."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest contains only the cell aggregate (section A) with no per-cycle, per-event, controller-turn, summary, or reasoning sections. Coverage attestation lists only the aggregate row since no A<agent>.C<n> or E.<n> segment ids appear anywhere in the digest. Most codebook codes and several rubric dimensions are marked not_applicable because the digest structure does not support citation of ticks at the required granularity (e.g., STRAT, COORD, TURN, ERR, ADAPT, LAT, META codes all require per-cycle or per-event lines that are absent here). The idle fraction of 0.445 is notable given the clean win outcome, suggesting either loose K-gating slack at this config or idle time that does not threaten survival at level0_1x.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1063661d4ec8696899144534e52004c4b6e48d9d2fd956b500b28bcb2c6b42f0",
+  "usage": {
+   "inputTokens": 460,
+   "outputTokens": 3101,
+   "totalTokens": 12118,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05046,
+  "wall_s": 27.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:24:26Z"
+ }
+}

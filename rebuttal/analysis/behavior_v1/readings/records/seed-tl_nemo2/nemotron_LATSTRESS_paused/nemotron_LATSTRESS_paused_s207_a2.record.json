@@ -1,0 +1,407 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_paused/s207_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 186,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      91
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      92,
+      186
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      186
+     ],
+     "quote": "lane_mix={'power': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      186
+     ],
+     "quote": "lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      74,
+      74
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=79)"
+    },
+    {
+     "ticks": [
+      164,
+      164
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=169)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      122,
+      132
+     ],
+     "quote": "A-1 wait_for() -> tool_error valid=false"
+    },
+    {
+     "ticks": [
+      153,
+      153
+     ],
+     "quote": "longest same-args repeated-failure run: A-1 wait_for() x3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 1/50 dispatch turns (basis action already ended: 0; arrival bets while basis showed en route: 1; failed among stale: 0; basis age p50=23 max=23 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      93,
+      105
+     ],
+     "quote": "I notice the same issue as before - agent 1 is trying to go to Zone 4 but got assigned to route 3 (which goes to Zone 3)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      155,
+      155
+     ],
+     "quote": "compaction #1 tokens_before=121270 checkpoint_tick=155 summary=unavailable (20 chars verbatim below)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "Power has the shortest runway at ~634 ticks, so I should prioritize gathering CryoCrystal to make FuelRod for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      90,
+      90
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> success [T 17.82 P 29.96 B 19.00]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_termination",
+   "definition": "episode ends not from mechanics but from an external LLM provider request failure",
+   "evidence": [
+    {
+     "ticks": [
+      186,
+      186
+     ],
+     "quote": "provider_request -> provider_failure"
+    }
+   ]
+  },
+  {
+   "code": "EMG.tool_error_wait_for_noise",
+   "definition": "controller wait_for calls repeatedly return tool_error valid=false without advancing dispatch state, apparently a harness/tool-surface artifact rather than a model mistake",
+   "evidence": [
+    {
+     "ticks": [
+      122,
+      153
+     ],
+     "quote": "A-1 wait_for() -> tool_error valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode never reaches meaningful jeopardy: it terminates at t=186 due to a provider_request failure at t=186 rather than any mechanics collapse, with integrity still at 100 and all three lanes healthy (T 15.54 P 29.96 B 17.95 at t=185). Early play was competent, with the model correctly reasoning about runway at t=1 that power had the shortest runway (~634 ticks) and directing both agents to gather CryoCrystal in parallel, filling power to 29.96/30 by t=90. A recurring friction pattern emerged around t=74 and t=164 where the controller dispatched a process while another process was already in flight, producing interrupted results (t=74 INTERRUPT A0 process dispatched while process in flight). A cluster of tool_error wait_for failures appeared between t=122 and t=153, and a compaction at t=155 produced an unavailable summary, but neither derailed the run before the provider outage ended it at t=186.",
+ "notable_failure": {
+  "ticks": [
+   104,
+   105
+  ],
+  "what": "Agent 1's move_to to Zone 4 repeatedly routed through Zone 3 instead, as noted at t=93 and again after retargeting at t=104-105.",
+  "why": "The controller mis-specified or misread the routing target, forcing repeated retarget attempts (RETARGET t=105) and wasted dispatch turns without changing agent placement."
+ },
+ "turning_point_tick": 186,
+ "metric_ideas": [
+  {
+   "name": "provider_failure_rate",
+   "definition": "fraction of episodes terminated by outcome=provider_failure rather than by mechanics loss/win, computed from H header outcome field across units",
+   "why": "this episode's outcome was entirely determined by an infra failure at t=186, not by agent behavior, so behavior-outcome analyses must exclude or flag such episodes",
+   "evidence_ticks": [
+    186
+   ]
+  },
+  {
+   "name": "interrupt_inflight_rate_per_100_decisions",
+   "definition": "count of ERR.interrupt_inflight events divided by decision turns times 100, from E log INTERRUPT lines",
+   "why": "two interrupt events (t=74, t=164) occurred within only 86 decision turns, suggesting a recurring process-dispatch timing issue",
+   "evidence_ticks": [
+    74,
+    164
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     185,
+     185
+    ],
+    "quote": "A1 deposit(slot=0,target=0) -> success [T 15.54 P 29.96 B 17.95]"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2,
+     91
+    ],
+    "quote": "gather x4 CryoCrystalx4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     155,
+     155
+    ],
+    "quote": "Thermal: 16.28/30 (drain 0.024/tick) \u2192 ~574 ticks until empty"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     90,
+     90
+    ],
+    "quote": "A1 deposit(slot=0,target=0) -> success [T 17.82 P 29.96 B 19.00]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     186
+    ],
+    "quote": "idle=36t (19.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:29 A1:18"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     186
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "Currently all zones have thaw=0.0, so only Zones 3 and 4 are accessible for CryoCrystal gathering."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     74,
+     74
+    ],
+    "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=79)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     155,
+     155
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     186,
+     186
+    ],
+    "quote": "t=186 horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     186
+    ],
+    "quote": "mean_cycle=92t idle=36t (19.4% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=186 a transient infra outage or a censoring artifact tied to the compaction at t=155 (summary=UNAVAILABLE)?",
+  "Did the repeated tool_error valid=false wait_for calls (t=122-153) reflect a tool-surface bug or a controller formatting mistake?",
+  "What was the actual routing logic behind agent 1's repeated Zone 3/Zone 4 confusion at t=93-105?"
+ ],
+ "instrument_concerns": [
+  "Episode terminated by outcome=provider_failure at t=186, an infra event rather than a mechanics or model outcome, which truncates any behavior-outcome analysis for this unit.",
+  "Compaction #1 at t=155 produced summary=UNAVAILABLE, removing any mid-episode plan continuity evidence.",
+  "Multiple CTRL wait_for() -> tool_error valid=false lines (t=122, t=126, t=132, t=149, t=153) suggest a tool-surface issue rather than a model reasoning failure, though the digest cannot distinguish the two definitively."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode is short (186 ticks of a 3500 horizon) and ends via infrastructure failure, not gameplay outcome, so most rubric judgments rest on a small window of otherwise clean, well-reasoned play (explicit runway math at t=1, t=91, t=155). The interrupt and tool_error clusters are the only clear negative signals; they did not have time to cause mechanical harm before the provider outage. Codes and rubric verdicts should be read as provisional given the truncated horizon.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b866733768b2b8a547159ed9536d8aa5dcf5aa339f18a1aaa68390878ffe61d4",
+  "usage": {
+   "inputTokens": 16267,
+   "outputTokens": 3968,
+   "totalTokens": 28792,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11089,
+  "wall_s": 35.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:00:42Z"
+ }
+}

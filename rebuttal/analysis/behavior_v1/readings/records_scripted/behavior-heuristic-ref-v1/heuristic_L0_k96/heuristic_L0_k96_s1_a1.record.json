@@ -1,0 +1,547 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_L0_k96/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8968,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      2997
+     ],
+     "quote": "t=21-2997 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      2997,
+      6069
+     ],
+     "quote": "t=2997-6069 A0.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 A0 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 A1 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      2997,
+      6165
+     ],
+     "quote": "t=3093-6165 A1.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    },
+    {
+     "ticks": [
+      5665,
+      5665
+     ],
+     "quote": "t=5665 biofilter first <= 10% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "idle=4285t (47.8%; noop-at-Z0 runs >= 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "idle=4135t (46.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2401,
+      3169
+     ],
+     "quote": "t=2401 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      3169,
+      3169
+     ],
+     "quote": "t=3169 A0 gather critical=power(6%) energy=86"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4321,
+      8968
+     ],
+     "quote": "t=4321 power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      6069,
+      8970
+     ],
+     "quote": "t=6069-8970 A0.C3 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      7585,
+      8968
+     ],
+     "quote": "t=7585-8968 TERMINAL SEGMENT (last 15 logged steps):"
+    },
+    {
+     "ticks": [
+      7009,
+      7009
+     ],
+     "quote": "t=7009 A1 gather critical=thermal(8%) energy=79"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "idle=4285t (47.8%; noop-at-Z0 runs >= 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 unit_id=behavior-heuristic-ref-v1/heuristic_L0_k96/s1_a1 controller=heuristic condition=heuristic_L0_k96 config=level0_1x arm=k96 K=96"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      1472,
+      2978
+     ],
+     "quote": "idle 1608t in 5 spans (long: t=1472-1826,t=1856-2210,t=2240-2594,t=2624-2978)"
+    },
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "realized_gap=103.81 cv=0.38 dispatches=87 log_steps=77"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4321,
+      8968
+     ],
+     "quote": "t=4321 E.3 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      8608,
+      8968
+     ],
+     "quote": "t=8608-8968 E.4 integrity 36.0->0.0 (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      8929,
+      8968
+     ],
+     "quote": "t=8968 DEATH killing lane (last critical readout): power (0% at t=8929)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4066,
+      8968
+     ],
+     "quote": "t=4066 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      4066,
+      4705
+     ],
+     "quote": "t=4066-4705 E.2 integrity 100.0->36.0 (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 log_steps=16 {'move_to': 2, 'gather': 8, 'noop': 2, 'process': 2, 'deposit': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "log_steps={'move_to': 1, 'gather': 12, 'noop': 3, 'process': 12, 'deposit': 11}"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_targeting_perfect",
+   "definition": "Every gather dispatch was in a zone serving the lane that was critical at dispatch time, i.e. targeting logic never misrouted.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 gathers in a zone not serving the critical lane at dispatch: 0/24"
+    }
+   ]
+  },
+  {
+   "code": "EMG.gap_bound_loop_stretch",
+   "definition": "Realized command gap so large that a nominal ~500-tick service loop stretches into ~3000-tick cycles, so throughput, not policy, is the binding constraint.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "mean_cycle=2983t"
+    },
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "gather=15 process=30 speed=0.5 slots=4 loop~500t"
+    }
+   ]
+  },
+  {
+   "code": "EMG.serial_process_deposit_drip",
+   "definition": "Processing and depositing occur one action per command gap, so each of four gathered slots is converted and deposited over hundreds of ticks instead of in a burst.",
+   "evidence": [
+    {
+     "ticks": [
+      1441,
+      2881
+     ],
+     "quote": "t=1441 A0 process critical=thermal(15%) energy=100"
+    },
+    {
+     "ticks": [
+      8353,
+      8929
+     ],
+     "quote": "t=8353 A1 process critical=power(2%) energy=100"
+    }
+   ]
+  }
+ ],
+ "narrative": "This is the scripted greedy heuristic run at K=96 on level0_1x, and the realized per-command gap of 103.81 ticks (t=0-8968 header) stretches a nominal 500-tick service loop into cycles of about 3000 ticks (t=21-2997 A0.C1, mean_cycle=2983t). The targeting logic itself is clean: every one of the 24 gathers went to a zone serving the then-critical lane (t=0-8968 'gathers in a zone not serving the critical lane at dispatch: 0/24') and every trip carried full four-slot batches (t=2997-6069 A0.C2 gather x4 Z3(P)x4). But because each process and each deposit consumes a whole command gap, the drip of goods cannot keep pace with power's 0.00615 drain: power falls below 10 percent at t=2401 and hits zero at t=4321 while both agents are still at Z0 mid-loop (E.3). Integrity then bleeds from 100 to 36 in the window t=4066-4705 and, after the agents cycle through power (t=4801-5569) and then biofilter and thermal (t=5665-7009), power collapses again and integrity runs to 0.00 at t=8968 (E.4, M death line). Both agents were idle roughly 46 to 48 percent of the episode purely waiting for the next command (t=0-8968 A0 SUMMARY idle=4285t 47.8%), so this loss is a command-starvation failure at a gap far above the certified L0 holdable value, not a planning error.",
+ "notable_failure": {
+  "ticks": [
+   3841,
+   4321
+  ],
+  "what": "After finishing the power gather at Z3 (last gather t=3841 with power at 1 percent), the agents needed roughly 480 further ticks of gap-limited noop/process before any power deposit could land, so power went offline at t=4321 with both agents standing at Z0.",
+  "why": "At a 103.81-tick command gap the conversion tail (noop, four processes, four deposits) costs about 800 ticks per trip, which exceeds power's remaining runway once the heuristic reacts only at the 10-percent threshold; the greedy gate re-targets correctly but cannot buy back the latency it has already spent."
+ },
+ "turning_point_tick": 4321,
+ "metric_ideas": [
+  {
+   "name": "conversion_tail_ticks_per_trip",
+   "definition": "Ticks from the last gather action of a cycle to the last deposit action of the same cycle, from the trace step list / cycle table; mean and p95 per episode.",
+   "why": "Here the tail (e.g. last gather t=3841 to deposits at t=4705+) is what pushed power offline at t=4321 even though gathering was optimal, so it isolates gap cost from routing quality.",
+   "evidence_ticks": [
+    3841,
+    4321,
+    4705
+   ]
+  },
+  {
+   "name": "loop_stretch_ratio",
+   "definition": "mean_cycle from the cycle table divided by the config's nominal loop length (loop~500t in the header).",
+   "why": "mean_cycle=2983t against loop~500t quantifies how far above the holdable gap this arm ran, and predicts survival better than gap alone.",
+   "evidence_ticks": [
+    21,
+    2997
+   ]
+  },
+  {
+   "name": "critical_lane_hit_rate",
+   "definition": "Fraction of gather dispatches whose zone serves the lane critical at dispatch, already computed in the C section as 'gathers in a zone not serving the critical lane'.",
+   "why": "This episode scores 24/24 yet still loses, separating targeting quality from throughput and giving a clean control for LLM comparisons.",
+   "evidence_ticks": [
+    0,
+    8968
+   ]
+  },
+  {
+   "name": "offline_ticks_with_agents_at_outpost",
+   "definition": "Ticks during which a lane buffer is 0 while both agents are inside interact_range of zone 0, from buffer samples plus position trace.",
+   "why": "At t=4321 power was offline with 'A0 Z0 move, A1 Z0 move', i.e. supply was on-site but undeliverable within the gap.",
+   "evidence_ticks": [
+    4321
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4321,
+     8968
+    ],
+    "quote": "t=4321 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 A1 SUMMARY cycles=3 gathers/trip={4: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2401,
+     2401
+    ],
+    "quote": "t=2401 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 gathers in a zone not serving the critical lane at dispatch: 0/24"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4633,
+     6050
+    ],
+    "quote": "idle 1519t in 5 spans (long: t=4633-4898,t=4928-5282,t=5312-5666,t=5696-6050)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "bin_action_starts=14 | per-agent A0:8 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "realized_gap=103.81 cv=0.38 dispatches=87 log_steps=77"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "config=level0_1x arm=k96 K=96 jitter_cv=0.0 seed=1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     8970
+    ],
+    "quote": "t=8970 E.5 end of metrics log outcome=loss"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8968,
+     8968
+    ],
+    "quote": "t=8968 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "config=level0_1x arm=k96"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Buffers are only sampled every ~500 ticks (OBS lines) plus the controller critical= readout; what were the exact thermal and biofilter levels at t=4321 and t=8929 to confirm single-lane versus multi-lane collapse at death?",
+  "Did the K=96 gate ever hold a dispatch that was ready earlier, i.e. how much of the 4285t idle is gate-imposed versus agent-side (energy recovery at the noop steps t=1249, t=4321, t=7585)?",
+  "Were the process actions each converting one slot, and did any deposit fail for lack of a matching good (A0.C3 shows deposit x3 after process x4, A1.C3 process x3 deposit x3)?",
+  "Does the interrupt undercount flagged in E.1 hide any interrupted gather or process in this run?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', so ERR.interrupt_inflight cannot be ruled in or out from this digest.",
+  "The K=96 gate with realized_gap=103.81 is a harness-imposed clock, far above the certified L0 holdable gap of 55.7; the loss is attributable to the arm, not to the heuristic's policy, which scored 24/24 on critical-lane targeting.",
+  "Buffer values are inferred from ~500-tick OBS samples and the controller critical= percentages; zone membership is inferred from interact_range, so cycle boundaries and buffer-at-departure claims are approximate.",
+  "Idle spans are derived from 'noop-at-Z0 runs >= 25t of loop 500t' and therefore mix gate-waiting with energy recovery."
+ ],
+ "confidence": "high",
+ "reader_notes": "Scripted greedy reference at an extreme gap: policy quality is high (full batches, perfect critical-lane targeting, both agents used symmetrically) but throughput collapses because each command gap yields only one atomic action, so a 500-tick loop becomes ~3000 ticks. Power, the largest drain, goes offline at t=4321 and never durably recovers; integrity steps 100->36 (t=4066-4705) and 36->0 (t=8608-8968). This is the R5/R7 degradation path predicted for the heuristic under K in P5. STRAT.reactive_refill is coded from the gate's threshold behavior (gather at power 6 percent, t=3169) rather than an explicit policy statement; COORD.convergence is medium confidence because both agents on Z3 was the correct critical lane at the time, though biofilter later fell to 10 percent unserved.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4acea2d9ce320ad9146506d126111e8180e788f30e3db3c503b3f5edae244558",
+  "usage": {
+   "inputTokens": 4619,
+   "outputTokens": 6734,
+   "totalTokens": 19910,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.58717,
+  "wall_s": 71.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:49:46Z"
+ }
+}

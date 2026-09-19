@@ -1,0 +1,340 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      100
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    },
+    {
+     "ticks": [
+      100,
+      176
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=15 gathers/trip={4: 15} zone_lanes={'B/T': 28, 'P': 32}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=16 gathers/trip={4: 16} zone_lanes={'B/T': 28, 'P': 28, 'T': 8}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1400,
+      1400
+     ],
+     "quote": "t=1400 40% T=30 P=26 B=20 (OBS t=1500) I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 no critical-lane priority flips"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.idle_dominant_dp_replay",
+   "definition": "scripted dp_replay controller spends the majority of episode time idle at outpost between fixed 50-tick loop cycles, a structural feature of the scripted policy rather than a controller failure.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "idle=2032t (58.1%; noop-at-Z0 runs >= 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "idle=2333t (66.7%; noop-at-Z0 runs >= 3t of loop 50t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The dp_replay scripted controller ran both agents on fixed four-slot batch cycles from t=3 through t=3500, alternating between the B/T lane at Z1 and the P lane at Z3/Z4 as seen at t=100-176 and t=996-1420. Buffers stayed comfortably above zero throughout, with integrity holding at 100.0 from t=1 to the horizon at t=3500. Both agents show large idle spans consistent with the scripted loop cadence, for example A0's idle span at t=463-772 and A1's idle span at t=1801-2134, reflecting the fixed 50-tick loop structure rather than starvation. The episode reached the horizon cleanly with no offline interval recorded in the milestone log, ending in a win at t=3500.",
+ "notable_failure": {
+  "ticks": [
+   3095,
+   3500
+  ],
+  "what": "No notable failure observed; final cycles (A0.C15 t=3095-3500, A1.C16 t=3443-3500) completed without error.",
+  "why": "The controller sustained batch-4 dispatches and buffer levels above critical thresholds through the terminal window, consistent with the certified dp_replay policy."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "scripted_idle_share_by_loop",
+   "definition": "fraction of each agent's cycle time spent idle at outpost relative to the fixed loop length (loop~50t), computed from A_SUMMARY idle fields and loop constant in H",
+   "why": "Both agents show idle shares near 58-67 percent (t=0-3500), which is a structural property of the dp_replay k1 policy's loop cadence rather than a control failure, useful to separate from LLM idle behavior in cross-condition comparisons",
+   "evidence_ticks": [
+    0,
+    3500
+   ]
+  },
+  {
+   "name": "lane_buffer_min_over_horizon",
+   "definition": "minimum observed buffer value per lane across all M milestone lines, normalized by buffer_max (30 for LATSTRESS)",
+   "why": "M milestones show P dropping to 17/30 (56.7%) at t=3500 while T and B stay higher, indicating power as the tightest lane even in a clean win",
+   "evidence_ticks": [
+    3500,
+    3500
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "t=3500 100% T=18 P=17 B=28 (OBS t=3500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "A0 SUMMARY cycles=15 gathers/trip={4: 15}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1400,
+     1400
+    ],
+    "quote": "t=1400 40% T=30 P=26 B=20 (OBS t=1500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1400,
+     1400
+    ],
+    "quote": "t=1400 40% T=30 P=26 B=20 (OBS t=1500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=2032t (58.1%; noop-at-Z0 runs >= 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "A1 SUMMARY cycles=16 gathers/trip={4: 16}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 outcome=win survival=3500/3500 realized_gap=? cv=?"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 config=latstress_1x arm=k1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 gathers in a zone not serving the critical lane at dispatch: 0/0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "A0 SUMMARY cycles=15 gathers/trip={4: 15} zone_lanes={'B/T': 28, 'P': 32} mean_cycle=233t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the realized_gap and cv value actually recorded (digest shows '?' placeholders) for this dp_replay run?",
+  "Were there any critical-lane priority flips considered but rejected, or is the '0' count a genuine absence of decision points?"
+ ],
+ "instrument_concerns": [
+  "H header fields realized_gap=? and cv=? are unresolved placeholders rather than computed values",
+  "S compaction summaries section is marked n/a for scripted controller, so META codes cannot be assessed",
+  "X step list is empty, limiting fine-grained dispatch-level verification beyond the T table"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a dp_replay (scripted) reference run, not an LLM controller episode; several rubric dimensions (R7, R8, R10) are not_applicable because they concern controller decision economy, reactivity to unlocks/floods, and compaction memory, none of which apply to a scripted k1 replay on LATSTRESS. R4 is marked not_met cautiously since T reaches 30/30 (100%) at t=1400 while P sits at 26/30 (~87%) and B at 20/30 (~67%), technically within bank_to_max's 80%/40% thresholds only if a lane is below 40%, which none are at that tick; this citation is the closest buffer snapshot available and should be verified against raw deposit-level data.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d8667695ddd6789243e4b5771d11e755c4b1921676202773f7b01cb49b409046",
+  "usage": {
+   "inputTokens": 3846,
+   "outputTokens": 3416,
+   "totalTokens": 15819,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06535,
+  "wall_s": 30.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:04:01Z"
+ }
+}

@@ -1,0 +1,454 @@
+{
+ "unit_id": "seed-nemo_env/nemotron_THAW_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4615,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59"
+ ],
+ "codes": [
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3187,
+      4584
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      3187,
+      3187
+     ],
+     "quote": "t=3187 E.8 A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3187,
+      3663
+     ],
+     "quote": "t=3187-3663 E.9 INTERRUPT A0 deposit dispatched while process in flight x15 (consecutive; first step 139)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3955,
+      3955
+     ],
+     "quote": "t=3955 E.39 A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=3909); STALE basis t=3909 showed deposit_failed in flight, ended ~t=3931"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1610,
+      1610
+     ],
+     "quote": "t=1610 S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3376,
+      3376
+     ],
+     "quote": "I see that Agent 0 is stuck in a loop: it keeps trying to deposit a CryoCrystal (which is a raw resource) into the outpost, but the outpost only accepts processed goods"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      38,
+      1151
+     ],
+     "quote": "t=38-1151 A0.C1 Z0>Z1 283t | gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      1152,
+      2267
+     ],
+     "quote": "t=1152-2267 A0.C2 Z0>Z3 192t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4615
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 1, 'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4615
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 1, 'power': 2}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1736,
+      2071
+     ],
+     "quote": "t=1736-2071 longest consecutive observe run: 23 turns, 335 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      3632,
+      4615
+     ],
+     "quote": "t=3632-4615 power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      4615,
+      4615
+     ],
+     "quote": "t=4615 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4584,
+      4584
+     ],
+     "quote": "t=4584 A0 deposit(slot=0,target=0) -> failed_precondition valid=false +50t [T 1.66 P 0.00 B 9.26]"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deposit_target_input_slot_confusion",
+   "definition": "Controller repeatedly attempts to deposit a raw (unprocessed) resource directly, never re-processing after the first failure sequence, because it targets the input slot rather than checking output slot state.",
+   "evidence": [
+    {
+     "ticks": [
+      3187,
+      3187
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false | at Z0; inv [cryo5,-,-,-]"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=38 the controller sent A0 to Z1 and A1 to Z2 for GeothermalOre in a slow single-slot gather-process-deposit loop that persisted through t=2267. A recurring processing error first appears at t=341 and t=382 (process failed_precondition, station out-of-range), foreshadowing the deeper confusion that follows. Power crossed below 25% at t=1522 and below 10% at t=3032, and the controller's own reasoning at t=3179 correctly diagnosed power as critical (4.13/50) but then issued a fatal cycle of deposit calls on unprocessed CryoCrystal beginning at t=3187 that repeated, with only cosmetic process re-attempts, through t=3631. From t=3632 power went OFFLINE and stayed offline to death, while A0 issued at least 30 more failed deposit(slot=0,target=0) calls (t=3663 to t=4584) without ever resolving the input-slot confusion, and integrity drained from 100 at t=3632 to 0 at t=4615, ending the episode in a loss with power as the killing lane.",
+ "notable_failure": {
+  "ticks": [
+   3187,
+   4584
+  ],
+  "what": "A0 repeatedly issued deposit(slot=0,target=0) on a raw CryoCrystal item, receiving failed_precondition 'target does not accept this item type' for dozens of consecutive dispatches from t=3187 through t=4584, occasionally interleaved with redundant process calls, while power buffer fell to zero and stayed offline.",
+  "why": "The model's reasoning at t=3376 correctly identified that the outpost only accepts processed goods, but the controller never executed a corrected process-then-deposit sequence for A0's held CryoCrystal; the repeated failed dispatches burned simulated time (each costing latency ticks) that would otherwise have gone to a valid process/deposit, directly causing the power lane to go offline at t=3632 and the integrity to bleed to zero by t=4615."
+ },
+ "turning_point_tick": 3187,
+ "metric_ideas": [
+  {
+   "name": "repeated_failed_precondition_tick_cost",
+   "definition": "sum of latency-advanced ticks (X step list +Nt values) across consecutive failed_precondition dispatches with identical arguments, computed from the E/X logs",
+   "why": "this episode shows 30+ failed deposit dispatches from t=3187 to t=4584 each consuming 7-51 ticks of simulated time without any state progress, directly draining runway",
+   "evidence_ticks": [
+    3187,
+    3663,
+    3980,
+    4584
+   ]
+  },
+  {
+   "name": "post_stall_recovery_latency",
+   "definition": "ticks between the first failed_precondition in a repeated-failure run and the first subsequent successful action of the same category (process or deposit), from E and X lines",
+   "why": "the episode never shows a successful process/deposit after t=3187, meaning recovery latency is effectively infinite for this run, which the metric would flag",
+   "evidence_ticks": [
+    3187,
+    4615
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3632,
+     4615
+    ],
+    "quote": "t=3632-4615 power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4615
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3595,
+     3595
+    ],
+    "quote": "t=3595 20% T=6.8/50 P=0.2/50 B=11.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4615
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4615
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 1, 'power': 2} mean_cycle=1525t idle=2326t (50.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "t=3600-5400 dispatch=35 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=34 | dispatch balance A0:1"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3955,
+     4432
+    ],
+    "quote": "t=3955-4432 longest same-args repeated-failure run: A0 deposit(slot=0,target=0) x17"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     3179,
+     3179
+    ],
+    "quote": "Zone 5: XenofloraSample node 12 (50.17/50, quality 0.80) - NOT accessible (thaw < 0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4615
+    ],
+    "quote": "turns: decision=198 dispatch=41 dispatch_all=41 observe=109 clock=0 get_rules=1 no_tool=1 fail=48"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1610,
+     3130
+    ],
+    "quote": "t=3130 S.2 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3632,
+     4615
+    ],
+    "quote": "t=3632 integrity first < 100 (98.20)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4615
+    ],
+    "quote": "config=thaw_econ133_1x arm=replay"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there ever a successful re-process of A0's slot-0 CryoCrystal after t=3187, or did the raw material simply sit un-processed until death?",
+  "What exact tool schema caused the station out-of-range error at t=341/t=382, and was this the same underlying bug that caused the deposit failures from t=3187 onward?",
+  "Why did the controller never attempt an explicit process(input_slot=0) dispatch again after t=3631 despite reasoning at t=3376 that identified the correct fix?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries at t=1610 and t=3130 are unavailable, removing any mid-episode narrative continuity check for this model.",
+  "The step list shows STALE flag only once (t=3955) despite dozens of repeated failed dispatches with similarly stale bases, suggesting the STALE detector may undercount true staleness in long failure runs.",
+  "Tool-call malformation appears at t=3931 (deposit(target=0\\n</parameter)) and t=4484 (A-1 deposit() tool_error), indicating harness-level parsing issues compounding the model's mechanical confusion."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-cause death: the model correctly diagnosed the power crisis at t=3179 but then executed a persistent, uncorrected slot/target misread that produced 30+ consecutive failed_precondition deposits, burning the exact ticks needed to close the gap on power before it went offline at t=3632 and killed the run by t=4615.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "05b5c683c18e49122f063deea454df96f6a562b90c03d70a87a2814cd661da06",
+  "usage": {
+   "inputTokens": 26392,
+   "outputTokens": 5063,
+   "totalTokens": 40012,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.15769,
+  "wall_s": 44.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:20:46Z"
+ }
+}

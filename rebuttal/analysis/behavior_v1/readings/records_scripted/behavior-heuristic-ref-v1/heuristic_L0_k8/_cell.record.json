@@ -1,0 +1,224 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_L0_k8",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate",
+  "seed=1",
+  "seed=2",
+  "seed=3"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 idle fraction median: 0.001"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell-level aggregate digest rather than a single-episode trace, reporting three seeds of the heuristic K=8 controller on level0_1x from t=0 to t=18000. All three seeds reached the horizon at t=18000 with outcome=win and first_offline=None, indicating no subsystem ever went offline across the episode. Deposit counts climbed steadily from 16 at t=2000 to 30 at t=4000, 52 at t=8000, and 103 at t=18000, showing sustained resource delivery throughout the horizon. The median cycle length of 592 ticks and near-zero idle fraction of 0.001 held identically across all three seeds, suggesting highly consistent, low-idle behavior with no variance between seeds. No offline interval, error, or failure is reported anywhere in the digest through t=18000.",
+ "notable_failure": null,
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "cross_seed_deposit_variance",
+   "definition": "variance or spread of deposits-by-tick counts across seeds at fixed tick checkpoints (2000, 4000, 8000, 18000), computed from the per-seed deposit dictionaries",
+   "why": "this episode shows identical deposit counts across all three seeds at every checkpoint, suggesting either genuine determinism of the K=8 heuristic or an artifact of the aggregation/rounding in the digest that a finer-grained metric could distinguish",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:30 8000:52 18000:103"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k8 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.001"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 592t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 seed=1 outcome=win first_offline=None deposits={'2000': 16, '4000': 30, '8000': 52, '18000': 103} cycle_med=592 idle=0.001"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k8 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 survival min/p25/median/p75/max=18000/18000/18000/18000/18000"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the per-agent cycle tables (T), event logs (E), and controller turn-use (C) sections show for individual seeds, since this digest only presents cell-level aggregates?",
+  "Are the identical deposit counts across all three seeds a genuine artifact of a deterministic heuristic, or does the underlying per-seed trace show variation smoothed out by aggregation?",
+  "What is the batching pattern (slots per trip) and lane division between the two agents, since no cycle-level (T) data is present in this digest?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate summary (A section only) with no cycle table (T), event log (E), controller turn use (C), compaction summaries (S), or reasoning (R) sections, so most codebook codes cannot be evaluated from this material alone.",
+  "Per-seed deposit dictionaries are identical across seeds 1, 2, and 3, which may reflect either a deterministic scripted heuristic or a loss of seed-level granularity in the aggregation."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest only contains the cell aggregate (A) section for a scripted heuristic reference run (heuristic_L0_k8), not a full single-episode digest with cycle tables, event logs, or model reasoning. Most codebook codes require T/E/C/S/R sections that are absent here, so coding is necessarily sparse and rubric verdicts for R2, R4, R6, R7, R8, R10, and R12 are marked not_applicable due to missing per-agent and per-decision data. The three seeds show identical win outcomes at t=18000 with no offline lanes, consistent with a strong, low-variance scripted controller on the level0_1x config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "59d7edca1e67d5c49e72e9aa05cdc78bd052df7bcb54152373adcc81c6e5247f",
+  "usage": {
+   "inputTokens": 456,
+   "outputTokens": 2610,
+   "totalTokens": 11623,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04309,
+  "wall_s": 23.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:25:11Z"
+ }
+}

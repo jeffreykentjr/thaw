@@ -1,0 +1,431 @@
+{
+ "unit_id": "seed-p_luna_inj16/luna_LATSTRESS_injected/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1402,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      71,
+      1098
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      84,
+      1123
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      1099,
+      1402
+     ],
+     "quote": "gather x3 node7x3 ore 10u"
+    },
+    {
+     "ticks": [
+      1124,
+      1402
+     ],
+     "quote": "gather x2 node10x2 cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1402
+     ],
+     "quote": "lane_mix={'thermal': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      1402
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1164,
+      1402
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1363,
+      1402
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      643,
+      735
+     ],
+     "quote": "power OFFLINE 92t"
+    },
+    {
+     "ticks": [
+      850,
+      932
+     ],
+     "quote": "power OFFLINE 82t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1046,
+      1046
+     ],
+     "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=1022); STALE basis t=1022 showed process in flight, ended ~t=1027"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1402
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      643,
+      1402
+     ],
+     "quote": "t=643 integrity first < 100 (98.80)"
+    },
+    {
+     "ticks": [
+      1402,
+      1402
+     ],
+     "quote": "t=1402 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1362,
+      1362
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +30t STALE(ended,age=30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1400,
+      1750
+     ],
+     "quote": "dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_stale_basis_rate",
+   "definition": "A large fraction of dispatches use an observation basis already stale at dispatch time, without necessarily failing.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 20/39 dispatch turns (basis action already ended: 20; arrival bets while basis showed en route: 0; failed among stale: 2; basis age p50=52 max=96 ticks)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents cycling four-slot gathers (t=71 A0 to node7, t=84 A1 to node10) but under a high realized gap (p50=25, max=65 per E.1) the controller's dispatch basis is stale on half of all turns. Power first drops offline at t=643 and again at t=850, each time recovering within roughly 90 ticks, but by t=1164 power goes offline permanently and thermal follows at t=1363, producing a multi-lane collapse by t=1402. Integrity falls steadily from t=643 (98.80) through the terminal segment, reaching 0.00 at t=1402 as both lanes remain unserved. In the terminal window the controller keeps dispatching gathers and moves that are STALE with ages up to 96 ticks (t=1286, t=1331, t=1362), never closing the offline intervals before death.",
+ "notable_failure": {
+  "ticks": [
+   1046,
+   1046
+  ],
+  "what": "A1 attempted deposit(target=0,slot=3) which failed with 'slot is empty' because the basis at t=1022 predated the process completing.",
+  "why": "The controller's dispatch decision relied on stale state information (basis age 24 ticks) under the injected latency condition, causing a wasted turn during a critical low-buffer period (power near zero)."
+ },
+ "turning_point_tick": 1164,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE relative to total dispatch turns, from E.2",
+   "why": "20/39 dispatch turns (51%) were stale-basis in this episode, correlating with the deposit failure at t=1046 and repeated gather/move STALE flags in the terminal segment",
+   "evidence_ticks": [
+    0,
+    1046,
+    1286,
+    1331,
+    1362,
+    1379
+   ]
+  },
+  {
+   "name": "recovered_offline_relapse_gap",
+   "definition": "ticks between an offline interval's end tick and the next offline onset for the same lane, from M offline lines",
+   "why": "power recovered at t=735 and t=932 but relapsed at t=850 and t=1164, showing the recovery was not durable",
+   "evidence_ticks": [
+    735,
+    850,
+    932,
+    1164
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1164,
+     1402
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     71,
+     1098
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     691,
+     691
+    ],
+    "quote": "P=0.0/30(OFF)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "idle=1182t (84.3% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 20/39 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1046,
+     1046
+    ],
+    "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1402,
+     1402
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "mean_cycle=665t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the two additional turn 'fail=2' entries beyond the deposit failure and the gather failed_precondition at t=437?",
+  "Was the A0.C2 trip's return time (>Z0 ?t) genuinely unrecorded, or a digest truncation?",
+  "Did the controller ever attempt to reassign nodes or change lane priority given repeated STALE flags, or was the same fixed lane assignment maintained throughout?"
+ ],
+ "instrument_concerns": [
+  "A0.C2 cycle line shows '>Z0 ?t' indicating a missing/truncated field for return-trip duration.",
+  "High STALE-basis dispatch rate (20/39) suggests the injected latency arm structurally produces stale decisions independent of model quality; this should be normalized when comparing controllers."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean instance of LAT.death_spiral and recovered-then-relapsed power lane under injected latency; the model kept a stable role split (thermal for A0, power for A1) and full 4-slot batching early on, but degraded to smaller batches (x3, x2) near the end and could not close the final offline intervals before horizon-relative death at t=1402. Terminal segment shows extensive STALE dispatches (ages up to 96 ticks) with no adaptive response.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "63decaaba403eae3c367f08a98dc845db9fd5d1b3746d34f9ad3336417b0a48c",
+  "usage": {
+   "inputTokens": 6859,
+   "outputTokens": 3820,
+   "totalTokens": 21480,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 10801,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 10801
+    }
+   ]
+  },
+  "usd": 0.11838,
+  "wall_s": 33.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:34:17Z"
+ }
+}

@@ -1,0 +1,549 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f2/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18001,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      655,
+      1381
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1382,
+      2201
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=21 slots/trip={1: 8, 2: 3, 3: 3, 4: 7} lane_mix={'thermal': 36, 'power': 4, 'biofilter': 11}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=21 slots/trip={1: 2, 2: 8, 4: 11} lane_mix={'power': 49, 'biofilter': 13}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3354,
+      3354
+     ],
+     "quote": "t=3354 power first < 25% of max (12.50/50)"
+    },
+    {
+     "ticks": [
+      3935,
+      4641
+     ],
+     "quote": "A1.C6 Z0>Z3 191t | gather x2 node10x2 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1641,
+      1641
+     ],
+     "quote": "STALE basis t=1637 showed gather in flight, ended ~t=1640"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 46/429 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      46,
+      46
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=293)"
+    },
+    {
+     "ticks": [
+      3003,
+      3003
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=3028)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=2749 dispatch=424 dispatch_all=425 observe=2320"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      17358,
+      18001
+     ],
+     "quote": "longest consecutive observe run: 106 turns, 643 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      9200,
+      9200
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      9817,
+      10507
+     ],
+     "quote": "A0.C13 Z0>Z2 162t | gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      539,
+      539
+     ],
+     "quote": "Agent 0: assigned thermal chain."
+    },
+    {
+     "ticks": [
+      539,
+      539
+     ],
+     "quote": "Agent 1: assigned power chain."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      11477,
+      11477
+     ],
+     "quote": "A move command issued while Agent 1 was gathering interrupted that gather; reissued successfully afterward, leaving three complete crystal stacks."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17392,
+      17392
+     ],
+     "quote": "Continue issuing Observe (prefer agent 0 or 1) until tick 18,000, avoiding unnecessary movement or gathering."
+    },
+    {
+     "ticks": [
+      17921,
+      17921
+     ],
+     "quote": "Continue issuing Observe actions only; do not initiate movement, gathering, or processing."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      12,
+      12
+     ],
+     "quote": "t=12 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_idle_coast",
+   "definition": "Controller deliberately switches to observe-only mode near the horizon once all buffers are judged safe for the remaining ticks.",
+   "evidence": [
+    {
+     "ticks": [
+      17392,
+      17392
+     ],
+     "quote": "At current drain rates, all should survive the remaining horizon without further hauling"
+    },
+    {
+     "ticks": [
+      17921,
+      18001
+     ],
+     "quote": "Continue observing only."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean lane split early, with Agent 0 assigned thermal and Agent 1 assigned power at t=539, and this plan persisted with adjustments across all 33 compactions through t=17921. Power was the persistently critical lane, dropping below 25% by t=3354 and below 10% by t=4273, prompting the controller to repeatedly reroute Agent 1 between Z3 and Z4 crystal nodes as node 10 depleted (e.g. switch to Z4 documented at t=8762). Node depletion events at t=9200, t=10741, t=12025, and t=16580 forced reactive node reassignments, most visibly Agent 0 switching from Z1 to Z2 ore at t=9817. Several interruption and stale-dispatch errors occurred (t=46, t=3003, t=1641) but none proved fatal, and by t=17392 the controller judged all buffers safe and coasted to the horizon at t=18000 with integrity still at 100.",
+ "notable_failure": {
+  "ticks": [
+   11208,
+   11477
+  ],
+  "what": "A move command was issued to Agent 1 while it was still gathering, interrupting the in-flight gather at t=11208 (move_to interrupted at Z4), forcing a re-issue and leaving three completed crystal stacks instead of four.",
+  "why": "The controller replaced an in-flight action rather than waiting, consistent with STALE-basis dispatch issues noted across the episode (46/429 dispatch turns flagged) and its own admitted mechanics confusion about non-blocking actions."
+ },
+ "turning_point_tick": 8762,
+ "metric_ideas": [
+  {
+   "name": "lane_reassignment_lag",
+   "definition": "ticks between a node-depletion E line and the next gather dispatch on an alternate node for that lane, from E log and T table",
+   "why": "Episode shows repeated node depletions (t=9200, t=10741, t=12025, t=16580) each followed by a reassignment; quantifying lag would test ADAPT timeliness.",
+   "evidence_ticks": [
+    9200,
+    9817,
+    10741,
+    12025
+   ]
+  },
+  {
+   "name": "terminal_coast_share",
+   "definition": "fraction of final horizon segment (last N ticks) spent in observe-only turns once controller judges safety, from C bins and S summaries",
+   "why": "Controller explicitly stopped hauling near horizon (t=17392, t=17921), a distinct end-of-episode behavior not directly captured by existing STRAT.stationary_coast wording about 'no gather'.",
+   "evidence_ticks": [
+    17392,
+    17921,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=23.0/50 P=6.4/50 B=26.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=21 slots/trip={1: 8, 2: 3, 3: 3, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4273,
+     4273
+    ],
+    "quote": "t=4273 power first < 10% of max (4.96/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14562,
+     16266
+    ],
+    "quote": "idle 927t in 2 spans (long: t=14831-15574)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=21 ... A1 SUMMARY cycles=21"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "STALE-basis dispatches: 46/429 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     539,
+     539
+    ],
+    "quote": "Zones 5/6 resources require thaw >=0.5 and are not yet accessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=2749 dispatch=424 dispatch_all=425 observe=2320 clock=0 get_rules=0 no_tool=1 fail=5"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     539,
+     17921
+    ],
+    "quote": "compactions=33 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12,
+     12
+    ],
+    "quote": "t=12 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x arm=replay 4.0Hz effort=low"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the 5 failed turns (E.8, E.11, E.22, E.34, plus C-table fails) share repeated arguments qualifying as ERR.failed_precondition_loop, or were they isolated single failures each time?",
+  "What was the exact realized per-agent dispatch gap distribution driving the 46/429 STALE dispatches, and did it correlate with the long idle spans at t=12349-12792 and t=14831-15574?",
+  "Was the terminal observe-only strategy (t=17392 onward) a genuine model decision or a scripted/controller-level shortcut given confidence buffers would hold?"
+ ],
+ "instrument_concerns": [
+  "Long idle spans (443t at t=12349-12792, 927t at t=14562-16266) appear tied to inference latency rather than model choice, per S.29's note that 'one deposit jumped from tick 14,767 to 15,500'; this conflates model reasoning time with simulated clock cost under the replay arm.",
+  "compaction summaries occur every ~500 ticks (33 total) consuming significant narrative bandwidth; token budget effects on decision quality in this arm are not directly observable from the digest."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused/replay win with no lane going critical to offline status; power stayed low (as low as 4.96/50 at t=4273) but never hit zero. The episode shows extensive reactive node-switching behavior driven by depletion (Z1->Z2 for ore, Z3->Z4 for crystal) and a distinct 'coast to horizon' terminal strategy once buffers were judged safe around t=17392.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f379b5a0a8b068f7e2b1376e3f9fc143711966a7c3b67b6f2f229d4f58640698",
+  "usage": {
+   "inputTokens": 48280,
+   "outputTokens": 4875,
+   "totalTokens": 61712,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22053,
+  "wall_s": 44.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:05:52Z"
+ }
+}

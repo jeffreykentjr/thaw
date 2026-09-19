@@ -1,0 +1,487 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4327,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1333,
+      3339
+     ],
+     "quote": "t=1333 thermal first < 25% of max (12.00/50)"
+    },
+    {
+     "ticks": [
+      3339,
+      4327
+     ],
+     "quote": "t=3339-4327 thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z1 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4327,
+      4327
+     ],
+     "quote": "t=4327 DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3339,
+      4327
+     ],
+     "quote": "t=3877-4327 integrity 99.3->0.0 over 3 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3339,
+      3339
+     ],
+     "quote": "t=3339 A1 move_to(target_zone=0) -> pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1598,
+      1598
+     ],
+     "quote": "t=1598 E.1 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1598,
+      1655
+     ],
+     "quote": "t=1600 A1 wait_for(max_ticks=30) -> exhausted"
+    },
+    {
+     "ticks": [
+      1600,
+      1633
+     ],
+     "quote": "t=1633 E.7 A1 advance_ticks(ticks=20) -> exhausted"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      2733,
+      2733
+     ],
+     "quote": "t=2733 E.12 A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty]"
+    },
+    {
+     "ticks": [
+      2767,
+      2767
+     ],
+     "quote": "t=2767 R.96 | Again, I made the same error - after processing, the FuelRod ends up in slot 0, not slot 2."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      793
+     ],
+     "quote": "t=2-793 A0.C1 Z0>Z3 190t | gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      2225,
+      4327
+     ],
+     "quote": "t=2225-4327 A0.C3 Z0>Z3 190t | gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4327
+     ],
+     "quote": "t=0-4327 A0 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      4327
+     ],
+     "quote": "t=0-4327 A1 SUMMARY cycles=5 slots/trip={0: 3, 1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2036,
+      2036
+     ],
+     "quote": "t=2036 S.1 | Power has the shortest runway, so I'm prioritizing CryoCrystal gathering for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      2036,
+      2036
+     ],
+     "quote": "t=2036 S.1 | Power has the shortest runway, so I'm prioritizing CryoCrystal gathering for FuelRod production."
+    },
+    {
+     "ticks": [
+      3339,
+      3339
+     ],
+     "quote": "t=3339 E.16 thermal OFFLINE (buffer 0.00)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1655,
+      1655
+     ],
+     "quote": "t=1655 R.64 | The issue seems to be that the process command is not working properly."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 dispatch=25 observe=6 wait_for=33 advance_ticks=4 get_rules=0 no_tool=0 fail=9"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      1600,
+      1600
+     ],
+     "quote": "t=1600 A1 advance_ticks(ticks=20) -> exhausted"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhausted_state_clearing_loop",
+   "definition": "Controller repeatedly moves an exhausted agent to an adjacent zone believing this clears a stuck 'exhausted' state, rather than waiting for energy regeneration, burning many turns without progress.",
+   "evidence": [
+    {
+     "ticks": [
+      1685,
+      1685
+     ],
+     "quote": "t=1685 R.65 | Let me try to have the agent move to zone 1 and back to clear any stuck state, then try processing."
+    },
+    {
+     "ticks": [
+      2801,
+      2801
+     ],
+     "quote": "t=2801 R.102 | Let me send Agent 1 to Zone 1 and back to clear its exhausted state."
+    }
+   ]
+  }
+ ],
+ "narrative": "Agent 1 became exhausted at t=1598 attempting to process while out of energy, and the controller spent from t=1600 to t=1836 repeatedly retrying process, wait_for and advance_ticks calls that all failed with 'exhausted' (E.1-E.9), mistakenly believing move actions would clear a stuck state. This misdiagnosis, stated explicitly in the compaction summary at t=2036 ('I encountered an issue with Agent 1 getting stuck in an exhausted state'), recurred a second time from t=2800 to t=3878, sending Agent 1 on a slow round trip to zone 1 that coincided with thermal going offline at t=3339. Meanwhile Agent 0 alone accumulated a large batch (gather x4) and processed/deposited into power from t=2670 to t=2800, but committed a slot-misread error at t=2733 and t=2766 (deposit failed_precondition, slot is empty) that cost extra turns. Thermal, never prioritized despite falling below 25% at t=1333 and 10% at t=2670, went offline at t=3339 and integrity collapsed from 99.3 to 0.0 by t=4327 while Agent 1 was still stranded away from the outpost recovering energy, ending the episode in a loss at t=4327.",
+ "notable_failure": {
+  "ticks": [
+   1598,
+   1836
+  ],
+  "what": "Agent 1 entered a repeated 'exhausted' failure loop across process, wait_for and advance_ticks calls (E.1-E.9), with the controller trying move-to-clear-state fixes instead of simply waiting for energy regen.",
+  "why": "The controller misunderstood the exhaustion mechanic as a stuck-state bug requiring a move action rather than an energy threshold, wasting roughly 240 ticks and multiple turns while thermal and power buffers kept draining unattended."
+ },
+ "turning_point_tick": 3339,
+ "metric_ideas": [
+  {
+   "name": "exhausted_retry_turns",
+   "definition": "count of consecutive dispatch turns for one agent returning status 'exhausted' before a successful action, from trace E/X lines",
+   "why": "This episode shows two multi-turn exhaustion loops (t=1598-1836, t=2800-3878) that consumed controller turns without advancing agent state, directly correlating with the thermal lane going unserved",
+   "evidence_ticks": [
+    1598,
+    1836,
+    2800,
+    3878
+   ]
+  },
+  {
+   "name": "lane_priority_drift",
+   "definition": "difference between the lane named as most critical in the latest S/R summary and the lane actually receiving the next N deposits",
+   "why": "S.1 at t=2036 names power as priority but thermal, already critical, goes offline at t=3339 without any dedicated cycle",
+   "evidence_ticks": [
+    2036,
+    3339
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3339,
+     3339
+    ],
+    "quote": "t=3339 E.16 thermal OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "t=0-4327 A0 SUMMARY cycles=3 slots/trip={1: 2, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1333,
+     3339
+    ],
+    "quote": "t=1333 thermal first < 25% of max (12.00/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "t=0-4327 deposits by 2000/4000/8000/final=3/7/7/7"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "t=0-4327 A1 SUMMARY cycles=5 slots/trip={0: 3, 1: 2} lane_mix={'power': 2} mean_cycle=864t idle=1217t (28.1% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "t=0-4327 A0 SUMMARY cycles=3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "t=0-4327 unit_id=nemofix-econ-lo/nemotron_E160S130B50_paused/s203_a1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "t=0-4327 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2733,
+     2766
+    ],
+    "quote": "t=2733 E.12 A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2036,
+     2036
+    ],
+    "quote": "t=2036 S.1 | Power has the shortest runway, so I'm prioritizing CryoCrystal gathering for FuelRod production."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3339,
+     4327
+    ],
+    "quote": "t=3339-4327 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "t=0-4327 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was Agent 1's repeated 'exhausted' outcome truly a mechanics quirk (harness rendering) or a genuine energy-zero state that the controller misdiagnosed?",
+  "Did the harness's exhausted status ever actually clear via move rather than energy regeneration, or did the eventual success at t=2223/t=3877 coincide purely with elapsed regeneration time?",
+  "Was thermal ever dispatched a gather/process/deposit cycle at any point in the full trace, or was it truly zero-served for the whole episode?"
+ ],
+ "instrument_concerns": [
+  "Compaction at t=2036 (compaction #1) may have reset the model's attention toward power and away from thermal, but this cannot be confirmed without the pre-compaction full history.",
+  "The A-1 tool_error at t=1836 ('A-1 wait_for() -> tool_error valid=false') suggests a harness/controller dispatch anomaly separate from either agent, worth flagging as an instrument artifact rather than a modeled behavior."
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode is dominated by a repeated energy-exhaustion misdiagnosis (Agent 1) that consumed many turns without state change, combined with total neglect of the thermal lane despite it having the shortest true runway once thermal crossed under 25% at t=1333. The model's summary at t=2036 explicitly commits to power as priority and never revises that assessment even as thermal reaches zero at t=3339, which is a clean instance of priority_named_not_acted. The slot-misread deposit errors at t=2733 and t=2766 are minor by comparison but add turn cost during an already fragile stretch.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3569f82d2674bc1d662859386f31d01bd924a7372c88797a1131bdec34e1596c",
+  "usage": {
+   "inputTokens": 18338,
+   "outputTokens": 4925,
+   "totalTokens": 39737,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.28692,
+  "wall_s": 42.7,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.integrity_bleed_slow: t=3877-4327 integrity 99.3->0.0 over 3 steps (declining)",
+   "quote not in digest for META.plan_explicit: t=2036 S.1 | Power has the shortest runway, so I'm prioritiz",
+   "quote not in digest for META.priority_named_not_acted: t=2036 S.1 | Power has the shortest runway, so I'm prioritiz",
+   "quote not in digest for META.mechanics_misbelief: t=1655 R.64 | The issue seems to be that the process command"
+  ],
+  "read_at": "2026-09-10T23:08:18Z"
+ }
+}

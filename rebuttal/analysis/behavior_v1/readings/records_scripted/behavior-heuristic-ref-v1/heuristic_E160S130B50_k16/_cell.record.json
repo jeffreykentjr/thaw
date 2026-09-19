@@ -1,0 +1,217 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13176,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13176
+     ],
+     "quote": "t=0-13176 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell-level aggregate over three seeds rather than a single-episode trace, spanning t=0 to t=13176 with all three seeds losing at the same terminal tick. The first-offline-lane histogram at t=0-13176 shows power failing in all three seeds, consistent with a systematic power-lane shortfall rather than a one-off event. Deposit medians reported at t=2000, t=4000, t=8000, and t=18000 (16, 29, 60, 85) show the deposit column reported past the terminal tick of 13176, suggesting the deposits-by-tick bins extend beyond the actual episode horizon reached. The idle fraction median of 0.132 and cycle-length median of 768t at t=0-13176 are the only behavioral granularity available at this aggregation level; no per-cycle (T), per-event (E), controller-turn (C), or reasoning (S/R) detail is present in this digest.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   13176
+  ],
+  "what": "All three seeds lost with power as the first-offline lane, per the histogram power:3 at t=0-13176",
+  "why": "The digest gives no cycle-level or event-level detail to explain why power specifically ran short; only the aggregate first-offline-lane histogram and deposit medians are available"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deposit_share",
+   "definition": "fraction of total deposits at each tick bin (2000/4000/8000/18000) directed to the power lane specifically, computed from per-lane deposit counts if available in the underlying trace",
+   "why": "the cell-level digest shows power as the uniform first-offline lane across all three seeds but does not break down deposits by lane, so this metric would test whether power was systematically under-served relative to its drain",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 cycle-length median (median of per-seed medians): 768t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 idle fraction median: 0.132"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 idle fraction median: 0.132"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 cell=behavior-heuristic-ref-v1/heuristic_E160S130B50_k16"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the actual episode horizon versus 13176, given that deposit medians are reported up to tick 18000 in the bins?",
+  "What are the per-seed cycle tables (T), event logs (E), and controller-turn (C) counts that underlie this aggregate?",
+  "Was the power lane ever above 40 percent buffer at any point before failing, to assess reactive versus starved refill patterns?",
+  "Which zone/lane did the heuristic assign to which agent, since no per-agent or per-cycle detail is present in this digest?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level (multi-seed) aggregate summary, not a single-episode trace; no A<agent>.C<n> cycle lines or E.<n> event lines are present, so most codebook evidence rules requiring cycle/event citations cannot be applied",
+  "Deposit-by-tick bins list a 18000 key even though survival/terminal tick is 13176, suggesting the bin definitions are fixed across configs regardless of actual horizon reached, which could mislead lane-supply calculations",
+  "No R/S sections present, so META and R-code judgments cannot be made"
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually coarse: it is a three-seed cell aggregate with only summary statistics (survival, deposits-by-tick, cycle-length median, idle fraction) and no cycle table, event log, controller turn counts, or reasoning traces. Most codebook codes and several rubric dimensions cannot be assessed and are marked not_applicable or omitted for lack of qualifying evidence. The single clear, well-supported finding is a uniform power-lane failure across all three seeds at the shared terminal tick of 13176.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "83d21f2c1a5a0a64b9ca37a98088292ae2a152c0b9699bc32da13bdf13222ca4",
+  "usage": {
+   "inputTokens": 472,
+   "outputTokens": 2527,
+   "totalTokens": 11556,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04189,
+  "wall_s": 25.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:19:00Z"
+ }
+}

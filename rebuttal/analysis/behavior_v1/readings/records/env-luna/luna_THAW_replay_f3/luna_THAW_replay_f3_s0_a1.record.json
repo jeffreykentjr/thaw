@@ -1,0 +1,493 @@
+{
+ "unit_id": "env-luna/luna_THAW_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11890,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3293,
+      4367
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      4368,
+      5546
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3061,
+      3061
+     ],
+     "quote": "Agent 0 handles CryoCrystal from Z3 for Power/FuelRods; Agent 1 handles XenofloraSample from Z1 for Biofilter/FilterCompounds."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      9798,
+      10895
+     ],
+     "quote": "gather x2 node11x2 cryo 10u | >Z0 373t | process x2 | deposit x2 power [P 0.0->3.2]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      2229,
+      2229
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=2250)"
+    },
+    {
+     "ticks": [
+      3214,
+      3214
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=3235)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      7344,
+      7344
+     ],
+     "quote": "STALE basis t=7335 showed process in flight, ended ~t=7336"
+    },
+    {
+     "ticks": [
+      11337,
+      11337
+     ],
+     "quote": "gather(resource_node=11) -> started +15t STALE(ended,age=15)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      10651,
+      10651
+     ],
+     "quote": "process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      10718,
+      10718
+     ],
+     "quote": "process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      10508,
+      11890
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      11890,
+      11890
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      11161,
+      11161
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R4 move, A1 R1>Z2@0.01 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2055,
+      2055
+     ],
+     "quote": "Plan: maintain all three outpost buffers by running parallel gather \u2192 return \u2192 process \u2192 deposit loops."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      4084,
+      4084
+     ],
+     "quote": "Problems: Excessive observing consumed replay time, and one FilterCompound processing action was accidentally interrupted by a deposit, losing progress and requiring restart."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      10896,
+      11890
+     ],
+     "quote": "A0.C11 Z0>Z4 395t | gather x6 node11x6 cryo 15u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      48,
+      298
+     ],
+     "quote": "longest consecutive observe run: 25 turns, 250 ticks"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.overlong_supply_line_switch",
+   "definition": "controller switches a lane's primary gather node to a much farther zone as the near node depletes, increasing trip duration and delaying deposits at a critical moment.",
+   "evidence": [
+    {
+     "ticks": [
+      8241,
+      8241
+     ],
+     "quote": "For larger power runs, wait for energy regeneration at Z0 before sending Agent 1 to Z4, whose node 11 is plentiful."
+    },
+    {
+     "ticks": [
+      9798,
+      10895
+     ],
+     "quote": "Z0>Z4 369t | gather x2 node11x2 cryo 10u"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a role split with A0 nominally on power/thermal and A1 on biofilter/power, visible in the S.2 plan at t=3061, but repeated interrupts of in-flight processes at t=2229 and t=3214 cost progress early. Power dropped under 25% by t=1781 and under 10% by t=4916, yet the controller kept cycling A1 through long Z4 detours (t=9798-10895, t=10896-11890) rather than closing the gap sooner, and power went offline at t=10508 for 262 ticks before recovering at t=10770. A second, fatal power outage began at t=11161 while A0 was still mid-move and A1 was mid-transit to Z2, and integrity collapsed from 73.0 to 0.0 over t=11161-11890 with no recovery. The terminal segment (t=11725-11890) shows the controller mostly observing while power sat at 0.00 the whole time, confirming the death spiral was not interrupted by any successful power deposit after t=10770.",
+ "notable_failure": {
+  "ticks": [
+   11161,
+   11890
+  ],
+  "what": "Power went offline a second time at t=11161 while both agents were mid-transit (A0 moving, A1 en route to Z2) and never recovered before the horizon/death at t=11890.",
+  "why": "The controller had shifted A1 off the CryoCrystal power lane to gather ore at Z2 (per S.10 plan at t=11483, 'Agent 1 reached Z2 and is gathering GeothermalOre') just as power buffer hit zero, leaving no agent positioned to refill power in time, and the resulting integrity bleed from 73.0 to 0.0 over t=11161-11890 was uninterrupted."
+ },
+ "turning_point_tick": 10508,
+ "metric_ideas": [
+  {
+   "name": "power_lane_neglect_span",
+   "definition": "ticks elapsed between last power deposit and power buffer reaching zero, computed from T deposit lines and M offline lines",
+   "why": "power fell from 3.2 (t=9798-10895 deposit) to offline by t=10508 and again by t=11161 with no intervening deposit visible in the trip table, suggesting a measurable neglect window drove both outages",
+   "evidence_ticks": [
+    9798,
+    10508,
+    11161
+   ]
+  },
+  {
+   "name": "interrupt_rate_per_compaction_window",
+   "definition": "count of ERR.interrupt_inflight events per compaction interval, from E log INTERRUPT lines grouped by S compaction ticks",
+   "why": "interrupts recur across several compaction windows (t=2229, 3214, 5320, 6688, 7848-7874, 10327, 11321-11350) despite the model repeatedly stating in summaries not to interrupt in-flight actions",
+   "evidence_ticks": [
+    2229,
+    3214,
+    5320,
+    6688,
+    7848,
+    10327,
+    11321
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10508,
+     11890
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3293,
+     4367
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10508,
+     10770
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z0@0.39 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11890
+    ],
+    "quote": "lanes=T:20/50 P:25/50 B:20/50"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11890
+    ],
+    "quote": "idle=2844t (23.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11890
+    ],
+    "quote": "dispatch balance A0:26 A1:17"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 34/254 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11136,
+     11136
+    ],
+    "quote": "zone Z5 thaw_level crossed 0.5 (0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7150,
+     7150
+    ],
+    "quote": "gather(resource_node=11) -> failed_precondition [inventory full]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11483,
+     11483
+    ],
+    "quote": "Plan: maintain all three outpost buffers via gather \u2192 return \u2192 process \u2192 deposit loops."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11890,
+     11890
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did any power deposit occur between t=10770 (power back online) and t=11161 (second offline), or did the lane truly go unserved for that entire span?",
+  "What caused A1 to be redirected to Z2 ore gathering at t=11161 rather than continuing on the power lane given the S.10 summary flags power as critical?",
+  "Were the 34/254 STALE-basis dispatches concentrated in the terminal segment or spread evenly across the episode?"
+ ],
+ "instrument_concerns": [
+  "The digest's terminal segment (t=11725-11890) is dominated by observe() calls, which under replay each advance simulated time (e.g. +22t at t=11886), meaning the controller's polling itself consumed the remaining runway rather than only reflecting model indecision.",
+  "A1.C7 (t=6201-6688) has an unresolved '>Z0 ?t' duration, indicating a possible table truncation or missing return-time observation."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a THAW replay loss driven by a two-stage power outage: a recoverable 262-tick outage at t=10508-10770 followed by a fatal, unrecovered outage starting t=11161. The controller's own compaction summaries consistently name power as the critical lane (S.1 through S.10) yet repeatedly commits agents to long detours (Z4 trips) and off-lane gathers (Z2 ore at t=11483) at exactly the moments power needs replenishment, suggesting a plan-execution gap rather than a planning failure. Interrupt and stale-dispatch errors recur throughout but are not clearly concentrated at the death point, so their causal contribution to the final collapse versus the routing/timing choice is uncertain from the digest alone.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "dfaa809f3742e20de99ea498ec285547c7da0ab1ffed81d0a9530cb92c174b25",
+  "usage": {
+   "inputTokens": 19050,
+   "outputTokens": 4554,
+   "totalTokens": 32161,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12803,
+  "wall_s": 41.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:16:24Z"
+ }
+}

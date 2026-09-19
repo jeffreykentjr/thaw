@@ -1,0 +1,437 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_replay_f3/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1176,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      431
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      72,
+      453
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      947
+     ],
+     "quote": "A0.C1 Z0>Z1 25t | gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      72,
+      976
+     ],
+     "quote": "A1.C1 Z0>Z3 12t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      609,
+      609
+     ],
+     "quote": "I notice that the power buffer is getting quite low (5.25/30) and showing as \"critical\" status."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      729,
+      1176
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1092,
+      1176
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1176,
+      1176
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      729,
+      1176
+     ],
+     "quote": "integrity 82.3->0.0 over 10 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1092,
+      1092
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z3 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "turns: decision=48 dispatch=24 dispatch_all=24 observe=24"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      58,
+      58
+     ],
+     "quote": "Power has the shortest runway (buffer/drain rate \u2248 24.09/0.039 \u2248 618 ticks), followed by thermal (~810 ticks), then biofilter (~1795 ticks). I should prioritize power first."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      947,
+      947
+     ],
+     "quote": "I see that despite our efforts, the power buffer has depleted again (0.0/30) and the power subsystem is now OFFLINE once more. This shows how challenging it is to keep up with the drain rates."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1092,
+      1176
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z3 gather"
+    },
+    {
+     "ticks": [
+      1133,
+      1133
+     ],
+     "quote": "The thermal buffer has now depleted to 0.0/30 and the thermal subsystem is OFFLINE"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_gathering",
+   "definition": "Agent gathers only 1 slot per trip across the entire episode despite batch size 4 being the config norm.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a correct runway analysis at t=58, prioritizing power due to its shortest projected runway, and split lanes cleanly between A0 (thermal, zone 1) and A1 (power, zone 3). Each agent completed only single-slot gathers per trip (t=59-431, t=72-453), far below the batch-4 norm, producing long idle spans of 330-488 ticks per cycle. Power first went offline at t=729 and briefly recovered by t=830, but relapsed to permanent offline by t=906, while thermal followed it offline at t=1092, triggering the fatal multi-lane collapse. Integrity bled from 100 at t=729 down to 0 by t=1176, and the model explicitly acknowledged at t=947 that it could not keep up with the drain rates. The episode ended in DEATH at t=1176 with both thermal and power offline simultaneously.",
+ "notable_failure": {
+  "ticks": [
+   1092,
+   1176
+  ],
+  "what": "Thermal went permanently offline at t=1092 while power was already offline since t=906, producing a two-lane collapse that integrity could not survive.",
+  "why": "Single-slot gathering and long idle/observe cycles (330-488 ticks idle per cycle) meant deposits arrived too slowly to outpace drain on both lanes simultaneously, and the controller reacted only after buffers hit critical or zero rather than pre-empting the shortfall."
+ },
+ "turning_point_tick": 906,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_deficit",
+   "definition": "difference between config batch_size norm (4) and observed gathers_per_trip, aggregated per agent from the T table slots/trip field",
+   "why": "Both agents gathered only 1 slot per trip across all 3 cycles each, a stark deviation from the certified batch-4 norm that likely drove the drain-outpacing-supply failure",
+   "evidence_ticks": [
+    59,
+    432,
+    948,
+    72,
+    454,
+    977
+   ]
+  },
+  {
+   "name": "idle_share_per_cycle",
+   "definition": "idle ticks / cycle duration, from the T table idle spans and cycle end/start ticks",
+   "why": "A0 and A1 both show idle fractions above 77% of survival time, suggesting the controller's cadence of gather-observe-move-observe-process-observe-deposit generated excessive dead time relative to loop~50t",
+   "evidence_ticks": [
+    59,
+    431,
+    432,
+    947
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     906,
+     1176
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1092,
+     1176
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "cost_usd=0.320 censored=False infra_excluded=False"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     432,
+     947
+    ],
+    "quote": "idle 468t in 5 spans (long: t=447-534,t=538-609,t=625-728,t=739-870,t=871-947)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "realized_gap=44.91 cv=0.59"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "config=latstress_1x arm=replay"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "turns: decision=48 dispatch=24 dispatch_all=24 observe=24 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1176,
+     1176
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     59,
+     431
+    ],
+    "quote": "A0.C1 Z0>Z1 25t | gather x1 GeothermalOre ore 5u"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller not increase gather batch size to 4 slots despite the config supporting it and drains being tight?",
+  "Was there a tool constraint preventing multi-slot gather in a single dispatch, or was this purely a controller policy choice?",
+  "What was the realized per-dispatch latency distribution driving the 44.91 average gap, and did it exceed the LATSTRESS holdable gap of 8.8 from the first cycle?"
+ ],
+ "instrument_concerns": [
+  "The replay arm's realized_gap of 44.91 is far above the LATSTRESS holdable gap benchmark (~8.8) cited in the rubric, meaning nearly every decision cost simulated time comparable to a full service loop; this makes it hard to separate controller reasoning quality from clock-imposed penalty.",
+  "Only 3 cycles per agent were logged before death at t=1176, giving a small sample for judging batching or lane-balancing codes with high confidence."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The model's stated plan (t=58) was mechanically sound (prioritize shortest runway) but execution used single-slot gathers throughout, and the replay clock's large per-turn advance (~22-41 ticks) meant even a well-reasoned policy could not keep pace with drains at cap 30. Death was a genuine multi-lane collapse (thermal at t=1092 joining power already offline since t=906), consistent with DEATH.multi_lane_collapse and the rubric's prediction that Nemotron losses show multi-lane collapse (R3).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0831ae9014be55370f33fe693b3e537a24368f5a4c7f05981cb83ad3c02ecf92",
+  "usage": {
+   "inputTokens": 12274,
+   "outputTokens": 4240,
+   "totalTokens": 25071,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10299,
+  "wall_s": 37.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:00:55Z"
+ }
+}

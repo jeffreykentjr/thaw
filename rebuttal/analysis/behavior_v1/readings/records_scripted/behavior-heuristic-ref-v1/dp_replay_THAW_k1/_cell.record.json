@@ -1,0 +1,252 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_THAW_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-3)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 wins=3 losses=0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 cycle-length median (median of per-seed medians): 904t"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_level_aggregate_only",
+   "definition": "digest provides only cross-seed cell aggregates with no per-agent cycle table, event log, or controller turn data, precluding per-tick behavioral coding",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest reports only a cell-level aggregate across three seeds of the dp_replay_THAW_k1 policy, with all three seeds reaching the horizon at t=18000 with no offline lane recorded (first-offline-lane histogram: none:3). Deposits climbed steadily across the horizon, with a median of 16 by t=2000, 32 by t=4000, 58 by t=8000, and 136 by t=18000, consistent with a controller sustaining supply across all three subsystems to the end. The median cycle length of 904t at t=0-18000 is close to the DP witness round length for THAW (898, per the rubric table), suggesting the replayed policy tracked the certified schedule closely. Idle fraction median of 0.618 across t=0-18000 indicates substantial agent idle time, plausibly reflecting DP rounds where agents are idled when lanes are safe, per the rubric's R5 prediction for dp_replay. No per-cycle, per-event, or per-turn detail is present in this digest, so no finer-grained behavioral codes can be supported.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "no notable failure observed",
+  "why": "all three seeds won cleanly with no offline lane recorded (t=0-18000 first-offline-lane histogram: none:3) and errors=0 (t=0-18000 cell=... errors=0)"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_growth_slope",
+   "definition": "rate of change of cumulative deposits across the deposits-by-tick median checkpoints (2000/4000/8000/18000) from the bin-level cell aggregate",
+   "why": "this episode's digest exposes only checkpoint deposit counts (16/32/58/136), and the slope between checkpoints could quantify whether deposit cadence increases with drain ramp as predicted in R8",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_by_window",
+   "definition": "idle fraction computed per horizon segment rather than as a single episode-median, from per-agent idle spans in the trace",
+   "why": "the single reported idle fraction of 0.618 at t=0-18000 aggregates the whole horizon and cannot distinguish safe-round idling (expected for dp_replay per R5) from problematic idling",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 904t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.618"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:32 8000:58 18000:136"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 904t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the per-agent cycle tables (T), event log (E), and controller turn use (C) show for individual seeds, to support STRAT, COORD, TURN, ERR, ADAPT, LAT, and META codes?",
+  "Is the 0.618 idle fraction concentrated in DP-safe rounds (consistent with R5) or does it reflect avoidable idling?",
+  "What is the batch size per trip (slots gathered) to confirm STRAT.batch4 against the rubric's R2 prediction of 4.0 for dp_replay?",
+  "Were there any offline intervals that were closed before the horizon (WIN.recovered) despite the histogram showing none, or is 'none' definitive for zero offline time?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only the cell-level aggregate section (A); no M milestones, T trip/cycle table, E event log, C controller turn use, S compaction summaries, R model reasoning, or X step list are present, severely limiting the granularity of behavioral coding possible for this unit.",
+  "All three seeds report identical deposits, cycle_med, and idle values, which may indicate deterministic replay of a fixed DP schedule rather than independent stochastic runs, worth confirming against raw seed-level traces."
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest supplied is a coarse cell aggregate only, lacking per-cycle and per-event detail. Most codebook codes require T/E/C/S/R evidence that is absent here, so most codes and several rubric dimensions are marked not_applicable or assigned only at low/medium confidence based on aggregate figures. The identical seed-level statistics across all three seeds suggest this is the deterministic DP-replay reference policy (k=1) rather than an LLM controller, consistent with rubric section 1's description of dp_replay as the certified ideal.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7cc8ba249093c8c5f9fef05ba41a0d4728e50773dbead73b94609c5e8ee82000",
+  "usage": {
+   "inputTokens": 463,
+   "outputTokens": 3245,
+   "totalTokens": 12265,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05263,
+  "wall_s": 28.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:04:14Z"
+ }
+}

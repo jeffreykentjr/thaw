@@ -1,0 +1,161 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k22",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1643,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1643
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1643
+     ],
+     "quote": "idle fraction median: 0.912"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "Across all three seeds the heuristic controller lost by t=1643, well before the LATSTRESS horizon of 3500. Every seed shows the same first-offline lane, power, per the histogram covering t=0-1643. Idle fraction is extremely high at 0.912 across t=0-1643, suggesting the agents spent most of the episode not gathering or transporting despite power draining toward zero. Deposit counts by tick (t=2000, t=3500, t=4000, t=8000 columns) are identical across seeds at 16 each, but these tick labels exceed the terminal tick of 1643, indicating the deposits-by-tick median row reports bins beyond the actual observed survival window. Cycle length median of 660t combined with the short survival window points to only two to three completed cycles before power exhausted the buffer and integrity bled to zero.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   1643
+  ],
+  "what": "All three seeds died with power as the first-offline lane by t=1643, well short of the 3500-tick LATSTRESS horizon.",
+  "why": "Idle fraction of 0.912 across the episode indicates the heuristic controller left agents idle for the vast majority of ticks instead of servicing the power lane before its buffer emptied."
+ },
+ "turning_point_tick": 1643,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_vs_lane_runway",
+   "definition": "ratio of agent idle ticks to total ticks, cross-tabulated against the runway (buffer/drain) of the eventually-failing lane at each idle interval start",
+   "why": "the aggregate idle fraction of 0.912 co-occurring with a uniform power-lane death across all three seeds suggests idle time directly caused the starvation, but the digest cannot show whether idling was forced (waiting on travel/process) or a controller choice",
+   "evidence_ticks": [
+    0,
+    1643
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "idle fraction median: 0.912"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 660t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What produced the 0.912 idle fraction: waiting on the clock gate (K=22), command starvation, or actual scripted idle-safe decisions?",
+  "Why do deposits-by-tick bins (2000, 3500, 4000, 8000) exceed the terminal tick of 1643 -- are these bin labels from a longer reference schedule not reached, or a reporting artifact?",
+  "Is the k22 gating value itself the direct cause of the power lane's collapse, i.e. did the heuristic's replan boundary exceed the power lane's runway?",
+  "What is the per-agent breakdown of the 660t median cycle length, and how many complete cycles occurred before t=1643?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only a cell-aggregate summary (section A) with no T/E/C/S/M/R sections, so no per-cycle, per-event, or per-agent detail is available to support most codebook evidence rules.",
+  "Deposit-by-tick bins (2000, 3500, 4000, 8000) reference ticks past the terminal survival tick of 1643, which is inconsistent and suggests these are fixed reporting checkpoints rather than achieved ticks, possibly misleading if read as episode events."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: only the CELL AGGREGATE block is present, with no per-cycle table, event log, controller-turn counts, or compaction summaries. Most codebook evidence rules require T/E/C/S/M line citations that simply do not exist in this digest, so almost all codes had to be omitted per the cite-or-omit rule. The three seeds are fully homogeneous (identical outcome, first-offline lane, deposits, cycle_med, idle) which is itself notable but not directly attributable to any codebook behavior without finer-grained data.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6b35c12c0a1e17701ed657e43711699f9ad5dddc6ddcc6c439cffe04c30cd9ac",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 2094,
+   "totalTokens": 11116,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.03537,
+  "wall_s": 22.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:27:49Z"
+ }
+}

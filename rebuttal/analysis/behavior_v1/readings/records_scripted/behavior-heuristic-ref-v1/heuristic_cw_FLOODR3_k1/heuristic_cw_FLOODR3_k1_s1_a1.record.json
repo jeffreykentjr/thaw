@@ -1,0 +1,527 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      712
+     ],
+     "quote": "t=21-712 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 A0 SUMMARY cycles=18 gathers/trip={4: 18}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 A0 SUMMARY cycles=18 gathers/trip={4: 18} zone_lanes={'T': 20, 'B/T': 12, 'P': 40}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 A1 SUMMARY cycles=16 gathers/trip={4: 16} zone_lanes={'T': 20, 'B/T': 12, 'P': 32}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      712,
+      1718
+     ],
+     "quote": "t=712-1718 A0.C2 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      2484,
+      3490
+     ],
+     "quote": "t=2484-3490 A1.C4 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5259,
+      6892
+     ],
+     "quote": "t=5259-6892 A0.C7 Z0>Z5>Z3>Z5 139t | gather x4 Z3(P)x4 | >Z0 823t"
+    },
+    {
+     "ticks": [
+      9807,
+      11440
+     ],
+     "quote": "t=9807-11440 A1.C12 Z0>Z5>Z3>Z5 139t | gather x4 Z3(P)x4 | >Z0 823t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      5261,
+      6894
+     ],
+     "quote": "t=5261-6894 A1.C7 Z0>Z5>Z3>Z5 139t | gather x4 Z3(P)x4 | >Z0 823t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      4502,
+      4564
+     ],
+     "quote": "t=4502 A0 gather critical=biofilter(51%) energy=81"
+    },
+    {
+     "ticks": [
+      7755,
+      7817
+     ],
+     "quote": "t=7755 A0 gather critical=power(45%) energy=86"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "log_steps={'move_to': 1, 'gather': 72, 'noop': 17, 'process': 68, 'deposit': 68}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      16404,
+      18000
+     ],
+     "quote": "t=16404 E.18 power at 0% (offline) per controller critical= readout"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      16098,
+      18002
+     ],
+     "quote": "t=16098 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      17802,
+      18002
+     ],
+     "quote": "t=17802-18002 E.20 integrity 21.3->1.1 (declining, until end)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      16404,
+      18002
+     ],
+     "quote": "t=17372 thermal first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      18000,
+      18002
+     ],
+     "quote": "t=18000 100% T=0 P=3 B=11 (OBS t=18002) I=1.3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.flood_freeze_transit_stall",
+   "definition": "An agent commanded across a flood-affected route is frozen mid-transit so the return leg inflates far beyond nominal, producing a multi-hundred-tick service gap the controller never compensates for.",
+   "evidence": [
+    {
+     "ticks": [
+      5259,
+      6892
+     ],
+     "quote": "t=5259-6892 A0.C7 Z0>Z5>Z3>Z5 139t | gather x4 Z3(P)x4 | >Z0 823t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      13629,
+      16665
+     ],
+     "quote": "t=13629-16665 A0.C16 Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 2350t | process x4 | deposit x4"
+    }
+   ]
+  },
+  {
+   "code": "EMG.silent_bin_blackout",
+   "definition": "A full horizon bin with zero logged action starts, indicating both agents were stalled (frozen in transit) with no controller activity recorded.",
+   "evidence": [
+    {
+     "ticks": [
+      14400,
+      16200
+     ],
+     "quote": "t=14400-16200 log_steps=0 {} bin_action_starts=0 | per-agent "
+    }
+   ]
+  },
+  {
+   "code": "EMG.single_agent_endgame",
+   "definition": "For the final segment of the episode only one agent produces logged actions while the other remains stuck in an unfinished cycle.",
+   "evidence": [
+    {
+     "ticks": [
+      16200,
+      18000
+     ],
+     "quote": "t=16200-18000 log_steps=26 {'noop': 2, 'process': 8, 'deposit': 8, 'gather': 8} bin_action_starts=21 | per-agent A0:26"
+    },
+    {
+     "ticks": [
+      13572,
+      18002
+     ],
+     "quote": "t=13572-18002 A1.C16 Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 149t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The scripted commit-window heuristic ran a clean symmetric loop for the first three quarters of the episode: both agents made four-slot trips on the same lanes in lockstep, e.g. at t=21-712 A0.C1 and t=22-714 A1.C1 both gathering thermal x4, and at t=1554 both processing while power sat at 25 percent. Floods at t=5000-7200 and t=9500-11700 were survived via the certified bypass, visible as A0.C7 at t=5259-6892 routing Z0>Z5>Z3>Z5, but the return leg inflated to 823t, and the third flood at t=14000-16200 produced a 2350t return on A0.C16 (t=13629-16665) plus a completely empty bin at t=14400-16200 with bin_action_starts=0. That transit freeze starved power: it hit 0 percent at t=16404 (E.18 with both agents at Z0) and integrity began falling at t=16098, dropping 100.0->56.1 by t=16536. From t=16200 onward only A0 logged actions (per-agent A0:26), so the recovery pushed power back only to 3-5 percent while thermal drained to 1 percent by t=17701, and integrity bottomed at 1.07 at t=18002. The horizon was reached at t=18000 for a win, but a recovered rather than clean one, with the final integrity margin about one percent.",
+ "notable_failure": {
+  "ticks": [
+   13629,
+   16536
+  ],
+  "what": "During the third flood window (E.12 t=14000-16200) both agents were frozen in transit on the zone-3 route; A0.C16's return leg took 2350t, the bin t=14400-16200 logged zero action starts, power went offline at t=16404 and integrity fell 100.0->56.1 by t=16536.",
+  "why": "The heuristic re-targets at commit boundaries but does not pre-empt a flood on the power route: having used the z0->z5->z3 bypass in the first two floods (t=5259, t=9807), it sent both agents straight down Z0>Z3 into the third flood window, so the only lane with the largest drain lost ~2000 ticks of service and integrity nearly ran out before the horizon."
+ },
+ "turning_point_tick": 13629,
+ "metric_ideas": [
+  {
+   "name": "flood_window_transit_stall_ticks",
+   "definition": "Sum over cycles of (realized leg duration - nominal leg duration) for legs overlapping a disaster window, from the cycle table leg durations and the E disaster config/end ticks.",
+   "why": "This episode's two 823t returns and one 2350t return inside flood windows explain the whole integrity loss; nominal-vs-realized leg delta isolates freeze cost from controller latency.",
+   "evidence_ticks": [
+    5259,
+    9807,
+    13629
+   ]
+  },
+  {
+   "name": "bypass_use_rate_per_flood_window",
+   "definition": "Fraction of flood windows in which at least one cycle to the flooded destination routes via zone 5 (cycle route string) versus routes direct.",
+   "why": "The controller used the bypass in the first two windows (t=5259, t=9807) but not in the third (t=13629), and only the third caused an offline lane.",
+   "evidence_ticks": [
+    5259,
+    9807,
+    13629
+   ]
+  },
+  {
+   "name": "zero_action_bin_share",
+   "definition": "Share of horizon bins in the C section with bin_action_starts=0 while any lane runway is below one service loop.",
+   "why": "The t=14400-16200 bin had bin_action_starts=0 immediately before power went offline at t=16404; a computed blackout share would flag this without reading the cycle table.",
+   "evidence_ticks": [
+    14400,
+    16404
+   ]
+  },
+  {
+   "name": "win_integrity_margin",
+   "definition": "integrity_floor at horizon from the M integrity floor line, separating clean wins from near-miss wins.",
+   "why": "This win ended with integrity floor 1.07 at t=18002, materially different from a clean win at 100.",
+   "evidence_ticks": [
+    18002
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16404,
+     16404
+    ],
+    "quote": "t=16404 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 A1 SUMMARY cycles=16 gathers/trip={4: 16}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16200,
+     16404
+    ],
+    "quote": "t=16200 90% T=9 P=1 B=15 (OBS t=16000) I=89.7"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 gathers in a zone not serving the critical lane at dispatch: 11/136"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14400,
+     16200
+    ],
+    "quote": "t=14400-16200 log_steps=0 {} bin_action_starts=0 | per-agent "
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16200,
+     18000
+    ],
+    "quote": "t=16200-18000 log_steps=26 {'noop': 2, 'process': 8, 'deposit': 8, 'gather': 8} bin_action_starts=21 | per-agent A0:26"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "controller=heuristic_cw condition=heuristic_cw_FLOODR3_k1 config=flood_r3bypass_1x arm=k1 K=None"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13629,
+     16665
+    ],
+    "quote": "t=13629-16665 A0.C16 Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 2350t | process x4 | deposit x4"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18002
+    ],
+    "quote": "t=18002 E.21 end of metrics log outcome=win"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     18002,
+     18002
+    ],
+    "quote": "t=18002 integrity floor 1.07"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the agents physically freeze in transit during t=14000-16200 (flood E.12), or were commands simply not issued? The C bin shows bin_action_starts=0 with no per-agent entries, which the digest cannot disambiguate.",
+  "Why did the controller use the z0->z5->z3 bypass in the first two flood windows (A0.C7, A0.C12) but dispatch direct Z0>Z3 into the third (A0.C16, A1.C16)? Was the third dispatch committed before t=14000?",
+  "A1's last cycle A1.C16 runs t=13572-18002 with no process/deposit shown; was A1 stuck, out of energy, or simply truncated at the horizon?",
+  "Exact per-lane deposit counts (bin deposits=128 total) to test R1 against the DP targets of 114/176/72 style splits.",
+  "Buffer values between OBS samples around t=16404 to confirm the offline duration and whether thermal was ever formally offline (M shows T=0 at t=18000 but no offline line)."
+ ],
+ "instrument_concerns": [
+  "E.1 at t=0 warns '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', so interrupt and precondition counts underpinning R9 may be understated.",
+  "Buffers are only sampled from OBS lines every ~500t and from the controller critical= readout, so M milestone values (e.g. t=16200 P=1) and offline onset t=16404 are quantized and may lag the true crossing.",
+  "The flood freeze inflates leg durations (823t and 2350t returns) as a world mechanic, not a controller choice; the 14400-16200 zero-action bin is therefore partly an instrument/world artifact rather than idleness.",
+  "realized_gap=? and cv=? and dispatches=0 in the header mean latency/decision-economy features (R7) cannot be evaluated from this digest.",
+  "Zone membership is inferred ('within interact_range 10.0 of a zone center = in zone'), so the Z0>Z5>Z3>Z5 route reading for ADAPT.flood_detour depends on that inference."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Scripted heuristic reference episode on FLOODR3. Mechanically flawless per-trip behavior (100 percent four-slot batches on 34 cycles, near-zero off-critical gathers at 11/136, zero logged idle) but the third flood window at t=14000-16200 cost roughly 2000 ticks of power service, drove power offline at t=16404, and burned integrity from 100.0 down to a floor of 1.07 at t=18002. The win is technically a WIN.recovered with a one-percent integrity margin; I coded DEATH.integrity_bleed_slow and LAT.death_spiral on the strength of the M/E integrity lines even though the horizon was reached, since integrity never recovered after t=16098 and no lane returned above 11 percent. R11 is not_met despite the win because integrity left 100. Emergent codes capture the freeze-driven transit stall, the zero-action bin, and the single-agent endgame, none of which the codebook names.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7f5993bb2b461b972f9e2d6be82af6c93a67d96c4fc4e1bf5237b1459499a8a2",
+  "usage": {
+   "inputTokens": 15145,
+   "outputTokens": 6557,
+   "totalTokens": 30259,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.73179,
+  "wall_s": 70.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:49:49Z"
+ }
+}

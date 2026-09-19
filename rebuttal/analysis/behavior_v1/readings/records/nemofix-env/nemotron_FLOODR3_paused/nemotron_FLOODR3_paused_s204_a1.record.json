@@ -1,0 +1,366 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_paused/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3835,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      796
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      797,
+      1589
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3835
+     ],
+     "quote": "lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      3835
+     ],
+     "quote": "lane_mix={'power': 3, 'thermal': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2391,
+      2391
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2425,
+      2425
+     ],
+     "quote": "A0 wait_for(ticks=50) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3346,
+      3346
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> started STALE(arrival_bet,age=300)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2743,
+      2743
+     ],
+     "quote": "Assign Agent 1 to thermal (GeothermalOre\u2192HeatCell) and Agent 0 to power (CryoCrystal\u2192FuelRod) for parallelism"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2391,
+      2391
+     ],
+     "quote": "The thermal buffer is now critical at 8.05/50, power is at 15.39/50, and biofilter is at 14.50/50"
+    },
+    {
+     "ticks": [
+      2455,
+      2455
+     ],
+     "quote": "Let me now have agent 1 gather GeothermalOre to make HeatCell for the critical thermal subsystem"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_outage_termination",
+   "definition": "episode ends not from mechanics/death but from an external provider_failure event cutting the run short.",
+   "evidence": [
+    {
+     "ticks": [
+      3835,
+      3835
+     ],
+     "quote": "provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      3835,
+      3835
+     ],
+     "quote": "final_state -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear runway calculation at t=1 identifying power as the shortest-runway lane and committed both agents to CryoCrystal gathering for FuelRod/power through several single-slot round trips (t=2-1589, t=1590-3044). A0 became fully exhausted at t=2391 and could not process its CryoCrystal for over 300 ticks (t=2391-2725), forcing a pivot where A1 was reassigned to thermal via GeothermalOre while A0 rested, as stated explicitly in the compaction summary at t=2743. Thermal recovered modestly from 4.79 to 7.78 by t=3044 through A1's HeatCell deposit, but the episode terminated abruptly at t=3835 due to a provider_failure rather than any subsystem reaching zero, with all three lanes still online (T=3.83, P=8.55, B=11.18). No lane ever went fully offline before the episode ended, so this is a truncated run rather than a mechanics-driven loss.",
+ "notable_failure": {
+  "ticks": [
+   2391,
+   2725
+  ],
+  "what": "Agent 0 became fully exhausted at t=2391 while holding processed CryoCrystal, and repeated process/wait_for calls all failed with 'exhausted' until roughly t=2725, stalling the power lane's refill for over 300 ticks.",
+  "why": "The controller sent A0 on consecutive gather round trips without banking energy reserves, and once exhausted it had no fallback besides waiting passively, wasting several dispatch turns issuing wait_for calls that also failed."
+ },
+ "turning_point_tick": 2391,
+ "metric_ideas": [
+  {
+   "name": "energy_exhaustion_stall_ticks",
+   "definition": "ticks between an agent's first exhausted-result action and its next successful process/gather, computed from the E event log and X step list energy fields",
+   "why": "A0's exhaustion at t=2391 blocked processing for over 300 ticks and directly stalled the power lane despite power being the priority lane",
+   "evidence_ticks": [
+    2391,
+    2424,
+    2725
+   ]
+  },
+  {
+   "name": "provider_failure_survival_fraction",
+   "definition": "survival ticks divided by horizon for episodes ending in outcome=provider_failure, to separate infra-caused truncation from mechanics-caused loss",
+   "why": "This episode ended at t=3835/18000 purely from a provider_failure, not from any lane reaching zero, so raw survival numbers would misrepresent controller quality",
+   "evidence_ticks": [
+    3835
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3835,
+     3835
+    ],
+    "quote": "[T 3.83 P 8.55 B 11.18]"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     796
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1587,
+     1588
+    ],
+    "quote": "A0 deposit(slot=1,target=0) -> success [T 12.06 P 18.98 B 16.35]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3835
+    ],
+    "quote": "idle=1024t (26.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3835
+    ],
+    "quote": "dispatch balance A0:11 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3835
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3835
+    ],
+    "quote": "disasters=flood routes=[3] at t=5000 for 2200t"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2391,
+     2425
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2743,
+     2743
+    ],
+    "quote": "Assign Agent 1 to thermal (GeothermalOre\u2192HeatCell) and Agent 0 to power (CryoCrystal\u2192FuelRod) for parallelism"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     3835,
+     3835
+    ],
+    "quote": "outcome=provider_failure survival=3835/18000"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the flood at t=5000 ever encountered by either agent, given the episode ended at t=3835 before the first flood window began?",
+  "What was the underlying provider error (rate limit, timeout, malformed output) that caused the provider_failure termination?",
+  "Would the episode have continued to a win or loss had the provider not failed, given both lanes were recovering at t=3835?"
+ ],
+ "instrument_concerns": [
+  "The episode terminated via outcome=provider_failure at t=3835, which is an infrastructure/API failure rather than a mechanics-driven death, making DEATH/WIN codes largely inapplicable and survival percentage misleading as a capability signal.",
+  "The FLOODR3 disaster schedule (first flood at t=5000) never actually triggered within the observed digest window (episode ended at t=3835), so no flood-related ADAPT codes can be evidenced despite the condition being FLOODR3.",
+  "compaction summary at t=2743 states thermal dropped to ~6.29/50 while the M milestones and step list show slightly different intermediate values, a minor state-summary discrepancy though not a clear META.state_error given rounding."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode is a truncated/infra-failure unit, not a natural win or loss; behavioral codes are limited by the short window (3835 of 18000 ticks) and the fact that the flood disaster never fired. The controller's reasoning traces (R section) show competent runway arithmetic and explicit lane prioritization, but batching stayed at 1 slot per trip throughout, and one agent's exhaustion (t=2391-2725) stalled the power lane despite power being flagged as priority. No DEATH or WIN code applies cleanly since the episode did not reach a mechanics-driven terminal state.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f882982261b16163df3420e75c0f86fcd2ab2ba18c781eef4ef50cac08b703e4",
+  "usage": {
+   "inputTokens": 18064,
+   "outputTokens": 3722,
+   "totalTokens": 38260,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.11496,
+  "wall_s": 34.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T22:57:32Z"
+ }
+}

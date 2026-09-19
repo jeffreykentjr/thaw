@@ -1,0 +1,238 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6844,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6844
+     ],
+     "quote": "t=0-6844 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_aggregate_only",
+   "definition": "the digest provides only cell-level aggregate statistics with no per-cycle (T), per-event (E), controller-turn (C), or summary (S) detail to cite against most codes",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6844
+     ],
+     "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest is a cell aggregate across three seeds rather than a single-episode trace, and all three seeds reached the same terminal tick t=6844 with a loss outcome. In each seed the power lane was the first to go offline, as recorded in the first-offline-lane histogram spanning t=0-6844. Deposit counts plateaued after t=8000 (median deposits at t=8000 and t=18000 both read 24), indicating no further activity recorded past the loss window despite the horizon of 18000 nominally in scope. The idle fraction median of 0.838 across t=0-6844 suggests the heuristic controller (or the recorded agents) spent the overwhelming majority of ticks idle before the power-lane collapse ended the episode.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   6844
+  ],
+  "what": "All three seeds ended in a loss at t=6844 with power as the first-offline lane, per 't=0-6844 first-offline-lane histogram: power:3'.",
+  "why": "The digest does not provide per-cycle or event-level detail to establish the mechanism (e.g., lane_neglect, batching failure, or coordination breakdown) behind the power lane's collapse; only the aggregate outcome and idle fraction (0.838) are available."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_pre_death",
+   "definition": "fraction of ticks agents were idle in the interval before first-offline event, computed from per-agent action logs if available",
+   "why": "the reported idle fraction median of 0.838 across t=0-6844 is unusually high for a heuristic controller and warrants decomposition to see whether idling precedes or follows the power-lane offline event",
+   "evidence_ticks": [
+    0,
+    6844
+   ]
+  },
+  {
+   "name": "deposit_plateau_gap",
+   "definition": "difference between deposits_by_tick at horizon vs. at terminal_tick, to detect whether deposit counts stopped changing before the episode formally ended",
+   "why": "deposits-by-tick shows identical counts (24) at t=8000 and t=18000, suggesting deposits stopped well before the nominal horizon and possibly before the actual death tick of 6844",
+   "evidence_ticks": [
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 idle fraction median: 0.838"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k64 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What per-cycle (T) and per-event (E) trace data exist for these three seeds so lane-neglect, batching, and coordination codes can be verified?",
+  "Why do deposit counts at t=8000 and t=18000 show identical values (24) when the horizon is 18000 but the terminal tick is only 6844?",
+  "What is the exact death tick and integrity trajectory per seed, since only a single terminal_tick=6844 is reported for the cell?",
+  "Is idle fraction 0.838 measured across the full nominal horizon or only up to the death tick, and does it reflect controller turns or agent physical idling?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only a cell-level (multi-seed) aggregate (section A) with no T (trip/cycle table), E (event log), C (controller turn), S (compaction summary), R (model reasoning), or X (step list) sections, severely limiting citable evidence for most codes and rubric dimensions.",
+  "Deposit-by-tick values are identical across seeds (6/13/24/24), suggesting either a scripted/deterministic heuristic policy with no seed variance or an aggregation artifact collapsing seed-level differences.",
+  "terminal_tick 6844 is well short of the 18000 horizon implied by deposits-by-tick bins (which include an 18000 bin), indicating the loss occurred long before the nominal episode horizon."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it is a cell aggregate summary for a scripted heuristic (k64) controller on config econ_m133_b50_1x, not a single-episode trace with cycle/event/controller-turn detail. Nearly all codebook codes require T/E/C/S/R evidence that is absent here, so most codes and several rubric dimensions are marked not_applicable or judged only from the coarse aggregate lines available. The reading record above should be treated as a minimal, low-confidence reading constrained entirely by section A content.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "561f95e42c56fd314eb6d4314275f0374ba2d0a98648ec6c34ef838f6a150284",
+  "usage": {
+   "inputTokens": 474,
+   "outputTokens": 3276,
+   "totalTokens": 12307,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05313,
+  "wall_s": 29.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:06:14Z"
+ }
+}

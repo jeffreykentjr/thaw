@@ -1,0 +1,450 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f3/s233_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1541,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      793,
+      804
+     ],
+     "quote": "t=793-1196 A0.C3 Z0>Z1 24t | gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      1038,
+      1048
+     ],
+     "quote": "t=1038-1210 A1.C5 Z0>Z3 10t | gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1541
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 3, 2: 1, 3: 1} lane_mix={'thermal': 6, 'biofilter': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1541
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={1: 7} lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      615,
+      721
+     ],
+     "quote": "t=615 power first < 25% of max (6.79/30)"
+    },
+    {
+     "ticks": [
+      873,
+      928
+     ],
+     "quote": "t=873-928 power OFFLINE 55t | at onset: A0 Z1 gather, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1522,
+      1541
+     ],
+     "quote": "t=1522-1541 thermal OFFLINE until death/horizon | at onset: A0 Z1 gather, A1 Z3 move:success"
+    },
+    {
+     "ticks": [
+      1211,
+      1211
+     ],
+     "quote": "t=1211 thermal first < 10% of max (2.94/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1269,
+      1541
+     ],
+     "quote": "t=1269-1455 integrity 64.0->8.9 over 15 steps (declining)"
+    },
+    {
+     "ticks": [
+      1522,
+      1541
+     ],
+     "quote": "t=1522-1541 integrity 8.9->0.0 over 3 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1330,
+      1330
+     ],
+     "quote": "t=1330 A1 move_to(target_zone=0) -> pending +7t STALE(ended,age=35)"
+    },
+    {
+     "ticks": [
+      1294,
+      1294
+     ],
+     "quote": "t=1294 A1 gather(resource_node=10) -> started +8t STALE(arrival_bet,age=83)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1541,
+      1541
+     ],
+     "quote": "t=1541 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      873,
+      1541
+     ],
+     "quote": "t=873 integrity first < 100 (98.50)"
+    },
+    {
+     "ticks": [
+      1541,
+      1541
+     ],
+     "quote": "t=1541 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1254,
+      1254
+     ],
+     "quote": "Agent 0 handles GeothermalOre (HeatCell for Thermal), primarily Zone 1 node 7"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1254,
+      1254
+     ],
+     "quote": "Processing doubles to 10 ticks while Power is offline."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.idle_dominant_cycling",
+   "definition": "Both agents spend the large majority of survival time idle within their own repeating cycles rather than serving other lanes.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1541
+     ],
+     "quote": "idle=1254t (81.4% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1541
+     ],
+     "quote": "idle=1262t (81.9% of survival; threshold 3t of loop 50t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode starts cleanly with both agents cycling single-lane routes (A0 to Zone 1 for thermal/biofilter, A1 to Zone 3 for power) at t=14, but power first dips below 25% by t=615 and goes offline at t=873. A recovery closes that interval at t=928, but power falls offline again at t=1005 for a much longer 175-tick span, dragging integrity from 90.4 to 64.0 by t=1180. A third and even longer power outage from t=1269-1455 coincides with thermal's first offline interval at t=1342-1390, producing simultaneous multi-lane failure and crashing integrity to 8.9 by t=1455. The final collapse begins at t=1522 when thermal goes offline again followed by power at t=1533, and integrity reaches zero at t=1541, ending the episode in death with both thermal and power offline (t=1541).",
+ "notable_failure": {
+  "ticks": [
+   1269,
+   1455
+  ],
+  "what": "Power stayed offline for 186 ticks (t=1269-1455) while thermal also went offline simultaneously at t=1342-1390, producing overlapping outages that never fully recovered before the terminal collapse.",
+  "why": "Both agents were locked into fixed single-lane cycles with long idle spans (81% idle overall) and stale dispatches (e.g. STALE(arrival_bet,age=83) at t=1294), so neither agent redirected to cover the critical lane before integrity bled out."
+ },
+ "turning_point_tick": 1269,
+ "metric_ideas": [
+  {
+   "name": "overlap_offline_duration",
+   "definition": "Sum of ticks where n_offline >= 2, computed from E.n_offline transition lines",
+   "why": "This episode shows a distinct 48-tick window (t=1342-1390) where thermal and power were simultaneously offline, directly preceding the fatal integrity collapse",
+   "evidence_ticks": [
+    1342,
+    1390
+   ]
+  },
+  {
+   "name": "idle_share_per_agent",
+   "definition": "idle_ticks / survival_ticks from the A summary lines",
+   "why": "Both agents show over 81% idle time despite critical lane shortages, suggesting under-dispatch rather than mechanics errors drove the loss",
+   "evidence_ticks": [
+    0,
+    1541
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1005,
+     1180
+    ],
+    "quote": "t=1005-1180 power OFFLINE 175t | at onset: A0 Z0 process:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     793,
+     804
+    ],
+    "quote": "gather x1 node7 ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1269,
+     1455
+    ],
+    "quote": "t=1269-1455 integrity 64.0->8.9 over 15 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1541
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1541
+    ],
+    "quote": "idle=1254t (81.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:11 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 10/63 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1254,
+     1254
+    ],
+    "quote": "Z5/Z6 resources require thaw \u22650.5 and remain inaccessible at current thaw 0.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1254,
+     1254
+    ],
+    "quote": "compaction #1 tokens_before=120213 checkpoint_tick=1211 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1541,
+     1541
+    ],
+    "quote": "t=1541 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1541
+    ],
+    "quote": "mean_cycle=302t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller not redirect either agent to a third gathering lane (e.g. biofilter support) once power's runway repeatedly collapsed?",
+  "Did the STALE dispatches at t=1294 and t=1330 materially change agent routing outcomes, or were they cosmetic flags with no behavioral consequence?"
+ ],
+ "instrument_concerns": [
+  "Replay latency (realized_gap=24.27) advances simulated time on every decision, compounding idle time already visible in the cycle table; the digest cannot separate model deliberation delay from clock-driven advancement.",
+  "STALE flags (E.2) indicate 10/63 dispatches were based on already-invalid observations, which may bias the trip/cycle table's apparent routing decisions relative to the model's actual intent."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a slow-motion multi-lane collapse driven primarily by long idle spans and fixed single-lane cycling rather than by acute mechanics errors; no failed-precondition loops or interrupts were logged. The compaction summary at t=1254 correctly describes roles and state but contains a plausibly incorrect mechanics claim about processing time doubling when power is offline, which could not be verified against the trace.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6e39b604fe036ea736d82c7fadc092b88e5f2bc39982800a59da84e20dabd0b9",
+  "usage": {
+   "inputTokens": 11415,
+   "outputTokens": 4090,
+   "totalTokens": 24062,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.21023,
+  "wall_s": 36.8,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for LAT.death_spiral: t=1269-1455 integrity 64.0->8.9 over 15 steps (declining)",
+   "quote not in digest for LAT.death_spiral: t=1522-1541 integrity 8.9->0.0 over 3 steps (declining)"
+  ],
+  "read_at": "2026-09-10T13:33:16Z"
+ }
+}

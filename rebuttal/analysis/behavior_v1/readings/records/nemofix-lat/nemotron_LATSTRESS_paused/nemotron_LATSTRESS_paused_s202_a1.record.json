@@ -1,0 +1,731 @@
+{
+ "unit_id": "nemofix-lat/nemotron_LATSTRESS_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1527,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119",
+  "E.120",
+  "E.121",
+  "E.122",
+  "E.123",
+  "E.124",
+  "E.125",
+  "E.126",
+  "E.127",
+  "E.128",
+  "E.129",
+  "E.130",
+  "E.131",
+  "E.132",
+  "E.133",
+  "E.134",
+  "E.135",
+  "E.136",
+  "E.137",
+  "E.138",
+  "E.139",
+  "E.140",
+  "E.141",
+  "E.142",
+  "E.143",
+  "E.144",
+  "E.145",
+  "E.146",
+  "E.147",
+  "E.148",
+  "E.149",
+  "E.150",
+  "E.151",
+  "E.152",
+  "E.153",
+  "E.154",
+  "E.155",
+  "E.156",
+  "E.157",
+  "E.158",
+  "E.159",
+  "E.160",
+  "E.161",
+  "E.162",
+  "E.163"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      268,
+      350
+     ],
+     "quote": "A0.C4 Z0>Z1 15t | gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      351,
+      455
+     ],
+     "quote": "A0.C5 Z0>Z1 15t | gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      268,
+      350
+     ],
+     "quote": "A0.C4 Z0>Z1 15t | gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      617,
+      669
+     ],
+     "quote": "A0.C8 Z0>Z1 15t | gather x1 GeothermalOre ore 1u"
+    },
+    {
+     "ticks": [
+      670,
+      758
+     ],
+     "quote": "A0.C9 Z0>Z1 15t | gather x1 GeothermalOre ore 1u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      476,
+      476
+     ],
+     "quote": "node 9 (ore, Z2) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      584,
+      584
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      670,
+      758
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.97 move:pending, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      1036,
+      1400
+     ],
+     "quote": "A0.C13 Z0>Z1 15t | gather x1 GeothermalOre ore 2u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1527
+     ],
+     "quote": "A0 SUMMARY cycles=20 slots/trip={0: 4, 1: 10, 2: 1, 3: 1, 4: 3, 7: 1} lane_mix={'power': 7, 'thermal': 27}"
+    },
+    {
+     "ticks": [
+      0,
+      1527
+     ],
+     "quote": "A1 SUMMARY cycles=22 slots/trip={0: 8, 1: 10, 2: 1, 4: 2, 6: 1} lane_mix={'power': 4, 'thermal': 22}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      14,
+      21
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x5 (consecutive; first step 6)"
+    },
+    {
+     "ticks": [
+      233,
+      244
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight x3 (consecutive; first step 140)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      720,
+      720
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1278,
+      1278
+     ],
+     "quote": "A0 wait_for(max_ticks=1000) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      1280,
+      1280
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1420,
+      1420
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1489,
+      1489
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [ore1,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1458); STALE basis t=1458 showed move in flight, ended ~t=1473"
+    },
+    {
+     "ticks": [
+      1525,
+      1525
+     ],
+     "quote": "A1 gather(resource_node=7) -> exhausted [agent is exhausted] | at Z1; inv [ore1,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1494); STALE basis t=1494 showed move in flight, ended ~t=1509"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1278,
+      1278
+     ],
+     "quote": "A0 wait_for(max_ticks=1000) -> exhausted [agent is exhausted] | at Z0; inv [ore2,-,-,-]"
+    },
+    {
+     "ticks": [
+      1278,
+      1278
+     ],
+     "quote": "A1 wait_for(max_ticks=1000) -> exhausted [agent is exhausted] | at Z0; inv [ore1,-,-,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      1527,
+      1527
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      1398,
+      1398
+     ],
+     "quote": "40% T=26.0/30 P=0.0/30(OFF) B=4.6/30 I=19.3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      874,
+      1527
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.97 move:pending, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      1315,
+      1527
+     ],
+     "quote": "integrity 31.9->0.0 over 51 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      232,
+      232
+     ],
+     "quote": "Agent 0 handles Zone 1, Agent 1 handles Zone 2. Energy regeneration occurs in the outpost zone; thermal offline would reduce regen to 25%, so keeping thermal online is critical."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      529,
+      529
+     ],
+     "quote": "Continue monitoring power and biofilter subsystems which show low buffer levels but are still operational."
+    },
+    {
+     "ticks": [
+      947,
+      947
+     ],
+     "quote": "Zone 1 GeothermalOre node is now depleted after both agents gathered the final remnants today."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1036,
+      1036
+     ],
+     "quote": "The wait_for didn't advance_ticks"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_advance_loop",
+   "definition": "In the terminal segment the controller repeatedly issues advance_ticks/wait_for that return pending or exhausted while integrity bleeds to zero, with no successful gather/process/deposit.",
+   "evidence": [
+    {
+     "ticks": [
+      1458,
+      1527
+     ],
+     "quote": "A0 advance_ticks(ticks=10) -> pending [T 24.34 P 0.00 B 3.79]"
+    },
+    {
+     "ticks": [
+      1524,
+      1524
+     ],
+     "quote": "A0 gather(resource_node=7) -> exhausted [T 22.97 P 0.00 B 3.16]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller assigned power to be maintained first, driving power buffer to near-max by t=99, but then pivoted to a thermal-only loop from t=100 onward and never returned to power, so power drained unchecked and went OFFLINE at t=874 while agents were mid-transit. From t=670 onward gathers on the two thermal nodes shrank from 4-slot trips to single-slot trips as nodes 7 and 9 depleted (t=476, t=584), and both agents entered a slow single-unit cycling pattern that failed to outpace thermal drain, let alone revisit power at all after t=100. Integrity declined continuously from t=874 to t=1527 (E.52-E.143), and by t=1278 both agents were repeatedly exhausted, generating a long chain of failed process/deposit/wait_for calls (E.99-E.132) as energy regen slowed to 25% with power offline. The final 250 ticks (t=1278-1527) show the controller cycling exhausted agents through gather/process/deposit failures and stale dispatches (t=1489, t=1525) with no power deposits ever resumed, and the episode ended in a multi-hundred-tick death spiral culminating in integrity floor 0.00 and DEATH killing lane power at t=1527.",
+ "notable_failure": {
+  "ticks": [
+   100,
+   1527
+  ],
+  "what": "After building power to near-full at t=99, the controller never dispatched another power-lane gather or deposit for the remainder of the episode, running an exclusively thermal loop while power drained to zero and stayed offline until death.",
+  "why": "The compaction summaries (t=117 through t=1278) repeatedly restate a thermal-only plan ('I am maintaining the thermal subsystem... Agent 0 handles gathering and processing, Agent 1 does the same') and only note power/biofilter as 'still operational' without ever redirecting an agent to the power nodes (Z3/Z4), so the lane_neglect ran unchecked from t=670 (power first < 10%) to t=1527 (death)."
+ },
+ "turning_point_tick": 670,
+ "metric_ideas": [
+  {
+   "name": "lane_switch_count",
+   "definition": "number of distinct lanes served by deposit events per agent per episode, computed from the trace deposit lane field",
+   "why": "This episode shows a single hard pivot from power to thermal at t=100 that was never reversed, a total lane abandonment that a simple switch count would flag immediately",
+   "evidence_ticks": [
+    3,
+    100,
+    670,
+    1527
+   ]
+  },
+  {
+   "name": "exhausted_dispatch_fraction",
+   "definition": "fraction of all dispatch turns whose result is 'exhausted', from the E event log outcome field",
+   "why": "The terminal segment is dominated by exhausted-result dispatches (dozens at t=1278 alone), indicating the controller kept issuing commands the agents could not execute due to energy state, a distinct failure mode from mechanics errors",
+   "evidence_ticks": [
+    720,
+    1278,
+    1489
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1036,
+     1398
+    ],
+    "quote": "40% T=26.0/30 P=0.0/30(OFF) B=4.6/30 I=19.3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     617,
+     669
+    ],
+    "quote": "A0.C8 Z0>Z1 15t | gather x1 GeothermalOre ore 1u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     670,
+     799
+    ],
+    "quote": "power first < 10% of max (2.41/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     329,
+     329
+    ],
+    "quote": "Agent 0 deposited 3 HeatCell, bringing the thermal buffer to 29.98/30 - essentially full!"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1283,
+     1352
+    ],
+    "quote": "A0.C17 Z0>Z1 31t | ABORTED no gather | >Z0 31t | process x0 (1 stalls) | idle 32t in 2 spans"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:47 A1:32"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1400
+    ],
+    "quote": "dispatch=57 observe=9 wait_for=63 advance_ticks=11 get_rules=0 no_tool=1 fail=60"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1527
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14,
+     21
+    ],
+    "quote": "INTERRUPT A0 gather dispatched while gather in flight x5 (consecutive; first step 6)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1191,
+     1278
+    ],
+    "quote": "S.7 | Agent 0 handles gathering and processing, Agent 1 does the same."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     874,
+     1527
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.97 move:pending, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     988,
+     1109
+    ],
+    "quote": "A0.C13 Z0>Z1 15t | gather x1 GeothermalOre ore 2u | >Z0 25t | process x1 (1 stalls)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider re-dispatching to the CryoCrystal nodes (Z3/Z4) for power after t=100, or was power structurally unreachable given the compaction summaries fixating on thermal?",
+  "What is the exact energy regen rate reduction applied once power went offline at t=874, and how much did that compound the exhaustion loop from t=1278 onward?",
+  "Were the STALE arrival-bet dispatches at t=1489, t=1525 etc. a harness artifact of paused-arm dispatch timing, or model-driven premature re-dispatch?"
+ ],
+ "instrument_concerns": [
+  "WARNING compaction #8: summary_text differs from checkpoint_input text (t=0-1527 header) suggests a compaction/state-sync discrepancy at the final compaction (t=1278) that could affect the model's terminal-segment picture.",
+  "The digest shows many no_tool_call events (E.11, E.32, E.33, E.38, E.58, E.60, E.67, E.74, E.133) which may reflect harness/tool-surface issues rather than model reasoning failures.",
+  "A-1 tool_error entries (t=414 E.34, t=1278 E.122, E.135) indicate malformed or agent-id-less dispatches attributable to the harness/tool interface rather than the model's stated plan."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane-neglect death: the model built up power once at the start, declared thermal the priority in every subsequent compaction summary, and never returned to power despite repeatedly noting in reasoning (t=99, t=529, t=947) that power/biofilter were low but 'still operational.' The terminal 250+ ticks are dominated by an exhaustion loop where wait_for/advance_ticks/process/gather all return 'exhausted' as energy regen collapsed under offline power, compounding the original lane-abandonment mistake into a death spiral with no recovery attempt.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7d93cf67edafa054042c23879f440b5f9d391a3814698a692250e42fb8c57e18",
+  "usage": {
+   "inputTokens": 41207,
+   "outputTokens": 6674,
+   "totalTokens": 64355,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.22867,
+  "wall_s": 56.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:11:12Z"
+ }
+}

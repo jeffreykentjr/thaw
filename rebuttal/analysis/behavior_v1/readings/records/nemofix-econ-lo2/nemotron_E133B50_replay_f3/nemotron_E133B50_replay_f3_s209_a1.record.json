@@ -1,0 +1,538 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_replay_f3/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5146,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      50,
+      1025
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      2411,
+      5146
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5146
+     ],
+     "quote": "lane_mix={'power': 1, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      5146
+     ],
+     "quote": "lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1875,
+      1936
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1997,
+      2067
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1875,
+      1936
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight x2 (consecutive; first step 74)"
+    },
+    {
+     "ticks": [
+      1945,
+      1945
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=1957)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      2085,
+      2085
+     ],
+     "quote": "STALE basis t=2054 showed process in flight, ended ~t=2084"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3931,
+      4204
+     ],
+     "quote": "power OFFLINE 273t | at onset: A0 Z0 deposit, A1 R3>Z0@0.29 move:pending"
+    },
+    {
+     "ticks": [
+      4468,
+      5146
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 R3>Z3@0.83 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3931,
+      4204
+     ],
+     "quote": "power OFFLINE 273t | at onset: A0 Z0 deposit, A1 R3>Z0@0.29 move:pending"
+    },
+    {
+     "ticks": [
+      4468,
+      5146
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 R3>Z3@0.83 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4468,
+      5146
+     ],
+     "quote": "integrity 69.9->0.0 over 37 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5146,
+      5146
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4832,
+      4832
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition [gathered 5 units] valid=false"
+    },
+    {
+     "ticks": [
+      4888,
+      4888
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition [gathered 5 units] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      4998,
+      5141
+     ],
+     "quote": "longest consecutive observe run: 17 turns, 143 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.second_agent_not_reassigned",
+   "evidence": [
+    {
+     "ticks": [
+      3931,
+      3931
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 R3>Z0@0.29 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      4992,
+      4992
+     ],
+     "quote": "The situation is dire:"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1827,
+      1827
+     ],
+     "quote": "Agent 0 focuses on thermal (GeothermalOre \u2192 HeatCell) and Agent 1 on power (CryoCrystal \u2192 FuelRod), with biofilter as secondary."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      3430,
+      3430
+     ],
+     "quote": "The power subsystem has the shortest runway (buffer/drain rate = 4.588/0.0082 \u2248 560 ticks)"
+    },
+    {
+     "ticks": [
+      3436,
+      3663
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started +6t [T 8.82 P 3.82 B 12.09]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.degenerate_reasoning_output",
+   "definition": "the model's reasoning trace fills a turn with hundreds of malformed closing-parameter tags or non-language repetition instead of a decision.",
+   "evidence": [
+    {
+     "ticks": [
+      284,
+      284
+     ],
+     "quote": "</parameter>"
+    },
+    {
+     "ticks": [
+      2859,
+      2859
+     ],
+     "quote": "\u2026\u2026.\""
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear stated plan at t=49 assigning thermal to A0 and power to A1, but a dispatch storm of failed deposits and process interruptions between t=1875 and t=2287 wasted many turns without adding buffer. Power first crossed below 25 percent at t=2146 and first went offline at t=3931, briefly recovering by t=4204 before relapsing permanently at t=4468 through death at t=5146. In the terminal segment (t=4998 to t=5141) both agents did nothing but observe while integrity and thermal bled to zero, with A1 stranded on failed CryoCrystal gathers at t=4832 and t=4888 instead of returning to deposit. The compaction summaries at t=1827, t=3408, and t=4959 all repeat the same stale plan describing thermal at 11.1 and power at 15.6, never updating to reflect the actual crisis, consistent with the model failing to reassign after the first offline interval closed at t=4204.",
+ "notable_failure": {
+  "ticks": [
+   1875,
+   2085
+  ],
+  "what": "A0 and A1 repeatedly issued deposit and process calls that failed with 'slot is empty' or targeted stale in-flight process states, generating a chain of INTERRUPT and STALE-flagged failures from t=1875 to t=2085.",
+  "why": "The controller's observation basis lagged the true process/deposit state, so it dispatched deposits into slots already emptied or interrupted its own in-flight processing, burning many turns without depositing while thermal and power buffers continued to drain toward the eventual power collapse."
+ },
+ "turning_point_tick": 4468,
+ "metric_ideas": [
+  {
+   "name": "failed_precondition_burst_rate",
+   "definition": "count of consecutive failed_precondition events with 'slot is empty' or interrupt flags within a fixed tick window, from the E log",
+   "why": "this episode shows a dense burst of 10+ such failures between t=1875 and t=2287 that consumed controller turns without productive deposits",
+   "evidence_ticks": [
+    1875,
+    1883,
+    1936,
+    1945,
+    1997,
+    2008,
+    2067,
+    2085
+   ]
+  },
+  {
+   "name": "terminal_observe_only_duration",
+   "definition": "ticks between the last dispatch and death/horizon where both agents only observe",
+   "why": "the episode ends with a 143-tick, 17-turn observe-only run while power stays offline and integrity drains to zero",
+   "evidence_ticks": [
+    4998,
+    5146
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5146,
+     5146
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3931,
+     4204
+    ],
+    "quote": "power OFFLINE 273t | at onset: A0 Z0 deposit, A1 R3>Z0@0.29 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4998,
+     5141
+    ],
+    "quote": "longest consecutive observe run: 17 turns, 143 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "idle=2753t (53.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "turns: decision=229 dispatch=40 dispatch_all=40 observe=175"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "config=econ_m133_b50_1x arm=replay 8.0Hz"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1875,
+     1875
+    ],
+    "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4959,
+     4959
+    ],
+    "quote": "Thermal buffer is low (~11.1), power moderate (~15.6), biofilter lowest (~15.9). No subsystem offline yet."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4468,
+     5146
+    ],
+    "quote": "integrity 69.9->0.0 over 37 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the compaction summary text at t=4959 literally unchanged from t=1827 due to a caching bug, or did the model genuinely re-derive the same stale numbers each time?",
+  "What caused the extended degenerate output at t=284 (hundreds of </parameter> tags) and at t=2859 (non-language repetition) - a model failure mode or a harness rendering artifact?",
+  "Did A1's full-inventory gather failures at t=4832 and t=4888 reflect a real inventory-full state or a stale basis misread?"
+ ],
+ "instrument_concerns": [
+  "The reasoning log at t=284 contains hundreds of repeated '</parameter>' lines, suggesting a tool-call malformation or truncation artifact rather than genuine model reasoning.",
+  "The reasoning log at t=2859 contains non-language repetition ('\u2026\u2026.\"') mixed with a Ukrainian-language reasoning fragment, indicating possible generation instability or truncation.",
+  "Three compaction summaries (t=1827, t=3408, t=4959) are near-identical verbatim text despite hundreds of ticks and major state changes (power offline, integrity collapse) between them, suggesting the summary generation may not have incorporated current state (META.state_error candidate)."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear multi-lane mechanics failure: interrupt/stale-dispatch chains around t=1875-2287 wasted controller turns, followed by a genuine power lane starvation from t=3931 with a brief recovery to t=4204 and permanent relapse at t=4468. The terminal 150 ticks are pure observe-only paralysis while the model's own compaction text stays frozen on an early, stale snapshot of the world, strongly supporting R10 failure. The degenerate output events (t=284, t=2859) look like instrument-side artifacts and are flagged separately rather than coded as behavior.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2e71e9fa3c5962411e6abb00b2e6ae6cfd3d7c9b31b1d4be94380267fa110a34",
+  "usage": {
+   "inputTokens": 28873,
+   "outputTokens": 5083,
+   "totalTokens": 50430,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16781,
+  "wall_s": 44.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:02:40Z"
+ }
+}

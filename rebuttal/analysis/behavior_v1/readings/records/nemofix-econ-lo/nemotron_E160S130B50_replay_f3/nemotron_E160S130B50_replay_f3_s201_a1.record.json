@@ -1,0 +1,527 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_replay_f3/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4278,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      43,
+      1563
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      1564,
+      2417
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4278
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 2, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4278
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 2, 'thermal': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4278
+     ],
+     "quote": "turns: decision=179 dispatch=35 dispatch_all=35 observe=144 clock=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2000,
+      2186
+     ],
+     "quote": "longest consecutive observe run: 21 turns, 186 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      3888,
+      4139
+     ],
+     "quote": "Agent 1 is at 36% progress. Let me wait a bit more and check again"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1961,
+      1961
+     ],
+     "quote": "A-1 observe() -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      2417,
+      2417
+     ],
+     "quote": "A-1 move_to(target_zone=4) -> extra_tool_call valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3051,
+      3687
+     ],
+     "quote": "power OFFLINE 636t | at onset: A0 R3 move, A1 R4>Z3@0.01 move:pending"
+    },
+    {
+     "ticks": [
+      4197,
+      4278
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z0@0.00 move:pending, A1 Z2 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3051,
+      3687
+     ],
+     "quote": "power OFFLINE 636t | at onset: A0 R3 move, A1 R4>Z3@0.01 move:pending"
+    },
+    {
+     "ticks": [
+      4197,
+      4278
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.00 move:pending, A1 Z2 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4278,
+      4278
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3051,
+      4278
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1933,
+      1933
+     ],
+     "quote": "Priority is thermal subsystem (shortest runway). Agents assigned to parallel GeothermalOre gathering: Agent 0 \u2192 Zone 1, Agent 1 \u2192 Zone 2."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3077,
+      3077
+     ],
+     "quote": "This means processing will take 2x longer (60 ticks instead of 30)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.serial_lane_rescue",
+   "evidence": [
+    {
+     "ticks": [
+      2417,
+      2417
+     ],
+     "quote": "The power subsystem now has the shortest runway and is in critical status. According to our strategy, after securing thermal, we should shift focus to power subsystem."
+    },
+    {
+     "ticks": [
+      3790,
+      3790
+     ],
+     "quote": "Thermal is still the most critical subsystem. Let me send both agents to gather GeothermalOre for thermal recovery."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      3790,
+      4278
+     ],
+     "quote": "A0.C4 Z0>Z1 286t | gather x1 GeothermalOre ore 5u | >Z0 ?t"
+    },
+    {
+     "ticks": [
+      4197,
+      4278
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.dual_lane_race_to_zero",
+   "definition": "Controller alternates priority between two critical lanes without stabilizing either, letting both approach zero near-simultaneously.",
+   "evidence": [
+    {
+     "ticks": [
+      2417,
+      2417
+     ],
+     "quote": "Power: 6.49/50 (critical)"
+    },
+    {
+     "ticks": [
+      3790,
+      3790
+     ],
+     "quote": "Thermal: 2.48/50 (critical)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with the controller correctly identifying power as the shortest-runway lane at t=42 and dispatching both agents to CryoCrystal nodes, but by t=1563 thermal has become the most urgent lane and the plan pivots, producing a serial rescue pattern that never stabilizes both lanes simultaneously. A long, expensive observe run (21 turns, 186 ticks) occurs at t=2000-2186 while agents are in transit, and around the same window a cascade of extra_tool_call/agent -1 failures begins at t=1961 and persists through t=3051, indicating stale dispatch basis under the latency clock. Power goes fully offline at t=3051 and stays offline for 636 ticks until t=3687, during which integrity collapses from 99.7 to 36.2 (t=3051-3687); the recovery is short-lived because the controller then re-sends both agents on a long GeothermalOre haul (departing t=3790/3816) that outlasts thermal's remaining runway, and thermal and power both go offline together at t=4197, killing the run at t=4278. The terminal segment (t=3888-4196) shows the controller repeatedly observing transit progress percentages rather than compressing decisions, while all three buffers drain toward zero in parallel. The final compaction summary at t=3516 explicitly foresaw the risk ('Thermal also deteriorated to critical levels...while focusing on power') but the subsequent dispatches at t=3790-3816 sent agents on the same long-haul GeothermalOre route instead of a faster stopgap, sealing the double-lane collapse.",
+ "notable_failure": {
+  "ticks": [
+   3790,
+   4278
+  ],
+  "what": "After recovering power at t=3687, the controller sent both agents on a full round-trip GeothermalOre haul (departures t=3790, t=3816) to Zones 1 and 2 while thermal's buffer was already at 2.48/50, a runway far shorter than the ~400+ tick round trip.",
+  "why": "The round trip time exceeded thermal's remaining runway, so thermal (and then power again) went offline before the gathered ore could be processed and deposited, causing the fatal multi-lane collapse at t=4197-4278."
+ },
+ "turning_point_tick": 3790,
+ "metric_ideas": [
+  {
+   "name": "dual_critical_lane_time",
+   "definition": "ticks during which two or more lanes are simultaneously below 25% of buffer_max, computed from M milestone lines",
+   "why": "This episode shows both power and thermal critical concurrently around t=2417-3790, a state the controller never resolved before both went offline.",
+   "evidence_ticks": [
+    2417,
+    3790,
+    4197
+   ]
+  },
+  {
+   "name": "extra_tool_call_stale_rate",
+   "definition": "count of A-1/extra_tool_call valid=false events per 1000 decision turns, from the E log",
+   "why": "A long run of extra_tool_call failures (t=1961-3051) coincided with the fatal power outage, suggesting harness-level stale dispatch churn contributed to the collapse.",
+   "evidence_ticks": [
+    1961,
+    3051
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3597,
+     3597
+    ],
+    "quote": "20% T=3.4/50 P=0.0/50(OFF) B=10.1/50 I=45.1"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4278
+    ],
+    "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4197,
+     4278
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z0@0.00 move:pending, A1 Z2 gather"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4278
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/6/6/6"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4278
+    ],
+    "quote": "idle=2367t (55.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:8 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2000,
+     2186
+    ],
+    "quote": "longest consecutive observe run: 21 turns, 186 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3790,
+     3790
+    ],
+    "quote": "Thermal is still the most critical subsystem. Let me send both agents to gather GeothermalOre for thermal recovery."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1961,
+     1961
+    ],
+    "quote": "A-1 observe() -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3516,
+     3516
+    ],
+    "quote": "Power subsystem depleted to 0.0 during CryoCrystal gathering cycles, triggering offline status and 2x process duration. This created a negative feedback loop"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4278,
+     4278
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4278
+    ],
+    "quote": "config=econ_m160_s130_b50_1x arm=replay 8.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the E.5-E.34 'A-1' extra_tool_call events genuine model no-op replies or a harness artifact of duplicate/ghost agent-id dispatches?",
+  "Did the process duration doubling at t=3077 (power offline) actually double processing time, or was that a model misbelief not reflected in the trace timing?",
+  "What was the exact realized dispatch latency during the t=1961-3051 failure run, and did it materially extend the power-offline interval?"
+ ],
+ "instrument_concerns": [
+  "A long sequence of 'A-1' agent-id dispatches (t=1961-3051) producing extra_tool_call valid=false suggests a harness/tool-surface artifact (possibly a duplicate or malformed agent reference) rather than model behavior, coinciding suspiciously with the onset of the power outage.",
+  "The C section shows fail=34 in the t=1800-3600 bin with 0 in others, aligning with the extra_tool_call storm; this is likely an instrument-side effect on turn accounting rather than a controller mistake per se.",
+  "Truncated provider output at t=1228 (provider_response -> truncated_output_retry) may have degraded plan quality feeding into the subsequent misprioritization."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode is short (4278 of 18000 ticks) and dominated by a single strategic failure: after recovering power the controller committed both agents to a long-distance thermal-gathering round trip that could not complete before thermal's buffer hit zero, compounding with power relapsing simultaneously. The extra_tool_call storm from t=1961-3051 is a notable instrument anomaly that overlaps exactly with the critical power-offline window and likely inflated turn/latency costs during the most consequential period of the episode.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bff04b79c34c4ce34976bf2bf02ff81f4f0b8b8665ce5b8c6fbcf7a473265fed",
+  "usage": {
+   "inputTokens": 25952,
+   "outputTokens": 5029,
+   "totalTokens": 47455,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15823,
+  "wall_s": 44.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:08:52Z"
+ }
+}

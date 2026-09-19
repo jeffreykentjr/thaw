@@ -1,0 +1,540 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_replay_f3/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 7530,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1867,
+      3598
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      3599,
+      5890
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      79,
+      893
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      4992,
+      5919
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7530
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 4, 4: 2} lane_mix={'thermal': 3, 'power': 9}"
+    },
+    {
+     "ticks": [
+      0,
+      7530
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 5, 4: 1} lane_mix={'thermal': 3, 'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3536,
+      3536
+     ],
+     "quote": "t=3536 thermal first < 25% of max (12.32/50)"
+    },
+    {
+     "ticks": [
+      5891,
+      6899
+     ],
+     "quote": "deposit x1 thermal [T 0.0->3.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2820,
+      2820
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition [gathered 5 units] valid=false"
+    },
+    {
+     "ticks": [
+      3072,
+      3072
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition [gathered 5 units] valid=false"
+    },
+    {
+     "ticks": [
+      3275,
+      3275
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition [gathered 5 units] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      5362,
+      5362
+     ],
+     "quote": "A0 process(input_slot=3,station=0) -> interrupted [target changed]"
+    },
+    {
+     "ticks": [
+      5362,
+      5362
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=5373)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      7334,
+      7334
+     ],
+     "quote": "gather(resource_type=CryoCrystal) -> started +12t STALE(arrival_bet,age=12)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3474,
+      3474
+     ],
+     "quote": "This appears to be a timing or state synchronization issue where the agent's internal state didn't update correctly after previous gathers."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      7530,
+      7530
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      6008,
+      6783
+     ],
+     "quote": "thermal OFFLINE 775t | at onset: A0 R0>Z1@0.44 move:pending, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      7334,
+      7334
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started +12t STALE(arrival_bet,age=12) [T 3.23 P 0.00 B 3.13]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      6008,
+      6783
+     ],
+     "quote": "integrity 100.0->21.3 over 26 steps (declining)"
+    },
+    {
+     "ticks": [
+      7322,
+      7530
+     ],
+     "quote": "integrity 21.3->0.0 over 14 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      6783,
+      6783
+     ],
+     "quote": "thermal back ONLINE (offline since t=6008)"
+    },
+    {
+     "ticks": [
+      7322,
+      7530
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      7388,
+      7506
+     ],
+     "quote": "A0 observe() -> ok +42t [T 2.97 P 0.00 B 3.01]"
+    },
+    {
+     "ticks": [
+      7302,
+      7322
+     ],
+     "quote": "A1 observe() -> ok +9t [T 3.40 P 0.12 B 3.20]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1937,
+      1937
+     ],
+     "quote": "I've now shifted focus to power subsystem by sending agents to gather CryoCrystal from zones 3 and 4 for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      7240,
+      7240
+     ],
+     "quote": "Prioritize power recovery while watching thermal buffer to prevent another failure."
+    },
+    {
+     "ticks": [
+      7322,
+      7530
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_dual_lane_crisis",
+   "definition": "both critical lanes (thermal, power) require simultaneous rebuild attention very late in the episode with insufficient runway remaining to serve both.",
+   "evidence": [
+    {
+     "ticks": [
+      7240,
+      7240
+     ],
+     "quote": "Thermal: 4.30/50 (recovered and online, critical but stable) - Power: 1.60/50 (critically low, decreasing rapidly)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a sensible thermal-first plan at t=78, alternating both agents between GeothermalOre and CryoCrystal runs through the early cycles (t=79-3598), but a recurring gather desync bug produced repeated failed_precondition loops on Agent 1 at t=2820-3275 that consumed turns without progress. Thermal was allowed to drain to zero and went offline for 775 ticks at t=6008-6783 while agents were still in transit, driving integrity down to 21.3 by t=6783. After thermal recovered, the controller pivoted fully to power, but power itself hit zero at t=7322 and never recovered, entering a terminal segment (t=7302-7530) dominated by observe-heavy polling of agents still en route rather than any corrective dispatch. The episode ended in a multi-lane collapse pattern (thermal offline once, power offline to death) with integrity reaching 0.00 at t=7530, killed by the power lane.",
+ "notable_failure": {
+  "ticks": [
+   2820,
+   3275
+  ],
+  "what": "Agent 1's repeated CryoCrystal gather calls at zone 4 returned failed_precondition with message 'gathered 5 units' while inventory remained full, three times in a row (t=2820, t=3072, t=3275)",
+  "why": "The controller misdiagnosed this as a state synchronization bug (per the compaction summary at t=3474) rather than recognizing the inventory was full (4 slots occupied), leading to repeated wasted dispatches and a documented but uncorrected misbelief carried across three compactions (t=3474, t=5299, t=7240)."
+ },
+ "turning_point_tick": 6008,
+ "metric_ideas": [
+  {
+   "name": "dual_lane_critical_overlap_ticks",
+   "definition": "count of ticks where two or more lanes are simultaneously below 10% of buffer_max, computed from the M milestone lines and buffer snapshots in the E/T tables",
+   "why": "This episode shows thermal and power both critically low simultaneously near t=6008-7322, which the single-lane runway framing in R3 does not directly capture",
+   "evidence_ticks": [
+    6008,
+    7122,
+    7322
+   ]
+  },
+  {
+   "name": "terminal_observe_to_dispatch_ratio",
+   "definition": "ratio of observe turns to dispatch turns in the final N ticks before death, from the TERMINAL SEGMENT block",
+   "why": "The terminal segment (t=7302-7530) shows 12 observes to 1 process dispatch, characteristic of watching a doomed trajectory unfold rather than intervening",
+   "evidence_ticks": [
+    7302,
+    7523
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7530,
+     7530
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1867,
+     3598
+    ],
+    "quote": "gather x4 CryoCrystalx4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6008,
+     6783
+    ],
+    "quote": "thermal OFFLINE 775t | at onset: A0 R0>Z1@0.44 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7530
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/9/19/19"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7530
+    ],
+    "quote": "idle=4028t (53.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:16 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3610,
+     3798
+    ],
+    "quote": "longest consecutive observe run: 14 turns, 188 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7530
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2820,
+     2820
+    ],
+    "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition [gathered 5 units] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7240,
+     7240
+    ],
+    "quote": "Continue prioritizing power until its buffer is stable, then shift to the subsystem with the shortest runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6008,
+     6008
+    ],
+    "quote": "integrity first < 100 (99.19)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7530
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 'gather 5 units returned failed_precondition' actually a full-inventory rejection rather than a genuine sync bug, i.e. did the raw trace show all 4 slots occupied at those ticks?",
+  "Did the STALE arrival_bet dispatch at t=7334 actually cost meaningful extra latency compared to a non-stale dispatch, or was it inconsequential to the outcome?",
+  "What was Agent 0's actual position/state during the long idle spans in A0.C3 and A0.C4 (1115t and 1670t) \u2014 was this controller inaction or engine-side waiting?"
+ ],
+ "instrument_concerns": [
+  "The model's repeated misdiagnosis of full-inventory gather rejections as a 'timing or state synchronization issue' persisted across three compaction summaries (t=3474, t=5299, t=7240) without correction, suggesting the compaction process preserved a wrong belief rather than surfacing the actual mechanics.",
+  "R.14, R.22, R.23 and similar 'class' reasoning lines are abridged to one sentence per the digest_version=1.1 compression note, limiting visibility into full reasoning chains."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a plausible-looking thermal-first-then-power strategy that nonetheless allowed both lanes to become critical near-simultaneously; the terminal segment is dominated by transit polling with no lane-saving dispatch issued once power crossed to offline (t=7322), consistent with a controller that had already committed both agents to power-lane transit before the crisis and had no remaining fast recourse.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c928872beb64bac177b1efbc8a7290e6d8de31cfa71f0b19c6fb497a3b95d2bb",
+  "usage": {
+   "inputTokens": 19429,
+   "outputTokens": 5034,
+   "totalTokens": 40937,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.13874,
+  "wall_s": 43.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:01:55Z"
+ }
+}

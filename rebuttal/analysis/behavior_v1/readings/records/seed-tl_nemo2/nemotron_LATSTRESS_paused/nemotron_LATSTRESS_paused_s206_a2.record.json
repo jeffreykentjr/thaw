@@ -1,0 +1,1323 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_paused/s206_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2839,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A0.C30",
+  "A0.C31",
+  "A0.C32",
+  "A0.C33",
+  "A0.C34",
+  "A0.C35",
+  "A0.C36",
+  "A0.C37",
+  "A0.C38",
+  "A0.C39",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "A1.C27",
+  "A1.C28",
+  "A1.C29",
+  "A1.C30",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119",
+  "E.120",
+  "E.121",
+  "E.122",
+  "E.123",
+  "E.124",
+  "E.125",
+  "E.126",
+  "E.127",
+  "E.128",
+  "E.129",
+  "E.130",
+  "E.131",
+  "E.132",
+  "E.133",
+  "E.134",
+  "E.135",
+  "E.136",
+  "E.137",
+  "E.138",
+  "E.139",
+  "E.140",
+  "E.141",
+  "E.142",
+  "E.143",
+  "E.144",
+  "E.145",
+  "E.146",
+  "E.147",
+  "E.148",
+  "E.149",
+  "E.150",
+  "E.151",
+  "E.152",
+  "E.153",
+  "E.154",
+  "E.155",
+  "E.156",
+  "E.157",
+  "E.158",
+  "E.159",
+  "E.160",
+  "E.161",
+  "E.162",
+  "E.163",
+  "E.164",
+  "E.165",
+  "E.166",
+  "E.167",
+  "E.168",
+  "E.169",
+  "E.170",
+  "E.171",
+  "E.172",
+  "E.173",
+  "E.174",
+  "E.175",
+  "E.176",
+  "E.177",
+  "E.178",
+  "E.179",
+  "E.180",
+  "E.181",
+  "E.182",
+  "E.183",
+  "E.184",
+  "E.185",
+  "E.186",
+  "E.187",
+  "E.188",
+  "E.189",
+  "E.190",
+  "E.191",
+  "E.192",
+  "E.193",
+  "E.194",
+  "E.195",
+  "E.196",
+  "E.197",
+  "E.198",
+  "E.199",
+  "E.200",
+  "E.201",
+  "E.202",
+  "E.203",
+  "E.204",
+  "E.205",
+  "E.206",
+  "E.207",
+  "E.208",
+  "E.209",
+  "E.210",
+  "E.211",
+  "E.212",
+  "E.213",
+  "E.214",
+  "E.215",
+  "E.216",
+  "E.217",
+  "E.218",
+  "E.219",
+  "E.220",
+  "E.221",
+  "E.222",
+  "E.223",
+  "E.224",
+  "E.225",
+  "E.226",
+  "E.227",
+  "E.228",
+  "E.229",
+  "E.230",
+  "E.231",
+  "E.232",
+  "E.233",
+  "E.234",
+  "E.235",
+  "E.236",
+  "E.237",
+  "E.238",
+  "E.239",
+  "E.240",
+  "E.241",
+  "E.242",
+  "E.243",
+  "E.244",
+  "E.245",
+  "E.246",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "S.5",
+  "S.6",
+  "S.7",
+  "S.8",
+  "S.9",
+  "S.10",
+  "S.11",
+  "S.12",
+  "S.13",
+  "R.0",
+  "R.1",
+  "R.2",
+  "R.7",
+  "R.8",
+  "R.11",
+  "R.12",
+  "R.15",
+  "R.16",
+  "R.19",
+  "R.20",
+  "R.22",
+  "R.23",
+  "R.26",
+  "R.27",
+  "R.30",
+  "R.31",
+  "R.34",
+  "R.35",
+  "R.38",
+  "R.39",
+  "R.41",
+  "R.42",
+  "R.45",
+  "R.46",
+  "R.49",
+  "R.50",
+  "R.53",
+  "R.54",
+  "R.57",
+  "R.58",
+  "R.59",
+  "R.61",
+  "R.62",
+  "R.63",
+  "R.66",
+  "R.67",
+  "R.70",
+  "R.71",
+  "R.73",
+  "R.146",
+  "R.148",
+  "R.218",
+  "R.221",
+  "R.224",
+  "R.225",
+  "R.227",
+  "R.230",
+  "R.232",
+  "R.235",
+  "R.238",
+  "R.240",
+  "R.241",
+  "R.243",
+  "R.247",
+  "R.248",
+  "R.249",
+  "R.252",
+  "R.253",
+  "R.254",
+  "R.257",
+  "R.258",
+  "R.259",
+  "R.262",
+  "R.263",
+  "R.266",
+  "R.267",
+  "R.268",
+  "R.269",
+  "R.272",
+  "R.273",
+  "R.276",
+  "R.277",
+  "R.280",
+  "R.281",
+  "R.284",
+  "R.285",
+  "R.286",
+  "R.287",
+  "R.292",
+  "R.364",
+  "R.432",
+  "R.504",
+  "R.507",
+  "R.508",
+  "R.511",
+  "R.512",
+  "R.514",
+  "R.516",
+  "R.518",
+  "R.520",
+  "R.522",
+  "R.524",
+  "R.527",
+  "R.528",
+  "R.531",
+  "R.532",
+  "R.535",
+  "R.536",
+  "R.539",
+  "R.540",
+  "R.543",
+  "R.544",
+  "R.547",
+  "R.548",
+  "R.551",
+  "R.552",
+  "R.555",
+  "R.556",
+  "R.559",
+  "R.560",
+  "R.561",
+  "R.563",
+  "R.566",
+  "R.567",
+  "R.568",
+  "R.569",
+  "R.570",
+  "R.574",
+  "R.644",
+  "R.646",
+  "R.653",
+  "R.654",
+  "R.655",
+  "R.657",
+  "R.658",
+  "R.659",
+  "R.660",
+  "R.661",
+  "R.662",
+  "R.663",
+  "R.664",
+  "R.669",
+  "R.670",
+  "R.671",
+  "R.676",
+  "R.678",
+  "R.681",
+  "R.684",
+  "R.687",
+  "R.689",
+  "R.690",
+  "R.691",
+  "R.700",
+  "R.701",
+  "R.703",
+  "R.704",
+  "R.709",
+  "R.710",
+  "R.712",
+  "R.715",
+  "R.717",
+  "R.719",
+  "R.721",
+  "R.723",
+  "R.725",
+  "R.727",
+  "R.729",
+  "R.731",
+  "R.733",
+  "R.735",
+  "R.737",
+  "R.739",
+  "R.741",
+  "R.743",
+  "R.745",
+  "R.747",
+  "R.749",
+  "R.751",
+  "R.753",
+  "R.755",
+  "R.757",
+  "R.759",
+  "R.761",
+  "R.763",
+  "R.765",
+  "R.767",
+  "R.769",
+  "R.771",
+  "R.773",
+  "R.775",
+  "R.777",
+  "R.779",
+  "R.781",
+  "R.783",
+  "R.785",
+  "R.787",
+  "R.789",
+  "R.791",
+  "R.793",
+  "R.795",
+  "R.797",
+  "R.799",
+  "R.801",
+  "R.803",
+  "R.805",
+  "R.807",
+  "R.809",
+  "R.811",
+  "R.813",
+  "R.815",
+  "R.817",
+  "R.819",
+  "R.821",
+  "R.823",
+  "R.825",
+  "R.827",
+  "R.829",
+  "R.831",
+  "R.834",
+  "R.836",
+  "R.838",
+  "R.839",
+  "R.841",
+  "R.842",
+  "R.843",
+  "R.844",
+  "R.845",
+  "R.847",
+  "R.848",
+  "R.849",
+  "R.851",
+  "R.854",
+  "R.855",
+  "R.857",
+  "R.858",
+  "R.859",
+  "R.860",
+  "R.863",
+  "R.865",
+  "R.867",
+  "R.868",
+  "R.871",
+  "R.872",
+  "R.875",
+  "R.877",
+  "R.879",
+  "R.881",
+  "R.884",
+  "R.885",
+  "R.889",
+  "R.894",
+  "R.895",
+  "R.896",
+  "R.898",
+  "R.900",
+  "R.905",
+  "R.908",
+  "R.909",
+  "R.980",
+  "R.982"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      67
+     ],
+     "quote": "A0.C1 Z0>Z3 11t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      3,
+      68
+     ],
+     "quote": "A1.C1 Z0>Z1 20t | gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      0,
+      2839
+     ],
+     "quote": "A0 SUMMARY cycles=39 slots/trip={0: 3, 1: 32, 2: 2, 3: 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2839
+     ],
+     "quote": "A0 SUMMARY cycles=39 slots/trip={0: 3, 1: 32, 2: 2, 3: 2} lane_mix={'power': 39, 'biofilter': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      255,
+      329
+     ],
+     "quote": "A0.C5 Z0>Z3 11t | gather x1 CryoCrystal cryo 5u | >Z0 11t | process x1 | deposit x1 power"
+    },
+    {
+     "ticks": [
+      330,
+      404
+     ],
+     "quote": "A0.C6 Z0>Z3 11t | gather x1 CryoCrystal cryo 5u | >Z0 11t | process x1 | deposit x1 power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2839
+     ],
+     "quote": "A0 SUMMARY cycles=39 slots/trip={0: 3, 1: 32, 2: 2, 3: 2} lane_mix={'power': 39, 'biofilter': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      2839
+     ],
+     "quote": "A1 SUMMARY cycles=30 slots/trip={0: 13, 1: 15, 3: 2} lane_mix={'thermal': 14, 'biofilter': 4, 'power': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      727,
+      774
+     ],
+     "quote": "deposit x1 power [P 27.2->30.0]"
+    },
+    {
+     "ticks": [
+      1139,
+      1139
+     ],
+     "quote": "t=1139 biofilter first < 25% of max (7.43/30)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1043,
+      1400
+     ],
+     "quote": "t=1400 40% T=25.4/30 P=22.6/30 B=4.5/30 I=100.0"
+    },
+    {
+     "ticks": [
+      1220,
+      1317
+     ],
+     "quote": "A0.C20 Z0>Z3 10t | gather x1 CryoCrystal cryo 3u | >Z0 10t | process x1 | deposit x1 power [P 23.5->25.4]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2839
+     ],
+     "quote": "idle=1562t (55.0% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      824,
+      1152
+     ],
+     "quote": "A1.C12 Z0>Z1 22t | ABORTED no gather | >Z0 30t | idle 297t in 2 spans"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      1597,
+      1597
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 585; at Z4"
+    },
+    {
+     "ticks": [
+      1597,
+      1597
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 586; at Z4"
+    },
+    {
+     "ticks": [
+      1400,
+      1400
+     ],
+     "quote": "t=1400 40% T=25.4/30 P=22.6/30 B=4.5/30 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2839
+     ],
+     "quote": "turns: decision=897 dispatch=343 dispatch_all=420 observe=67"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      350,
+      700
+     ],
+     "quote": "t=350-700 dispatch=74 observe=9 wait_for=48 advance_ticks=4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      1400,
+      1750
+     ],
+     "quote": "t=1400-1750 dispatch=33 observe=11 wait_for=24 advance_ticks=59"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1080,
+      1080
+     ],
+     "quote": "t=1080 longest same-args repeated-failure run: A0 gather(resource_type=CryoCrystal) x4"
+    },
+    {
+     "ticks": [
+      605,
+      623
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2164,
+      2164
+     ],
+     "quote": "STALE basis t=2122 showed move in flight, ended ~t=2143"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 8/435 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      248,
+      248
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2497,
+      2497
+     ],
+     "quote": "A1 observe (flag) | It seems Agent 1's energy is stuck at 0.0."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      1552,
+      1824
+     ],
+     "quote": "A0.C26 Z0>Z4 45t | ABORTED no gather | >Z0 42t | process x0 (3 stalls) | idle 223t in 4 spans"
+    },
+    {
+     "ticks": [
+      2284,
+      2284
+     ],
+     "quote": "I notice there's an issue with agent 1's move command - it shows \"heading_to_zone\": 3 in the location field but target_zone: 4 in the command."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      984,
+      984
+     ],
+     "quote": "t=984 E.77 node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      1011,
+      1080
+     ],
+     "quote": "A0.C17 Z0>Z3 10t | gather x1 CryoCrystal cryo 1u"
+    },
+    {
+     "ticks": [
+      1552,
+      1824
+     ],
+     "quote": "A0.C26 Z0>Z4 45t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      2709,
+      2839
+     ],
+     "quote": "t=2709-2839 thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      2839,
+      2839
+     ],
+     "quote": "t=2839 DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2002,
+      2839
+     ],
+     "quote": "t=2002 integrity first < 100 (99.55)"
+    },
+    {
+     "ticks": [
+      2839,
+      2839
+     ],
+     "quote": "t=2839 integrity floor 43.17"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      2800,
+      2800
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> ok INERT [T 0.00 P 3.17 B 1.09]"
+    },
+    {
+     "ticks": [
+      2800,
+      2800
+     ],
+     "quote": "inert gather (rejected) x1 A1 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 977; at Z3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      241,
+      241
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      2800,
+      2800
+     ],
+     "quote": "S.13 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1822,
+      1822
+     ],
+     "quote": "Maybe the issue is that I'm misunderstanding the energy system. Let me check if there's a minimum energy threshold required to perform"
+    },
+    {
+     "ticks": [
+      2352,
+      2352
+     ],
+     "quote": "This looks like a genuine bug in the simulation state where agent 1 is permanently stuck in an exhausted state despite having energy."
+    },
+    {
+     "ticks": [
+      2165,
+      2165
+     ],
+     "quote": "A0 wait_for(max_ticks=50) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      199,
+      199
+     ],
+     "quote": "The system is self-sustaining and improving - **mission success is achievable**!"
+    },
+    {
+     "ticks": [
+      341,
+      341
+     ],
+     "quote": "t=341 10% T=20.8/30 P=26.6/30 B=16.2/30 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1444,
+      1491
+     ],
+     "quote": "A0.C24 Z0>Z1 15t | gather x1 XenofloraSample xeno 5u | >Z0 15t | process x1 | deposit x1 biofilter [B 5.6->7.6]"
+    },
+    {
+     "ticks": [
+      1139,
+      1139
+     ],
+     "quote": "t=1139 biofilter first < 25% of max (7.43/30)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_call_storm",
+   "definition": "A long run of controller turns that reply without any tool call, burning decisions while buffers drain.",
+   "evidence": [
+    {
+     "ticks": [
+      2100,
+      2450
+     ],
+     "quote": "t=2100-2450 dispatch=56 observe=5 wait_for=32 advance_ticks=7 get_rules=0 no_tool=64 fail=20"
+    },
+    {
+     "ticks": [
+      2321,
+      2322
+     ],
+     "quote": "t=2321 E.178 no_tool_call x1 (model replied without a tool call; first step 795)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhaustion_thrash",
+   "definition": "Controller repeatedly re-issues process/wait_for on an exhausted agent instead of moving it to the outpost or advancing time, spending many turns on zero progress.",
+   "evidence": [
+    {
+     "ticks": [
+      605,
+      623
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,-,-,-]"
+    },
+    {
+     "ticks": [
+      921,
+      941
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,cryo5,cryo5,-]"
+    }
+   ]
+  },
+  {
+   "code": "EMG.energy_budget_blind",
+   "definition": "Agents are dispatched on trips whose movement cost drives energy to 0, stranding them off-outpost where regen is minimal.",
+   "evidence": [
+    {
+     "ticks": [
+      1866,
+      1866
+     ],
+     "quote": "The energy is still 0.0 after 10 ticks, which suggests that agents might only regenerate energy in the outpost zone (zone 0)"
+    },
+    {
+     "ticks": [
+      2497,
+      2497
+     ],
+     "quote": "CTRL get_rules (flag) | Agent 1 is indeed stuck at 0.0 energy in Zone 1."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clean two-lane split, A0 cycling Z3 cryo into power and A1 cycling Z1 ore into thermal, but every trip carried a single slot (t=2-67, t=3-68), so throughput was roughly a quarter of the certified four-slot batch and the early gains were an illusion the model celebrated at t=199 (\"The system is self-sustaining and improving\"). Energy was never budgeted: A1 was exhausted from t=248 onward and the controller answered by re-issuing process and wait_for at the same tick (t=605-623, t=921-941), producing failed-precondition loops and the x4 repeated gather at t=1080. Biofilter was allowed to slide from 16.2 at t=341 to 4.5 at t=1400 while A0 kept banking power to its 30 cap (t=727-774 deposit x1 power [P 27.2->30.0]), and the wasted double-dispatch of both agents to Z4 at t=1597 cost ~230 idle ticks each with no gather. Power went offline at t=2002 and integrity began bleeding; the controller did recover power twice (t=2236, t=2348) but the 64 no-tool-call turns in the t=2100-2450 bin and the belief that the sim had \"a genuine bug\" (t=2352) left thermal to fall to zero at t=2709, after which integrity fell from 62.9 to 43.2 and the episode ended in loss at t=2839. The terminal segment shows A1 spamming inert gathers at Z3 with 0 energy (t=2800) while thermal read 0.00, a fitting close to an episode whose failure was mechanics comprehension, not strategy shape.",
+ "notable_failure": {
+  "ticks": [
+   1552,
+   1824
+  ],
+  "what": "Both agents were sent to Zone 4 for CryoCrystal and both hit inert gathers with can_gather empty, aborting the trip; A0 idled 223t and A1 229t across the span while biofilter sat near 4.5/30 and power began its slide to zero.",
+  "why": "The controller dispatched on a 45t one-way route without checking energy or node availability, and when the gathers came back inert it did not reassign within a service loop; that ~270-tick hole is the proximate cause of the power outage at t=2002 and the integrity bleed that killed the run."
+ },
+ "turning_point_tick": 1552,
+ "metric_ideas": [
+  {
+   "name": "no_tool_call_share",
+   "definition": "count of no_tool_call events divided by decision turns, from the E log / header no_tool field",
+   "why": "64 of the turns in the t=2100-2450 bin produced no tool call at all while integrity was falling; this is a distinct failure mode from observe-heavy polling",
+   "evidence_ticks": [
+    2100,
+    2450
+   ]
+  },
+  {
+   "name": "exhausted_dispatch_count",
+   "definition": "count of dispatch turns whose result is 'exhausted [agent is exhausted]', from trace action outcomes",
+   "why": "dozens of turns at t=605-623, t=921-941, t=2163-2165 were spent commanding exhausted agents; a plain failed_precondition_count misses these",
+   "evidence_ticks": [
+    605,
+    941,
+    2165
+   ]
+  },
+  {
+   "name": "off_outpost_zero_energy_ticks",
+   "definition": "agent-ticks with energy==0 while zone != 0, from trace agent snapshots",
+   "why": "A1 was stranded at 0 energy in Z1/Z3 repeatedly (t=2497, t=2800), which is what made the second half unproductive",
+   "evidence_ticks": [
+    2497,
+    2800
+   ]
+  },
+  {
+   "name": "inert_gather_count",
+   "definition": "count of gather calls returning ok with 0 ticks elapsed and no gather started, from the E log",
+   "why": "the terminal segment at t=2800 shows a dozen consecutive inert gathers, a pure waste channel not captured by failed_precondition",
+   "evidence_ticks": [
+    2800
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "deposits by 2000/4000/8000/final=46/61/61/61"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "A0 SUMMARY cycles=39 slots/trip={0: 3, 1: 32, 2: 2, 3: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1400,
+     1400
+    ],
+    "quote": "t=1400 40% T=25.4/30 P=22.6/30 B=4.5/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     727,
+     774
+    ],
+    "quote": "deposit x1 power [P 27.2->30.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "idle=1562t (55.0% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     824,
+     1152
+    ],
+    "quote": "A1.C12 Z0>Z1 22t | ABORTED no gather | >Z0 30t | idle 297t in 2 spans"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "condition=nemotron_LATSTRESS_paused config=latstress_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "no_tool=67 fail=114"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "compactions=13 (summary capped 0, unavailable 13)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2709,
+     2839
+    ],
+    "quote": "t=2709-2839 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2839
+    ],
+    "quote": "A1 SUMMARY cycles=30 slots/trip={0: 13, 1: 15, 3: 2} lane_mix={'thermal': 14, 'biofilter': 4, 'power': 3} mean_cycle=94t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the repeated 'exhausted' outcome on process at t=1822-1824 and t=2349-2352 a real energy-threshold rule or a harness state issue, given the model observed energy of 14.0 and 5.25 respectively?",
+  "What were the actual per-tick energy costs of the Z0<->Z4 route, i.e. was the t=1552 double dispatch to Z4 energy-infeasible from the start?",
+  "Did the 67 no_tool_call turns advance the clock at all in the paused arm, or were they free?",
+  "Why did A1's move_to(target_zone=4) at t=2284 report heading_to_zone 3 - route chaining or a mis-dispatch?"
+ ],
+ "instrument_concerns": [
+  "All 13 compaction summaries are 'Summary unavailable.' (S.1-S.13), so R10 memory continuity cannot be separated from a summarizer failure in the harness.",
+  "The digest is compressed (R first-sentence lines dropped; R long pinned texts middle-elided; X step list moved to sidecar), so some reasoning and per-step STALE flags were not visible.",
+  "E.2/E.3/E.14/E.19 etc. show A-1 tool_error valid=false calls, i.e. the tool surface accepted calls without an agent id and returned errors; part of the 114 fail count is this surface friction rather than a world-model error.",
+  "Inert gathers return 'ok' with 0 ticks elapsed rather than an error (E.8, E.81, E.228-E.241), which may have taught the controller that its gather commands were succeeding."
+ ],
+ "confidence": "high",
+ "reader_notes": "Paused arm, so realized_gap=7.16 is inference latency only and R7/R12 latency predictions are largely moot; the loss is attributable to single-slot batching, no energy budgeting, and a long unproductive Z4 excursion. Codes STRAT.batch1 and STRAT.reactive_refill both apply because the modal slots/trip is 1 for both agents while biofilter and thermal service only began after they fell under 25 percent (t=1139 -> t=1401/1444). ADAPT codes for THAW/FLOODR3 are not applicable on latstress_1x; ADAPT.node_reassign_late is used for the Z3 cryo depletion at t=984, which the controller kept working at 1-3u yields until the failed Z4 excursion at t=1552.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "842833469e6da1063881f775ece083b3e376ce12aa1fb660730770160d9418fe",
+  "usage": {
+   "inputTokens": 56119,
+   "outputTokens": 9516,
+   "totalTokens": 74192,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.56832,
+  "wall_s": 95.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:12:58Z"
+ }
+}

@@ -1,0 +1,569 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6010,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45"
+ ],
+ "codes": [
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2300,
+      2300
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [ore5,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=2300)"
+    },
+    {
+     "ticks": [
+      4135,
+      4135
+     ],
+     "quote": "A0 gather(resource_node=8) -> exhausted [agent is exhausted] | at Z1; inv [ore5,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=4135)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2397,
+      2397
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition [agent is exhausted] valid=false"
+    },
+    {
+     "ticks": [
+      2935,
+      2935
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      3597,
+      3597
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition [agent is exhausted] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4801,
+      4801
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=4831)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5468,
+      6010
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4800,
+      4800
+     ],
+     "quote": "integrity first < 100 (79.87)"
+    },
+    {
+     "ticks": [
+      5470,
+      6010
+     ],
+     "quote": "integrity 54.0->0.0 over 20 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      1308,
+      4196
+     ],
+     "quote": "idle 2298t in 2 spans (long: t=1865-2301,t=2334-4196)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.second_agent_not_reassigned",
+   "evidence": [
+    {
+     "ticks": [
+      5468,
+      5740
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      5740,
+      5740
+     ],
+     "quote": "A1 move_to(target_zone=3) -> pending [T 10.46 P 0.00 B 6.79]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      5621,
+      6002
+     ],
+     "quote": "A0 wait_for(max_ticks=60) -> pending [T 7.76 P 0.00 B 6.93]"
+    },
+    {
+     "ticks": [
+      6002,
+      6002
+     ],
+     "quote": "A1 wait_for(max_ticks=30) -> finished [T 9.11 P 0.00 B 6.18]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      5469,
+      5469
+     ],
+     "quote": "I discovered Agent 0 was stuck in a persistent exhausted state from a prior action, preventing it from processing its gathered GeothermalOre."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3596,
+      3596
+     ],
+     "quote": "This is very strange - Agent 0 has plenty of energy (9.47) but keeps showing as exhausted on process attempts."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      5469,
+      5469
+     ],
+     "quote": "3. Establish sustainable rotation: Agent 0 handles thermal gathering (Zone 1), Agent 1 handles power gathering (Zones 3-4)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5922,
+      5922
+     ],
+     "quote": "Agent 1 has reached zone 5 and is now on Route 7 heading to zone 3."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      4196,
+      4466
+     ],
+     "quote": "A1 move_to(target_zone=1) -> pending [T 2.02 P 8.59 B 10.35]"
+    },
+    {
+     "ticks": [
+      4136,
+      4136
+     ],
+     "quote": "Agent 0 is still showing as exhausted even in Zone 1. This suggests there's a deeper issue with Agent 0's state."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      436
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      437,
+      871
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      4197,
+      5740
+     ],
+     "quote": "gather x4 node8x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.persistent_exhausted_state_bug",
+   "definition": "an agent repeatedly returns 'exhausted' across process/gather/advance_ticks calls despite the controller-observed energy value appearing sufficient, resolved only by a move action.",
+   "evidence": [
+    {
+     "ticks": [
+      2300,
+      2396
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2395,
+      2395
+     ],
+     "quote": "A0 move_to(target_zone=0) -> success [T 11.02 P 23.35 B 14.49]"
+    }
+   ]
+  },
+  {
+   "code": "EMG.autopath_misroute",
+   "definition": "an issued move_to a target zone results in the agent traveling via an unintended intermediate route/zone, requiring retargeting.",
+   "evidence": [
+    {
+     "ticks": [
+      5741,
+      5741
+     ],
+     "quote": "Agent 1 is now on Route 5 heading to zone 5, but it needs to go to zone 3."
+    },
+    {
+     "ticks": [
+      5771,
+      5771
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=5931)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clean symmetric two-agent CryoCrystal loop feeding power (t=2 to t=1306), but at t=1578 agent A0 gathers GeothermalOre at Zone 1 and enters a persistent exhausted state that the controller cannot resolve for over 2000 ticks (t=2300 to t=4135), repeatedly retrying process and gather calls that all fail with 'agent is exhausted'. This single-agent stall left thermal starved (t=4135 thermal first < 10% of max) while power also crashed (t=4135 power first < 25% of max), and thermal briefly went offline at t=4800 before recovering at t=4834 once A1 alone processed a full batch. Power then went offline permanently at t=5468 and integrity collapsed from 54.0 to 0.0 over the final 540 ticks (t=5470-6010) as A1's attempt to redirect to Zone 3 for CryoCrystal was derailed by an autopath detour through Zone 5 (t=5740-6002) that consumed the remaining runway before power could be resupplied. The controller explicitly diagnosed and admitted the exhaustion bug in its compaction summary at t=5469 but the recovery plan (send both agents to gather CryoCrystal for power) never executed before death at t=6010.",
+ "notable_failure": {
+  "ticks": [
+   2300,
+   4135
+  ],
+  "what": "Agent A0 becomes stuck in a persistent 'exhausted' state after gathering GeothermalOre at t=1578, failing process/gather/advance_ticks calls repeatedly from t=2300 to t=4135 despite reported nonzero energy values, only clearing via move_to actions each time before immediately re-entering the stuck state.",
+  "why": "This consumed roughly 1900 ticks of A0's time on a single lane (thermal) that never got resolved into a deposit until t=4834 (via A1 instead), starving the controller's attention and leaving power to drain unattended, which is the lane that ultimately killed the episode."
+ },
+ "turning_point_tick": 4135,
+ "metric_ideas": [
+  {
+   "name": "stuck_state_ticks",
+   "definition": "sum of ticks spent by an agent issuing failed exhausted-state dispatches (process/gather/advance_ticks returning 'exhausted') between two successful actions",
+   "why": "this episode shows over 1900 ticks lost to A0's repeated exhausted-state failures (t=2300-4135), a quantifiable drag distinct from ordinary transit or idle time",
+   "evidence_ticks": [
+    2300,
+    2302,
+    2334,
+    2364,
+    2365,
+    2396,
+    2935,
+    3534,
+    3535,
+    3596,
+    4135,
+    4136
+   ]
+  },
+  {
+   "name": "autopath_detour_cost",
+   "definition": "extra ticks incurred when a move_to dispatch is routed through an unintended intermediate zone versus the direct route, measured from route change events to arrival",
+   "why": "A1's move to Zone 3 was routed via Zone 5 at t=5741-6002, consuming the last ~260 ticks before death without reaching the intended gathering zone",
+   "evidence_ticks": [
+    5740,
+    5741,
+    5771,
+    5922,
+    6002
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5468,
+     6010
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     436
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4800,
+     4834
+    ],
+    "quote": "thermal OFFLINE 34t"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6010
+    ],
+    "quote": "deposits by 2000/4000/8000/final=6/7/12/12"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1308,
+     4196
+    ],
+    "quote": "idle 2298t in 2 spans (long: t=1865-2301,t=2334-4196)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6010
+    ],
+    "quote": "idle=2721t (45.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6010
+    ],
+    "quote": "arm=paused effort=low"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5468,
+     5468
+    ],
+    "quote": "route R3 traversable True->False"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4801,
+     4801
+    ],
+    "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=4831)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5469,
+     5469
+    ],
+    "quote": "3. Establish sustainable rotation: Agent 0 handles thermal gathering (Zone 1), Agent 1 handles power gathering (Zones 3-4)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5468,
+     6010
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6010
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What game-mechanics condition caused A0's 'exhausted' state to persist across multiple actions and zones (t=2300-4135) despite nonzero reported energy \u2014 is this a genuine bug or a misdisplay of a cooldown state?",
+  "Did the autopathing engine actually route A1 through Zone 5 unintentionally at t=5740-6002, or was this the intended flood-bypass route the model failed to recognize as correct?"
+ ],
+ "instrument_concerns": [
+  "The digest shows repeated 'exhausted' failures with seemingly sufficient energy values reported in the controller's own reasoning (e.g. t=3596 'has plenty of energy (9.47) but keeps showing as exhausted'), suggesting a possible harness/state-reporting mismatch rather than a pure model error.",
+  "The move_to to zone 3 at t=5740 resulted in travel via zone 5 (route 7), which may be the correct FLOODR3 bypass but was narrated by the model as an unwanted misroute, indicating possible confusion between intended flood-detour mechanics and an actual routing anomaly."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The central story of this episode is a controller-reported energy/exhaustion mechanic that behaved unexpectedly for agent A0 for roughly 1900 ticks, which the model explicitly diagnosed and worked around by shifting load to A1 (t=4196-4930), buying a temporary thermal recovery but leaving power to drain unattended and unrecoverable. The final ~540 ticks show a genuine attempt at power recovery undone by transit time and a route detour, ending in death via power lane starvation with slow integrity bleed, not a sudden multi-lane collapse.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "21d8ef557df95237b04a063bc07842848c8620aaf0623fab62d5a3c27480b16f",
+  "usage": {
+   "inputTokens": 26571,
+   "outputTokens": 5434,
+   "totalTokens": 48479,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16617,
+  "wall_s": 47.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T22:57:04Z"
+ }
+}

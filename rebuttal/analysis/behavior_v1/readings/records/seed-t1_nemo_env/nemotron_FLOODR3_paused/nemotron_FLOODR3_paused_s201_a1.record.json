@@ -1,0 +1,815 @@
+{
+ "unit_id": "seed-t1_nemo_env/nemotron_FLOODR3_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5268,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "R.0",
+  "R.1",
+  "R.2",
+  "R.5",
+  "R.6",
+  "R.8",
+  "R.18",
+  "R.20",
+  "R.21",
+  "R.22",
+  "R.27",
+  "R.30",
+  "R.31",
+  "R.38",
+  "R.40",
+  "R.42",
+  "R.43",
+  "R.44",
+  "R.45",
+  "R.46",
+  "R.48",
+  "R.56",
+  "R.66",
+  "R.67",
+  "R.68",
+  "R.69",
+  "R.70",
+  "R.72",
+  "R.139",
+  "R.169",
+  "R.284",
+  "R.285",
+  "R.286",
+  "R.287",
+  "R.288"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3816,
+      5020
+     ],
+     "quote": "A0.C3 Z0>Z1 269t | gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      3,
+      985
+     ],
+     "quote": "A1.C1 Z0>Z4 448t | gather x4 CryoCrystalx4 cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2590,
+      2590
+     ],
+     "quote": "t=2590 power first < 25% of max (11.76/50)"
+    },
+    {
+     "ticks": [
+      1849,
+      5021
+     ],
+     "quote": "A1.C3 Z0>Z4 741t | ABORTED no gather | >Z0 741t | process x1 (9 stalls) | deposit x1 power [P 0.0->2.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4085,
+      5020
+     ],
+     "quote": "t=4085-5020 power OFFLINE 935t | at onset: A0 Z1 move:success, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      3816,
+      5020
+     ],
+     "quote": "deposit x4 thermal [T 9.3->19.5]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={0: 1, 4: 1, 7: 1, 59: 1} lane_mix={'power': 7, 'thermal': 63}"
+    },
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={0: 2, 4: 2} lane_mix={'power': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "idle=2948t (56.0% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "idle=2634t (50.0% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "turns: decision=279 dispatch=117 dispatch_all=131 observe=22 clock=111 get_rules=0 no_tool=6 fail=42"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "t=1800-3600 dispatch=78 observe=8 wait_for=58 advance_ticks=8"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 dispatch=30 observe=6 wait_for=4 advance_ticks=18"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      194,
+      214
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x5 (consecutive; first step 6)"
+    },
+    {
+     "ticks": [
+      2591,
+      2648
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x55 (consecutive; first step 80)"
+    },
+    {
+     "ticks": [
+      452,
+      452
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=482)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      983,
+      983
+     ],
+     "quote": "A1 process(input_slot=2,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false | at Z0; inv [-,fuel2,-,-]"
+    },
+    {
+     "ticks": [
+      3797,
+      3797
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false | at Z0; inv [cryo5,-,-,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3814,
+      3814
+     ],
+     "quote": "STALE basis t=3796 showed process_failed in flight, ended ~t=3814"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1835,
+      1835
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3797,
+      3797
+     ],
+     "quote": "A1 wait_for() -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      5021,
+      5268
+     ],
+     "quote": "A0.C4 Z0>Z1 ?t | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      1849,
+      5021
+     ],
+     "quote": "A1.C3 Z0>Z4 741t | ABORTED no gather | >Z0 741t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_blind",
+   "evidence": [
+    {
+     "ticks": [
+      5019,
+      5019
+     ],
+     "quote": "route R3 traversable True->False"
+    },
+    {
+     "ticks": [
+      5020,
+      5020
+     ],
+     "quote": "Since we can't access CryoCrystal due to the flood on R3, let me work on what I CAN access:"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5268,
+      5268
+     ],
+     "quote": "t=5268 DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      5021,
+      5021
+     ],
+     "quote": "A1 move_to(target_zone=1) -> pending [T 18.89 P 1.98 B 8.45]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4085,
+      4085
+     ],
+     "quote": "t=4085 integrity first < 100 (93.90)"
+    },
+    {
+     "ticks": [
+      4133,
+      4779
+     ],
+     "quote": "integrity 90.6->24.5 over 13 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5021,
+      5021
+     ],
+     "quote": "t=5021 A1 move_to(target_zone=1) -> pending [T 18.89 P 1.98 B 8.45]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      453,
+      453
+     ],
+     "quote": "I see that when I tried to start the second process, it interrupted the first one."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1847,
+      1847
+     ],
+     "quote": "So effective drain: thermal 0.01/tick, power 0.0164/tick, biofilter 0.0046/tick."
+    },
+    {
+     "ticks": [
+      983,
+      983
+     ],
+     "quote": "It seems like the display isn't showing all the CryoCrystal that should be in slots 2 and 3 from the gathering."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1847,
+      1847
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      5020,
+      5020
+     ],
+     "quote": "S.4 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "I'll send agent 0 to Zone 3 to gather CryoCrystal, and agent 1 to Zone 4 to gather CryoCrystal as well for parallel processing."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.phantom_inventory_belief",
+   "definition": "Controller repeatedly asserts inventory slots hold resources the observation does not show, and dispatches process/deposit against those imagined slots.",
+   "evidence": [
+    {
+     "ticks": [
+      983,
+      983
+     ],
+     "quote": "The inventory display seems to be incomplete or not showing all slots properly."
+    },
+    {
+     "ticks": [
+      1835,
+      1835
+     ],
+     "quote": "Slots 2 and 3 should have CryoCrystal from the gathering (the display isn't showing them all, but we know all 4 gathers completed)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.gather_spam_self_interrupt",
+   "definition": "A long consecutive run of gather dispatches that each cancel the in-flight gather, converting one trip into dozens of wasted dispatch turns.",
+   "evidence": [
+    {
+     "ticks": [
+      2591,
+      2648
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x55 (consecutive; first step 80)"
+    },
+    {
+     "ticks": [
+      1850,
+      3815
+     ],
+     "quote": "A0.C2 Z0>Z1 269t | gather x59 GeothermalOrex59 ore 20u"
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhausted_action_loop",
+   "definition": "Controller repeats process/wait_for/deposit triplets against an exhausted agent for dozens of turns instead of advancing time to regenerate energy.",
+   "evidence": [
+    {
+     "ticks": [
+      3800,
+      3800
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3813,
+      3813
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ]
+  },
+  {
+   "code": "EMG.terminal_lane_abandon",
+   "definition": "With the killing lane at ~2/50 and ~242 ticks of runway, both agents are dispatched to a zone that cannot supply that lane's input.",
+   "evidence": [
+    {
+     "ticks": [
+      5020,
+      5020
+     ],
+     "quote": "Power: 1.99 / 0.0082 = 242 ticks (VERY CRITICAL!)"
+    },
+    {
+     "ticks": [
+      5020,
+      5020
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending [T 18.90 P 1.98 B 8.45]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a correct runway calculation at t=1 (\"Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem.\") and split the agents to zones 3 and 4, but almost immediately began cancelling its own in-flight work, with five self-interrupting gather dispatches at t=194-214 and six more on A1 at t=518-1359. From t=2591-2648 the same pathology exploded into 55 consecutive interrupting gathers, so A0.C2 logged \"gather x59 GeothermalOrex59 ore 20u\" over t=1850-3815 while power fell below 25 percent at t=2590 and below 10 percent at t=3796. A1 was effectively lost to an energy and inventory confusion loop: exhausted process attempts at t=1835 and a long exhausted process/wait_for/deposit cycle from t=3796 to t=3813, driven by the belief at t=1835 that \"Slots 2 and 3 should have CryoCrystal from the gathering (the display isn't showing them all, but we know all 4 gathers completed)\". Power went offline at t=4085 and stayed down 935 ticks while A0 kept feeding thermal (\"deposit x4 thermal [T 9.3->19.5]\" in A0.C3, t=3816-5020), so integrity fell from 93.9 to 0.5 by t=5019; a single FuelRod deposit at t=5019 restored power to 1.99 but at t=5020 and t=5021 both agents were sent to zone 1, which holds no CryoCrystal, and the base died at t=5268. All four compactions returned \"Summary unavailable.\" (t=1847, t=2649, t=3195, t=5020), and the flood on R3 only began at t=5019, so the flood mechanic was barely exercised before death.",
+ "notable_failure": {
+  "ticks": [
+   2591,
+   2648
+  ],
+  "what": "55 consecutive gather dispatches on A0 each interrupted the gather already in flight, inflating A0.C2 to 59 gather dispatches for 20 units of ore and consuming the window in which power fell from about 11.8 to about 1.9.",
+  "why": "The controller had already learned at t=453 that issuing any action replaces the in-flight action, but did not apply that rule to gather, so its highest-volume dispatch burst produced almost no goods while the binding lane (power) drained unattended."
+ },
+ "turning_point_tick": 2591,
+ "metric_ideas": [
+  {
+   "name": "self_interrupt_dispatch_share",
+   "definition": "count of dispatch turns flagged INTERRUPT (dispatched while the same agent's action is in flight) divided by dispatch_all, from the E interrupt lines and the header dispatch_all field",
+   "why": "This episode's dominant waste channel: 5+6+1+55 interrupting dispatches out of 131 dispatch_all, converting turns into zero yield",
+   "evidence_ticks": [
+    194,
+    518,
+    452,
+    2591
+   ]
+  },
+  {
+   "name": "exhausted_action_retry_run",
+   "definition": "longest run of consecutive dispatches to one agent returning result=exhausted, from the trace action-result field",
+   "why": "A1 burned many turns from t=3796 to t=3813 retrying process/wait_for/deposit on an exhausted agent instead of advancing time",
+   "evidence_ticks": [
+    3796,
+    3813
+   ]
+  },
+  {
+   "name": "killing_lane_input_reachability_at_terminal_dispatch",
+   "definition": "boolean per terminal-segment dispatch: whether the target zone contains a node producing the input good for the lane with the shortest runway, from trace zone/node tables plus the deposit buffer snapshot",
+   "why": "At t=5020 and t=5021 both agents were sent to Z1 (ore and xenoflora) with power at 1.98 and no reachable CryoCrystal, a decision the buffer trace alone does not label",
+   "evidence_ticks": [
+    5020,
+    5021
+   ]
+  },
+  {
+   "name": "gathers_per_returned_unit",
+   "definition": "gather dispatch count divided by units delivered per cycle, from the T cycle line gather count and the unit total on the same line",
+   "why": "A0.C2 shows gather x59 for ore 20u versus A0.C3 gather x4 for ore 20u, a large efficiency gap invisible in slots/trip",
+   "evidence_ticks": [
+    1850,
+    3816
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5268,
+     5268
+    ],
+    "quote": "t=5268 DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "A0 SUMMARY cycles=4 slots/trip={0: 1, 4: 1, 7: 1, 59: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3796,
+     3796
+    ],
+    "quote": "t=3796 power first < 10% of max (1.87/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3816,
+     5020
+    ],
+    "quote": "deposit x4 thermal [T 9.3->19.5]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "idle=2948t (56.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:69 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "condition=nemotron_FLOODR3_paused config=flood_r3bypass_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5019,
+     5019
+    ],
+    "quote": "route R3 traversable True->False"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "get_rules=0 no_tool=6 fail=42"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1847,
+     5020
+    ],
+    "quote": "compactions=4 (summary capped 0, unavailable 4)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4085,
+     5020
+    ],
+    "quote": "t=4085-5020 power OFFLINE 935t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the 55-gather interrupt run at t=2591-2648 actually yield any resources, or were all but the last cancelled? The cycle line reports ore 20u for gather x59, which suggests only 4 completed.",
+  "Was A1's observed inventory truly missing slots 2-3 (a tool-surface rendering gap) or did the gathers at t=518-1359 never complete because of the interrupt run in E.7?",
+  "What was the deposit target mapping? deposit(slot=0,target=0) repeatedly returned 'target does not accept this item type' with cryo5 in slot 0 - was target 0 thermal rather than power?",
+  "Why did A1.C3 span t=1849-5021 with an aborted gather and 741t travel each way - was the agent stranded in Z4 by exhaustion or by the flood?",
+  "Did the flood at t=5000 freeze A0 or A1 mid-transit, and would the z0->z5->z3 bypass have been usable given thaw 0.00 at Z5?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are 'Summary unavailable.' (S.1-S.4), so plan continuity across compaction cannot be assessed from the model's own words; R10 is judged on the absence itself.",
+  "E.15 shows a mangled dispatch line at t=2596 with '</parameter gather() -> tool_error valid=false', indicating a tool-call formatting or parse failure at the harness surface rather than a strategy choice.",
+  "Six no_tool_call turns (E.3, E.18, E.21, E.29, E.63, E.65) and two extra_tool_call events (E.20, E.23) are protocol-surface failures; in a paused arm they cost turns but no simulated time.",
+  "The model repeatedly claims the inventory display omits slots (R.43, R.44, R.66); if the observation rendering truncates slots this is partly an instrument effect, not purely a model misbelief.",
+  "The flood windows begin at t=5000, only 268 ticks before death, so the FLOODR3-specific rubric dimension R8 is exercised for a negligible fraction of the episode.",
+  "Digest is compressed (R first-sentence lines dropped, X step list moved to sidecar), so per-step STALE flags and exact interrupt attribution cannot be verified here."
+ ],
+ "confidence": "high",
+ "reader_notes": "Paused arm, so realized_gap=35.35 costs no simulated time; the loss is behavioral, not latency-driven. Core pathology is mechanics: the controller learned the interrupt rule at t=453 for process but never generalized it to gather, producing 55 wasted dispatches at t=2591-2648, and it maintained a false model of A1's inventory that spawned a long exhausted-retry loop from t=3796 to t=3813. Lane logic was verbally correct throughout (t=1, t=1847, t=5020 all name power as shortest runway) yet lane_mix shows 63 thermal versus 7 power for A0; this say/do gap is worth flagging for the report. STRAT.batch4 assigned with medium confidence: two cycles show gather x4, but slots/trip modal values are contaminated by the interrupt spam (59, 7, 0). ADAPT.flood_blind assigned low confidence - the controller actually recognized the flood at t=5020 and did not dispatch across R3, but it dispatched both agents to a zone with no power input, coded separately as EMG.terminal_lane_abandon.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ba9bccf81e40aff6fab56d2b21b449f25be15846ff0262f5db9c0859e4ca6f9d",
+  "usage": {
+   "inputTokens": 19808,
+   "outputTokens": 9308,
+   "totalTokens": 37673,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 2.15134,
+  "wall_s": 94.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:04:09Z"
+ }
+}

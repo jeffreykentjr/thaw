@@ -1,0 +1,541 @@
+{
+ "unit_id": "env-nemotron/nemotron_THAW_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6810,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      459
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      905,
+      1337
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      4721,
+      5452
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      4059,
+      6810
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6810
+     ],
+     "quote": "lane_mix={'power': 4, 'thermal': 9}"
+    },
+    {
+     "ticks": [
+      0,
+      6810
+     ],
+     "quote": "lane_mix={'thermal': 6, 'power': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3677,
+      3677
+     ],
+     "quote": "longest same-args repeated-failure run: A0 gather(resource_type=CryoCrystal) x4"
+    },
+    {
+     "ticks": [
+      3677,
+      3677
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> ok INERT [T 13.38 P 6.47 B 11.44]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2055,
+      2055
+     ],
+     "quote": "Agent 0 is exhausted (0.0 energy) in zone 3, and agent 1 has 31.65 energy in zone 2. Since agent 0 is exhausted, they can only move at half speed."
+    },
+    {
+     "ticks": [
+      3265,
+      3265
+     ],
+     "quote": "Zone 0 (outpost), Energy: 0.438 (critically low!)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      388,
+      388
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=162) [T 18.05 P 21.81 B 19.10]"
+    },
+    {
+     "ticks": [
+      832,
+      832
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=161) [T 17.83 P 21.16 B 18.08]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4058,
+      4058
+     ],
+     "quote": "power first < 10% of max (3.23/50)"
+    },
+    {
+     "ticks": [
+      3297,
+      4720
+     ],
+     "quote": "A0.C7 Z0>Z3 380t | ABORTED no gather | >Z0 380t | idle 1042t in 2 spans (long: t=3868-4720)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      6810,
+      6810
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4504,
+      4623
+     ],
+     "quote": "integrity 100.0->81.2 over 3 steps (declining)"
+    },
+    {
+     "ticks": [
+      6056,
+      6536
+     ],
+     "quote": "integrity 81.2->27.3 over 13 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6536,
+      6536
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending [T 22.21 P 0.00 B 4.46]"
+    },
+    {
+     "ticks": [
+      6806,
+      6807
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> started [T 20.73 P 0.00 B 3.77]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      905,
+      905
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      3265,
+      3265
+     ],
+     "quote": "S.2 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      3677,
+      3677
+     ],
+     "quote": "S.3 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      5786,
+      5786
+     ],
+     "quote": "S.4 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    },
+    {
+     "ticks": [
+      5786,
+      5786
+     ],
+     "quote": "Power is clearly the most urgent subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2055,
+      2055
+     ],
+     "quote": "gathering doesn't require energy, only movement does"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.inert_gather_storm",
+   "definition": "A run of many consecutive gather calls returning ok/INERT with zero ticks elapsed, indicating the model repeatedly issues the same rejected action without adapting.",
+   "evidence": [
+    {
+     "ticks": [
+      3677,
+      3677
+     ],
+     "quote": "inert gather (rejected) x4 A0 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clean two-lane split, A0 running CryoCrystal to power at t=2-1769 and A1 running GeothermalOre to thermal, both cycling smoothly through roughly t=1770. Around t=1771-2867 agent A0 becomes exhausted (0.0 energy noted at t=2055 and again t=2867) and its trips abort with no gather, opening a long idle span (t=3868-4720) exactly while power collapses toward zero. From t=3677 the controller issues a 17-call inert-gather storm against an unavailable CryoCrystal node, wasting decision turns while power sits critical (buffer 6.47/50 at t=3677). Power first goes fully offline at t=4504-4624 and briefly recovers, but a second and fatal offline interval begins at t=6056 and integrity bleeds from 81.2 to 0.0 by t=6810, ending in DEATH killing lane power. All four compactions (t=905, 3265, 3677, 5786) returned 'Summary unavailable', so the model had to re-derive state from scratch each time, likely contributing to the stall around t=2055-4058.",
+ "notable_failure": {
+  "ticks": [
+   3677,
+   4058
+  ],
+  "what": "A0 issues 17 consecutive rejected/inert CryoCrystal gather attempts at t=3677 while at 0 energy, none advancing simulated time or fixing the underlying exhaustion problem, and the agent remains idle until t=4058.",
+  "why": "The model misdiagnosed the node as unavailable rather than the agent as exhausted, and did not recognize the repeated failure pattern (ERR.failed_precondition_loop), burning decision turns while power buffer fell from 6.47 to 3.23 during this window."
+ },
+ "turning_point_tick": 4504,
+ "metric_ideas": [
+  {
+   "name": "energy_stall_duration",
+   "definition": "sum of ticks an agent spends at or near 0 energy before returning to outpost, computed from step-list energy field and move_to/wait_for spans",
+   "why": "This episode's A0 exhaustion at t=2055-3677 directly preceded the first power offline event at t=4504, showing energy management as a proximate cause of lane failure",
+   "evidence_ticks": [
+    2055,
+    2867,
+    3265,
+    3677,
+    4504
+   ]
+  },
+  {
+   "name": "inert_action_run_length",
+   "definition": "count of consecutive ok/INERT-flagged tool calls with 0 ticks elapsed for the same agent and args, from the X step list",
+   "why": "The 17-call inert gather run at t=3677 shows the controller's turn budget being consumed without any simulated-time or state benefit",
+   "evidence_ticks": [
+    3677
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4504,
+     6810
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     459
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4058,
+     4058
+    ],
+    "quote": "power first < 10% of max (3.23/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6810
+    ],
+    "quote": "deposits by 2000/4000/8000/final=8/10/22/22"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3297,
+     4720
+    ],
+    "quote": "idle 1042t in 2 spans (long: t=3868-4720)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6810
+    ],
+    "quote": "A0 SUMMARY cycles=10"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3677,
+     3677
+    ],
+    "quote": "longest same-args repeated-failure run: A0 gather(resource_type=CryoCrystal) x4"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "thaw_rate=8.33e-06 (zones requiring thaw>=0.5: Z5,Z6)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     236,
+     236
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     905,
+     905
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4504,
+     4624
+    ],
+    "quote": "power OFFLINE 120t | at onset: A0 Z0 move, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the raw trace confirm whether the CryoCrystal node at Zone 3 was genuinely depleted or misclassified as unavailable during the t=3677 inert-gather storm?",
+  "Was the second power offline at t=6056 preventable given the agent's process/deposit cadence at t=6056-6535, or was raw material already insufficient?",
+  "What caused all four compaction summaries to be unavailable, a harness fault or a model output failure?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are 'Summary unavailable', removing the ability to verify META.plan_explicit persistence across compactions from S lines alone; reasoning had to be reconstructed from R lines instead.",
+  "The inert-gather storm at t=3677 shows 17 near-duplicate E-log entries collapsed to zero simulated ticks each, which may reflect a harness quirk (INERT flag) rather than a model reasoning failure per se.",
+  "STALE(arrival_bet) flags at t=388 and t=832 indicate the controller's dispatch basis was already outdated at issue time, a clock/harness interaction rather than a pure model error."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear single-lane (power) death via multi-cause chain: agent exhaustion (t=2055-3677) -> inert gather storm (t=3677) -> long idle span -> first power offline (t=4504) -> brief recovery -> second offline (t=6056) -> integrity collapse to 0 by t=6810. The model's stated plans (R.2, R.134, R.271) correctly identified power as most urgent throughout, but execution (energy management, node availability checks) repeatedly failed to act on that diagnosis in time.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b9523b4c9f24048672278435271ce832463278af9a6290aec3512722b12bde88",
+  "usage": {
+   "inputTokens": 28168,
+   "outputTokens": 5082,
+   "totalTokens": 41807,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.34017,
+  "wall_s": 44.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:17:05Z"
+ }
+}

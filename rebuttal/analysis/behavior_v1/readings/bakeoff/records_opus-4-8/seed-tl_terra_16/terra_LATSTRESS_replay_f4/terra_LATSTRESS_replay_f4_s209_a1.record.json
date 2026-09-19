@@ -1,0 +1,453 @@
+{
+ "unit_id": "seed-tl_terra_16/terra_LATSTRESS_replay_f4/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1463,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21"
+ ],
+ "codes": [
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 33/54 dispatch turns (basis action already ended: 26"
+    },
+    {
+     "ticks": [
+      319,
+      319
+     ],
+     "quote": "A0 process(input_slot=0,station=1) -> failed_precondition [no processing station found] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      319,
+      319
+     ],
+     "quote": "A0 process(input_slot=0,station=1) -> failed_precondition [no processing station found]"
+    },
+    {
+     "ticks": [
+      400,
+      400
+     ],
+     "quote": "A0 deposit(target=2,slot=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      495,
+      495
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty]"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      495,
+      495
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1463
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 3: 1, 4: 1} lane_mix={'power': 7, 'thermal': 1} mean_cycle=462t idle=1197t (81.8% of survival"
+    },
+    {
+     "ticks": [
+      0,
+      1463
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={0: 1, 2: 1, 4: 1} lane_mix={'thermal': 4, 'biofilter': 2} mean_cycle=458t idle=1132t (77.4% of survival"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1354,
+      1463
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z1@0.07 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      1354,
+      1463
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      1090,
+      1090
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started +23t STALE(arrival_bet,age=121)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      880,
+      880
+     ],
+     "quote": "power first < 10% of max (2.36/30)"
+    },
+    {
+     "ticks": [
+      754,
+      1329
+     ],
+     "quote": "A0.C2 Z0>Z3 23t | gather x3 node10x3 cryo 10u | >Z0 37t | process x3 | deposit x3 power [P 0.0->3.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1330,
+      1463
+     ],
+     "quote": "A0.C3 Z0>Z1 24t | gather x1 node7 ore | >Z0 ?t | idle 79t in 2 spans"
+    },
+    {
+     "ticks": [
+      1354,
+      1463
+     ],
+     "quote": "A1.C3 Z0>Z3 48t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1463
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 3: 1, 4: 1} lane_mix={'power': 7, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1463
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={0: 1, 2: 1, 4: 1} lane_mix={'thermal': 4, 'biofilter': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1463
+     ],
+     "quote": "turns: decision=59 dispatch=51 observe=5 clock=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      1354,
+      1463
+     ],
+     "quote": "A1.C3 Z0>Z3 48t | ABORTED no gather"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.arrival_bet_process_at_zero",
+   "definition": "processing dispatched on a stale arrival bet while the lane it feeds is already at buffer zero, so the deposit lands too late to prevent offline.",
+   "evidence": [
+    {
+     "ticks": [
+      994,
+      994
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +25t STALE(arrival_bet,age=62) [T 8.12 P 0.00 B 9.02]"
+    }
+   ]
+  }
+ ],
+ "narrative": "This LATSTRESS replay episode ran with a realized_gap of 25.57, well above the ~8.8 holdable gap, and the controller lost at t=1463 with both thermal and power offline. Both lanes were starved despite an act-heavy turn profile: power first fell below 10 percent at t=880 and went offline three times (t=969, t=1202, then permanently at t=1354), while thermal drained to zero and joined the terminal offline at t=1354. The clock produced pervasive stale dispatches (33/54 at t=0, E.2), including a process fired on a 121-tick-old arrival bet at t=1090 and early failed preconditions at t=319, t=400, and t=495. Deposits stayed flat at 13/13/13/13 across the horizon, and agents were idle 81.8 percent (A0) and 77.4 percent (A1) of survival even though decisions cost simulated time. The final cycles at t=1330 and t=1354 chased fresh ore gathers while integrity bled from 74.0 to 0.0 (E.17), sealing the death spiral.",
+ "notable_failure": {
+  "ticks": [
+   880,
+   1354
+  ],
+  "what": "power lane was allowed to reach zero repeatedly (t=969, t=1202, t=1354) with only reactive small-batch refills of 3 units",
+  "why": "under a 25-tick realized gap the controller never rebuilt the binding power lane above one service loop, so each brief recovery collapsed and integrity bled from 100 to 0"
+ },
+ "turning_point_tick": 1354,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_share",
+   "definition": "fraction of dispatch turns flagged STALE from E.2 / step list divided by total dispatch turns",
+   "why": "this episode had 33/54 stale dispatches at a 25.57 gap yet remained act-heavy, showing the controller acted decisively on invalid state",
+   "evidence_ticks": [
+    0,
+    1090
+   ]
+  },
+  {
+   "name": "binding_lane_zero_count",
+   "definition": "count of offline onsets for the power lane over the episode from M/E offline lines",
+   "why": "power went offline three separate times (t=969, t=1202, t=1354), a repeated-collapse signature distinct from a single terminal starvation",
+   "evidence_ticks": [
+    969,
+    1202,
+    1354
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1354,
+     1463
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1463
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 3: 1, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     880,
+     880
+    ],
+    "quote": "power first < 10% of max (2.36/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     22,
+     22
+    ],
+    "quote": "T=19.5/30 P=24.1/30 B=19.8/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1463
+    ],
+    "quote": "idle=1197t (81.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     350,
+     700
+    ],
+    "quote": "dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 33/54 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1463
+    ],
+    "quote": "config=latstress_1x arm=replay"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     319,
+     319
+    ],
+    "quote": "A0 process(input_slot=0,station=1) -> failed_precondition [no processing station found] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary failures 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     969,
+     1038
+    ],
+    "quote": "power OFFLINE 69t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1463
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 3: 1, 4: 1} lane_mix={'power': 7, 'thermal': 1} mean_cycle=462t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was A0.C3's return leg (>Z0 ?t) ever completed, or did death cut it off before the ore gather could be processed?",
+  "Did the controller ever explicitly re-target the power lane after the t=969 recovery, or were deposits into power incidental to the batch order?"
+ ],
+ "instrument_concerns": [
+  "The replay clock at realized_gap=25.57 (E.1 p90=36, max=51) is well above the ~8.8 holdable gap, so most STALE flags and command starvation are harness-imposed rather than model choices.",
+  "Many step-list STALE(ended) and STALE(arrival_bet) flags reflect the world advancing during inference; the deposit that follows a stale process still landed successfully, so the flags may over-attribute error to the model.",
+  "A0.C3 cycle line shows '>Z0 ?t' with an unresolved return duration, likely truncated by terminal_loss at t=1469."
+ ],
+ "confidence": "high",
+ "reader_notes": "Killing lane recorded as power per the recurring offline pattern (three onsets, terminal at t=1354) though the DEATH line names both thermal and power; thermal also hit zero at t=1354 so multi_lane_collapse is defensible, but power was the binding, repeatedly-collapsing lane. ERR.failed_precondition_loop kept at low confidence because the three failures at t=319/400/495 have different arguments, not the same-args run the definition requires; C section confirms 'no repeated same-args failure run'.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-4-8",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "digest_sha256": "6cc92a68c470d5336d2541fb2fb7eec1119ffa4c1bac6c2ed7d3ba3308e25ed4",
+  "usage": {
+   "inputTokens": 7581,
+   "outputTokens": 4525,
+   "totalTokens": 20663,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 8557,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 8557
+    }
+   ]
+  },
+  "usd": 0.61353,
+  "wall_s": 49.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:28:58Z"
+ }
+}

@@ -1,0 +1,459 @@
+{
+ "unit_id": "seed-p_luna_inj8/luna_LATSTRESS_injected/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1421,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      274
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      45,
+      287
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1421
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 5, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1421
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      598,
+      598
+     ],
+     "quote": "t=598 power first < 25% of max (7.46/30)"
+    },
+    {
+     "ticks": [
+      779,
+      1036
+     ],
+     "quote": "A0.C4 Z0>Z1 15t | gather x1 node7 ore"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      1281,
+      1281
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +13t [T 2.11 P 2.41 B 7.85]"
+    },
+    {
+     "ticks": [
+      1349,
+      1349
+     ],
+     "quote": "t=1349 power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:success, A1 Z3 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1349,
+      1421
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z3 gather"
+    },
+    {
+     "ticks": [
+      1378,
+      1421
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      872,
+      1023
+     ],
+     "quote": "power OFFLINE 151t | at onset: A0 Z0 process:started, A1 Z3 gather"
+    },
+    {
+     "ticks": [
+      1103,
+      1268
+     ],
+     "quote": "power OFFLINE 165t | at onset: A0 Z1 gather, A1 Z3 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1256,
+      1256
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition valid=false +10t STALE(ended,age=55)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1421,
+      1421
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      872,
+      1421
+     ],
+     "quote": "t=872 integrity first < 100 (98.65)"
+    },
+    {
+     "ticks": [
+      1421,
+      1421
+     ],
+     "quote": "t=1421 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1232,
+      1232
+     ],
+     "quote": "Agent 0 role: GeothermalOre/HeatCell runner from Z1 (node 7, quality ~0.7)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1232,
+      1232
+     ],
+     "quote": "Prioritize the shortest runway, especially Power and Thermal."
+    },
+    {
+     "ticks": [
+      1349,
+      1421
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z3 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1421
+     ],
+     "quote": "turns: decision=99 dispatch=58 dispatch_all=58 observe=40 clock=0 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "Both agents ran symmetric single-slot cycles on separate lanes from the start (t=34-287), with A0 running thermal/biofilter from zone 1 and A1 running power from zone 3, but the loop of about 230 ticks per cycle repeatedly outpaced the drain rate, driving power offline first at t=872 and again at t=1103, and thermal offline at t=1211. The compaction summary at t=1232 explicitly named power and thermal as the shortest-runway lanes to prioritize, yet the very next dispatches at t=1281 and t=1306 sent agents on long hauls to zones 1 and 3 rather than staying local to stabilize the buffers, and both lanes relapsed offline permanently by t=1349 and t=1378. A stale-basis deposit failure occurred at t=1256 when A1 tried to deposit into an already-emptied slot, wasting a dispatch during the terminal window. Integrity collapsed from 100 at t=872 to 0 by t=1421, ending in DEATH from thermal and power both offline (multi-lane collapse) at the horizon-adjacent terminal tick t=1421.",
+ "notable_failure": {
+  "ticks": [
+   1211,
+   1421
+  ],
+  "what": "Thermal went offline at t=1211 and briefly recovered by t=1246, but both thermal and power relapsed to permanent offline status by t=1349 and t=1378 respectively, leading to death at t=1421.",
+  "why": "The controller's compaction summary at t=1232 correctly identified power and thermal as critical, but the subsequent dispatches (t=1281, t=1306) committed both agents to long-haul trips to distant zones (1 and 3) rather than short recovery loops, and the single-slot batching (slots/trip={1:6} for both agents) meant deposits were too infrequent and too small to outrun the drain given the round-trip latency, causing both lanes to relapse before the horizon."
+ },
+ "turning_point_tick": 1211,
+ "metric_ideas": [
+  {
+   "name": "relapse_count_per_lane",
+   "definition": "count of distinct offline intervals per lane from M offline lines; captures a lane going online then offline again",
+   "why": "Power had two full offline/online cycles (t=872-1023, t=1103-1268) before a third permanent offline at t=1349, showing repeated relapse rather than a single sustained failure",
+   "evidence_ticks": [
+    872,
+    1023,
+    1103,
+    1268,
+    1349
+   ]
+  },
+  {
+   "name": "stale_dispatch_failure_rate",
+   "definition": "fraction of dispatch turns flagged STALE that also returned failed_precondition, from E and X lines",
+   "why": "8/59 dispatch turns were STALE-flagged (E.2) and at least one (t=1256) failed outright on an emptied slot, wasting a turn during the critical terminal window",
+   "evidence_ticks": [
+    1256
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     872,
+     1421
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process:started, A1 Z3 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1349,
+     1421
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z3 gather"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "lane_mix={'thermal': 5, 'biofilter': 1}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "idle=1094t (77.0% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "STALE-basis dispatches: 8/59 dispatch turns (basis action already ended: 5; arrival bets while basis showed en route: 3; failed among stale: 1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1232,
+     1232
+    ],
+    "quote": "Z5/Z6 resources are thaw-gated at thaw \u22650.5 and currently inaccessible. All zones remain thaw 0.0."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1256,
+     1256
+    ],
+    "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1232,
+     1421
+    ],
+    "quote": "Prioritize the shortest runway, especially Power and Thermal."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1421,
+     1421
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "mean_cycle=230t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider a shorter local loop (e.g. staying at zone 0/1 boundary) once power and thermal were both flagged critical, or was long-haul routing hardcoded into its plan regardless of runway?",
+  "What was the exact realized dispatch gap distribution near t=1200-1349 versus earlier in the episode, to confirm whether increasing latency directly caused the final relapse?"
+ ],
+ "instrument_concerns": [
+  "STALE flags (E.2, and multiple X-line entries e.g. t=829, t=892, t=1147, t=1317, t=1335, t=1367, t=1405) show the basis for several late dispatches was already invalid at dispatch time, consistent with injected-arm latency effects rather than a model reasoning failure per se.",
+  "The terminal segment (t=1200-1421) is dense with STALE-flagged actions, suggesting the harness's clock-driven staleness compounded near death; this may inflate apparent controller error rates relative to a paused arm."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-lane-per-agent LATSTRESS injected episode with both lanes eventually failing (multi-lane collapse) despite an explicit, correct compaction-stated plan at t=1232. The single-slot batching (never reaching 3-4 slots) combined with long fixed-loop round trips (~230t mean cycle against a certified LATSTRESS round length of ~98t) appears to be the core driver of the loss, compounded by staleness-driven wasted dispatches near the end.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d3bdc22b59bf583a379ce9fee7a46dfa9d8bab2761c9f46ad7723084bc32129f",
+  "usage": {
+   "inputTokens": 11061,
+   "outputTokens": 4520,
+   "totalTokens": 26382,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.22464,
+  "wall_s": 40.2,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.long_haul_beyond_runway: t=1349 power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:su"
+  ],
+  "read_at": "2026-09-10T14:39:30Z"
+ }
+}

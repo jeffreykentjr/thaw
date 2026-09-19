@@ -1,0 +1,1795 @@
+{
+  "arms": [
+    {
+      "episodes": [
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.8585476713552349,
+          "cadence_arm": "paused",
+          "calls": 140,
+          "censored": false,
+          "clock_turns": 56,
+          "compactions": 0,
+          "condition_id": "luna_L0_paused",
+          "conversation_mode": "stateless",
+          "cost_usd": 0.090852861,
+          "cost_usd_legacy_flat": 3.6574575,
+          "decision_efficiency": 0.55,
+          "decision_turns": 140,
+          "deposits_by_2000": 6,
+          "deposits_by_4000": 11,
+          "deposits_by_8000": 14,
+          "deposits_final": 14,
+          "deposits_trace_total": 14,
+          "dispatch_turns": 77,
+          "infra_excluded": false,
+          "is_replay": false,
+          "latency_p50_ms": 779.9,
+          "latency_p95_ms": 1407.0,
+          "latency_replay_total_ticks": 0,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/luna_L0_paused/metrics/luna_L0_paused_s0_a1.bin",
+          "observe_turns": 6,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 17,
+          "seed": 0,
+          "survival_fraction": 0.3085,
+          "survival_ticks": 5553,
+          "ticks_per_call": 0.0,
+          "tokens_cache_write": 203375,
+          "tokens_cached": 1236088,
+          "tokens_completion": 5810,
+          "tokens_prompt": 1439743,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/luna_L0_paused/traces/luna_L0_paused_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.8610261261337212,
+          "cadence_arm": "replay_f1",
+          "calls": 3230,
+          "censored": false,
+          "clock_turns": 0,
+          "compactions": 0,
+          "condition_id": "luna_L0_replay_f1",
+          "conversation_mode": "stateless",
+          "cost_usd": 2.2152981510000003,
+          "cost_usd_legacy_flat": 87.886615,
+          "decision_efficiency": 0.07337461300309597,
+          "decision_turns": 3230,
+          "deposits_by_2000": 8,
+          "deposits_by_4000": 17,
+          "deposits_by_8000": 26,
+          "deposits_final": 26,
+          "deposits_trace_total": 26,
+          "dispatch_turns": 237,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1005.7,
+          "latency_p95_ms": 1931.4,
+          "latency_replay_total_ticks": 7256,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/luna_L0_replay_f1/metrics/luna_L0_replay_f1_s0_a1.bin",
+          "observe_turns": 2976,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 403,
+          "seed": 0,
+          "survival_fraction": 0.41688888888888886,
+          "survival_ticks": 7504,
+          "ticks_per_call": 2.246439628482972,
+          "tokens_cache_write": 4774087,
+          "tokens_cached": 29618343,
+          "tokens_completion": 188939,
+          "tokens_prompt": 34398890,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/luna_L0_replay_f1/traces/luna_L0_replay_f1_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.8602427550183321,
+          "cadence_arm": "paused",
+          "calls": 144,
+          "censored": false,
+          "clock_turns": 60,
+          "compactions": 0,
+          "condition_id": "luna_L1_paused",
+          "conversation_mode": "stateless",
+          "cost_usd": 0.094205738,
+          "cost_usd_legacy_flat": 3.7981074999999995,
+          "decision_efficiency": 0.4652777777777778,
+          "decision_turns": 144,
+          "deposits_by_2000": 5,
+          "deposits_by_4000": 9,
+          "deposits_by_8000": 12,
+          "deposits_final": 12,
+          "deposits_trace_total": 12,
+          "dispatch_turns": 67,
+          "infra_excluded": false,
+          "is_replay": false,
+          "latency_p50_ms": 847.0,
+          "latency_p95_ms": 1743.7,
+          "latency_replay_total_ticks": 0,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/luna_L1_paused/metrics/luna_L1_paused_s0_a1.bin",
+          "observe_turns": 17,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 17,
+          "seed": 0,
+          "survival_fraction": 0.29183333333333333,
+          "survival_ticks": 5253,
+          "ticks_per_call": 0.0,
+          "tokens_cache_write": 208408,
+          "tokens_cached": 1284579,
+          "tokens_completion": 6492,
+          "tokens_prompt": 1493275,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/luna_L1_paused/traces/luna_L1_paused_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.8614070590577243,
+          "cadence_arm": "replay_f1",
+          "calls": 1832,
+          "censored": false,
+          "clock_turns": 0,
+          "compactions": 0,
+          "condition_id": "luna_L1_replay_f1",
+          "conversation_mode": "stateless",
+          "cost_usd": 1.249755485,
+          "cost_usd_legacy_flat": 49.68787,
+          "decision_efficiency": 0.06495633187772926,
+          "decision_turns": 1832,
+          "deposits_by_2000": 6,
+          "deposits_by_4000": 11,
+          "deposits_by_8000": 13,
+          "deposits_final": 13,
+          "deposits_trace_total": 13,
+          "dispatch_turns": 119,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1029.1,
+          "latency_p95_ms": 2126.6,
+          "latency_replay_total_ticks": 4381,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/luna_L1_replay_f1/metrics/luna_L1_replay_f1_s0_a1.bin",
+          "observe_turns": 1705,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 228,
+          "seed": 0,
+          "survival_fraction": 0.25016666666666665,
+          "survival_ticks": 4503,
+          "ticks_per_call": 2.3913755458515285,
+          "tokens_cache_write": 2692089,
+          "tokens_cached": 16755115,
+          "tokens_completion": 106070,
+          "tokens_prompt": 19450868,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/luna_L1_replay_f1/traces/luna_L1_replay_f1_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.860253732913953,
+          "cadence_arm": "paused",
+          "calls": 784,
+          "censored": false,
+          "clock_turns": 311,
+          "compactions": 0,
+          "condition_id": "terra_L0_paused",
+          "conversation_mode": "stateless",
+          "cost_usd": 5.54171376,
+          "cost_usd_legacy_flat": 21.863580000000002,
+          "decision_efficiency": 0.5459183673469388,
+          "decision_turns": 784,
+          "deposits_by_2000": 16,
+          "deposits_by_4000": 32,
+          "deposits_by_8000": 63,
+          "deposits_final": 104,
+          "deposits_trace_total": 104,
+          "dispatch_turns": 428,
+          "infra_excluded": false,
+          "is_replay": false,
+          "latency_p50_ms": 975.3,
+          "latency_p95_ms": 2389.8,
+          "latency_replay_total_ticks": 0,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/terra_L0_paused/metrics/terra_L0_paused_s0_a1.bin",
+          "observe_turns": 42,
+          "outcome": "win",
+          "output_cap_retries": 0,
+          "resets": 97,
+          "seed": 0,
+          "survival_fraction": 1.0,
+          "survival_ticks": 18000,
+          "ticks_per_call": 0.0,
+          "tokens_cache_write": 1193584,
+          "tokens_cached": 7357148,
+          "tokens_completion": 48283,
+          "tokens_prompt": 8552300,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/terra_L0_paused/traces/terra_L0_paused_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.860616866940581,
+          "cadence_arm": "replay_f1",
+          "calls": 6194,
+          "censored": false,
+          "clock_turns": 0,
+          "compactions": 0,
+          "condition_id": "terra_L0_replay_f1",
+          "conversation_mode": "stateless",
+          "cost_usd": 43.97050009,
+          "cost_usd_legacy_flat": 170.79896,
+          "decision_efficiency": 0.10294117647058823,
+          "decision_turns": 6188,
+          "deposits_by_2000": 5,
+          "deposits_by_4000": 17,
+          "deposits_by_8000": 31,
+          "deposits_final": 67,
+          "deposits_trace_total": 67,
+          "dispatch_turns": 637,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1159.7,
+          "latency_p95_ms": 2752.0,
+          "latency_replay_total_ticks": 17238,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/terra_L0_replay_f1/metrics/terra_L0_replay_f1_s0_a1.bin",
+          "observe_turns": 5425,
+          "outcome": "win",
+          "output_cap_retries": 0,
+          "resets": 774,
+          "seed": 0,
+          "survival_fraction": 1.0,
+          "survival_ticks": 18000,
+          "ticks_per_call": 2.7830158217629966,
+          "tokens_cache_write": 9262101,
+          "tokens_cached": 57265047,
+          "tokens_completion": 445012,
+          "tokens_prompt": 66539536,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/terra_L0_replay_f1/traces/terra_L0_replay_f1_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.8598398559522024,
+          "cadence_arm": "paused",
+          "calls": 433,
+          "censored": false,
+          "clock_turns": 183,
+          "compactions": 0,
+          "condition_id": "terra_L1_paused",
+          "conversation_mode": "stateless",
+          "cost_usd": 3.0975408200000003,
+          "cost_usd_legacy_flat": 12.03406,
+          "decision_efficiency": 0.5265588914549654,
+          "decision_turns": 433,
+          "deposits_by_2000": 8,
+          "deposits_by_4000": 14,
+          "deposits_by_8000": 30,
+          "deposits_final": 44,
+          "deposits_trace_total": 44,
+          "dispatch_turns": 228,
+          "infra_excluded": false,
+          "is_replay": false,
+          "latency_p50_ms": 1011.1,
+          "latency_p95_ms": 2959.7,
+          "latency_replay_total_ticks": 0,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/terra_L1_paused/metrics/terra_L1_paused_s0_a1.bin",
+          "observe_turns": 21,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 54,
+          "seed": 0,
+          "survival_fraction": 0.6461666666666667,
+          "survival_ticks": 11631,
+          "ticks_per_call": 0.0,
+          "tokens_cache_write": 656734,
+          "tokens_cached": 4034176,
+          "tokens_completion": 30462,
+          "tokens_prompt": 4691776,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/terra_L1_paused/traces/terra_L1_paused_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.8604876504709188,
+          "cadence_arm": "replay_f1",
+          "calls": 3295,
+          "censored": false,
+          "clock_turns": 0,
+          "compactions": 0,
+          "condition_id": "terra_L1_replay_f1",
+          "conversation_mode": "stateless",
+          "cost_usd": 23.44342319,
+          "cost_usd_legacy_flat": 90.8361375,
+          "decision_efficiency": 0.08867294260552687,
+          "decision_turns": 3293,
+          "deposits_by_2000": 6,
+          "deposits_by_4000": 14,
+          "deposits_by_8000": 27,
+          "deposits_final": 32,
+          "deposits_trace_total": 32,
+          "dispatch_turns": 292,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1133.5,
+          "latency_p95_ms": 2833.6,
+          "latency_replay_total_ticks": 9064,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "/tmp/session/scratchpad/preflight_ref/terra_L1_replay_f1/metrics/terra_L1_replay_f1_s0_a1.bin",
+          "observe_turns": 2968,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 411,
+          "seed": 0,
+          "survival_fraction": 0.5211111111111111,
+          "survival_ticks": 9380,
+          "ticks_per_call": 2.750834597875569,
+          "tokens_cache_write": 4928037,
+          "tokens_cached": 30435912,
+          "tokens_completion": 240979,
+          "tokens_prompt": 35370539,
+          "trace_path": "/tmp/session/scratchpad/preflight_ref/terra_L1_replay_f1/traces/terra_L1_replay_f1_s0_a1.jsonl.gz"
+        }
+      ],
+      "infra_excluded": [],
+      "label": "reset8",
+      "run_dir": "/tmp/session/scratchpad/preflight_ref"
+    },
+    {
+      "episodes": [
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.9767376773583082,
+          "cadence_arm": "paused",
+          "calls": 701,
+          "censored": false,
+          "clock_turns": 259,
+          "compactions": 8,
+          "condition_id": "luna_L1_paused",
+          "conversation_mode": "stateless",
+          "cost_usd": 1.300601621,
+          "cost_usd_legacy_flat": 113.35991,
+          "decision_efficiency": 0.6005706134094151,
+          "decision_turns": 701,
+          "deposits_by_2000": 16,
+          "deposits_by_4000": 33,
+          "deposits_by_8000": 57,
+          "deposits_final": 118,
+          "deposits_trace_total": 118,
+          "dispatch_turns": 421,
+          "infra_excluded": false,
+          "is_replay": false,
+          "latency_p50_ms": 1118.9,
+          "latency_p95_ms": 2605.2,
+          "latency_replay_total_ticks": 0,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "rebuttal/runs/compaction_probe_120k_v1/luna_L1_paused/metrics/luna_L1_paused_s0_a1.bin",
+          "observe_turns": 19,
+          "outcome": "win",
+          "output_cap_retries": 0,
+          "resets": 8,
+          "seed": 0,
+          "survival_fraction": 1.0,
+          "survival_ticks": 18000,
+          "ticks_per_call": 0.0,
+          "tokens_cache_write": 1050597,
+          "tokens_cached": 44171973,
+          "tokens_completion": 29994,
+          "tokens_prompt": 45223988,
+          "trace_path": "rebuttal/runs/compaction_probe_120k_v1/luna_L1_paused/traces/luna_L1_paused_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.9780858308912662,
+          "cadence_arm": "replay_f1",
+          "calls": 5887,
+          "censored": false,
+          "clock_turns": 0,
+          "compactions": 71,
+          "condition_id": "luna_L1_replay_f1",
+          "conversation_mode": "stateless",
+          "cost_usd": 11.080860626,
+          "cost_usd_legacy_flat": 976.912155,
+          "decision_efficiency": 0.13418367346938775,
+          "decision_turns": 5880,
+          "deposits_by_2000": 19,
+          "deposits_by_4000": 34,
+          "deposits_by_8000": 70,
+          "deposits_final": 126,
+          "deposits_trace_total": 126,
+          "dispatch_turns": 789,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1166.7,
+          "latency_p95_ms": 2580.1,
+          "latency_replay_total_ticks": 17208,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "rebuttal/runs/compaction_probe_120k_v1/luna_L1_replay_f1/metrics/luna_L1_replay_f1_s0_a1.bin",
+          "observe_turns": 5089,
+          "outcome": "win",
+          "output_cap_retries": 0,
+          "resets": 71,
+          "seed": 0,
+          "survival_fraction": 1.0,
+          "survival_ticks": 18000,
+          "ticks_per_call": 2.923050789875998,
+          "tokens_cache_write": 8528318,
+          "tokens_cached": 381172648,
+          "tokens_completion": 262995,
+          "tokens_prompt": 389712882,
+          "trace_path": "rebuttal/runs/compaction_probe_120k_v1/luna_L1_replay_f1/traces/luna_L1_replay_f1_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.9776164222446801,
+          "cadence_arm": "paused",
+          "calls": 648,
+          "censored": false,
+          "clock_turns": 258,
+          "compactions": 8,
+          "condition_id": "terra_L1_paused",
+          "conversation_mode": "stateless",
+          "cost_usd": 12.230779329999999,
+          "cost_usd_legacy_flat": 107.0227125,
+          "decision_efficiency": 0.595679012345679,
+          "decision_turns": 648,
+          "deposits_by_2000": 16,
+          "deposits_by_4000": 40,
+          "deposits_by_8000": 74,
+          "deposits_final": 109,
+          "deposits_trace_total": 109,
+          "dispatch_turns": 386,
+          "infra_excluded": false,
+          "is_replay": false,
+          "latency_p50_ms": 1112.2,
+          "latency_p95_ms": 2180.7,
+          "latency_replay_total_ticks": 0,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "rebuttal/runs/compaction_probe_120k_v1/terra_L1_paused/metrics/terra_L1_paused_s0_a1.bin",
+          "observe_turns": 4,
+          "outcome": "win",
+          "output_cap_retries": 0,
+          "resets": 8,
+          "seed": 0,
+          "survival_fraction": 1.0,
+          "survival_ticks": 18000,
+          "ticks_per_call": 0.0,
+          "tokens_cache_write": 954027,
+          "tokens_cached": 41725014,
+          "tokens_completion": 32183,
+          "tokens_prompt": 42680353,
+          "trace_path": "rebuttal/runs/compaction_probe_120k_v1/terra_L1_paused/traces/terra_L1_paused_s0_a1.jsonl.gz"
+        },
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.9838151694811863,
+          "cadence_arm": "replay_f1",
+          "calls": 6167,
+          "censored": false,
+          "clock_turns": 0,
+          "compactions": 53,
+          "condition_id": "terra_L1_replay_f1",
+          "conversation_mode": "stateless",
+          "cost_usd": 107.28725183,
+          "cost_usd_legacy_flat": 1000.8548174999999,
+          "decision_efficiency": 0.1299927378358751,
+          "decision_turns": 4131,
+          "deposits_by_2000": 18,
+          "deposits_by_4000": 40,
+          "deposits_by_8000": 78,
+          "deposits_final": 134,
+          "deposits_trace_total": 134,
+          "dispatch_turns": 537,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1174.1,
+          "latency_p95_ms": 2254.9,
+          "latency_replay_total_ticks": 17459,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "rebuttal/runs/compaction_probe_120k_v1/terra_L1_replay_f1/metrics/terra_L1_replay_f1_s0_a1.bin",
+          "observe_turns": 3591,
+          "outcome": "win",
+          "output_cap_retries": 0,
+          "resets": 53,
+          "seed": 0,
+          "survival_fraction": 1.0,
+          "survival_ticks": 18000,
+          "ticks_per_call": 2.831036160207556,
+          "tokens_cache_write": 6451977,
+          "tokens_cached": 392947674,
+          "tokens_completion": 232459,
+          "tokens_prompt": 399412091,
+          "trace_path": "rebuttal/runs/compaction_probe_120k_v1/terra_L1_replay_f1/traces/terra_L1_replay_f1_s0_a1.jsonl.gz"
+        }
+      ],
+      "infra_excluded": [],
+      "label": "compaction",
+      "run_dir": "rebuttal/runs/compaction_probe_120k_v1"
+    }
+  ],
+  "comparisons": {
+    "compaction": {
+      "behavior": {
+        "metrics": {
+          "clock_turns": {
+            "max_diff": 199,
+            "mean_diff": 68.5,
+            "min_diff": 0,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 259,
+                "condition_id": "luna_L1_paused",
+                "diff": 199,
+                "reference": 60,
+                "rel_diff": 3.316666666666667,
+                "seed": 0
+              },
+              {
+                "arm": 0,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 258,
+                "condition_id": "terra_L1_paused",
+                "diff": 75,
+                "reference": 183,
+                "rel_diff": 0.4098360655737705,
+                "seed": 0
+              },
+              {
+                "arm": 0,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 2,
+            "sign_flip_p": "n/a"
+          },
+          "decision_efficiency": {
+            "max_diff": 0.1352928356316373,
+            "mean_diff": 0.07874002333608941,
+            "min_diff": 0.04131979523034822,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 0.6005706134094151,
+                "condition_id": "luna_L1_paused",
+                "diff": 0.1352928356316373,
+                "reference": 0.4652777777777778,
+                "rel_diff": 0.29077863180531,
+                "seed": 0
+              },
+              {
+                "arm": 0.13418367346938775,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 0.0692273415916585,
+                "reference": 0.06495633187772926,
+                "rel_diff": 1.065752015091751,
+                "seed": 0
+              },
+              {
+                "arm": 0.595679012345679,
+                "condition_id": "terra_L1_paused",
+                "diff": 0.06912012089071362,
+                "reference": 0.5265588914549654,
+                "rel_diff": 0.131267598007364,
+                "seed": 0
+              },
+              {
+                "arm": 0.1299927378358751,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0.04131979523034822,
+                "reference": 0.08867294260552687,
+                "rel_diff": 0.4659797455258106,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "decision_turns": {
+            "max_diff": 4048,
+            "mean_diff": 1414.5,
+            "min_diff": 215,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 701,
+                "condition_id": "luna_L1_paused",
+                "diff": 557,
+                "reference": 144,
+                "rel_diff": 3.8680555555555554,
+                "seed": 0
+              },
+              {
+                "arm": 5880,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 4048,
+                "reference": 1832,
+                "rel_diff": 2.2096069868995634,
+                "seed": 0
+              },
+              {
+                "arm": 648,
+                "condition_id": "terra_L1_paused",
+                "diff": 215,
+                "reference": 433,
+                "rel_diff": 0.49653579676674364,
+                "seed": 0
+              },
+              {
+                "arm": 4131,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 838,
+                "reference": 3293,
+                "rel_diff": 0.254479198299423,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_by_2000": {
+            "max_diff": 13,
+            "mean_diff": 11,
+            "min_diff": 8,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 16,
+                "condition_id": "luna_L1_paused",
+                "diff": 11,
+                "reference": 5,
+                "rel_diff": 2.2,
+                "seed": 0
+              },
+              {
+                "arm": 19,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 13,
+                "reference": 6,
+                "rel_diff": 2.1666666666666665,
+                "seed": 0
+              },
+              {
+                "arm": 16,
+                "condition_id": "terra_L1_paused",
+                "diff": 8,
+                "reference": 8,
+                "rel_diff": 1.0,
+                "seed": 0
+              },
+              {
+                "arm": 18,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 12,
+                "reference": 6,
+                "rel_diff": 2.0,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_by_4000": {
+            "max_diff": 26,
+            "mean_diff": 24.75,
+            "min_diff": 23,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 33,
+                "condition_id": "luna_L1_paused",
+                "diff": 24,
+                "reference": 9,
+                "rel_diff": 2.6666666666666665,
+                "seed": 0
+              },
+              {
+                "arm": 34,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 23,
+                "reference": 11,
+                "rel_diff": 2.090909090909091,
+                "seed": 0
+              },
+              {
+                "arm": 40,
+                "condition_id": "terra_L1_paused",
+                "diff": 26,
+                "reference": 14,
+                "rel_diff": 1.8571428571428572,
+                "seed": 0
+              },
+              {
+                "arm": 40,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 26,
+                "reference": 14,
+                "rel_diff": 1.8571428571428572,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_by_8000": {
+            "max_diff": 57,
+            "mean_diff": 49.25,
+            "min_diff": 44,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 57,
+                "condition_id": "luna_L1_paused",
+                "diff": 45,
+                "reference": 12,
+                "rel_diff": 3.75,
+                "seed": 0
+              },
+              {
+                "arm": 70,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 57,
+                "reference": 13,
+                "rel_diff": 4.384615384615385,
+                "seed": 0
+              },
+              {
+                "arm": 74,
+                "condition_id": "terra_L1_paused",
+                "diff": 44,
+                "reference": 30,
+                "rel_diff": 1.4666666666666666,
+                "seed": 0
+              },
+              {
+                "arm": 78,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 51,
+                "reference": 27,
+                "rel_diff": 1.8888888888888888,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_final": {
+            "max_diff": 113,
+            "mean_diff": 96.5,
+            "min_diff": 65,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 118,
+                "condition_id": "luna_L1_paused",
+                "diff": 106,
+                "reference": 12,
+                "rel_diff": 8.833333333333334,
+                "seed": 0
+              },
+              {
+                "arm": 126,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 113,
+                "reference": 13,
+                "rel_diff": 8.692307692307692,
+                "seed": 0
+              },
+              {
+                "arm": 109,
+                "condition_id": "terra_L1_paused",
+                "diff": 65,
+                "reference": 44,
+                "rel_diff": 1.4772727272727273,
+                "seed": 0
+              },
+              {
+                "arm": 134,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 102,
+                "reference": 32,
+                "rel_diff": 3.1875,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "dispatch_turns": {
+            "max_diff": 670,
+            "mean_diff": 356.75,
+            "min_diff": 158,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 421,
+                "condition_id": "luna_L1_paused",
+                "diff": 354,
+                "reference": 67,
+                "rel_diff": 5.2835820895522385,
+                "seed": 0
+              },
+              {
+                "arm": 789,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 670,
+                "reference": 119,
+                "rel_diff": 5.630252100840337,
+                "seed": 0
+              },
+              {
+                "arm": 386,
+                "condition_id": "terra_L1_paused",
+                "diff": 158,
+                "reference": 228,
+                "rel_diff": 0.6929824561403509,
+                "seed": 0
+              },
+              {
+                "arm": 537,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 245,
+                "reference": 292,
+                "rel_diff": 0.839041095890411,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "observe_turns": {
+            "max_diff": 3384,
+            "mean_diff": 998,
+            "min_diff": -17,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 19,
+                "condition_id": "luna_L1_paused",
+                "diff": 2,
+                "reference": 17,
+                "rel_diff": 0.11764705882352941,
+                "seed": 0
+              },
+              {
+                "arm": 5089,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 3384,
+                "reference": 1705,
+                "rel_diff": 1.98475073313783,
+                "seed": 0
+              },
+              {
+                "arm": 4,
+                "condition_id": "terra_L1_paused",
+                "diff": -17,
+                "reference": 21,
+                "rel_diff": -0.8095238095238095,
+                "seed": 0
+              },
+              {
+                "arm": 3591,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 623,
+                "reference": 2968,
+                "rel_diff": 0.2099056603773585,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 3,
+            "sign_flip_p": "n/a"
+          },
+          "survival_fraction": {
+            "max_diff": 0.7498333333333334,
+            "mean_diff": 0.5726805555555555,
+            "min_diff": 0.35383333333333333,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 1.0,
+                "condition_id": "luna_L1_paused",
+                "diff": 0.7081666666666666,
+                "reference": 0.29183333333333333,
+                "rel_diff": 2.426613363792119,
+                "seed": 0
+              },
+              {
+                "arm": 1.0,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 0.7498333333333334,
+                "reference": 0.25016666666666665,
+                "rel_diff": 2.997335109926716,
+                "seed": 0
+              },
+              {
+                "arm": 1.0,
+                "condition_id": "terra_L1_paused",
+                "diff": 0.35383333333333333,
+                "reference": 0.6461666666666667,
+                "rel_diff": 0.5475883415011606,
+                "seed": 0
+              },
+              {
+                "arm": 1.0,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0.4788888888888889,
+                "reference": 0.5211111111111111,
+                "rel_diff": 0.9189765458422176,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "survival_ticks": {
+            "max_diff": 13497,
+            "mean_diff": 10308.25,
+            "min_diff": 6369,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 18000,
+                "condition_id": "luna_L1_paused",
+                "diff": 12747,
+                "reference": 5253,
+                "rel_diff": 2.426613363792119,
+                "seed": 0
+              },
+              {
+                "arm": 18000,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 13497,
+                "reference": 4503,
+                "rel_diff": 2.9973351099267154,
+                "seed": 0
+              },
+              {
+                "arm": 18000,
+                "condition_id": "terra_L1_paused",
+                "diff": 6369,
+                "reference": 11631,
+                "rel_diff": 0.5475883415011606,
+                "seed": 0
+              },
+              {
+                "arm": 18000,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 8620,
+                "reference": 9380,
+                "rel_diff": 0.9189765458422174,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          }
+        },
+        "missing_in_arm": [
+          [
+            "luna_L0_paused",
+            0
+          ],
+          [
+            "luna_L0_replay_f1",
+            0
+          ],
+          [
+            "terra_L0_paused",
+            0
+          ],
+          [
+            "terra_L0_replay_f1",
+            0
+          ]
+        ],
+        "missing_in_reference": [],
+        "pairs": [
+          [
+            "luna_L1_paused",
+            0
+          ],
+          [
+            "luna_L1_replay_f1",
+            0
+          ],
+          [
+            "terra_L1_paused",
+            0
+          ],
+          [
+            "terra_L1_replay_f1",
+            0
+          ]
+        ],
+        "unpaired_infra": []
+      },
+      "instrument": {
+        "metrics": {
+          "cached_fraction": {
+            "max_diff": 0.1233275190102675,
+            "mean_diff": 0.11856944486906582,
+            "min_diff": 0.11649492233997605,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 0.9767376773583082,
+                "condition_id": "luna_L1_paused",
+                "diff": 0.11649492233997605,
+                "reference": 0.8602427550183321,
+                "rel_diff": 0.1354209862976335,
+                "seed": 0
+              },
+              {
+                "arm": 0.9780858308912662,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 0.11667877183354192,
+                "reference": 0.8614070590577243,
+                "rel_diff": 0.13545137645049538,
+                "seed": 0
+              },
+              {
+                "arm": 0.9776164222446801,
+                "condition_id": "terra_L1_paused",
+                "diff": 0.11777656629247779,
+                "reference": 0.8598398559522024,
+                "rel_diff": 0.13697500235325782,
+                "seed": 0
+              },
+              {
+                "arm": 0.9838151694811863,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0.1233275190102675,
+                "reference": 0.8604876504709188,
+                "rel_diff": 0.1433228227537886,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "calls": {
+            "max_diff": 4055,
+            "mean_diff": 1924.75,
+            "min_diff": 215,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 701,
+                "condition_id": "luna_L1_paused",
+                "diff": 557,
+                "reference": 144,
+                "rel_diff": 3.8680555555555554,
+                "seed": 0
+              },
+              {
+                "arm": 5887,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 4055,
+                "reference": 1832,
+                "rel_diff": 2.2134279475982535,
+                "seed": 0
+              },
+              {
+                "arm": 648,
+                "condition_id": "terra_L1_paused",
+                "diff": 215,
+                "reference": 433,
+                "rel_diff": 0.49653579676674364,
+                "seed": 0
+              },
+              {
+                "arm": 6167,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 2872,
+                "reference": 3295,
+                "rel_diff": 0.8716236722306525,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "compactions": {
+            "max_diff": 71,
+            "mean_diff": 35,
+            "min_diff": 8,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 8,
+                "condition_id": "luna_L1_paused",
+                "diff": 8,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 71,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 71,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 8,
+                "condition_id": "terra_L1_paused",
+                "diff": 8,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 53,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 53,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "cost_usd": {
+            "max_diff": 83.84382864,
+            "mean_diff": 26.003642043499998,
+            "min_diff": 1.206395883,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 1.300601621,
+                "condition_id": "luna_L1_paused",
+                "diff": 1.206395883,
+                "reference": 0.094205738,
+                "rel_diff": 12.805970300874877,
+                "seed": 0
+              },
+              {
+                "arm": 11.080860626,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 9.831105141,
+                "reference": 1.249755485,
+                "rel_diff": 7.866422879512307,
+                "seed": 0
+              },
+              {
+                "arm": 12.230779329999999,
+                "condition_id": "terra_L1_paused",
+                "diff": 9.133238509999998,
+                "reference": 3.0975408200000003,
+                "rel_diff": 2.9485450041623658,
+                "seed": 0
+              },
+              {
+                "arm": 107.28725183,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 83.84382864,
+                "reference": 23.44342319,
+                "rel_diff": 3.5764328426133742,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "cost_usd_legacy_flat": {
+            "max_diff": 927.224285,
+            "mean_diff": 510.448355,
+            "min_diff": 94.9886525,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 113.35991,
+                "condition_id": "luna_L1_paused",
+                "diff": 109.5618025,
+                "reference": 3.7981074999999995,
+                "rel_diff": 28.846419565533626,
+                "seed": 0
+              },
+              {
+                "arm": 976.912155,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 927.224285,
+                "reference": 49.68787,
+                "rel_diff": 18.66097872579364,
+                "seed": 0
+              },
+              {
+                "arm": 107.0227125,
+                "condition_id": "terra_L1_paused",
+                "diff": 94.9886525,
+                "reference": 12.03406,
+                "rel_diff": 7.8933171764142775,
+                "seed": 0
+              },
+              {
+                "arm": 1000.8548174999999,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 910.0186799999999,
+                "reference": 90.8361375,
+                "rel_diff": 10.018244996381531,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "latency_p50_ms": {
+            "max_diff": 271.9000000000001,
+            "mean_diff": 137.80000000000004,
+            "min_diff": 40.59999999999991,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 1118.9,
+                "condition_id": "luna_L1_paused",
+                "diff": 271.9000000000001,
+                "reference": 847.0,
+                "rel_diff": 0.32101534828807565,
+                "seed": 0
+              },
+              {
+                "arm": 1166.7,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 137.60000000000014,
+                "reference": 1029.1,
+                "rel_diff": 0.13370906617432723,
+                "seed": 0
+              },
+              {
+                "arm": 1112.2,
+                "condition_id": "terra_L1_paused",
+                "diff": 101.10000000000002,
+                "reference": 1011.1,
+                "rel_diff": 0.0999901097814262,
+                "seed": 0
+              },
+              {
+                "arm": 1174.1,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 40.59999999999991,
+                "reference": 1133.5,
+                "rel_diff": 0.03581826202029105,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "latency_p95_ms": {
+            "max_diff": 861.4999999999998,
+            "mean_diff": -10.675000000000011,
+            "min_diff": -779.0,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 2605.2,
+                "condition_id": "luna_L1_paused",
+                "diff": 861.4999999999998,
+                "reference": 1743.7,
+                "rel_diff": 0.49406434593106596,
+                "seed": 0
+              },
+              {
+                "arm": 2580.1,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 453.5,
+                "reference": 2126.6,
+                "rel_diff": 0.2132511990971504,
+                "seed": 0
+              },
+              {
+                "arm": 2180.7,
+                "condition_id": "terra_L1_paused",
+                "diff": -779.0,
+                "reference": 2959.7,
+                "rel_diff": -0.26320235158968813,
+                "seed": 0
+              },
+              {
+                "arm": 2254.9,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -578.6999999999998,
+                "reference": 2833.6,
+                "rel_diff": -0.20422783738001124,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 2,
+            "sign_flip_p": "n/a"
+          },
+          "output_cap_retries": {
+            "max_diff": 0,
+            "mean_diff": 0,
+            "min_diff": 0,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 0,
+                "condition_id": "luna_L1_paused",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 0,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 0,
+                "condition_id": "terra_L1_paused",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 0,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 0,
+            "sign_flip_p": "n/a"
+          },
+          "resets": {
+            "max_diff": -9,
+            "mean_diff": -142.5,
+            "min_diff": -358,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 8,
+                "condition_id": "luna_L1_paused",
+                "diff": -9,
+                "reference": 17,
+                "rel_diff": -0.5294117647058824,
+                "seed": 0
+              },
+              {
+                "arm": 71,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": -157,
+                "reference": 228,
+                "rel_diff": -0.6885964912280702,
+                "seed": 0
+              },
+              {
+                "arm": 8,
+                "condition_id": "terra_L1_paused",
+                "diff": -46,
+                "reference": 54,
+                "rel_diff": -0.8518518518518519,
+                "seed": 0
+              },
+              {
+                "arm": 53,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -358,
+                "reference": 411,
+                "rel_diff": -0.8710462287104623,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_cache_write": {
+            "max_diff": 5836229,
+            "mean_diff": 2124912.75,
+            "min_diff": 297293,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 1050597,
+                "condition_id": "luna_L1_paused",
+                "diff": 842189,
+                "reference": 208408,
+                "rel_diff": 4.041058884495797,
+                "seed": 0
+              },
+              {
+                "arm": 8528318,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 5836229,
+                "reference": 2692089,
+                "rel_diff": 2.1679182969062314,
+                "seed": 0
+              },
+              {
+                "arm": 954027,
+                "condition_id": "terra_L1_paused",
+                "diff": 297293,
+                "reference": 656734,
+                "rel_diff": 0.4526840395045787,
+                "seed": 0
+              },
+              {
+                "arm": 6451977,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 1523940,
+                "reference": 4928037,
+                "rel_diff": 0.30923874962789444,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_cached": {
+            "max_diff": 364417533,
+            "mean_diff": 201876881.75,
+            "min_diff": 37690838,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 44171973,
+                "condition_id": "luna_L1_paused",
+                "diff": 42887394,
+                "reference": 1284579,
+                "rel_diff": 33.38634214010972,
+                "seed": 0
+              },
+              {
+                "arm": 381172648,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 364417533,
+                "reference": 16755115,
+                "rel_diff": 21.74962887452578,
+                "seed": 0
+              },
+              {
+                "arm": 41725014,
+                "condition_id": "terra_L1_paused",
+                "diff": 37690838,
+                "reference": 4034176,
+                "rel_diff": 9.342883899958752,
+                "seed": 0
+              },
+              {
+                "arm": 392947674,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 362511762,
+                "reference": 30435912,
+                "rel_diff": 11.91065876389707,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_completion": {
+            "max_diff": 156925,
+            "mean_diff": 43407,
+            "min_diff": -8520,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 29994,
+                "condition_id": "luna_L1_paused",
+                "diff": 23502,
+                "reference": 6492,
+                "rel_diff": 3.620147874306839,
+                "seed": 0
+              },
+              {
+                "arm": 262995,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 156925,
+                "reference": 106070,
+                "rel_diff": 1.4794475346469314,
+                "seed": 0
+              },
+              {
+                "arm": 32183,
+                "condition_id": "terra_L1_paused",
+                "diff": 1721,
+                "reference": 30462,
+                "rel_diff": 0.05649661873809993,
+                "seed": 0
+              },
+              {
+                "arm": 232459,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -8520,
+                "reference": 240979,
+                "rel_diff": -0.03535577788935965,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 3,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_prompt": {
+            "max_diff": 370262014,
+            "mean_diff": 204005714,
+            "min_diff": 37988577,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 45223988,
+                "condition_id": "luna_L1_paused",
+                "diff": 43730713,
+                "reference": 1493275,
+                "rel_diff": 29.285103547571612,
+                "seed": 0
+              },
+              {
+                "arm": 389712882,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 370262014,
+                "reference": 19450868,
+                "rel_diff": 19.035757890084906,
+                "seed": 0
+              },
+              {
+                "arm": 42680353,
+                "condition_id": "terra_L1_paused",
+                "diff": 37988577,
+                "reference": 4691776,
+                "rel_diff": 8.096843711208718,
+                "seed": 0
+              },
+              {
+                "arm": 399412091,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 364041552,
+                "reference": 35370539,
+                "rel_diff": 10.292225176438505,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          }
+        },
+        "missing_in_arm": [
+          [
+            "luna_L0_paused",
+            0
+          ],
+          [
+            "luna_L0_replay_f1",
+            0
+          ],
+          [
+            "terra_L0_paused",
+            0
+          ],
+          [
+            "terra_L0_replay_f1",
+            0
+          ]
+        ],
+        "missing_in_reference": [],
+        "pairs": [
+          [
+            "luna_L1_paused",
+            0
+          ],
+          [
+            "luna_L1_replay_f1",
+            0
+          ],
+          [
+            "terra_L1_paused",
+            0
+          ],
+          [
+            "terra_L1_replay_f1",
+            0
+          ]
+        ],
+        "unpaired_infra": []
+      },
+      "replay": {
+        "metrics": {
+          "latency_p50_ms": {
+            "max_diff": 271.9000000000001,
+            "mean_diff": 137.80000000000004,
+            "min_diff": 40.59999999999991,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 1118.9,
+                "condition_id": "luna_L1_paused",
+                "diff": 271.9000000000001,
+                "reference": 847.0,
+                "rel_diff": 0.32101534828807565,
+                "seed": 0
+              },
+              {
+                "arm": 1166.7,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 137.60000000000014,
+                "reference": 1029.1,
+                "rel_diff": 0.13370906617432723,
+                "seed": 0
+              },
+              {
+                "arm": 1112.2,
+                "condition_id": "terra_L1_paused",
+                "diff": 101.10000000000002,
+                "reference": 1011.1,
+                "rel_diff": 0.0999901097814262,
+                "seed": 0
+              },
+              {
+                "arm": 1174.1,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 40.59999999999991,
+                "reference": 1133.5,
+                "rel_diff": 0.03581826202029105,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 4,
+            "sign_flip_p": "n/a"
+          },
+          "latency_replay_total_ticks": {
+            "max_diff": 12827,
+            "mean_diff": 5305.5,
+            "min_diff": 0,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 0,
+                "condition_id": "luna_L1_paused",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 17208,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 12827,
+                "reference": 4381,
+                "rel_diff": 2.9278703492353344,
+                "seed": 0
+              },
+              {
+                "arm": 0,
+                "condition_id": "terra_L1_paused",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 17459,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 8395,
+                "reference": 9064,
+                "rel_diff": 0.9261915269196822,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 2,
+            "sign_flip_p": "n/a"
+          },
+          "ticks_per_call": {
+            "max_diff": 0.5316752440244694,
+            "mean_diff": 0.1529692015891142,
+            "min_diff": 0.0,
+            "n": 4,
+            "per_pair": [
+              {
+                "arm": 0.0,
+                "condition_id": "luna_L1_paused",
+                "diff": 0.0,
+                "reference": 0.0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 2.923050789875998,
+                "condition_id": "luna_L1_replay_f1",
+                "diff": 0.5316752440244694,
+                "reference": 2.3913755458515285,
+                "rel_diff": 0.22233030062835607,
+                "seed": 0
+              },
+              {
+                "arm": 0.0,
+                "condition_id": "terra_L1_paused",
+                "diff": 0.0,
+                "reference": 0.0,
+                "rel_diff": null,
+                "seed": 0
+              },
+              {
+                "arm": 2.831036160207556,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0.08020156233198739,
+                "reference": 2.750834597875569,
+                "rel_diff": 0.02915535612134802,
+                "seed": 0
+              }
+            ],
+            "same_sign_count": 2,
+            "sign_flip_p": "n/a"
+          }
+        },
+        "missing_in_arm": [
+          [
+            "luna_L0_paused",
+            0
+          ],
+          [
+            "luna_L0_replay_f1",
+            0
+          ],
+          [
+            "terra_L0_paused",
+            0
+          ],
+          [
+            "terra_L0_replay_f1",
+            0
+          ]
+        ],
+        "missing_in_reference": [],
+        "pairs": [
+          [
+            "luna_L1_paused",
+            0
+          ],
+          [
+            "luna_L1_replay_f1",
+            0
+          ],
+          [
+            "terra_L1_paused",
+            0
+          ],
+          [
+            "terra_L1_replay_f1",
+            0
+          ]
+        ],
+        "unpaired_infra": []
+      }
+    }
+  },
+  "min_pairs": 1,
+  "reference": "reset8",
+  "reference_is_replay": true,
+  "rules": "none",
+  "ticks": [
+    2000,
+    4000,
+    8000
+  ]
+}

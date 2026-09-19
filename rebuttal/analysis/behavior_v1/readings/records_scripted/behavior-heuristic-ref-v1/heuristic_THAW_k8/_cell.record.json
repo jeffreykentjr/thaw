@@ -1,0 +1,216 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_THAW_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11768,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_aggregate_only",
+   "definition": "digest provides only cell-level aggregate statistics across seeds, with no per-cycle (T), per-event (E), controller-turn (C), summary (S), or reasoning (R) sections available for citation.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11768
+     ],
+     "quote": "t=0-11768 cell=behavior-heuristic-ref-v1/heuristic_THAW_k8 seeds=3 errors=0 config=thaw_econ133_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "The digest reports only cell-level aggregates for three seeds of the heuristic_THAW_k8 controller, all ending in loss at t=11768 with power as the first-offline lane in every seed. Deposit medians climbed from 16 at t=2000 to 32 at t=4000, 59 at t=8000, and 71 at t=18000, but the episodes did not reach the 18000 horizon, terminating at t=11768. Idle fraction median is 0.000 across the run, and cycle-length median is 612t at t=0-11768. No cycle table, event log, controller turn counts, or reasoning sections are present, so no per-tick behavioral codes can be cited beyond the aggregate figures at t=0-11768.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   11768
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=11768.",
+  "why": "The digest only shows the aggregate outcome; no event or cycle data is available to identify the specific mechanic or dispatch decision that caused power to run out."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deposit_shortfall_rate",
+   "definition": "computable from deposits-by-tick bin data per lane compared against known drain rate for power on thaw_econ133_1x, to quantify how far behind the power lane fell relative to thermal/biofilter before first-offline",
+   "why": "all three seeds show power as first-offline lane despite steadily rising aggregate deposit counts, suggesting the aggregate deposit figures conflate lanes and mask a power-specific shortfall",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 cell=behavior-heuristic-ref-v1/heuristic_THAW_k8 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 cell=behavior-heuristic-ref-v1/heuristic_THAW_k8 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 cycle-length median (median of per-seed medians): 612t"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 cell=behavior-heuristic-ref-v1/heuristic_THAW_k8 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 cell=behavior-heuristic-ref-v1/heuristic_THAW_k8 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What per-cycle gather/deposit/process events occurred for each seed, and what were the actual buffer levels for power, thermal, and biofilter at each timestep?",
+  "Were there controller decisions (observe/act ratios, dispatch latencies) that contributed to the power shortfall?",
+  "Why did all three seeds terminate at exactly t=11768 rather than the 18000 horizon, and what specific event (E line) marks the death tick?",
+  "Was the power lane neglected structurally by the k8 heuristic's dispatch gating, or was it a stochastic seed effect?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only cell-level aggregate (section A) with no T (cycle table), E (event log), C (controller turn), S (compaction summary), R (reasoning), or M (buffer milestone) sections, severely limiting the granularity of any behavioral coding.",
+  "All three seeds show identical deposit-by-tick figures (16/32/59/71) and identical cycle_med (612) and idle (0.000), which may indicate the digest is reporting only the median/aggregate rather than true per-seed variation, or that the heuristic is fully deterministic across seeds."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate-only summary with no per-cycle, per-event, or per-agent detail. Almost all codebook codes require citations to T/E/C/S/R sections that are absent here, so the codes list is empty and most rubric dimensions are marked not_applicable due to lack of evidence, except where the aggregate directly bears on the dimension (e.g., R1, R3, R5, R11).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "df0f6cafc0fb26a5dd2f31f7ea0b4a743d4be47e7a2405458be2db84d321e76e",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 2753,
+   "totalTokens": 11775,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04526,
+  "wall_s": 24.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:33:14Z"
+ }
+}

@@ -5,7 +5,9 @@ The campaign summary is an immutable attempt log. Older ``llm_agent``
 RESULT_JSON records omitted ``survival_ticks`` when an otherwise valid run hit
 its action budget, even though the final trace event retained the exact tick.
 This tool writes a separate normalized summary plus a provenance report; it
-never rewrites the raw input.
+never rewrites the raw input. Rows keep the larger of their source schema
+version and NORMALIZED_SCHEMA_VERSION, so a schema-5 row (which carries a
+pricing_basis) is never relabeled as schema 4 (implicitly legacy_flat).
 """
 
 from __future__ import annotations
@@ -127,7 +129,11 @@ def normalize_rows(rows: list[dict], trace_root: Path) -> tuple[list[dict], list
             })
         row.update(termination_fields(row))
         row["source_schema_version"] = source_schema_version
-        row["schema_version"] = NORMALIZED_SCHEMA_VERSION
+        # Never relabel a newer row as older: a schema-5 row carries a
+        # pricing_basis that a schema-4 reader would misprice as legacy_flat.
+        row["schema_version"] = max(
+            int(source_schema_version or 0), NORMALIZED_SCHEMA_VERSION
+        )
         normalized.append(row)
     return normalized, repairs
 

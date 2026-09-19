@@ -1,0 +1,389 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E133B50_k32/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11366,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1333
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1333,
+      2677
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11366
+     ],
+     "quote": "A0 SUMMARY cycles=9 gathers/trip={4: 9} zone_lanes={'T': 20, 'P': 12, 'B/T': 4} mean_cycle=1261t"
+    },
+    {
+     "ticks": [
+      0,
+      11366
+     ],
+     "quote": "A1 SUMMARY cycles=9 gathers/trip={4: 9} zone_lanes={'T': 16, 'P': 16, 'B/T': 4} mean_cycle=1257t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      5345,
+      5953
+     ],
+     "quote": "t=5345 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      5589,
+      6965
+     ],
+     "quote": "t=5589-6965 A0.C5 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      11366,
+      11366
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=11329)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5976,
+      6529
+     ],
+     "quote": "integrity 100.0->44.6 (declining)"
+    },
+    {
+     "ticks": [
+      10920,
+      11366
+     ],
+     "quote": "integrity 44.6->0.0 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      11297,
+      11329
+     ],
+     "quote": "t=11297 A0 noop critical=power(0%) energy=90"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      5953,
+      11366
+     ],
+     "quote": "t=5953 E.2 power at 0% (offline) per controller critical= readout | agents: A0 Z3 noop, A1 Z3 noop"
+    },
+    {
+     "ticks": [
+      11366,
+      11366
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.recurrent_power_offline_without_recovery",
+   "definition": "power lane repeatedly touches or hovers near 0% multiple times across the episode without the buffer ever rebuilding to a safe margin before the final collapse.",
+   "evidence": [
+    {
+     "ticks": [
+      5953,
+      5953
+     ],
+     "quote": "t=5953 power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      6529,
+      6529
+     ],
+     "quote": "t=6529 A0 deposit critical=power(0%) energy=100"
+    },
+    {
+     "ticks": [
+      10913,
+      11041
+     ],
+     "quote": "t=10913 A0 gather critical=power(0%) energy=85"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran a symmetric two-agent cycling pattern across zones 1-3 with full 4-slot batches on nearly every trip (t=21-11368), but power buffer collapsed to 0% as early as t=5953 (E.2, both agents noop at Z3) and integrity began declining immediately after at t=5976. Despite subsequent gather and deposit activity on power through t=6529-10657, the lane never recovered a safe margin and integrity kept falling in the terminal segment (t=10920-11366). In the last logged steps agents were still gathering power-critical resources at t=10785-11041 with the buffer pinned at 0-2%, and a final noop occurred at t=11297 just before the process at t=11329 confirmed power still at 0%, after which the episode ended in loss at t=11366. This shows a heuristic policy that batches well (STRAT.batch4) and splits agents symmetrically across lanes but fails to prevent a single-lane (power) starvation death despite continuous, cycling attention to that lane.",
+ "notable_failure": {
+  "ticks": [
+   5953,
+   11366
+  ],
+  "what": "Power buffer reached 0% at t=5953 and, despite repeated subsequent gather/process/deposit cycles targeting power through t=10657, never recovered above single-digit percentages before final collapse at t=11366.",
+  "why": "The heuristic's reactive, priority-flip-based lane targeting (1 flip per 1000 ticks per the controller turn-use table) reacted to power criticality but could not out-produce its drain once offline, leading to a slow integrity bleed (t=5976 onward) that culminated in a multi-step terminal decline (t=10920-11366) rather than a single sharp error."
+ },
+ "turning_point_tick": 5953,
+ "metric_ideas": [
+  {
+   "name": "lane_recovery_margin_after_offline",
+   "definition": "peak buffer percent reached by a lane in the N ticks following its first 0% offline event, computed from OBS/M milestone lines and critical= readouts",
+   "why": "power went offline at t=5953 and subsequent readings (t=6529, t=10913) show it never climbing back to a safe percentage, suggesting recovery capacity is a distinct failure mode from initial depletion",
+   "evidence_ticks": [
+    5953,
+    6529,
+    10913,
+    11329
+   ]
+  },
+  {
+   "name": "critical_lane_dwell_time",
+   "definition": "ticks spent with a given lane as the controller's reported critical= lane, from X step list critical= field",
+   "why": "power dominates the critical= readout for extended stretches (t=1505-2625, t=4993-6721, t=8385-10657), indicating the controller's attention was heavily but insufficiently concentrated on the failing lane",
+   "evidence_ticks": [
+    1505,
+    4993,
+    8385,
+    10657
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11366,
+     11366
+    ],
+    "quote": "DEATH killing lane (last critical readout): power (0% at t=11329)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "gathers/trip={4: 9}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5953,
+     5953
+    ],
+    "quote": "t=5953 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "gathers/trip={4: 9}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "idle=3463t (30.5%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "per-agent A0:18 A1:18"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "S. COMPACTION SUMMARIES t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 4/72"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5976,
+     11366
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11366
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the exact deposit quantities per lane per trip, to compute whether power supply rate structurally trailed drain even under full batching?",
+  "Did the controller's critical-lane targeting logic ever explicitly deprioritize power once it went offline, or was the recurring near-zero state purely a production shortfall?",
+  "Was the 12-tick dispatch-observation gap noted in E.1 (realtime mode) materially affecting interrupt penalty accounting for this run?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that in realtime mode interrupt penalties may be undercounted and reward is not parity-comparable with the harness path, which could affect cross-arm comparisons of this heuristic run.",
+  "Buffers are only sampled every ~500t (M section) plus controller critical= readouts, so exact lane values between samples (e.g., precise power buffer between t=5953 and t=6529) are inferred rather than directly observed."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller run (no S/R sections, META codes not applicable). The episode shows good batching and agent balance but a clear single-lane (power) starvation death despite reactive attention, consistent with rubric R3/R11 failure predictions for non-DP controllers, though notably this is the heuristic reference itself losing, which is an unexpected data point against the rubric's prediction that 'heuristic K=1 meets it on every lane' -- though this run uses K=32 and a large realized_gap=44.77, well above the ~35 holdable gap noted for E133B50 in the rubric's certified constants, which plausibly explains the failure via degraded reactivity rather than a mechanics or planning defect.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "68a1fb3e3c1ee0fa2445989b2fef335c1e3ec5be37a6e456366cf13b9a433935",
+  "usage": {
+   "inputTokens": 8942,
+   "outputTokens": 3918,
+   "totalTokens": 21417,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08816,
+  "wall_s": 37.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:06:11Z"
+ }
+}

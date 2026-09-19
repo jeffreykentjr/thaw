@@ -1,0 +1,359 @@
+{
+ "unit_id": "terra_THAW_replay_f1_s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 323,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      11,
+      323
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      13,
+      323
+     ],
+     "quote": "gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      323
+     ],
+     "quote": "A0 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      323
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=12 observe=96 wait_for=0 advance_ticks=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      97,
+      173
+     ],
+     "quote": "longest consecutive observe run: 30 turns, 76 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.get_rules_as_clock",
+   "evidence": [
+    {
+     "ticks": [
+      94,
+      94
+     ],
+     "quote": "CTRL get_rules() -> ok +3t [T 19.53 P 24.23 B 19.78]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      267,
+      267
+     ],
+     "quote": "Plan: maintain thermal and power through two dedicated lanes. Agent 1 is thermal (GeothermalOre at Z2), Agent 0 is power (CryoCrystal at Z3)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      267,
+      267
+     ],
+     "quote": "We have not handled biofilter yet; Xenoflora in Z1 is always accessible and should become the next assignment"
+    },
+    {
+     "ticks": [
+      4,
+      4
+     ],
+     "quote": "0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      323,
+      323
+     ],
+     "quote": "horizon reached (None)"
+    },
+    {
+     "ticks": [
+      4,
+      4
+     ],
+     "quote": "integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.observe_during_transit",
+   "definition": "Controller repeatedly issues observe() calls while an agent's move_to or gather is still in flight, apparently to advance simulated time rather than to gather new information.",
+   "evidence": [
+    {
+     "ticks": [
+      17,
+      173
+     ],
+     "quote": "A1 observe() -> ok +4t [T 19.91 P 24.86 B 19.96]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode digest only covers t=0 through t=323 of an 18000-tick horizon, ending with 'horizon reached (None)' at t=323, which appears to be a truncated capture rather than a true episode conclusion. Both agents ran exactly one four-slot gathering cycle each: A0 gathered cryo at Z3 (t=11-323) and A1 gathered ore at Z2 (t=13-323), establishing a clean lane split (power vs thermal) as stated explicitly in the compaction summary at t=267. The controller relied heavily on repeated observe() calls to pass time while agents moved or gathered, producing a 30-turn observe run between t=97 and t=173. Buffers declined smoothly and slowly across the window (T 20.0->18.38, P 25.0->22.35, B 20.0->19.26 by t=323) with no offline interval and integrity remaining at the floor of 100.00 recorded at t=4. The biofilter lane was not yet being actively served at t=267, per the summary's own admission that 'We have not handled biofilter yet.'",
+ "notable_failure": {
+  "ticks": [
+   0,
+   323
+  ],
+  "what": "The digest terminates at t=323 with outcome listed as None despite an M-line reading 'horizon reached (None)', which is inconsistent with the stated horizon of 18000 ticks in the header.",
+  "why": "This appears to be an instrumentation truncation of the digest rather than an actual mechanics failure; the episode metadata (survival=323/18000) shows the run was far from complete when the digest was generated."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "observe_to_dispatch_ratio",
+   "definition": "ratio of observe turns to dispatch turns per controller window, computed from C section counts (observe=96, dispatch=12)",
+   "why": "This episode shows an extremely high observe/dispatch ratio (8:1) while still completing full 4-slot batch gathers, suggesting the controller uses observe as a low-cost clock-advance mechanism under the replay arm",
+   "evidence_ticks": [
+    0,
+    323
+   ]
+  },
+  {
+   "name": "lane_coverage_lag",
+   "definition": "ticks elapsed before a third lane (biofilter) receives its first dedicated agent assignment, from S summary plan statements",
+   "why": "The compaction summary at t=267 explicitly defers biofilter assignment to 'once initial thermal/power stocks are processed/deposited', showing a planned but delayed lane coverage",
+   "evidence_ticks": [
+    267,
+    267
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     323
+    ],
+    "quote": "0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11,
+     323
+    ],
+    "quote": "gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     267,
+     267
+    ],
+    "quote": "We have not handled biofilter yet"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     323
+    ],
+    "quote": "0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     97,
+     173
+    ],
+    "quote": "longest consecutive observe run: 30 turns, 76 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch=12 observe=96 wait_for=0 advance_ticks=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     267,
+     267
+    ],
+    "quote": "All routes remain traversable, no leviathans, agents clean."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     267,
+     267
+    ],
+    "quote": "Plan: maintain thermal and power through two dedicated lanes."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4,
+     4
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     323
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does the digest end at t=323/18000 with outcome=None and an M-line reading 'horizon reached'? Is this a digest truncation artifact or an actual short-horizon replay?",
+  "Was the biofilter lane ever assigned an agent later in the episode, beyond what this truncated digest shows?",
+  "What are the actual deposit-by-checkpoint values (deposits by 2000/4000/8000/final=?/?/?/?) that the header left blank?"
+ ],
+ "instrument_concerns": [
+  "Header lists outcome=None and realized_gap=? cv=? and cost_usd=? as unresolved placeholders, suggesting incomplete data capture.",
+  "The M section's final line 'horizon reached (None)' at t=323 conflicts with the stated 18000-tick horizon, indicating the digest was truncated well before the true episode end.",
+  "Deposits-by-checkpoint fields in the header are all '?' rather than actual numbers, limiting supply-sufficiency (R1) analysis."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest appears to be a heavily truncated excerpt (323 of 18000 ticks) rather than a full episode; many header fields are unresolved ('?'), and the M section's 'horizon reached' at t=323 is almost certainly a mislabeled early cutoff rather than genuine horizon completion. Codes and rubric verdicts are based only on the available window and should be treated as provisional pending the full trace.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7ed6e4e912869a1c6e7661478e267c05ef9be3bf6548edd2544592d2b2eadb27",
+  "usage": {
+   "inputTokens": 7380,
+   "outputTokens": 3539,
+   "totalTokens": 19476,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07779,
+  "wall_s": 31.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:07:51Z"
+ }
+}

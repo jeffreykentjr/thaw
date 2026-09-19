@@ -1,0 +1,3326 @@
+{
+  "calls": [
+    {
+      "experiment": "E1",
+      "label": "openai.gpt-5.6-terra:stateless_first",
+      "latency_ms": 3550.0316669931635,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Keep the outpost operational while gathering, processing, and depositing resources toward the episode\u2019s extraction requirements.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_7002bcf3718852179e498c1bf524d5c4",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Keep the outpost operational while gathering, processing, and depositing resources toward the episode\u2019s extraction requirements.",
+      "request": {
+        "input": {
+          "chars": 12389,
+          "sha256": "61b12d172a32ec286a07e96286e327b5b9234f8cc279d5e59e7ad57a889eeaed"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_7cuxhwlg26qfaw247vpzz5surqosqbrhgp2mxnzuebxqtybqo2pa",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2949,
+        "cached_tokens": 0,
+        "input_tokens": 2951,
+        "output_tokens": 24,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 2949,
+            "cached_tokens": 0
+          },
+          "output_tokens": 24,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2975
+        }
+      }
+    },
+    {
+      "experiment": "E1",
+      "label": "openai.gpt-5.6-terra:stateless_repeat",
+      "latency_ms": 871.7213330091909,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Keep the outpost operational while gathering, processing, and depositing resources to meet extraction requirements before thaw and biosphere threats overwhelm the team.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_9a489f10d69154418f53802a45117d35",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Keep the outpost operational while gathering, processing, and depositing resources to meet extraction requirements before thaw and biosphere threats overwhelm the team.",
+      "request": {
+        "input": {
+          "chars": 12389,
+          "sha256": "61b12d172a32ec286a07e96286e327b5b9234f8cc279d5e59e7ad57a889eeaed"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_6xz4kpchvmielyv6xp65pcueusrfpvgpl4xl6nvucydhaxpc2paq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 31,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 31,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2982
+        }
+      }
+    },
+    {
+      "experiment": "E2",
+      "label": "openai.gpt-5.6-terra:explicit_first",
+      "latency_ms": 883.8530000066385,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Keep the outpost operational while gathering, processing, and depositing resources to meet extraction requirements before thaw and threats overwhelm the team.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_bfabfd3b6db9541ebf9b94d818ea62a2",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Keep the outpost operational while gathering, processing, and depositing resources to meet extraction requirements before thaw and threats overwhelm the team.",
+      "request": {
+        "extra_body": {
+          "prompt_cache_options": {
+            "mode": "explicit",
+            "ttl": "30m"
+          }
+        },
+        "input": {
+          "chars": 12487,
+          "sha256": "44c66da010f3d51d218be6305a55366e5fa07ea64dbefe463f0922e9db8ae4cb"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e2",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_nbq3acgfwv5r3be5u5dnxe4diojnnjj46kbvcrp7pypskz34h4pq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2949,
+        "cached_tokens": 0,
+        "input_tokens": 2951,
+        "output_tokens": 29,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 2949,
+            "cached_tokens": 0
+          },
+          "output_tokens": 29,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2980
+        }
+      }
+    },
+    {
+      "experiment": "E2",
+      "label": "openai.gpt-5.6-terra:explicit_repeat",
+      "latency_ms": 648.9165420643985,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Maintain the outpost and survive the spreading thaw while gathering, processing, and depositing resources.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_24bfad9566a05f52af0e5059ffa4289e",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Maintain the outpost and survive the spreading thaw while gathering, processing, and depositing resources.",
+      "request": {
+        "extra_body": {
+          "prompt_cache_options": {
+            "mode": "explicit",
+            "ttl": "30m"
+          }
+        },
+        "input": {
+          "chars": 12487,
+          "sha256": "44c66da010f3d51d218be6305a55366e5fa07ea64dbefe463f0922e9db8ae4cb"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e2",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_a4nnfiaxmnyym2gd2hkedcwhnbxwpxle3feo5ovxofiehxihli3a",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 22,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 22,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2973
+        }
+      }
+    },
+    {
+      "experiment": "E2",
+      "label": "openai.gpt-5.6-terra:explicit_new_tail",
+      "latency_ms": 509.1268749674782,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "GeothermalOre",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_1f2f3cf60e8c53cf8a698c0f230ebb95",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "GeothermalOre",
+      "request": {
+        "extra_body": {
+          "prompt_cache_options": {
+            "mode": "explicit",
+            "ttl": "30m"
+          }
+        },
+        "input": {
+          "chars": 12488,
+          "sha256": "145f72a7a95194196d7af7a1d2775ed2c49c0f46e7240163cbcfe2c20c450d1d"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e2",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_ldaq5pwvoxcre43mipzve7oieye2esznkmnbdyjvq5mh2v53smxq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 7,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 7,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2958
+        }
+      }
+    },
+    {
+      "experiment": "E3",
+      "label": "openai.gpt-5.6-terra:chained_turn1",
+      "latency_ms": 790.5811249511316,
+      "output": [
+        {
+          "content": [],
+          "encrypted_content": "rsn_pUPh16to4VKYDgJAPymbEAIFeEdE66hceGOs/JPwAa5JfwvdEMksb7Jve6G0X5MGDrGSAF8AAQAVYXdzLWNyeXB0by1wdWJsaWMta2V5AERBMmhVdEhQY2tCWjc2VitWVjJyT1BPTVJqdm1Db3hpWnNnY2h0OUxOc0VHanVuRWZvR0ppcDhzRnMzREhZbEM3ZlE9PQABABFhd3Mta21zLWhpZXJhcmNoeQAKYmVybS1zdG9yZQBchoqY4ihjQfmGT5aBb09nvckNoBhAMLLOEUze9LyMS9sUOEz6mQi7H1xp4OPkQfjasoCnNULF3BKohSP1OVT8Ks4noxEcrrzwUGQDxh/uC2mOh7Hbi7AyL94Sh0QCAAAQAD/CZ4q3Zyu2QkC4I5w3XNpH6jSU1BGWvNpEntnC/zHmXPkIvUuLG1Fsp4iKR896Mf////8AAAABAAAAAAAAAAAAAAABAAAAX9xR0Ou66QHDDtGxt9dgxQm3c73mqDhazUoU9bzmzBFj+i+GPjE/Dwko1hURCIr8uN3S8JyxUxmufVzlzPi6hmJr3Hz74GYi1FMEQVYxWqa5VBKWCeOMVT8du2R4yNSWhWOMmdqiaOUW8AUwqvhgSwBnMGUCMQCBnMSwinYkjAXX+B3RuYN5tEdbw2J/kxHjP/MrW8IA/w7m3N1HtWiG9Ra7gKFF3C0CME/GbX2X9fBQcTWw4fmJ9Ke8ST1HiyWL9K5H4cdX7RK+vmkPAWaRaykFOzavDmhKHA==",
+          "id": "rs_e2c636acd22f56318420e8a1f6256bf7",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_e01ac90f60cd554081b5181e03756399",
+          "id": "fc_024d2cd552d9575685031a35bb9ebcca",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 44,
+          "sha256": "6bb9a887b7de8c28420df10c8d05dd462bccd66a2ddfade3dadd62807c1ba24e"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_pl3eav63na4ncveynh2epgvnsiv6zm333qp7mrgyeolwgyghasnq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2945,
+        "cached_tokens": 0,
+        "input_tokens": 2947,
+        "output_tokens": 29,
+        "raw": {
+          "input_tokens": 2947,
+          "input_tokens_details": {
+            "cache_write_tokens": 2945,
+            "cached_tokens": 0
+          },
+          "output_tokens": 29,
+          "output_tokens_details": {
+            "reasoning_tokens": 9
+          },
+          "total_tokens": 2976
+        }
+      }
+    },
+    {
+      "experiment": "E3",
+      "label": "openai.gpt-5.6-terra:chained_turn2",
+      "latency_ms": 690.595000050962,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_720621775ca35b008e70d0423f69be24",
+          "id": "fc_468d4b4b7ecb52459dfe1cef770796e1",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 190,
+          "sha256": "c36c0024d99174e593261f24bbb58647a3a9c09568baeb3af95f46a6c1c47585"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "previous_response_id": "resp_pl3eav63na4ncveynh2epgvnsiv6zm333qp7mrgyeolwgyghasnq",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_xz7hjzzt3y3aus64t3mmkusxxloryx5nzmitxqtckuuwzpzl5lya",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2858,
+        "cached_tokens": 2945,
+        "input_tokens": 5805,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 5805,
+          "input_tokens_details": {
+            "cache_write_tokens": 2858,
+            "cached_tokens": 2945
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 5823
+        }
+      }
+    },
+    {
+      "experiment": "E3",
+      "label": "openai.gpt-5.6-terra:chained_turn3",
+      "latency_ms": 691.3875840837136,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_dfc1f5a28cf55e1484027de97e1caf76",
+          "id": "fc_b9962f9255425af98d69f522765f55fc",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 190,
+          "sha256": "22870f5b6f0dd9f9e743ca8404d373c12acfc7605c7a3b510c5ce7ec287352a8"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "previous_response_id": "resp_xz7hjzzt3y3aus64t3mmkusxxloryx5nzmitxqtckuuwzpzl5lya",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_afzgebkilk3mx6nlw4fsemui7o57grl7mc5yglfyoltm22amvb6q",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2847,
+        "cached_tokens": 5803,
+        "input_tokens": 8652,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 8652,
+          "input_tokens_details": {
+            "cache_write_tokens": 2847,
+            "cached_tokens": 5803
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 8670
+        }
+      }
+    },
+    {
+      "experiment": "E4",
+      "label": "openai.gpt-5.6-terra:instructions_param",
+      "latency_ms": 844.3805410061032,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Keep the outpost operational by gathering, processing, and depositing resources while surviving the spreading thaw and biosphere threats.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_9757a012bc785db09710e757ba59b871",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Keep the outpost operational by gathering, processing, and depositing resources while surviving the spreading thaw and biosphere threats.",
+      "request": {
+        "input": {
+          "chars": 63,
+          "sha256": "274cad41029202378e515084e8d69eeda89b1cdcf00d41605164b1c534ec32b4"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_hmyfbujtpeicqme3sqwoppuurkwysktiglptbr7223xqk34h6fra",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 27,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 27,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2978
+        }
+      }
+    },
+    {
+      "experiment": "E4",
+      "label": "openai.gpt-5.6-terra:developer_message",
+      "latency_ms": 714.5346249453723,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Keep the outpost operational while gathering, processing, and depositing resources to meet the episode\u2019s extraction/survival goals.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_1107f0f836d753f8bf703746c19bf2f0",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Keep the outpost operational while gathering, processing, and depositing resources to meet the episode\u2019s extraction/survival goals.",
+      "request": {
+        "input": {
+          "chars": 12389,
+          "sha256": "61b12d172a32ec286a07e96286e327b5b9234f8cc279d5e59e7ad57a889eeaed"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_dm5fth2wi6didwxcqhy57neoph3v45pcyo2gnd45mx3k22dcgozq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 28,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 28,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2979
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:by_id_turn1",
+      "latency_ms": 724.9943750211969,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_083d11987bda5040935904ac62efbd20",
+          "id": "fc_b510dcdf190d575c8f67d45b826f3280",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 12370,
+          "sha256": "f44d7a2ad23a65c56efd26ba16970eb2de4a85db5ce3f81c1e0207db1a475ed1"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:by_id",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_h2srpxuc3tyazfpsjrrqumqzurfp3omg52p3nxkcr2ueuirmtjra",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2945,
+        "cached_tokens": 0,
+        "input_tokens": 2947,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2947,
+          "input_tokens_details": {
+            "cache_write_tokens": 2945,
+            "cached_tokens": 0
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2965
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:by_id_turn2",
+      "latency_ms": 578.0269580427557,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_cda9afef2ad05ba39ddc05bcd140e17f",
+          "id": "fc_a9a68ce39c9150d982c7af7b3d1468ae",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 12794,
+          "sha256": "78dede38e43fb8523b07abe7f585c80531fc93686c31fcc76af30e341545d474"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:by_id",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_wg335qjyox5xkvxgtfoyhj6a4k34guhazkimewjxttxfbk4wxkkq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 48,
+        "cached_tokens": 2945,
+        "input_tokens": 2995,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2995,
+          "input_tokens_details": {
+            "cache_write_tokens": 48,
+            "cached_tokens": 2945
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3013
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:by_id_turn3",
+      "latency_ms": 642.3544170102105,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_929b351cc0735fde8cd67f6382aab7e0",
+          "id": "fc_3d1eae9100705c55b8e5aff23d5d7e05",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 13218,
+          "sha256": "2ca432a3f7ead50d3db3585e1c014b17fc0b6090fa3d262c6d6020515a54d33e"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:by_id",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_q623kwqxd5yrzkwexl7d26fc53tpscagvhw52mhtof6xobj4yqoq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 48,
+        "cached_tokens": 2993,
+        "input_tokens": 3043,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 3043,
+          "input_tokens_details": {
+            "cache_write_tokens": 48,
+            "cached_tokens": 2993
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3061
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:encrypted_turn1",
+      "latency_ms": 617.9198330501094,
+      "output": [
+        {
+          "content": [],
+          "encrypted_content": "rsn_pUPh16to4VKYDgJAPymbEAIFeGC5ifv1l7HXPSesFkBQjzhIpnvi72K9BTLvAemTObf2AF8AAQAVYXdzLWNyeXB0by1wdWJsaWMta2V5AERBZ1VudWZuZ0x4SWFDSEF3RUl3d2VPWldUOFdyU0t3Qklrdy9pejFSa1pOc1F1Sjl1OXNVa3BGUHpYNytsdG1sQUE9PQABABFhd3Mta21zLWhpZXJhcmNoeQAKYmVybS1zdG9yZQBcU37me1m7LM4+HNV/vHihWkWJ4b4kDmTq3kzEg7yMS9sUOEz6mQi7H1xp4OMYrPa/Ly0x8UdnKtNaEBLNe+cbIYPa693W/oXXrnTEt1kUGxvyapYgiGKd207G4A8CAAAQAFdgWlauCjYEEsq4CIJoTmQFv6hgpIpRXF4ZiWV/o5Wey7U4El9h+d+pVCTT46SKGP////8AAAABAAAAAAAAAAAAAAABAAAAX+9YHZI5iagij+w9aIikwwmY4VpxLHl1fLce0ROImLckMbiISTMVMOtYmzI6lyNAYJ202rOsYHxdjueykNwzMij6b65mNeOE9IsYB6v3uNQrwQQRRiEDXZn82M3Xjwvta3eJv7RQvE3boMd/qNx0gQBnMGUCMC1OLzryOb+9anRZsBGUxUDBn7Ru89pDjssQnIVgiGmZ8ZDFUx7plf0DAP0gpYs9/wIxAPqGABg9zJT01plFQGVTZDhoYQd2zSbV/G7+x71GzclzP2XWZtSB/4a1Jxfat9aC1w==",
+          "id": "rs_d48a16b2f03e5f738c2b6f8b7824aae6",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_0e1d24dcaf3450a591e6b1065b19e134",
+          "id": "fc_2ac689b3dff152278a16015d11c9434d",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "input": {
+          "chars": 12370,
+          "sha256": "f44d7a2ad23a65c56efd26ba16970eb2de4a85db5ce3f81c1e0207db1a475ed1"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:encrypted",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_e7gr2vdvzxz4kqpik5kchbebfe4ahmyrehi3kac5oo5dof7yvpra",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2945,
+        "cached_tokens": 0,
+        "input_tokens": 2947,
+        "output_tokens": 29,
+        "raw": {
+          "input_tokens": 2947,
+          "input_tokens_details": {
+            "cache_write_tokens": 2945,
+            "cached_tokens": 0
+          },
+          "output_tokens": 29,
+          "output_tokens_details": {
+            "reasoning_tokens": 9
+          },
+          "total_tokens": 2976
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:encrypted_turn2",
+      "latency_ms": 576.1182500282302,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_644b39a92d835bc985c858b206afce09",
+          "id": "fc_f03cd150066850f599ec91b36249fa56",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "input": {
+          "chars": 13681,
+          "sha256": "506e9044c6307ee457c21435fefaa83e90dc69e49e7c434f9dc9bd5c9fce4796"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:encrypted",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_7yck5qjt5eyqkaf7calvnu4hwnh3xfd7qrjayyfi4du2itr6wjaq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 59,
+        "cached_tokens": 2945,
+        "input_tokens": 3006,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 3006,
+          "input_tokens_details": {
+            "cache_write_tokens": 59,
+            "cached_tokens": 2945
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3024
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:encrypted_turn3",
+      "latency_ms": 1839.9858329212293,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_7dcb40c3c9535a8198f4d6c554973652",
+          "id": "fc_fc610197455e5e5d8a9fd3cd82d4ad3d",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "input": {
+          "chars": 14105,
+          "sha256": "83fd7d388a7bedd811f711b4857ee4041b6477152c2c93f7bc4fe968320fa33d"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:encrypted",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_yprepyqiede4hjsgs43k4hhstsqfya2pofljpbijrmv6bwvmi3oa",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 48,
+        "cached_tokens": 3004,
+        "input_tokens": 3054,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 3054,
+          "input_tokens_details": {
+            "cache_write_tokens": 48,
+            "cached_tokens": 3004
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3072
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:message_replay_turn1",
+      "latency_ms": 880.2629580022767,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Maintain the outpost\u2019s integrity while managing thaw, resources, and threats.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_0e4045a6e61656d3bb2be9b749c10f59",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Maintain the outpost\u2019s integrity while managing thaw, resources, and threats.",
+      "request": {
+        "input": {
+          "chars": 12411,
+          "sha256": "ea801e8499d33f7380ab8f21c8d92282b5b17b43ee7d66a4db3d20503e13a90f"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:message",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "none",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_cpa6vzyfpcjlwsluzktn6brda3ekl5vzq2u3hqov3qmbxal74ima",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2881,
+        "cached_tokens": 0,
+        "input_tokens": 2955,
+        "output_tokens": 19,
+        "raw": {
+          "input_tokens": 2955,
+          "input_tokens_details": {
+            "cache_write_tokens": 2881,
+            "cached_tokens": 0
+          },
+          "output_tokens": 19,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2974
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-terra:message_replay_turn2",
+      "latency_ms": 585.0820830091834,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_448deb40a5ab5a5d99935c9534e8d75f",
+          "id": "fc_1ddebf213c195276868af6e08e594c98",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 12791,
+          "sha256": "4e7d477f402c17b895fa8f3de3296f9e4d8d005b8a3b48f1db93d3f7276369b6"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-terra",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-terra:e5:message",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_3cz65te6b6yarifcefadaykur65blh5rck3tspodhj5afco4q7ga",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2982,
+        "cached_tokens": 0,
+        "input_tokens": 2984,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2984,
+          "input_tokens_details": {
+            "cache_write_tokens": 2982,
+            "cached_tokens": 0
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3002
+        }
+      }
+    },
+    {
+      "experiment": "E1",
+      "label": "openai.gpt-5.6-luna:stateless_first",
+      "latency_ms": 631.6646670456976,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "The objective is to keep the outpost operational by maintaining its subsystems, managing resources and threats, and ultimately completing the episode\u2019s extraction requirements.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_6b0a56ffcbe657aeaee04e80cac68f6a",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "The objective is to keep the outpost operational by maintaining its subsystems, managing resources and threats, and ultimately completing the episode\u2019s extraction requirements.",
+      "request": {
+        "input": {
+          "chars": 12389,
+          "sha256": "61b12d172a32ec286a07e96286e327b5b9234f8cc279d5e59e7ad57a889eeaed"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_kcxjtrbcygdjcb24anygfzjvmurkksat62yinqy5y5it2c37pwsa",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2949,
+        "cached_tokens": 0,
+        "input_tokens": 2951,
+        "output_tokens": 33,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 2949,
+            "cached_tokens": 0
+          },
+          "output_tokens": 33,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2984
+        }
+      }
+    },
+    {
+      "experiment": "E1",
+      "label": "openai.gpt-5.6-luna:stateless_repeat",
+      "latency_ms": 935.7629580190405,
+      "output": [
+        {
+          "content": [],
+          "encrypted_content": "rsn_pUPh16to4VKYDgJAPymbEAIFeDkmhdFVtIaro14kgQnqqGxBBaKjAl9wBAy8ThVgv9URAF8AAQAVYXdzLWNyeXB0by1wdWJsaWMta2V5AERBMFdwL3Q2bHFvdVd0TVBhYTh2VjhFQUZUSUV4OEt1dnlQR2I2Ui91T2VpeXdHNmNScEpRbmpYTU5xVTBtQk1MMHc9PQABABFhd3Mta21zLWhpZXJhcmNoeQAKYmVybS1zdG9yZQBcWrIk3LGmQFbIPM8P4FNBYumsuyHHN7OZZGT9F7yMS9sUOEz6mQi7H1xp4OOEwMyE70PTqDq93l/4gZBnnECHx5qC3juwBm3bN3VzJk4GQdTiX3ERqOJDk657jNUCAAAQAGVZcF4+CgkM1HCnFYbL0gaHDFri63SlbzyImpqQTMMJFTZW8MiRgpNdVx/0YPPeNv////8AAAABAAAAAAAAAAAAAAABAAAA2uAJZvF7OEYu1xJK08qhQk63ZHMHmSadN2u/Re7ywYIZOsC8okezYOqXiNHKwCfh0Dpvit5zn14Ac6QecedAvLdb1S7T8DTl/+LnB6tkDwI7+RE+lLp804HdDMEuu+jRMZY1nvZGpttogrDEOaiGPgeBZtzHa+w8KWD4G3CiQW51P0dgniD8hfCFvknZhNQRWIdGRoObEJNd0ZLTtlqHM137NmpMcJq/k3VkQEI3l/sMVpY1aKAsk6zd086yslcoL2+LYCENPXyLuv38uio4NfaxiOzKfa/93tHn/SYQLZ7lc+fBAsQXu9LxiwBnMGUCMA8y3lrxI/P8ilgPs+wdHaMU8OTWJrf03OLar1nxlDYOADM/W6mUr1E+7iX8OMxKHgIxAIdTH3VjT/UzwDPP7o8XZjhx9YWi/E54ofnRLSg3NYrTlvgHfBAc0v9xnewKwJ/cvQ==",
+          "id": "rs_b3f9ee3b61035be1930575572fde14e6",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Maintain the outpost\u2019s subsystems and integrity while gathering, processing, and depositing resources to meet extraction",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_209e3b77ebb652a8b3813f18c9f7b3d9",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Maintain the outpost\u2019s subsystems and integrity while gathering, processing, and depositing resources to meet extraction",
+      "request": {
+        "input": {
+          "chars": 12389,
+          "sha256": "61b12d172a32ec286a07e96286e327b5b9234f8cc279d5e59e7ad57a889eeaed"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_a5htcu25gkbdnvgmljo42icvd7vpvyn55d4zn7zjt5hxop2psjaq",
+      "status": "incomplete",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 64,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 64,
+          "output_tokens_details": {
+            "reasoning_tokens": 39
+          },
+          "total_tokens": 3015
+        }
+      }
+    },
+    {
+      "experiment": "E2",
+      "label": "openai.gpt-5.6-luna:explicit_first",
+      "latency_ms": 672.5681669777259,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Protect the outpost and survive by maintaining its subsystems, gathering and processing resources, and ultimately meeting the extraction requirements.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_b673a05927e857cab61543329ac8cbf1",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Protect the outpost and survive by maintaining its subsystems, gathering and processing resources, and ultimately meeting the extraction requirements.",
+      "request": {
+        "extra_body": {
+          "prompt_cache_options": {
+            "mode": "explicit",
+            "ttl": "30m"
+          }
+        },
+        "input": {
+          "chars": 12487,
+          "sha256": "44c66da010f3d51d218be6305a55366e5fa07ea64dbefe463f0922e9db8ae4cb"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e2",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_5usube3g3nvtvkmfxztywlbzes7b4tcfrgcethhlbuwt7w7i7q4q",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2949,
+        "cached_tokens": 0,
+        "input_tokens": 2951,
+        "output_tokens": 28,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 2949,
+            "cached_tokens": 0
+          },
+          "output_tokens": 28,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2979
+        }
+      }
+    },
+    {
+      "experiment": "E2",
+      "label": "openai.gpt-5.6-luna:explicit_repeat",
+      "latency_ms": 651.7996250186116,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Maintain the outpost\u2019s subsystems, gather and process resources, survive environmental threats, and complete the extraction objective before the outpost fails.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_c32880d08cb55bde8f0a3e247fa42346",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Maintain the outpost\u2019s subsystems, gather and process resources, survive environmental threats, and complete the extraction objective before the outpost fails.",
+      "request": {
+        "extra_body": {
+          "prompt_cache_options": {
+            "mode": "explicit",
+            "ttl": "30m"
+          }
+        },
+        "input": {
+          "chars": 12487,
+          "sha256": "44c66da010f3d51d218be6305a55366e5fa07ea64dbefe463f0922e9db8ae4cb"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e2",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_qtr2g27gs23udvlw7iumxaml7ypw2cxvhbikgxahstmpegwxwh6q",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 32,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 32,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2983
+        }
+      }
+    },
+    {
+      "experiment": "E2",
+      "label": "openai.gpt-5.6-luna:explicit_new_tail",
+      "latency_ms": 530.3437089314684,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "GeothermalOre",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_b9a747f2f2385dd8ae48e35e003b0b8f",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "GeothermalOre",
+      "request": {
+        "extra_body": {
+          "prompt_cache_options": {
+            "mode": "explicit",
+            "ttl": "30m"
+          }
+        },
+        "input": {
+          "chars": 12488,
+          "sha256": "145f72a7a95194196d7af7a1d2775ed2c49c0f46e7240163cbcfe2c20c450d1d"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e2",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_2okkmriro5s7zxp5d4pzepcqjiqrzqfcqcrijzkwzqcypoxnpwea",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 7,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 7,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2958
+        }
+      }
+    },
+    {
+      "experiment": "E3",
+      "label": "openai.gpt-5.6-luna:chained_turn1",
+      "latency_ms": 592.8671669680625,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_0bc751d6ba325ef0bb1fbbe98de3bcc5",
+          "id": "fc_e5320ca6af93501a9bef48bbbc97d0f6",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 44,
+          "sha256": "6bb9a887b7de8c28420df10c8d05dd462bccd66a2ddfade3dadd62807c1ba24e"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_sbe3pezhkozmoffarxw5vjfebgvycul7zp6dh3ugv6phn6yvwgzq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2945,
+        "cached_tokens": 0,
+        "input_tokens": 2947,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2947,
+          "input_tokens_details": {
+            "cache_write_tokens": 2945,
+            "cached_tokens": 0
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2965
+        }
+      }
+    },
+    {
+      "experiment": "E3",
+      "label": "openai.gpt-5.6-luna:chained_turn2",
+      "latency_ms": 758.5656660376117,
+      "output": [
+        {
+          "content": [],
+          "encrypted_content": "rsn_pUPh16to4VKYDgJAPymbEAIFePZ9AB4TKXPL0XqBJkoUtDv2pfP9ZxRAio+b2S+DUcxPAF8AAQAVYXdzLWNyeXB0by1wdWJsaWMta2V5AERBcTFxMXE1Y2krR3hML2UrY3VJNDVkT0RIbDlhUzlhNzZzdmFoRStJNlFwRTFHaHJDVEx1UXdPUWF2VWZ0VU1ha0E9PQABABFhd3Mta21zLWhpZXJhcmNoeQAKYmVybS1zdG9yZQBc12l7eC0eqyeRsaq0LNvsAJOgGibaGwR15sMkgryMS9sUOEz6mQi7H1xp4OMV0FImDj86d1sV+Su83Yu8a3CXNc0rYU8R7Jd6dJvdGPWaohxb93KENgyh7Pb3+QgCAAAQADVUVwMd6hRDiQPmZuhxImjDO1J31dnuVtJhWU0qLhcWYfxqeVXlnP6lR2YEjfyPjP////8AAAABAAAAAAAAAAAAAAABAAAAZZesRBQDJdGCcerw7z/aXHO+Ket+0t4rjs/3trw1ZlmeAf/gSXEEZP6YprN7iQTEQ6t2da0nf6aUSg3xnPnWRJFijoJNlstDcUtwKtHO1TsSWNFF+SJE6MVBy5vgxwDj96FeuO8v+SCaPTVabT42D/kx59d8SwBnMGUCMQDsNYAAhN12nnztkXOFZGJ2MusH3gSrwoxFqpw4KlaAU7ceJQmF4uXZDrEkep+301cCMD8nRMb6DWsfQYSD81mpU0Hils6y7oTKuCNiDSr1zGPQxyJFL1WS20ditNPXpREqYw==",
+          "id": "rs_3d6f5ee055da53fa9c5adbf85bec5cd7",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_cb2406af6cbc571fac4926e36897e631",
+          "id": "fc_f685ef5c2d705c5bb61280d89b43bb5b",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 190,
+          "sha256": "54d4742ad67167ad9c8f1e13c10df222c7123b4041e3eaf3b5969ec0fad64cf8"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "previous_response_id": "resp_sbe3pezhkozmoffarxw5vjfebgvycul7zp6dh3ugv6phn6yvwgzq",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_uehjn74cja5dhbdvgd5vqb4ym7xxhtqwvmrfkgwrgkdz7mky6qha",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2847,
+        "cached_tokens": 2945,
+        "input_tokens": 5794,
+        "output_tokens": 30,
+        "raw": {
+          "input_tokens": 5794,
+          "input_tokens_details": {
+            "cache_write_tokens": 2847,
+            "cached_tokens": 2945
+          },
+          "output_tokens": 30,
+          "output_tokens_details": {
+            "reasoning_tokens": 10
+          },
+          "total_tokens": 5824
+        }
+      }
+    },
+    {
+      "experiment": "E3",
+      "label": "openai.gpt-5.6-luna:chained_turn3",
+      "latency_ms": 660.5170000111684,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_b94ea412da905fbb85f02720ec93fd74",
+          "id": "fc_5b6cceec48365ad0b509db88785be620",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 190,
+          "sha256": "ac91a2d0f2a4b7b9d36abac7b4c388101151a7cc8ba06a9d62859d9708f7ae23"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "previous_response_id": "resp_uehjn74cja5dhbdvgd5vqb4ym7xxhtqwvmrfkgwrgkdz7mky6qha",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_r6ajtkls72tflrkub3i35mwxqtjruak5oy57lxstfgldliuvhyoq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2859,
+        "cached_tokens": 5792,
+        "input_tokens": 8653,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 8653,
+          "input_tokens_details": {
+            "cache_write_tokens": 2859,
+            "cached_tokens": 5792
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 8671
+        }
+      }
+    },
+    {
+      "experiment": "E4",
+      "label": "openai.gpt-5.6-luna:instructions_param",
+      "latency_ms": 589.3678750144318,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Protect the outpost and survive by maintaining its subsystems, managing resources, and ultimately completing the episode\u2019s extraction objective.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_aa14ab66e4355625a8c2a1e089b25e7d",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Protect the outpost and survive by maintaining its subsystems, managing resources, and ultimately completing the episode\u2019s extraction objective.",
+      "request": {
+        "input": {
+          "chars": 63,
+          "sha256": "274cad41029202378e515084e8d69eeda89b1cdcf00d41605164b1c534ec32b4"
+        },
+        "instructions": {
+          "chars": 12222,
+          "sha256": "d8238f18c8ffdfdc419f50071ec64847d3abdb8659f58d426ae78a7b2d0a26af"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_ryav2djzcrnimupc6ipibel7msufbbsds2ls4yy7cbwaru4aqwga",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 28,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 28,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2979
+        }
+      }
+    },
+    {
+      "experiment": "E4",
+      "label": "openai.gpt-5.6-luna:developer_message",
+      "latency_ms": 645.0447500683367,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Protect the outpost and keep its thermal, power, and biofilter subsystems operational while managing resources, threats, and thaw progression.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_ea9772cbc26353c087121e78a6b5f735",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Protect the outpost and keep its thermal, power, and biofilter subsystems operational while managing resources, threats, and thaw progression.",
+      "request": {
+        "input": {
+          "chars": 12389,
+          "sha256": "61b12d172a32ec286a07e96286e327b5b9234f8cc279d5e59e7ad57a889eeaed"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_45c4xer37uisiar2cjvjg5qol245qcjuhjt644b53msmrxc765ia",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 2949,
+        "input_tokens": 2951,
+        "output_tokens": 31,
+        "raw": {
+          "input_tokens": 2951,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 2949
+          },
+          "output_tokens": 31,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2982
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:by_id_turn1",
+      "latency_ms": 572.2417919896543,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_0454329112405eec88a4833d3421f7e9",
+          "id": "fc_83db6c809bf3592bb6fa314767c39afa",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 12370,
+          "sha256": "f44d7a2ad23a65c56efd26ba16970eb2de4a85db5ce3f81c1e0207db1a475ed1"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:by_id",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_dkq4kjppqvyrdwtxsvfezkwlarg3fng5vpbksqhgrxl5wyjepcpq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2945,
+        "cached_tokens": 0,
+        "input_tokens": 2947,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2947,
+          "input_tokens_details": {
+            "cache_write_tokens": 2945,
+            "cached_tokens": 0
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2965
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:by_id_turn2",
+      "latency_ms": 534.2108330223709,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_1089f61b02025eac850ff07377abecfb",
+          "id": "fc_df6884244fc85371b99965003f453ef8",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 12794,
+          "sha256": "fb428fc978125f29b6075d9f911211a183a44cd448e3d205b247cadbc47e852e"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:by_id",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_l7vrcvuzn553j5mrh6ad2wtxz55kzna37dx3akhhikukst3ixava",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 48,
+        "cached_tokens": 2945,
+        "input_tokens": 2995,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2995,
+          "input_tokens_details": {
+            "cache_write_tokens": 48,
+            "cached_tokens": 2945
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3013
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:by_id_turn3",
+      "latency_ms": 585.9099589288235,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_c7ad3f84a32057399a4bb6b974f10576",
+          "id": "fc_6c900bb3961c56c18aaa6b25b3a5b76f",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 13218,
+          "sha256": "f5caf700d5fdb587c7ec06d9e233b90346166391e00618a62edb057047d3845c"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:by_id",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_caj2732xuq2ifumwikaje5sq2x45xv6gjtmnr6oxfrxhchlhhbma",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 48,
+        "cached_tokens": 2993,
+        "input_tokens": 3043,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 3043,
+          "input_tokens_details": {
+            "cache_write_tokens": 48,
+            "cached_tokens": 2993
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3061
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:encrypted_turn1",
+      "latency_ms": 560.1182500831783,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_a9c3ed05b95c56539a829340573a1035",
+          "id": "fc_20c15784c8065386b9b575d2dadbfcba",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "input": {
+          "chars": 12370,
+          "sha256": "f44d7a2ad23a65c56efd26ba16970eb2de4a85db5ce3f81c1e0207db1a475ed1"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:encrypted",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_xocnza7krduiodnzs455o2osi7qsowk3cswhjt6zoxkfpr5n36sq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2945,
+        "cached_tokens": 0,
+        "input_tokens": 2947,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2947,
+          "input_tokens_details": {
+            "cache_write_tokens": 2945,
+            "cached_tokens": 0
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2965
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:encrypted_turn2",
+      "latency_ms": 584.926167037338,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_4239fd22e5f75d85b61c6f160eac441f",
+          "id": "fc_8536575611b25745992bba357a58be85",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "input": {
+          "chars": 12794,
+          "sha256": "6d6bb031f990adb102a6d5fd595cf4df40b2c55ed9af9529be6be0c4079cdee6"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:encrypted",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_gdtpydhrd4v3kg42kuwxgiia3smwdtgp7rvz2qzjji5jrsua75mq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 48,
+        "cached_tokens": 2945,
+        "input_tokens": 2995,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2995,
+          "input_tokens_details": {
+            "cache_write_tokens": 48,
+            "cached_tokens": 2945
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3013
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:encrypted_turn3",
+      "latency_ms": 630.239500082098,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_b9bf716efc715c21b7ff47d2c3f4789d",
+          "id": "fc_10e6330886d15024a15a1220a91d5c41",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "input": {
+          "chars": 13218,
+          "sha256": "4c69469bbf84a130decf280dee4c58d504671bc49871b66169774c69592dc3c4"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:encrypted",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": false,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_7vnsqec632cfn3rkeiesxhiopr7ymf66jexye7ji527mu36iulja",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 48,
+        "cached_tokens": 2993,
+        "input_tokens": 3043,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 3043,
+          "input_tokens_details": {
+            "cache_write_tokens": 48,
+            "cached_tokens": 2993
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3061
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:message_replay_turn1",
+      "latency_ms": 598.2012499589473,
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "Maintain the outpost by managing resources and subsystems, surviving environmental threats, and ultimately completing the extraction objective.",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_c22f232f70425b089e1c41272d45afed",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "output_text": "Maintain the outpost by managing resources and subsystems, surviving environmental threats, and ultimately completing the extraction objective.",
+      "request": {
+        "input": {
+          "chars": 12411,
+          "sha256": "ea801e8499d33f7380ab8f21c8d92282b5b17b43ee7d66a4db3d20503e13a90f"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:message",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "none",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_vx2yppvedebbod2ddzodp4aqgftqizyati73t6jq4acjj6i7dtrq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2881,
+        "cached_tokens": 0,
+        "input_tokens": 2955,
+        "output_tokens": 26,
+        "raw": {
+          "input_tokens": 2955,
+          "input_tokens_details": {
+            "cache_write_tokens": 2881,
+            "cached_tokens": 0
+          },
+          "output_tokens": 26,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 2981
+        }
+      }
+    },
+    {
+      "experiment": "E5",
+      "label": "openai.gpt-5.6-luna:message_replay_turn2",
+      "latency_ms": 569.3017499288544,
+      "output": [
+        {
+          "arguments": "{\"agent_id\":0}",
+          "call_id": "call_b5a111399ecb5f0b84ba50e5d0798c56",
+          "id": "fc_c6547698a4c756fcadf87888e9ccdef6",
+          "name": "observe",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "output_text": "",
+      "request": {
+        "input": {
+          "chars": 12857,
+          "sha256": "7e8bcd3e32ebfd5ed4de1f790db60ee182ad1f706aa1e6e9eedf8f555b427ee6"
+        },
+        "max_output_tokens": 64,
+        "model": "openai.gpt-5.6-luna",
+        "parallel_tool_calls": false,
+        "prompt_cache_key": "thaw-probe:openai.gpt-5.6-luna:e5:message",
+        "reasoning": {
+          "effort": "low",
+          "summary": "auto"
+        },
+        "store": true,
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Return the current observation for one agent.",
+            "name": "observe",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          },
+          {
+            "description": "Start gathering at the agent's current node.",
+            "name": "gather",
+            "parameters": {
+              "properties": {
+                "agent_id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "agent_id"
+              ],
+              "type": "object"
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "response_id": "resp_k2kuqpnsmslocg2ledre7tic24aleu24fmderpzcxwmggdiovkhq",
+      "status": "completed",
+      "usage": {
+        "cache_write_tokens": 2989,
+        "cached_tokens": 0,
+        "input_tokens": 2991,
+        "output_tokens": 18,
+        "raw": {
+          "input_tokens": 2991,
+          "input_tokens_details": {
+            "cache_write_tokens": 2989,
+            "cached_tokens": 0
+          },
+          "output_tokens": 18,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 3009
+        }
+      }
+    }
+  ],
+  "dry_run": false,
+  "experiments": [
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "E5"
+  ],
+  "generated": "2026-09-02T11:16:54.828036+00:00",
+  "max_calls": 60,
+  "models": [
+    "openai.gpt-5.6-terra",
+    "openai.gpt-5.6-luna"
+  ],
+  "static_chars": 12000,
+  "static_sha256": "1b51502c0f494092df60eafe7b1903b568f1bf339a5a4b12e0ba53d0972a7f18"
+}

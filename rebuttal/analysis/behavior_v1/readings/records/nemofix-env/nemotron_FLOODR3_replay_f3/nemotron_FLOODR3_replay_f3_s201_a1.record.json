@@ -1,0 +1,542 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_replay_f3/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4994,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      40,
+      1279
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      3933,
+      4994
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4018,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      40,
+      1279
+     ],
+     "quote": "Z0>Z3 196t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      56,
+      1304
+     ],
+     "quote": "Z0>Z4 381t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "decision=224 dispatch=36 dispatch_all=37 observe=183"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3168,
+      3435
+     ],
+     "quote": "longest consecutive observe run: 21 turns, 267 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      3168,
+      3435
+     ],
+     "quote": "longest consecutive observe run: 21 turns, 267 ticks"
+    },
+    {
+     "ticks": [
+      3420,
+      3420
+     ],
+     "quote": "It looks like Agent 1 overshot zone 4 and is now on route 4 heading to zone 4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      4694,
+      4994
+     ],
+     "quote": "t=4922 A0 observe() -> ok +27t"
+    },
+    {
+     "ticks": [
+      4018,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.thrash",
+   "evidence": [
+    {
+     "ticks": [
+      3160,
+      3932
+     ],
+     "quote": "RETARGET t=3464>Z4 | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      3519,
+      3519
+     ],
+     "quote": "A1 move_to(target_zone=0) -> pending +28t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_blind",
+   "evidence": [
+    {
+     "ticks": [
+      4018,
+      4994
+     ],
+     "quote": "at onset: A0 Z0 deposit, A1 R3>Z3@0.45 move:pending"
+    },
+    {
+     "ticks": [
+      4822,
+      4822
+     ],
+     "quote": "A0 move_to(target_zone=2) -> pending +61t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      259,
+      259
+     ],
+     "quote": "gather(resource_type=CryoCrystal) -> started +23t STALE(arrival_bet,age=40)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3519,
+      3519
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=3544)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      4834,
+      4834
+     ],
+     "quote": "process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4994,
+      4994
+     ],
+     "quote": "DEATH killing lane(s): thermal"
+    },
+    {
+     "ticks": [
+      4018,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      4822,
+      4822
+     ],
+     "quote": "Thermal is offline - we need HeatCell to refill it"
+    },
+    {
+     "ticks": [
+      4822,
+      4822
+     ],
+     "quote": "A0 move_to(target_zone=2) -> pending +61t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1731,
+      1731
+     ],
+     "quote": "I've learned that CryoCrystal nodes in zones 3 and 4 have high quantities"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3435,
+      3435
+     ],
+     "quote": "Agent 1 seems to be stuck in a loop - it's on route 4 heading to zone 4, which suggests it might have reached zone 4 but the system didn't register it properly"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_fixation_ignoring_other_drains",
+   "definition": "controller repeatedly names power as the priority and only ever deposits into that lane, even after thermal goes offline and a full episode elapses without a single deposit to thermal or biofilter.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller fixated on power as the binding lane from t=39 onward, computing runways and consistently prioritizing CryoCrystal-to-FuelRod cycling for power while thermal, never targeted for deposits, quietly drained to zero by t=4018 (thermal OFFLINE until death/horizon). Agent 1 became stuck in a long observe-and-retarget loop around t=3159-3932 (longest consecutive observe run: 21 turns, 267 ticks), repeatedly failing to gather at zone 4 and getting interrupted mid-move at t=3519. Even after recognizing at t=4822 that thermal was offline and biofilter and power were both critical, the controller sent agent 0 to zone 2 for GeothermalOre rather than immediately servicing thermal urgently, and that dispatch (t=4822 A0 move_to(target_zone=2)) never resolved before death at t=4994. The final 300 ticks were pure observe turns from both agents (t=4694-4994) while integrity bled from near-30 to zero, ending in DEATH killing lane(s): thermal at t=4994.",
+ "notable_failure": {
+  "ticks": [
+   3159,
+   3932
+  ],
+  "what": "Agent 1 spent roughly 770 ticks stuck retargeting zone 4, issuing 21 consecutive observes and a failed gather (t=3449) before an interrupt (t=3519 INTERRUPT A1 move_to retargeted while moving) and finally re-arriving at t=4348",
+  "why": "The controller misdiagnosed a route/zone location mismatch as a system registration bug rather than correctly reading the agent's actual position, burning hundreds of ticks of simulated time on repeated observes and route retargets while thermal's runway ran out"
+ },
+ "turning_point_tick": 3159,
+ "metric_ideas": [
+  {
+   "name": "lane_never_served_ticks",
+   "definition": "ticks elapsed with zero deposits to a given lane, computed from trace deposit events per lane versus episode length",
+   "why": "thermal received zero deposits across the entire 4994-tick episode while power received 8, a clean predictor of the death lane",
+   "evidence_ticks": [
+    0,
+    4994
+   ]
+  },
+  {
+   "name": "retarget_thrash_count",
+   "definition": "count of consecutive move_to dispatches to the same zone for one agent within a short window, from the trace dispatch log",
+   "why": "agent 1's zone-4 retargeting between t=3159 and t=3932 shows a pattern of repeated failed arrivals and reissued moves that cost hundreds of ticks",
+   "evidence_ticks": [
+    3159,
+    3932
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4018,
+     4994
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     40,
+     1279
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1520,
+     1520
+    ],
+    "quote": "thermal first < 25% of max (12.40/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "deposits by 2000/4000/8000/final=3/7/7/7"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "idle=3823t (76.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:2 A1:15"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "decision=224 dispatch=36 dispatch_all=37 observe=183"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4018,
+     4994
+    ],
+    "quote": "at onset: A0 Z0 deposit, A1 R3>Z3@0.45 move:pending"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     389,
+     389
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4761,
+     4761
+    ],
+    "quote": "I am managing two agents to maintain the outpost's power subsystem"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4018,
+     4994
+    ],
+    "quote": "integrity first < 100 (98.19)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "config=flood_r3bypass_1x arm=replay 8.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was agent 1's zone-4 'stuck' at t=3159-3932 an actual flood-route effect on route 3, or a display/observation lag, given the flood window starts at t=5000 and the observed episode ends before that?",
+  "Did the controller ever plan to gather GeothermalOre for thermal before t=4822, or was that the first mention across the whole episode?"
+ ],
+ "instrument_concerns": [
+  "The episode terminates at t=4994, well before the first scheduled flood disaster at t=5000, so FLOODR3-specific behaviors (detour, wait, blind) could not be observed within this digest despite the config name.",
+  "One no_tool_call event at t=4120 during a critical thermal-offline period suggests a model response without a tool call, a possible instrument/tool-surface gap."
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode died before any flood event occurred (flood starts t=5000, death at t=4994), so FLOODR3-specific ADAPT codes are not applicable despite the condition name; the death is a straightforward thermal starvation from single-lane (power) fixation, with heavy observe-driven latency compounding it under the replay clock.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "af8468f59c122aa59adf0b152f6f5bdf4ed6eea7e7b21ce60b4f4430620dcbaf",
+  "usage": {
+   "inputTokens": 24164,
+   "outputTokens": 4706,
+   "totalTokens": 45344,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.14802,
+  "wall_s": 41.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T22:58:13Z"
+ }
+}

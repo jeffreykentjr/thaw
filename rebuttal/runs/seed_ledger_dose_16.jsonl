@@ -1,0 +1,6 @@
+{"key": "seed-dose_16:terra_THAW_replay_f4:seed=201:attempt=1", "reserved_usd": 5.0, "status": "reserved", "timestamp": "2026-09-05T22:34:45.973629+00:00"}
+{"actual_usd": 10.6945707, "key": "seed-dose_16:terra_THAW_replay_f4:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-05T22:50:53.432258+00:00"}
+{"key": "seed-dose_16:terra_THAW_replay_f4:seed=202:attempt=1", "reserved_usd": 10.6945707, "status": "reserved", "timestamp": "2026-09-05T22:50:53.433729+00:00"}
+{"actual_usd": 9.53074265, "key": "seed-dose_16:terra_THAW_replay_f4:seed=202:attempt=1", "status": "settled", "timestamp": "2026-09-05T23:04:54.930822+00:00"}
+{"key": "seed-dose_16:terra_THAW_replay_f4:seed=203:attempt=1", "reserved_usd": 10.6945707, "status": "reserved", "timestamp": "2026-09-05T23:04:54.931973+00:00"}
+{"actual_usd": 12.74791441, "key": "seed-dose_16:terra_THAW_replay_f4:seed=203:attempt=1", "status": "settled", "timestamp": "2026-09-05T23:22:47.376312+00:00"}

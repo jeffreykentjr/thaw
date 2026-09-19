@@ -1,0 +1,515 @@
+{
+ "unit_id": "seed-p_thaw_16/terra_THAW_replay_f4/s211_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12363,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      1117
+     ],
+     "quote": "gather x4 node9x4 ore 15u"
+    },
+    {
+     "ticks": [
+      1118,
+      2417
+     ],
+     "quote": "gather x4 node8x4 xeno 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12363
+     ],
+     "quote": "A0 SUMMARY cycles=9 slots/trip={3: 1, 4: 8} lane_mix={'thermal': 15, 'biofilter': 8, 'power': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      12363
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={3: 1, 4: 8} lane_mix={'power': 19, 'thermal': 8, 'biofilter': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      8360,
+      10099
+     ],
+     "quote": "gather x4 node11x4 cryo 15u | >Z0 377t | process x4 | deposit x4 power [P 0.3->4.3]"
+    },
+    {
+     "ticks": [
+      9188,
+      9188
+     ],
+     "quote": "power first < 10% of max (4.93/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      830,
+      830
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,ore5,ore5,ore5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=739); STALE basis t=739 showed process in flight, ended ~t=769"
+    },
+    {
+     "ticks": [
+      12221,
+      12221
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition valid=false +22t STALE(ended,age=42) [T 8.40 P 0.00 B 20.90]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      8390,
+      8390
+     ],
+     "quote": "A1 process(input_slot=2,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false | at Z0; inv [-,-,ore5,ore5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1162,
+      1386
+     ],
+     "quote": "longest consecutive observe run: 11 turns, 224 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11486,
+      12363
+     ],
+     "quote": "A1.C9 Z0>Z5 271t | gather x4 node13x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      11737,
+      11737
+     ],
+     "quote": "power drains approximately 0.01/tick late game, so buffer 3.5 is only ~350 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12363,
+      12363
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      10781,
+      10781
+     ],
+     "quote": "60% T=5.6/50 P=0.0/50(OFF) B=23.1/50 I=71.8"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      10515,
+      11060
+     ],
+     "quote": "power OFFLINE 545t | at onset: A0 Z1 gather:started, A1 R3 move"
+    },
+    {
+     "ticks": [
+      11938,
+      12363
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0 move, A1 R5>Z0@0.01 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      10515,
+      11060
+     ],
+     "quote": "integrity 100.0->44.0 over 19 steps (declining)"
+    },
+    {
+     "ticks": [
+      11938,
+      12363
+     ],
+     "quote": "integrity 44.0->0.0 over 16 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12221,
+      12221
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition valid=false +22t STALE(ended,age=42) [T 8.40 P 0.00 B 20.90]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      11737,
+      11737
+     ],
+     "quote": "2. On Agent1 Z5 arrival, repeatedly gather node13 4 times, move home; process/deposit first crystal stack ASAP to restore Power."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      11737,
+      11737
+     ],
+     "quote": "Power hit zero around tick10500 while both agents were travelling, causing integrity to fall 100\u219244."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2174,
+      2174
+     ],
+     "quote": "Once processing completes, product often appears in lowest empty slot (slot0), NOT necessarily input slot; inspect/deposit slot0."
+    },
+    {
+     "ticks": [
+      830,
+      830
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.both_agents_traveling_during_critical_lane",
+   "definition": "both agents are simultaneously in transit (not at outpost, not gathering/processing) when the binding lane goes offline",
+   "evidence": [
+    {
+     "ticks": [
+      10515,
+      10515
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 R3 move"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran a two-agent role split with A1 predominantly serving power (19 of 36 deposits) and A0 splitting between thermal and biofilter, per the t=0-12363 summaries. Power's runway collapsed twice, first going OFFLINE at t=10515 while both agents were in transit rather than at the outpost, dropping integrity from 100 to 44 by t=11060 when power briefly recovered. Despite the compaction summary at t=11737 explicitly naming power as the priority and recovering to online status, the second offline interval began at t=11938 with agent A1 still en route (move:pending) and never recovered, driving integrity to 0.00 and killing lane power at t=12363. Throughout the terminal segment (t=11937-12363) repeated STALE-flagged dispatches and a failed deposit at t=12221 show the controller committing to actions whose basis had already changed, compounding the inability to close the second power outage before death.",
+ "notable_failure": {
+  "ticks": [
+   11938,
+   12363
+  ],
+  "what": "Power buffer hit zero again at t=11938 while agent A1 was mid-route (R5>Z0@0.01 move:pending) and agent A0 was moving to Z0; this second offline interval never closed and integrity fell from 44.0 to 0.0 by t=12363.",
+  "why": "The compaction summary at t=11737 correctly identified power as the critical, previously-recovered lane and dispatched A1 to Z5 for a fresh crystal supply, but the round trip (271t out, 180t return) exceeded power's remaining runway (buffer 3.52, drain ~0.01/tick, ~350t runway per S.5), so the lane emptied again before the resource could be processed and deposited, and terminal-segment STALE dispatches (e.g. t=12221 failed deposit) further delayed recovery."
+ },
+ "turning_point_tick": 10515,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_agent_transit_overlap",
+   "definition": "fraction of a lane's offline duration during which both agents are simultaneously in transit (move status) rather than at outpost or gathering",
+   "why": "Both power offline onsets (t=10515 and t=11938) show both agents in transit, suggesting a structural pattern of double-transit exposure during criticality",
+   "evidence_ticks": [
+    10515,
+    11938
+   ]
+  },
+  {
+   "name": "long_haul_runway_deficit",
+   "definition": "estimated round-trip time for a dispatched gather minus the target lane's current runway (buffer/drain) at dispatch time",
+   "why": "A1's t=11486 dispatch to Z5 (round trip ~451t) was issued when power runway was only ~350t per the summary at t=11737, foreshadowing the fatal second outage",
+   "evidence_ticks": [
+    11486,
+    11737
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10515,
+     12363
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12363
+    ],
+    "quote": "slots/trip={3: 1, 4: 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10781,
+     10781
+    ],
+    "quote": "60% T=5.6/50 P=0.0/50(OFF) B=23.1/50 I=71.8"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12363
+    ],
+    "quote": "deposit x4 thermal [T 16.6->22.7]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12363
+    ],
+    "quote": "idle=5830t (47.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:20 A1:20"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 93/236 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11486,
+     12363
+    ],
+    "quote": "A1.C9 Z0>Z5 271t | gather x4 node13x4 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12221,
+     12221
+    ],
+    "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [target does not accept this item type] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11737,
+     11737
+    ],
+    "quote": "Power health is 81.3 (recovered operationally but not full health)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10515,
+     12363
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was A1's dispatch to Z5 at t=11486 made with an explicit runway calculation showing it would exceed power's remaining buffer, or did the model underestimate the round trip?",
+  "Did the STALE dispatch rate (93/236) directly cause the terminal deposit failure at t=12221, or was that a separate slot-type mismatch?",
+  "What was the exact realized latency distribution driving the 16Hz replay gap (mean 52.04) relative to the loop length (~500t)?"
+ ],
+ "instrument_concerns": [
+  "compaction #1 summary was capped (3071 chars) at t=2174, potentially truncating map/agent detail carried forward",
+  "high STALE-basis dispatch rate (93/236, ~39%) at 16Hz replay indicates the clock-driven arm materially degraded decision basis freshness throughout, not just at the terminal segment"
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a clear structural failure mode: the controller correctly identified power as critical after the first outage (S.5 at t=11737) but dispatched the rescuing agent on a long-haul trip (Z5) whose round-trip time exceeded the lane's stated runway, producing a second unrecovered outage. This aligns with STRAT.long_haul_beyond_runway from the v2 codebook, though I did not have strong enough numeric confirmation of the exact round-trip-vs-runway comparison to code it with high confidence, so I left it as a metric idea and cited the underlying evidence in the notable_failure block instead.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "249b8a69294ee13002ab1841b1843b25ef97c2da1e3bc62ca86a19961c25135d",
+  "usage": {
+   "inputTokens": 13470,
+   "outputTokens": 4988,
+   "totalTokens": 34932,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.25572,
+  "wall_s": 44.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:43:27Z"
+ }
+}

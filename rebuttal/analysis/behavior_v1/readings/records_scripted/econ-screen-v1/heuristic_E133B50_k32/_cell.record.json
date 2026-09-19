@@ -1,0 +1,241 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13661,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.CELL_AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14635
+     ],
+     "quote": "first-offline-lane histogram: power:27 thermal:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13661
+     ],
+     "quote": "t=0-13661 seed=20 outcome=loss first_offline=power deposits={'2000': 8, '4000': 21, '8000': 47, '18000': 83} cycle_med=1214 idle=0.634"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "digest contains only a cell-level aggregate table with no per-tick trip/event/controller logs, precluding per-cycle or per-event coding",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14635
+     ],
+     "quote": "t=0-14635 cell=econ-screen-v1/heuristic_E133B50_k32 seeds=30 errors=0 config=econ_m133_b50_1x"
+    }
+   ]
+  },
+  {
+   "code": "EMG.uniform_power_failure_mode",
+   "definition": "the same lane (power) is the first-offline lane across nearly all seeds in a cell, indicating a structural rather than episode-specific weakness",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14635
+     ],
+     "quote": "first-offline-lane histogram: power:27 thermal:3"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest is a cell-level aggregate over 30 heuristic-controller seeds on the E133B50 config, with no single-episode trip, event, or controller-turn detail available, so the record below describes the cell rather than one unit; all 30 seeds ended in loss between t=12808 and t=14635. The median seed died at t=13661, consistent with the reported survival median of 13661 among the min/p25/median/p75/max spread of 12808/13365/13661/14060/14635. Power was the first-offline lane in 27 of 30 seeds (t=0-14635, 'power:27 thermal:3'), while only three seeds (seed=25 at t=13686, seed=24 at t=13904, seed=26 at t=14476) died from thermal exhaustion instead. Deposit medians rose from 8.0 at t=2000 to 85.5 by t=18000, showing continued gathering activity even as agents drifted toward power starvation, and median idle fraction across the cell was 0.664, e.g. seed=1 at idle=0.709 (t=0-12808) and seed=3 at idle=0.637 (t=0-14456), suggesting substantial controller inactivity throughout the runs leading to death.",
+ "notable_failure": {
+  "ticks": [
+   12808,
+   14635
+  ],
+  "what": "power buffer reaches zero and stays offline until integrity depletes, killing 27 of 30 seeds; three seeds instead die from thermal exhaustion (seed=25 t=13686, seed=24 t=13904, seed=26 t=14476)",
+  "why": "the digest is aggregate-only, so the cause cannot be attributed to a specific dispatch, batching, or lane-neglect decision within any one episode; only the outcome distribution and first-offline-lane histogram are available"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_first_offline_rate",
+   "definition": "fraction of seeds in a cell whose first_offline lane is power, computable directly from the first-offline-lane histogram field",
+   "why": "this cell shows a 27/30 skew toward power as the first-offline lane, suggesting a systematic structural vulnerability of the power lane under this heuristic/config combination worth tracking across cells",
+   "evidence_ticks": [
+    0,
+    14635
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_survival_correlation",
+   "definition": "per-seed correlation between idle fraction and terminal_tick, computable from the per-seed idle and outcome fields already present",
+   "why": "idle fractions range from 0.607 (seed=5) to 0.709 (seed=1) alongside varying terminal ticks, and it is unclear from this aggregate whether higher idle correlates with earlier or later death",
+   "evidence_ticks": [
+    12808,
+    14635
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "first-offline-lane histogram: power:27 thermal:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 cell=econ-screen-v1/heuristic_E133B50_k32 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "first-offline-lane histogram: power:27 thermal:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 deposits-by-tick median: 2000:8.0 4000:23.5 8000:48.0 18000:85.5"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 idle fraction median: 0.664"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 cell=econ-screen-v1/heuristic_E133B50_k32 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 cell=econ-screen-v1/heuristic_E133B50_k32 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 cell=econ-screen-v1/heuristic_E133B50_k32 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 wins=0 losses=30"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14635
+    ],
+    "quote": "t=0-14635 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specific dispatch or lane-priority decisions in the heuristic policy caused power to be the first-offline lane in 27 of 30 seeds?",
+  "Were there any bank_to_max or lane_neglect events preceding the power failures that would only be visible in per-episode trip and event logs?",
+  "What is the runway trajectory (buffer vs drain) for power in the seeds that survived longest (e.g., seed=10 at t=14635) versus the shortest (seed=1 at t=12808)?",
+  "Is idle fraction driven by controller decision latency, energy_stall, or scripted K-gating boundaries not visible in this aggregate?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-level aggregate statistics (A section) with no T trip table, E event log, C controller-turn counts, S summaries, or R reasoning traces for any single episode, so almost all codebook codes requiring per-cycle or per-event citations cannot be assigned with evidence from this digest alone.",
+  "The unit_id in the schema nominally refers to a single episode, but this digest describes a 30-seed cell aggregate; the reading record above treats the cell as the unit for citation purposes, which may not match the intended per-episode granularity of the schema."
+ ],
+ "confidence": "low",
+ "reader_notes": "The provided digest is exclusively a Section A cell aggregate for a heuristic controller run on E133B50 across 30 seeds, with no individual episode's trip/event/controller/summary data included. This precludes assignment of most STRAT, COORD, TURN, ERR, ADAPT, LAT, and META codes, which require per-cycle or per-event citations per the codebook's evidence rules. Only cell-wide outcome, deposit, idle, and first-offline-lane statistics could be cited. Rubric verdicts above are necessarily coarse, based only on the aggregate power-lane failure pattern and idle fractions, and many dimensions are marked not_applicable due to lack of granular evidence in this digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3f7bd84204706c8d0ebffea5c2cace4f7a44b1606ee519e954bf0e13c8041d7e",
+  "usage": {
+   "inputTokens": 2429,
+   "outputTokens": 3369,
+   "totalTokens": 14355,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06039,
+  "wall_s": 31.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:43:33Z"
+ }
+}

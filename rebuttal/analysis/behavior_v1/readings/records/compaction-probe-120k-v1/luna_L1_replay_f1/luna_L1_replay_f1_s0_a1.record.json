@@ -1,0 +1,769 @@
+{
+ "unit_id": "compaction-probe-120k-v1/luna_L1_replay_f1/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119",
+  "E.120",
+  "E.121",
+  "E.122",
+  "E.123",
+  "E.124",
+  "E.125",
+  "E.126",
+  "E.127",
+  "E.128",
+  "E.129",
+  "E.130",
+  "E.131",
+  "E.132",
+  "E.133",
+  "E.134",
+  "E.135",
+  "E.136",
+  "E.137",
+  "E.138",
+  "E.139",
+  "E.140",
+  "E.141",
+  "E.142",
+  "E.143",
+  "E.144",
+  "E.145",
+  "E.146",
+  "E.147",
+  "E.148",
+  "E.149",
+  "E.150",
+  "E.151",
+  "E.152",
+  "E.153",
+  "E.154",
+  "E.155",
+  "E.156",
+  "E.157",
+  "E.158",
+  "E.159",
+  "E.160",
+  "E.161",
+  "E.162",
+  "E.163",
+  "E.164",
+  "E.165",
+  "E.166",
+  "E.167",
+  "E.168",
+  "E.169",
+  "E.170",
+  "E.171",
+  "E.172",
+  "E.173",
+  "E.174",
+  "E.175",
+  "E.176",
+  "E.177",
+  "E.178",
+  "E.179",
+  "E.180",
+  "E.181",
+  "E.182",
+  "E.183",
+  "E.184",
+  "E.185",
+  "E.186",
+  "E.187",
+  "E.188",
+  "E.189",
+  "E.190",
+  "E.191",
+  "E.192",
+  "E.193",
+  "E.194",
+  "E.195",
+  "E.196",
+  "E.197",
+  "E.198",
+  "E.199",
+  "E.200",
+  "E.201",
+  "E.202",
+  "E.203",
+  "E.204",
+  "E.205",
+  "E.206",
+  "E.207",
+  "E.208",
+  "E.209",
+  "E.210",
+  "E.211",
+  "E.212",
+  "E.213",
+  "E.214",
+  "E.215",
+  "E.216",
+  "E.217",
+  "E.218",
+  "E.219",
+  "E.220",
+  "E.221",
+  "E.222",
+  "E.223",
+  "E.224",
+  "E.225",
+  "E.226",
+  "E.227",
+  "E.228",
+  "E.229",
+  "E.230",
+  "E.231",
+  "E.232",
+  "E.233",
+  "E.234",
+  "E.235",
+  "E.236",
+  "E.237",
+  "E.238",
+  "E.239",
+  "E.240",
+  "E.241",
+  "E.242",
+  "E.243",
+  "E.244",
+  "E.245",
+  "E.246",
+  "E.247",
+  "E.248",
+  "E.249",
+  "E.250",
+  "E.251",
+  "E.252",
+  "E.253",
+  "E.254",
+  "E.255",
+  "E.256",
+  "E.257",
+  "E.258",
+  "E.259",
+  "E.260",
+  "E.261",
+  "E.262",
+  "E.263",
+  "E.264",
+  "E.265",
+  "E.266",
+  "E.267",
+  "E.268",
+  "E.269",
+  "E.270",
+  "E.271",
+  "E.272",
+  "E.273",
+  "E.274",
+  "E.275",
+  "E.276",
+  "E.277",
+  "E.278",
+  "E.279",
+  "E.280",
+  "E.281",
+  "E.282",
+  "E.283",
+  "E.284",
+  "E.285",
+  "E.286",
+  "E.287",
+  "E.288",
+  "E.289",
+  "E.290",
+  "E.291",
+  "E.292",
+  "E.293",
+  "E.294",
+  "E.295",
+  "E.296",
+  "E.297"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      791,
+      1645
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      4203,
+      4982
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=26 slots/trip={0: 1, 1: 5, 2: 7, 3: 4, 4: 9} lane_mix={'thermal': 36, 'biofilter': 28, 'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=22 slots/trip={0: 2, 1: 5, 2: 1, 3: 3, 4: 10, 5: 1} lane_mix={'power': 61}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      7391,
+      7400
+     ],
+     "quote": "Agent 0 is in Z0 processing the last XenofloraSample in slot 3 (process started at tick 7375, about 15 ticks remain)"
+    },
+    {
+     "ticks": [
+      7686,
+      7686
+     ],
+     "quote": "Node 7 quantity ~12 and node 8 ~21; regeneration keeps them viable."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1196,
+      1196
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=1216)"
+    },
+    {
+     "ticks": [
+      4164,
+      4164
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight (est end t=4175)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 29/791 dispatch turns (basis action already ended: 19; arrival bets while basis showed en route: 10; failed among stale: 0; basis age p50=4 max=247 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=5880 dispatch=787 dispatch_all=789 observe=5089"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      17683,
+      17998
+     ],
+     "quote": "longest consecutive observe run: 122 turns, 315 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17647,
+      18000
+     ],
+     "quote": "A0.C26 Z0>Z1 268t | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      17681,
+      18000
+     ],
+     "quote": "A1.C22 Z0>Z1 268t | ABORTED no gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      3
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      605,
+      605
+     ],
+     "quote": "Agent 0 supplies Thermal (GeothermalOre \u2192 HeatCell) and Biofilter (XenofloraSample \u2192 FilterCompound) from Zone 1."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3142,
+      3142
+     ],
+     "quote": "Depositing the first processed HeatCell while another process was in flight interrupted that process; the output was already available, but progress was lost."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.retarget_spam",
+   "definition": "controller repeatedly reissues the same move_to command to an in-flight agent, generating dozens of INTERRUPT lines without changing behavior",
+   "evidence": [
+    {
+     "ticks": [
+      7506,
+      7688
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=7686)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.end_of_horizon_parking",
+   "definition": "in the final segment the controller sends both agents on movement loops purely to burn clock ticks rather than for gathering",
+   "evidence": [
+    {
+     "ticks": [
+      17778,
+      17778
+     ],
+     "quote": "This movement was intentionally issued to advance simulated time; do not gather or otherwise interrupt it."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode wins cleanly at t=18000 with integrity holding at 100.0 throughout, never dropping below the initial floor set at t=3. Both agents ran role-split lane assignments from the start (A0 thermal/biofilter via Z1, A1 power via Z3/Z4), sustaining full four-slot batches at t=791-4982 before node depletion around t=8502-17205 forced smaller, reactive loads. A large fraction of decision turns were pure observes (observe=5089 of 5880 decision turns), including a 122-turn consecutive observe run at t=17683-17998 as buffers were judged safe for the remaining horizon. The controller repeatedly issued redundant move_to retargets while agents were already in flight, producing dense INTERRUPT clusters (e.g. t=7506-7688, t=13846-13949, t=16057-16862) that consumed dispatch turns without changing outcomes. In the final ~1000 ticks (t=16665-18000) the model explicitly shifted to a coast strategy, parking both agents and using observe/movement solely to advance the clock toward the horizon.",
+ "notable_failure": {
+  "ticks": [
+   7506,
+   7688
+  ],
+  "what": "Controller issued dozens of consecutive move_to retargets to the same in-flight agent, generating repeated INTERRUPT events without altering the actual route (e.g. E.57 through E.104)",
+  "why": "The model appears to misjudge move_to as a safe no-op re-issue for advancing time, burning many dispatch turns on redundant commands instead of waiting via observe, consistent with S.29's stated belief that reissuing move_to is 'safe but unnecessary'"
+ },
+ "turning_point_tick": 16665,
+ "metric_ideas": [
+  {
+   "name": "redundant_retarget_rate",
+   "definition": "count of INTERRUPT move_to retargeted-while-moving events per 1000 ticks, computed from E-log lines matching 'INTERRUPT ... move_to retargeted while moving'",
+   "why": "this episode shows enormous clusters of self-inflicted interrupts (dozens per short window) that cost dispatch turns without changing agent trajectory",
+   "evidence_ticks": [
+    7506,
+    7509,
+    7512,
+    16057,
+    16301
+   ]
+  },
+  {
+   "name": "end_of_horizon_coast_fraction",
+   "definition": "fraction of the final 10% of horizon ticks with zero gather/process/deposit dispatches, from T table cycle types and A summary turns",
+   "why": "the model explicitly stops all resource activity in the last ~1300 ticks once it judges buffers sufficient, a distinct clean-win behavior worth quantifying",
+   "evidence_ticks": [
+    16665,
+    17983,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=45.5/100 P=32.1/100 B=46.0/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     791,
+     1645
+    ],
+    "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3,
+     3
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9000,
+     9000
+    ],
+    "quote": "t=9000 50% T=49.3/100 P=42.0/100 B=44.5/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17683,
+     17998
+    ],
+    "quote": "longest consecutive observe run: 122 turns, 315 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatch balance A0:69 A1:75"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "decision=5880 dispatch=787 dispatch_all=789 observe=5089"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     605,
+     605
+    ],
+    "quote": "Z5/Z6 resources remain thaw-gated because thaw is still 0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7506,
+     7688
+    ],
+    "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=7686)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17983,
+     17983
+    ],
+    "quote": "Earlier work successfully restored Biofilter using Xenoflora gathered by Agent 0, processed at the outpost, and deposited."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level1_1x arm=replay 2.0Hz effort=low seed=0"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the redundant move_to retargets actually cost extra simulated ticks beyond the observe latency, or were they no-ops absorbed within the same tick?",
+  "What was the exact realized per-agent dispatch gap during the dense INTERRUPT clusters (t=7506-7688, t=16057-16862) versus elsewhere in the episode?",
+  "Were the depleted nodes (7, 8, 10, 11) ever fully exhausted to zero for extended periods, and did this materially reduce total deposits versus a policy that diversified sources earlier?"
+ ],
+ "instrument_concerns": [
+  "The digest's TERMINAL SEGMENT and LAST DISPATCHES sections show the controller issuing move_to(target_zone=1) at t=17646 and t=17680 purely to pass time, which could be miscounted as productive dispatch turns by naive metrics that don't check for aborted-no-gather cycles",
+  "The extremely dense INTERRUPT event runs (dozens of consecutive move_to retargets, e.g. E.57-E.104) may reflect a harness quirk where every observe-driven state check triggers an automatic re-dispatch rather than a deliberate model choice; raw step-list data would clarify whether these were model-initiated or auto-generated"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a level1_1x replay-arm win with clean integrity throughout (never below 100.0) despite very high observe share (86% of decision turns) and extensive redundant move_to retargeting. The compaction summaries show consistent, accurate lane role assignments (META.plan_explicit) persisting across all 71 compactions, and a clear self-correction after the interrupt mistake documented at t=3142. Node depletion mid-episode (t~7400-15900) forced the controller to smaller partial-slot trips and multi-zone foraging (Z2, Z4) but did not threaten any subsystem. The final ~1300 ticks show deliberate coasting, a distinct late-game behavior not explicitly named in the codebook (captured as EMG.end_of_horizon_parking).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "781c77cf19186ab58afa923231dd6a429ca327a245f9869d9e2df9b2eca0eba1",
+  "usage": {
+   "inputTokens": 99669,
+   "outputTokens": 6095,
+   "totalTokens": 114321,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.393,
+  "wall_s": 52.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:03:07Z"
+ }
+}

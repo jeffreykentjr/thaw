@@ -1,0 +1,562 @@
+{
+ "unit_id": "seed-p_lshort_p/terra_LATSHORT_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31"
+ ],
+ "codes": [
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "lane_mix={'power': 3, 'biofilter': 27, 'thermal': 31}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "lane_mix={'thermal': 2, 'power': 59}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1973,
+      2048
+     ],
+     "quote": "gather x1 node8 xeno 5u"
+    },
+    {
+     "ticks": [
+      563,
+      696
+     ],
+     "quote": "gather x1 node11 cryo"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      1901,
+      1901
+     ],
+     "quote": "t=1901 E.14 node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      1973,
+      2048
+     ],
+     "quote": "gather x1 node8 xeno 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      194,
+      194
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,cryo5,cryo5,-]; station 1/2; can_gather=[] can_process=0 can_deposit=0 (basis t=188); STALE basis t=188 showed process in flight, ended ~t=193"
+    },
+    {
+     "ticks": [
+      2156,
+      2156
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,xeno5,filt2,filt2]; station 1/2; can_gather=[] can_process=1 can_deposit=1 (basis t=2097); STALE basis t=2097 showed process in flight, ended ~t=2102"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      266,
+      266
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=271)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      624,
+      624
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,fuel2,fuel2,-]; station 1/2; can_gather=[] can_process=0 can_deposit=0 (basis t=592); STALE basis t=592 showed move in flight, ended ~t=613"
+    },
+    {
+     "ticks": [
+      636,
+      636
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.energy_gated_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      346,
+      346
+     ],
+     "quote": "Must recharge at outpost before another Z1 round trip; prior low-energy trips returned with only 2 resource slots."
+    },
+    {
+     "ticks": [
+      1083,
+      1283
+     ],
+     "quote": "idle 147t in 1 spans (long: t=1134-1281)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      2857,
+      2857
+     ],
+     "quote": "A0 advance_ticks(ticks=350) -> success [T 5.35 P 16.18 B 12.19]"
+    },
+    {
+     "ticks": [
+      3207,
+      3207
+     ],
+     "quote": "A0 advance_ticks(ticks=293) -> finished [T 0.00 P 4.65 B 8.96]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 100% T=0.0/21(OFF) P=4.7/30 B=9.0/20 I=89.3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 horizon reached (win)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      203,
+      203
+     ],
+     "quote": "Use agent 1 mainly Z3 crystal/power runs, agent 0 mainly Z1 ore/xeno/thermal+bio runs."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      203,
+      203
+     ],
+     "quote": "I once mistakenly deposited empty agent1 slot 0 when FuelRod was in slot 3 (failed precondition)."
+    },
+    {
+     "ticks": [
+      346,
+      346
+     ],
+     "quote": "I accidentally interrupted agent1\u2019s process once by depositing while it was active."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      621,
+      621
+     ],
+     "quote": "Any new command other than Observe interrupts an in-flight process/gather/move; only issue actions after completion."
+    },
+    {
+     "ticks": [
+      266,
+      266
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=271)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thaw_never_progressed_noted",
+   "definition": "Model repeatedly notes that thaw gates remain at 0.0 across many compactions, expressing confusion, without changing behavior.",
+   "evidence": [
+    {
+     "ticks": [
+      621,
+      621
+     ],
+     "quote": "Thaw is still 0.0 everywhere, no fauna/leviathan/corruption seen."
+    },
+    {
+     "ticks": [
+      874,
+      874
+     ],
+     "quote": "Thaw is still inexplicably 0.0 everywhere"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a paused-arm LATSHORT run where terra split lanes cleanly, with agent 0 running thermal/biofilter from zone 1 (t=55-2457) and agent 1 running power from zones 3/4 (t=3-2298), reaching the horizon as a win at t=3500. Node depletion at Z1 (t=1901 ore, t=2338 xeno) and Z4 (t=2128 cryo) forced batch sizes down toward single-slot gathers late in the run (t=1973-2048, t=563-696), consistent with node_overharvest_depletion. An energy-exhaustion stall stranded agent 1 at t=624-636, and several stale-basis deposit failures occurred at t=194 and t=2156 due to the harness's basis-staleness. In the terminal segment the controller took two large advance_ticks calls (t=2857 ticks=350, t=3207 ticks=293) that ran thermal to zero by t=3500, closing the episode with a thermal-only offline interval and integrity floor 89.28 rather than a clean win.",
+ "notable_failure": {
+  "ticks": [
+   2857,
+   3500
+  ],
+  "what": "The controller issued two large terminal advance_ticks blocks (t=2857 for 350 ticks, t=3207 for 293 ticks) without dispatching further gathers, letting thermal drain to zero by the horizon.",
+  "why": "Thermal buffer was already declining (T 12.02 at t=2845) and the controller chose to coast to the horizon via advance_ticks rather than running another thermal-servicing trip, trading a clean win for a recovered/near-loss win with an offline thermal interval at the very end."
+ },
+ "turning_point_tick": 2857,
+ "metric_ideas": [
+  {
+   "name": "terminal_advance_block_ticks",
+   "definition": "sum of advance_ticks durations issued in the final 5 percent of horizon with no intervening dispatch, from the C/T sections",
+   "why": "This episode's win nearly became a loss because two large advance_ticks calls at t=2857 and t=3207 burned the remaining thermal runway without any further gather/deposit.",
+   "evidence_ticks": [
+    2857,
+    3207,
+    3500
+   ]
+  },
+  {
+   "name": "stale_basis_failure_rate",
+   "definition": "count of E lines with STALE basis flag divided by total dispatch turns (from E.1 summary and per-event STALE flags)",
+   "why": "70/478 dispatch turns had stale bases (E.1), and two of these produced failed_precondition deposits (t=194, t=2156), showing basis staleness as a recurring mechanical friction even in a winning paused run.",
+   "evidence_ticks": [
+    0,
+    194,
+    2156
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     3500
+    ],
+    "quote": "t=1 0% T=20.0/21 P=25.0/30 B=20.0/20 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "slots/trip={1: 2, 2: 23, 3: 3, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "thermal first < 25% of max (0.00/21)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2857,
+     2857
+    ],
+    "quote": "t=2857 A0 advance_ticks(ticks=350) -> success [T 5.35 P 16.18 B 12.19]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=1264t (36.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:49 A1:54"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     203,
+     203
+    ],
+    "quote": "Z5/Z6 gate at thaw .5 and episode thaw still 0.0 as of tick 203."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     624,
+     636
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1656,
+     1656
+    ],
+    "quote": "Agent0 handles thermal and biofilter via Z1"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "t=3500 integrity floor 89.28"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "config=latshort_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the model consciously weigh the thermal runway before issuing the t=2857 advance_ticks(350), or was this an automated/default clock-passing action given no lane was yet critical?",
+  "What exactly happened between t=3207 and t=3500 (the final 293-tick block) that let thermal actually reach zero, since no further trip appears in the trip table for A0 after C29 at t=2790-3500?",
+  "Was the win classified as WIN.recovered or WIN.clean in the underlying schema given the offline interval had no recorded end tick before horizon?"
+ ],
+ "instrument_concerns": [
+  "E.1 reports 70/478 stale-basis dispatch turns, indicating pervasive basis staleness even in a paused arm; this may be a harness artifact of how bases are sampled rather than a controller behavior.",
+  "The terminal trip A0.C29 spans t=2790-3500 (710 ticks) with the advance_ticks calls embedded inside it, making it hard to attribute the thermal depletion to a specific decision versus passive drain during the final long advance block."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is technically a win but with a last-tick thermal offline event (integrity floor 89.28), making it a borderline WIN.recovered/near-loss case; the terminal_coast pattern at t=2857-3500 is the dominant story of the episode's ending despite otherwise disciplined lane division and steady deposits through most of the run.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "df6d63452eb96c6b0610bf4038b66c618489169782f27268465d8eb1023bea12",
+  "usage": {
+   "inputTokens": 23828,
+   "outputTokens": 5440,
+   "totalTokens": 45742,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 16474,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 16474
+    }
+   ]
+  },
+  "usd": 0.21486,
+  "wall_s": 49.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:38:23Z"
+ }
+}

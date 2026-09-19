@@ -1,0 +1,492 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f3/s201_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      32,
+      1116
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      3008,
+      4170
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=15 slots/trip={1: 1, 3: 3, 4: 11} lane_mix={'thermal': 23, 'biofilter': 3, 'power': 28}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=14 slots/trip={1: 1, 3: 2, 4: 11} lane_mix={'power': 24, 'biofilter': 23, 'thermal': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      12265,
+      13158
+     ],
+     "quote": "power first < 25% of max (12.43/50)"
+    },
+    {
+     "ticks": [
+      13159,
+      13928
+     ],
+     "quote": "gather x3 node10x3 cryo 20u | >Z0 194t | process x4 | deposit x3 power [P 0.4->8.3]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4077,
+      4981
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight x2 (consecutive; first step 295)"
+    },
+    {
+     "ticks": [
+      11501,
+      11501
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=11504)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      430,
+      430
+     ],
+     "quote": "STALE basis t=397 showed gather in flight, ended ~t=412"
+    },
+    {
+     "ticks": [
+      15391,
+      15391
+     ],
+     "quote": "STALE basis t=15363 showed gather in flight, ended ~t=15378"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=38 observe=106 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "dispatch=374 dispatch_all=377 observe=840"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      17664,
+      17985
+     ],
+     "quote": "longest consecutive observe run: 28 turns, 321 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1173,
+      1173
+     ],
+     "quote": "Plan: maintain all three outpost subsystems by running parallel gather/process/deposit loops. Agent 0 is the thermal specialist"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      17101,
+      17101
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      17101,
+      17134
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process:started, A1 R3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      17134,
+      17134
+     ],
+     "quote": "power back ONLINE (offline since t=17101)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      17101,
+      17134
+     ],
+     "quote": "integrity 100.0->94.0 over 4 steps (declining)"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_idle_drift",
+   "definition": "in the final segment before horizon, both agents alternate pure observe turns with no dispatches while buffers slowly drain, apparently coasting to the horizon.",
+   "evidence": [
+    {
+     "ticks": [
+      17868,
+      17985
+     ],
+     "quote": "A0 observe() -> ok +12t [T 7.67 P 7.97 B 26.90]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents establishing lane specialization by t=1173, with A0 committed to thermal via GeothermalOre and A1 to power via CryoCrystal, a plan restated across compactions through t=14604. Power becomes the persistent bottleneck starting around t=12265 when it first drops below 25 percent, and A0's cycle at t=13159-13928 shows a reactive scramble depositing into a near-empty power buffer (P 0.4->8.3). Interruptions and stale dispatches recur throughout, notably the consecutive deposit-during-process interrupt at t=4077-4981 and repeated STALE-basis gathers such as t=15391. Power finally goes fully offline for 33 ticks at t=17101-17134, dragging integrity from 100 to 94, but the lane recovers before the terminal segment settles into long observe runs (t=17664-17985, 28 consecutive observes) as the episode coasts to the t=18000 win.",
+ "notable_failure": {
+  "ticks": [
+   17101,
+   17134
+  ],
+  "what": "Power subsystem buffer hit zero and went offline for 33 ticks while A0 was mid-process at Z0 and A1 was en route on R3, dropping integrity from 100 to 94.",
+  "why": "Power was repeatedly deposited into only after dropping critically low (reactive refill pattern visible at t=12265-13928), and the agent responsible for the next power haul (A1) was still in transit when the buffer emptied, leaving no reserve margin."
+ },
+ "turning_point_tick": 12265,
+ "metric_ideas": [
+  {
+   "name": "reactive_refill_lag",
+   "definition": "ticks elapsed between a lane crossing the 25 percent milestone (M line) and the next departure dispatch targeting that lane's resource, computed from M and T tables",
+   "why": "power crossed 25 percent at t=12265 and 10 percent at t=13177 before the next power-directed cycle deposited at t=13159-13928, showing a lag pattern that directly preceded the offline event at t=17101",
+   "evidence_ticks": [
+    12265,
+    13177,
+    13159,
+    17101
+   ]
+  },
+  {
+   "name": "terminal_coast_idle_ratio",
+   "definition": "fraction of the final 5 percent of horizon ticks spent in observe-only turns with no dispatch, from the C table bin covering t=16200-18000",
+   "why": "the last controller bin shows dispatch=16 observe=54 and a 28-turn observe run from t=17664-17985, indicating the controller stopped acting near the end despite buffers still draining",
+   "evidence_ticks": [
+    16200,
+    18000,
+    17664,
+    17985
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=7.0/50 P=6.9/50 B=26.6/50 I=94.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={1: 1, 3: 3, 4: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17101,
+     17134
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process:started, A1 R3 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12077,
+     13951
+    ],
+    "quote": "deposit x4 biofilter [B 30.4->36.7]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=6497t (36.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:20 A1:17"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 42/382 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1173,
+     1173
+    ],
+    "quote": "Z5 and Z6 resources remain thaw-gated (thaw \u22650.5); currently thaw 0."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4077,
+     4981
+    ],
+    "quote": "INTERRUPT A1 deposit dispatched while process in flight x2 (consecutive; first step 295)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17101,
+     17101
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17101,
+     17134
+    ],
+    "quote": "integrity floor 94.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the compaction summary at t=17101 to be unavailable right as power went offline, and did this affect the agents' next actions?",
+  "Why did A1's return trip at t=14843-18000 take 1707 ticks (versus the typical ~270-380t), and was this route-related or a dispatch artifact?",
+  "Were the terminal-segment observe-only turns (t=17868-17985) a deliberate wind-down or an artifact of the controller running out of useful dispatches near horizon?"
+ ],
+ "instrument_concerns": [
+  "Compaction #14 at t=17101 returned 'Summary unavailable', coinciding exactly with the power offline event, which may have deprived the controller of situational context during the critical window",
+  "A1.C14's trip shows an anomalous >Z0 duration of 1707t compared to all other similar trips (~270-380t), suggesting either a genuine in-episode delay or a table/reporting artifact",
+  "The digest's step list is compressed to a sidecar (per header), so fine-grained per-tick dispatch reasoning around the t=17101 offline event is not fully visible in this digest"
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode is a win but with a real offline interval (power, t=17101-17134) that briefly dropped integrity to 94, so WIN.recovered rather than WIN.clean applies. Role split between agents (A0 thermal-leaning, A1 power/biofilter-leaning) is explicit in early summaries but lane_mix at end shows both agents serving multiple lanes, so role_split_lane is only medium confidence. Repeated interrupt and stale-dispatch errors throughout suggest the controller struggled with in-flight action semantics despite explicit meta-commentary about this issue in nearly every compaction summary (e.g. t=5898, t=7014, t=8118), indicating a persistent mechanics misbelief or at least repeated re-learning without behavior change.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0d8c5e9ca8b947b8746a077df8e94c258278ee39f504be29fafbc0f0bd14fd53",
+  "usage": {
+   "inputTokens": 22901,
+   "outputTokens": 4559,
+   "totalTokens": 36017,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.13966,
+  "wall_s": 41.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:07:04Z"
+ }
+}

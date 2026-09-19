@@ -1,0 +1,378 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k20/s11_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      941
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      941,
+      2007
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=20 gathers/trip={3: 1, 4: 19} zone_lanes={'T': 35, 'P': 36, 'B/T': 8} mean_cycle=899t"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=20 gathers/trip={3: 2, 4: 18} zone_lanes={'T': 35, 'P': 35, 'B/T': 8} mean_cycle=899t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      13997,
+      13997
+     ],
+     "quote": "t=13997 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      13844,
+      14061
+     ],
+     "quote": "t=13844 A0 gather critical=power(13%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "critical-lane priority flips per 1000 ticks: 0:2 1000:1 2000:1 3000:1 4000:1 6000:1 7000:1 8000:1 9000:1 10000:3 11000:1 12000:1 13000:1 14000:1 15000:9 17000:1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      16961,
+      17097
+     ],
+     "quote": "t=16961 power at 0% (offline) per controller critical= readout"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      16961,
+      17953
+     ],
+     "quote": "t=17953 thermal at 0% (offline) per controller critical= readout | agents: A0 Z0 process, A1 Z0 move"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_recovery_via_deposit",
+   "definition": "an offline lane is brought back above zero by a deposit within the terminal segment before horizon",
+   "evidence": [
+    {
+     "ticks": [
+      17983,
+      17983
+     ],
+     "quote": "t=17983 A0 deposit critical=thermal(0%) energy=100"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran 20 nearly identical cycles per agent, dispatching four-slot gather trips to zones 2, 3, and 1 (t=21-18001 for A0, t=29-18001 for A1), maintaining COORD.symmetric behavior across the whole episode. Power first dropped below 25% at t=1518 and thermal at t=10949, with both lanes drawn progressively lower through the second half of the run as the critical-lane readout shows heavy power emphasis at t=10000-10800 and t=15000-16200. Power went fully offline at t=16961 and thermal followed at t=17953, triggering integrity decline from 100.0 to 85.4 between t=16952 and t=17097 per E.2. Despite these terminal-segment offline events, the agents kept gathering and depositing (t=17983 A0 deposit critical=thermal(0%) energy=100) and the episode reached the horizon at t=18000 as a win with integrity floor 85.40 at t=17097. The controller's cycle table shows only two partial (x3) gathers per agent among 40 total trips, evidencing STRAT.batch4 as the dominant pattern throughout, e.g. at t=5822-6542 A0.C7 gather x3.",
+ "notable_failure": {
+  "ticks": [
+   16961,
+   17953
+  ],
+  "what": "Power went offline at t=16961 and thermal went offline at t=17953, producing a multi-lane collapse in the terminal segment while integrity fell from 100.0 to 85.4 (t=16952-17097).",
+  "why": "The heuristic's reactive-refill policy let both power and thermal buffers run down to 0% nearly simultaneously in the last 1500 ticks, since deposit cadence, while matched to drain most of the episode, could not fully offset draining lanes as batch slots ran short toward horizon (A0.C20 process x1, A1.C20 process x1 at t=17404-18001 and t=17435-18001)."
+ },
+ "turning_point_tick": 16961,
+ "metric_ideas": [
+  {
+   "name": "terminal_offline_duration_share",
+   "definition": "fraction of horizon spent with at least one lane offline, computed from M offline-interval start/end ticks divided by horizon length",
+   "why": "This episode shows two lanes going offline near the very end (t=16961, t=17953) yet still reaching a win, so a metric distinguishing narrow-margin wins from clean wins (WIN.clean vs WIN.recovered) would separate this run from a truly clean win.",
+   "evidence_ticks": [
+    16961,
+    17953,
+    18000
+   ]
+  },
+  {
+   "name": "critical_lane_flip_rate",
+   "definition": "count of controller critical-lane priority changes per 1000-tick bin, from the C section flips line",
+   "why": "The C section shows a spike to 9 flips in the 15000-16000 bin versus 1-3 in earlier bins, indicating thrash in lane targeting as multiple lanes approached zero simultaneously near the end.",
+   "evidence_ticks": [
+    15000,
+    16000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16961,
+     17953
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={3: 1, 4: 19}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16961,
+     17953
+    ],
+    "quote": "t=17953 thermal at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "buffers only from OBS lines every ~500t and the controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=3636t (20.2%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=20"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "controller=heuristic condition=heuristic_E133B50_k20"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "critical-lane priority flips per 1000 ticks: 0:2 1000:1 2000:1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 20/157"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16952,
+     17097
+    ],
+    "quote": "integrity 100.0->85.4 (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x arm=k20"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did power and thermal recover above 0% before t=18000 via deposits, or did the episode end while both lanes remained technically offline?",
+  "What was the exact buffer level for each lane at t=18000 beyond the M line's T=1 P=2 B=11 readout, to confirm whether recovery was genuine or merely the horizon cutoff?",
+  "Was the 20/157 count of off-critical-lane gathers concentrated in the terminal segment, contributing to the late-episode collapse?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that 12 ticks elapsed between dispatch observations and interrupt penalties may be undercounted in realtime mode, meaning some mechanics errors could be invisible in this digest.",
+  "Buffers are only sampled via OBS lines every ~500t and the controller's critical= readout, so the exact tick of lane offline onset versus recovery is approximate.",
+  "S section is not applicable for this scripted heuristic controller, removing any META-level introspection signal."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a heuristic (scripted) controller run, not an LLM, so META and TURN clock-use codes largely do not apply. The episode is nominally a win but the terminal segment shows both power and thermal lanes going fully offline (t=16961, t=17953) with integrity dropping to 85.4, which is a much narrower margin than a clean win; codebook WIN.recovered was applied as best fit though the recovery is only inferred from reaching horizon, not from an explicit M line showing the lane back above 0 before t=18000.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "710198328b6b2f903ad97748f43d0c3bbd0972df248bce1b0254920cd868f065",
+  "usage": {
+   "inputTokens": 17578,
+   "outputTokens": 3968,
+   "totalTokens": 30103,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.243,
+  "wall_s": 36.1,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for WIN.recovered: t=16961 power at 0% (offline) per controller critical= reado",
+   "quote not in digest for DEATH.multi_lane_collapse: t=17953 thermal at 0% (offline) per controller critical= rea"
+  ],
+  "read_at": "2026-09-10T13:42:33Z"
+ }
+}

@@ -1,0 +1,535 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E160S130B50_paused/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5342,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      702
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      703,
+      1263
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5342
+     ],
+     "quote": "lane_mix={'power': 10}"
+    },
+    {
+     "ticks": [
+      0,
+      5342
+     ],
+     "quote": "lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      4620,
+      4620
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4638,
+      4638
+     ],
+     "quote": "A0 wait_for() -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      219,
+      219
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      956,
+      956
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1515,
+      1515
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4638,
+      4638
+     ],
+     "quote": "A0 wait_for(ticks=1000) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4638,
+      5238
+     ],
+     "quote": "longest same-args repeated-failure run: A0 advance_ticks(ticks=100) x7"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3558,
+      3558
+     ],
+     "quote": "STALE basis t=2914 showed move in flight, ended ~t=3183"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      5342,
+      5342
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4620,
+      5342
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 R0 move"
+    },
+    {
+     "ticks": [
+      5338,
+      5342
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 noop:exhausted, A1 Z1 noop"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1644,
+      1644
+     ],
+     "quote": "Agent 0 handles CryoCrystal \u2192 FuelRod for power, Agent 1 handles GeothermalOre \u2192 HeatCell for thermal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      4289,
+      4289
+     ],
+     "quote": "Both agents reached the outpost exhausted after depleting energy during crisis."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      4638,
+      5238
+     ],
+     "quote": "A0 advance_ticks(ticks=100) -> exhausted"
+    },
+    {
+     "ticks": [
+      4099,
+      5342
+     ],
+     "quote": "LAST DISPATCHES (last 10 dispatch turns incl. failed, may overlap the segment above)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_death_spiral",
+   "definition": "Both agents become exhausted simultaneously and remain unable to act while integrity drains to zero, with the controller repeatedly issuing wait_for/advance_ticks that all fail with 'exhausted'.",
+   "evidence": [
+    {
+     "ticks": [
+      4638,
+      5238
+     ],
+     "quote": "A0 wait_for(ticks=1000) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4738,
+      5342
+     ],
+     "quote": "integrity 73.1->0.0 over 9 steps (declining)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean two-agent split at t=1 with A0 on CryoCrystal/power and A1 on GeothermalOre/thermal, and this loop ran cleanly through roughly t=1766-3313 with deposits keeping thermal and power slowly draining but stable. Both agents ran out of energy simultaneously near t=3557-4638, triggering a cascade of failed_precondition and exhausted calls, and the controller issued dozens of identical wait_for(ticks=1000) commands from t=4638 that all returned exhausted because energy regen was crippled by the offline power lane (declared offline at t=4620). Integrity fell from 100 to 73.2 by t=4638 and then collapsed from 73.1 to 0.0 over nine steps ending at t=5342, with thermal going offline at t=5338 just before death. The final reasoning step at t=5338 explicitly recognized the crisis ('We have about 4 ticks before integrity hits 0. Need to act fast.') but the agents were too exhausted and too late to recover either lane before the horizon-ending death at t=5342.",
+ "notable_failure": {
+  "ticks": [
+   3557,
+   4638
+  ],
+  "what": "Both agents became simultaneously exhausted (0 energy) around t=3557-3558 while CryoCrystal and GeothermalOre gathers were pending, and the controller then issued dozens of consecutive wait_for(ticks=1000) and advance_ticks calls (t=4638-5238) that all failed with 'agent is exhausted', unable to progress the loop while power went offline at t=4620.",
+  "why": "The controller had no fallback for simultaneous dual-agent energy exhaustion combined with reduced energy regen from an offline subsystem (25% regen while power offline), producing a feedback loop where low buffers caused offline power, offline power slowed energy regen, and slow regen prevented the gather/process/deposit actions needed to restore buffers."
+ },
+ "turning_point_tick": 3557,
+ "metric_ideas": [
+  {
+   "name": "simultaneous_exhaustion_span",
+   "definition": "ticks during which both agents report energy=0 and cannot act, computed from step-list energy fields",
+   "why": "This episode shows both agents pinned at 0 energy from roughly t=3558 to t=4638+, directly precipitating the death spiral",
+   "evidence_ticks": [
+    3557,
+    3558,
+    4638
+   ]
+  },
+  {
+   "name": "failed_dispatch_run_length",
+   "definition": "count of consecutive dispatches returning the same failure reason (e.g. exhausted) before a state-changing action succeeds",
+   "why": "The episode's terminal segment has dozens of consecutive wait_for(ticks=1000) exhausted failures, representing pure wasted turns while integrity drained",
+   "evidence_ticks": [
+    4638,
+    5238
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5342,
+     5342
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5342
+    ],
+    "quote": "slots/trip={0: 1, 1: 6, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4620,
+     5342
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     5342
+    ],
+    "quote": "lane_mix={'power': 10}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5342
+    ],
+    "quote": "idle=1835t (34.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "I'll send agent 0 to zone 3 to gather CryoCrystal, and agent 1 to zone 1 to gather GeothermalOre"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4638,
+     5238
+    ],
+    "quote": "A0 advance_ticks(ticks=100) x7"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "Currently, zones 1-4 have accessible resources since they don't require thaw."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     219,
+     219
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4289,
+     4289
+    ],
+    "quote": "The plan from the summary was:"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4620,
+     5342
+    ],
+    "quote": "integrity first < 100 (74.90)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5342
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did both agents' energy regeneration fail to recover at all between t=4638 and t=5238 despite dozens of wait_for/advance_ticks calls -- was the 25% regen rate insufficient given the offline-power penalty, or was there a bug in the regen application during offline states?",
+  "Was the initial simultaneous exhaustion at t=3557-3558 caused by the earlier failed_precondition process loop (t=219-1515) wasting energy on repeated round trips without successful processing?",
+  "What was the exact energy trajectory for A1 between t=2914 (stale basis) and t=3558 that led to its exhaustion?"
+ ],
+ "instrument_concerns": [
+  "Provider truncation occurred at t=4638 (truncated_output_retry) and again with a 13943-char reasoning step at t=5338 middle-elided in the digest, limiting visibility into the model's final crisis reasoning.",
+  "The digest shows dozens of near-identical wait_for(ticks=1000) exhausted dispatches (E.24-E.79) that appear to be the harness repeatedly resubmitting the same failed action rather than the model choosing distinct new actions each turn; raw trace should confirm whether this reflects model output repetition or harness retry behavior.",
+  "no_tool_call events at t=1108, t=3557, t=4638 indicate the model sometimes failed to produce a tool call, compounding the turn-use inefficiency during the crisis window."
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode is a clean single-cause death: a synchronized dual-agent energy exhaustion around t=3557 combined with the reduced-regen penalty from offline power created an unrecoverable spiral, despite the model correctly diagnosing the crisis in its final reasoning step (t=5338) and having explicit lane role division from the start (t=1, reinforced at compactions t=1644, t=4289, t=4638). The early game (t=1-3313) shows disciplined batch1 role-split cycling with no errors after t=2325, making the later collapse look like an energy-mechanics edge case rather than a planning failure.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1ebfa46a97e7bead97459d56d400ea7dfcb84455b3dfb1bb0f7ad7d36335560d",
+  "usage": {
+   "inputTokens": 31306,
+   "outputTokens": 4888,
+   "totalTokens": 52668,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.17218,
+  "wall_s": 43.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:03:14Z"
+ }
+}

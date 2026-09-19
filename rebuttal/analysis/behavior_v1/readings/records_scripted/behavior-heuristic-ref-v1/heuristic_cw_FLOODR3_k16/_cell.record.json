@@ -1,0 +1,230 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12585,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12585
+     ],
+     "quote": "t=0-12585 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_aggregate_only_digest",
+   "definition": "digest contains only a cell-level aggregate with identical per-seed summary rows, no cycle table, event log, or milestone lines for individual ticks within the run.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12585
+     ],
+     "quote": "t=0-12585 seed=1 outcome=loss first_offline=power deposits={'2000': 15, '4000': 31, '8000': 59, '18000': 64} cycle_med=880 idle=0.121"
+    }
+   ]
+  }
+ ],
+ "narrative": "All three seeds in this FLOODR3 heuristic cell ended in loss at t=12585, with power identified as the first-offline lane in each seed. Deposit counts by tick were identical across seeds, showing 15 by t=2000, 31 by t=4000, 59 by t=8000, and 64 by t=18000 (though the run terminated at t=12585, before t=18000). The median cycle length across the cell was 880 ticks with an idle fraction of 0.121, suggesting agents were rarely idle but the drain on power outpaced supply well before t=12585. No event log, cycle table, or per-agent trace was provided, so the specific mechanism of the power lane's collapse (e.g., flood detour behavior) cannot be characterized beyond the aggregate first-offline histogram at t=12585.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12585
+  ],
+  "what": "Power subsystem went offline first in all three seeds, culminating in loss at t=12585.",
+  "why": "The digest only provides aggregate deposit and idle statistics without per-cycle or per-event detail, so the causal chain (e.g., flood-route blocking of power-lane resupply) cannot be established from this data alone."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deposit_rate_vs_drain",
+   "definition": "deposits-by-tick for the power lane specifically (not aggregate across lanes) divided by known power drain rate, computed from bin-level lane deposit fields",
+   "why": "the aggregate deposit counts here mix lanes and cannot show whether power was undersupplied relative to its drain specifically, which the first-offline histogram implies",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    12585
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k16 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 idle fraction median: 0.121"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 idle fraction median: 0.121"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cycle-length median (median of per-seed medians): 880t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k16 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k16 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k16"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 survival min/p25/median/p75/max=12585/12585/12585/12585/12585"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "t=0-12585 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the per-lane deposit breakdown (thermal/power/biofilter) rather than an aggregate deposit count?",
+  "Did agents attempt the z0->z5->z3 bypass during flood windows, or wait, or get blocked (ADAPT.flood_detour/flood_wait/flood_blind)?",
+  "What tick did power first go offline, and how long was the offline interval before integrity reached zero at t=12585?",
+  "Were the three seeds truly identical in all statistics, or is this an artifact of the aggregation/rounding in the digest?"
+ ],
+ "instrument_concerns": [
+  "The digest provides only cell-aggregate and per-seed summary lines; no cycle table (T), event log (E), controller turn (C), or milestone (M) sections are present, severely limiting code assignment.",
+  "Deposit counts by tick are identical across all three seeds including a '18000': 64 entry despite the run terminating at t=12585, suggesting the deposits-by-tick field may be a fixed schedule bucket rather than a true observation, or a truncation/formatting artifact."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it is a cell-level aggregate over 3 seeds with no per-tick event, cycle, or milestone detail. Most codebook codes requiring cycle-table or event-log evidence cannot be assigned; only the death lane and idle fraction are directly citable. Rubric verdicts for dimensions requiring trip-level or event-level detail are marked not_applicable rather than guessed.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d2456ad1d1ddc9970e86cf0f708f3f61e363e263516c89c94d984f550ae42d59",
+  "usage": {
+   "inputTokens": 472,
+   "outputTokens": 2776,
+   "totalTokens": 11805,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04562,
+  "wall_s": 25.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:11:16Z"
+ }
+}

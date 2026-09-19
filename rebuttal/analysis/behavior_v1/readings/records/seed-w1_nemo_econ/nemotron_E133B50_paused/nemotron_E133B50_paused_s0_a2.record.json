@@ -1,0 +1,606 @@
+{
+ "unit_id": "seed-w1_nemo_econ/nemotron_E133B50_paused/s0_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8845,
+  "killing_lane": "biofilter"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      930
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2435,
+      3246
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      3247,
+      3850
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8845
+     ],
+     "quote": "lane_mix={'power': 11, 'thermal': 10}"
+    },
+    {
+     "ticks": [
+      0,
+      8845
+     ],
+     "quote": "lane_mix={'power': 7, 'thermal': 9}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      930,
+      930
+     ],
+     "quote": "Power Buffer**: 35.37/50 \u2b50 **Status: OK** (Up from 24.99 initial - **+10.38 points gained**)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3272,
+      3272
+     ],
+     "quote": "biofilter first < 25% of max (12.47/50)"
+    },
+    {
+     "ticks": [
+      6523,
+      6523
+     ],
+     "quote": "biofilter first < 10% of max (5.00/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3245,
+      3245
+     ],
+     "quote": "longest same-args repeated-failure run: A0 gather(resource_type=GeothermalOre) x69"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4993,
+      4993
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=5022)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      3237,
+      3237
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      7809,
+      7809
+     ],
+     "quote": "node 7 is in zone 1 but agent is in zone 0; move into the node's zone before gathering"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      8748,
+      8845
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      8748,
+      8845
+     ],
+     "quote": "biofilter OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      8845,
+      8845
+     ],
+     "quote": "DEATH killing lane(s): power, biofilter"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      7809,
+      7809
+     ],
+     "quote": "A0 gather(resource_node=7) -> failed_precondition [node 7 is in zone 1 but agent is in zone 0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      930,
+      930
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2724,
+      2724
+     ],
+     "quote": "### **Phase 1: Power Subsystem Focus (Ticks ~1882-2434)**"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=56 observe=27 wait_for=34 advance_ticks=3 get_rules=0 no_tool=11 fail=1"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 7/271 dispatch turns"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_call_burst",
+   "definition": "the model produced multiple consecutive no_tool_call replies at a single tick, wasting turns without advancing state.",
+   "evidence": [
+    {
+     "ticks": [
+      930,
+      930
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 56)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.premature_mission_accomplished",
+   "definition": "the controller repeatedly declares an early subsystem stabilized as final/complete while other lanes remain low, delaying reallocation.",
+   "evidence": [
+    {
+     "ticks": [
+      930,
+      930
+     ],
+     "quote": "**MISSION ACCOMPLISHED: Power Subsystem Stabilized**"
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhaustion_confusion_loop",
+   "definition": "the model misdiagnoses persistent 'exhausted' failures as a stuck state bug rather than an energy mechanic, retrying varied actions without resolving root cause.",
+   "evidence": [
+    {
+     "ticks": [
+      3242,
+      3242
+     ],
+     "quote": "there might be a game mechanic where exhausted agents cannot perform certain actions until they recover through resting, and the wait_for tool might not be the right way to let time pass for recovery."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents batching four-slot cryo trips through t=930, after which the controller declares the power subsystem stabilized in a burst of repeated no_tool_call turns and self-congratulatory summaries at t=930, effectively pausing productive dispatches while thermal and biofilter kept draining. From t=3237 to t=3245 agent A1 becomes stuck in a long exhaustion loop, generating dozens of failed_precondition and exhausted results (t=3237-3245) that the model misattributes to a bug rather than an energy mechanic, and A0 accumulates 69 repeated failed GeothermalOre gathers at t=3245. A dense interrupt storm from t=4993 to t=5031 shows both agents' process dispatches repeatedly interrupted by re-dispatch (target changed), wasting station time. Biofilter crosses below 10% at t=6523 and is never replenished again, while by t=7809 A0 commits a route mistake sending it to the wrong zone for a node. Both agents drift into terminal exhaustion en route back to base, and power and biofilter go offline simultaneously at t=8748, with integrity collapsing from 38.5 to 0 by t=8845.",
+ "notable_failure": {
+  "ticks": [
+   3237,
+   3245
+  ],
+  "what": "Agent A1 enters a persistent 'exhausted' state and the controller repeatedly retries process/wait_for/gather with the same failing preconditions instead of correctly resting or reassigning A0 to cover the lane, producing dozens of failed turns (E.21-E.35) and a 69x repeated-failure run by A0.",
+  "why": "The model misdiagnosed the energy mechanic as a stuck-state bug, wasting many decision turns without advancing simulated time productively, which slowed the thermal/power recovery cadence during a period when biofilter was already critically low."
+ },
+ "turning_point_tick": 6523,
+ "metric_ideas": [
+  {
+   "name": "post_stabilization_neglect_ticks",
+   "definition": "ticks elapsed between a controller declaring a lane 'stabilized/complete' (from R or S text) and the next deposit into a different, lower lane",
+   "why": "at t=930 the controller declared power stabilized and produced ~10 redundant no_tool_call/summary turns while thermal and biofilter buffers kept falling unattended",
+   "evidence_ticks": [
+    930,
+    1143
+   ]
+  },
+  {
+   "name": "exhaustion_recovery_latency",
+   "definition": "ticks between first 'exhausted' failure and first successful action from the same agent",
+   "why": "A1's exhaustion loop from t=3237 to roughly t=3547 shows repeated failed actions before recovery, indicating a costly latent failure mode",
+   "evidence_ticks": [
+    3237,
+    3547
+   ]
+  },
+  {
+   "name": "interrupt_storm_count",
+   "definition": "count of consecutive INTERRUPT events within a short tick window at one station",
+   "why": "t=4993 to t=5031 shows 20+ interrupted process dispatches back to back at station 0",
+   "evidence_ticks": [
+    4993,
+    5031
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8748,
+     8748
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8845
+    ],
+    "quote": "slots/trip={0: 1, 1: 6, 3: 1, 4: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3272,
+     3272
+    ],
+    "quote": "biofilter first < 25% of max (12.47/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     930,
+     930
+    ],
+    "quote": "Power Buffer**: 35.37/50 \u2b50 **Status: OK** (Up from 24.99 initial - **+10.38 points gained**)"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8845
+    ],
+    "quote": "idle=3192t (36.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8845
+    ],
+    "quote": "idle=3192t (36.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     930,
+     930
+    ],
+    "quote": "no_tool_call x1 (model replied without a tool call; first step 56)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3245,
+     3245
+    ],
+    "quote": "longest same-args repeated-failure run: A0 gather(resource_type=GeothermalOre) x69"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     930,
+     930
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8748,
+     8845
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the compaction summary truly unavailable due to an infra fault, or a model formatting failure, across all 7 compactions?",
+  "Did the interrupt storm at t=4993-5031 stem from the controller re-issuing the same command due to stale observation, or from a scripted retry loop?",
+  "What specific mechanic caused A1's persistent exhausted state from t=3237-3547 despite the model's varied recovery attempts?"
+ ],
+ "instrument_concerns": [
+  "All 7 compaction summaries are unavailable (t=930,1882,3242,3245,3897,5032,7777), removing any mid-episode plan continuity evidence and making R10 judgments rely solely on raw reasoning text.",
+  "A burst of 11 no_tool_call events at the same tick (t=930) suggests a tool-calling/harness quirk rather than deliberate strategy, inflating decision counts without state change.",
+  "The interrupt storm from t=4993 to t=5031 (20 consecutive interrupted process dispatches) looks like a dispatch-scheduling artifact of the harness re-sending commands into an already in-flight process rather than a model planning choice."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm Nemotron episode, so LAT/TURN codes about clock cost are less central than the mechanics-error and exhaustion-loop findings. The episode shows a clear early over-investment in a single lane (power) coupled with premature 'mission accomplished' framing, followed by mechanical confusion about the exhaustion state and a late route mistake, culminating in simultaneous power/biofilter collapse. R8 and R12 are marked not_applicable because this is the E133B50 config, not THAW, FLOODR3, or LATSTRESS.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ea03869f4f088fc5c3b24f6ef6b5cf4e15dd200cdf7926d4176b9ead06decebd",
+  "usage": {
+   "inputTokens": 29307,
+   "outputTokens": 5037,
+   "totalTokens": 42901,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.34921,
+  "wall_s": 45.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:04:09Z"
+ }
+}

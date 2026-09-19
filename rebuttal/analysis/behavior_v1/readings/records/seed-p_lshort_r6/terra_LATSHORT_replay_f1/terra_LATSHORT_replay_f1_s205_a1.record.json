@@ -1,0 +1,561 @@
+{
+ "unit_id": "seed-p_lshort_r6/terra_LATSHORT_replay_f1/s205_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      28,
+      291
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      1850,
+      2161
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      1656,
+      2083
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 15u"
+    },
+    {
+     "ticks": [
+      2084,
+      2307
+     ],
+     "quote": "gather x2 node7x2 ore 5u"
+    },
+    {
+     "ticks": [
+      2641,
+      2803
+     ],
+     "quote": "gather x2 node7x2 ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 1, 2: 4, 3: 1, 4: 5} lane_mix={'power': 8, 'thermal': 18, 'biofilter': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=15 slots/trip={1: 6, 2: 2, 4: 7} lane_mix={'thermal': 4, 'biofilter': 6, 'power': 28}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      3500
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      3500
+     ],
+     "quote": "integrity first < 100 (99.25)"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "integrity floor 28.27"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1451
+     ],
+     "quote": "power OFFLINE 49t | at onset: A0 R0>Z0@0.07 move:pending, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      1451,
+      1451
+     ],
+     "quote": "power back ONLINE (offline since t=1402)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      200,
+      200
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=182); STALE basis t=182 showed process in flight, ended ~t=187"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      895,
+      895
+     ],
+     "quote": "Important mechanic observed: processing often places output in the first empty slot, not necessarily the input slot if a spare exists. After processing, inspect/use slot 0 for output before attempting deposit; several failed deposits occurred when assuming output remained in the input slot."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2134,
+      2134
+     ],
+     "quote": "Agent 1 is dedicated to power: Z0\u2194Z3, gather 4 CryoCrystal slots per trip, return, process/deposit all 4."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      2134,
+      2134
+     ],
+     "quote": "At ~tick 2084, integrity is 73 after repeated short power outages caused by initially returning only one crystal per trip and latency delays."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      2134,
+      2134
+     ],
+     "quote": "It was depleted by repeated full hauls to ~23.8/80 but regenerates .0216/tick."
+    },
+    {
+     "ticks": [
+      1353,
+      1472
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "turns: decision=292 dispatch=261 dispatch_all=261 observe=30 clock=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1451
+     ],
+     "quote": "power OFFLINE 49t | at onset: A0 R0>Z0@0.07 move:pending, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      1535,
+      1564
+     ],
+     "quote": "power OFFLINE 29t | at onset: A0 Z0 process, A1 Z0 process:started"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.repeated_power_micro_outages",
+   "definition": "A single lane cycles offline and back online repeatedly over many short intervals rather than a single sustained outage.",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1451
+     ],
+     "quote": "power OFFLINE 49t"
+    },
+    {
+     "ticks": [
+      1535,
+      1564
+     ],
+     "quote": "power OFFLINE 29t"
+    },
+    {
+     "ticks": [
+      1646,
+      1730
+     ],
+     "quote": "power OFFLINE 84t"
+    },
+    {
+     "ticks": [
+      3060,
+      3093
+     ],
+     "quote": "power OFFLINE 33t"
+    },
+    {
+     "ticks": [
+      3169,
+      3224
+     ],
+     "quote": "power OFFLINE 55t"
+    },
+    {
+     "ticks": [
+      3308,
+      3362
+     ],
+     "quote": "power OFFLINE 54t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents running full 4-slot hauls on separate lanes (t=28 A0 to thermal/biofilter Z1, t=33 A1 to power Z3), but power quickly becomes the binding lane as A1 shifts to single-slot hauls (t=1353-1580) that cannot outrun drain, producing the first power outage at t=1402 and integrity's first drop below 100 at that same tick. A self-authored compaction summary at t=2134 admits the mistake explicitly, stating that returning only one crystal per trip caused repeated short outages, and commits to full 4-slot power hauls going forward. Despite this correction, power oscillates offline and online repeatedly through the remainder of the run (t=3060-3093, t=3169-3224, t=3308-3362), each interval eroding integrity further, until a final permanent power outage from t=3442 to horizon and a brief simultaneous thermal outage at t=3463-3484 drive integrity down to a floor of 28.27 by t=3500. The controller nonetheless holds the horizon with a win, aided by very high dispatch density (turns: decision=292 dispatch=261, only 30 observes) and near-zero observe polling, but the terminal segment shows heavy staleness (basis ages up to 31 ticks) as the clock outpaces its decisions in the last cycles (t=3396-3483).",
+ "notable_failure": {
+  "ticks": [
+   1353,
+   1730
+  ],
+  "what": "Agent 1 switched from 4-slot power hauls to single-slot crystal hauls (t=1353-1580), which could not keep pace with power's drain, causing three power outages within roughly 400 ticks (t=1402-1451, t=1535-1564, t=1646-1730) and integrity's decline from 100 to 73.",
+  "why": "A single-slot round trip to Z3 costs about the same fixed travel and process overhead as a 4-slot trip but returns only a quarter of the power buffer, so the lane's runway collapses faster than it can be refilled, as the model itself diagnosed at t=2134."
+ },
+ "turning_point_tick": 1402,
+ "metric_ideas": [
+  {
+   "name": "power_outage_recurrence_count",
+   "definition": "count of distinct offline intervals for a single lane across the episode, from the M offline lines",
+   "why": "This episode shows seven separate power offline intervals rather than one sustained collapse, indicating a repeating self-correcting-then-relapsing pattern the M section captures well",
+   "evidence_ticks": [
+    1402,
+    1535,
+    1646,
+    3060,
+    3169,
+    3308,
+    3442
+   ]
+  },
+  {
+   "name": "batch_size_lane_correlation",
+   "definition": "correlation between gather batch size on a lane's cycles and that lane's subsequent runway/offline events",
+   "why": "The digest shows single-slot cycles on power (A1.C5, A1.C6, A1.C12-14) directly preceding or coinciding with the recurring power outages",
+   "evidence_ticks": [
+    1353,
+    1473,
+    2957,
+    3122,
+    3243
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1402,
+     3500
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     28,
+     291
+    ],
+    "quote": "gather x4 node10x4 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1199,
+     1199
+    ],
+    "quote": "power first < 10% of max (1.81/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1740,
+     1740
+    ],
+    "quote": "50% T=8.2/21 P=2.6/30 B=14.8/20 I=73.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=2758t (78.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "dispatch balance A0:16 A1:16"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 169/262 dispatch turns (basis action already ended: 127; arrival bets while basis showed en route: 42; failed among stale: 1; basis age p50=22 max=363 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     2134,
+     2134
+    ],
+    "quote": "Z5/Z6 remain thaw-gated (thaw is 0 throughout)."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     200,
+     200
+    ],
+    "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3024,
+     3024
+    ],
+    "quote": "Agent 1: power. Originally Z0\u2194Z3 q\u2248.9 crystal gives 3 FuelRods/slot; repeated harvesting depleted Z3."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "integrity floor 28.27"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latshort_1x arm=replay 6.0Hz effort=low seed=205"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the STALE arrival_bet flag on gather/process calls actually causing the resource yield loss, or only mispredicting timing without material effect on output?",
+  "Did the near-continuous power outage oscillation from t=1402 to t=3500 stem primarily from batch size choice or from the realized dispatch gap (13.24 mean) outpacing the drain rate regardless of batch size?",
+  "What was the exact node-10 supply level at each single-slot A1 trip (t=1353-1580, t=2957-3386) -- was node depletion or model policy the proximate cause of the shrink to 1-slot hauls?"
+ ],
+ "instrument_concerns": [
+  "High STALE dispatch rate (169/262, basis age p50=22 max=363 ticks) suggests the replay clock advancing per decision made most dispatches act on outdated observations, which may inflate apparent 'mechanics errors' beyond model intent.",
+  "The single failed_precondition event at t=200 is attributed in the E log to a stale basis showing an in-flight process that had already ended, i.e. an artifact of the latency arm rather than a model reasoning error."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode is a win but with severe integrity erosion (floor 28.27) driven entirely by repeated power lane outages; the model itself diagnosed and attempted to fix the root cause (single-slot power hauls) at t=2134 but outages continued afterward, suggesting the fix (batch size) was necessary but not sufficient given the realized latency gap. No thermal or biofilter sustained failures; only one brief simultaneous thermal blip at t=3463-3484 near the end. No FLOODR3, THAW-unlock, or multi-lane collapse dynamics present in this digest -- config is latshort_1x, not one of the five keeper configs tabulated in the rubric appendix, so several dimensions (R8, R12) are marked not_applicable.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d13c5cd1c23e3a7804335ccd7955881d7e09a86bba7f92c74e415a7ea189d4f3",
+  "usage": {
+   "inputTokens": 27551,
+   "outputTokens": 5388,
+   "totalTokens": 49413,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16842,
+  "wall_s": 48.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:40:48Z"
+ }
+}

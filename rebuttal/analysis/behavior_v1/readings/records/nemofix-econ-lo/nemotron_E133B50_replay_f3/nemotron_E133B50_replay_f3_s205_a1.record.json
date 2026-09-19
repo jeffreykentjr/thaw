@@ -1,0 +1,524 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E133B50_replay_f3/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6976,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      3721,
+      4616
+     ],
+     "quote": "A0.C3 Z0>Z1 277t | gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      4617,
+      5662
+     ],
+     "quote": "A0.C4 Z0>Z1 280t | gather x1 XenofloraSample xeno 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1515,
+      3720
+     ],
+     "quote": "A0.C2 Z0>Z3 216t | gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1542,
+      3760
+     ],
+     "quote": "A1.C2 Z0>Z3 189t | gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      1515,
+      3720
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      3721,
+      4616
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      4617,
+      5662
+     ],
+     "quote": "gather x1 XenofloraSample xeno 5u"
+    },
+    {
+     "ticks": [
+      5663,
+      6798
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={0: 1, 1: 3, 2: 1, 4: 1} lane_mix={'thermal': 4, 'power': 4, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={0: 1, 1: 3, 3: 1, 4: 1} lane_mix={'thermal': 5, 'power': 4, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1542
+     ],
+     "quote": "power first < 25% of max (12.36/50)"
+    },
+    {
+     "ticks": [
+      1515,
+      3720
+     ],
+     "quote": "A0.C2 Z0>Z3 216t | gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3681
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition [deposited 3 FuelRod] valid=false"
+    },
+    {
+     "ticks": [
+      4590
+     ],
+     "quote": "A0 gather(resource_type=XenofloraSample) -> failed_precondition [deposited 3 HeatCell] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5985,
+      6976
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z2 gather"
+    },
+    {
+     "ticks": [
+      6976
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5985,
+      6976
+     ],
+     "quote": "integrity 100.0->0.0 over 37 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6798
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +80t [T 8.01 P 0.00 B 8.36]"
+    },
+    {
+     "ticks": [
+      6822
+     ],
+     "quote": "A1 move_to(target_zone=4) -> pending +23t [T 7.89 P 0.00 B 8.31]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1822
+     ],
+     "quote": "Continue the gather-process-deposit loop prioritizing the subsystem with shortest buffer/drain ratio."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      5687
+     ],
+     "quote": "The previous observation showing \"action\":\"process\" was likely outdated or incorrect."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      78,
+      234
+     ],
+     "quote": "longest consecutive observe run: 18 turns, 156 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      6849,
+      6949
+     ],
+     "quote": "A0 observe() -> ok +26t [T 7.76 P 0.00 B 8.25]"
+    },
+    {
+     "ticks": [
+      6873,
+      6925
+     ],
+     "quote": "A1 observe() -> ok +24t [T 7.64 P 0.00 B 8.19]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      4976
+     ],
+     "quote": "A1 gather(resource_type=XenofloraSample) -> started +25t STALE(arrival_bet,age=133)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      5985,
+      6976
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z2 gather"
+    },
+    {
+     "ticks": [
+      6798
+     ],
+     "quote": "I'll send Agent 0 to Zone 3 and Agent 1 to Zone 4 to gather CryoCrystal, then return to process into FuelRod and deposit to raise the power buffer."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_gather_dispatch_too_late",
+   "definition": "the controller finally re-dispatches to the binding lane's node only after the lane has already been offline for hundreds of ticks and integrity is nearly exhausted.",
+   "evidence": [
+    {
+     "ticks": [
+      6798
+     ],
+     "quote": "I'll send Agent 0 to Zone 3 and Agent 1 to Zone 4 to gather CryoCrystal, then return to process into FuelRod and deposit to raise the power buffer."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a plausible lane-priority loop, at t=54 sending both agents to gather GeothermalOre for the lowest lane, then to Zone 3 for CryoCrystal for power at t=1515-3720. Power still runs down through t=3908-5368 while thermal and biofilter also fall, and by t=5985 the power buffer hits zero and the subsystem goes offline while both agents are mid-gather on other lanes (t=5985, 'A0 Z1 gather:started, A1 Z2 gather'). From t=5985 to t=6976 integrity drains steadily over the terminal segment, with the controller continuing to serve thermal deposits (t=6565, t=6624) before finally redirecting both agents toward CryoCrystal zones at t=6798 and t=6822, far too late to reverse the collapse. The episode ends at t=6976 with integrity at zero and power cited as the killing lane, while thermal (7.26/50) and biofilter (8.02/50) remained comparatively healthy, consistent with a single-lane starvation death.",
+ "notable_failure": {
+  "ticks": [
+   5985,
+   6976
+  ],
+  "what": "Power buffer reached zero at t=5985 and stayed offline through death at t=6976 while both agents were dispatched to other lanes (thermal, then biofilter) instead of immediately reassigning to CryoCrystal/power.",
+  "why": "The controller's stated priority rule ('prioritizing the subsystem with shortest buffer/drain ratio') was not applied at the moment power actually crossed zero; the model kept finishing the in-progress thermal/biofilter cycle and only redirected agents to Zone 3/4 for power at t=6798, after integrity had already fallen to critical levels, producing an unrecoverable multi-hundred-tick offline interval."
+ },
+ "turning_point_tick": 5985,
+ "metric_ideas": [
+  {
+   "name": "lane_crossing_to_reassign_lag",
+   "definition": "ticks between a lane's buffer crossing zero (M offline event) and the next dispatch targeting that lane's resource node",
+   "why": "this episode shows an 800+ tick gap between power going offline at t=5985 and the redirect to CryoCrystal zones at t=6798",
+   "evidence_ticks": [
+    5985,
+    6798
+   ]
+  },
+  {
+   "name": "observe_run_ticks_during_transit",
+   "definition": "sum of ticks consumed by observe turns while an agent's move_to or gather is still in flight",
+   "why": "many multi-observe runs (e.g. t=6849-6949) occur while agents are simply traveling, consuming decision turns without changing state",
+   "evidence_ticks": [
+    6849,
+    6949
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5985,
+     6976
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3721,
+     4616
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5985
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z2 gather"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "0-6976 outcome=loss survival=6976/18000"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "A0 SUMMARY cycles=6 ... idle=3649t (52.3% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:9 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     78,
+     234
+    ],
+    "quote": "longest consecutive observe run: 18 turns, 156 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6798
+    ],
+    "quote": "Let me send both agents to gather CryoCrystal for power replenishment"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3681
+    ],
+    "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition [deposited 3 FuelRod] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1822,
+     5574
+    ],
+    "quote": "Continue the gather-process-deposit loop prioritizing the subsystem with shortest buffer/drain ratio."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5985,
+     6976
+    ],
+    "quote": "integrity 100.0->0.0 over 37 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the extra_tool_call flag at t=5662, t=6065, t=6565, t=6798 an artifact of the harness re-dispatching over an in-flight action, or a genuine model retry?",
+  "What was the exact energy state of both agents between t=5985 and t=6798 that delayed reassignment to power gathering?",
+  "Did the model's context window at compaction #3 (t=5574) still contain the correct lane priority, given the summary is near-identical to compaction #2's text?"
+ ],
+ "instrument_concerns": [
+  "Multiple A-1 (agent -1, i.e. controller/meta-level) calls returning extra_tool_call or tool_error (t=725, t=1834, t=3681, t=5582, t=5662, t=6065, t=6565, t=6798, t=6823) suggest tool-surface confusion rather than agent-level mechanics errors.",
+  "Compaction summaries #2 (t=3805) and #3 (t=5574) are near-verbatim identical despite covering different tick windows, suggesting a possible stale or templated summary rather than a fresh state read.",
+  "The R.258 reasoning trace at t=6489 shows a garbled/leaked raw JSON observation payload embedded in the model's thinking text, indicating possible chat leakage or truncation artifacts."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The controller stated the correct priority rule (shortest buffer/drain ratio) at every compaction but failed to act on it at the critical moment when power crossed zero at t=5985; agents were left finishing thermal/biofilter cycles for nearly 800 ticks before redirecting toward CryoCrystal. This is a clean single-lane starvation death (power) with slow integrity bleed, consistent with rubric predictions that Nemotron falls short on runway balancing (R3) and reactivity (R8).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5d8d2964709eb2f89b26a1be2d6e24b4e9aeb81148a27ea831d191d32a7e33d6",
+  "usage": {
+   "inputTokens": 30192,
+   "outputTokens": 5151,
+   "totalTokens": 51817,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.17278,
+  "wall_s": 44.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:06:54Z"
+ }
+}

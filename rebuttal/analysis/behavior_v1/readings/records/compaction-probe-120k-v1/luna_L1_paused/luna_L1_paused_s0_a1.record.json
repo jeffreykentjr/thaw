@@ -1,0 +1,444 @@
+{
+ "unit_id": "compaction-probe-120k-v1/luna_L1_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      810
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      811,
+      1618
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=18 slots/trip={2: 1, 3: 3, 4: 14} lane_mix={'thermal': 36, 'biofilter': 31}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 slots/trip={0: 1, 1: 1, 2: 3, 4: 11} lane_mix={'power': 51}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      11315,
+      11315
+     ],
+     "quote": "t=11315 power first < 10% of max (9.53/100)"
+    },
+    {
+     "ticks": [
+      12002,
+      13619
+     ],
+     "quote": "gather x4 node11x4 cryo 20u | >Z0 370t | process x4 | deposit x4 power [P 5.4->12.6]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      710,
+      710
+     ],
+     "quote": "STALE basis t=679 showed process in flight, ended ~t=709"
+    },
+    {
+     "ticks": [
+      4666,
+      4666
+     ],
+     "quote": "STALE basis t=4603 showed process in flight, ended ~t=4633"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      17446,
+      18000
+     ],
+     "quote": "A1.C16 Z0>Z4 370t | ABORTED no gather"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1617,
+      1617
+     ],
+     "quote": "Agent 0 handles Zone 1 GeothermalOre (HeatCell for thermal) and XenofloraSample (FilterCompound for biofilter). Agent 1 handles Zone 3 CryoCrystal (FuelRod for power)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1617,
+      1617
+     ],
+     "quote": "One failed deposit occurred from targeting an already-empty slot; always inspect inventory/output slots."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      8562,
+      8562
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      14831,
+      16045
+     ],
+     "quote": "A0.C17 Z0>Z2 160t | gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      7365,
+      7365
+     ],
+     "quote": "Agent 1 handles CryoCrystal from abundant Zone 4 for FuelRods."
+    },
+    {
+     "ticks": [
+      5405,
+      6698
+     ],
+     "quote": "A1.C7 Z0>Z4 601t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deposit_slot_reuse_confusion",
+   "definition": "Repeated failed deposit attempts on an empty slot after processing consumed the slot's contents, indicating a persistent slot-tracking error.",
+   "evidence": [
+    {
+     "ticks": [
+      710,
+      710
+     ],
+     "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty]"
+    },
+    {
+     "ticks": [
+      4666,
+      4666
+     ],
+     "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty]"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=1 both subsystems started near 20-25% of max and by t=8978 power had dropped to 20.2/100, with the summary flagging power as the persistently critical lane while thermal and biofilter climbed steadily through t=16046. Agent 0 ran a stable thermal/biofilter loop out of Zone 1 through t=8562 when node 7 depleted, prompting a later shift to Zone 2 ore by t=14831 (A0.C17). Agent 1 struggled with a longer, more fragile power loop, hitting two stale-dispatch deposit failures at t=710 and t=4666 from targeting an already-emptied slot, and finally aborting a gather entirely at t=17446-18000 without any recorded action. Despite six compactions restating the same lane plan and the power buffer bottoming near 5.4/100 at t=12002, the episode reached the horizon at t=18000 with integrity intact at 100 throughout (per M line at t=18000).",
+ "notable_failure": {
+  "ticks": [
+   710,
+   4666
+  ],
+  "what": "Agent 1 issued deposit(target=0,slot=1) twice (t=710 and t=4666) against a slot the digest shows as already empty, both flagged STALE against a process action whose basis had already ended.",
+  "why": "The controller's dispatch basis lagged the true state after processing had already completed and emptied the slot, producing a failed_precondition on a stale read rather than a fresh observation."
+ },
+ "turning_point_tick": 11315,
+ "metric_ideas": [
+  {
+   "name": "power_runway_min_fraction",
+   "definition": "minimum power buffer as a fraction of buffer_max across all M milestones in the episode",
+   "why": "power dipped to 9.53/100 at t=11315, the tightest margin of any lane, while thermal and biofilter stayed comfortably above 30% the whole run",
+   "evidence_ticks": [
+    11315
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of E lines flagged STALE divided by total dispatch turns (from H line dispatch total)",
+   "why": "the header reports 34/423 stale-basis dispatches and two produced failed_precondition deposits at t=710 and t=4666",
+   "evidence_ticks": [
+    0,
+    710,
+    4666
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=43.5/100 P=10.1/100 B=45.0/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={2: 1, 3: 3, 4: 14}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11315,
+     11315
+    ],
+    "quote": "power first < 10% of max (9.53/100)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=1 0% T=20.0/100 P=25.0/100 B=20.0/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=6993t (38.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:29 A1:29"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "condition=luna_L1_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1617,
+     1617
+    ],
+    "quote": "Zone 5 nodes 12/13 and Zone 6 node 14 are thaw-gated at thaw \u22650.50; current thaw remains 0.00, so they are inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     710,
+     710
+    ],
+    "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     15759,
+     15759
+    ],
+    "quote": "Agent 1 is the dedicated CryoCrystal/FuelRod supplier for Power, which has the shortest runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=level1_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did A1.C16 abort with no gather at t=17446-18000 -- was this an energy exhaustion, a horizon cutoff, or a dispatch failure not captured in the E log?",
+  "What specific action produced the two STALE deposit failures at t=710 and t=4666 -- was slot 1 truly empty or was it a controller misread of process output routing?",
+  "Did integrity ever leave 100.0 given power's repeated near-zero excursions, or does the M table only sample at 10% intervals and miss transient dips?"
+ ],
+ "instrument_concerns": [
+  "The M buffer milestone table samples only at ~10% horizon intervals, so the true minimum power buffer between t=11315 and t=16046 may be understated or missed entirely.",
+  "The digest header reports fail=2 total decision turns but only two failed_precondition E lines are shown (t=710, t=4666), so it is unclear if all failures are represented or truncated.",
+  "Compaction summaries (S.1-S.8) are verbose narrative restatements; several (S.5, S.6, S.7) show power near-critical language while the M table shows recovery, raising a possible summary/state lag worth checking against raw trace."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm win with no offline intervals recorded (integrity 100.0 throughout per M table), so DEATH/LAT codes and most LAT rubric items are not applicable. The most salient behavioral signal is the persistent power-lane fragility (repeated near-critical buffer language in S.5-S.8) contrasted with a clean win, plus two clear stale-dispatch mechanics errors early in the episode (t=710, t=4666) that were not repeated later, suggesting the model adapted its slot-checking behavior over time even though it was never explicitly admitted as fixed in later summaries.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a8fbc52072e8e4f0aacb0eee752b82a63ac99f3cc92f2856d1ba459874e91512",
+  "usage": {
+   "inputTokens": 17708,
+   "outputTokens": 4327,
+   "totalTokens": 30592,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.1206,
+  "wall_s": 40.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:02:53Z"
+ }
+}

@@ -1,0 +1,473 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_replay_f3/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4760,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      826
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      827,
+      1924
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4760
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={1: 3, 3: 1} lane_mix={'thermal': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      4760
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4760
+     ],
+     "quote": "decision=191 dispatch=43 dispatch_all=43 observe=141"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3103,
+      3616
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 513 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      60,
+      231
+     ],
+     "quote": "Both agents are still en route."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      319,
+      319
+     ],
+     "quote": "gather(resource_type=CryoCrystal) -> started +29t STALE(arrival_bet,age=134)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      4083,
+      4083
+     ],
+     "quote": "deposit(slot=2,target=0) -> failed_precondition [target does not accept this item type]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4760,
+      4760
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3170,
+      4070
+     ],
+     "quote": "integrity 100.0->8.1 over 37 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3170,
+      4070
+     ],
+     "quote": "power OFFLINE 900t | at onset: A0 Z0 deposit:success, A1 Z3 gather"
+    },
+    {
+     "ticks": [
+      4687,
+      4760
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4687,
+      4760
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1996,
+      1996
+     ],
+     "quote": "Agent 0 handles Thermal (GeothermalOre \u2192 HeatCell) and Agent 1 handles Power (CryoCrystal \u2192 FuelRod)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      41,
+      41
+     ],
+     "quote": "Power actually has the shortest runway despite having a higher buffer, due to its higher drain rate."
+    },
+    {
+     "ticks": [
+      351,
+      351
+     ],
+     "quote": "Since Thermal subsystem has the lowest buffer (~18.0/50), I should have Agent 0 gather GeothermalOre for Thermal."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4083,
+      4333
+     ],
+     "quote": "deposit(slot=2,target=0) -> failed_precondition valid=false"
+    },
+    {
+     "ticks": [
+      4333,
+      4333
+     ],
+     "quote": "deposit(slot=2,target=0) -> failed_precondition [slot is empty]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deposit_output_misroute",
+   "definition": "processed output goods deposited from the wrong slot into a subsystem that does not accept the item, causing repeated deposit failures near critical drain.",
+   "evidence": [
+    {
+     "ticks": [
+      4083,
+      4083
+     ],
+     "quote": "deposit(slot=2,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      4210,
+      4210
+     ],
+     "quote": "deposit(slot=1,target=0) -> failed_precondition [target does not accept this item type]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a long observe-heavy bootstrap phase, polling transit progress for both agents through t=41 to t=231 before either gather began, wasting simulated time under the 8Hz replay clock. Power, correctly identified at t=41 as the shortest-runway lane, nonetheless went offline at t=3170 and stayed offline for 900 ticks until t=4070, during which integrity collapsed from 100.0 to 8.1 (t=3170-4070). Recovery was brief and fragile: a cluster of slot-mismatch and empty-slot deposit failures at t=4083, t=4210, t=4333, and t=4354 prevented the agents from re-servicing power, and the lane went offline a second time at t=4687, this time permanently, killing the episode at t=4760 with integrity at 0.00. The 16-turn, 513-tick observe run at t=3103-3616 (during the first power outage) shows the controller burning turns narrating decline rather than dispatching corrective action. The episode ends in DEATH.single_lane_starvation(power) despite both thermal and biofilter lanes remaining nonzero at death (t=4760: T=6.88...B=7.06 at t=4686 step).",
+ "notable_failure": {
+  "ticks": [
+   4083,
+   4354
+  ],
+  "what": "A0 repeatedly fails deposit and gather calls (target does not accept item type, slot is empty) in the terminal window while power sits near zero.",
+  "why": "A stale or misread slot/target mapping after processing caused cascading failed_precondition errors that consumed dispatch turns without restoring the power buffer, directly preceding the second and fatal power outage at t=4687."
+ },
+ "turning_point_tick": 3170,
+ "metric_ideas": [
+  {
+   "name": "observe_run_cost_ticks",
+   "definition": "sum of realized latency ticks consumed by consecutive observe turns during an active offline interval, computed from C longest-observe-run entries cross-referenced with E offline intervals",
+   "why": "the 16-turn/513-tick observe run at t=3103-3616 occurred entirely inside the first power outage (t=3170-4070), showing the clock cost of polling instead of dispatching during a crisis",
+   "evidence_ticks": [
+    3103,
+    3616
+   ]
+  },
+  {
+   "name": "relapse_gap_ticks",
+   "definition": "ticks between the end of one offline interval for a lane and the start of the next offline interval for the same lane, from M offline lines",
+   "why": "power recovered at t=4070 but relapsed at t=4687, a gap of only 617 ticks, indicating the recovery was not durable",
+   "evidence_ticks": [
+    4070,
+    4687
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3170,
+     4760
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "A0 SUMMARY cycles=4 slots/trip={1: 3, 3: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1651,
+     1651
+    ],
+    "quote": "power first < 25% of max (11.75/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "compactions=2 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3103,
+     3616
+    ],
+    "quote": "longest consecutive observe run: 16 turns, 513 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:9 A1:10"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "decision=191 dispatch=43 dispatch_all=43 observe=141"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4083,
+     4083
+    ],
+    "quote": "deposit(slot=2,target=0) -> failed_precondition [target does not accept this item type]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1996,
+     3667
+    ],
+    "quote": "Agent 0 handles Thermal (GeothermalOre \u2192 HeatCell) and Agent 1 handles Power (CryoCrystal \u2192 FuelRod)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3170,
+     4070
+    ],
+    "quote": "power OFFLINE 900t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4760
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What inventory slot mapping produced the 'target does not accept this item type' failures at t=4083 and t=4210 - was the output routed to a mismatched slot during process?",
+  "Was the second power offline interval at t=4687 preventable had the failed deposits at t=4083-4354 succeeded, i.e. what was the true buffer trajectory absent those errors?",
+  "Why did the controller not react to power reaching 0 at t=2659 with an emergency dispatch rather than continuing scheduled cycling?"
+ ],
+ "instrument_concerns": [
+  "The digest shows repeated STALE(arrival_bet) flags on gather/process dispatches (t=319, t=637, t=701) suggesting basis staleness from the replay clock's latency charging, which may itself have caused some of the slot-mismatch failures rather than a model reasoning error.",
+  "R.72 contains a literal '</think>' tag in the pinned reasoning trace, suggesting possible chat-format leakage into the digest's reasoning capture."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a classic observe-heavy bootstrap (t=41-350) followed by correct lane assignment but ultimately fatal failure to sustain power once it first went critical (t=1651 onward). The terminal segment (t=4373-4760) is dominated by observe turns while power drains to zero a second time, with no corrective dispatch until a doomed gather at t=4686. The failed deposit/process sequence at t=4083-4354 (item-type mismatches, empty-slot errors) appears to be the direct mechanical cause of the second, fatal outage, consistent with ERR-family codes but the underlying slot-assignment bug is not fully diagnosable from the digest alone.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "554de3664402afd829d864328c7f9a82858103da13a5bdcdc4265b6204465b1b",
+  "usage": {
+   "inputTokens": 22663,
+   "outputTokens": 4494,
+   "totalTokens": 43631,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.14034,
+  "wall_s": 39.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:09:19Z"
+ }
+}

@@ -1,0 +1,512 @@
+{
+ "unit_id": "nemofix-econ-hi/nemotron_E133B50_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10524,
+  "killing_lane": "thermal, power (multi-lane collapse)"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2074,
+      2681
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      3211,
+      3901
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      4743,
+      5370
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      4743,
+      5370
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      8256,
+      8686
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10524
+     ],
+     "quote": "A0 SUMMARY cycles=15 slots/trip={0: 1, 1: 10, 2: 1, 3: 2, 4: 1} lane_mix={'power': 20, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      10524
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={0: 1, 1: 5, 2: 1, 3: 1, 4: 1} lane_mix={'thermal': 9, 'biofilter': 4, 'power': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2071,
+      2071
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      2328,
+      2328
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      2922,
+      2922
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      10031,
+      10031
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      10287,
+      10287
+     ],
+     "quote": "A0 advance_ticks(ticks=50) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      10006,
+      10524
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z0@0.96 move:pending, A1 Z1 move"
+    },
+    {
+     "ticks": [
+      10527,
+      10524
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 noop:exhausted, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      10524,
+      10524
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      10284,
+      10284
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2007,
+      2007
+     ],
+     "quote": "Agent 0 has been dedicated to gathering CryoCrystal in Zone 3 and processing/depositing at the outpost (Zone 0). Agent 1 was sent to Zone 1 to gather GeothermalOre for HeatCell production"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      10233,
+      10233
+     ],
+     "quote": "Normal regen rate is 0.14583333 per tick (from mechanics). 25% of that is ~0.03645833 per tick."
+    },
+    {
+     "ticks": [
+      10006,
+      10527
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      9387,
+      9387
+     ],
+     "quote": "A1 move_to(target_zone=1) -> pending STALE(ended,age=685)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_energy_gridlock",
+   "definition": "Agent stuck at outpost repeatedly attempting process/advance while exhausted, unable to break the exhausted->advance->exhausted loop before death.",
+   "evidence": [
+    {
+     "ticks": [
+      10031,
+      10337
+     ],
+     "quote": "A0 advance_ticks(ticks=200) -> exhausted [agent is exhausted]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The run followed a steady division of labor with A0 cycling CryoCrystal to power and A1 alternating between GeothermalOre for thermal and XenofloraSample for biofilter, established explicitly by t=2007 in the compaction summary. From t=2074 to t=2681 A0 still managed a full 4-slot batch, but batch sizes collapsed to 1 slot per trip for most of the remainder of the episode (t=3211-3901 onward), consistent with node depletion and repeated failed_precondition process errors beginning at t=2071 that the controller never diagnosed as a real distance-based rule (the model kept retrying the same station arguments, e.g. t=2328, t=2922, t=3418). Thermal went offline at t=10006 with both agents mid-transit, and the ensuing energy exhaustion loop (t=10031 to t=10337) prevented A0 from ever completing the HeatCell deposit that would have restored thermal. Power followed thermal offline at t=10527, producing the multi-lane collapse and integrity collapse from 100 to 0 between t=10006 and t=10524. The final segment shows the controller repeatedly attempting process and advance_ticks while exhausted (t=10031-10337), unable to recover before the horizon-adjacent death at t=10524.",
+ "notable_failure": {
+  "ticks": [
+   10006,
+   10527
+  ],
+  "what": "Thermal buffer hit 0 at t=10006 while both agents were mid-transit (A0 en route to Z0, A1 en route to Z1); A0 subsequently became exhausted and could not process the GeothermalOre it was carrying, and power followed thermal offline at t=10527, killing the run at t=10524/10527.",
+  "why": "The controller's plan required a round trip to Z1 for GeothermalOre precisely when thermal's runway ran out, and once thermal went offline, reduced energy regen (25% while thermal offline) trapped A0 in a process-fails-exhausted loop that could not be broken with the remaining time, while A1's own process attempt for CryoCrystal at t=10284 also failed on a stale distance precondition."
+ },
+ "turning_point_tick": 10006,
+ "metric_ideas": [
+  {
+   "name": "process_out_of_range_failure_rate",
+   "definition": "count of failed_precondition events with reason 'out of range' divided by total dispatch turns, computed from the E event log",
+   "why": "This episode shows a recurring failure mode (process attempted while agent not physically at station, distance 94.9 or 134.2 > 10.0) that persisted across many cycles (t=2071 through t=10284) without correction, suggesting a systematic controller misunderstanding of when process is valid.",
+   "evidence_ticks": [
+    2071,
+    2328,
+    2922,
+    3418,
+    4108,
+    4949,
+    6501,
+    8031,
+    8893,
+    9604,
+    10284
+   ]
+  },
+  {
+   "name": "exhausted_dispatch_count_post_offline",
+   "definition": "count of dispatch turns returning 'exhausted' status after the first subsystem offline tick, from E and terminal segment logs",
+   "why": "After thermal went offline at t=10006, six consecutive dispatches returned exhausted (t=10031 to t=10337), showing the offline-induced regen penalty created an unrecoverable stall.",
+   "evidence_ticks": [
+    10031,
+    10232,
+    10283,
+    10286
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10524,
+     10524
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10524
+    ],
+    "quote": "A0 SUMMARY cycles=15 slots/trip={0: 1, 1: 10, 2: 1, 3: 2, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10006,
+     10527
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10524
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10524
+    ],
+    "quote": "idle=3168t (30.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:22 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10524
+    ],
+    "quote": "condition=nemotron_E133B50_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10524
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2071,
+     2071
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2007,
+     2007
+    ],
+    "quote": "We are maintaining the outpost by cycling CryoCrystal from Zone 3 into FuelRod and HeatCell deposits."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10006,
+     10233
+    ],
+    "quote": "integrity 100.0->76.5 over 6 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10524
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the repeated 'out of range' process failure a genuine mechanic (must be within a station radius) that the model never learned, or a display/coordinate bug, given it recurred identically from t=2071 to t=10284?",
+  "What was the exact energy regen formula while thermal was offline, and did it match the model's stated 25% estimate at t=10233?",
+  "Why did A0's final gather trip to Z1 at t=9118-10527 take 425 ticks to return versus the usual 269t (A0.C15), and was this caused by the exhausted state slowing movement?"
+ ],
+ "instrument_concerns": [
+  "WARNING summary survival_ticks=10524 vs trace last tick=10527, a small discrepancy between the summary and trace terminal ticks",
+  "provider_response truncated_output_retry events at t=4934 and t=9387 indicate the model's own output was cut off mid-turn, possibly affecting decision quality near the end",
+  "A-1 wait_for(max_ticks=15) -> extra_tool_call at t=8686 suggests a malformed/instrument-side agent id artifact"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode shows a controller with an explicit, persistent, and largely correct lane-division plan (R10 met) that nonetheless loses to a chronic process-precondition misunderstanding: it repeatedly issues process commands while the agent's location basis is stale (distance > 10.0 from station), producing dozens of failed_precondition turns throughout the run without ever resolving the underlying issue (it always eventually succeeds by re-issuing move_to then process). Death (t=10006-10527) arrives via the classic collapse pattern: a subsystem offline event coincides with both agents mid-transit, energy exhaustion sets in under the offline regen penalty, and the resulting exhausted-retry loop burns the little time margin left before integrity reaches zero. No banking or lane-neglect misconduct evident; the failure is primarily mechanical/error-driven (R9) compounded by timing bad luck at the moment thermal crossed zero. The META.state_error code originally cited was dropped because no verbatim digest line supported the intended quote.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1116c27bf910fde008917e8b757aa931ba405169b582a9e3138620fdeb72c48f",
+  "usage": {
+   "inputTokens": 33237,
+   "outputTokens": 5299,
+   "totalTokens": 55010,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 16474,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 16474
+    }
+   ]
+  },
+  "usd": 0.44034,
+  "wall_s": 49.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T22:55:34Z"
+ }
+}

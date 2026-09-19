@@ -1,0 +1,456 @@
+{
+ "unit_id": "seed-p_nemo_inj4/nemotron_LATSTRESS_injected/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1170,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      37,
+      289
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      563,
+      835
+     ],
+     "quote": "gather x1 node9 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1170
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={1: 3, 4: 1} lane_mix={'power': 6, 'thermal': 1} mean_cycle=282t"
+    },
+    {
+     "ticks": [
+      0,
+      1170
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 3, 4: 1} lane_mix={'power': 6, 'thermal': 1} mean_cycle=280t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1043,
+      1170
+     ],
+     "quote": "t=1043-1170 thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:started, A1 Z4 gather"
+    },
+    {
+     "ticks": [
+      826,
+      1170
+     ],
+     "quote": "A0.C4 Z0>Z3 10t | gather x4 node10 CryoCrystalx3 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      826,
+      1170
+     ],
+     "quote": "gather x4 node10 CryoCrystalx3 cryo 20u"
+    },
+    {
+     "ticks": [
+      37,
+      289
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      897,
+      1170
+     ],
+     "quote": "t=897-1170 power OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z4 gather:started"
+    },
+    {
+     "ticks": [
+      1043,
+      1170
+     ],
+     "quote": "t=1043-1170 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1170,
+      1170
+     ],
+     "quote": "t=1170 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      897,
+      1170
+     ],
+     "quote": "t=897-1170 E.4 integrity 100.0->0.0 over 23 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1091,
+      1103
+     ],
+     "quote": "t=1091 A0 move_to(target_zone=0) -> pending +10t [T 0.00 P 0.00 B 7.94]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      36,
+      36
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      825,
+      825
+     ],
+     "quote": "Power has now become the most critical subsystem with only ~74 ticks of runway left! We need to shift our focus back to power immediately"
+    },
+    {
+     "ticks": [
+      826,
+      1170
+     ],
+     "quote": "A0.C4 Z0>Z3 10t | gather x4 node10 CryoCrystalx3 cryo 20u | >Z0 12t | process x1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      883,
+      883
+     ],
+     "quote": "S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      896,
+      896
+     ],
+     "quote": "t=896 A1 gather(resource_type=CryoCrystal) -> started +13t STALE(arrival_bet,age=46) [T 3.47 P 0.00 B 10.10]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1170
+     ],
+     "quote": "turns: decision=94 dispatch=44 dispatch_all=44 observe=50 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      998,
+      1170
+     ],
+     "quote": "t=998-1170 TERMINAL SEGMENT (last 15 decision turns):"
+    },
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 A0 gather(resource_type=CryoCrystal) -> started +8t [T 0.00 P 0.00 B 8.49]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The controller correctly diagnosed power as the binding lane at t=36 and cycled both agents on CryoCrystal for power at first, but the strategy pivoted late: at t=549 thermal was reprioritized while power was still declining, and by t=825 the model recognized power had only ~74 ticks of runway left yet the last dispatched trip (A0.C4, t=826-1170) reverted to a large 4-slot CryoCrystal gather that never completed a deposit before power went offline at t=897. Thermal then followed it offline at t=1043, producing a multi-lane collapse (t=1170) rather than a single-lane starvation. In the terminal segment (t=998-1170) the agents were still gathering and moving with both thermal and power buffers at 0.00, showing no reassignment or emergency response after offline onset. Integrity bled from 100 at t=897 down to 0 by t=1170 over the terminal 23 steps, consistent with a slow multi-subsystem death rather than a sudden single-tick collapse. A single stale dispatch flagged at t=896 (STALE arrival_bet, age=46) coincided with the exact tick power buffer hit zero, suggesting clock-driven mis-timing contributed to the miss.",
+ "notable_failure": {
+  "ticks": [
+   825,
+   1170
+  ],
+  "what": "At t=825 the reasoning explicitly names power as critical with ~74 ticks runway and pledges to 'shift our focus back to power immediately', but the resulting dispatched cycle (A0.C4/A1.C4, t=826-1170) is a slow 4-slot gather-and-process trip that never lands a power deposit before offline at t=897, and after offline the agents keep gathering rather than accelerating deposits.",
+  "why": "The stated priority was correctly identified but the chosen batch size and trip length under the clock's per-dispatch latency cost consumed more simulated time than the lane's remaining runway allowed, and no smaller/faster emergency dispatch was substituted."
+ },
+ "turning_point_tick": 825,
+ "metric_ideas": [
+  {
+   "name": "priority_to_action_lag",
+   "definition": "ticks between an R-line naming a lane critical and the next completed deposit into that lane, from R section timestamps and E deposit lines",
+   "why": "At t=825 the model named power critical but the next power deposit never arrived before offline at t=897, showing a lag with no successful action",
+   "evidence_ticks": [
+    825,
+    897
+   ]
+  },
+  {
+   "name": "stale_dispatch_offline_coincidence",
+   "definition": "flag when a STALE dispatch (E.2) occurs within one loop of a lane offline event (M line)",
+   "why": "The single STALE dispatch at t=896 occurred one tick before power offline registered at t=897",
+   "evidence_ticks": [
+    896,
+    897
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     897,
+     1170
+    ],
+    "quote": "t=897-1170 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1170
+    ],
+    "quote": "slots/trip={1: 3, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1043,
+     1170
+    ],
+    "quote": "t=1043 30% T=0.0/30(OFF) P=0.0/30(OFF) B=8.5/30 I=76.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1170
+    ],
+    "quote": "lane_mix={'power': 6, 'thermal': 1}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     826,
+     1170
+    ],
+    "quote": "A0.C4 Z0>Z3 10t | gather x4 node10 CryoCrystalx3 cryo 20u | >Z0 12t | process x1 | idle 271t in 6 spans"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:7 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1170
+    ],
+    "quote": "turns: decision=94 dispatch=44 dispatch_all=44 observe=50"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     100,
+     100
+    ],
+    "quote": "which means zones 5 and 6 should now be accessible for GeothermalOre and XenofloraSample/CryoCrystal respectively."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     896,
+     896
+    ],
+    "quote": "STALE(arrival_bet,age=46)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     883,
+     883
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1170,
+     1170
+    ],
+    "quote": "t=1170 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1170
+    ],
+    "quote": "mean_cycle=282t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the A0.C4/A1.C4 trip's dispatch order (gather-heavy) a deliberate model choice or a forced continuation from the prior cycle's plan?",
+  "Did the model attempt any smaller-batch emergency gather after t=825's stated urgency, and was that option available but unused?",
+  "What caused the compaction summary at t=883 to be unavailable, and did this materially affect the t=896 reasoning quality?"
+ ],
+ "instrument_concerns": [
+  "Compaction summary at t=883 was unavailable, limiting visibility into the model's planning state right before the critical power offline event at t=897.",
+  "Only one STALE dispatch flagged (t=896) despite the terminal segment showing repeated gather/observe cycling after both lanes were offline, suggesting the STALE detector may undercount degraded-clock effects."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a controller with reasonably sound diagnostic reasoning (correct runway calculations at t=36, t=289, t=549, t=825) but execution that could not keep pace with the clock: latency-priced per-dispatch turns (observe=50 vs dispatch=44) ate into the runway margin computed in the reasoning. The pivot at t=549 from power back to thermal, followed by a return to power at t=825 when it was already near-critical, produced a classic late-serial-rescue pattern that arrived too late for either lane, ending in multi-lane collapse rather than single-lane starvation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "df9276d4b3e6d3f91109cd68c8d3663ac1289000a74cc37cae9fae7bca8b3b2a",
+  "usage": {
+   "inputTokens": 15654,
+   "outputTokens": 4586,
+   "totalTokens": 31041,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.11899,
+  "wall_s": 42.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:44:02Z"
+ }
+}

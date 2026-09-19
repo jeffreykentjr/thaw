@@ -511,14 +511,46 @@ class ThawEnvironment(Environment):
         self._condition_id = None
         self._grounded_observation = True
         self._legacy_early_game_hint = False
-        # Per-agent last-commanded target zone, used by observation rendering
-        # to surface "originally commanded toward Z<X>" when an on-route
-        # agent's heading no longer matches the original destination.
+        # Per-agent active Move destination. The current route edge may head
+        # somewhere else because edges are committed until their endpoint.
+        # Entries are cleared on final arrival or when a non-Move command
+        # replaces movement.
         self._commanded_target_zones: dict[int, int] = {}
         # Rolling history of recent commands for the RECENT COMMANDS
         # observation block. Each entry is (tick, agent_id, summary).
         self._command_history: list[tuple[int, int, str]] = []
         self._command_history_limit = 20
+
+    def commanded_target_zones(self) -> dict[int, int]:
+        """Read-only copy of each agent's currently active Move destination."""
+        if self.bridge is not None:
+            self._reconcile_commanded_target_zones(
+                self.bridge.get_all_latest() or {}
+            )
+        return dict(self._commanded_target_zones)
+
+    def _reconcile_commanded_target_zones(self, all_obs):
+        """Drop targets whose Move has arrived, failed, or been replaced."""
+        for aid, target in list(self._commanded_target_zones.items()):
+            obs = all_obs.get(aid, all_obs.get(str(aid), {})) or {}
+            ss = obs.get("self_state") or {}
+            loc = ss.get("location") or {}
+            outcome = obs.get("last_action_outcome") or {}
+            action = _normalize_action_name(
+                (outcome.get("action_executed") or {}).get("action_type")
+            )
+            result = outcome.get("result")
+            arrived = (
+                loc.get("kind") == "in_zone"
+                and loc.get("zone_id") == target
+            )
+            active = action == "move" and result in ("started", "pending")
+            if arrived or not active:
+                self._commanded_target_zones.pop(aid, None)
+
+    def command_history(self) -> list[tuple[int, int, str]]:
+        """Read-only copy of the recent command log (tick, agent_id, summary)."""
+        return list(self._command_history)
 
     def setup(self):
         """Start thaw-sim and register all agents."""
@@ -703,15 +735,17 @@ class ThawEnvironment(Environment):
         self._tool_doc_overrides = {
             "gather": (
                 f"Command an agent to gather from a resource node. Takes "
-                f"{self._gather_duration} ticks. The agent must be IN the "
+                f"{self._gather_duration} ticks and fills one empty inventory "
+                f"slot with up to 5 units. The agent must be IN the "
                 f"resource node's zone; on-route agents get FailedPrecondition."
             ),
             "process": (
                 f"Command an agent to process a raw resource into goods at a "
                 f"station. Takes {self._process_duration} ticks (doubles to "
                 f"{self._process_duration * 2} when power is offline). "
-                f"GeothermalOre -> HeatCell, CryoCrystal -> FuelRod, "
-                f"XenofloraSample -> FilterCompound."
+                f"Output is round(quantity * quality * yield factor), minimum "
+                f"1: GeothermalOre -> HeatCell (0.8), CryoCrystal -> FuelRod "
+                f"(0.6), XenofloraSample -> FilterCompound (0.7)."
             ),
         }
         return self._tool_doc_overrides
@@ -882,7 +916,7 @@ class ThawEnvironment(Environment):
                 self.episode_info,
                 self.last_command_tick,
                 grounded=self._grounded_observation,
-                commanded_targets=dict(self._commanded_target_zones),
+                commanded_targets=self.commanded_target_zones(),
                 recent_commands=list(self._command_history),
                 )
             outcome = (
@@ -1131,18 +1165,25 @@ class ThawEnvironment(Environment):
                 return self._make_terminal_output()
 
             agent_obs = all_obs.get(agent_id, {})
-            # Drop the commanded-target entry once the agent reaches it.
-            # Otherwise a stale value would surface as "originally commanded
-            # toward Z<X>" the next time something else (e.g. a future
-            # non-move_to dispatch) puts the agent on a route.
+            new_lao = (agent_obs.get("last_action_outcome") or {})
+            new_result = new_lao.get("result")
+            # Keep command bookkeeping aligned with the sim's ActionBuffer.
+            # Any dispatched non-Move replaces movement even when that command
+            # subsequently fails its own precondition. A Move target remains
+            # active across intermediate graph hops, but not after final
+            # arrival or a terminal move outcome.
             agent_ss = agent_obs.get("self_state") or {}
-            if agent_ss.get("location", {}).get("kind") == "in_zone":
+            if requested_action != "move":
+                self._commanded_target_zones.pop(int(agent_id), None)
+            elif agent_ss.get("location", {}).get("kind") == "in_zone":
                 arrived_zone = agent_ss.get("location", {}).get("zone_id")
                 if (
                     arrived_zone is not None
                     and self._commanded_target_zones.get(int(agent_id)) == arrived_zone
                 ):
                     self._commanded_target_zones.pop(int(agent_id), None)
+            if requested_action == "move" and new_result not in ("started", "pending"):
+                self._commanded_target_zones.pop(int(agent_id), None)
             # Dispatch-time reward emission (PR adding ActionResult::Started).
             # The sim now signals "first tick of multi-tick action" with
             # result=="started" (vs "pending" for continuation ticks). This
@@ -1151,8 +1192,6 @@ class ThawEnvironment(Environment):
             # process events when raw->processed->empty collapses between
             # observations at LLM cadence (~5Hz, 30-tick process).
             reward_events: list[dict] = []
-            new_lao = (agent_obs.get("last_action_outcome") or {})
-            new_result = new_lao.get("result")
             prev_agent_obs = (
                 self.prev_all_obs.get(agent_id) if self.prev_all_obs else None
             )
@@ -1264,7 +1303,7 @@ class ThawEnvironment(Environment):
                 self.episode_info,
                 self.last_command_tick,
                 grounded=self._grounded_observation,
-                commanded_targets=dict(self._commanded_target_zones),
+                commanded_targets=self.commanded_target_zones(),
                 recent_commands=list(self._command_history),
                 reward_breakdown=reward_events if self._debug_show_reward_breakdown else None,
                 )
@@ -1378,7 +1417,7 @@ class ThawEnvironment(Environment):
             self.episode_info,
             self.last_command_tick,
             grounded=self._grounded_observation,
-            commanded_targets=dict(self._commanded_target_zones),
+            commanded_targets=self.commanded_target_zones(),
             recent_commands=list(self._command_history),
         )
         self.prev_all_obs = all_obs
@@ -1409,7 +1448,7 @@ class ThawEnvironment(Environment):
 
     @tool
     def observe(self, params: ObserveParams) -> ToolOutput:
-        """Observe an agent's current state without taking an action. Free to call -- does not consume a tick or send any action to the sim. Use this to survey your team before deciding what to do."""
+        """Observe an agent's current state without sending an action or directly advancing the sim. It does not interrupt in-flight work. Realtime or latency-replay clocks may still advance around the call."""
         with self._action_lock:
             if self._check_finished():
                 return self._make_terminal_output()
@@ -1427,7 +1466,7 @@ class ThawEnvironment(Environment):
             self.episode_info,
             self.last_command_tick,
             grounded=self._grounded_observation,
-            commanded_targets=dict(self._commanded_target_zones),
+            commanded_targets=self.commanded_target_zones(),
             recent_commands=list(self._command_history),
         )
 
@@ -1525,8 +1564,9 @@ class ThawEnvironment(Environment):
         (travels along that specific route to its other endpoint from the
         agent's current zone). Once issued, the agent continues moving every
         tick until the destination is reached -- you do NOT need to reissue
-        Move. To change direction or destination, issue a new Move; it
-        overrides the previous command.
+        Move. A route edge is committed once entered: a new Move while ON a
+        route changes the final destination, but the agent finishes the current
+        edge and reroutes at the next endpoint rather than reversing mid-edge.
         """
         try:
             self._validate_agent_id(params.agent_id)
@@ -1557,8 +1597,15 @@ class ThawEnvironment(Environment):
                     params.agent_id,
                     f"move_to(target_route={params.target_route}) -> invalid",
                 )
+            detail = f"Invalid move target: {exc}"
             return ToolOutput(
-                blocks=[TextBlock(text=f"Invalid move target: {exc}")],
+                blocks=[TextBlock(text=detail)],
+                metadata={
+                    "action_result": "failed_precondition",
+                    "action_type": "move_to",
+                    "acting_agent_id": int(params.agent_id),
+                    "detail": detail,
+                },
                 reward=-0.01,
                 finished=False,
             )
@@ -1577,11 +1624,10 @@ class ThawEnvironment(Environment):
                 f"(auto-pathfinding across the graph)."
             )
 
-        # Track the commanded final destination so the on-route note can flag
-        # when the agent's heading no longer matches the original command.
-        # Stale entries are cleared by _execute_action_sync once the agent
-        # arrives in the commanded zone (see "clear commanded_target on
-        # arrival" below).
+        # Track the active final destination so observations can distinguish it
+        # from the committed current-edge heading.
+        # Stale entries are reconciled after dispatch and whenever observation
+        # consumers request the active-target map.
         self._commanded_target_zones[int(params.agent_id)] = int(final_target_zone)
         if params.target_route is not None:
             self._record_command(
@@ -1635,15 +1681,24 @@ class ThawEnvironment(Environment):
                     params.agent_id,
                     f"gather({resource_type}) -> no_match",
                 )
+                detail = (
+                    f"No {resource_type} node available to agent "
+                    f"{params.agent_id} from its current zone. Move "
+                    f"into a zone with that resource type first, "
+                    f"or specify resource_node directly."
+                )
+                # No sim command is sent. The metadata names the rejection so
+                # a consumer that replaces the text with a fresh observation
+                # (the LLM harness) still surfaces it as a failed_precondition
+                # instead of logging the turn as ok (harness_fixes_2026_09_10).
                 return ToolOutput(
-                    blocks=[TextBlock(
-                        text=(
-                            f"No {resource_type} node available to agent "
-                            f"{params.agent_id} from its current zone. Move "
-                            f"into a zone with that resource type first, "
-                            f"or specify resource_node directly."
-                        )
-                    )],
+                    blocks=[TextBlock(text=detail)],
+                    metadata={
+                        "action_result": "failed_precondition",
+                        "action_type": "gather",
+                        "acting_agent_id": int(params.agent_id),
+                        "detail": detail,
+                    },
                     reward=-0.01,
                     finished=False,
                 )
@@ -1693,7 +1748,7 @@ class ThawEnvironment(Environment):
 
     @tool
     async def deposit(self, params: DepositParams) -> ToolOutput:
-        """Command an agent to deposit goods from inventory into the outpost. Instant action. Depositing refills the corresponding subsystem buffer."""
+        """Deposit one processed inventory slot into the outpost. Instant action. Each good unit refills one point of its corresponding subsystem buffer, capped at buffer_max."""
         try:
             self._validate_agent_id(params.agent_id)
         except ValueError as exc:

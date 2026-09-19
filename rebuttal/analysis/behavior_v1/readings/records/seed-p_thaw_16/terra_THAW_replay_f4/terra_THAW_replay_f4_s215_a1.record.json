@@ -1,0 +1,543 @@
+{
+ "unit_id": "seed-p_thaw_16/terra_THAW_replay_f4/s215_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13205,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3647,
+      5071
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      6522,
+      8171
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      9808,
+      10975
+     ],
+     "quote": "gather x2 node10x2 cryo 10u"
+    },
+    {
+     "ticks": [
+      12428,
+      13205
+     ],
+     "quote": "gather x2 node13x2 cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13205
+     ],
+     "quote": "lane_mix={'power': 28, 'thermal': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      13205
+     ],
+     "quote": "lane_mix={'biofilter': 18, 'power': 4, 'thermal': 12}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      7506,
+      7506
+     ],
+     "quote": "Z3 node 10 CryoCrystal quality ~.9, but heavily depleted from repeated cycles: only ~5.4/80 at last view"
+    },
+    {
+     "ticks": [
+      9808,
+      10975
+     ],
+     "quote": "gather x2 node10x2 cryo 10u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      10976,
+      12427
+     ],
+     "quote": "t=10976-12427 A0.C9 Z0>Z5 193t | gather x4 node13x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      12933,
+      12933
+     ],
+     "quote": "Power 2.63 has about ~250 ticks runway"
+    },
+    {
+     "ticks": [
+      13049,
+      13049
+     ],
+     "quote": "A1 move_to(target_zone=0) -> pending +96t STALE(ended,age=276) [T 3.97 P 0.00 B 18.41]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      920,
+      920
+     ],
+     "quote": "t=920 E.3 A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]; station 1/2; can_gather=[] can_process=1 can_deposit=0 (basis t=845); STALE basis t=845 showed process in flight, ended ~t=875"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      10518,
+      10739
+     ],
+     "quote": "power OFFLINE 221t | at onset: A0 R3>Z0@0.87 move:pending, A1 R0 move"
+    },
+    {
+     "ticks": [
+      13050,
+      13205
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R5 move, A1 R5>Z0@0.01 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      10518,
+      10739
+     ],
+     "quote": "power OFFLINE 221t"
+    },
+    {
+     "ticks": [
+      11343,
+      11895
+     ],
+     "quote": "power OFFLINE 552t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      13205,
+      13205
+     ],
+     "quote": "t=13205 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      10518,
+      10518
+     ],
+     "quote": "t=10518 integrity first < 100 (98.10)"
+    },
+    {
+     "ticks": [
+      13205,
+      13205
+     ],
+     "quote": "t=13205 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2622,
+      2622
+     ],
+     "quote": "Maintain staggered resource lanes with Agent 0 primarily thermal (GeothermalOre), Agent 1 primarily power (CryoCrystal)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      12933,
+      12933
+     ],
+     "quote": "Critical operational lesson: power buffer was allowed to hit zero twice, each ~200 tick outage cost ~20+ integrity."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2622,
+      2622
+     ],
+     "quote": "output location may use first empty slot, so inspect before depositing. I once tried depositing wrong slot."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.energy_gated_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      10263,
+      10263
+     ],
+     "quote": "Power buffer 4.34 has roughly 400+ ticks runway at current rising drain and could go offline if delayed."
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      5745,
+      5944
+     ],
+     "quote": "t=5745-5944 longest consecutive observe run: 8 turns, 199 ticks"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_lane_scramble",
+   "definition": "in the final segment before death, both agents attempt further gathers on the binding lane rather than committing to a return trip, extending the outage.",
+   "evidence": [
+    {
+     "ticks": [
+      12661,
+      12661
+     ],
+     "quote": "t=12661 A0 gather(resource_node=13) -> started +56t STALE(arrival_bet,age=56) [T 6.53 P 3.82 B 19.58]"
+    },
+    {
+     "ticks": [
+      12772,
+      12772
+     ],
+     "quote": "t=12772 A1 gather(resource_node=12) -> started +48t STALE(ended,age=77) [T 5.80 P 2.63 B 19.25]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clean staggered lane assignment (t=2622 compaction: 'Agent 0 primarily thermal ... Agent 1 primarily power') that holds through mid-game, with all lanes above 20 percent of buffer_max until t=8975. Power's runway collapses first as node 10 depletes from repeated full-batch harvesting (t=7506 'heavily depleted from repeated cycles: only ~5.4/80'), forcing batch shrinkage from 4 to 2 slots by t=9808. The first power outage at t=10518 costs 22 integrity points in 221 ticks, closes at t=10739, but a second, longer outage at t=11343 (552 ticks) drops integrity to 18.9 by t=11895, and the model explicitly names this pattern as a mistake at t=12933 ('power buffer was allowed to hit zero twice'). Despite unlocking zone 5 for a fresh crystal node at t=10976, the terminal segment shows both agents continuing to gather (t=12661, t=12772) rather than immediately returning, and the third power outage beginning at t=13050 runs to death at t=13205 with the killing lane power.",
+ "notable_failure": {
+  "ticks": [
+   11343,
+   11895
+  ],
+  "what": "second power outage lasting 552 ticks (t=11343 to t=11895) while agent 0 was mid-gather at Z5 and agent 1 was processing at Z0, driving integrity from 76.1 to 18.9",
+  "why": "the lane's supply source (Z3 node 10) had been overharvested to near-depletion, forcing a longer detour to the newly unlocked Z5 node 13, and the round-trip time exceeded power's shrinking runway; the model's own retrospective (t=12933) identifies this as the critical repeated error"
+ },
+ "turning_point_tick": 10518,
+ "metric_ideas": [
+  {
+   "name": "node_depletion_to_batch_shrink_lag",
+   "definition": "ticks between a node's supply crossing below a threshold (from S summaries or M-equivalent node data) and the first cycle line showing gather count below the prior modal batch size",
+   "why": "this episode shows a clear causal chain from node 10 depletion (noted t=7506) to batch shrink observed at t=9808",
+   "evidence_ticks": [
+    7506,
+    9808
+   ]
+  },
+  {
+   "name": "outage_recurrence_interval",
+   "definition": "ticks between the end of one lane's offline interval and the onset of the next offline interval for the same lane, from M offline lines",
+   "why": "power went offline three times (t=10518, t=11343, t=13050) with shrinking gaps between recurrences, a pattern predictive of terminal collapse",
+   "evidence_ticks": [
+    10739,
+    11343,
+    11895,
+    13050
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9220,
+     9220
+    ],
+    "quote": "t=9220 power first < 10% of max (4.62/50)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9808,
+     10975
+    ],
+    "quote": "gather x2 node10x2 cryo 10u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10518,
+     10518
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z0@0.87 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13205
+    ],
+    "quote": "lane_mix={'power': 28, 'thermal': 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13205
+    ],
+    "quote": "idle=6674t (50.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:17 A1:20"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 91/240 dispatch turns (basis action already ended: 66; arrival bets while basis showed en route: 25; failed among stale: 1; basis age p50=77 max=332 ticks)."
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10976,
+     12427
+    ],
+    "quote": "t=10976-12427 A0.C9 Z0>Z5 193t | gather x4 node13x4 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     920,
+     920
+    ],
+    "quote": "t=920 E.3 A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]; station 1/2; can_gather=[] can_process=1 can_deposit=0 (basis t=845); STALE basis t=845 showed process in flight, ended ~t=875"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7506,
+     7506
+    ],
+    "quote": "Agent 0 is power specialist using CryoCrystal; Agent 1 is now switching back to thermal using Z1 GeothermalOre after completing a biofilter flora load"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13205,
+     13205
+    ],
+    "quote": "t=13205 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the choice to keep gathering at t=12661/12772 (rather than immediately returning) a controller decision or a queued dispatch that could not be canceled given in-flight STALE basis?",
+  "What was the exact node 10 supply level at each of A0's cycles C4-C8 to confirm the depletion curve driving the batch shrink?",
+  "Did the zone 5 unlock at t=7960 (Z0 thaw crossed 0.5) correspond to the actual Z5 node accessibility, or was there a separate per-zone thaw gate delaying the switch to Z5 until t=10976?"
+ ],
+ "instrument_concerns": [
+  "The digest shows 91/240 dispatch turns flagged STALE (t=0), a large fraction, but only one of these stale dispatches is marked as failing; it is unclear from the digest alone how many of the successful STALE dispatches nonetheless degraded outcomes (e.g., wasted travel time) versus being harmless.",
+  "A1.C9's trip line shows '>Z0 ?t' (t=12465-13205), an unresolved/truncated field, suggesting an incomplete final cycle record."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear THAW replay_f4 loss driven by power lane exhaustion following node depletion and repeated stale dispatches under a 16Hz-equivalent latency arm. The model's own compaction summaries (S.1-S.5) show progressively more accurate self-diagnosis culminating in an explicit admission of the double-outage mistake at t=12933, but this insight arrived too late to prevent the fatal third outage at t=13050. The realized_gap of 54.63 ticks against an implied loop of ~500t and the high STALE rate (91/240) point to R7 (decision economy under the clock) as the dominant proximate cause, compounding the R3 (runway balancing) failure on power.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "56de0e9fd2afe18bea3f0c042d7f99cf2ff29530cf8d54d6fd97f5a342b90a7a",
+  "usage": {
+   "inputTokens": 13746,
+   "outputTokens": 5321,
+   "totalTokens": 35541,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.26992,
+  "wall_s": 47.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:44:57Z"
+ }
+}

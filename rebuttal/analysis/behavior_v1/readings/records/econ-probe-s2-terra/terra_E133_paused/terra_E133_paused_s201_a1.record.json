@@ -1,0 +1,202 @@
+{
+ "unit_id": "terra_E133_paused_s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.empty_episode_record",
+   "definition": "digest contains no dispatches, cycles, events, or compactions, precluding any behavioral observation.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 no dispatches recorded"
+    }
+   ]
+  }
+ ],
+ "narrative": "The digest for this unit contains no recorded activity: at t=0 the header shows survival=0/18000 and zero decision, dispatch, or observe turns. The trip/cycle table at t=0 states 'no dispatches recorded', and the event log at t=0 shows only a 'TERMINAL SEGMENT (last 0 decision turns)' marker. No compaction summaries exist, as noted at t=0 'no compactions', and the controller turn use table at t=0 shows all counts at zero with 'no repeated same-args failure run'. There is no evidence of any gather, process, deposit, or coordination behavior to code, and the outcome field itself is 'None' at t=0.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "The episode digest shows zero turns of any kind (decision=0 dispatch=0 observe=0) and terminates immediately with 'TERMINAL SEGMENT (last 0 decision turns)' at t=0.",
+  "why": "Instrument or harness produced no recorded controller activity, making the episode uncodeable from this digest; this appears to be a data capture failure rather than a substantive behavioral event."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-1800 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=None survival=0/18000"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 (empty)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 config=econ_m133_1x arm=paused effort=low seed=201"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was this episode actually run, or did the digest generation/extraction fail before any turns were recorded?",
+  "What does 'outcome=None survival=0/18000' mean operationally: did the episode not start, or was it truncated before the first decision?",
+  "Are there raw trace files for this unit_id that contain the missing dispatch/event/compaction data?"
+ ],
+ "instrument_concerns": [
+  "The digest shows all-zero turn counts and 'None' outcome, suggesting either a harness failure to record the episode or a digest-generation truncation that dropped all substantive content.",
+  "Header fields for deposits by 2000/4000/8000/final and cost_usd, censored, infra_excluded are all '?', indicating incomplete instrumentation for this unit.",
+  "No T, E, C, S, or X section contains any actual behavioral data, so this reading record cannot support any codebook or rubric judgment beyond not_applicable/absence."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is effectively empty of behavioral content: every section (M, T, E, C, S, X) reports zero activity or explicit absence markers. Per the cite-or-omit rule, no codes, emergent codes beyond the one describing the emptiness itself, or metric ideas can be responsibly assigned. All rubric dimensions are marked not_applicable because there is no in-episode evidence to judge them against. This appears to be either a failed episode run or a digest extraction/generation defect; the raw data should be checked before this unit is used in any aggregate analysis.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "14f69f06fe59b3780b7fcd0917a079201ec89291a5a4e32090e58971c6e3ab5e",
+  "usage": {
+   "inputTokens": 598,
+   "outputTokens": 2095,
+   "totalTokens": 11250,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.03579,
+  "wall_s": 20.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:06:27Z"
+ }
+}

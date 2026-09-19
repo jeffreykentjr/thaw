@@ -1,0 +1,538 @@
+{
+ "unit_id": "seed-p_nemo_inj2/nemotron_LATSTRESS_injected/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1844,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      369,
+      460
+     ],
+     "quote": "gather x1 XenofloraSample xeno 5u"
+    },
+    {
+     "ticks": [
+      614,
+      747
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      15,
+      368
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      369,
+      460
+     ],
+     "quote": "gather x1 XenofloraSample xeno 5u"
+    },
+    {
+     "ticks": [
+      1054,
+      1194
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1844
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 10, 4: 1} lane_mix={'power': 12, 'biofilter': 1, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1844
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={1: 10, 2: 1} lane_mix={'thermal': 4, 'power': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1844
+     ],
+     "quote": "decision=292 dispatch=120 dispatch_all=127 observe=159"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1423,
+      1844
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 move, A1 Z0 move:success"
+    },
+    {
+     "ticks": [
+      1464,
+      1844
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 process"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1764,
+      1764
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1769,
+      1769
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      1625,
+      1625
+     ],
+     "quote": "A0 deposit(slot=2,target=0) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1631,
+      1631
+     ],
+     "quote": "A1 deposit(slot=2,target=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.inert_gather_repeat",
+   "evidence": [
+    {
+     "ticks": [
+      1326,
+      1326
+     ],
+     "quote": "inert gather (rejected) x1 A0 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started"
+    },
+    {
+     "ticks": [
+      1332,
+      1332
+     ],
+     "quote": "inert gather (rejected) x1 A1 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1756,
+      1844
+     ],
+     "quote": "TERMINAL SEGMENT (last 15 decision turns)"
+    },
+    {
+     "ticks": [
+      1829,
+      1838
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +9t [T 0.00 P 0.00 B 1.80]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      453,
+      453
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      873,
+      873
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      601,
+      601
+     ],
+     "quote": "Power remains the shortest runway subsystem, but we've significantly improved its situation."
+    },
+    {
+     "ticks": [
+      893,
+      1053
+     ],
+     "quote": "A0.C6 Z0>Z1 14t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1844,
+      1844
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1423,
+      1844
+     ],
+     "quote": "integrity 100.0->0.0 over 72 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1813,
+      1813
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_slot_stuck_loop",
+   "definition": "Repeated process/deposit failures on the same held item (CryoCrystal) that cannot be deposited because no lane accepts it while agents are exhausted, forming a terminal-cycle loop.",
+   "evidence": [
+    {
+     "ticks": [
+      1780,
+      1819
+     ],
+     "quote": "deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a full 4-slot power run at t=15-368 but then fell into a pattern of single-slot trips for the rest of the episode, evidenced by A0's slots/trip={1: 10, 4: 1} and A1's {1: 10, 2: 1}. Around t=1322 the model recognized thermal and power as CRITICAL but continued alternating trips rather than urgently pivoting, and inert gathers began appearing at t=1326 and t=1332 as the near CryoCrystal node depleted. Power first went offline at t=1423 and briefly recovered at t=1464, but thermal went offline at t=1464 and never returned, triggering integrity decay from t=1423 to t=1844. In the terminal segment from t=1756 to t=1844 both agents were stuck alternating exhausted process calls and failed deposits with cryo-filled slot 0, unable to offload FuelRod input properly, until integrity reached 0 at t=1844 with both thermal and power offline.",
+ "notable_failure": {
+  "ticks": [
+   1780,
+   1819
+  ],
+  "what": "Both agents repeatedly attempt deposit(slot=0,target=0) and receive failed_precondition [target does not accept this item type], four times between t=1780 and t=1819, while holding CryoCrystal in slot 0 that was never processed successfully due to exhaustion.",
+  "why": "Agents' energy hit zero because thermal being offline throttled energy regeneration to 25%, so process calls returned 'exhausted' (t=1764, t=1769, t=1798, t=1803) leaving raw CryoCrystal stuck in slot 0, which then could not be deposited directly, producing a terminal loop of failed actions until death at t=1844."
+ },
+ "turning_point_tick": 1423,
+ "metric_ideas": [
+  {
+   "name": "energy_throttle_death_spiral_index",
+   "definition": "Computed from step-list energy values and subsystem offline flags: fraction of post-offline ticks where agent energy is below a process-cost threshold, correlated with exhausted-outcome dispatch count",
+   "why": "This episode shows thermal offline directly causing energy regen throttling (25% rate per t=1745 reasoning) which then causes exhausted process failures cascading to deposit failures and death",
+   "evidence_ticks": [
+    1745,
+    1764,
+    1769,
+    1798,
+    1803
+   ]
+  },
+  {
+   "name": "single_slot_regression_rate",
+   "definition": "Ratio of trips with slots=1 to total trips per agent, computed from the T table slots/trip distribution",
+   "why": "Both agents regressed from a single 4-slot trip early to ten 1-slot trips each, a batching collapse not obviously tied to node depletion until late in the episode",
+   "evidence_ticks": [
+    15,
+    368,
+    614,
+    747
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1844,
+     1844
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1844
+    ],
+    "quote": "A0 SUMMARY cycles=11 slots/trip={1: 10, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1400,
+     1400
+    ],
+    "quote": "t=1400 40% T=1.4/30 P=0.9/30 B=6.5/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     601,
+     601
+    ],
+    "quote": "Power remains the shortest runway subsystem"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1844
+    ],
+    "quote": "idle=1283t (69.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:14 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1844
+    ],
+    "quote": "decision=292 dispatch=120 dispatch_all=127 observe=159"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1326,
+     1326
+    ],
+    "quote": "Zone 5: XenofloraSample (node 12), CryoCrystal (node 13) - both NOT accessible (thaw < 0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1780,
+     1819
+    ],
+    "quote": "deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     453,
+     453
+    ],
+    "quote": "compaction #1 tokens_before=120170 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1423,
+     1464
+    ],
+    "quote": "power OFFLINE 41t | at onset: A0 Z0 move, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1844
+    ],
+    "quote": "mean_cycle=165t idle=1283t (69.6% of survival"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did all four compaction summaries return 'Summary unavailable.' despite substantial tokens_before values (120170-121499)? Was this an infra failure independent of model behavior?",
+  "What exactly triggered the 'target does not accept this item type' failed_precondition at t=1780/1813 \u2014 was slot 0 holding raw CryoCrystal rather than a processed good, and if so why did earlier process attempts not clear it?",
+  "Was the near CryoCrystal node (zone 4) fully depleted by t=1326, given the inert gather rejections at t=1326, t=1332, t=1359?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are UNAVAILABLE (t=453, t=873, t=1322, t=1740), preventing any assessment of the model's stated plan continuity across compactions.",
+  "Two no_tool_call events (t=601, t=740) interrupted controller turn flow without producing dispatches, consuming simulated ticks (+4t, +5t) under the injected-latency arm.",
+  "STALE(arrival_bet) flags appear on multiple gather dispatches (t=47, t=920, t=1085, t=1230, t=1364, t=1689) indicating the harness's basis-staleness tracking is active but the digest header reports only 6/133 as basis-stale without failures among them, consistent with this arm's known clock effects."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a loss driven by a compounding energy/thermal feedback loop: thermal went offline at t=1464 and never recovered, throttling agent energy regeneration, which caused repeated 'exhausted' process failures (t=1764-1803) that stranded CryoCrystal in inventory slot 0, which then could not be deposited (wrong item type for available lanes), producing a terminal failure loop until integrity reached zero at t=1844. The model's own reasoning at t=1326 and t=1745 correctly diagnosed the critical state and thermal-offline energy penalty but could not execute a recovery in time given accumulated idle time (near 70% for both agents) and the loss of four compaction summaries.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "76c1529ff1b8934a2fa5f1073de54e0ae25cd800097719c2e7820adf8eaecbb8",
+  "usage": {
+   "inputTokens": 30412,
+   "outputTokens": 5219,
+   "totalTokens": 46432,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.17276,
+  "wall_s": 46.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:41:15Z"
+ }
+}

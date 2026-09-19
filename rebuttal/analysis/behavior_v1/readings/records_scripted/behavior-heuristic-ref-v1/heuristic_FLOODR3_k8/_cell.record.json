@@ -1,0 +1,223 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_FLOODR3_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12810,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12810
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell aggregate over three seeds of the heuristic controller on FLOODR3, all ending in loss at t=12810 with power as the first-offline lane in every seed. Deposit cadence looks steady across the horizon, with median deposits growing from 16 at t=2000 to 67 by t=18000 (though the run terminates at t=12810), suggesting the failure is not from a total stoppage of gathering but from insufficient power throughput relative to drain. Idle fraction is reported as 0.000 at t=0-12810, ruling out simple agent inactivity as the cause. Cycle-length median of 760t at t=0-12810 is far longer than the FLOODR3 witness heuristic-gap threshold (K<=2), consistent with the flood route constraint elongating trips and starving the power lane. The aggregate format leaves no per-tick or per-agent trace, so the specific mechanism of the power collapse (route blocking, batch shortfall, or misallocation) cannot be established from this digest alone.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12810
+  ],
+  "what": "All three seeds lose with power as the first-offline lane at terminal tick 12810.",
+  "why": "The digest only provides aggregate deposit and cycle statistics, not the causal chain of dispatches or flood interactions that produced the power shortfall."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "lane_offline_lead_time",
+   "definition": "ticks between the last deposit into the eventually-failing lane and its offline tick, computed from per-lane deposit trace and M offline lines",
+   "why": "Would clarify whether power's collapse in this FLOODR3 aggregate was gradual bleed or sudden stall tied to flood windows",
+   "evidence_ticks": [
+    12810
+   ]
+  },
+  {
+   "name": "flood_window_dispatch_overlap",
+   "definition": "count of dispatches whose transit interval overlaps a flood window, from E flood event lines and cycle timestamps",
+   "why": "This episode's only signal is that power died in all seeds under FLOODR3; per-dispatch flood overlap would show whether the heuristic detours, waits, or is blind",
+   "evidence_ticks": [
+    0,
+    12810
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 760t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "deposits-by-tick median: 2000:16 4000:32 8000:59 18000:67"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 760t"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specific dispatches or flood-window interactions caused power to go offline in all three seeds?",
+  "Did the heuristic attempt the z0->z5->z3 bypass, wait for the route, or get blocked (flood_detour vs flood_wait vs flood_blind)?",
+  "What was integrity's decay pattern (slow bleed vs sudden collapse) between first offline and terminal tick 12810?",
+  "Were the two agents both affected by the flood or only one, and how did role split behave under the flood constraint?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell aggregate with no per-tick trace, cycle table, event log, or controller turn data; nearly all codebook codes requiring T/E/C evidence cannot be assigned.",
+  "No per-agent (A0/A1) cycle segments or E event ids are present in this digest, so coverage attestation is limited to the aggregate block only.",
+  "The reported deposits-by-tick median includes a t=18000 bin despite the episode terminating at t=12810, suggesting the aggregate window extends beyond the actual seed outcomes or reflects a fixed reporting schedule rather than per-seed truncation."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest contains only the cell-aggregate block (no per-agent cycle table, event log, controller-turn, or summary sections), so almost all codebook codes and several rubric dimensions default to not_applicable or low-confidence not_met based solely on the aggregate loss outcome and power-lane histogram. The finding that all three seeds lose identically with power first-offline and identical deposit curves suggests a deterministic or near-deterministic failure mode for this heuristic-K8 controller on FLOODR3, but the mechanism cannot be read from this level of aggregation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "11cf294f39ae64d1aad5e0777778403ea71e5f625bf999e5224643d830b7d1cb",
+  "usage": {
+   "inputTokens": 469,
+   "outputTokens": 2588,
+   "totalTokens": 11614,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04279,
+  "wall_s": 25.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:23:14Z"
+ }
+}

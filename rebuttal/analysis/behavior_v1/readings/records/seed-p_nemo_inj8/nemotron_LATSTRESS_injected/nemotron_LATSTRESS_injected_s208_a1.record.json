@@ -1,0 +1,460 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1122,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      68,
+      635
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      636,
+      1122
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1122
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=526t"
+    },
+    {
+     "ticks": [
+      0,
+      1122
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 1, 'power': 1} mean_cycle=520t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      636,
+      1122
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    },
+    {
+     "ticks": [
+      726,
+      1044
+     ],
+     "quote": "power OFFLINE 318t | at onset: A0 Z3 gather:started, A1 Z4 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      82,
+      660
+     ],
+     "quote": "deposit x1 thermal [T 7.6->10.1]"
+    },
+    {
+     "ticks": [
+      970,
+      1122
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 Z0 process:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      726,
+      1122
+     ],
+     "quote": "integrity 100.0->0.0 over 17 steps (declining)"
+    },
+    {
+     "ticks": [
+      1122,
+      1122
+     ],
+     "quote": "DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      970,
+      970
+     ],
+     "quote": "n_offline 1->2"
+    },
+    {
+     "ticks": [
+      1122,
+      1122
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      726,
+      1122
+     ],
+     "quote": "integrity first < 100 (97.75)"
+    },
+    {
+     "ticks": [
+      1122,
+      1122
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      67
+     ],
+     "quote": "Let me start by sending agent 0 to Zone 3 (CryoCrystal) and agent 1 to Zone 1 (GeothermalOre)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      635,
+      635
+     ],
+     "quote": "The power subsystem is now in critical state with only ~3.64 buffer remaining."
+    },
+    {
+     "ticks": [
+      970,
+      970
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 Z0 process:started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.serial_lane_rescue",
+   "evidence": [
+    {
+     "ticks": [
+      635,
+      635
+     ],
+     "quote": "I need to prioritize gathering more CryoCrystal for FuelRods to refill the critical power subsystem."
+    },
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "The biofilter is still online but low at ~9.29/30."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1122
+     ],
+     "quote": "turns: decision=42 dispatch=20 dispatch_all=20 observe=22"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.per_slot_serialization",
+   "evidence": [
+    {
+     "ticks": [
+      68,
+      635
+     ],
+     "quote": "turns: 5 dispatch, 5 observe, 0 clock, 0 fail"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_full_episode",
+   "definition": "an agent never gathers more than one slot per trip for the entire episode, despite 4-slot capacity.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1122
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1122
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with an explicit plan at t=67 sending A0 to gather CryoCrystal for power and A1 to gather GeothermalOre for thermal, but both agents only ever gathered a single slot per trip rather than the four the node allowed. Power's runway collapsed first, going offline at t=726 while A0 was mid-gather and A1 was still moving, and the controller's own reasoning at t=635 correctly flagged power as critical but the fix arrived too late to prevent the t=726 outage. While power was down, thermal was neglected entirely and itself went offline at t=970, pushing n_offline to 2 and driving integrity from 100 down toward zero by t=1122. Power recovered briefly at t=1044 after a deposit at t=1043, but thermal's offline status persisted through the horizon, and the episode ended in a multi-lane-collapse loss with thermal as the killing lane at t=1122.",
+ "notable_failure": {
+  "ticks": [
+   970,
+   1122
+  ],
+  "what": "Thermal subsystem went OFFLINE at t=970 while both agents were occupied processing at the outpost, and it never recovered before death at t=1122.",
+  "why": "The controller's single-slot batching and reactive, one-lane-at-a-time refill strategy left thermal unattended for the entire span from t=636 to t=970 while both agents chased the power crisis, so thermal's runway ran out with no gather or deposit dispatched to it."
+ },
+ "turning_point_tick": 726,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_realized",
+   "definition": "actual gather count per cycle compared against node-available batch size (4), from the T cycle table slots/trip field.",
+   "why": "Both agents ran slots/trip={1: 2} for the whole episode despite 4-slot capacity and healthy nodes, a stark underuse of batching that likely drove the double lane collapse.",
+   "evidence_ticks": [
+    0,
+    1122
+   ]
+  },
+  {
+   "name": "lane_service_alternation_gap",
+   "definition": "ticks elapsed between successive deposits into a given lane, compared to that lane's runway at the time.",
+   "why": "Thermal received one deposit at t=635ish (via A1.C1 t=82-660) and then none until death, a gap far exceeding its runway once power became the sole focus.",
+   "evidence_ticks": [
+    82,
+    970
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     970,
+     1122
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1122
+    ],
+    "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     726,
+     1044
+    ],
+    "quote": "power OFFLINE 318t | at onset: A0 Z3 gather:started, A1 Z4 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1122
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1122
+    ],
+    "quote": "idle=902t (80.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1122
+    ],
+    "quote": "turns: decision=42 dispatch=20 dispatch_all=20 observe=22"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     67,
+     67
+    ],
+    "quote": "Zones 5-6: Resources locked (thaw < 0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1122
+    ],
+    "quote": "fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1122
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     726,
+     1122
+    ],
+    "quote": "integrity 100.0->0.0 over 17 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     68,
+     635
+    ],
+    "quote": "A0.C1 Z0>Z3 14t | gather x1 node10 cryo 5u | >Z0 60t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the node at Z3/Z4 have supply for more than 1 slot per gather call, or was the single-slot gather a mechanics limit rather than a controller choice?",
+  "Why did the controller never dispatch a gather targeting thermal resources after t=660 despite reasoning explicitly about thermal's declining runway at t=982?",
+  "What caused the 533-tick and 536-tick idle spans in cycle 1 for both agents given only 5 dispatch turns each?"
+ ],
+ "instrument_concerns": [
+  "The episode has zero compactions and zero fails, so summary-based codes (META.state_error, META.summary_unavailable) are not applicable; this may undercount instrument-driven behavior given the low overall turn count (42 decisions in 1122 ticks)."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, clean two-cycle-per-agent episode with full R-section reasoning available, making causal attribution unusually clear: the model correctly identified power as the binding lane at t=67 and t=635 but its single-slot batching and total neglect of thermal after the first cycle produced a textbook multi-lane collapse. The mean_cycle of ~520-526t against a 98-tick DP loop suggests the model's cycle time itself, not batch size alone, was the dominant driver of the lane starvation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7a08d197ff1b22b8b31fa45097073dc5d790e3c4ff11f7e8740daa1a80642a66",
+  "usage": {
+   "inputTokens": 12086,
+   "outputTokens": 4173,
+   "totalTokens": 27060,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.10209,
+  "wall_s": 38.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:48:46Z"
+ }
+}

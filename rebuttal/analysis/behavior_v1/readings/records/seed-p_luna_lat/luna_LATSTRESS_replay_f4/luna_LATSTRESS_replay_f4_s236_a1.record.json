@@ -1,0 +1,416 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f4/s236_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1327,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      939,
+      1268
+     ],
+     "quote": "gather x1 node8 xeno"
+    },
+    {
+     "ticks": [
+      885,
+      1299
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1327
+     ],
+     "quote": "lane_mix={'thermal': 3, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1327
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1327
+     ],
+     "quote": "idle=1095t (82.5% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1327
+     ],
+     "quote": "idle=1122t (84.6% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      973,
+      973
+     ],
+     "quote": "gather(resource_node=10) -> started +34t STALE(arrival_bet,age=88)"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 12/31 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      822,
+      1327
+     ],
+     "quote": "power OFFLINE 422t | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      1219,
+      1327
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      1024,
+      1024
+     ],
+     "quote": "move_to(target_zone=0) -> pending +24t STALE(ended,age=24)"
+    },
+    {
+     "ticks": [
+      1050,
+      1050
+     ],
+     "quote": "move_to(target_zone=0) -> pending +25t STALE(ended,age=76)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      552,
+      552
+     ],
+     "quote": "power first < 25% of max (6.27/30)"
+    },
+    {
+     "ticks": [
+      885,
+      1299
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1327,
+      1327
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      822,
+      1327
+     ],
+     "quote": "integrity 100.0->0.0 over 16 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_abort_both_agents",
+   "definition": "both agents' final cycle is aborted with no gather at end of episode",
+   "evidence": [
+    {
+     "ticks": [
+      1269,
+      1327
+     ],
+     "quote": "ABORTED no gather"
+    },
+    {
+     "ticks": [
+      1300,
+      1327
+     ],
+     "quote": "ABORTED no gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode collapses early: by t=1025 power is already offline (0.0/30) while thermal and biofilter remain marginal, and integrity begins falling from t=822 (E.3) after power first hits zero at t=822 (E.4). Both agents ran only three cycles each over 1327 ticks, with A0 idle 82.5% (idle=1095t) and A1 idle 84.6% (idle=1122t), and their trips shrank to single-slot gathers by cycle 2 (t=939-1268 gather x1, t=885-1299 gather x1). Twelve of 31 dispatches were flagged STALE (E.2), including a run of five consecutive stale dispatches from t=973 to t=1120 that kept the controller committing to already-invalid arrival bets while power stayed at zero. Thermal then goes offline at t=1219 (E.6), producing a brief two-lane-offline window before power's temporary recovery at t=1244 (E.8) and its final collapse at t=1327 (E.10), killing the run with integrity at 0.00 (t=1327).",
+ "notable_failure": {
+  "ticks": [
+   973,
+   1120
+  ],
+  "what": "Five consecutive dispatches (t=973, 999, 1024, 1050, 1087, 1120) were issued on stale bases (arrival_bet or ended flags, ages 24-88 ticks) while power was already offline.",
+  "why": "The replay clock advances world time during each decision; because the controller kept dispatching moves/gathers/processes based on outdated position/status assumptions, it never redirected effort to refill the critical power lane before thermal also went offline at t=1219, compounding the collapse."
+ },
+ "turning_point_tick": 822,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_run_length",
+   "definition": "longest consecutive run of STALE-flagged dispatch turns per agent, from the X step list flags",
+   "why": "This episode shows a 5-consecutive-stale-dispatch run (t=973-1120) coinciding with the lane collapse, suggesting stale-basis runs predict imminent lane failure better than isolated stale counts",
+   "evidence_ticks": [
+    973,
+    999,
+    1024,
+    1050,
+    1087,
+    1120
+   ]
+  },
+  {
+   "name": "idle_fraction_post_offline",
+   "definition": "fraction of ticks each agent is idle after the first lane offline event, from cycle table idle spans and M offline lines",
+   "why": "Both agents were idle over 80% overall (idle=1095t, idle=1122t) and much of that idle mass sits after t=822 when power first went offline, suggesting no reactive urgency after the first failure",
+   "evidence_ticks": [
+    822,
+    1327
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1025,
+     1025
+    ],
+    "quote": "30% T=4.4/30 P=0.0/30(OFF) B=8.7/30 I=64.3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     939,
+     1268
+    ],
+    "quote": "gather x1 node8 xeno"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     822,
+     822
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1327
+    ],
+    "quote": "deposits by 2000/4000/8000/final=7/7/7/7"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1327
+    ],
+    "quote": "idle=1122t (84.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1327
+    ],
+    "quote": "idle=1095t (82.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 12/31 dispatch turns (basis action already ended: 4; arrival bets while basis showed en route: 8; failed among stale: 0; basis age p50=48 max=88 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1327
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     973,
+     1120
+    ],
+    "quote": "gather(resource_node=10) -> started +34t STALE(arrival_bet,age=88)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1327,
+     1327
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1327
+    ],
+    "quote": "mean_cycle=421t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller receive any explicit signal about power's critical status before t=822 that it failed to act on, or was the low observe rate (12 total) blinding it to the drain?",
+  "What caused A0's C3 and A1's C3 cycles to abort with no gather at t=1269-1327 and t=1300-1327 -- was this the harness terminating in-flight actions at horizon/death rather than a controller decision?",
+  "Was the 5-run of stale dispatches (t=973-1120) a consequence of the realized_gap=41.30 exceeding the LATSTRESS holdable gap (~8.8), i.e. purely a clock artifact rather than a modeling failure?"
+ ],
+ "instrument_concerns": [
+  "realized_gap=41.30 vastly exceeds the LATSTRESS holdable dispatch gap (~8.8 per rubric), meaning most of the observed staleness and idle time may be clock-driven rather than controller-driven, complicating attribution of R7/R9 failures to the model versus the arm.",
+  "Both agents' final cycles (A0.C3, A1.C3) are marked ABORTED with no gather with minimal turn detail, leaving unclear whether this was a controller choice or a harness-forced termination at death."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, early loss (1327/3500 ticks, 0.38 of horizon) driven by power lane starvation compounding into thermal failure. The digest shows heavy staleness (12/31 dispatches) and very high idle fractions for both agents (82.5%, 84.6%), consistent with a replay arm where the realized gap (41.30) is roughly 4.7x the LATSTRESS holdable gap (8.8), suggesting the clock rather than pure strategy choice is the dominant driver of the collapse. Batching never exceeds x2-x3 slots and degrades to x1 in the second cycle for both agents, well short of the DP's 4-slot standard.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "85e6464c6cb82ba531e6c3e65cf30e7270d805985c914e91b49bb5fa5ba5bead",
+  "usage": {
+   "inputTokens": 6164,
+   "outputTokens": 4065,
+   "totalTokens": 18786,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08203,
+  "wall_s": 37.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:34:31Z"
+ }
+}

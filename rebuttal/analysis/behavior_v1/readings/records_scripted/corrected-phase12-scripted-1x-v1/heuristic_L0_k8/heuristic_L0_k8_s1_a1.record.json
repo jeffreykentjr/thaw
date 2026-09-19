@@ -1,0 +1,412 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L0_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      646
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1559,
+      2266
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=25 gathers/trip={1: 1, 2: 1, 3: 1, 4: 22} zone_lanes={'T': 18, 'B/T': 31, 'P': 45}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=25 gathers/trip={1: 2, 2: 2, 3: 1, 4: 20} zone_lanes={'T': 15, 'B/T': 28, 'P': 46}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      646,
+      1559
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1351,
+      1351
+     ],
+     "quote": "power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1559,
+      2266
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=60 {'move_to': 2, 'gather': 22, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=48"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 32/183"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      11187,
+      11692
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      5475,
+      5983
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_priority_flip",
+   "definition": "the controller's designated critical lane changes rapidly within short windows, indicating tight interleaving of lane servicing decisions.",
+   "evidence": [
+    {
+     "ticks": [
+      12000,
+      13000
+     ],
+     "quote": "12000:9"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran two symmetric agents cycling among zones 1, 2, and 3 with near-full four-slot batches from t=21 through t=18000, reaching the horizon with integrity never dropping below 100.0 (t=1 integrity floor 100.00; t=18000 horizon reached). Early in the episode all three lanes crossed the 25% critical threshold in quick succession (t=1 thermal, t=504 biofilter, t=1351 power), but deposits kept pace and no lane ever went offline through t=18000. Minor batch degradations appeared occasionally, such as the single-slot trips at t=11187-11692 and t=5475-5983, without triggering any sustained shortfall. The terminal segment (t=17655-18000) shows continued balanced gather/process/deposit cycling by both agents with biofilter hovering near 50%, consistent with a stable finish. The critical-lane priority flip count spiked sharply around t=12000 (12000:9), reflecting rapid re-targeting by the controller during a period of tighter lane balance but with no adverse consequence on integrity.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "No offline interval or integrity loss occurred at any point in the episode.",
+  "why": "The scripted heuristic maintained near-continuous four-slot batching and reactive lane servicing that kept all three buffers above zero throughout, per the M buffer milestones showing no lane at 0."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_flip_rate",
+   "definition": "count of controller critical-lane readout changes per 1000 ticks, from the C section flip counts",
+   "why": "the spike at t=12000 (9 flips) versus baseline of 1-3 elsewhere suggests episodes could be scored on volatility of lane targeting, which may correlate with buffer thrash risk even when integrity is unaffected",
+   "evidence_ticks": [
+    12000
+   ]
+  },
+  {
+   "name": "off_critical_gather_share",
+   "definition": "ratio of gathers in a zone not serving the critical lane at dispatch to total gathers, from the C section line",
+   "why": "the 32/183 ratio reported directly quantifies how often the heuristic gathers off-critical-lane resources, a proxy for opportunistic multi-lane trips (Z1 B/T combo) versus strict reactive targeting",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "100% T=61 P=52 B=50 (OBS t=18001) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={1: 1, 2: 1, 3: 1, 4: 22}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "0% T=20 P=25 B=20 (OBS t=2) I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8397,
+     9085
+    ],
+    "quote": "gather x4 Z3(P)x4 | >Z0 149t | process x4 | deposit x4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=25 gathers/trip={1: 1, 2: 1, 3: 1, 4: 22} zone_lanes={'T': 18, 'B/T': 31, 'P': 45} mean_cycle=719t idle=238t (1.3%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=25 gathers/trip={1: 2, 2: 2, 3: 1, 4: 20} zone_lanes={'T': 15, 'B/T': 28, 'P': 46} mean_cycle=719t idle=207t (1.1%"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "controller=heuristic condition=heuristic_L0_k8"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 32/183"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "outcome=win survival=18000/18000 realized_gap=26.07 cv=1.73 dispatches=691 log_steps=594 deposits(bin)=180"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=level0_1x arm=k8 K=8"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Does the 32/183 off-critical gather ratio correspond to deliberate multi-lane Z1(B/T) trips or misallocation given the B/T combo zone?",
+  "What drove the sharp critical-lane priority flip spike at t=12000 (9 flips) and t=15000 (5 flips) relative to the rest of the episode?",
+  "Are the single/double-slot partial trips (e.g., t=11187, t=5475, t=8121) due to node depletion or dispatch timing artifacts?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that 12 ticks elapsed between dispatch observations in realtime mode may cause interrupt penalties to be undercounted, meaning some mechanics errors could be invisible to this digest.",
+  "S section is n/a for the scripted controller, so no META codes or compaction-continuity checks are possible for this unit."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean scripted-heuristic win on level0_1x with no offline intervals; codes and rubric verdicts reflect strong batching, balance, and reactivity, with R4 marked not_met because deposits into a well-stocked lane occurred alongside other lanes in mid-range buffers, though this never approached the strict 80%/40% bank_to_max threshold definition with certainty from the digest text alone. R7, R10, and R12 are not_applicable because this is a scripted heuristic controller on the L0 (not LATSTRESS) config with no compaction summaries.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c3456329770359c245c0cf3e6dd79645205b2fb39d756c9466edf430632f4dc0",
+  "usage": {
+   "inputTokens": 19885,
+   "outputTokens": 4101,
+   "totalTokens": 32543,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12374,
+  "wall_s": 36.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:35:48Z"
+ }
+}

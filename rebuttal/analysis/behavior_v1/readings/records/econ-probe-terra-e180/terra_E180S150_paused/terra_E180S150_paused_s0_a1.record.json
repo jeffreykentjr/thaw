@@ -1,0 +1,414 @@
+{
+ "unit_id": "econ-probe-terra-e180/terra_E180S150_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      751
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      3,
+      657
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      751
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=20 slots/trip={2: 1, 4: 19} lane_mix={'thermal': 46, 'biofilter': 32}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=19 slots/trip={4: 19} lane_mix={'power': 76}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 0% T=20.0/100 P=25.0/100 B=20.0/100 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      4035,
+      4035
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.2"
+    },
+    {
+     "ticks": [
+      4356,
+      5289
+     ],
+     "quote": "A1.C8 Z0>Z4 370t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      13077,
+      13077
+     ],
+     "quote": "node 9 (ore, Z2) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      13303,
+      18000
+     ],
+     "quote": "A0.C20 Z0>Z1 269t | gather x4 node7x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1388,
+      1388
+     ],
+     "quote": "Agent 0 is the Z1 mixed runner: gather 2 ore + 2 xeno, return, process/deposit all, then repeat. This provides thermal and biofilter."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      12228,
+      12228
+     ],
+     "quote": "Biofilter buffer is ~46 and drains only .0031/tick, so it has >14k ticks of runway"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.dynamic_lane_switch_on_depletion",
+   "definition": "an agent switches its gathering node/lane when its primary node depletes, without controller error, based on compaction-stated reasoning",
+   "evidence": [
+    {
+     "ticks": [
+      12228,
+      12228
+     ],
+     "quote": "Strategic change: Z1 ore became too depleted to sustain two ore slots per trip"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran a stable two-lane split from the start, with A0 running Z1 mixed ore/xeno trips for thermal and biofilter (t=2-751 onward) while A1 ran Z3 crystal trips for power (t=3-657 onward). When node 10 depleted near t=4035, A1 was reassigned to the farther Z4 node 11 by t=4356-5289, and later A0 shifted from a depleted Z2 ore node (t=13077) back to Z1 ore-only trips by t=13303-18000. Both lanes were kept well above zero throughout, with the buffer milestones never showing any subsystem below 25% after the initial state at t=1, and integrity holding at 100.0 through t=18000. The episode ended in a clean win at t=18000 with power at its lowest reported value (5.7/100) but still online, following the final deposit sequence beginning at t=16241.",
+ "notable_failure": {
+  "ticks": [
+   15821,
+   18000
+  ],
+  "what": "Power buffer drew down to 5.7/100 by the horizon (t=18000), the lowest of any lane, following the final A1 crystal run and large advance_ticks jumps (t=16336, t=17336) that consumed most of the remaining power buffer.",
+  "why": "The controller front-loaded deposits earlier but let the final power delivery run close to the wire with large uninterrupted advance_ticks calls, leaving little margin had the horizon been slightly longer."
+ },
+ "turning_point_tick": 12228,
+ "metric_ideas": [
+  {
+   "name": "lane_reassignment_lag",
+   "definition": "ticks between a node-depletion event line (E.<n> depleted to X) and the next cycle line gathering from a different node for that agent",
+   "why": "This episode shows two clean reassignments (t=4035 to t=4356, t=13077 to t=13303) that could be quantified for cross-episode comparison of ADAPT.node_reassign_prompt timing",
+   "evidence_ticks": [
+    4035,
+    4356,
+    13077,
+    13303
+   ]
+  },
+  {
+   "name": "terminal_buffer_margin",
+   "definition": "minimum lane buffer value in the last 5% of horizon ticks divided by buffer_max",
+   "why": "Power fell to 5.7/100 by t=18000 despite a clean win, showing safety margin can be thin even in WIN.clean episodes",
+   "evidence_ticks": [
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=18000 100% T=25.5/100 P=5.7/100 B=28.1/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=20 slots/trip={2: 1, 4: 19}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12885,
+     13302
+    ],
+    "quote": "A0.C19 Z0>Z2 160t | gather x2 node9x2 ore 8u | >Z0 160t | process x2 | deposit x2 thermal [T 42.4->45.2]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=19 slots/trip={4: 19} lane_mix={'power': 76} mean_cycle=946t idle=973t (5.4% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:32 A1:34"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=906 dispatch=540 dispatch_all=540 observe=4 clock=362"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     15773,
+     15773
+    ],
+    "quote": "Z5/Z6 remain inaccessible because thaw is always 0."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatch=540 dispatch_all=540 observe=4 clock=362 get_rules=0 no_tool=1 fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1388,
+     15773
+    ],
+    "quote": "compactions=11 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m180_s150_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the bank_to_max deposit at t=12885-13302 (thermal banked past 40+ while power was at 31.63 per S.9) a deliberate lane-priority tradeoff or an artifact of the Z2 ore switch?",
+  "Did the large advance_ticks calls at t=16336 and t=17336 represent an intentional end-game strategy or a compaction-driven miscalculation of remaining runway?",
+  "What was the exact per-agent idle breakdown driving A1's 973t idle (5.4%) versus A0's 25t idle (0.1%)?"
+ ],
+ "instrument_concerns": [
+  "32/540 dispatch turns flagged STALE-basis at t=0 (E.1), but no failures resulted; the digest does not show whether any stale dispatch caused a suboptimal cycle.",
+  "The step list was moved to a sidecar (compressed=X step list moved to sidecar), so per-step dispatch detail for STALE flags could not be directly verified against cycle lines in this digest."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clean, well-documented paused-arm win with explicit lane role assignment maintained across all 11 compactions (t=1388 to t=15773), consistent node-depletion-driven reassignments (t=4035, t=13077), and no failed preconditions, interrupts, or observe loops. The only rubric friction is R4 (bank_to_max), visible in the thermal-heavy late-game deposits at t=11858-13302 while power sat lower per S.9/S.10 compaction summaries.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7c649ab22bfaca3e0dde3c8c40b2ad36d9b7b786313f421530cad872e3edbff5",
+  "usage": {
+   "inputTokens": 22100,
+   "outputTokens": 4037,
+   "totalTokens": 34694,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12942,
+  "wall_s": 35.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:15:01Z"
+ }
+}

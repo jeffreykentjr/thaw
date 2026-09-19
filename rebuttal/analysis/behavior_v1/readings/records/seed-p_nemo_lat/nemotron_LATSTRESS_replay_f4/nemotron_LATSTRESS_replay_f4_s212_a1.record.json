@@ -1,0 +1,412 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s212_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 950,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      66,
+      66
+     ],
+     "quote": "t=66-950 A0.C1 Z0>Z3 17t | gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      83,
+      83
+     ],
+     "quote": "t=83-950 A1.C1 Z0>Z4 36t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "t=0-950 A0 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "t=0-950 A1 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      65,
+      65
+     ],
+     "quote": "Let me send both agents to gather CryoCrystal. I'll send agent 0 to Zone 3 and agent 1 to Zone 4 to maximize parallel gathering."
+    },
+    {
+     "ticks": [
+      447,
+      447
+     ],
+     "quote": "t=447 power first < 25% of max (7.41/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      447,
+      447
+     ],
+     "quote": "t=447 power first < 25% of max (7.41/30)"
+    },
+    {
+     "ticks": [
+      629,
+      629
+     ],
+     "quote": "t=629 A0 move_to(target_zone=0) -> pending +46t [T 4.88 P 0.20 B 13.04]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      664,
+      950
+     ],
+     "quote": "t=664-950 power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 R4>Z3@0.10 move:pending"
+    },
+    {
+     "ticks": [
+      840,
+      950
+     ],
+     "quote": "t=840-950 thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 Z0 process:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      664,
+      950
+     ],
+     "quote": "t=664-950 E.2 integrity 100.0->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      840,
+      840
+     ],
+     "quote": "t=840 E.5 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 Z0 process:started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      629,
+      629
+     ],
+     "quote": "This confirms our strategy was correct - power has the shortest runway and needs immediate attention."
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      65,
+      65
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "turns: decision=30 dispatch=14 dispatch_all=14 observe=16 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.full_batch_before_return",
+   "definition": "Agent completes all four gather slots at the far node before beginning the return trip, even as both power and thermal buffers approach zero, rather than returning early with a partial load to make an emergency deposit.",
+   "evidence": [
+    {
+     "ticks": [
+      518,
+      518
+     ],
+     "quote": "t=518 R.19 | Now let me have agent 1 gather again from node 11 to fill their last slot."
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents launched a single symmetric 4-slot gathering cycle at t=66 and t=83, respectively, and did not return to the outpost until roughly t=629-663, well after power's buffer had already crossed critical thresholds at t=447 and t=583. The controller explicitly reasoned at t=65 that power had the shortest runway, yet let both agents finish a full four-gather cycle before returning, so power went OFFLINE at t=664 while agents were still mid-transit. Thermal followed it offline at t=840 while both agents were processing at the outpost, producing a multi-lane collapse (t=840-950) that dragged integrity from 100 to 0 by t=950. The episode ended in loss at t=950 with both thermal and power offline, the two subsystems that had been neglected during the long single 4-slot batch cycle that began at t=66/t=83.",
+ "notable_failure": {
+  "ticks": [
+   447,
+   664
+  ],
+  "what": "Controller recognized at t=65 that power had the shortest runway, but committed both agents to a full four-gather-slot cycle at zones 3 and 4, delaying their return until t=629-663, by which point power had already gone offline at t=664.",
+  "why": "The plan to batch four slots per trip (for efficiency) was not revised even as power crossed below 25% (t=447) and 10% (t=583) of buffer_max mid-cycle, showing the controller prioritized batch completion over reactive lane rescue despite stated awareness of the runway risk."
+ },
+ "turning_point_tick": 447,
+ "metric_ideas": [
+  {
+   "name": "mid_trip_lane_criticality_override_rate",
+   "definition": "fraction of gather trips that continue to full batch size after a lane crosses the 25%-of-max threshold observed during that trip, computed from M milestone ticks versus cycle table gather counts",
+   "why": "This episode shows a controller that noticed the critical threshold cross (t=447) but did not cut the batch short, continuing to a fourth gather at t=518 before returning",
+   "evidence_ticks": [
+    447,
+    518,
+    583
+   ]
+  },
+  {
+   "name": "offline_onset_to_deposit_lag",
+   "definition": "ticks between a lane going OFFLINE (M line) and the next successful deposit event into that lane",
+   "why": "power went offline at t=664 but the agents did not reach the outpost to process/deposit until t=799-839, and no deposit into power completed before thermal also failed at t=840",
+   "evidence_ticks": [
+    664,
+    799,
+    839,
+    840
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     66,
+     66
+    ],
+    "quote": "t=66-950 A0.C1 Z0>Z3 17t | gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     664,
+     664
+    ],
+    "quote": "t=664 power OFFLINE (buffer 0.00) | agents: A0 Z0 move, A1 R4>Z3@0.10 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "idle=694t (73.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=29 p90=45 max=51 over 30 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 unit_id=seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s212_a1 model=nvidia.nemotron-super-3-120b"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     664,
+     950
+    ],
+    "quote": "t=664-950 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "mean_cycle=884t idle=694t (73.1% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did any deposit into power or thermal actually occur before death, given process actions started at t=799 and t=839 but no deposit event is logged before terminal_state at t=952?",
+  "What determined the choice to send agents to zones 3 and 4 rather than checking runway again before committing to the fourth gather at t=485-518?",
+  "Was thermal's drain accelerated by the power-offline processing penalty (2x process time) mentioned at t=703, contributing to its own offline at t=840?"
+ ],
+ "instrument_concerns": [
+  "Only one full cycle per agent is recorded in the trip/cycle table (A0.C1, A1.C1) for a 950-tick episode, so the digest may be truncating additional partial activity near death.",
+  "No deposit events appear in the E or X logs despite process actions starting at t=799 and t=839, leaving deposit outcomes for those processed goods unclear from this digest."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-cycle death: the controller planned rationally (identified power as shortest runway at t=65) but executed a rigid full-batch gather-return-process sequence that could not react fast enough under the replay clock's latency cost (p50=29, max=51 ticks per turn), producing exactly the LATSTRESS failure mode the rubric predicts for realized gap above the ~8.8 holdable threshold (realized_gap=59.54 here, ~6.8x the holdable gap).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4c82ca9c323b639ad9a50a02251bb2d323585162e7bd00d1b8f3485422850845",
+  "usage": {
+   "inputTokens": 8322,
+   "outputTokens": 4246,
+   "totalTokens": 21125,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.19527,
+  "wall_s": 39.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:38:19Z"
+ }
+}

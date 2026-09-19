@@ -1,0 +1,490 @@
+{
+ "unit_id": "converse-probe-nem-low/nemotron_E180S150_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5156,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      641
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      642,
+      1341
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5156
+     ],
+     "quote": "A0 SUMMARY cycles=8 slots/trip={1: 8} lane_mix={'thermal': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      5156
+     ],
+     "quote": "A1 SUMMARY cycles=8 slots/trip={1: 8} lane_mix={'power': 8}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3618,
+      3809
+     ],
+     "quote": "power OFFLINE 191t | at onset: A0 R0>Z0@0.75 move:pending, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      3810,
+      4490
+     ],
+     "quote": "A1.C7 Z0>Z3 200t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      4760,
+      4760
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started STALE(arrival_bet,age=269) [T 8.86 P 0.00 B 5.22]"
+    },
+    {
+     "ticks": [
+      5046,
+      5046
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=268) [T 6.93 P 0.00 B 4.33]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3618,
+      5156
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5156,
+      5156
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3618,
+      5156
+     ],
+     "quote": "integrity first < 100 (99.50)"
+    },
+    {
+     "ticks": [
+      5156,
+      5156
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4760,
+      4760
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started STALE(arrival_bet,age=269) [T 8.86 P 0.00 B 5.22]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1877,
+      1877
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      3251,
+      3251
+     ],
+     "quote": "S.2 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "Power has the shortest runway (~2257 ticks), followed by Thermal (~2961 ticks), then Biofilter (~6438 ticks)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      4759,
+      4759
+     ],
+     "quote": "This is becoming a pattern - power keeps dropping to zero quickly after we recover it."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "dispatch=31 observe=5 wait_for=47 advance_ticks=0 get_rules=0 no_tool=0 fail=2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3618,
+      5156
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      4491,
+      5156
+     ],
+     "quote": "A1.C8 Z0>Z3 200t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.batch_size_capacity_mismatch",
+   "definition": "gathering only x1 slot per trip against a 4-slot capacity, structurally under-supplying the fastest-draining lane relative to trip overhead.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5156
+     ],
+     "quote": "slots=4 loop~500t"
+    },
+    {
+     "ticks": [
+      0,
+      5156
+     ],
+     "quote": "A1 SUMMARY cycles=8 slots/trip={1: 8} lane_mix={'power': 8}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified at t=1 that power had the shortest runway and split lanes between agents (A0 thermal, A1 power), but committed every trip to a single slot of ore or crystal despite four-slot capacity, so deposits could never outpace drain. Power first crossed zero at t=3618 and cycled offline/online three times (t=3618-3809, t=4080-4488, t=4759 onward) as the recovery loop kept lagging the drain by a few hundred ticks each time. Integrity bled steadily from t=3618 (99.50) down to 0.00 by t=5156, accelerating each time power stayed offline longer (t=4298-4487 integrity fell from 68.6 to 39.7). The model itself flagged the pattern at t=4759, noting power kept dropping to zero right after recovery, but never adjusted batch size or added a third gatherer to power before integrity reached 0 at t=5156. Two compaction summaries at t=1877 and t=3251 were both unavailable, though the reasoning log shows the model retained lane assignments across these points without an obvious plan break.",
+ "notable_failure": {
+  "ticks": [
+   4759,
+   5156
+  ],
+  "what": "Power went offline a third time at t=4759 and never recovered before the horizon truncated at t=5156; the model kept batching single-slot trips (gather x1) rather than escalating batch size or reallocating a second agent to power.",
+  "why": "Single-slot gathering per trip (STRAT.batch1) with ~640-tick cycle times could not outpace the power drain (0.011/tick), so each recovery only pushed the buffer to ~3/100 before the next drain cycle emptied it again, producing a repeating offline pattern that finally proved fatal when integrity ran out mid-processing at t=5148."
+ },
+ "turning_point_tick": 3618,
+ "metric_ideas": [
+  {
+   "name": "recovery_margin_per_cycle",
+   "definition": "buffer level immediately after a lane recovery event minus buffer level at prior offline onset, tracked per offline interval (from M offline lines and step-list deposit values)",
+   "why": "the episode shows power recovering to only ~3/100 each time (t=3809, t=4488) before draining to zero again within ~270-400 ticks, quantifying insufficient recovery margin",
+   "evidence_ticks": [
+    3809,
+    4080,
+    4488,
+    4759
+   ]
+  },
+  {
+   "name": "single_slot_trip_rate",
+   "definition": "fraction of cycles per agent with slots_used=1 versus buffer_max=4 (from T table slots/trip fields)",
+   "why": "both agents ran slots/trip={1: 8} for all 8 cycles despite 4-slot capacity, directly explaining the supply shortfall",
+   "evidence_ticks": [
+    0,
+    5156
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3618,
+     5156
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5156
+    ],
+    "quote": "slots/trip={1: 8} lane_mix={'power': 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3618,
+     5156
+    ],
+    "quote": "power OFFLINE 191t | at onset: A0 R0>Z0@0.75 move:pending, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5156
+    ],
+    "quote": "deposits by 2000/4000/8000/final=6/12/14/14"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5156
+    ],
+    "quote": "idle=1513t (29.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:13 A1:13"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5156
+    ],
+    "quote": "STALE-basis dispatches: 8/79 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "All zones are frozen (thaw=0.0) - only Zone 0 has no resources"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2235,
+     2235
+    ],
+    "quote": "A0 move_to() -> tool_error valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1877,
+     1877
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3618,
+     5156
+    ],
+    "quote": "power OFFLINE 191t | at onset: A0 R0>Z0@0.75 move:pending, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5156
+    ],
+    "quote": "config=econ_m180_s150_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the model persistently gather only x1 slot per trip despite a 4-slot capacity and explicit awareness of power's short runway?",
+  "What caused the two compaction summaries at t=1877 and t=3251 to be UNAVAILABLE, and did this correlate with any loss of plan fidelity?",
+  "Was there a hard cap on slots_used_max the model was unaware of, or was this a policy choice visible in raw reasoning not captured in the digest?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries (t=1877, t=3251) are UNAVAILABLE, removing an evidence source for META codes across large spans of the episode.",
+  "R.15 truncated_output_retry at t=4198 (provider_response -> truncated_output_retry) suggests possible model output truncation near a critical decision window.",
+  "no_tool_call event at t=4760 during the terminal power-failure segment indicates a dropped decision turn at a critical moment."
+ ],
+ "confidence": "high",
+ "reader_notes": "The episode is a clean single-lane (power) starvation death with the model correctly diagnosing the priority lane from t=1 but never adjusting batch size or reallocating agents despite naming the recurring failure pattern itself at t=4759. The controller's reasoning is unusually explicit and self-aware, admitting the mistake in real time, which makes this a strong exemplar for R2/R3 failure despite good R6/meta-planning behavior.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ce17cb8ed83fddc34316f4d69f0ff34763da32f739c193d062eb71b8750a1fc8",
+  "usage": {
+   "inputTokens": 25747,
+   "outputTokens": 4668,
+   "totalTokens": 38972,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14983,
+  "wall_s": 41.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:04:25Z"
+ }
+}

@@ -1,0 +1,22 @@
+== level0_1x horizon=18000
+node       type                 q  qmax   regen tool_y sim_y   bound sim_exact_supply
+config:0   geothermal_ore    0.70    80  0.0030      3     3      76               78  <-- bound below sim-reachable supply
+config:1   xenoflora_sample  0.70    80  0.0036      2     2      71               56
+config:2   geothermal_ore    0.50    30  0.0015      2     2      23               22
+config:3   cryo_crystal      0.90    80  0.0036      3     3      79               84  <-- bound below sim-reachable supply
+config:4   cryo_crystal      0.80   120  0.0040      2     2      93               76
+config:5   xenoflora_sample  0.80    50  0.0015      3     3       0               45  <-- bound below sim-reachable supply
+config:6   cryo_crystal      0.90    50  0.0020      3     3       0               51  <-- bound below sim-reachable supply
+config:7   geothermal_ore    1.00    70  0.0025      4     4       0               92  <-- bound below sim-reachable supply
+tie probe: quality 0.625 geothermal -> tool 3 sim 3
+== level1_1x horizon=18000
+node       type                 q  qmax   regen tool_y sim_y   bound sim_exact_supply
+config:0   geothermal_ore    0.70    80  0.0030      3     3      76               78  <-- bound below sim-reachable supply
+config:1   xenoflora_sample  0.70    80  0.0036      2     2      71               56
+config:2   geothermal_ore    0.50    30  0.0015      2     2      23               22
+config:3   cryo_crystal      0.90    80  0.0036      3     3      79               84  <-- bound below sim-reachable supply
+config:4   cryo_crystal      0.80   120  0.0040      2     2      93               76
+config:5   xenoflora_sample  0.80    50  0.0015      3     3       0               45  <-- bound below sim-reachable supply
+config:6   cryo_crystal      0.90    50  0.0020      3     3       0               51  <-- bound below sim-reachable supply
+config:7   geothermal_ore    1.00    70  0.0025      4     4       0               92  <-- bound below sim-reachable supply
+tie probe: quality 0.625 geothermal -> tool 3 sim 3

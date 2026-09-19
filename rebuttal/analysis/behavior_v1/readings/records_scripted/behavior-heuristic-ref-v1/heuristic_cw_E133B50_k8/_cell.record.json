@@ -1,0 +1,229 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E133B50_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13081,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_aggregate_only",
+   "definition": "digest contains only cell-level aggregate statistics across seeds, no per-agent cycle table, event log, or controller turn data",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13081
+     ],
+     "quote": "t=0-13081 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k8 seeds=3 errors=0 config=econ_m133_b50_1x"
+    }
+   ]
+  },
+  {
+   "code": "EMG.uniform_seed_outcome",
+   "definition": "all seeds in the cell produced identical outcome, first-offline lane, deposit counts, and cycle length, indicating deterministic or near-deterministic policy behavior",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13081
+     ],
+     "quote": "t=0-13081 seed=1 outcome=loss first_offline=power deposits={'2000': 16, '4000': 32, '8000': 59, '18000': 76} cycle_med=592 idle=0.000"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=0-13081 all three seeds of the heuristic controller on econ_m133_b50_1x ended in loss at the identical terminal tick of 13081, well short of the 18000 horizon. At t=0-13081 the first-offline-lane histogram shows power:3, meaning power was the lane that failed first in every seed. Deposit accumulation by tick was identical across seeds at t=2000, t=4000, and t=8000 (16, 32, 59 deposits respectively), suggesting a fixed deterministic dispatch policy rather than adaptive behavior. Idle fraction stayed at 0.000 across the whole run, indicating the heuristic never left agents idle at t=0-13081, yet this continuous activity was insufficient to prevent power lane collapse. The rubric prediction that dp_replay and heuristic K=1 meet supply sufficiency (R1) on every lane is directly contradicted here since all three seeds died with power as the killing lane at t=13081.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   13081
+  ],
+  "what": "all three seeds died with power as the first-offline lane at t=13081, well before the 18000-tick horizon",
+  "why": "the digest provides only aggregate deposit-by-tick and cycle-length statistics, not per-lane buffer or event data, so the underlying mechanism of the power-lane starvation cannot be determined from this digest alone"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "lane_specific_deposit_share",
+   "definition": "fraction of total deposits directed to the power lane versus thermal and biofilter, computed from per-lane deposit counts in the trace, not just aggregate deposit totals",
+   "why": "the digest's aggregate deposits-by-tick figures do not break out per-lane amounts, yet power was the uniform cause of death across all seeds, indicating an aggregate-only digest cannot diagnose the lane-specific supply shortfall",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k8 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 cycle-length median (median of per-seed medians): 592t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k8 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k8 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k8 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the per-lane buffer levels for thermal, power, and biofilter leading up to t=13081 in each seed?",
+  "What was the deposit rate specifically for the power lane versus thermal and biofilter across the episode?",
+  "Was there a cycle table or event log available for this cell that was excluded from the digest?",
+  "Why did errors=0 co-occur with a uniform loss across all three seeds if the heuristic is supposed to be near-optimal per the rubric (R1, R11 predictions)?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only cell-level aggregate statistics (A section); no per-agent cycle table (T), event log (E), controller turn use (C), compaction summaries (S), or reasoning (R) sections are present, preventing citation of any codebook behavior codes that require cycle- or event-level evidence",
+  "The identical deposit counts, cycle medians, and idle fractions across all three seeds suggest either a fully deterministic heuristic or an aggregation artifact collapsing seed-level variance; the digest does not distinguish these"
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it is a pure cell-aggregate summary spanning three seeds of a scripted heuristic controller, with no cycle table, event log, controller-turn accounting, or model reasoning sections. Nearly all codebook codes require cycle- or event-level citations that this digest does not provide, so the codes list is empty and most rubric dimensions are marked not_applicable due to lack of evidence rather than absence of the behavior. The one clear, well-evidenced fact is that all three seeds died from power-lane starvation at the identical terminal tick 13081, which is itself notable given the rubric's prediction that the heuristic (K1-like) should meet R1 and R11 on every lane; this is a miss worth flagging for reconciliation with raw trace data.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2c5f074c76cd886f9deaf4cb28acdd8748fbb87d4dd792878322fc41e292a798",
+  "usage": {
+   "inputTokens": 470,
+   "outputTokens": 3065,
+   "totalTokens": 12092,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04995,
+  "wall_s": 27.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:06:42Z"
+ }
+}

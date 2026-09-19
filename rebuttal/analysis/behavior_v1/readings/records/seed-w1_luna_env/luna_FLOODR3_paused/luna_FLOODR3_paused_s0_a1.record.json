@@ -1,0 +1,495 @@
+{
+ "unit_id": "seed-w1_luna_env/luna_FLOODR3_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12708,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      774,
+      1538
+     ],
+     "quote": "gather x4 node9x4 xeno 20u"
+    },
+    {
+     "ticks": [
+      2638,
+      3249
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12708
+     ],
+     "quote": "A0 SUMMARY cycles=12 slots/trip={0: 1, 2: 3, 4: 8} lane_mix={'thermal': 18, 'biofilter': 20}"
+    },
+    {
+     "ticks": [
+      0,
+      12708
+     ],
+     "quote": "A1 SUMMARY cycles=10 slots/trip={0: 1, 1: 1, 3: 1, 4: 7} lane_mix={'power': 25, 'thermal': 7}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      6319,
+      6319
+     ],
+     "quote": "power first < 25% of max (12.19/50)"
+    },
+    {
+     "ticks": [
+      8950,
+      8949
+     ],
+     "quote": "gather x4 node9x4 xeno 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      12166,
+      12708
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 R5>Z0@0.11 move:pending"
+    },
+    {
+     "ticks": [
+      10410,
+      12716
+     ],
+     "quote": "A1.C10 Z0>Z4 753t | ABORTED no gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      4886,
+      8049
+     ],
+     "quote": "idle 2513t in 3 spans (long: t=5076-5818,t=5819-7380)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      7855,
+      7855
+     ],
+     "quote": "node 10 (ore, Z2) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      8950,
+      10410
+     ],
+     "quote": "gather x4 node12x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3856,
+      3856
+     ],
+     "quote": "STALE basis t=3748 showed process in flight, ended ~t=3778"
+    },
+    {
+     "ticks": [
+      3955,
+      3955
+     ],
+     "quote": "STALE basis t=3924 showed process in flight, ended ~t=3954"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      11164,
+      11164
+     ],
+     "quote": "A1 gather(resource_node=12) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12708,
+      12708
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      11164,
+      11165
+     ],
+     "quote": "A1 gather(resource_node=12) -> exhausted [T 31.18 P 4.45 B 34.32]"
+    },
+    {
+     "ticks": [
+      12166,
+      12166
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 R5>Z0@0.11 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      4818,
+      4818
+     ],
+     "quote": "Plan: Maintain all three outpost buffers with parallel resource loops. Thermal is currently healthy and biofilter adequate; power is the shortest runway, so prioritize CryoCrystal \u2192 FuelRod deliveries"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1780,
+      1780
+     ],
+     "quote": "It was mistakenly carrying old ore while gathering cryo, but inventory is valid."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.repeated_priority_no_action",
+   "definition": "controller's compaction summaries repeatedly identify a lane as critical/shortest-runway across multiple checkpoints without the corresponding agent successfully reaching that lane before death.",
+   "evidence": [
+    {
+     "ticks": [
+      4818,
+      4818
+     ],
+     "quote": "power is the shortest runway and must be prioritized"
+    },
+    {
+     "ticks": [
+      9684,
+      9684
+     ],
+     "quote": "Power ~8.59/50, critical; needs prompt FuelRod replenishment."
+    },
+    {
+     "ticks": [
+      12166,
+      12708
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with balanced parallel gathering by both agents, with power buffers healthy near t=1 and t=3555 (M lines), but power crosses below 25% at t=6319 and below 10% at t=7380, foreshadowing trouble. A flood closes route 3 at t=5077 and traps A1 mid-transit, producing a long idle span from t=5076 to t=7380 (E.8-E.10) that starves the power lane exactly when it is critical. After the route reopens at t=7380, A1 resumes cryo gathering but power never recovers above 17/50 (M milestones t=8950-t=12566), and a second flood closure at t=9555 compounds the shortfall. The terminal sequence shows A1 exhausted at t=11164 and stuck pending movement while power buffer hits 0.00 by t=11666 (terminal segment), leading to power OFFLINE at t=12166 and integrity collapsing from 100 to 0 by t=12708 (E.17, M death line), ending the episode in a loss with power as the sole killing lane.",
+ "notable_failure": {
+  "ticks": [
+   11164,
+   12708
+  ],
+  "what": "Agent 1 became exhausted while gathering at Z4 (t=11164), then stalled pending movement back to Z0 (t=11165) while power buffer drained to 0.00 by t=11666 and stayed offline through death at t=12708.",
+  "why": "The controller had repeatedly flagged power as the shortest-runway lane in compaction summaries (t=8049, t=9684) but committed the power-carrying agent to a long, energy-costly Z4 round trip without buffering enough reserve, and once the agent exhausted energy mid-cycle there was no fallback to prevent the buffer from reaching zero before A1 could return and deposit."
+ },
+ "turning_point_tick": 11164,
+ "metric_ideas": [
+  {
+   "name": "flood_idle_cost_ticks",
+   "definition": "sum of idle-span ticks overlapping a flood window per agent, computed from cycle idle spans and disaster windows in H",
+   "why": "A1's idle spans (t=5076-5818, t=5819-7380) directly overlap the flood window (t=5000-7200), quantifying lost gather time attributable to the disaster rather than controller error",
+   "evidence_ticks": [
+    5076,
+    7380
+   ]
+  },
+  {
+   "name": "runway_warning_to_offline_lag",
+   "definition": "ticks between an M milestone first flagging a lane below 25%/10% and the lane's actual offline tick",
+   "why": "power crossed below 25% at t=6319 and below 10% at t=7380 but did not go offline until t=12166, a lag of roughly 4786-5847 ticks during which corrective action was possible but insufficient",
+   "evidence_ticks": [
+    6319,
+    7380,
+    12166
+   ]
+  },
+  {
+   "name": "energy_exhaustion_recovery_time",
+   "definition": "ticks between an agent's exhausted event and its next successful action, from E log",
+   "why": "A1's exhaustion at t=11164 was followed immediately by a pending move and no further successful dispatch before death at t=12708, showing energy stall directly contributed to the terminal collapse",
+   "evidence_ticks": [
+    11164,
+    12708
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12166,
+     12708
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 R5>Z0@0.11 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     774,
+     1538
+    ],
+    "quote": "gather x4 node9x4 xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12566,
+     12566
+    ],
+    "quote": "70% T=24.2/50 P=0.0/50(OFF) B=31.1/50 I=14.1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12708
+    ],
+    "quote": "lane_mix={'thermal': 18, 'biofilter': 20}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12708
+    ],
+    "quote": "idle=5096t (40.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:26 A1:22"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12708
+    ],
+    "quote": "condition=luna_FLOODR3_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4886,
+     8049
+    ],
+    "quote": "idle 2513t in 3 spans (long: t=5076-5818,t=5819-7380)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3856,
+     3856
+    ],
+    "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     8049,
+     8049
+    ],
+    "quote": "Plan: Maintain all three outpost buffers through parallel resource loops. Power is the shortest runway and must be prioritized"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12166,
+     12166
+    ],
+    "quote": "integrity first < 100 (54.10)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12708
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever attempt a bypass route (z0->z5->z3) during the flood windows, or was waiting the only strategy used, given Z5/Z6 were thaw-gated at 0 throughout?",
+  "What was A1's exact energy trajectory leading to the t=11164 exhaustion event, and could an earlier return have avoided it?",
+  "Why did A0's final cycle (A0.C12) abort with no gather at t=12617, and what triggered the move to Z3 at that point?"
+ ],
+ "instrument_concerns": [
+  "H header WARNING notes survival_ticks=12708 vs trace last tick=12716, an 8-tick discrepancy between summary and trace.",
+  "A0.C12 and A1.C10 are both ABORTED cycles with incomplete duration data ('?t' for A0.C12), limiting precise reconstruction of the terminal segment.",
+  "The flood bypass route (z5) was never usable since Z5/Z6 remained thaw-gated at 0 throughout the episode per compaction summaries, meaning ADAPT.flood_detour was structurally unavailable despite being nominally part of FLOODR3 design."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm FLOODR3 episode where the flood disaster (route 3 closures at t=5000 and t=9500) directly disrupted the power-lane agent (A1) at the worst possible time, given power was already the shortest runway. The digest shows relatively good batching and role division early on, but repeated flood-induced idling combined with an energy exhaustion event in the terminal segment produced a slow-motion single-lane collapse. Since Z5/Z6 were thaw-gated at 0 for the whole episode, the certified bypass route was unavailable, so flood_wait was effectively the only option; this may be a structural limitation of this particular config-seed rather than a pure controller failure, though the compaction summaries never questioned this or considered getting A1 out of harm's way earlier.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4aff177df68e74dcb565e9219ca8794e0f8aa175bc998a185505bcd224b12e8f",
+  "usage": {
+   "inputTokens": 13465,
+   "outputTokens": 4952,
+   "totalTokens": 26974,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11724,
+  "wall_s": 45.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:02:59Z"
+ }
+}

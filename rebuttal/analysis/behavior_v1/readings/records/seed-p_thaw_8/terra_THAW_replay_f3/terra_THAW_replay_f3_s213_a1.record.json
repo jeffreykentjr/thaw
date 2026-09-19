@@ -1,0 +1,537 @@
+{
+ "unit_id": "seed-p_thaw_8/terra_THAW_replay_f3/s213_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      36,
+      911
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      912,
+      2029
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 4, 'thermal': 32, 'biofilter': 20}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 2, 'biofilter': 6, 'power': 56}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      912,
+      2029
+     ],
+     "quote": "deposit x2 thermal [T 14.3->19.4] deposit x2 biofilter [B 21.8->25.4]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11920,
+      13960
+     ],
+     "quote": "t=11920-13960 A0.C12 Z0>Z6 359t | gather x4 node14x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      8637,
+      8637
+     ],
+     "quote": "Drain gradually rising but current loops are keeping safe."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1823,
+      1823
+     ],
+     "quote": "STALE basis t=1779 showed process in flight, ended ~t=1809"
+    },
+    {
+     "ticks": [
+      14928,
+      14928
+     ],
+     "quote": "STALE basis t=14877 showed process in flight, ended ~t=14907"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      397,
+      397
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight (est end t=400)"
+    },
+    {
+     "ticks": [
+      16950,
+      16950
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight (est end t=16951)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3767,
+      3767
+     ],
+     "quote": "I once interrupted a process at 29/30 ticks and had to redo it."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      3767,
+      3767
+     ],
+     "quote": "Agent 0 is the thermal/biofilter runner (Z1 ore+flora)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2500,
+      2500
+     ],
+     "quote": "Output sometimes goes into first empty slot, not necessarily processed input slot; inspect inventory before deposit."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      16412,
+      16412
+     ],
+     "quote": "power first < 10% of max (4.82/50)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      17956,
+      17956
+     ],
+     "quote": "power briefly hit zero around tick 17315, causing only 0.1 integrity loss; power health is 99.97 and recovered operational immediately after deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=1133 dispatch=420 dispatch_all=421 observe=709 clock=0 get_rules=0 no_tool=0 fail=4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17956,
+      17956
+     ],
+     "quote": "Plan next: repeatedly call `observe` on either agent to advance simulation until tick 18000/win. Do not send agents out or take unnecessary actions."
+    },
+    {
+     "ticks": [
+      17714,
+      18000
+     ],
+     "quote": "A0 observe() -> ok +13t [T 25.00 P 7.17 B 29.24]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      10934,
+      10934
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      12337,
+      12337
+     ],
+     "quote": "node 10 regenerated to 5.1"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_recovery_via_far_node",
+   "definition": "controller narrowly averts lane collapse by completing a long-haul trip to a far unlocked node just before or as the lane hits zero",
+   "evidence": [
+    {
+     "ticks": [
+      16685,
+      18000
+     ],
+     "quote": "gather x5 node10x5 cryo 20u"
+    },
+    {
+     "ticks": [
+      17315,
+      17315
+     ],
+     "quote": "deposit(target=0,slot=0) -> success +15t [T 27.94 P 2.99 B 30.59]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean role split with A0 running thermal/biofilter from Z1 and later Z6 while A1 runs power from Z3/Z4/Z5, sustained without failures through most of the run (t=36 to t=15188). Power becomes the binding lane late in the episode, falling below 25% at t=14848 and below 10% at t=16412, driven by node depletion at Z3 (t=10934) and the long round trips to Z4/Z5/Z6 after the thaw unlock (t=11920). The controller narrowly recovers power with a final emergency crystal delivery completing deposits at t=17315-17572 just as integrity begins to dip at t=17316. After that, both agents idle at the outpost and the controller times out the remaining 106 ticks with observe-only turns (t=17714-17994), a terminal-coast pattern explicitly planned in the final compaction summary at t=17956. The episode ends in a win at t=18000 with a near-zero power buffer (3.7/50) but integrity recovered to 99.9.",
+ "notable_failure": {
+  "ticks": [
+   16412,
+   17572
+  ],
+  "what": "Power buffer collapsed below 10% (4.82/50) at t=16412 and integrity began to decline at t=17316, requiring an emergency five-slot crystal gather and rapid sequential deposits (t=17315-17572) to restore power just in time before horizon.",
+  "why": "Repeated long-haul trips to distant Z4/Z5/Z6 nodes after Z3 depletion (t=10934) left power's runway thin relative to round-trip duration, and the controller's own summaries (t=14848, t=16117) flagged power as critically low but continued committing to distant crystal routes rather than a shorter-runway lane rescue."
+ },
+ "turning_point_tick": 16412,
+ "metric_ideas": [
+  {
+   "name": "long_haul_runway_ratio",
+   "definition": "ratio of a lane's remaining runway at departure to the estimated round-trip duration of the dispatched gather route, computed from trace buffer snapshots and route length constants",
+   "why": "power's runway was repeatedly thin relative to the ~370-800 tick round trips to Z4/Z5/Z6, nearly causing an offline interval at t=16412-17316",
+   "evidence_ticks": [
+    11480,
+    13358,
+    15096,
+    16412
+   ]
+  },
+  {
+   "name": "terminal_coast_margin",
+   "definition": "ticks between last productive dispatch and horizon, measured against the minimum lane's remaining buffer at that point",
+   "why": "the controller explicitly stopped dispatching after t=17572 and coasted to t=18000 with power at 3.7/50",
+   "evidence_ticks": [
+    17572,
+    17956,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=0-18000 outcome=win survival=18000/18000"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={4: 14}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16412,
+     16412
+    ],
+    "quote": "power first < 10% of max (4.82/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11920,
+     13960
+    ],
+    "quote": "deposit x4 thermal [T 5.8->20.3]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10611,
+     11919
+    ],
+    "quote": "idle 431t in 6 spans"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatch balance A0:23 A1:23"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8824,
+     9083
+    ],
+    "quote": "longest consecutive observe run: 21 turns, 259 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11920,
+     13960
+    ],
+    "quote": "t=11920-13960 A0.C12 Z0>Z6 359t | gather x4 node14x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 66/424 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17956,
+     17956
+    ],
+    "quote": "A0 was thermal lane, hauling quality-1 GeothermalOre from Z6 and processed/deposited final ore load"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17316,
+     17316
+    ],
+    "quote": "integrity first < 100 (99.90)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the STALE-flagged arrival-bet at t=17254 (process started +19t STALE(arrival_bet,age=19)) contribute meaningfully to the near-collapse of power, or was it incidental?",
+  "What was the exact energy cost tradeoff that drove the controller to keep committing A1 to Z4/Z5 long hauls instead of a shorter Z3 rescue trip once node10 began regenerating at t=12337?",
+  "Was the near integrity loss at t=17316 close to triggering a real offline interval, or was margin larger than the digest suggests?"
+ ],
+ "instrument_concerns": [
+  "STALE flag rate (66/424 dispatch turns) is high but the digest does not show how many of these actually produced downstream failures beyond the two explicit E.6 and E.30 failures cited.",
+  "The compaction summaries are verbose and self-report state (e.g. buffer levels) that could diverge slightly from M milestones; no explicit META.state_error was found but cross-checking against raw M lines at matching ticks was not exhaustively done for all 14 compactions."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a win with a real scare: power fell to 3.7/50 at horizon and briefly caused integrity decline (t=17316), narrowly averted by a last-minute emergency crystal run. The episode illustrates STRAT.long_haul_beyond_runway pressure (power lane repeatedly served via long routes to Z4/Z5/Z6 after Z3 depletion) without quite meeting the citation bar for that v2 code since no single departure line explicitly states runway shorter than trip duration; flagged as EMG instead where the pattern is clearest. Terminal-coast behavior (t=17714-18000) is well evidenced and textbook per the v2 addition.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b9a51fc29e2b129c30e28e6bf67b399aadaabe44f2962c39158f0db39466a7b2",
+  "usage": {
+   "inputTokens": 27668,
+   "outputTokens": 4822,
+   "totalTokens": 48964,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.33477,
+  "wall_s": 45.1,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for WIN.recovered: power briefly hit zero around tick 17315, causing only 0.1 i"
+  ],
+  "read_at": "2026-09-11T10:46:20Z"
+ }
+}

@@ -1,0 +1,251 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1612,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, t=0-1612)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1612
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_aggregate_only_digest",
+   "definition": "digest contains only cell-level aggregate statistics with no per-tick trace, cycle table, or event log, preventing cycle-level or event-level coding.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1612
+     ],
+     "quote": "t=0-1612 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24 seeds=3 errors=0 config=latstress_1x"
+    }
+   ]
+  },
+  {
+   "code": "EMG.uniform_seed_outcome",
+   "definition": "all seeds in the cell produced identical deposit counts, cycle length, idle fraction, and failure lane, indicating deterministic or near-deterministic policy behavior under this config.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1612
+     ],
+     "quote": "seed=1 outcome=loss first_offline=power deposits={'2000': 16, '4000': 16, '8000': 16, '3500': 16} cycle_med=720 idle=1.012"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=1612 all three seeds of the heuristic-K24 policy on LATSTRESS ended in loss, with power identified as the first-offline lane in every seed (t=0-1612). Across the cell, deposit counts were identical at t=2000, t=3500, t=4000, and t=8000 checkpoints (16 each), suggesting a fixed cadence that failed to keep pace with power's drain. The idle fraction of 1.012 reported over t=0-1612 exceeds 1.0, an anomalous value that likely reflects an idle-time accounting artifact rather than a literal fraction. The uniform cycle-length median of 720t across all seeds at t=0-1612 indicates the heuristic's loop discipline was consistent but evidently too slow to hold the power lane above zero under the K=24 gap.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   1612
+  ],
+  "what": "All three seeds lost with power as the first-offline lane by t=1612.",
+  "why": "The digest provides only aggregate deposit/cycle/idle statistics without per-cycle or event detail, but the consistent power-lane failure across seeds points to the power drain outpacing the heuristic's service cadence at K=24."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_sanity_bound",
+   "definition": "clamp or flag idle_fraction values exceeding 1.0 computed from bin/summary idle-tick totals divided by episode duration",
+   "why": "this episode reports idle fraction median of 1.012, an out-of-range value suggesting a measurement or normalization defect",
+   "evidence_ticks": [
+    0,
+    1612
+   ]
+  },
+  {
+   "name": "power_runway_at_departure",
+   "definition": "buffer level of power lane at each dispatch departure tick, from trace buffer_snapshot fields",
+   "why": "would clarify whether the heuristic under K=24 systematically dispatched before power's runway was safe, but this digest lacks per-cycle trace to compute it",
+   "evidence_ticks": [
+    0,
+    1612
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "t=0-1612 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "first_offline=power deposits={'2000': 16, '4000': 16, '8000': 16, '3500': 16} cycle_med=720 idle=1.012"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "deposits-by-tick median: 2000:16 3500:16 4000:16 8000:16"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "idle fraction median: 1.012"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "t=0-1612 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "t=0-1612 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "t=0-1612 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "t=0-1612 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "t=0-1612 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k24 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "t=0-1612 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1612
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 720t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What per-cycle trip durations, gather batch sizes, and buffer snapshots underlie the aggregate deposit and cycle-length figures?",
+  "What does idle fraction of 1.012 actually measure, and why does it exceed 1.0?",
+  "Is the terminal tick 1612 identical across all three seeds, or is that the max/median of differing per-seed terminal ticks?",
+  "Was there any event log (E.*) or controller turn (C) detail omitted from this digest that would reveal the specific mechanism of power-lane starvation?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-level aggregate statistics (section A) with no per-cycle trip table (T), event log (E), controller turn use (C), or compaction summaries (S); most codebook codes cannot be evaluated for lack of per-tick or per-cycle evidence.",
+  "Idle fraction median reported as 1.012, a value outside the expected [0,1] range, suggesting a possible normalization or accounting defect in the harness's idle-fraction computation.",
+  "All three seeds report identical deposit counts, cycle medians, and idle fractions, which is unusual for independent seeds and may indicate the aggregate rounds/truncates per-seed variation or the scripted heuristic is fully deterministic."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: only the cell-aggregate (A) section is present, with no cycle table, event log, controller-turn, summary, or reasoning sections. Nearly all codebook codes require per-cycle or per-event citations that this digest does not provide, so almost every rubric dimension beyond R1, R3, R11, and R12 is marked not_applicable for lack of evidence rather than because the behavior was absent. The uniform loss across all three seeds at t=1612 with power as the first-offline lane is the only well-supported finding.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "30350ef8b7791c46ccd7b391212b0161ba44fee9df1cafd705a20f1c7d4ca619",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 3281,
+   "totalTokens": 12303,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05318,
+  "wall_s": 29.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:28:18Z"
+ }
+}

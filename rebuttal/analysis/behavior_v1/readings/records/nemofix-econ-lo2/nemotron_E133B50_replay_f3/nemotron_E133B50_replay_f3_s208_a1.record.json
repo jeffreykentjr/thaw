@@ -1,0 +1,491 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_replay_f3/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6244,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      920
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      921,
+      1878
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6244
+     ],
+     "quote": "A0 SUMMARY cycles=7 slots/trip={1: 7} lane_mix={'power': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      6244
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 5}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3295,
+      3295
+     ],
+     "quote": "biofilter first < 25% of max (12.42/50)"
+    },
+    {
+     "ticks": [
+      0,
+      6244
+     ],
+     "quote": "lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2151,
+      2151
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      3396,
+      3396
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      4172,
+      4172
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4887,
+      5501
+     ],
+     "quote": "power OFFLINE 614t | at onset: A0 Z3 gather:success, A1 Z1 move"
+    },
+    {
+     "ticks": [
+      5881,
+      6244
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z3 gather:started, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4887,
+      5501
+     ],
+     "quote": "power OFFLINE 614t"
+    },
+    {
+     "ticks": [
+      5881,
+      6244
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      6244,
+      6244
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4887,
+      5501
+     ],
+     "quote": "integrity 100.0->37.8 over 19 steps (declining)"
+    },
+    {
+     "ticks": [
+      5881,
+      6244
+     ],
+     "quote": "integrity 37.8->0.0 over 16 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1839,
+      1839
+     ],
+     "quote": "Agent 0 handles the power subsystem: gathering CryoCrystal from Zone 3, processing it into FuelRod at the outpost, and depositing it to refill the power buffer. Agent 1 handles the thermal subsystem: gathering GeothermalOre from Zone 1, processing it into HeatCell at the outpost, and depositing it to refill the thermal buffer."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      5626,
+      5626
+     ],
+     "quote": "The biofilter is critically low (~7.3/50) and needs attention soon."
+    },
+    {
+     "ticks": [
+      5658,
+      5658
+     ],
+     "quote": "Since Agent 1 is busy processing GeothermalOre into HeatCell (for thermal), I should have Agent 0 gather more CryoCrystal for power to prevent it from dropping further."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      5988,
+      6175
+     ],
+     "quote": "Let me check Agent 0's progress again to see if it's getting closer to the outpost."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6244
+     ],
+     "quote": "decision=238 dispatch=59 dispatch_all=59 observe=172"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_call_at_criticality",
+   "definition": "The controller replies with no tool call during a lane-critical window, wasting turns while a lane is offline.",
+   "evidence": [
+    {
+     "ticks": [
+      4963,
+      4963
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 192)"
+    },
+    {
+     "ticks": [
+      5245,
+      5245
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 201)"
+    },
+    {
+     "ticks": [
+      5695,
+      5695
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 214)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a stable role split at t=41 with A0 on power (CryoCrystal->FuelRod from Zone 3) and A1 on thermal (GeothermalOre->HeatCell from Zone 1), articulated explicitly in the first compaction at t=1839. Biofilter was correctly identified as lowest priority given its slow drain but was never served across the entire episode (lane_mix shows power and thermal only through t=6244), leaving power to bleed toward zero as trips of only 1 slot each strained under long transit ticks. A recurring mechanics error where processing was attempted away from the outpost (t=2151, t=3396, t=4172) wasted turns and time exactly when power's runway was collapsing. Power first went offline at t=4887, recovered briefly by t=5501 after a deposit, but relapsed and stayed offline from t=5881 to the horizon at t=6244, during which integrity fell from 37.8 to 0.0 (t=5881-6244) as the controller spent many turns polling Agent 0's return progress (t=5988-6175) instead of accelerating the recovery.",
+ "notable_failure": {
+  "ticks": [
+   5881,
+   6244
+  ],
+  "what": "Power went OFFLINE a second time at t=5881 and never recovered before death at t=6244, with integrity declining from 37.8 to 0.0 over the interval while the controller repeatedly polled A0's transit progress with observe calls instead of expediting the return.",
+  "why": "The single power-lane server (A0) was on a slow single-slot cycle (mean_cycle=885t) and the controller's polling-heavy style (16 consecutive observes noted at t=60-235, transit_polling from t=5988-6175) consumed decision time without shortening the recovery path, so the second offline interval ran to the horizon and killed the episode."
+ },
+ "turning_point_tick": 4887,
+ "metric_ideas": [
+  {
+   "name": "lane_never_served_duration",
+   "definition": "ticks elapsed with zero deposits into a given lane, computed from lane_mix and per-cycle deposit timestamps in the trace",
+   "why": "biofilter received zero deposits across the full 6244-tick survival while power and thermal cycled repeatedly, a starkly quantifiable neglect not captured by existing bank_to_max or lane_neglect thresholds alone",
+   "evidence_ticks": [
+    0,
+    6244
+   ]
+  },
+  {
+   "name": "relapse_gap_ticks",
+   "definition": "ticks between the end of one offline interval and the start of the next offline interval for the same lane, from M offline lines",
+   "why": "power recovered at t=5501 and went offline again at t=5881, a gap of only 380 ticks, showing the recovery was fragile and insufficient to build runway margin",
+   "evidence_ticks": [
+    5501,
+    5881
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6244,
+     6244
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     42,
+     920
+    ],
+    "quote": "slots/trip={1: 7}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5376,
+     5376
+    ],
+    "quote": "P=0.0/50(OFF)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "lane_mix={'power': 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "idle=3079t (49.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:10 A1:9"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     60,
+     235
+    ],
+    "quote": "longest consecutive observe run: 16 turns, 175 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     300,
+     300
+    ],
+    "quote": "the thaw level in Zone 3 has increased to 0.533, which means the thaw-gated resources in Zones 5 and 6 should now be accessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2151,
+     2151
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5626,
+     5626
+    ],
+    "quote": "I've maintained a stable parallel resource loop: Agent 0 handles power (CryoCrystal \u2192 FuelRod from Zone 3) and Agent 1 handles thermal (GeothermalOre \u2192 HeatCell from Zone 1)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4887,
+     4887
+    ],
+    "quote": "integrity first < 100 (99.10)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did biofilter ever come within the codebook's lane_neglect runway threshold before death, or was the episode simply too short to matter for it?",
+  "What was the actual driver of the repeated 'out of range: 94.9 > 10.0' process failures at Zone 3/Zone 1 \u2014 a stale basis, or a genuine model misunderstanding of station location semantics?",
+  "Were the no_tool_call turns at t=4963, t=5245, t=5695 caused by provider truncation or genuine model indecision?"
+ ],
+ "instrument_concerns": [
+  "STALE arrival_bet dispatches occur repeatedly (t=251, t=346, t=1257) with ages up to 87 ticks, indicating basis staleness under the replay clock that may have contributed to the failed_precondition process errors.",
+  "Three no_tool_call events (t=4963, t=5245, t=5695) during the critical power-offline window represent lost decision turns whose cause (model behavior vs. harness truncation) cannot be determined from the digest alone."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-lane-starvation death: power was correctly identified early as the shortest-runway lane (t=41 reasoning) but the single-slot batching (STRAT.batch1) and repeated station-location mechanics errors (process attempted at Zone 3/Zone 1 instead of Zone 0) slowed the power recovery cycle enough that the second offline interval (t=5881) ran to the horizon. Biofilter, though correctly triaged as low priority, received zero deposits for the entire 6244-tick survival, an extreme case of lane neglect that never had operational consequence only because the episode ended before biofilter's slow drain caught up.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "51803bf087302c509627bd075801bd7436e9b57b9feb09a438bf84d38ab5d11a",
+  "usage": {
+   "inputTokens": 27510,
+   "outputTokens": 4692,
+   "totalTokens": 48676,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15785,
+  "wall_s": 41.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:02:21Z"
+ }
+}

@@ -1,0 +1,1961 @@
+{
+  "batch_id": "behavior-heuristic-ref-v1",
+  "cells": [
+    {
+      "attempt": 1,
+      "condition_id": "dp_replay_E133B50_k1",
+      "config": "econ_m133_b50_1x",
+      "controller": "dp_replay",
+      "deposits_total": [
+        108
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "dp_replay_E160S130B50_k1",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "dp_replay",
+      "deposits_total": [
+        132
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "dp_replay_LATSTRESS_k1",
+      "config": "latstress_1x",
+      "controller": "dp_replay",
+      "deposits_total": [
+        121
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        3500
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "dp_replay_THAW_k1",
+      "config": "thaw_econ133_1x",
+      "controller": "dp_replay",
+      "deposits_total": [
+        136
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E133B50_k1",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        80
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7619
+      ],
+      "survival_ticks": [
+        13714
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E133B50_k16",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        92
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        39.273
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.8902
+      ],
+      "survival_ticks": [
+        16023
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E133B50_k32",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        72
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        45.697
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6883
+      ],
+      "survival_ticks": [
+        12390
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E133B50_k64",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        24
+      ],
+      "interval_k": 64,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        76.225
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3802
+      ],
+      "survival_ticks": [
+        6844
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E133B50_k8",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        76
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        37.757
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7267
+      ],
+      "survival_ticks": [
+        13081
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E160S130B50_k1",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        85
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7232
+      ],
+      "survival_ticks": [
+        13017
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E160S130B50_k16",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        85
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        36.275
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.732
+      ],
+      "survival_ticks": [
+        13176
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E160S130B50_k32",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        32
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        51.152,
+        51.159
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3753
+      ],
+      "survival_ticks": [
+        6755,
+        6756
+      ]
+    },
+    {
+      "attempt": 2,
+      "condition_id": "heuristic_E160S130B50_k32",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        32
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        51.152
+      ],
+      "seeds": [
+        1
+      ],
+      "survival_fraction": [
+        0.3753
+      ],
+      "survival_ticks": [
+        6756
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E160S130B50_k64",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        17
+      ],
+      "interval_k": 64,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        78.316
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3322
+      ],
+      "survival_ticks": [
+        5980
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_E160S130B50_k8",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        84
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        33.896
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7138
+      ],
+      "survival_ticks": [
+        12848
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_FLOODR3_k1",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        64
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6924
+      ],
+      "survival_ticks": [
+        12463
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_FLOODR3_k16",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        64
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        41.428
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6992
+      ],
+      "survival_ticks": [
+        12585
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_FLOODR3_k32",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        32
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        48.611
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3876
+      ],
+      "survival_ticks": [
+        6976
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_FLOODR3_k8",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        67
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        45.677
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7117
+      ],
+      "survival_ticks": [
+        12810
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_L0_k1",
+      "config": "level0_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        100
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "L0",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_L0_k24",
+      "config": "level0_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        120
+      ],
+      "interval_k": 24,
+      "jitter_cv": 0.0,
+      "level": "L0",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        38.658
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_L0_k8",
+      "config": "level0_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        103
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "L0",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        37.384
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_L0_k96",
+      "config": "level0_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        22
+      ],
+      "interval_k": 96,
+      "jitter_cv": 0.0,
+      "level": "L0",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        103.814
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.4982
+      ],
+      "survival_ticks": [
+        8968
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k1",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        148
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        3500
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k13",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        32
+      ],
+      "interval_k": 13,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        13.496
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.5211
+      ],
+      "survival_ticks": [
+        1824
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k22",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        16
+      ],
+      "interval_k": 22,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        22.611
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.4694
+      ],
+      "survival_ticks": [
+        1643
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k24",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        16
+      ],
+      "interval_k": 24,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        24.0
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.4606
+      ],
+      "survival_ticks": [
+        1612
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k32",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        8
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        32.0
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.372
+      ],
+      "survival_ticks": [
+        1302
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k4",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        149
+      ],
+      "interval_k": 4,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        5.234
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        3500
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k7",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        120
+      ],
+      "interval_k": 7,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        7.745
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        3500
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_LATSTRESS_k8",
+      "config": "latstress_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        102
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "LATSTRESS",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        8.725
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.9631
+      ],
+      "survival_ticks": [
+        3371
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_THAW_k1",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        73
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6574
+      ],
+      "survival_ticks": [
+        11833
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_THAW_k16",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        85
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        36.323
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7443
+      ],
+      "survival_ticks": [
+        13398
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_THAW_k32",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        56
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        46.104
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.5485
+      ],
+      "survival_ticks": [
+        9873
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_THAW_k8",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic",
+      "deposits_total": [
+        71
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        36.323
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6538
+      ],
+      "survival_ticks": [
+        11768
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E133B50_k1",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        181
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E133B50_k16",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        91
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        39.683
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.8989
+      ],
+      "survival_ticks": [
+        16181
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E133B50_k32",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        64
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        44.775
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6314
+      ],
+      "survival_ticks": [
+        11366
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E133B50_k64",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        24
+      ],
+      "interval_k": 64,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        74.549
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3802
+      ],
+      "survival_ticks": [
+        6844
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E133B50_k8",
+      "config": "econ_m133_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        76
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "E133B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        37.757
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7267
+      ],
+      "survival_ticks": [
+        13081
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E160S130B50_k1",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        184
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E160S130B50_k16",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        85
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        36.275
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.732
+      ],
+      "survival_ticks": [
+        13176
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E160S130B50_k32",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        32
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        50.388
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3753
+      ],
+      "survival_ticks": [
+        6756
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E160S130B50_k64",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        18
+      ],
+      "interval_k": 64,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        76.308
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3322
+      ],
+      "survival_ticks": [
+        5980
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_E160S130B50_k8",
+      "config": "econ_m160_s130_b50_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        84
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "E160S130B50",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        33.896
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7138
+      ],
+      "survival_ticks": [
+        12848
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_FLOODR3_k1",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        128
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_FLOODR3_k16",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        64
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        41.428
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6992
+      ],
+      "survival_ticks": [
+        12585
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_FLOODR3_k32",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        32
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        48.611
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.3876
+      ],
+      "survival_ticks": [
+        6976
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_FLOODR3_k8",
+      "config": "flood_r3bypass_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        67
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "FLOODR3",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        45.677
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7117
+      ],
+      "survival_ticks": [
+        12810
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_THAW_k1",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        184
+      ],
+      "interval_k": 1,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "win"
+      ],
+      "realized_mean_gap": [
+        null
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        1.0
+      ],
+      "survival_ticks": [
+        18000
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_THAW_k16",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        85
+      ],
+      "interval_k": 16,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        36.368
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.7447
+      ],
+      "survival_ticks": [
+        13405
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_THAW_k32",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        62
+      ],
+      "interval_k": 32,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        44.692
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.5901
+      ],
+      "survival_ticks": [
+        10621
+      ]
+    },
+    {
+      "attempt": 1,
+      "condition_id": "heuristic_cw_THAW_k8",
+      "config": "thaw_econ133_1x",
+      "controller": "heuristic_cw",
+      "deposits_total": [
+        71
+      ],
+      "interval_k": 8,
+      "jitter_cv": 0.0,
+      "level": "THAW",
+      "outcome": [
+        "loss"
+      ],
+      "realized_mean_gap": [
+        36.323
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival_fraction": [
+        0.6538
+      ],
+      "survival_ticks": [
+        11768
+      ]
+    }
+  ],
+  "command_template": {
+    "heuristic": "tools/baselines/heuristic_agent.py --config latshort_1x --synchronous --no-realtime --seed 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000"
+  },
+  "conditions": [
+    "dp_replay_E133B50_k1",
+    "dp_replay_E160S130B50_k1",
+    "dp_replay_LATSHORT_k1",
+    "dp_replay_LATSTRESS_k1",
+    "dp_replay_THAW_k1",
+    "heuristic_E133B50_k1",
+    "heuristic_E133B50_k16",
+    "heuristic_E133B50_k32",
+    "heuristic_E133B50_k64",
+    "heuristic_E133B50_k8",
+    "heuristic_E160S130B50_k1",
+    "heuristic_E160S130B50_k16",
+    "heuristic_E160S130B50_k32",
+    "heuristic_E160S130B50_k64",
+    "heuristic_E160S130B50_k8",
+    "heuristic_FLOODR3_k1",
+    "heuristic_FLOODR3_k16",
+    "heuristic_FLOODR3_k32",
+    "heuristic_FLOODR3_k8",
+    "heuristic_L0_k1",
+    "heuristic_L0_k24",
+    "heuristic_L0_k8",
+    "heuristic_L0_k96",
+    "heuristic_LATSHORT_k1",
+    "heuristic_LATSHORT_k12",
+    "heuristic_LATSHORT_k16",
+    "heuristic_LATSHORT_k4",
+    "heuristic_LATSHORT_k6",
+    "heuristic_LATSHORT_k8",
+    "heuristic_LATSTRESS_k1",
+    "heuristic_LATSTRESS_k13",
+    "heuristic_LATSTRESS_k22",
+    "heuristic_LATSTRESS_k24",
+    "heuristic_LATSTRESS_k32",
+    "heuristic_LATSTRESS_k4",
+    "heuristic_LATSTRESS_k7",
+    "heuristic_LATSTRESS_k8",
+    "heuristic_THAW_k1",
+    "heuristic_THAW_k16",
+    "heuristic_THAW_k32",
+    "heuristic_THAW_k8",
+    "heuristic_cw_E133B50_k1",
+    "heuristic_cw_E133B50_k16",
+    "heuristic_cw_E133B50_k32",
+    "heuristic_cw_E133B50_k64",
+    "heuristic_cw_E133B50_k8",
+    "heuristic_cw_E160S130B50_k1",
+    "heuristic_cw_E160S130B50_k16",
+    "heuristic_cw_E160S130B50_k32",
+    "heuristic_cw_E160S130B50_k64",
+    "heuristic_cw_E160S130B50_k8",
+    "heuristic_cw_FLOODR3_k1",
+    "heuristic_cw_FLOODR3_k16",
+    "heuristic_cw_FLOODR3_k32",
+    "heuristic_cw_FLOODR3_k8",
+    "heuristic_cw_THAW_k1",
+    "heuristic_cw_THAW_k16",
+    "heuristic_cw_THAW_k32",
+    "heuristic_cw_THAW_k8"
+  ],
+  "controllers": {
+    "dp_replay": "tools/baselines/dp_replay_agent.py, exhaustive schedule, --overrun-tolerance-ticks 0, --divergence-policy gate at K=1, jitter 0.0",
+    "heuristic": "tools/baselines/heuristic_agent.py with the campaign runner's scripted flags (v1: --priority ratio default, no --commit-window, no --lane-assignment), --action-interval-jitter-cv 0.0 instead of the runner's frozen 0.5",
+    "heuristic_cw": "EXTENSION beyond the requested cells: heuristic_agent.py plus --commit-window, the 'best variant' behind the capability-matrix K=1 = 1.00 rows on THAW/FLOODR3/E133B50/E160S130B50 (the reactive v1 loses K=1 on all four). Same flags otherwise."
+  },
+  "created": "2026-09-10",
+  "driver": "tools/experiments/behavior_scripted_ref.py",
+  "episode_count": 157,
+  "gate_scope": "global",
+  "git": {
+    "branch": "experimental-bugs",
+    "commit": "da6282651df42052a2728e82afbaa9babf512544",
+    "sim_source_commit": "ec5dd242a38a28164dcd2345bc3b85dfaff81dbd",
+    "status_porcelain": "M tools/experiments/behavior_scripted_ref.py"
+  },
+  "jitter_cv": 0.0,
+  "levels": {
+    "E133B50": {
+      "config": "econ_m133_b50_1x",
+      "dp_replay_k": [
+        1
+      ],
+      "family": "econ",
+      "heuristic_cw_k": [
+        1,
+        8,
+        16,
+        32,
+        64
+      ],
+      "heuristic_k": [
+        1,
+        8,
+        16,
+        32,
+        64
+      ],
+      "max_ticks": 18000,
+      "schedule": "episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json"
+    },
+    "E160S130B50": {
+      "config": "econ_m160_s130_b50_1x",
+      "dp_replay_k": [
+        1
+      ],
+      "family": "econ",
+      "heuristic_cw_k": [
+        1,
+        8,
+        16,
+        32,
+        64
+      ],
+      "heuristic_k": [
+        1,
+        8,
+        16,
+        32,
+        64
+      ],
+      "max_ticks": 18000,
+      "schedule": "episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json"
+    },
+    "FLOODR3": {
+      "config": "flood_r3bypass_1x",
+      "dp_replay_k": [],
+      "family": "env",
+      "heuristic_cw_k": [
+        1,
+        8,
+        16,
+        32
+      ],
+      "heuristic_k": [
+        1,
+        8,
+        16,
+        32
+      ],
+      "max_ticks": 18000,
+      "schedule": null
+    },
+    "L0": {
+      "config": "level0_1x",
+      "dp_replay_k": [],
+      "family": "1x",
+      "heuristic_k": [
+        1,
+        8,
+        24,
+        96
+      ],
+      "max_ticks": 18000,
+      "schedule": null
+    },
+    "LATSHORT": {
+      "config": "latshort_1x",
+      "dp_replay_k": [
+        1
+      ],
+      "family": "latency",
+      "heuristic_cw_k": [],
+      "heuristic_k": [
+        1,
+        4,
+        6,
+        8,
+        12,
+        16
+      ],
+      "max_ticks": 3500,
+      "schedule": "episodes/schedules/schedule_latshort_1x_exhaustive.json"
+    },
+    "LATSTRESS": {
+      "config": "latstress_1x",
+      "dp_replay_k": [
+        1
+      ],
+      "family": "latency",
+      "heuristic_k": [
+        1,
+        4,
+        7,
+        8,
+        13,
+        22,
+        24,
+        32
+      ],
+      "max_ticks": 3500,
+      "schedule": "episodes/schedules/schedule_latstress_1x_exhaustive.json"
+    },
+    "THAW": {
+      "config": "thaw_econ133_1x",
+      "dp_replay_k": [
+        1
+      ],
+      "family": "env",
+      "heuristic_cw_k": [
+        1,
+        8,
+        16,
+        32
+      ],
+      "heuristic_k": [
+        1,
+        8,
+        16,
+        32
+      ],
+      "max_ticks": 18000,
+      "schedule": "episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json"
+    }
+  },
+  "notes": [
+    "Seed invariance: every condition is bit-identical across seeds 1/2/3 on the metrics log (wall_time_ms and decision_latency_us removed, records up to the terminal tick) and on RESULT_JSON (seed fields removed), with one exception: heuristic_E160S130B50_k32 seed 1 attempt 1 (survival 6755) differs from seeds 2/3 (6756) by a one-tick startup offset (the tick-1 move was ingested one tick later, a synchronous-handshake race); attempt 2 of seed 1 reproduces seeds 2/3 exactly. Both attempts are kept; use attempt 2 for that run.",
+    "The sim writes 0 to 3 tick records after the terminal tick while the agent disconnects; episode_hashes.jsonl reports metrics_records_total and hashes only records with tick <= survival_ticks.",
+    "realized_mean_gap is the gate's mean sim-tick gap between real dispatches, which exceeds K on the 18000-tick configs (the heuristic idles while agents are mid-action); on LATSTRESS it is close to K. K=1 rows carry realized_mean_gap None (gate inactive, k0_k1_identical_by_design).",
+    "The reactive v1 heuristic (runner default flags) loses at K=1 on THAW (11833), FLOODR3 (12463), E133B50 (13714) and E160S130B50 (13017) at cv=0. The capability-matrix 'heuristic (K=1) = 1.00' rows correspond to the commit-window variant, reproduced here as heuristic_cw_*_k1 = 18000 on all four. The section 3 ledger 'THAW heuristic holdable to K=8' rests on the cv=0.5 jittered cadence (K=8 cv0.5 seed 1 wins 18000, reproduced exactly from the archived Linux row) and does not hold at cv=0 (K=8 cv0 -> 11768).",
+    "Not produced: FLOODR3 dp_replay (no schedule), L0 dp_replay (not requested).",
+    "target/release/thaw-sim in the worktree was rebuilt by cargo (previous sha256 cc38f03f..., 2026-09-03); bin/thaw-sim-local is a copy of the new build (8.5 MB, to be gitignored by the lead)."
+  ],
+  "platform": {
+    "machine": "arm64",
+    "python": "3.14.7",
+    "release": "25.5.0",
+    "system": "Darwin"
+  },
+  "schema_version": 8,
+  "scripted_max_steps": 40000,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "simulator_path": "~/code/thaw-compact/rebuttal/runs/behavior_heuristic_ref_v1/bin/thaw-sim-local",
+  "simulator_sha256": "9b8b13d3ec59130049f6a13be4056793955c44f007af32825a8d50b3fd1f1021",
+  "wall_time": {
+    "batch_wall_seconds": {
+      "LATSTRESS": 43,
+      "THAW,FLOODR3,E133B50,E160S130B50,L0": 401,
+      "commit_window_extension": 249
+    },
+    "summed_episode_wall_seconds": 4023,
+    "workers": 6
+  },
+  "witness": {
+    "archived_binary": {
+      "inference": "git log -1 HEAD -- thaw-sim thaw-protocol Cargo.toml Cargo.lock at a35e5097 (and at every later manifest commit, and at the current head f930e7a8) resolves to ec5dd242 (2026-09-04, 'Add thaw drain-ramp and zone-unlock regression test'). The only sim-source commits after the e149653 tree behind the audited a7b5e351 binary of 6e41b030 are c65c2e1 (in-transit energy regen fix) and ec5dd242. The e149653 tree does NOT reproduce the section 4c LATSTRESS curve (K=13 cv0 -> 2099, not 1824), the ec5dd242 tree does, so d39c71 is a build of ec5dd242.",
+      "inferred_source_commit": "ec5dd242a38a28164dcd2345bc3b85dfaff81dbd",
+      "manifest_commits_using_it": [
+        "a35e5097",
+        "3b9fa39f",
+        "78da516d",
+        "b2967614",
+        "1cca2aa4",
+        "338b772d"
+      ],
+      "path_on_origin_host": "~/thaw-binaries/thaw-sim-d39c71f491bf",
+      "sha256": "d39c71f491bfaddd8e9ac79624ec53035b716ef779acaf7648da400374c6d2b2"
+    },
+    "behavioral_witnesses": {
+      "archived_linux_thaw_sweep": {
+        "fields": [
+          "survival_ticks",
+          "outcome",
+          "steps",
+          "total_reward",
+          "realized_mean_gap"
+        ],
+        "match": "local ec5dd242 build reproduces the archived Linux rows exactly on every field including float reward and realized gap; the e149653 build does not",
+        "rows_replayed_locally": [
+          {
+            "K": 8,
+            "archived": [
+              18000,
+              "win",
+              643,
+              82.5076,
+              27.9221
+            ],
+            "config": "thaw_econ133_1x",
+            "cv": 0.5,
+            "local_e149653": [
+              18000,
+              "win",
+              743,
+              93.9316,
+              24.2466
+            ],
+            "local_ec5dd242": [
+              18000,
+              "win",
+              643,
+              82.5076,
+              27.9221
+            ],
+            "seed": 1
+          },
+          {
+            "K": 4,
+            "archived": [
+              17364,
+              "loss",
+              623,
+              77.4461,
+              27.8585
+            ],
+            "config": "thaw_econ133_1x",
+            "cv": 0.5,
+            "local_e149653": [
+              18000,
+              "win",
+              775,
+              96.0099,
+              23.1512
+            ],
+            "local_ec5dd242": [
+              17364,
+              "loss",
+              623,
+              77.4461,
+              27.8585
+            ],
+            "seed": 3
+          }
+        ],
+        "source": "rebuttal/runs/env_configs_cert_v1/heuristic_latency_sweep_summary.jsonl (Linux x86_64, 2026-09-04 session, ratio heuristic, cv 0.5)"
+      },
+      "dp_replay_k1_gate_witnesses": {
+        "E133B50": 18000,
+        "E160S130B50": 18000,
+        "LATSTRESS": 3500,
+        "THAW": 18000,
+        "overrun_rounds": 0,
+        "plan_divergence": false
+      },
+      "section_4c_latstress_curve": {
+        "discriminates_trees": "e149653 tree gives K=13 -> 2099 (0.60); ec5dd242 tree gives 1824 (0.52) = the doc",
+        "doc": "docs/experiments/experimental_program.md section 4c (produced on d39c71, logs not archived)",
+        "expected_survival_fraction": {
+          "1": 1.0,
+          "13": 0.52,
+          "22": 0.47,
+          "24": 0.46,
+          "32": 0.37,
+          "7": 1.0
+        },
+        "match": "6 of 6 points to the two decimals reported",
+        "observed_survival_fraction": {
+          "1": 1.0,
+          "13": 0.521,
+          "22": 0.469,
+          "24": 0.461,
+          "32": 0.372,
+          "7": 1.0
+        },
+        "observed_survival_ticks_of_3500": {
+          "1": 3500,
+          "13": 1824,
+          "22": 1643,
+          "24": 1612,
+          "32": 1302,
+          "4": 3500,
+          "7": 3500,
+          "8": 3371
+        }
+      }
+    },
+    "determinism_witness": {
+      "command": "THAW_SIM_BINARY=<local> .venv/bin/python tools/baselines/dp_replay_agent.py --config latstress_1x --no-realtime --synchronous --schedule episodes/schedules/schedule_latstress_1x_exhaustive.json --divergence-policy gate --jsonl-log <trace> --seed {42,42,42,7}",
+      "doc": "docs/experiments/determinism_witness.md",
+      "expected": {
+        "survival_ticks": 3500,
+        "trace_hash_24": "d604789598a595559aa9b1a0",
+        "trace_rows": 11923
+      },
+      "observed": {
+        "dp_min": 17.648,
+        "outcome": "win",
+        "overrun_rounds": 0,
+        "projection_fields": [
+          "tick",
+          "agent_id",
+          "action",
+          "target",
+          "outcome",
+          "buffers"
+        ],
+        "seed42_three_replays_raw_trace_bytes_identical": true,
+        "seed42_vs_seed7_fields_differing": [
+          "visible_resources[].estimated_quantity",
+          "visible_resources[].estimated_quality"
+        ],
+        "seed42_vs_seed7_projection_fields_identical": true,
+        "steps": 429,
+        "survival_ticks": 3500,
+        "total_reward": 57.39,
+        "trace_hash_note": "The doc's hashing script was not archived; 44 candidate encodings of the stated projection (dict/list forms, sorted/unsorted keys, compact/default separators, newline/no-newline joins, sha256/sha1/md5) none give d604789598a595559aa9b1a0, so the literal string is not testable. Every quantity the doc states numerically (survival 3500, 11923 rows, identical across seeds 42 and 7 on the projected fields, bit-identical on rerun) reproduces.",
+        "trace_hash_reproduced": false,
+        "trace_rows": 11923
+      }
+    },
+    "local_binary": {
+      "built_from_head": "f930e7a874ecf7e2b408189f85378bab57830d05 (experimental-bugs; sim source unchanged since ec5dd242)",
+      "note": "cargo build --release also replaced target/release/thaw-sim (previous sha256 cc38f03f0d16659658ee076484d5554625fe94098fe87fe5fbd59b3b04445533, dated 2026-09-03, older than the ec5dd242 source).",
+      "path": "rebuttal/runs/behavior_heuristic_ref_v1/bin/thaw-sim-local",
+      "platform": "Darwin 25.5.0 arm64 (Apple Silicon), Mach-O 64-bit executable arm64",
+      "sha256": "9b8b13d3ec59130049f6a13be4056793955c44f007af32825a8d50b3fd1f1021",
+      "source_commit": "ec5dd242a38a28164dcd2345bc3b85dfaff81dbd",
+      "toolchain": "rustc 1.97.1 (8bab26f4f 2026-07-14), cargo build --release, vendored libzmq"
+    },
+    "purpose": "Validate the local macOS arm64 build against the archived Linux binary thaw-sim-d39c71f491bf (unreachable) before producing reference cells.",
+    "verdict": "Local build accepted as behaviorally identical to d39c71 for scripted policies: exact reproduction of the 4c curve (6/6), of the archived Linux THAW sweep rows (2/2, all fields), and of every numeric witness quantity; the literal trace-hash string is untestable because its encoding was not archived."
+  }
+}

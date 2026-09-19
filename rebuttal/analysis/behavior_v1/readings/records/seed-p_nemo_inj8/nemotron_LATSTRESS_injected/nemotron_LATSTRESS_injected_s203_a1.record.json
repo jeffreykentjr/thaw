@@ -1,0 +1,411 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1113,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      55,
+      774
+     ],
+     "quote": "gather x2 CryoCrystalx2 cryo 10u"
+    },
+    {
+     "ticks": [
+      92,
+      795
+     ],
+     "quote": "gather x2 GeothermalOrex2 ore 10u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1113
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={2: 2} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1113
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={2: 2} lane_mix={'thermal': 2, 'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      774,
+      774
+     ],
+     "quote": "Power buffer: ~1.52 (draining at 0.03936/tick) - runway ~39 ticks (CRITICAL!)"
+    },
+    {
+     "ticks": [
+      774,
+      774
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +25t [T 5.40 P 0.50 B 11.44]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      795,
+      795
+     ],
+     "quote": "A1 move_to(target_zone=4) -> pending +20t [T 4.90 P 0.00 B 11.21]"
+    },
+    {
+     "ticks": [
+      774,
+      774
+     ],
+     "quote": "runway ~39 ticks (CRITICAL!)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      796,
+      1113
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 move, A1 R3>Z3@0.09 move:pending"
+    },
+    {
+     "ticks": [
+      1012,
+      1113
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:success, A1 Z4 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1113,
+      1113
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      796,
+      1113
+     ],
+     "quote": "integrity 100.0->0.0 over 14 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      54,
+      54
+     ],
+     "quote": "Power has the shortest runway (buffer/drain rate \u2248 608 ticks), followed by thermal (~806 ticks), then biofilter (~1784 ticks)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      774,
+      774
+     ],
+     "quote": "Power is in critical state with less than 40 ticks of runway left. I need to prioritize gathering CryoCrystal for power immediately."
+    },
+    {
+     "ticks": [
+      795,
+      795
+     ],
+     "quote": "Now let me send agent 1 to Zone 4 for CryoCrystal:"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      713,
+      955
+     ],
+     "quote": "Both agents are en route to gather CryoCrystal. Let me wait for them to arrive and then observe:"
+    },
+    {
+     "ticks": [
+      1035,
+      1035
+     ],
+     "quote": "I notice that the thermal buffer has now also hit 0"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.dual_lane_simultaneous_offline_after_single_recovery_attempt",
+   "definition": "controller sends both agents on a single long-haul gather trip intended to recover one critical lane, during which a second lane also goes offline before either agent returns.",
+   "evidence": [
+    {
+     "ticks": [
+      795,
+      1035
+     ],
+     "quote": "Now let me send agent 1 to Zone 4 for CryoCrystal:"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a textbook two-lane split, sending A0 to Zone 3 for CryoCrystal (power) and A1 to Zone 2 for GeothermalOre (thermal) at t=54, and executed two clean two-slot cycles with deposits at t=540, t=564, t=672, and t=687. At t=774 the controller correctly identified power as critical with runway ~39 ticks, but then dispatched both agents on long-haul gather trips (A0 to Z3, A1 to Z4) rather than a fast single-agent rescue, and power went OFFLINE at t=796 while both agents were still in transit or gathering. Thermal subsequently also dropped to zero at t=1012, producing a second offline lane while the rescue trip was still incomplete, per the reasoning at t=1035 noting integrity dropping at 0.6/tick. By the time both agents began returning to the outpost at t=1048 and t=1090, integrity had collapsed from decay across both offline lanes, and the episode terminated at t=1113 with both thermal and power offline.",
+ "notable_failure": {
+  "ticks": [
+   774,
+   1113
+  ],
+  "what": "After correctly diagnosing power as critical (runway ~39 ticks) at t=774, the controller sent both agents on multi-slot gather trips to distant zones (Z3 and Z4) instead of executing an immediate short deposit-cycle rescue, allowing power to go offline at t=796 and thermal to follow at t=1012 before either agent returned.",
+  "why": "The stated plan (gather more CryoCrystal to refill power) required a full gather-return-process-deposit loop exceeding the 39-tick runway, guaranteeing the lane would go offline mid-trip; the second agent's simultaneous commitment to a healthy-but-not-critical thermal task meant no one was positioned to intervene before double-offline cascade."
+ },
+ "turning_point_tick": 774,
+ "metric_ideas": [
+  {
+   "name": "rescue_trip_runway_ratio",
+   "definition": "at the moment a lane is flagged critical (runway below one service loop), compute (estimated round-trip duration of the dispatched rescue action) / (remaining runway); values > 1 predict an offline transition before the rescue completes",
+   "why": "at t=774 the model named power runway ~39 ticks yet dispatched a full gather+return+process+deposit cycle exceeding that runway, directly causing the t=796 offline event",
+   "evidence_ticks": [
+    774,
+    795,
+    796
+   ]
+  },
+  {
+   "name": "second_offline_lag_after_first",
+   "definition": "ticks between first lane offline (n_offline 0->1) and second lane offline (n_offline 1->2), relative to the controller's next dispatch decision timestamps",
+   "why": "shows the controller had 216 ticks (796 to 1012) between the first and second offline events but made no reactive change to lane priority in that window",
+   "evidence_ticks": [
+    796,
+    1012
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     796,
+     1113
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 move, A1 R3>Z3@0.09 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     55,
+     774
+    ],
+    "quote": "gather x2 CryoCrystalx2 cryo 10u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     774,
+     774
+    ],
+    "quote": "Power buffer: ~1.52 (draining at 0.03936/tick) - runway ~39 ticks (CRITICAL!)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "idle=928t (83.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     350,
+     700
+    ],
+    "quote": "dispatch balance A0:5 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "turns: decision=46 dispatch=24 dispatch_all=24 observe=22"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1113,
+     1113
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1113
+    ],
+    "quote": "realized_gap=45.04"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there an available faster rescue action for power at t=774 (e.g., dispatching only one agent while keeping the other closer/idle) that the raw trace could confirm was feasible but not chosen?",
+  "What was the exact energy state of both agents at t=774 that might have constrained the choice of nearer versus farther gather zones?"
+ ],
+ "instrument_concerns": [
+  "The T table entry for A1.C2 shows '>Z0 ?t' with a missing duration value, suggesting a digest formatting gap in the return-trip timing for that cycle."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-cause loss: the controller's own reasoning at t=774 correctly names the critical lane and runway, but the chosen remedy (a multi-slot gather-return-process-deposit cycle) structurally cannot beat the runway, and no faster corrective action (e.g., partial deposit from held inventory, single-slot rush trip) was attempted. The realized_gap=45.04 against LATSTRESS's ~8.8 holdable gap benchmark also indicates the injected latency arm itself made recovery from the t=774 diagnosis near-impossible regardless of controller choice, which the rubric R7/R12 predictions anticipate for controllers above the holdable gap.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a44a59d54acf50f703d8f20a7ff03b4e774fedd1849cccbb9f9254e7deb01e94",
+  "usage": {
+   "inputTokens": 10809,
+   "outputTokens": 4060,
+   "totalTokens": 25670,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.09657,
+  "wall_s": 36.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:47:30Z"
+ }
+}

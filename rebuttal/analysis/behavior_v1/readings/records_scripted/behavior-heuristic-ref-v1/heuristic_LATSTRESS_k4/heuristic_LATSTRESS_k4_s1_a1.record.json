@@ -1,0 +1,463 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k4/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A0.C30",
+  "A0.C31",
+  "A0.C32",
+  "A0.C33",
+  "A0.C34",
+  "A0.C35",
+  "A0.C36",
+  "A0.C37",
+  "A0.C38",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "A1.C27",
+  "A1.C28",
+  "A1.C29",
+  "A1.C30",
+  "A1.C31",
+  "A1.C32",
+  "A1.C33",
+  "A1.C34",
+  "A1.C35",
+  "A1.C36",
+  "A1.C37",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      147
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      283,
+      419
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1943,
+      2015
+     ],
+     "quote": "gather x1 Z3(P)"
+    },
+    {
+     "ticks": [
+      2015,
+      2083
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "zone_lanes={'T': 18, 'B/T': 16, 'P': 41}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "zone_lanes={'T': 19, 'B/T': 16, 'P': 40}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "mean_cycle=92t idle=938t"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "mean_cycle=94t idle=912t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2821,
+      2821
+     ],
+     "quote": "t=2821 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      2831,
+      2899
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      350
+     ],
+     "quote": "log_steps=59 {'move_to': 2, 'gather': 23, 'noop': 4, 'process': 15, 'deposit': 15}"
+    },
+    {
+     "ticks": [
+      2100,
+      2450
+     ],
+     "quote": "log_steps=41 {'gather': 11, 'noop': 10, 'process': 10, 'deposit': 10}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3342,
+      3489
+     ],
+     "quote": "t=3414-3489 E.3 integrity 95.2->57.6 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      3495,
+      3501
+     ],
+     "quote": "t=3495-3501 A1.C37 Z0>? ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_offline_race",
+   "definition": "both power and thermal go offline within the final ~10% of horizon while the controller keeps cycling short single-slot trips, producing a brief but steep integrity drop just before the win.",
+   "evidence": [
+    {
+     "ticks": [
+      3349,
+      3457
+     ],
+     "quote": "t=3349 E.2 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric four-slot batch trips on both agents through roughly t=1900, alternating between zone 1 (biofilter/thermal), zone 2 (thermal) and zone 3 (power), as shown at t=283-419 and t=519-663. Around t=1943 both agents switched to a reactive single-slot cycling pattern focused heavily on the power lane, visible in the runs of gather x1 Z3(P) trips from t=1943 through t=3387. Buffers thinned steadily in the back half, with power crossing 25% at t=2821 and hitting 0% at t=3349 (E.2), followed by thermal reaching 0% at t=3457 (E.4), which triggered the integrity decline recorded in E.1 and E.3 from t=3342 to t=3489. Despite the double lane offline near the end, the episode reached the horizon at t=3500 with integrity floor 57.62, a win but with a very late near-collapse.",
+ "notable_failure": {
+  "ticks": [
+   3349,
+   3457
+  ],
+  "what": "power went offline at t=3349 and thermal went offline at t=3457, causing integrity to fall from 100 to 57.6 in the terminal segment (E.1-E.4)",
+  "why": "the shift to single-slot reactive trips (gather x1 Z3(P) repeated from t=1943 onward) failed to keep pace with the rising drain in the final 20% of the horizon, letting both power and thermal empty almost simultaneously near the end"
+ },
+ "turning_point_tick": 2821,
+ "metric_ideas": [
+  {
+   "name": "batch_size_decay_rate",
+   "definition": "rolling modal gathers-per-trip over 500-tick bins, computed from the T table's gather x<n> annotations per cycle",
+   "why": "this episode shows a clear shift from batch4 in the first half to batch1 in the second half (t=0-1900 vs t=1943-3487), which the aggregate gathers_per_trip histogram (1:25,3:2,4:11 for A0) hides",
+   "evidence_ticks": [
+    147,
+    1943,
+    3487
+   ]
+  },
+  {
+   "name": "dual_lane_offline_overlap_ticks",
+   "definition": "count of ticks where two or more lanes are simultaneously at 0% from the M/E logs",
+   "why": "power (t=3349) and thermal (t=3457) were both offline concurrently for the last ~43 ticks before horizon, a near-multi-lane-collapse pattern worth quantifying separately from single-lane starvation",
+   "evidence_ticks": [
+    3349,
+    3457,
+    3500
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3349,
+     3457
+    ],
+    "quote": "t=3349 power at 0% (offline)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "gathers/trip={1: 25, 3: 2, 4: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3085,
+     3213
+    ],
+    "quote": "t=3085 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=938t (26.8%; noop-at-Z0 runs >= 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "per-agent A0:31 A1:28"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3495,
+     3501
+    ],
+    "quote": "A1.C37 Z0>? ?t | ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3489,
+     3489
+    ],
+    "quote": "t=3489 integrity floor 57.62"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "mean_cycle=92t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the shift to gather x1 trips after t=1943 a deliberate heuristic gate response to K=4 batching thresholds or a symptom of node depletion at zone 3?",
+  "Did the ABORTED cycle A1.C37 at t=3495-3501 have any material effect on the final integrity floor, given it occurs after the terminal segment's last logged deposit?",
+  "What specific mechanic caused power and thermal to both reach 0% within ~108 ticks of each other near the horizon despite apparently adequate deposits throughout most of the run?"
+ ],
+ "instrument_concerns": [
+  "Buffers in the M section are only sampled from OBS lines every ~500 ticks, so exact tick of lane depletion is inferred from the separate controller critical= readout lines rather than the buffer trace itself.",
+  "The A1.C37 cycle is truncated/aborted at the very end of the horizon (t=3495-3501), making the final cycle's contribution to outcome unclear from the digest alone."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic reference run (K=4), not an LLM controller, so most R7/R8/R10 dimensions are not_applicable per rubric design (those target LLM-specific behaviors under the clock and compaction). The episode is notable for winning despite a genuine double-lane near-collapse (power and thermal both offline) in the final ~150 ticks, which the M table's integrity floor of 57.6 and E.1-E.4 event lines capture clearly. The switch from four-slot to single-slot batching partway through (~t=1943) is the most salient behavioral shift and likely reflects K-gated dispatch logic responding to buffer state, but the digest doesn't give enough mechanism detail to confirm this beyond the STRAT.batch1/batch4 coding.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "67d53313b931258eae7969c666beb6f2b61d1c41ab63fa8de8ea61919907b5e4",
+  "usage": {
+   "inputTokens": 20135,
+   "outputTokens": 4290,
+   "totalTokens": 32982,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12732,
+  "wall_s": 38.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:29:53Z"
+ }
+}

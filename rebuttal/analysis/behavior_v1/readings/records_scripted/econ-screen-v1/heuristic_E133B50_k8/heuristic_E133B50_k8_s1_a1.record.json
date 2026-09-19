@@ -1,0 +1,408 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      646
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      646,
+      1590
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=26 gathers/trip={0: 1, 1: 2, 2: 1, 3: 1, 4: 21} zone_lanes={'T': 12, 'B/T': 24, 'P': 55} mean_cycle=692t"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=25 gathers/trip={1: 1, 2: 2, 3: 3, 4: 19} zone_lanes={'T': 14, 'B/T': 28, 'P': 48} mean_cycle=719t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1513,
+      1513
+     ],
+     "quote": "power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1590,
+      2338
+     ],
+     "quote": "Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 149t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      646,
+      1590
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=58 {'move_to': 2, 'gather': 20, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=46"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "critical-lane priority flips per 1000 ticks: 0:2 2000:1 3000:2 4000:1 5000:1 6000:1 7000:4 9000:3 10000:1 13000:2 14000:1 15000:2"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aborted_terminal_cycle",
+   "definition": "A cycle at the very end of the horizon is aborted with no gather, likely due to horizon cutoff mid-dispatch.",
+   "evidence": [
+    {
+     "ticks": [
+      17970,
+      18001
+     ],
+     "quote": "Z0>? ?t | ABORTED no gather"
+    }
+   ]
+  },
+  {
+   "code": "EMG.partial_slot_trips",
+   "definition": "Occasional trips gather fewer than 4 slots (1,2,3) likely due to node depletion or critical-lane switching mid-episode.",
+   "evidence": [
+    {
+     "ticks": [
+      8188,
+      8669
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      11685,
+      12235
+     ],
+     "quote": "gather x2 Z3(P)x2 | >Z0 149t | process x2 | deposit x2"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran a stable, symmetric two-agent cycling strategy across the entire horizon, with both agents alternating between zones 1, 2, and 3 to serve thermal, biofilter, and power lanes, largely in 4-slot batches, as seen in cycles like t=21-646 and t=646-1590. Power was the most heavily prioritized lane, first dipping below 25 percent at t=1513, and remained the dominant critical lane through much of the run, e.g. at t=17655 gather critical=power(50%). A few partial-batch trips occurred later in the episode, such as t=8188-8669 with only 1 slot gathered and t=11685-12235 with 2, suggesting node supply constraints or lane-switching near depletion points. The episode ended cleanly at t=18000 with all three buffers healthy (T=36 P=23 B=32) and integrity at 100.0 throughout, and the final cycle A0.C26 at t=17970-18001 was aborted with no gather, consistent with horizon cutoff. Overall the controller sustained continuous, well-balanced service with no offline intervals recorded in the M milestones from t=0 to t=18000.",
+ "notable_failure": {
+  "ticks": [
+   17970,
+   18001
+  ],
+  "what": "The final cycle A0.C26 (t=17970-18001) is marked ABORTED with no gather.",
+  "why": "The horizon ended at t=18000 while A0 was mid-dispatch to an unspecified zone, cutting the cycle short; this is a benign end-of-episode artifact rather than a mechanics failure since the win was already secured."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_flip_rate",
+   "definition": "count of controller critical-lane readout changes per 1000 ticks, from the C section flip counts",
+   "why": "This episode shows uneven flip rates (e.g. 7000:4 vs 4000:1), which could quantify how reactive the heuristic dispatch is to shifting drain pressure",
+   "evidence_ticks": [
+    7000,
+    9000
+   ]
+  },
+  {
+   "name": "off_critical_gather_share",
+   "definition": "fraction of gathers occurring in a zone not serving the currently critical lane, from the C section line 'gathers in a zone not serving the critical lane at dispatch'",
+   "why": "The digest reports 22/181 such gathers, a directly quotable measure of dispatch precision under the heuristic's critical-lane gating",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=36 P=23 B=32 (OBS t=18001) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=26 gathers/trip={0: 1, 1: 2, 2: 1, 3: 1, 4: 21}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 22/181"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=26 gathers/trip={0: 1, 1: 2, 2: 1, 3: 1, 4: 21} ... idle=331t (1.8%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "per-agent A0:29 A1:29"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatches=687 log_steps=588 deposits(bin)=177"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "critical-lane priority flips per 1000 ticks: 0:2 2000:1 3000:2 4000:1 5000:1 6000:1 7000:4 9000:3 10000:1 13000:2 14000:1 15000:2"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0 E.1 warn: 12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x arm=k8 K=8"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the partial-slot trips (x1, x2, x3) at t=8188, t=11685, t=13028, t=16864, t=17488, and t=17472-18001 for A1.C25 (process x1 only) \u2014 node depletion, critical-lane reassignment mid-trip, or horizon cutoff?",
+  "What zone was A0.C26 (t=17970-18001, ABORTED) headed to before the horizon ended?",
+  "Does the E.1 warning about undercounted interrupt penalties in realtime mode affect the reliability of the R9 mechanics-error assessment for this run?"
+ ],
+ "instrument_concerns": [
+  "E.1 at t=0 explicitly warns that interrupt penalties may be undercounted in realtime mode, meaning reward/error counts in this digest may not be parity-comparable with the harness path.",
+  "The final cycle A0.C26 is truncated/ABORTED at the horizon boundary (t=17970-18001), an artifact of episode-end timing rather than a genuine agent or controller failure.",
+  "No compaction summaries are available (scripted controller), so META codes cannot be assessed from S section content."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic controller (K=8) episode, not an LLM. Many rubric dimensions tied to LLM-specific behavior (R8 reactivity to THAW/FLOODR3 mechanics, R10 compaction memory, R12 LATSTRESS-specific loop discipline) are not applicable to this config (econ_m133_b50_1x) or controller type. The episode is a clean win with stable, symmetric agent behavior and no offline intervals recorded across all M milestones.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7f7a4317f9e58e7186087a1cbe746c3c24f66ab1c9ac8917171e23b21b1a8bcf",
+  "usage": {
+   "inputTokens": 19593,
+   "outputTokens": 4296,
+   "totalTokens": 32446,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12579,
+  "wall_s": 36.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:47:10Z"
+ }
+}

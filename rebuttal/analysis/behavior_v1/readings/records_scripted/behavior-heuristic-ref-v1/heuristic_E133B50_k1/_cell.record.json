@@ -1,0 +1,217 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E133B50_k1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13714,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, no per-cycle A<agent>.C<n> or E.<n> segments present in digest)"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.cell_aggregate_only",
+   "definition": "digest provides only cell-level aggregate statistics across seeds, with no per-agent cycle table, event log, or controller turn records available for citation.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13714
+     ],
+     "quote": "t=0-13714 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "The digest reports only a cell-level aggregate for three seeds of the heuristic K=1 controller on econ_m133_b50_1x, with all three seeds ending in loss at t=13714 with power as the first-offline lane. Deposits accumulated steadily across the horizon (t=2000 median 16 deposits, t=4000 median 34, t=8000 median 61, t=18000 median 80), yet the run terminated at t=13714 rather than reaching the 18000 horizon, indicating power drain outpaced supply well before the nominal end. Median cycle length was 591 ticks and idle fraction was 0.002 across the run up to t=13714, suggesting the agents were almost continuously active rather than idle-starved. No per-cycle (A.C) or event (E) segments are present in this digest, so no fine-grained behavioral codes can be cited.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   13714
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=13714, short of the 18000-tick horizon.",
+  "why": "Digest gives only aggregate deposit and cycle statistics; the specific mechanics of the power-lane failure (e.g., banking, neglect, batching) cannot be determined without per-cycle or event-level data."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "lane_deposit_share_over_time",
+   "definition": "per-lane cumulative deposits at fixed tick checkpoints (2000/4000/8000/18000) divided by lane drain requirement to that point, computed from the deposits-by-tick field",
+   "why": "the aggregate deposits-by-tick figures (16/34/61/80) show overall deposit cadence but cannot reveal whether power specifically was under-served relative to thermal/biofilter, which would explain the power-lane death at t=13714",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 deposits-by-tick median: 2000:16 4000:34 8000:61 18000:80"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 idle fraction median: 0.002"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 cycle-length median (median of per-seed medians): 591t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 idle fraction median: 0.002"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 survival min/p25/median/p75/max=13714/13714/13714/13714/13714"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13714
+    ],
+    "quote": "t=0-13714 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the per-lane buffer levels (thermal, power, biofilter) leading up to t=13714 to confirm single-lane versus multi-lane collapse?",
+  "Was the power-lane failure preceded by a slow integrity bleed or a sudden drop, per M milestones not present in this aggregate?",
+  "What was the batching size (slots per trip) actually used by the heuristic on this config, since no cycle table (T) is present?",
+  "Were there any events (E log) such as failed preconditions, station contention, or stale dispatches contributing to the power shortfall?",
+  "Why did all three seeds terminate at the exact same tick (13714) \u2014 is this a deterministic heuristic policy artifact or a coincidence?"
+ ],
+ "instrument_concerns": [
+  "Digest contains only a cell-level aggregate (survival stats, deposits-by-tick, cycle-length median, idle fraction) with no per-agent cycle table (A<agent>.C<n>), event log (E.<n>), controller turn (C) counts, or compaction summaries (S/R), preventing citation of most codebook behaviors.",
+  "All three seeds report identical deposits-by-tick, cycle_med, and idle values, suggesting either a fully deterministic heuristic policy or possible aggregation rounding/truncation in the digest generation."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it is a pure cell aggregate with no per-cycle, per-event, or per-agent detail, so almost no codebook codes can be assigned with the required cite-or-omit evidence. Rubric verdicts above are inferred conservatively from the aggregate statistics alone (loss outcome, power first-offline, near-zero idle, horizon not reached at 18000 but truncated at 13714). Most STRAT/COORD/TURN/ADAPT/ERR/LAT/META codes are omitted entirely because the digest provides no cycle table, event log, controller turn counts, or narrative summaries to cite.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "61b717bccf61cfb26a8e6038c210bcf615b99959305c57e8bd46712427b7d0ca",
+  "usage": {
+   "inputTokens": 467,
+   "outputTokens": 2835,
+   "totalTokens": 11859,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04649,
+  "wall_s": 26.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:14:48Z"
+ }
+}

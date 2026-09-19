@@ -1,0 +1,234 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k7",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 wins=3 losses=0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 idle fraction median: 0.907"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell aggregate rather than a per-tick trace, covering seeds 1 through 3 of the heuristic controller on LATSTRESS from t=0 to t=3500. All three seeds reach the horizon at t=3500 with a win and identical deposit trajectories, showing 64 deposits by t=2000 rising to 120 by t=3500 and holding through t=8000 in the aggregate window. The first-offline-lane histogram flags power in all three seeds, though the outcome remains a win in each case, and the reported median cycle length is 231 ticks with an idle fraction of 0.907 at t=3500. No event log, cycle table, or controller-turn detail is present, so no tick-level behavior beyond these aggregate statistics can be cited for t=0 through t=3500.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   3500
+  ],
+  "what": "No notable failure is identifiable from this aggregate digest; power is listed as first-offline lane in all seeds but all seeds still win",
+  "why": "The digest lacks per-cycle or per-event detail needed to characterize any specific mechanical or coordination failure within the episode"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_vs_survival",
+   "definition": "idle fraction (from cell aggregate) correlated against win/loss outcome across seeds and cells",
+   "why": "This cell shows a very high idle fraction (0.907) coexisting with a clean win, suggesting idle time alone may not predict failure under LATSTRESS for this controller",
+   "evidence_ticks": [
+    3500
+   ]
+  },
+  {
+   "name": "first_offline_lane_severity",
+   "definition": "for episodes where a lane is flagged first-offline, measure duration offline and integrity drop before recovery",
+   "why": "All three seeds flag power as first-offline lane yet still win, implying the offline interval was brief or shallow; this needs the underlying M lines to quantify",
+   "evidence_ticks": [
+    3500
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 deposits-by-tick median: 2000:64 3500:120 4000:120 8000:120"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cycle-length median (median of per-seed medians): 231t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 idle fraction median: 0.907"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k7 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 survival min/p25/median/p75/max=3500/3500/3500/3500/3500"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k7 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k7 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cycle-length median (median of per-seed medians): 231t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-cycle and per-event detail for each seed that would show gather batch sizes, deposit inter-arrival timing, and lane runway at departure?",
+  "What does the first-offline power interval look like in duration and severity, given all seeds still win?",
+  "Why is idle fraction so high (0.907) given the heuristic controller's design intent to minimize idle time per rubric R5 predictions?",
+  "Is the deposits-by-tick series correct beyond t=3500 (values at 4000 and 8000 exceed the stated horizon of 3500)?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate with no cycle table (T), event log (E), controller turn use (C), or compaction summaries (S); no tick-level codes beyond aggregate statistics can be reliably assigned",
+  "Deposits-by-tick median reports values at t=4000 and t=8000 despite the episode horizon being 3500, suggesting either a reporting artifact or reuse of a template across configs with different horizons"
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest provides only a cell-level statistical aggregate across three seeds, not a per-episode trace. Most codebook codes require citation of specific cycle (T) or event (E) lines, which are entirely absent here; only coarse aggregate-level judgments are possible. The idle fraction of 0.907 is striking and conflicts with the expectation that a heuristic K=1-style controller would show near-zero idle (rubric R5), but without per-cycle detail this cannot be attributed to any specific mechanism (command starvation, safe-round idling, or something else).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3237e396405c1b5901327ade6cfd6e3b1a0cc0ea370ce691b7eaf51714423e7d",
+  "usage": {
+   "inputTokens": 462,
+   "outputTokens": 2744,
+   "totalTokens": 11763,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04511,
+  "wall_s": 25.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:29:48Z"
+ }
+}

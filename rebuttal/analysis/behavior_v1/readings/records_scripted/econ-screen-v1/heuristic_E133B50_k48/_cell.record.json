@@ -1,0 +1,214 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k48",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 9829,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.cell-aggregate",
+  "seed=1",
+  "seed=2",
+  "seed=3",
+  "seed=4",
+  "seed=5",
+  "seed=6",
+  "seed=7",
+  "seed=8",
+  "seed=9",
+  "seed=10",
+  "seed=11",
+  "seed=12",
+  "seed=13",
+  "seed=14",
+  "seed=15",
+  "seed=16",
+  "seed=17",
+  "seed=18",
+  "seed=19",
+  "seed=20",
+  "seed=21",
+  "seed=22",
+  "seed=23",
+  "seed=24",
+  "seed=25",
+  "seed=26",
+  "seed=27",
+  "seed=28",
+  "seed=29",
+  "seed=30"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9829
+     ],
+     "quote": "t=0-9829 first-offline-lane histogram: power:26 thermal:4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7530
+     ],
+     "quote": "t=0-7530 seed=4 outcome=loss first_offline=power deposits={'2000': 8, '4000': 16, '8000': 32, '18000': 32}"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.plateaued_deposit_rate",
+   "definition": "deposit counts stop increasing between the 8000 and 18000 tick checkpoints for seeds that die before 18000, reflecting halted output after death rather than a controller behavior.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7355
+     ],
+     "quote": "t=0-7355 seed=8 outcome=loss first_offline=power deposits={'2000': 8, '4000': 16, '8000': 32, '18000': 32}"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across all 30 seeds the heuristic controller lost every episode, with survival times ranging from t=6844 to t=9829 and a median cycle length of 1678 ticks. The first-offline lane was overwhelmingly power (26 of 30 seeds), as seen at t=6844 for seed=5 and t=7530 for seed=4, with only 4 seeds (e.g. t=9159 seed=14) dying on thermal instead. Deposit checkpoints plateaued after the death tick in nearly every seed, for example seed=8 shows deposits frozen at 32 from t=8000 to t=18000 confirming death before the 18000 checkpoint at t=7355. Idle fraction was very high across the cell, with a median of 0.772 and individual seeds such as seed=12 reaching 0.859 idle by t=7223, suggesting the heuristic left agents unproductive for large spans leading up to failure. The overall cell aggregate at t=0-9829 records wins=0 losses=30, indicating a systematic power-lane starvation pattern rather than isolated seed failures.",
+ "notable_failure": {
+  "ticks": [
+   6844,
+   9829
+  ],
+  "what": "26 of 30 seeds died from power going offline first, with survival times clustering between t=6844 and t=7794 (median-ish region) and outliers up to t=9829.",
+  "why": "The digest shows deposits per lane checkpoint (2000/4000/8000/18000) plateauing at the same value in the last two checkpoints for most seeds, indicating the power lane's drain outpaced deposits before the 18000-tick horizon was reached, consistent with DEATH.single_lane_starvation(power)."
+ },
+ "turning_point_tick": 6844,
+ "metric_ideas": [
+  {
+   "name": "lane_death_share",
+   "definition": "fraction of seeds in a cell whose first_offline_lane equals a given lane, computed from the first-offline-lane histogram field",
+   "why": "This cell shows an extreme skew (26/30 power) that a per-cell lane-death-share metric would quantify directly for cross-config comparison",
+   "evidence_ticks": [
+    0,
+    9829
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_survival_correlation",
+   "definition": "correlation between per-seed idle fraction and survival tick, using idle= field and outcome tick per seed row",
+   "why": "Idle fractions ranged 0.722 to 0.859 across seeds with differing survival ticks (6844 to 9829), suggesting idle time may predict earlier or later death",
+   "evidence_ticks": [
+    6844,
+    9829
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "t=0-9829 first-offline-lane histogram: power:26 thermal:4"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "t=0-9829 cell=econ-screen-v1/heuristic_E133B50_k48 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "t=0-6844 seed=5 outcome=loss first_offline=power deposits={'2000': 8, '4000': 16, '8000': 24, '18000': 24} cycle_med=1896 idle=0.728"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "t=0-9829 idle fraction median: 0.772"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "t=0-9829 cell=econ-screen-v1/heuristic_E133B50_k48 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9829
+    ],
+    "quote": "t=0-9829 wins=0 losses=30"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the exact tick and buffer state at power-lane offline for representative seeds (e.g. seed=5, seed=4)?",
+  "Does the idle fraction reflect agent idling at the outpost or idling due to travel/processing waits inherent to the heuristic K=48 gate?",
+  "Are the 4 thermal-first-offline seeds (14, 3, 6, 21) structurally different in dispatch pattern from the power-first seeds?",
+  "What individual cycle-level (T) or event-level (E) data underlies these aggregate seed rows, since no per-cycle or per-event detail was provided in this digest?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-aggregate (A) and per-seed summary (S-like) rows; no T (cycle), E (event), C (turn), or M (milestone) sections are present, so codes requiring cycle-level or event-level evidence (STRAT, COORD, ERR, ADAPT, LAT, META, most TURN codes) cannot be assigned with citation-level rigor.",
+  "The deposits-by-tick field appears to freeze after the seed's death tick (e.g., seed=8 shows identical 32/32 at 8000 and 18000), but the digest does not explicitly log the death tick separately from the outcome/first_offline field, requiring inference."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate screen (30-seed heuristic sweep on E133B50) rather than a single-episode trace; it lacks the T/E/C/M/S/R sections the codebook expects, so most behavior codes cannot be cited with the required evidence granularity. Codes and rubric verdicts here are necessarily limited to what the aggregate and per-seed summary rows directly support (survival outcome, first-offline lane, deposit counts, idle fraction, cycle-length median).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c58d3243d048ce0baefc1057c873d81a4ca517674a0eab45bd87d200cc958023",
+  "usage": {
+   "inputTokens": 2431,
+   "outputTokens": 2898,
+   "totalTokens": 13886,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05333,
+  "wall_s": 28.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:45:36Z"
+ }
+}

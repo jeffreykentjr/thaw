@@ -1,0 +1,447 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E133B50_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13081,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "t=21-709 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      709,
+      1717
+     ],
+     "quote": "t=709-1717 A0.C2 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      6445,
+      7013
+     ],
+     "quote": "t=6445-7013 A0.C9 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      7013,
+      7605
+     ],
+     "quote": "t=7013-7605 A0.C10 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1521,
+      1521
+     ],
+     "quote": "t=1521 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      6901,
+      7493
+     ],
+     "quote": "t=6901-7493 A1.C10 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13081
+     ],
+     "quote": "t=0-13081 A0 SUMMARY cycles=19 gathers/trip={1: 11, 2: 2, 4: 6} zone_lanes={'T': 6, 'B/T': 12, 'P': 21} mean_cycle=687t idle=0t"
+    },
+    {
+     "ticks": [
+      0,
+      13081
+     ],
+     "quote": "t=0-13081 A1 SUMMARY cycles=20 gathers/trip={1: 12, 2: 2, 4: 6} zone_lanes={'T': 8, 'B/T': 12, 'P': 20} mean_cycle=653t idle=0t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13081
+     ],
+     "quote": "t=0-13081 gathers in a zone not serving the critical lane at dispatch: 9/79"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12745,
+      12745
+     ],
+     "quote": "t=12745 power first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      13081,
+      13081
+     ],
+     "quote": "t=13081 DEATH killing lane (last critical readout): thermal (0% at t=13065)"
+    },
+    {
+     "ticks": [
+      12745,
+      12873
+     ],
+     "quote": "t=12873 thermal first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      12562,
+      13081
+     ],
+     "quote": "t=12562-13081 E.2 integrity 100.0->0.0 (declining, until end)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12873,
+      13081
+     ],
+     "quote": "t=12873 A1 deposit critical=thermal(0%) energy=100"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_batch_collapse",
+   "definition": "batching degrades from full 4-slot trips to single-slot trips as the episode approaches death, indicating the heuristic narrows to a single starved lane late-game.",
+   "evidence": [
+    {
+     "ticks": [
+      6445,
+      7013
+     ],
+     "quote": "t=6445-7013 A0.C9 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      12341,
+      13081
+     ],
+     "quote": "t=12341-13081 A0.C19 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.co_lane_fixation",
+   "definition": "both agents converge on the same critical lane (power/Z3) for many consecutive cycles simultaneously, leaving other lanes (thermal) unserved.",
+   "evidence": [
+    {
+     "ticks": [
+      6901,
+      12901
+     ],
+     "quote": "t=6901-7493 A1.C10 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      7605,
+      12341
+     ],
+     "quote": "t=7605-8197 A0.C11 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ]
+  }
+ ],
+ "narrative": "Early cycles t=21-5253 show both agents running full four-slot trips across all three lanes (T, B/T, P), consistent with the heuristic's designed batching. From about t=6445 onward both agents collapse into single-slot power-focused trips to Z3 (e.g. t=6445-7013 and t=6901-7493), abandoning thermal servicing. Power crossed below 25% at t=1521 and kept falling until it hit 0% at t=12745, while thermal, which had been healthy, silently drained and hit 0% at t=12873. Integrity began declining only at t=12562 and reached zero by t=13081, when thermal was recorded as the killing lane at t=13065. The terminal segment (t=12153-13081) shows the controller still chasing power criticality even as thermal silently expired, evidencing a fatal misprioritization in the final service loops.",
+ "notable_failure": {
+  "ticks": [
+   6445,
+   13081
+  ],
+  "what": "From t=6445 the heuristic abandoned multi-lane batching and fixated on single-slot power trips to Z3, neglecting the thermal lane, which was not being served and drained unnoticed until it hit 0% at t=12873.",
+  "why": "The controller's critical-lane prioritization locked onto power (the readout dominant from t=1521 through t=12745) and never rebalanced to cover thermal, which had no deposits logged in the terminal segment despite becoming the actual killing lane."
+ },
+ "turning_point_tick": 6445,
+ "metric_ideas": [
+  {
+   "name": "batch_degradation_rate",
+   "definition": "ratio of 4-slot cycles to 1-slot cycles per agent over rolling 2000-tick windows, computed from the T-table gathers/trip fields",
+   "why": "This episode shows a sharp transition from batch4 to batch1 trips around t=6445, correlating with the eventual death; tracking this rate could flag heuristic degeneration before failure.",
+   "evidence_ticks": [
+    6445,
+    7013,
+    12341
+   ]
+  },
+  {
+   "name": "unserved_lane_runway_at_focus",
+   "definition": "for the lane not currently flagged critical, compute buffer/drain (runway) at each dispatch decision using OBS milestone data",
+   "why": "Thermal's runway was never tracked by the controller's critical= readout once power dominated priority from t=1521 onward, letting thermal silently starve to 0% by t=12873 without warning.",
+   "evidence_ticks": [
+    1521,
+    12873
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12745,
+     13081
+    ],
+    "quote": "t=13081 DEATH killing lane (last critical readout): thermal (0% at t=13065)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 A0 SUMMARY cycles=19 gathers/trip={1: 11, 2: 2, 4: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12873,
+     12873
+    ],
+    "quote": "t=12873 thermal first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 gathers in a zone not serving the critical lane at dispatch: 9/79"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 A0 SUMMARY cycles=19 ... idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 A1 SUMMARY cycles=20 gathers/trip={1: 12, 2: 2, 4: 6} zone_lanes={'T': 8, 'B/T': 12, 'P': 20} mean_cycle=653t idle=0t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6445,
+     12341
+    ],
+    "quote": "t=6445-7013 A0.C9 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13081
+    ],
+    "quote": "t=0-13081 dispatches=347 log_steps=272"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12562,
+     13081
+    ],
+    "quote": "t=12562-13081 E.2 integrity 100.0->0.0 (declining, until end)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "unit_id=behavior-heuristic-ref-v1/heuristic_E133B50_k8/s1_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the exact thermal buffer values between t=5885 (last thermal service, A0.C8) and t=12873 (thermal offline)? The digest lacks OBS lines for thermal in that window.",
+  "Did the controller's critical= readout ever flag thermal as critical between t=5885 and t=12873, or was it masked by power's persistently higher priority?",
+  "Was thermal buffer decay linear/predictable enough that the heuristic's K=8 gating should have caught the coming exhaustion, or is this a gating-window blind spot?"
+ ],
+ "instrument_concerns": [
+  "E.1 notes: '8 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', which may affect comparability of this run's mechanics-error counts.",
+  "The M milestone table has no OBS readings for thermal between t=12600 (70%, T=1) and t=12873 (thermal 0%), leaving a ~273-tick gap where the exact thermal decay curve is unobserved.",
+  "No S (compaction summary) or R (reasoning) sections exist since this is a scripted heuristic controller, limiting META code applicability."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic (K=8) run, not an LLM controller, so several LAT/META/TURN codes tied to controller cognition are not applicable. The key finding is a late-episode strategy collapse: from t=6445 onward both agents narrowed to single-slot power-focused trips, and while power was nursed near-zero for thousands of ticks (t=1521 to t=12745), thermal - which had been comfortably served early (last full thermal service around t=5885-6445) - was silently neglected and became the actual killing lane at t=13065/t=12873. This suggests the heuristic's critical-lane gating over-indexed on the most recently flagged critical lane (power) and failed to rebalance to a lane that had dropped out of the critical readout's attention.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ad2409051375fc1d7cc282ebb5337762ed43440a9eda6024f193ac617e1264ee",
+  "usage": {
+   "inputTokens": 11276,
+   "outputTokens": 4939,
+   "totalTokens": 24772,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11048,
+  "wall_s": 42.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:18:35Z"
+ }
+}

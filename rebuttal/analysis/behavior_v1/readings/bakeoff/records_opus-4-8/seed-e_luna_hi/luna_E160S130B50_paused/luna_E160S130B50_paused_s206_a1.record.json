@@ -1,0 +1,607 @@
+{
+ "unit_id": "seed-e_luna_hi/luna_E160S130B50_paused/s206_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "S.5",
+  "S.6",
+  "S.7",
+  "S.8",
+  "S.9",
+  "S.10"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      733
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      3,
+      732
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=19 slots/trip={1: 3, 2: 1, 4: 14, 7: 1} lane_mix={'thermal': 34, 'biofilter': 21, 'power': 13}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=18 slots/trip={1: 1, 3: 1, 4: 16} lane_mix={'power': 44, 'biofilter': 16, 'thermal': 8}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      14588,
+      14588
+     ],
+     "quote": "power first < 10% of max (3.46/50)"
+    },
+    {
+     "ticks": [
+      13784,
+      14716
+     ],
+     "quote": "deposit x4 power [P 3.2->10.2]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 88/490 dispatch turns"
+    },
+    {
+     "ticks": [
+      2613,
+      2613
+     ],
+     "quote": "STALE basis t=2597 showed gather in flight, ended ~t=2612"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      5849,
+      5849
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=5878)"
+    },
+    {
+     "ticks": [
+      12939,
+      12971
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x3 (consecutive; first step 674)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      15746,
+      15746
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      14717,
+      16276
+     ],
+     "quote": "process x4 (5 stalls)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      9648,
+      9648
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns={'observe': 2, 'move_to': 38, 'advance_ticks': 189, 'gather': 69, 'process': 65, 'deposit': 66, 'wait_for': 15}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "clock=342"
+    },
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "wait_for=6"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      11913,
+      11913
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      13784,
+      14716
+     ],
+     "quote": "A1.C16 Z0>Z4 189t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      4308,
+      4308
+     ],
+     "quote": "Agent 0 supplies Biofilter from Z1 XenofloraSample node 8"
+    },
+    {
+     "ticks": [
+      4308,
+      4308
+     ],
+     "quote": "Agent 1 supplies Power from Z3 CryoCrystal node 10"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      13973,
+      13973
+     ],
+     "quote": "dispatching a new action on the exact final tick of a long action interrupts/discards the prior completion"
+    },
+    {
+     "ticks": [
+      10610,
+      10610
+     ],
+     "quote": "avoid accidental extra gather when inventory is full"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      15991,
+      15991
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      1413,
+      1413
+     ],
+     "quote": "summary=UNAVAILABLE"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      15753,
+      16006
+     ],
+     "quote": "power OFFLINE 253t"
+    },
+    {
+     "ticks": [
+      16006,
+      16006
+     ],
+     "quote": "power back ONLINE (offline since t=15753)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.summary_failure_high_rate",
+   "definition": "A majority of compaction summaries fail to persist (UNAVAILABLE), threatening plan continuity across the horizon.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "compactions=10 (summary failures 6)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.provider_truncation_retry",
+   "definition": "The model's output was truncated at max_output_tokens and had to retry, an infra-side interruption of a decision.",
+   "evidence": [
+    {
+     "ticks": [
+      5944,
+      5944
+     ],
+     "quote": "provider_response -> truncated_output_retry status=incomplete/max_output_tokens"
+    }
+   ]
+  }
+ ],
+ "narrative": "This paused E160S130B50 episode was won at t=18000 despite power being driven to zero twice, at t=15753 and t=17174, so it is a recovered rather than clean win. The controller ran a clear role split (A0 mostly thermal/biofilter, A1 mostly power) with near-universal four-slot batching, e.g. A0.C1 gather x4 at t=2 and A1.C1 gather x4 at t=3. Power was consistently the binding lane and was managed reactively: it fell below 10% at t=14588 while deposits like the t=13784-14716 [P 3.2->10.2] arrived only after criticality. The terminal collapse was compounded by A1 exhaustion, with repeated 'agent is exhausted' process failures beginning at t=15746 while power sat at zero. Plan continuity was fragile because 6 of 10 compactions produced UNAVAILABLE summaries, including the final one at t=15991 reading 'Summary unavailable.'",
+ "notable_failure": {
+  "ticks": [
+   15746,
+   16006
+  ],
+  "what": "A1 held four cryo stacks it could not process because the agent was exhausted (repeated 'agent is exhausted' at t=15746-15824) while power was already offline from t=15753.",
+  "why": "Sending A1 on repeated long Z4 power trips without regenerating energy left it unable to process the very fuel needed to bring power back, extending the 253-tick offline interval and bleeding integrity."
+ },
+ "turning_point_tick": 15746,
+ "metric_ideas": [
+  {
+   "name": "power_lane_runway_min",
+   "definition": "Minimum power buffer/drain over the horizon computed from M milestone buffer levels and lanes drain rate.",
+   "why": "Power repeatedly hit zero (t=15753, t=17174) despite the win, showing the binding lane ran with near-zero runway.",
+   "evidence_ticks": [
+    14588,
+    15753,
+    17174
+   ]
+  },
+  {
+   "name": "energy_stall_process_share",
+   "definition": "Fraction of process attempts that fail with 'agent is exhausted', from E lines / process turn counts.",
+   "why": "The terminal offline interval was prolonged by A1 exhaustion stalls rather than resource shortage.",
+   "evidence_ticks": [
+    15746,
+    15748,
+    15752,
+    15783,
+    15824
+   ]
+  },
+  {
+   "name": "summary_persistence_rate",
+   "definition": "1 minus (summary failures / compactions) from the header.",
+   "why": "6 of 10 summaries were UNAVAILABLE, a memory-continuity risk directly measurable here.",
+   "evidence_ticks": [
+    1413,
+    15991
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "deposits by 2000/4000/8000/final=19/40/67/132"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=18 slots/trip={1: 1, 3: 1, 4: 16}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14588,
+     14588
+    ],
+    "quote": "power first < 10% of max (3.46/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7652,
+     9134
+    ],
+    "quote": "deposit x4 thermal [T 38.3->49.7]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4715t (26.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:34 A1:33"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     4308,
+     4308
+    ],
+    "quote": "Z5 nodes 12/13 and Z6 node 14 are thaw-gated (thaw currently 0)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 88/490 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15991,
+     15991
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15753,
+     16006
+    ],
+    "quote": "power OFFLINE 253t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the 6 UNAVAILABLE summaries cause the reactive power management, or did the controller retain the plan in-context despite failed persistence?",
+  "What drove A1's energy exhaustion at t=15746 - was it the long Z4 round trips without regeneration flagged in the S summaries?",
+  "How much of the 88 stale-basis dispatches actually failed versus succeeded (E.1 notes 8 failed among stale)?"
+ ],
+ "instrument_concerns": [
+  "Three provider truncation retries (t=5944, t=14716, t=16102) are infra-side interruptions, not model decisions.",
+  "6 of 10 compaction summaries returned UNAVAILABLE, so plan continuity may be understated or overstated depending on whether context was still available to the model.",
+  "The step list was moved to a sidecar (compressed), so per-dispatch STALE flags and fine-grained polling cannot be verified from this digest alone."
+ ],
+ "confidence": "high",
+ "reader_notes": "Paused arm so R7/R12/R8 not applicable; realized_gap=35.56 is a reporting artifact of paused think time, not a latency constraint. Won despite two power offline intervals; the terminal danger was A1 exhaustion coinciding with power=0, a compounding of reactive_refill and energy_stall. Batching and role split were strong (R2/R6 met); buffer discipline and mechanics were the weak axes (R3/R4/R9/R11).",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-4-8",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "digest_sha256": "4ca1559b030f65a8c90f6606de2c193395a083a5793dceb7d5dbfbc4453419cb",
+  "usage": {
+   "inputTokens": 17520,
+   "outputTokens": 5086,
+   "totalTokens": 31163,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.65709,
+  "wall_s": 54.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:29:53Z"
+ }
+}

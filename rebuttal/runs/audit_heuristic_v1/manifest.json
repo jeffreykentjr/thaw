@@ -1,0 +1,138 @@
+{
+  "config": "level1_1x",
+  "max_ticks": 18000,
+  "agent": "tools/baselines/heuristic_agent.py",
+  "common_args": [
+    "--config",
+    "level1_1x",
+    "--synchronous",
+    "--no-realtime",
+    "--seed",
+    "<S>",
+    "--action-interval-ticks",
+    "<K>",
+    "--action-interval-jitter-cv",
+    "0.5",
+    "--action-interval-scope",
+    "global",
+    "--max-steps",
+    "40000"
+  ],
+  "variants": {
+    "v1": [],
+    "v1_commit": [
+      "--commit-window"
+    ],
+    "v2_lane": [
+      "--lane-assignment"
+    ],
+    "v1_runway": [
+      "--priority",
+      "runway"
+    ]
+  },
+  "invocations": [
+    {
+      "command": "run_sweep.py --workers 8",
+      "variants": [
+        "v1",
+        "v1_commit",
+        "v2_lane",
+        "v1_runway"
+      ],
+      "ks": [
+        1,
+        8,
+        24,
+        32,
+        48
+      ],
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "episodes": 200,
+      "finished_utc": "2026-09-04T12:21:10Z"
+    },
+    {
+      "command": "run_sweep.py --workers 8 --variants v1,v1_commit --ks 2,4",
+      "variants": [
+        "v1",
+        "v1_commit"
+      ],
+      "ks": [
+        2,
+        4
+      ],
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "episodes": 40,
+      "started_utc": "2026-09-04T12:30:47Z",
+      "finished_utc": "2026-09-04T12:34:59Z"
+    },
+    {
+      "command": "offset_probe.py --workers 8 --variants v1,v1_commit --tag main",
+      "output": "offset_probe.jsonl",
+      "episodes": 20
+    },
+    {
+      "command": "offset_probe.py --agent <scratch copy> (plus1 deadline; COMMIT_WINDOW_POLL_TICKS 1, 2, 3, 4, 10) --offsets 0",
+      "output": "mechanism_probe.jsonl",
+      "episodes": 7,
+      "note": "scratch copies of heuristic_agent.py at git_head with one constant or one deadline expression changed; the diffs are described in README.md"
+    }
+  ],
+  "summary_rows": 240,
+  "cells": {
+    "v1:K1": 10,
+    "v1:K2": 10,
+    "v1:K4": 10,
+    "v1:K8": 10,
+    "v1:K24": 10,
+    "v1:K32": 10,
+    "v1:K48": 10,
+    "v1_commit:K1": 10,
+    "v1_commit:K2": 10,
+    "v1_commit:K4": 10,
+    "v1_commit:K8": 10,
+    "v1_commit:K24": 10,
+    "v1_commit:K32": 10,
+    "v1_commit:K48": 10,
+    "v1_runway:K1": 10,
+    "v1_runway:K8": 10,
+    "v1_runway:K24": 10,
+    "v1_runway:K32": 10,
+    "v1_runway:K48": 10,
+    "v2_lane:K1": 10,
+    "v2_lane:K8": 10,
+    "v2_lane:K24": 10,
+    "v2_lane:K32": 10,
+    "v2_lane:K48": 10
+  },
+  "jitter_cv": 0.5,
+  "scope": "global",
+  "max_steps": 40000,
+  "workers": 8,
+  "python": "3.14.6",
+  "git_head": "27b4d2631ff6b1367b445c29278b79398d9a38a3",
+  "thaw_sim_binary": "~/tg-inertia/release/thaw-sim",
+  "thaw_sim_sha256": "a7b5e3514d56cc879be7e5ca12a1412990a777bcf6c09220b5a43006481f72fd"
+}

@@ -1,0 +1,60 @@
+{
+  "purpose": "Validate the local macOS arm64 build against the archived Linux binary thaw-sim-d39c71f491bf (unreachable) before producing reference cells.",
+  "archived_binary": {
+    "sha256": "d39c71f491bfaddd8e9ac79624ec53035b716ef779acaf7648da400374c6d2b2",
+    "path_on_origin_host": "~/thaw-binaries/thaw-sim-d39c71f491bf",
+    "manifest_commits_using_it": ["a35e5097", "3b9fa39f", "78da516d", "b2967614", "1cca2aa4", "338b772d"],
+    "inferred_source_commit": "ec5dd242a38a28164dcd2345bc3b85dfaff81dbd",
+    "inference": "git log -1 HEAD -- thaw-sim thaw-protocol Cargo.toml Cargo.lock at a35e5097 (and at every later manifest commit, and at the current head f930e7a8) resolves to ec5dd242 (2026-09-04, 'Add thaw drain-ramp and zone-unlock regression test'). The only sim-source commits after the e149653 tree behind the audited a7b5e351 binary of 6e41b030 are c65c2e1 (in-transit energy regen fix) and ec5dd242. The e149653 tree does NOT reproduce the section 4c LATSTRESS curve (K=13 cv0 -> 2099, not 1824), the ec5dd242 tree does, so d39c71 is a build of ec5dd242."
+  },
+  "local_binary": {
+    "path": "rebuttal/runs/behavior_heuristic_ref_v1/bin/thaw-sim-local",
+    "sha256": "9b8b13d3ec59130049f6a13be4056793955c44f007af32825a8d50b3fd1f1021",
+    "source_commit": "ec5dd242a38a28164dcd2345bc3b85dfaff81dbd",
+    "built_from_head": "f930e7a874ecf7e2b408189f85378bab57830d05 (experimental-bugs; sim source unchanged since ec5dd242)",
+    "platform": "Darwin 25.5.0 arm64 (Apple Silicon), Mach-O 64-bit executable arm64",
+    "toolchain": "rustc 1.97.1 (8bab26f4f 2026-07-14), cargo build --release, vendored libzmq",
+    "note": "cargo build --release also replaced target/release/thaw-sim (previous sha256 cc38f03f0d16659658ee076484d5554625fe94098fe87fe5fbd59b3b04445533, dated 2026-09-03, older than the ec5dd242 source)."
+  },
+  "determinism_witness": {
+    "doc": "docs/experiments/determinism_witness.md",
+    "command": "THAW_SIM_BINARY=<local> .venv/bin/python tools/baselines/dp_replay_agent.py --config latstress_1x --no-realtime --synchronous --schedule episodes/schedules/schedule_latstress_1x_exhaustive.json --divergence-policy gate --jsonl-log <trace> --seed {42,42,42,7}",
+    "expected": {"survival_ticks": 3500, "trace_rows": 11923, "trace_hash_24": "d604789598a595559aa9b1a0"},
+    "observed": {
+      "survival_ticks": 3500,
+      "outcome": "win",
+      "steps": 429,
+      "total_reward": 57.39,
+      "dp_min": 17.648,
+      "overrun_rounds": 0,
+      "trace_rows": 11923,
+      "seed42_three_replays_raw_trace_bytes_identical": true,
+      "seed42_vs_seed7_fields_differing": ["visible_resources[].estimated_quantity", "visible_resources[].estimated_quality"],
+      "seed42_vs_seed7_projection_fields_identical": true,
+      "projection_fields": ["tick", "agent_id", "action", "target", "outcome", "buffers"],
+      "trace_hash_reproduced": false,
+      "trace_hash_note": "The doc's hashing script was not archived; 44 candidate encodings of the stated projection (dict/list forms, sorted/unsorted keys, compact/default separators, newline/no-newline joins, sha256/sha1/md5) none give d604789598a595559aa9b1a0, so the literal string is not testable. Every quantity the doc states numerically (survival 3500, 11923 rows, identical across seeds 42 and 7 on the projected fields, bit-identical on rerun) reproduces."
+    }
+  },
+  "behavioral_witnesses": {
+    "section_4c_latstress_curve": {
+      "doc": "docs/experiments/experimental_program.md section 4c (produced on d39c71, logs not archived)",
+      "expected_survival_fraction": {"1": 1.00, "7": 1.00, "13": 0.52, "22": 0.47, "24": 0.46, "32": 0.37},
+      "observed_survival_ticks_of_3500": {"1": 3500, "4": 3500, "7": 3500, "8": 3371, "13": 1824, "22": 1643, "24": 1612, "32": 1302},
+      "observed_survival_fraction": {"1": 1.000, "7": 1.000, "13": 0.521, "22": 0.469, "24": 0.461, "32": 0.372},
+      "match": "6 of 6 points to the two decimals reported",
+      "discriminates_trees": "e149653 tree gives K=13 -> 2099 (0.60); ec5dd242 tree gives 1824 (0.52) = the doc"
+    },
+    "archived_linux_thaw_sweep": {
+      "source": "rebuttal/runs/env_configs_cert_v1/heuristic_latency_sweep_summary.jsonl (Linux x86_64, 2026-09-04 session, ratio heuristic, cv 0.5)",
+      "rows_replayed_locally": [
+        {"config": "thaw_econ133_1x", "K": 8, "cv": 0.5, "seed": 1, "archived": [18000, "win", 643, 82.5076, 27.9221], "local_ec5dd242": [18000, "win", 643, 82.5076, 27.9221], "local_e149653": [18000, "win", 743, 93.9316, 24.2466]},
+        {"config": "thaw_econ133_1x", "K": 4, "cv": 0.5, "seed": 3, "archived": [17364, "loss", 623, 77.4461, 27.8585], "local_ec5dd242": [17364, "loss", 623, 77.4461, 27.8585], "local_e149653": [18000, "win", 775, 96.0099, 23.1512]}
+      ],
+      "fields": ["survival_ticks", "outcome", "steps", "total_reward", "realized_mean_gap"],
+      "match": "local ec5dd242 build reproduces the archived Linux rows exactly on every field including float reward and realized gap; the e149653 build does not"
+    },
+    "dp_replay_k1_gate_witnesses": {"LATSTRESS": 3500, "THAW": 18000, "E133B50": 18000, "E160S130B50": 18000, "overrun_rounds": 0, "plan_divergence": false}
+  },
+  "verdict": "Local build accepted as behaviorally identical to d39c71 for scripted policies: exact reproduction of the 4c curve (6/6), of the archived Linux THAW sweep rows (2/2, all fields), and of every numeric witness quantity; the literal trace-hash string is untestable because its encoding was not archived."
+}

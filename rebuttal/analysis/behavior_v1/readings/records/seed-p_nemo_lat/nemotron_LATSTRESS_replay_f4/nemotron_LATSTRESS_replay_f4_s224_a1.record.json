@@ -1,0 +1,405 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s224_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 982,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      64,
+      598
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      80,
+      659
+     ],
+     "quote": "gather x1 node11 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      692,
+      692
+     ],
+     "quote": "t=692 20% T=3.4/30 P=2.8/30 B=12.4/30 I=100.0"
+    },
+    {
+     "ticks": [
+      764,
+      764
+     ],
+     "quote": "A0 gather(resource_node=10) -> started +43t [T 1.64 P 0.00 B 11.55]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=458t idle=819t"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=450t idle=812t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      721,
+      721
+     ],
+     "quote": "t=721 thermal first < 10% of max (2.70/30)"
+    },
+    {
+     "ticks": [
+      838,
+      838
+     ],
+     "quote": "t=838-982 thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:success, A1 Z4 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      765,
+      982
+     ],
+     "quote": "t=765-982 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      838,
+      982
+     ],
+     "quote": "t=838-982 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "t=982 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      598,
+      598
+     ],
+     "quote": "t=598 A0 move_to(target_zone=3) -> pending +51t [T 5.62 P 6.42 B 13.39]"
+    },
+    {
+     "ticks": [
+      659,
+      659
+     ],
+     "quote": "t=659 A1 move_to(target_zone=4) -> pending +60t [T 4.16 P 4.02 B 12.71]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      116,
+      116
+     ],
+     "quote": "I notice there's an issue with my commands - both agents seem to be trying to use route 3, but they should be going t..."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      63,
+      63
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "decision=31 dispatch=16 dispatch_all=16 observe=15"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_batch_two_cycle_collapse",
+   "definition": "Agent completes only two full gather-process-deposit cycles across the whole episode, each with a single-slot gather, before the episode ends in death.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=458t idle=819t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened at t=18 with observes on both agents before committing to a symmetric power-focused plan at t=63, sending A0 to zone 3 and A1 to zone 4 to gather CryoCrystal for FuelRod. Both agents completed one gather-process-deposit cycle by t=546, lifting power only marginally (deposits at t=512 and t=546), after which the model re-dispatched both agents to the same lane again at t=598 and t=659 even as thermal and power buffers were already critically low (t=692 milestone: T=3.4/30 P=2.8/30). Power went offline at t=765 while agents were still mid-transit or gathering (t=765 power OFFLINE, agents: A0 Z3 gather:started, A1 Z4 move), and thermal followed at t=838 (thermal OFFLINE, at onset A0 Z3 gather:success). With both lanes offline, integrity collapsed from 100 at t=765 to 0 by t=982, and the episode ended in DEATH at t=982 with thermal and power both cited as killing lanes. Biofilter was never served at all across the episode, reflecting a single-lane fixation that never adapted despite two subsystems draining simultaneously.",
+ "notable_failure": {
+  "ticks": [
+   598,
+   838
+  ],
+  "what": "After the first cycle's deposit only marginally raised power (t=546, P 6.87->8.47) and thermal was already critically low, the controller sent both agents out again on the same power lane (t=598, t=659) instead of splitting to cover thermal, leading to power offline at t=765 and thermal offline at t=838 while both agents were still en route or gathering.",
+  "why": "The model's stated plan at t=764 ('I'll continue focusing on power since it's the most critical, but I should also start thinking about thermal soon') shows it recognized the risk to thermal but did not reassign either agent, resulting in multi-lane collapse."
+ },
+ "turning_point_tick": 598,
+ "metric_ideas": [
+  {
+   "name": "lane_coverage_gap_ticks",
+   "definition": "ticks elapsed between a lane crossing below 25% of buffer_max and the next dispatch targeting that lane, computed from M milestone lines and T/E dispatch lines",
+   "why": "Thermal crossed below 25% at t=547 and was never targeted before going offline at t=838, showing sustained neglect while power was repeatedly served",
+   "evidence_ticks": [
+    547,
+    838
+   ]
+  },
+  {
+   "name": "cycles_completed_per_horizon_fraction",
+   "definition": "count of full gather-process-deposit cycles per agent divided by survival fraction of horizon, from T summary lines",
+   "why": "Only 2 cycles per agent were completed in 982 ticks (28% of horizon) before death, indicating extremely low throughput relative to loop~50t design",
+   "evidence_ticks": [
+    0,
+    982
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     982,
+     982
+    ],
+    "quote": "t=982 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     64,
+     598
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     692,
+     692
+    ],
+    "quote": "t=692 20% T=3.4/30 P=2.8/30 B=12.4/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "idle=819t (83.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch=6 observe=8 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "latency_advanced_ticks p50=29 p90=45 max=60 over 31 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     764,
+     764
+    ],
+    "quote": "I'll continue focusing on power since it's the most critical, but I should also start thinking about thermal soon."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     765,
+     982
+    ],
+    "quote": "t=765-982 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "mean_cycle=458t idle=819t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was biofilter ever considered by the controller, or was it simply never mentioned in reasoning after t=63?",
+  "What was the actual realized per-agent dispatch gap versus the 8.8 holdable gap threshold, and did that alone explain the death regardless of lane choice?",
+  "Did the routing confusion mentioned at t=116 and t=692 ('both agents seem to be using route 3 incorrectly') reflect an actual mechanics error or a misreading of the state?"
+ ],
+ "instrument_concerns": [
+  "The digest's routing confusion comments at t=116 and t=692 reference 'route 3' issues that are not corroborated by any E-line failure or aborted-cycle entry, so it is unclear whether this was a real dispatch problem or a misinterpretation by the model narrated in R but not reflected in outcomes.",
+  "Only 2 cycles per agent occurred across 982 ticks with high latency per turn (p50=29, max=60), making it hard to separate model strategy quality from the replay clock's structural cost."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-strategy (power-only) fixation episode: both agents ran symmetric power-lane cycles for the entire survival window, never touching thermal or biofilter despite the model's own reasoning noting thermal's growing criticality (t=764, t=888). The death was multi-lane (thermal+power) but driven by one root strategic failure\u2014never splitting the two agents across lanes\u2014compounded by the latency cost of each turn advancing the clock substantially (median +29 ticks).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d9a6f1f61427e9d29651cc2325157cd0f593bf03930189bf22405817509a0e4e",
+  "usage": {
+   "inputTokens": 8493,
+   "outputTokens": 4212,
+   "totalTokens": 21262,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.19522,
+  "wall_s": 37.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:43:46Z"
+ }
+}

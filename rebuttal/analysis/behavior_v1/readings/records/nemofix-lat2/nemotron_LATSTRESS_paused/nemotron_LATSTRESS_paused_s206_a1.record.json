@@ -1,0 +1,700 @@
+{
+ "unit_id": "nemofix-lat2/nemotron_LATSTRESS_paused/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3166,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A0.C30",
+  "A0.C31",
+  "A0.C32",
+  "A0.C33",
+  "A0.C34",
+  "A0.C35",
+  "A0.C36",
+  "A0.C37",
+  "A0.C38",
+  "A0.C39",
+  "A0.C40",
+  "A0.C41",
+  "A0.C42",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "A1.C27",
+  "A1.C28",
+  "A1.C29",
+  "A1.C30",
+  "A1.C31",
+  "A1.C32",
+  "A1.C33",
+  "A1.C34",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      70
+     ],
+     "quote": "A0.C1 Z0>Z3 12t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      71,
+      150
+     ],
+     "quote": "A0.C2 Z0>Z3 12t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3166
+     ],
+     "quote": "A0 SUMMARY cycles=42 slots/trip={1: 41, 2: 1} lane_mix={'power': 43}"
+    },
+    {
+     "ticks": [
+      0,
+      3166
+     ],
+     "quote": "A1 SUMMARY cycles=34 slots/trip={0: 5, 1: 29} lane_mix={'power': 2, 'thermal': 16, 'biofilter': 11}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1133,
+      1541
+     ],
+     "quote": "t=1133 biofilter first < 25% of max (7.49/30)"
+    },
+    {
+     "ticks": [
+      1700,
+      1812
+     ],
+     "quote": "A1.C21 Z0>Z1 15t | gather x1 XenofloraSample xeno 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1636,
+      1637
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3049,
+      3049
+     ],
+     "quote": "A1 advance_ticks(ticks=25) -> success [T 0.00 P 0.00 B 8.06]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1050,
+      1050
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition [deposited 3 FuelRod] valid=false"
+    },
+    {
+     "ticks": [
+      1110,
+      1110
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition [deposited 3 FuelRod] valid=false"
+    },
+    {
+     "ticks": [
+      1170,
+      1170
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition [deposited 3 FuelRod] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      1871,
+      1871
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      1934,
+      2011
+     ],
+     "quote": "A0.C25 Z0>Z3 11t | gather x1 CryoCrystal cryo 2u"
+    },
+    {
+     "ticks": [
+      2047,
+      2081
+     ],
+     "quote": "A0.C27 Z0>Z3 11t | gather x1 CryoCrystal cryo 1u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      1871,
+      3166
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      3136,
+      3136
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition valid=false [T 0.00 P 0.00 B 7.38]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      3074,
+      3074
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:success"
+    },
+    {
+     "ticks": [
+      3166,
+      3166
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2837,
+      3166
+     ],
+     "quote": "integrity first < 100 (99.40)"
+    },
+    {
+     "ticks": [
+      3166,
+      3166
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      2837,
+      3166
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      3074,
+      3166
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      338,
+      338
+     ],
+     "quote": "Agent 0 specializes in CryoCrystal gathering from Zone 3 and processing into FuelRod for power, while Agent 1 handles longer trips and energy recovery."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      338,
+      338
+     ],
+     "quote": "Problems encountered: Agent 1 repeatedly exhausts energy during long return trips due to low energy reserves when arriving at resource zones."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.no_tool_storm",
+   "evidence": [
+    {
+     "ticks": [
+      350,
+      700
+     ],
+     "quote": "dispatch=36 observe=0 wait_for=14 advance_ticks=15 get_rules=0 no_tool=63 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3166
+     ],
+     "quote": "decision=738 dispatch=363 dispatch_all=369 observe=21 clock=337 get_rules=1 no_tool=66 fail=23"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.wait_for_noop_on_exhaustion",
+   "definition": "controller issues wait_for/advance_ticks repeatedly on an exhausted agent without effect because exhaustion blocks the action, wasting decision turns without advancing meaningfully",
+   "evidence": [
+    {
+     "ticks": [
+      1637,
+      1637
+     ],
+     "quote": "A1 wait_for(ticks=10) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1637,
+      1637
+     ],
+     "quote": "A1 advance_ticks(ticks=20) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3049,
+      3049
+     ],
+     "quote": "The wait_for isn't advancing time because Agent 1 is still exhausted."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean lane split at t=1 with A0 dedicated to CryoCrystal/power and A1 rotating between GeothermalOre/thermal and later XenofloraSample/biofilter, sustaining single-slot trips (batch1) throughout, as shown in cycles like A0.C1 at t=2-70. Repeated energy exhaustion events (t=1636, t=1637, t=2537, t=2743, t=3049) forced long idle recoveries at the outpost that ate into the loop cadence, and node 10 depleted at t=1871 forcing A0 into progressively smaller partial-slot gathers (down to 1 unit by t=2047-2081). Both thermal and power collapsed almost simultaneously near t=2837-3074, triggering a fast integrity bleed (t=2837 integrity first <100, falling to 17.8 by t=3136) that the controller could not reverse because A1 was stranded exhausted en route to Zone 1 (t=3074-3105). The terminal segment (t=3049-3166) shows the controller cycling wait_for/advance_ticks/move_to on an exhausted A1 while both lanes stayed offline, and integrity reached 0 at t=3166, ending the episode in a multi-lane collapse death (thermal, power) just short of the 3500-tick horizon at survival 3166/3500.",
+ "notable_failure": {
+  "ticks": [
+   3074,
+   3166
+  ],
+  "what": "Both thermal and power buffers hit zero nearly simultaneously (t=2837 thermal offline, t=3074 power offline) while Agent 1 was stranded exhausted en route between Zone 1 and the outpost, and the controller kept issuing ineffective wait_for/advance_ticks/move_to dispatches through the terminal segment.",
+  "why": "Repeated agent energy exhaustion during long return trips (documented across many compaction summaries, e.g. t=338, t=687, t=2755) delayed thermal maintenance cycles enough that thermal and power drained to zero together, producing the quadratic integrity penalty that killed the episode before the horizon."
+ },
+ "turning_point_tick": 2837,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_recovery_ticks_per_cycle",
+   "definition": "sum of idle ticks attributable to agent energy exhaustion (from E.<n> exhausted events) divided by number of cycles for that agent",
+   "why": "the digest shows repeated exhausted-noop dispatches (t=1636,1637,2537,2743,2750,2756,3049) consuming decision turns without state change, directly delaying lane service",
+   "evidence_ticks": [
+    1636,
+    1637,
+    2537,
+    2743,
+    2750,
+    2756,
+    3049
+   ]
+  },
+  {
+   "name": "node_depletion_to_batch_shrink_lag",
+   "definition": "ticks between a node-depleted event (E line) and the first cycle line showing reduced slots-per-trip",
+   "why": "node 10 depleted at t=1871 and A0's gathers shrank from 5u to 1-2u across subsequent cycles (t=1934 onward)",
+   "evidence_ticks": [
+    1871,
+    1934,
+    2047
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3137,
+     3166
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3166
+    ],
+    "quote": "A0 SUMMARY cycles=42 slots/trip={1: 41, 2: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2837,
+     3166
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3166
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3166
+    ],
+    "quote": "idle=1691t (53.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3166
+    ],
+    "quote": "A0 SUMMARY cycles=42"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3166
+    ],
+    "quote": "arm=paused effort=low seed=206"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1871,
+     3166
+    ],
+    "quote": "node 10 (cryo, Z3) depleted to 0.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1050
+    ],
+    "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition [deposited 3 FuelRod] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3106,
+     3106
+    ],
+    "quote": "Agent 0 specializes in power: gathering CryoCrystal from Zone 3/4, processing to FuelRod, and depositing at the outpost. Agent 1 handles biofilter"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3166,
+     3166
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3166
+    ],
+    "quote": "mean_cycle=74t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the node-10 depletion at t=1871 detected by the controller in reasoning, or only inferred post-hoc from gather returns shrinking to 1-2 units?",
+  "Did Agent 1's exhaustion pattern correlate with a specific energy-regeneration throttle from thermal being near-offline before t=2837?",
+  "How many of the 66 no_tool turns were concentrated in the t=350-700 window and did they materially delay dispatches?"
+ ],
+ "instrument_concerns": [
+  "Large no_tool_call burst (63 occurrences in the t=350-700 bin) suggests a model or harness quirk producing tool-less replies during a specific phase, not clearly a deliberate strategy.",
+  "R section is heavily compressed/elided per the digest header (middle-elided reasoning, class-change abridgement), so some causal reasoning detail before compactions is unavailable."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Paused arm with tick_compression 3.0 and per-agent exhaustion cycles dominate the failure story; the death is a genuine multi-lane collapse driven by repeated agent exhaustion delaying thermal service and node depletion shrinking power throughput, converging near t=2837-3074.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "488afa15ae01e0b965e4cf108b2e53b094b6ae018d8d319cfc9b34bc97794120",
+  "usage": {
+   "inputTokens": 63096,
+   "outputTokens": 6071,
+   "totalTokens": 85641,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.2853,
+  "wall_s": 49.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:06:08Z"
+ }
+}

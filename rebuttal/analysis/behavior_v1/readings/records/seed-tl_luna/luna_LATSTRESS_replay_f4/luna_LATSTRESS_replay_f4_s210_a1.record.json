@@ -1,0 +1,438 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_replay_f4/s210_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1270,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      956,
+      976
+     ],
+     "quote": "gather x1 node8 xeno 5u"
+    },
+    {
+     "ticks": [
+      976,
+      1270
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1270
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      580,
+      580
+     ],
+     "quote": "t=580 power first < 10% of max (2.17/30)"
+    },
+    {
+     "ticks": [
+      655,
+      719
+     ],
+     "quote": "power OFFLINE 64t | at onset: A0 Z0 deposit, A1 Z0 process:started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1270
+     ],
+     "quote": "lane_mix={'thermal': 3, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1270
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1270
+     ],
+     "quote": "idle=1055t (83.1% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1270
+     ],
+     "quote": "idle=1090t (85.8% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1270
+     ],
+     "quote": "turns: decision=44 dispatch=25 dispatch_all=25 observe=19"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      145,
+      145
+     ],
+     "quote": "gather(resource_node=10) -> started +14t STALE(arrival_bet,age=57)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      655,
+      719
+     ],
+     "quote": "power OFFLINE 64t | at onset: A0 Z0 deposit, A1 Z0 process:started"
+    },
+    {
+     "ticks": [
+      929,
+      1270
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1270,
+      1270
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      655,
+      655
+     ],
+     "quote": "t=655 integrity first < 100 (97.00)"
+    },
+    {
+     "ticks": [
+      929,
+      1270
+     ],
+     "quote": "integrity 81.5->0.0 over 12 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1215,
+      1215
+     ],
+     "quote": "t=1215 thermal OFFLINE (buffer 0.00)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thin_batch_late_cycle",
+   "definition": "second-half cycles shrink to single-slot gathers while lane pressure worsens, reducing throughput exactly when more is needed.",
+   "evidence": [
+    {
+     "ticks": [
+      956,
+      976
+     ],
+     "quote": "gather x1 node8 xeno 5u"
+    },
+    {
+     "ticks": [
+      976,
+      1270
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents on separate lanes, A0 cycling thermal via Z1 and A1 cycling power via Z3, but by t=655 power buffer had already hit zero, triggering the first of three offline intervals (t=655-719, t=801-835, t=929-1270). Despite closing the first two power outages, the controller never restored a durable surplus, and by t=929 power went offline permanently while integrity fell from 81.5 to 0.0 over the span t=929-1270. At t=1215 thermal also dropped offline while A0 was mid-move (move:pending) and A1 was still gathering at Z3, producing the multi-lane collapse recorded at t=1270. Both agents spent the bulk of the episode idle, 83.1% for A0 and 85.8% for A1, with cycle 2 for each agent shrinking to a single-slot gather (t=956-975, t=976-1270) rather than sustaining the earlier batch-3 cadence seen at t=75-955. A stale dispatch flagged at t=145 (STALE(arrival_bet,age=57)) shows the clock cost compounding an already fragile power lane.",
+ "notable_failure": {
+  "ticks": [
+   929,
+   1270
+  ],
+  "what": "Power buffer fell to zero at t=929 and never recovered, remaining offline through the horizon while integrity collapsed from 81.5 to 0.0 over the same span.",
+  "why": "The agents kept alternating single-lane deposits and reactive refills instead of pre-empting the drain; by the time thermal also failed at t=1215, both lanes were simultaneously uncovered, producing the multi-lane collapse and death at t=1270."
+ },
+ "turning_point_tick": 929,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_by_agent",
+   "definition": "idle ticks / survival ticks per agent, from the A summary idle=... (X% of survival) lines",
+   "why": "Both agents were idle over 80% of the episode (t=0-1270), which strongly correlates with the death; a computed idle_fraction feature would flag this systematically.",
+   "evidence_ticks": [
+    0,
+    1270
+   ]
+  },
+  {
+   "name": "trailing_batch_decay",
+   "definition": "ratio of slots_used in final cycle vs first cycle per agent, from T table slots/trip counts",
+   "why": "Both agents dropped from batch-2/3 in cycle 1 to batch-1 in cycle 2 (t=956-1270, t=976-1270), reducing throughput exactly as lanes were failing.",
+   "evidence_ticks": [
+    956,
+    1270
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     929,
+     1270
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     956,
+     976
+    ],
+    "quote": "gather x1 node8 xeno 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     677,
+     677
+    ],
+    "quote": "t=677 20% T=9.8/30 P=0.0/30(OFF) B=12.5/30 I=93.7"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1270
+    ],
+    "quote": "idle=1055t (83.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1270
+    ],
+    "quote": "idle=1090t (85.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 1/25 dispatch turns (basis action already ended: 0; arrival bets while basis showed en route: 1; failed among stale: 0; basis age p50=57 max=57 ticks)."
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1270
+    ],
+    "quote": "config=latstress_1x arm=replay 16.0Hz effort=low seed=210"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     145,
+     145
+    ],
+    "quote": "gather(resource_node=10) -> started +14t STALE(arrival_bet,age=57)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     655,
+     655
+    ],
+    "quote": "t=655 integrity first < 100 (97.00)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1270
+    ],
+    "quote": "mean_cycle=597t idle=1055t (83.1% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller not dispatch replacement power gathers between t=835 and t=929 when power was already recovering slowly?",
+  "Was the shrink to single-slot gathers in cycle 2 (t=956, t=976) a deliberate response to worsening lane state or a default fallback behavior?",
+  "What caused A0's move_to at t=1214 to remain pending through the thermal offline event at t=1215?"
+ ],
+ "instrument_concerns": [
+  "Only 2 cycles per agent are recorded in the T table, limiting confidence in modal-batch codes (STRAT.batch1) to a small sample.",
+  "The terminal segment shows move:pending states for both agents at death (t=1214, t=1244), suggesting possible truncation of the final in-flight actions before the episode formally ends at t=1270/1275."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Small trip-table sample (2 cycles/agent) constrains confidence in STRAT codes; idle fractions and multi-lane collapse are strongly evidenced. No compaction data available, so R4/R10 are marked not_applicable rather than met/not_met.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3f3cc18d4a7fca3de0f7a436fb1e68498db96f825420dc6b472eaddcffcddb5f",
+  "usage": {
+   "inputTokens": 5810,
+   "outputTokens": 4080,
+   "totalTokens": 18447,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.17441,
+  "wall_s": 35.4,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.late_error: t=1215 thermal OFFLINE (buffer 0.00)"
+  ],
+  "read_at": "2026-09-10T13:56:03Z"
+ }
+}

@@ -1,0 +1,294 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k4",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate",
+  "seed=1",
+  "seed=2",
+  "seed=3",
+  "seed=4",
+  "seed=5",
+  "seed=6",
+  "seed=7",
+  "seed=8",
+  "seed=9",
+  "seed=10",
+  "seed=11",
+  "seed=12",
+  "seed=13",
+  "seed=14",
+  "seed=15",
+  "seed=16",
+  "seed=17",
+  "seed=18",
+  "seed=19",
+  "seed=20",
+  "seed=21",
+  "seed=22",
+  "seed=23",
+  "seed=24",
+  "seed=25",
+  "seed=26",
+  "seed=27",
+  "seed=28",
+  "seed=29",
+  "seed=30"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 wins=30 losses=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "cell=econ-screen-v1/heuristic_E133B50_k4"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.zero_idle_scripted_policy",
+   "definition": "a scripted/heuristic controller shows idle fraction of 0.000 across nearly all seeds, indicating continuous dispatch with no observed waiting.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 idle fraction median: 0.000"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest is a 30-seed cell aggregate for the heuristic K=4 controller on the E133B50 economy config, running the full horizon from t=0 to t=18000 with no losses recorded. Every seed reached t=18000 as a win, and the first-offline-lane histogram shows none:30, meaning no lane ever went offline across the cell. Deposit medians climbed steadily from t=2000 (18.0) through t=4000 (40.0), t=8000 (83.5), to t=18000 (181.0), showing sustained throughput across the horizon. Idle fraction stayed at 0.000 for the overwhelming majority of seeds, with only a few seeds (seed=10 at t=18000 idle=0.001, seed=13 idle=0.003) showing any nonzero idle time. The cycle-length median across seeds was 599 ticks, consistent with a fast, continuously-cycling scripted policy throughout the run to t=18000.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No failure occurred in this cell; all 30 seeds won with no offline lanes.",
+  "why": "The digest reports wins=30 losses=0 and first-offline-lane histogram none:30, so there is no notable failure to report at the aggregate level."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_growth_slope",
+   "definition": "rate of change of median deposits-by-tick across the four reported checkpoints (2000, 4000, 8000, 18000), computed from the cell aggregate deposits-by-tick medians",
+   "why": "the episode shows a clear near-linear deposit accumulation pattern (18.0, 40.0, 83.5, 181.0) that could be quantified as a throughput-consistency metric across the horizon",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "seed_idle_variance",
+   "definition": "variance or count of seeds with nonzero idle fraction, computed from the per-seed idle field across the 30-seed cell",
+   "why": "almost all seeds show idle=0.000 but a handful (seed=10, seed=13, seed=20) show tiny nonzero idle, which could distinguish near-perfect from perfect scheduling",
+   "evidence_ticks": [
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:18.0 4000:40.0 8000:83.5 18000:181.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "cell=econ-screen-v1/heuristic_E133B50_k4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=econ-screen-v1/heuristic_E133B50_k4 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 599t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=econ-screen-v1/heuristic_E133B50_k4 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=econ-screen-v1/heuristic_E133B50_k4 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-trip slot count (batch size) for this heuristic K=4 policy, since the digest gives only cell-level aggregates and no cycle table (T) or event log (E) to confirm STRAT.batch4 directly?",
+  "Which lane received the most deposits and were any lanes closer to their runway threshold than others, since only aggregate deposit counts are given without per-lane breakdowns?",
+  "What caused the small nonzero idle fractions in seeds 10, 13, and 20 (0.001-0.003), and were these due to end-of-horizon effects or brief stalls mid-run?",
+  "Is this a paused, replay, or injected latency arm? The digest does not state the clock arm explicitly."
+ ],
+ "instrument_concerns": [
+  "This digest contains only the cell aggregate (A) section with per-seed summary lines; there is no cycle table (T), event log (E), controller turn use (C), compaction summaries (S), or reasoning (R) sections, so many codebook codes (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be evidenced from this material and are necessarily omitted or marked not_applicable.",
+  "No explicit statement of the experimental arm (paused/replay/injected) is present in the digest, limiting judgments about LAT and TURN codes."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest is unusually thin: it is a pure cell-aggregate table across 30 seeds for a scripted heuristic controller, with no cycle-level, event-level, or narrative detail. Codes and rubric dimensions requiring per-cycle or per-event evidence (batching detail, coordination, mechanics errors, adaptation, memory continuity) could not be substantiated beyond the aggregate outcome and idle/deposit statistics, so most codebook codes are absent by necessity rather than by absence of the behavior. The record reflects only what the aggregate numbers directly support: a clean win across all seeds with no offline lanes and near-zero idle time.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e09848ad2a1a50df4bf6bacdcb2b3dc0218f41a25f82eb9c0068799dc6943f19",
+  "usage": {
+   "inputTokens": 2356,
+   "outputTokens": 3361,
+   "totalTokens": 14274,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06005,
+  "wall_s": 30.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:44:32Z"
+ }
+}

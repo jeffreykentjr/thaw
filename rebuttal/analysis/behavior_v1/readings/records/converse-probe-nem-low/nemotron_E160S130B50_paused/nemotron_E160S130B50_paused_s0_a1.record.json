@@ -1,0 +1,467 @@
+{
+ "unit_id": "converse-probe-nem-low/nemotron_E160S130B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4151,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      936
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      565,
+      1882
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4151
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      4151
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 1, 'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1352,
+      1352
+     ],
+     "quote": "t=1352 power first < 25% of max (11.70/50)"
+    },
+    {
+     "ticks": [
+      1882,
+      1882
+     ],
+     "quote": "Power is still extremely critical with only ~86 ticks of runway left. We need to focus on getting more power (FuelRod) immediately."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      2961,
+      3557
+     ],
+     "quote": "power OFFLINE 596t | at onset: A0 Z1 gather:success, A1 R4 move"
+    },
+    {
+     "ticks": [
+      3827,
+      4151
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 R4 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1207,
+      1207
+     ],
+     "quote": "E.4 A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 182.5 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      518,
+      518
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      1252,
+      1252
+     ],
+     "quote": "S.2 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      3333,
+      3333
+     ],
+     "quote": "S.3 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      3333,
+      3333
+     ],
+     "quote": "Agent 0: GeothermalOre gatherer (Zone 1)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      2961,
+      4151
+     ],
+     "quote": "power OFFLINE 596t"
+    },
+    {
+     "ticks": [
+      3827,
+      4151
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4151,
+      4151
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2961,
+      3557
+     ],
+     "quote": "integrity first < 100 (98.60)"
+    },
+    {
+     "ticks": [
+      3827,
+      4151
+     ],
+     "quote": "integrity 39.1->0.0 over 9 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3827,
+      3827
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 move:success, A1 R4 move"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.garbled_reasoning_stall",
+   "definition": "controller reasoning devolves into repeated non-language filler tokens instead of a decision, consuming a turn without producing state change.",
+   "evidence": [
+    {
+     "ticks": [
+      3558,
+      3558
+     ],
+     "quote": "\u2026\u2026.\""
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a clean two-lane split with A0 dedicated to thermal via zone 1 (t=2-936 through t=2676-3557) and A1 mostly on power via zone 4 (t=565-1882 onward), but batch size never exceeded 1 slot per trip across all ten cycles. Power's buffer crossed the 25% mark at t=1352 and 10% at t=2253, yet the controller kept single-unit trips going rather than escalating urgency, and power first went offline at t=2961 for 596 ticks before a brief recovery at t=3557. Integrity began bleeding at t=2961 and collapsed from 39.1 to 0.0 between t=3827 and t=4151 as power went offline a second time with no closing action, killing the run at t=4151. A near-terminal reasoning turn at t=3558 produced garbled filler text instead of a coherent decision, and three compactions (t=518, t=1252, t=3333) all returned 'Summary unavailable', denying the controller any persisted plan across resets.",
+ "notable_failure": {
+  "ticks": [
+   3827,
+   4151
+  ],
+  "what": "Power buffer hit zero again at t=3827 while both agents were mid-move/mid-gather, and integrity drained from 39.1 to 0.0 by t=4151 with no successful deposit closing the gap.",
+  "why": "Single-slot gathering (batch1) on both lanes kept per-trip yield too low to outpace power's drain, and the controller's summaries at every compaction (t=518, 1252, 3333) were unavailable, so no persisted strategy adjustment (e.g., batching up or prioritizing power exclusively) was made before the second offline interval proved fatal."
+ },
+ "turning_point_tick": 2961,
+ "metric_ideas": [
+  {
+   "name": "batch_size_mean_per_agent",
+   "definition": "mean gathers-per-trip across all cycles in the T table, computed from the 'gather xN' field",
+   "why": "Both agents ran batch1 for all 5 cycles each, which the rubric (R2) predicts should be near 4 for good play; this episode shows the deficit concretely.",
+   "evidence_ticks": [
+    2,
+    936,
+    565,
+    1882
+   ]
+  },
+  {
+   "name": "offline_recovery_duration",
+   "definition": "ticks between an offline-onset E line and the matching online E line for the same lane",
+   "why": "Power went offline for 596 ticks (t=2961-3557) then recovered only briefly before going offline again at t=3827 to death, showing the recovery was too shallow to be durable.",
+   "evidence_ticks": [
+    2961,
+    3557,
+    3827,
+    4151
+   ]
+  },
+  {
+   "name": "summary_unavailable_rate",
+   "definition": "fraction of compaction events whose summary field is 'Summary unavailable.'",
+   "why": "All three compactions in this episode (t=518, 1252, 3333) were unavailable, removing any persisted plan continuity to test against R10.",
+   "evidence_ticks": [
+    518,
+    1252,
+    3333
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2961,
+     3557
+    ],
+    "quote": "power OFFLINE 596t | at onset: A0 Z1 gather:success, A1 R4 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4151
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1352,
+     1352
+    ],
+    "quote": "power first < 25% of max (11.70/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     2675,
+     2675
+    ],
+    "quote": "The power buffer is still critical but improved."
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4151
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 5}mean_cycle=829t idle=1257t (30.3% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:13 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3558,
+     3558
+    ],
+    "quote": "no_tool_call x1 (model replied without a tool call; first step 220)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4151
+    ],
+    "quote": "config=econ_m160_s130_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1207,
+     1207
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 182.5 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3333,
+     3333
+    ],
+    "quote": "S.3 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4151,
+     4151
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4151
+    ],
+    "quote": "config=econ_m160_s130_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the batch1 gathering pattern a model choice or a tool-surface constraint (e.g., did gather calls default to a fixed quantity of 5 units regardless of requested amount)?",
+  "What caused the garbled non-language reasoning output at t=3558, and did it recur elsewhere outside the digest window shown?",
+  "Why did all three compaction summaries return unavailable \u2014 was this a model output failure or a harness/logging failure?"
+ ],
+ "instrument_concerns": [
+  "All three compaction summaries are 'Summary unavailable.' (t=518, 1252, 3333), which removes the ability to verify plan continuity (R10) from summaries alone and forced reliance on the raw R reasoning lines instead.",
+  "The R.220 reasoning block at t=3558 is largely garbled non-English filler text, suggesting a model output pathology (context corruption or repetition collapse) rather than a deliberate decision, which could bias TURN.observe_heavy or no_tool_call counts if not distinguished from genuine 'no tool call' turns.",
+  "The digest's 'gather x1' consistently yields exactly 5u per trip, suggesting the gather action may fetch a fixed batch rather than a controller-chosen quantity, which would make STRAT.batch1 a mechanic artifact rather than a controller strategy choice."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm episode (nemotron_E160S130B50_paused), so several latency/replay-specific rubric dimensions (R7, R8, R12) are marked not_applicable or judged loosely since the clock does not directly cost ticks the same way; R7's not_met verdict is based on no_tool_call turns consuming decision slots even though ticks are not directly billed in paused mode. The death was driven by a strict single-lane (power) starvation pattern with two offline intervals (t=2961-3557 recovery, then t=3827-4151 terminal), fitting DEATH.single_lane_starvation and LAT.death_spiral even though this is not a latency arm; the death_spiral code is applied on the basis of 'no lane recovers after first offline interval' which held for the second interval to death.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "179ee4c9f6892def555b7dbba2721816823a9cfa9049ad846a66cede0d6fe2b1",
+  "usage": {
+   "inputTokens": 22322,
+   "outputTokens": 4604,
+   "totalTokens": 35483,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.13859,
+  "wall_s": 43.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:04:20Z"
+ }
+}

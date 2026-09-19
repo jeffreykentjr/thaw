@@ -1,0 +1,440 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s231_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1176,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      32,
+      362
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      41,
+      380
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1167,
+      1167
+     ],
+     "quote": "t=1167 biofilter first < 25% of max (7.12/30)"
+    },
+    {
+     "ticks": [
+      32,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      803,
+      1176
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      1095,
+      1176
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1176,
+      1176
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      803,
+      1176
+     ],
+     "quote": "integrity 100.0->0.0 over 14 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "R4/STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      287,
+      287
+     ],
+     "quote": "deposit x1 power [P 14.5->16.7]"
+    },
+    {
+     "ticks": [
+      335,
+      335
+     ],
+     "quote": "t=335 10% T=15.0/30 P=14.8/30 B=16.3/30 I=100.0"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      31,
+      31
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRods."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1130,
+      1130
+     ],
+     "quote": "Thermal: 0.0/30 (offline) - energy regen at 25%"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "decision=55 dispatch=27 dispatch_all=27 observe=28"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      32,
+      362
+     ],
+     "quote": "A0.C1 Z0>Z3 18t | gather x1 CryoCrystal"
+    },
+    {
+     "ticks": [
+      41,
+      380
+     ],
+     "quote": "A1.C1 Z0>Z1 18t | gather x1 GeothermalOre"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.observe_then_dispatch_pairing",
+   "definition": "controller issues one observe per agent immediately before nearly every dispatch, doubling turns per action without changing outcome",
+   "evidence": [
+    {
+     "ticks": [
+      746,
+      767
+     ],
+     "quote": "t=746 A0 observe() -> ok +24t"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran identical single-lane cycles from t=32 to t=1176, A0 exclusively serving power via zone 3 CryoCrystal and A1 exclusively serving thermal via zone 1 GeothermalOre, with no reassignment as buffers collapsed. Power first fell below 25% at t=538 and went offline at t=803, and thermal followed into offline at t=1095, producing the multi-lane collapse recorded at t=1176. The controller's own reasoning at t=802 and t=1130 shows it recognized the crisis ('power subsystem buffer has reached 0.0 and is now OFFLINE' at t=829, 'Both power and thermal subsystems have now reached 0.0 buffer and are OFFLINE' at t=1130) but never diverted an agent to the third lane or shortened its observe-heavy cadence. Integrity declined from 100 at t=803 to 0 at t=1176 over the terminal 14-step segment, and the episode ended at t=1176 with the biofilter still above 20% while thermal and power both died. Despite the crisis narration, no cycle changed lane assignment, and the final process action was still dispatched for power at t=1166, too late to reverse the offline state.",
+ "notable_failure": {
+  "ticks": [
+   803,
+   1176
+  ],
+  "what": "Power went offline at t=803 and thermal followed at t=1095, with both agents continuing their original single-lane routes (A0 power via zone 3, A1 thermal via zone 1) rather than reallocating to shore up either lane faster or diverting toward biofilter buffer, despite explicit reasoning acknowledging the critical state at t=829, t=919, and t=1130.",
+  "why": "The controller correctly diagnosed runway priorities early (t=31) but never adapted its fixed two-lane split even as both assigned lanes collapsed, relying on the same 18-27t round trips per cycle that could not outpace the drain rates once observe turns and travel latency consumed the buffer margin, illustrating a rigid plan under the clock rather than a reactive one."
+ },
+ "turning_point_tick": 803,
+ "metric_ideas": [
+  {
+   "name": "observe_to_dispatch_ratio",
+   "definition": "count of observe turns divided by count of dispatch turns per episode, from C. CONTROLLER TURN USE bins",
+   "why": "this episode shows near 1:1 observe/dispatch pairing (observe=28, dispatch=27) consuming turn budget that could have been spent reassigning lanes",
+   "evidence_ticks": [
+    0,
+    1176
+   ]
+  },
+  {
+   "name": "lane_uncovered_runway_ticks",
+   "definition": "ticks a lane spends with zero agents assigned while below 25% buffer, from M milestones and T lane_mix",
+   "why": "biofilter received zero deposits across the whole episode while power and thermal starved, showing a structurally uncovered third lane",
+   "evidence_ticks": [
+    1167,
+    1176
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     803,
+     1176
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     32,
+     362
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1033,
+     1033
+    ],
+    "quote": "t=1033 30% T=1.2/30 P=0.0/30(OFF) B=8.6/30 I=63.1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     287,
+     287
+    ],
+    "quote": "deposit x1 power [P 14.5->16.7]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "idle=1037t (88.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:5 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "decision=55 dispatch=27 dispatch_all=27 observe=28"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     829,
+     829
+    ],
+    "quote": "I can see that during the last cycle, the power subsystem buffer has reached 0.0 and is now OFFLINE"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1176,
+     1176
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "realized_gap=43.65 cv=0.63"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was biofilter ever assigned an agent at any point, or was it structurally excluded by the fixed two-agent, two-lane split?",
+  "What was the actual per-dispatch latency contribution to the realized_gap of 43.65 versus LATSTRESS holdable gap of 8.8?",
+  "Did the controller ever consider reallocating an agent to biofilter once power and thermal were both critical, and if so why was that reasoning not acted on?"
+ ],
+ "instrument_concerns": [
+  "The digest's C bin at t=1050-1400 only covers up to t=1176 (episode end), so the final bin's turn counts are truncated relative to a full 350-tick window.",
+  "R section reasoning quotes are pinned/class summaries and may omit intermediate deliberation not shown verbatim."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-cause death: two agents locked into a rigid power/thermal split from t=32 onward, high observe overhead per cycle (roughly 1 observe per dispatch) under a realized_gap of 43.65 versus the LATSTRESS holdable gap of 8.8, meaning the controller's decision cadence itself made the 98-tick DP loop unreachable regardless of strategy quality. Biofilter was structurally never served, though it did not reach critical status before horizon truncation at t=1176, so lane_neglect is coded at medium confidence only. The model's own reasoning trace shows accurate diagnosis of the crisis at t=829 and t=1130 but no corrective reallocation, which is the single most citable failure.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4bea80cf1b55cd6505a5d2e8c98a585154c4319d45bf7c712d0f0a41065e847e",
+  "usage": {
+   "inputTokens": 14579,
+   "outputTokens": 4431,
+   "totalTokens": 27567,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11277,
+  "wall_s": 40.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:46:46Z"
+ }
+}

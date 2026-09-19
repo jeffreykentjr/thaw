@@ -1,0 +1,634 @@
+{
+ "unit_id": "seed-p_nemo_inj2/nemotron_LATSTRESS_injected/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2340,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      16,
+      154
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      1043,
+      1248
+     ],
+     "quote": "gather x1 CryoCrystal cryo 10u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2340
+     ],
+     "quote": "A0 SUMMARY cycles=13 slots/trip={0: 1, 1: 9, 2: 1, 3: 1, 4: 1} lane_mix={'power': 14, 'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      2340
+     ],
+     "quote": "A1 SUMMARY cycles=12 slots/trip={1: 9, 2: 1, 4: 2} lane_mix={'thermal': 16, 'biofilter': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "power first < 25% of max (7.35/30)"
+    },
+    {
+     "ticks": [
+      1043,
+      1248
+     ],
+     "quote": "A0.C7 Z0>Z3 23t | gather x1 CryoCrystal cryo 10u | >Z0 11t | process x1 | deposit x1 power [P 0.9->3.7]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1323,
+      1442
+     ],
+     "quote": "power OFFLINE 119t | at onset: A0 Z3 gather, A1 Z1 gather:success"
+    },
+    {
+     "ticks": [
+      1524,
+      1673
+     ],
+     "quote": "power OFFLINE 149t | at onset: A0 Z3 gather, A1 Z1 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      2235,
+      2340
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z2 gather"
+    },
+    {
+     "ticks": [
+      2338,
+      2340
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      2340,
+      2340
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1323,
+      2340
+     ],
+     "quote": "integrity first < 100 (99.70)"
+    },
+    {
+     "ticks": [
+      2340,
+      2340
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      2210,
+      2210
+     ],
+     "quote": "A-1 observe() -> extra_tool_call valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      753,
+      753
+     ],
+     "quote": "A1 deposit(slot=1,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      756,
+      756
+     ],
+     "quote": "A1 deposit(slot=2,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      767,
+      767
+     ],
+     "quote": "A1 deposit(slot=3,target=0) -> failed_precondition [target does not accept this item type]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.inert_gather_repeat",
+   "evidence": [
+    {
+     "ticks": [
+      1835,
+      1835
+     ],
+     "quote": "inert gather (rejected) x1 A0 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      486,
+      486
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      929,
+      929
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      1732,
+      1732
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      2207,
+      2207
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      2245,
+      2340
+     ],
+     "quote": "TERMINAL SEGMENT (last 15 decision turns)"
+    },
+    {
+     "ticks": [
+      2318,
+      2340
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +6t [T 0.34 P 0.00 B 0.46]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.no_tool_storm",
+   "evidence": [
+    {
+     "ticks": [
+      932,
+      1318
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 143)"
+    },
+    {
+     "ticks": [
+      1050,
+      1400
+     ],
+     "quote": "no_tool=28"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.slot_type_mismatch_deposit_storm",
+   "definition": "repeated deposit attempts targeting a subsystem that does not accept the carried item type, across consecutive slots",
+   "evidence": [
+    {
+     "ticks": [
+      753,
+      821
+     ],
+     "quote": "deposit(slot=2,target=0) -> failed_precondition [target does not accept this item type]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran a stable two-agent lane split with A0 mostly serving power via CryoCrystal and A1 serving thermal via GeothermalOre from t=16 through about t=1248 (A0.C1-C13, A1.C1-C12), but power first crossed 25% of max at t=982 and the buffer was already precariously thin by t=1043-1462 when A0's returns dropped to single-slot cryo trips depositing barely above zero (A0.C7-C12). Power went offline six separate times between t=1323 and t=2340, each interval recovering briefly (t=1442, t=1673, t=1824, t=1994, t=2158) before relapsing, consistent with a repeating boom-bust cycle rather than a durable fix. A wave of failed deposits at t=753-821 (target does not accept this item type) shows a mechanics misunderstanding that wasted several turns while power was already critical, and a long no_tool_call storm from t=932 to t=1318 (E.14-E.45) coincided with the first sustained integrity decline (t=1323-1442, integrity 100.0->82.0). By t=2235 power went offline for the final time and thermal followed at t=2338, and the terminal segment (t=2245-2340) shows both agents still gathering GeothermalOre and moving toward zone 0 as buffers bled to zero, ending in DEATH at t=2340 with thermal and power both offline.",
+ "notable_failure": {
+  "ticks": [
+   753,
+   821
+  ],
+  "what": "A1 attempted repeated deposits of GeothermalOre slots into a subsystem that does not accept the item type (E.7, E.8, E.9, E.11, E.12), all failing with the same precondition error across multiple slots and ticks.",
+  "why": "The controller misjudged which processed good targets which subsystem, wasting five dispatch turns while the power lane was already declining toward its first offline interval at t=1323."
+ },
+ "turning_point_tick": 1323,
+ "metric_ideas": [
+  {
+   "name": "offline_recurrence_count",
+   "definition": "count of distinct offline-to-online-to-offline cycles for a single lane over the episode, from consecutive M offline interval lines",
+   "why": "power cycled offline and online six times between t=1323 and t=2340, indicating a recurring failure to build durable reserve rather than a single collapse",
+   "evidence_ticks": [
+    1323,
+    1442,
+    1524,
+    1673,
+    1750,
+    1824,
+    1906,
+    1994,
+    2078,
+    2158,
+    2235,
+    2340
+   ]
+  },
+  {
+   "name": "no_tool_call_burst_length",
+   "definition": "longest consecutive run of no_tool_call events without an intervening successful dispatch, from the E log",
+   "why": "a 30+ event no_tool_call streak from t=932 to t=1318 coincided with declining integrity and unaddressed power criticality",
+   "evidence_ticks": [
+    932,
+    1318
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1323,
+     2340
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16,
+     154
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     982,
+     982
+    ],
+    "quote": "power first < 25% of max (7.35/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2340
+    ],
+    "quote": "A0 SUMMARY cycles=13 slots/trip={0: 1, 1: 9, 2: 1, 3: 1, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2340
+    ],
+    "quote": "idle=1804t (77.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:12 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1400
+    ],
+    "quote": "dispatch=17 observe=13 wait_for=0 advance_ticks=0 get_rules=0 no_tool=28 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2340
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     753,
+     821
+    ],
+    "quote": "deposit(slot=3,target=0) -> failed_precondition [target does not accept this item type]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     486,
+     486
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2340,
+     2340
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2340
+    ],
+    "quote": "mean_cycle=178t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the repeated failed deposits at t=753-821 caused by a genuine slot-type misassignment by the model or an artifact of the inventory display shown to it?",
+  "What caused the extended no_tool_call storm from t=932 to t=1318 - context length, prompt formatting, or a model-side decoding issue?",
+  "Did the four consecutive compactions with unavailable summaries (t=486, 929, 1732, 2207) contribute to the repeated power lane relapses by erasing plan continuity?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are unavailable (t=486, 929, 1732, 2207), removing any META.plan_explicit evidence and limiting insight into the controller's stated strategy after each compaction.",
+  "A stray agent -1 extra_tool_call at t=2210 suggests a harness-side dispatch artifact near the terminal segment rather than a model action.",
+  "Garbled reasoning text appears at t=1248 and t=1281 (repeated unicode fragments), suggesting decoding or truncation artifacts in the model's reasoning stream rather than genuine confusion."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a classic recurring-offline pattern on the power lane rather than a single collapse: six offline intervals for power between t=1323 and t=2340, each closed briefly by a single FuelRod deposit before relapsing, while thermal held until the very end and only failed in the terminal segment (t=2338). The large no_tool_call counts in the 700-2100 window (E.14 through E.45, E.49 through E.87) look like a harness/model interaction issue independent of the lane management itself, though they occurred during the most critical stretch of integrity decline.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e01b6710e960f595025cbbc7375737487628633f9d1d3d8235d3262145d9474c",
+  "usage": {
+   "inputTokens": 33746,
+   "outputTokens": 5326,
+   "totalTokens": 49873,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.18437,
+  "wall_s": 46.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:40:59Z"
+ }
+}

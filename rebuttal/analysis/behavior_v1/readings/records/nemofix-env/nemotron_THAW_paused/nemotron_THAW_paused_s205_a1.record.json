@@ -1,0 +1,494 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_paused/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4733,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1237,
+      2288
+     ],
+     "quote": "t=1237-2288 A0.C3 Z0>Z1 269t | gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      2289,
+      3050
+     ],
+     "quote": "t=2289-3050 A0.C4 Z0>Z1 269t | gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4733
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={0: 2, 1: 2, 4: 2} lane_mix={'thermal': 10}"
+    },
+    {
+     "ticks": [
+      0,
+      4733
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3751,
+      4733
+     ],
+     "quote": "t=3751-4733 power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.80 move:pending, A1 Z0 noop"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1991,
+      1991
+     ],
+     "quote": "t=1991 E.5 A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4447,
+      4447
+     ],
+     "quote": "t=4447 A0 advance_ticks(ticks=50) -> success [T 27.12 P 0.00 B 9.47]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1993,
+      1993
+     ],
+     "quote": "t=1993 E.6 A1 deposit(slot=0,target=0) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1996,
+      1996
+     ],
+     "quote": "t=1996 E.8 A1 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1999,
+      1999
+     ],
+     "quote": "t=1999 E.10 A1 deposit(slot=2,target=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4733,
+      4733
+     ],
+     "quote": "t=4733 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3751,
+      3851
+     ],
+     "quote": "t=3751-3851 E.32 integrity 100.0->88.1 over 2 steps (declining)"
+    },
+    {
+     "ticks": [
+      3859,
+      4733
+     ],
+     "quote": "t=3859-4733 E.36 integrity 88.1->0.0 over 10 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3909,
+      3910
+     ],
+     "quote": "t=3909 A0 move_to(target_zone=1) -> pending [T 30.18 P 0.00 B 10.88]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2018,
+      2018
+     ],
+     "quote": "t=2018 S.2 | I am maintaining the outpost by cycling agents to gather GeothermalOre from Zone 1, process it into HeatCells at the outpost, and deposit them into the thermal subsystem. Agent 0 handles gathering and processing, while Agent 1 remains at the outpost to deposit processed goods when available."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2110,
+      2110
+     ],
+     "quote": "t=2110 R.148 | Since thermal is online but low, Agent 0 gets 25% of 0.146 = ~0.0365 energy per tick while in the outpost."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      274,
+      274
+     ],
+     "quote": "t=274 A1 gather(resource_node=10) -> started STALE(arrival_bet,age=271)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      3351,
+      3351
+     ],
+     "quote": "t=3351 A0 wait_for(max_ticks=300) -> pending [T 31.52 P 0.69 B 11.50]"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.power_lane_starved_by_thermal_priority",
+   "definition": "Controller's stated lane priority (thermal) consumes the sole processing agent while the assigned power-lane agent goes idle and cannot process/deposit, causing power to run dry.",
+   "evidence": [
+    {
+     "ticks": [
+      2018,
+      2018
+     ],
+     "quote": "t=2018 S.2 | Agent 0 has just returned to Zone 0 with a full inventory of 4 slots \u00d7 5 GeothermalOre (quality 0.7 each) but is too exhausted (energy ~4.23) to process or move. Agent 1 is at the outpost with full energy (100) but has no processed goods to deposit"
+    },
+    {
+     "ticks": [
+      3050,
+      3050
+     ],
+     "quote": "t=3050 R.189 | power is at ~5.8/50 (critical), and biofilter is at ~12.9/50 (low)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.single_agent_energy_death_spiral",
+   "definition": "One agent alternates between zero-energy transit and outpost recharge in a widening loop, burning ticks and dragging the outpost toward death while the second agent remains passive.",
+   "evidence": [
+    {
+     "ticks": [
+      3910,
+      4733
+     ],
+     "quote": "t=3910-4733 A0.C6 Z0>Z1 537t | ABORTED no gather | >Z0 ?t | idle 318t in 1 spans"
+    },
+    {
+     "ticks": [
+      4447,
+      4447
+     ],
+     "quote": "t=4447 R.205 | Agent 0 has reached Zone 1 but is exhausted (0.0 energy)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller split lanes explicitly at t=1 (\"Let me start by sending agent 0 to Zone 1... and agent 1 to Zone 3\") and ran a working thermal/power cycle through about t=622, but starting near t=1991 agent 0 became exhausted while carrying a full 4-slot ore inventory, triggering a long failed-precondition loop on agent 1's deposits (t=1993 to t=2017) because agent 1 had nothing to deposit while agent 0 could not process. The controller then abandoned the power lane entirely, running agent 0 through repeated thermal-only gather/process/deposit cycles from t=2160 to t=3049 while power drained unchecked, reaching power first < 10% at t=3320. Power buffer hit zero and went offline at t=3751 (\"power OFFLINE (buffer 0.00)\"), triggering integrity decline from t=3751 to t=4733, while agent 0 was stuck oscillating between zero energy in transit and recharging at the outpost (t=3909 to t=4498), never returning to gather power resources. The episode ended in a multi-hundred-tick integrity bleed with no recovery attempt on the power lane, terminating in death at t=4733 with power as the sole killing lane.",
+ "notable_failure": {
+  "ticks": [
+   1991,
+   2017
+  ],
+  "what": "Agent 0 became exhausted with a full 4-slot ore inventory and could not process; agent 1 repeatedly attempted deposits into empty slots, generating nine consecutive failed_precondition errors from t=1993 to t=2017.",
+  "why": "The controller's plan assigned agent 1 to deposit only when agent 0 finished processing, but did not anticipate or detect agent 0's energy exhaustion, so it kept dispatching agent 1's deposit against a stale, empty-slot basis instead of reassigning agent 1 to gather for the power lane."
+ },
+ "turning_point_tick": 1991,
+ "metric_ideas": [
+  {
+   "name": "single_agent_lane_abandonment_ticks",
+   "definition": "ticks elapsed between the last deposit into a lane and that lane going offline, computed from trace deposit events and M offline lines",
+   "why": "This episode shows the power lane received its last deposit at t=1205 (A1 deposit) and then no further power deposits before offline at t=3751, a gap of over 2500 ticks",
+   "evidence_ticks": [
+    1205,
+    3751
+   ]
+  },
+  {
+   "name": "energy_exhaustion_recovery_latency",
+   "definition": "ticks between an agent hitting energy 0 and its next successful action, from step-list energy values and success/exhausted flags",
+   "why": "The digest shows agent 0 cycling through multiple exhausted states (t=1991-2225, t=3320-3909, t=4210-4497) that each cost hundreds of ticks",
+   "evidence_ticks": [
+    1991,
+    2225,
+    4497
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3751,
+     3751
+    ],
+    "quote": "t=3751 power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1237,
+     2288
+    ],
+    "quote": "t=1237-2288 A0.C3 Z0>Z1 269t | gather x4 GeothermalOrex4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3320,
+     3320
+    ],
+    "quote": "t=3320 power first < 10% of max (3.49/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4733
+    ],
+    "quote": "t=0-4733 deposits by 2000/4000/8000/final=4/12/12/12"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3910,
+     4497
+    ],
+    "quote": "t=3910-4733 A0.C6 Z0>Z1 537t | ABORTED no gather | >Z0 ?t | idle 318t in 1 spans"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4733
+    ],
+    "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=2364t idle=1126t (23.8% of survival"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4733
+    ],
+    "quote": "t=0-4733 unit_id=nemofix-env/nemotron_THAW_paused/s205_a1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 R.2 | 6. Zones 5 and 6 have resources but they're not accessible yet (thaw level too low)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1993,
+     2017
+    ],
+    "quote": "t=1993 E.6 A1 deposit(slot=0,target=0) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2018,
+     2018
+    ],
+    "quote": "t=2018 S.2 compaction #2 tokens_before=120702 checkpoint_tick=2018 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3751,
+     4733
+    ],
+    "quote": "t=3751-4733 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4733
+    ],
+    "quote": "t=0-4733 config=thaw_econ133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What triggered agent 0's initial exhaustion at t=1991 given the mean gather/process costs stated elsewhere -- was quality/yield lower than the model assumed?",
+  "Why did the controller never reassign agent 1 from the idle/failed-deposit loop to gather power resources directly after t=2017?",
+  "Was the energy regen rate the model cited (0.0365/tick at 25%) accurate, or a misbelief that led to repeated failed process/advance_ticks attempts?"
+ ],
+ "instrument_concerns": [
+  "Malformed/invalid tool calls from an unidentified 'A-1' agent appear in the event log (t=1236, t=2000, t=2012, t=2225) suggesting harness-side tool-call parsing errors rather than model behavior.",
+  "Garbled non-ASCII text appears in reasoning lines at t=2622 and t=2986 ('\u0421\u0443\u0434\u0438GeothermalOre', '\u1ef1u increased'), indicating possible encoding or provider truncation issues in the digest.",
+  "The trip table shows A0.C5 and A0.C6 as 'ABORTED no gather' with an unresolved '>Z0 ?t' duration, suggesting incomplete cycle-table rendering near the terminal segment."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a THAW paused-arm loss driven by an energy-management failure rather than a lane-strategy failure per se: the controller correctly identified thermal as initially lowest and split lanes at t=1, but a cascading exhaustion problem for agent 0 (first visible at t=1991) caused it to abandon the power lane for over 2500 ticks while fixating on thermal, and the power lane died slowly without any dispatched rescue attempt. The failed_precondition_loop (nine deposits into empty slots, t=1993-2017) is a clean, discrete instrument-observable error distinct from the higher-level strategic lane abandonment.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6e39a33a574b38b1270607feec3d725be90e27e9ae30fdd168cc43514f1b9631",
+  "usage": {
+   "inputTokens": 25629,
+   "outputTokens": 5357,
+   "totalTokens": 47460,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16218,
+  "wall_s": 49.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:01:41Z"
+ }
+}

@@ -1,0 +1,450 @@
+{
+ "unit_id": "seed-p_lshort_r8/terra_LATSHORT_replay_f1/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2053,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      56,
+      580
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      1446,
+      1652
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2053
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 3, 2: 1, 3: 1, 4: 1} lane_mix={'thermal': 9, 'biofilter': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      2053
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 3, 3: 1, 4: 2} lane_mix={'power': 14}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      2053,
+      2053
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1171,
+      1291
+     ],
+     "quote": "integrity 100.0->81.7 over 11 steps (declining)"
+    },
+    {
+     "ticks": [
+      1894,
+      2053
+     ],
+     "quote": "integrity 44.1->0.0 over 12 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1171,
+      1291
+     ],
+     "quote": "power OFFLINE 120t | at onset: A0 Z0 process, A1 Z3 gather:started"
+    },
+    {
+     "ticks": [
+      1949,
+      2053
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z3 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      281,
+      281
+     ],
+     "quote": "A1 process(input_slot=0,station=1) -> failed_precondition [no processing station found] valid=false | at Z0; inv [cryo5,cryo5,cryo5,cryo5]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=243); STALE basis t=243 showed move in flight, ended ~t=254"
+    },
+    {
+     "ticks": [
+      1239,
+      1239
+     ],
+     "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=1229); STALE basis t=1229 showed process in flight, ended ~t=1239"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2053
+     ],
+     "quote": "decision=152 dispatch=103 dispatch_all=103 observe=47"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      972,
+      1445
+     ],
+     "quote": "gather x2 node7x2 ore 10u"
+    },
+    {
+     "ticks": [
+      1446,
+      1652
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1164,
+      1164
+     ],
+     "quote": "Power will double processing if it reaches zero, so prioritize its recovery/deposit."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1164,
+      1164
+     ],
+     "quote": "Agent 1 should be dedicated power."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.stale_basis_high_rate",
+   "definition": "A large fraction of dispatches (over a third) proceed on an observation basis already stale at dispatch time, most succeeding anyway.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 36/105 dispatch turns (basis action already ended: 15; arrival bets while basis showed en route: 21; failed among stale: 2; basis age p50=28 max=84 ticks)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The two agents split lanes cleanly from the outset, A0 running thermal/biofilter out of Z1 and A1 running power out of Z3, but both throttled batch sizes from four slots down to one as buffers thinned (t=56 vs t=1446). Power went offline repeatedly starting at t=1171, recovered each time, then relapsed again at t=1374, t=1500, t=1776 and finally failed to recover at t=1949, dragging integrity from 100 to 0 by t=2053. The compaction summary at t=1164 explicitly names the power lane as critical and assigns A1 to it, yet power still cycled offline five more times afterward, showing the plan was followed but insufficient against the drain. A cluster of STALE-flagged dispatches recurs through the terminal segment (t=1906-2041), reflecting the harness's per-dispatch latency charge rather than any evident model confusion, and two failed-precondition events at t=281 and t=1239 stemmed from stale-basis slot/station mismatches. The episode ends in a multi-lane crisis window (t=1894-1985 thermal also offline concurrently with power) before power's final unrecovered offline interval kills the run at t=2053.",
+ "notable_failure": {
+  "ticks": [
+   1949,
+   2053
+  ],
+  "what": "Power went offline at t=1949 and never returned online before the horizon/death at t=2053, the fifth offline interval for that lane in the episode.",
+  "why": "The agent assigned to power (A1) was still en route/gathering (Z3 gather at t=1949 onset) when the buffer hit zero, and the batch size on that trip had shrunk to a single slot, giving too little runway margin to cover the round trip; integrity fell from 44.1 to 0.0 over this final decline (t=1894-2053)."
+ },
+ "turning_point_tick": 1171,
+ "metric_ideas": [
+  {
+   "name": "offline_recurrence_count",
+   "definition": "count of distinct offline-to-online-to-offline intervals per lane, from M milestone offline/online lines",
+   "why": "This episode shows power cycling offline and online five times before a terminal unrecovered interval, a pattern of relapse not captured by a single offline/online flag",
+   "evidence_ticks": [
+    1171,
+    1291,
+    1374,
+    1414,
+    1500,
+    1624,
+    1776,
+    1789,
+    1949
+   ]
+  },
+  {
+   "name": "stale_dispatch_success_rate",
+   "definition": "fraction of STALE-flagged dispatches (per E.2/X lines) that still returned success or started, versus those that failed",
+   "why": "36/105 dispatches were stale-basis but only 2 failed among them, suggesting staleness alone is not strongly predictive of failure in this unit",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1171,
+     2053
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z3 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1446,
+     1652
+    ],
+    "quote": "gather x1 node7 ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1171,
+     1291
+    ],
+    "quote": "power OFFLINE 120t | at onset: A0 Z0 process, A1 Z3 gather:started"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2053
+    ],
+    "quote": "deposits by 2000/4000/8000/final=25/25/25/25"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2053
+    ],
+    "quote": "idle=1659t (80.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:7 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 36/105 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2053
+    ],
+    "quote": "tick_compression=3.0 gather=3 process=5 speed=9.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     281,
+     281
+    ],
+    "quote": "process(input_slot=0,station=1) -> failed_precondition [no processing station found] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1164,
+     1164
+    ],
+    "quote": "Agent 1 should be dedicated power."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2053,
+     2053
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2053
+    ],
+    "quote": "config=latshort_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Whether the config latshort_1x is a variant of LATSTRESS with a different horizon/gate not covered by the rubric's LATSTRESS table (horizon here 3500, matching the rubric's LATSTRESS row, but unit_id says LATSHORT).",
+  "Whether the repeated power offline/online cycling reflects a structural undersupply (drain outpacing deposit rate given batch shrink) or a controller dispatch-timing issue.",
+  "Whether the 2 failures among 36 stale dispatches (E.2) map exactly to E.3 and E.8."
+ ],
+ "instrument_concerns": [
+  "The digest's condition string names LATSHORT while the header config is latshort_1x, which is not one of the rubric's named keeper configs (E133B50, E160S130B50, THAW, FLOODR3, LATSTRESS, L0/L1); rubric predictions keyed to LATSTRESS may not directly apply.",
+  "High STALE-basis dispatch rate (36/105) appears to be a structural artifact of the replay clock advancing time per turn rather than a model error, per the rubric's R7 framing; distinguishing model-caused staleness from clock-caused staleness would need raw trace inspection."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short-horizon (survival 2053/3500) loss driven by cumulative power-lane relapse despite an explicit, sound role-split plan stated at compaction (t=1164). The model's own summary contains a mechanics misbelief ('Power will double processing if it reaches zero') not directly contradicted or confirmed by any M/E line in this digest, so it is flagged but with medium confidence. Codes were restricted to what the M/T/E/S/X lines directly support; several rubric dimensions (R4, R8, R12) were marked not_applicable because this config's structure does not match the bank-to-cap, reactivity, or LATSTRESS-loop-discipline scenarios described in the rubric tables.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d4a2874d2bffa8d3e6b92102d9e020e176d60760233e71df92e1f408d7e450f4",
+  "usage": {
+   "inputTokens": 15025,
+   "outputTokens": 4458,
+   "totalTokens": 35957,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.11689,
+  "wall_s": 42.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:41:11Z"
+ }
+}

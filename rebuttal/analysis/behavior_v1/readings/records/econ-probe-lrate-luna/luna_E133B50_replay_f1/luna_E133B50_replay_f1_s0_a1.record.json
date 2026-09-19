@@ -1,0 +1,648 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f1/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119"
+ ],
+ "codes": [
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      263,
+      263
+     ],
+     "quote": "Agent 0 is assigned to Z1 for GeothermalOre (HeatCells/thermal) and XenofloraSample (FilterCompound/biofilter). Agent 1 is assigned to Z3 for CryoCrystal (FuelRods/power)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      4766,
+      5564
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      11600,
+      12257
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      12544,
+      13073
+     ],
+     "quote": "gather x1 node9 ore 2u"
+    },
+    {
+     "ticks": [
+      14331,
+      14962
+     ],
+     "quote": "gather x1 node7 ore 4u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      14,
+      699
+     ],
+     "quote": "gather x2 node7 node8 ore/xeno 10u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17968,
+      18000
+     ],
+     "quote": "A1 observe() -> ok +4t [T 18.17 P 17.66 B 32.67]"
+    },
+    {
+     "ticks": [
+      17799,
+      17799
+     ],
+     "quote": "Plan: Survive until tick 18,000 without taking unnecessary resource actions."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=5290 dispatch=475 dispatch_all=478 observe=4809"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      17551,
+      17998
+     ],
+     "quote": "longest consecutive observe run: 149 turns, 447 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.get_rules_as_clock",
+   "evidence": [
+    {
+     "ticks": [
+      17799,
+      17799
+     ],
+     "quote": "Continue harmless Observe calls to advance simulated time."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3017,
+      3017
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight (est end t=3018)"
+    },
+    {
+     "ticks": [
+      7169,
+      7169
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=7191)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      10277,
+      10277
+     ],
+     "quote": "STALE basis t=10274 showed gather in flight, ended ~t=10276"
+    },
+    {
+     "ticks": [
+      11872,
+      11872
+     ],
+     "quote": "STALE basis t=11858 showed gather in flight, ended ~t=11867"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      11036,
+      11036
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      11495,
+      12063
+     ],
+     "quote": "Z0>Z2 164t | gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      16950,
+      17534
+     ],
+     "quote": "Z0>Z3>Z4>Z6 360t | RETARGET t=16987>Z4,t=17002>Z6"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      6,
+      6
+     ],
+     "quote": "t=6 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      263,
+      263
+     ],
+     "quote": "Plan: Maintain all three outpost subsystems by parallel resource runs."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3127,
+      3127
+     ],
+     "quote": "issuing a new gather exactly as a prior gather completed once interrupted the prior action and lost that load"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.stall_travel_burn",
+   "definition": "controller deliberately sends idle agents on pointless zone-to-zone trips solely to consume simulated ticks once buffers are safe, without gathering.",
+   "evidence": [
+    {
+     "ticks": [
+      16936,
+      16936
+     ],
+     "quote": "They were moved from the outpost to Zone 3 only to consume simulation ticks with long travel; they should not gather or process."
+    },
+    {
+     "ticks": [
+      17212,
+      17212
+     ],
+     "quote": "Movement is only being used to consume ticks."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean lane split at t=263, with Agent 0 running Z1 thermal/biofilter loops and Agent 1 running Z3/Z4 power loops, and both agents batched up to four slots per trip by t=4766. Nodes at Z1 and Z3 became progressively depleted from repeated harvesting, forcing reassignment to Z2, Z4, and eventually Z6 by t=11036-t=16950, and node 7 depleted fully at t=11036 and t=13383. From roughly t=14028 onward the model shifted into a pure survival-coast mode, explicitly deciding no further resupply was needed and using harmless movement and Observe calls to burn ticks, as seen at t=16660 and t=17212. Several interrupt and stale-dispatch mechanics errors occurred throughout (e.g. t=3017, t=7169, t=10277, t=11872), but none threatened any buffer, and the episode reached the horizon at t=18000 with all three lanes still positive and integrity never leaving 100.",
+ "notable_failure": {
+  "ticks": [
+   16217,
+   17534
+  ],
+  "what": "A run of ABORTED no-gather cycles (A0.C24-C27, A1.C23-C26) where agents were dispatched to zones 3/4/6 but returned with no resource load, coinciding with dozens of consecutive move_to retargets/interrupts (e.g. t=16986-17543).",
+  "why": "The controller had already decided buffers were safe and was using movement purely to pass time, but this produced repeated retarget/interrupt churn rather than clean idling, inflating dispatch and observe counts without functional benefit."
+ },
+ "turning_point_tick": 14028,
+ "metric_ideas": [
+  {
+   "name": "post_sufficiency_idle_ratio",
+   "definition": "fraction of turns after the tick at which the model first states buffers are sufficient for the remaining horizon that are observe or non-productive move dispatches, computable from C bins and S summaries text flags",
+   "why": "From t=14028 onward the model explicitly abandoned resource loops and used movement/observe purely to pass time (t=16660, t=17212), a distinct late-episode regime worth quantifying separately from active-loop play",
+   "evidence_ticks": [
+    14028,
+    16660,
+    17212,
+    17799
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "STALE-flagged dispatches divided by total dispatch turns, from E.2 and per-dispatch STALE flags in the step list",
+   "why": "E.2 reports 28/481 dispatch turns were STALE-basis, indicating meaningful basis staleness under the 2.0Hz replay clock despite the win",
+   "evidence_ticks": [
+    0,
+    10277,
+    11872
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=18.0/50 P=17.4/50 B=32.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4766,
+     5564
+    ],
+    "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     16199,
+     16199
+    ],
+    "quote": "t=16199 90% T=27.0/50 P=32.2/50 B=34.7/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16092,
+     16092
+    ],
+    "quote": "Power buffer ~33.11/50, Biofilter ~35.00. No immediate resupply is required"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17551,
+     17998
+    ],
+    "quote": "longest consecutive observe run: 149 turns, 447 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "cycles=27 slots/trip={0: 5, 1: 4, 2: 8, 3: 1, 4: 9}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "decision=5290 dispatch=475 dispatch_all=478 observe=4809"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     16950,
+     17534
+    ],
+    "quote": "Z0>Z3>Z4>Z6 360t | RETARGET t=16987>Z4,t=17002>Z6"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3017,
+     3017
+    ],
+    "quote": "INTERRUPT A0 gather dispatched while gather in flight (est end t=3018)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17799,
+     17799
+    ],
+    "quote": "Plan: Survive until tick 18,000 without taking unnecessary resource actions."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     6,
+     6
+    ],
+    "quote": "t=6 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the 28 STALE-basis dispatches (E.2) ever coincide with lost gather/process progress beyond the two explicitly logged failures?",
+  "What drove the shift at t=14028 from active resupply to pure tick-burning idle/movement, and was it a hardcoded stop condition or a genuine LLM decision?",
+  "Why did A0.C20/C24-C27 and A1.C23-C26 abort with no gather despite reaching zones with nonzero node quantities in the S summaries?"
+ ],
+ "instrument_concerns": [
+  "The digest shows no_tool_call events (e.g. E.3, E.36, E.49) recurring through the episode, suggesting occasional model replies without a tool call that the harness must have handled by re-prompting, consuming turns without state change.",
+  "Repeated INTERRUPT move_to retargets clustered near the end (t=16986-17543) may be an artifact of the harness issuing move commands to already-moving agents rather than a deliberate model strategy, given the model's own summaries describe this as harmless tick-burning."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a win with no offline intervals; the interesting behavior is the late-episode shift (~t=14028) from active resource loops to explicit stop-resupplying, burn-ticks behavior once the model judged buffers sufficient for the remaining horizon, which produced high observe/dispatch churn (long observe runs, interrupts) without threatening survival. Mechanics errors (interrupts, stale dispatches) were frequent but inconsequential given the loose economy (deposits comfortably exceed the DP witness cadence).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "278e0f0d5dc0768e99c374090eeb052362f5e1dadd806176de840fc38124eda7",
+  "usage": {
+   "inputTokens": 81230,
+   "outputTokens": 5348,
+   "totalTokens": 95135,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.66867,
+  "wall_s": 47.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:06:43Z"
+ }
+}

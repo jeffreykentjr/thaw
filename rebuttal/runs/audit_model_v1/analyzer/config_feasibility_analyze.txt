@@ -1,0 +1,4 @@
+FEASIBLE   ~/Documents/scratch/thaw/.worktrees/wf_bfd2b77f-219-1/episodes/level0_1x.toml (binding=none, max_agents=0.80)
+  do-nothing: first offline: power@4065, loss@5065
+FEASIBLE   ~/Documents/scratch/thaw/.worktrees/wf_bfd2b77f-219-1/episodes/level1_1x.toml (binding=none, max_agents=0.90)
+  do-nothing: first offline: power@3126, loss@4126

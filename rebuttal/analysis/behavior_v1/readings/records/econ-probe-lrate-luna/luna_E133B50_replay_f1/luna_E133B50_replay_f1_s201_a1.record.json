@@ -1,0 +1,639 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f1/s201_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2056,
+      2990
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      2020,
+      2682
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 34, 'biofilter': 26}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 57, 'thermal': 1, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      10618,
+      16743
+     ],
+     "quote": "deposit x3 thermal [T 30.8->36.4]"
+    },
+    {
+     "ticks": [
+      17053,
+      18000
+     ],
+     "quote": "deposit x1 biofilter [B 27.1->29.1]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      16702,
+      18000
+     ],
+     "quote": "This movement was initiated only to advance simulated time; do not gather unless deliberately changing strategy."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=5031 dispatch=479 dispatch_all=479 observe=4547"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      9038,
+      9302
+     ],
+     "quote": "longest consecutive observe run: 90 turns, 264 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      4419,
+      4419
+     ],
+     "quote": "STALE basis t=4413 showed gather in flight, ended ~t=4419"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      5822,
+      5822
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=5849)"
+    },
+    {
+     "ticks": [
+      8359,
+      8359
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight (est end t=8372)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      6540,
+      6540
+     ],
+     "quote": "A0 deposit(target=0,slot=3) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      10566,
+      10566
+     ],
+     "quote": "Agent 1 was sent toward Z4 but its commanded target Z0 caused it to pass through Z4 and immediately reverse before gathering."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      10181,
+      10618
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      10619,
+      11125
+     ],
+     "quote": "A0.C14 Z0>Z2 160t | gather x3 node9x3 ore 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      303,
+      303
+     ],
+     "quote": "Keep agents assigned to different resource chains in parallel."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      6621,
+      6621
+     ],
+     "quote": "A mistaken deposit to an empty/wrong slot interrupted a completed process and required reprocessing; verify inventory/output slot before depositing."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      4,
+      4
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.harmless_time_wasting_movement",
+   "definition": "controller deliberately dispatches move_to commands purely to advance simulated time near the horizon, without gathering, when buffers are judged sufficient.",
+   "evidence": [
+    {
+     "ticks": [
+      16702,
+      16702
+     ],
+     "quote": "This movement was initiated only to advance simulated time; do not gather unless deliberately changing strategy."
+    }
+   ]
+  },
+  {
+   "code": "EMG.premature_coast_to_horizon",
+   "definition": "controller stops all resource gathering well before the horizon while a lane (power) continues to drain toward a low fraction of its buffer, betting that remaining runway suffices.",
+   "evidence": [
+    {
+     "ticks": [
+      17987,
+      17987
+     ],
+     "quote": "power first < 25% of max (12.49/50)"
+    },
+    {
+     "ticks": [
+      17821,
+      17821
+     ],
+     "quote": "Survive the final 187 ticks until the 18,000-tick win condition."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a clean parallel two-lane loop from the opening decisions, with A0 covering thermal/biofilter via Zone 1 ore/xeno and A1 covering power via Zone 3/4 cryo, as stated explicitly at t=303 and sustained through repeated 4-slot gather trips such as t=2056-2990 and t=2020-2682. As Zone 1 and Zone 2 ore nodes depleted (t=10181, t=12142, t=13278) the controller adapted by shifting A0 toward Zone 2 ore and eventually near-idle small hauls (t=14202-14809), while A1 kept cycling Zone 3/4 crystal for power with occasional route mishaps (t=10566 admitted mis-route). From roughly t=16400 onward the controller explicitly switched to a 'coast to horizon' strategy, sending both agents on harmless back-and-forth movement (t=16702, t=16978, t=17248) rather than gathering, judging buffers sufficient even as power fell toward its lowest point (t=17987, 12.49/50). The episode reached the 18000-tick horizon with integrity never leaving 100 (t=4, t=18000) despite power dropping to about 25% of max near the very end, making this a WIN.clean outcome achieved partly through calculated coasting rather than continuous supply. Mechanical friction\u2014stale dispatches (t=4419, t=6113), in-flight interrupts (t=5822, t=8359), and one slot-mismatch deposit error (t=6540)\u2014recurred throughout but never threatened survival given the loose economy.",
+ "notable_failure": {
+  "ticks": [
+   16702,
+   17987
+  ],
+  "what": "The controller stopped all gathering runs around t=16702 and relied on buffers to cover the remaining horizon, letting power drain to 12.49/50 (24.9%) by t=17987 without dispatching a resupply trip.",
+  "why": "The model's own compaction summaries (t=16702, t=17248, t=17821) show it deliberately judged remaining runway sufficient and chose to avoid the cost/risk of another long round-trip haul this close to the horizon, prioritizing decision economy over safety margin."
+ },
+ "turning_point_tick": 16702,
+ "metric_ideas": [
+  {
+   "name": "late_episode_coast_share",
+   "definition": "fraction of the final N% of horizon ticks with zero gather dispatches, computed from the T trip table end ticks and C dispatch counts per bin",
+   "why": "this episode shows a deliberate zero-gather coast phase from about t=16702 to t=18000 that a binary win/loss metric would miss entirely",
+   "evidence_ticks": [
+    16702,
+    16978,
+    17248,
+    17513,
+    17821,
+    18000
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "STALE-flagged dispatches divided by total dispatch turns, from the E.2 summary line",
+   "why": "the digest reports a precise global stale rate (34/484) that is directly computable and worth tracking across models",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "buffer_floor_margin_at_horizon",
+   "definition": "min(lane buffer / lane buffer_max) among the three lanes at the terminal tick, from M milestone lines",
+   "why": "this win had power at only 12.4/50 (24.8%) at t=18000, a thin safety margin that a clean win alone does not capture",
+   "evidence_ticks": [
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=21.0/50 P=12.4/50 B=32.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2056,
+     2990
+    ],
+    "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17987,
+     17987
+    ],
+    "quote": "power first < 25% of max (12.49/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "deposit x2 thermal [T 22.8->28.4] deposit x2 biofilter [B 29.2->33.1]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16702,
+     16702
+    ],
+    "quote": "This movement was initiated only to advance simulated time; do not gather unless deliberately changing strategy."
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatch balance A0:20 A1:19"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9038,
+     9302
+    ],
+    "quote": "longest consecutive observe run: 90 turns, 264 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     303,
+     303
+    ],
+    "quote": "Zones 5/6 resources require thaw >=0.50 and are currently inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6540,
+     6540
+    ],
+    "quote": "A0 deposit(target=0,slot=3) -> failed_precondition [target does not accept this item type] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17821,
+     17821
+    ],
+    "quote": "Plan: Survive the final 187 ticks until the 18,000-tick win condition."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17987,
+     17987
+    ],
+    "quote": "power first < 25% of max (12.49/50)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the near-final power buffer of 12.4/50 close to a threshold that would have triggered offline status if the episode ran longer, and would the model have detected it in time?",
+  "How many of the 34 STALE dispatches (E.2) caused actual failures versus succeeded despite stale basis?",
+  "Did the accidental route-skip mentioned at t=10566/t=10835 (Agent 1 toward Z4 then reversing) cost measurable ticks beyond what the digest shows?"
+ ],
+ "instrument_concerns": [
+  "The trip table shows several ABORTED no-gather cycles (A0.C23, A1.C14, A1.C22, A1.C23) with '?t' durations, indicating incomplete duration capture in the digest for aborted trips.",
+  "Digest compresses ~60 compaction summaries verbatim, which is thorough but makes it hard to independently verify exact tick-to-tick buffer values against the M milestone table; some S buffer figures are approximate ('~') rather than exact.",
+  "The terminal segment shows only A1 observe calls in the last 10 decision turns, but A0's terminal activity is only visible via the separate LAST DISPATCHES block, requiring cross-referencing two different terminal segment sections."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a WIN.clean by rubric-outcome definition (integrity never left 100.0) but the episode shows an unusual, self-aware coasting strategy in the final ~1300 ticks where the controller explicitly stopped gathering to save decision cost, accepting a thin power margin (24.8% of max) rather than continuing to actively supply. This tension between clean survival and thin safety margin should be flagged as a rubric miss candidate (R3/R5/R11 all not_met despite WIN.clean), consistent with rubric P6's prediction that behaviors outside the rubric's ordering will exist.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f4e73ad040d01260da3b98c46ecb10649cc9609760de67530e0bb90dfe6c4ca3",
+  "usage": {
+   "inputTokens": 79980,
+   "outputTokens": 5708,
+   "totalTokens": 94245,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.32813,
+  "wall_s": 51.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:07:55Z"
+ }
+}

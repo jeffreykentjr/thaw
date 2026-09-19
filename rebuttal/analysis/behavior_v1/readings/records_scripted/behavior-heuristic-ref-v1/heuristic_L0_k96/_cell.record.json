@@ -1,0 +1,236 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_L0_k96",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8968,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, t=0-8968)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "idle fraction median: 0.939"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell aggregate over three seeds rather than a single trace, so the digest only reports summary statistics rather than a tick-by-tick account of the episode; all three seeds ended in loss at t=8968 with power as the first-offline lane. The reported idle fraction of 0.939 at t=0-8968 suggests the agents (or the aggregation method) spent most of the horizon not gathering, though the digest gives no per-cycle detail to confirm what drove that idleness. The cycle-length median of 2976t at t=0-8968 is far larger than any DP round length cited in the rubric for level0_1x (median 581), which is consistent with a heuristic or aggregation artifact rather than a normally cycling agent. Deposit counts climb slowly across the horizon (2 by t=2000, 8 by t=4000, 17 by t=8000, 22 by t=18000 per the digest's cumulative labels), but the episode terminates at t=8968, well before the nominal 18000 horizon, indicating power starvation cut the run short.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   8968
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=8968, well short of the 18000-tick horizon.",
+  "why": "The digest shows first-offline-lane histogram: power:3, indicating power buffer depletion (drain outpacing deposits) was the proximate cause of the offline interval that led to integrity loss; no per-lane deposit or buffer trace is available in this aggregate to explain why power specifically was neglected."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_runway_at_departure",
+   "definition": "per-trip power buffer level (as fraction of buffer_max) at the moment an agent departs the outpost, computed from trace buffer_snapshot fields",
+   "why": "The aggregate shows power as the uniform first-offline lane across all three seeds, suggesting a systematic policy gap in power servicing that a per-departure runway metric would localize.",
+   "evidence_ticks": [
+    8968
+   ]
+  },
+  {
+   "name": "idle_fraction_by_cycle_phase",
+   "definition": "idle ticks divided by total ticks, binned by phase of the episode (early/mid/late), from the bin summary idle fraction field",
+   "why": "The reported idle fraction of 0.939 is very high and unexplained by this aggregate; breaking it down by phase would show whether idleness concentrated near the power failure.",
+   "evidence_ticks": [
+    0,
+    8968
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 2976t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "first_offline=power deposits={'2000': 2, '4000': 8, '8000': 17, '18000': 22} cycle_med=2976 idle=0.939"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "idle fraction median: 0.939"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_L0_k96 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "deposits-by-tick median: 2000:2 4000:8 8000:17 18000:22"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_L0_k96"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-agent, per-cycle trace behind the aggregate cycle-length median of 2976t, and does it reflect actual gather/process/deposit cycles or aggregation across idle spans?",
+  "What specific lane deposit rates (thermal, power, biofilter separately) were achieved, since only aggregate deposit counts are given without per-lane breakdown?",
+  "Why does idle fraction reach 0.939 when the heuristic reference policy is expected to be near-continuous service per R5 predictions?",
+  "Is the terminal_tick 8968 consistent across all three seeds, or is it a median/representative value from the aggregate?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate across three seeds, not a per-tick episode trace; no E (event log), T (cycle table), C (controller turn), S (compaction summary), or R (reasoning) sections are present, severely limiting code assignment and citation granularity.",
+  "The deposits-by-tick field uses cumulative-looking labels (2000, 4000, 8000, 18000) that do not align with the reported terminal_tick of 8968, suggesting these are fixed reporting checkpoints rather than actual per-episode ticks, which could mislead lane-timing inferences.",
+  "Idle fraction of 0.939 is reported without any per-agent or per-lane breakdown, making it impossible to confirm which codebook idle-related codes (COORD.idle_agent, LAT.idle_while_deliberating) actually apply at the agent level versus the aggregate level."
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest provided is exclusively a Section A cell aggregate with no cycle table, event log, controller turn, or summary/reasoning sections. Codes and rubric verdicts above are assigned conservatively based only on aggregate statistics; most codebook definitions require cycle-level (T) or event-level (E) citations that are absent here, so many codes that might apply (STRAT.*, TURN.*, ADAPT.*, ERR.*, META.*) cannot be responsibly assigned and are omitted per the cite-or-omit rule.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "02d44c2f20c7e66baa5141803f12260f54a21850deb1106247e0a363e1dea14c",
+  "usage": {
+   "inputTokens": 463,
+   "outputTokens": 2965,
+   "totalTokens": 11985,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04843,
+  "wall_s": 28.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:26:04Z"
+ }
+}

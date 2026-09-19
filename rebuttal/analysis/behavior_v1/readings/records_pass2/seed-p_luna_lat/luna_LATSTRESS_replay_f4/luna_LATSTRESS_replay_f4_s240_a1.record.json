@@ -1,0 +1,434 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f4/s240_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 953,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      950
+     ],
+     "quote": "t=59-950 A0.C1 Z0>Z1 28t | gather x1 node7 ore"
+    },
+    {
+     "ticks": [
+      71,
+      950
+     ],
+     "quote": "t=71-950 A1.C1 Z0>Z3 16t | gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "t=0-950 A0 SUMMARY cycles=1 slots/trip={1: 1} lane_mix={'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "t=0-950 A1 SUMMARY cycles=1 slots/trip={1: 1} lane_mix={'power': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "turns: decision=7 dispatch=4 dispatch_all=4 observe=3 clock=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.polling_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      58,
+      87
+     ],
+     "quote": "t=87 A0 observe() -> ok +16t [T 17.91 P 21.58 B 19.04]"
+    },
+    {
+     "ticks": [
+      58,
+      58
+     ],
+     "quote": "t=58 A0 move_to(target_zone=1) -> pending +16t [T 18.58 P 22.68 B 19.35]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      125,
+      125
+     ],
+     "quote": "t=125 A1 gather(resource_node=10) -> started +17t STALE(arrival_bet,age=54)"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 E.2 STALE-basis dispatches: 1/4 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      125,
+      950
+     ],
+     "quote": "t=125 A1 gather(resource_node=10) -> started +17t STALE(arrival_bet,age=54) [T 16.98 P 20.04 B 18.61]"
+    },
+    {
+     "ticks": [
+      953,
+      953
+     ],
+     "quote": "t=953 E.7 LATENCY SPIKE: one call advanced 827 ticks (inference_wall_ms=None) before terminal_state -> terminal_loss"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      125,
+      950
+     ],
+     "quote": "t=350-700 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+    },
+    {
+     "ticks": [
+      700,
+      1050
+     ],
+     "quote": "t=700-1050 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 thermal OFFLINE until death/horizon | at onset: A0 Z1 gather, A1 Z3 gather:started"
+    },
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_latency_blackout",
+   "definition": "A single controller call advances the world so far that all lanes drain to zero and the episode ends with no further decisions, so the loss is realized inside one un-observed gap.",
+   "evidence": [
+    {
+     "ticks": [
+      125,
+      953
+     ],
+     "quote": "t=953 E.7 LATENCY SPIKE: one call advanced 827 ticks (inference_wall_ms=None) before terminal_state -> terminal_loss"
+    },
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 integrity 100.0->0.0 over 1 steps (declining)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.zero_deposit_episode",
+   "definition": "Episode ends with no goods ever deposited into any subsystem; the controller never closed a gather-process-deposit loop.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+    },
+    {
+     "ticks": [
+      59,
+      950
+     ],
+     "quote": "t=59-950 A0.C1 Z0>Z1 28t | gather x1 node7 ore"
+    }
+   ]
+  }
+ ],
+ "narrative": "This LATSTRESS replay episode consists of only seven decision turns: two observes at t=29 and t=42, two move_to dispatches at t=58 and t=70, one more observe at t=87, and two single-slot gathers at t=107 and t=125, with a realized gap of 22.33 against a config loop of ~50 ticks. Both gathers took one slot each (t=59-950 A0.C1 gather x1 node7 ore; t=71-950 A1.C1 gather x1 node10 cryo), far below the DP's four-slot batching, and the A1 gather at t=125 was flagged STALE(arrival_bet,age=54) because it was bet on a 54-tick-old observation. After t=125 the controller issued nothing at all: the bins at t=350-700 and t=700-1050 show zero turns, and E.7 records one call advancing 827 ticks before the terminal state. During that blackout thermal and power drained from ~17.0/20.0 at t=126 straight to 0.00 at t=950, and integrity collapsed 100.0->0.0 in a single recorded step (E.3), producing a multi-lane death at t=950 with terminal_loss at t=953. No deposit was ever made (deposits final=0), so no lane was ever served; the loss is a combination of one-slot batching, observe spend inside a costly clock, and a terminal latency spike that removed all further agency.",
+ "notable_failure": {
+  "ticks": [
+   125,
+   953
+  ],
+  "what": "After the t=125 gather dispatch the controller made no further command; a single call advanced 827 ticks, during which thermal and power fell from ~17.0/20.0 to 0.00 and integrity went 100.0->0.0.",
+  "why": "In the replay arm every turn costs simulated time, and LATSTRESS has cap 30 with a ~50-tick loop, so an 827-tick un-commanded window is more than sixteen loops of drain with zero deposits; the agents were left mid-gather in Z1 and Z3 with nothing scheduled to return, process, or deposit."
+ },
+ "turning_point_tick": 125,
+ "metric_ideas": [
+  {
+   "name": "max_uncommanded_span_ticks",
+   "definition": "Largest gap between consecutive dispatch turns (or between last dispatch and terminal tick) from the step list / E latency-spike record, normalized by config loop length.",
+   "why": "This episode's entire loss occurs inside one 827-tick span with no dispatch after t=125, which no per-turn latency percentile (p90=28) captures.",
+   "evidence_ticks": [
+    125,
+    953
+   ]
+  },
+  {
+   "name": "first_deposit_tick",
+   "definition": "Tick of the first deposit action in the trace, or null if none; paired with deposits_total from the bin.",
+   "why": "The episode died at t=950 having never completed a single gather-process-deposit loop (deposits final=0), a distinct failure mode from mis-balanced deposits.",
+   "evidence_ticks": [
+    950
+   ]
+  },
+  {
+   "name": "stale_dispatch_share",
+   "definition": "STALE-flagged dispatch turns divided by dispatch turns, with basis-age p50/max, from the E.2 line and per-step flags.",
+   "why": "1 of 4 dispatches here was an arrival bet on a 54-tick-old basis at t=125, a clock-induced error class the codebook flags but no headline metric reports.",
+   "evidence_ticks": [
+    125
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     59,
+     950
+    ],
+    "quote": "t=0-950 A0 SUMMARY cycles=1 slots/trip={1: 1} lane_mix={'thermal': 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "t=950 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     125,
+     950
+    ],
+    "quote": "t=350-700 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "t=0-350 dispatch=4 observe=3 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:2 A1:2"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "turns: decision=7 dispatch=4 dispatch_all=4 observe=3 clock=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "config=latstress_1x arm=replay 16.0Hz effort=low seed=240"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     125,
+     125
+    ],
+    "quote": "t=125 A1 gather(resource_node=10) -> started +17t STALE(arrival_bet,age=54)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "t=950 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 A0 SUMMARY cycles=1 slots/trip={1: 1} lane_mix={'thermal': 1} mean_cycle=891t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What happened between t=125 and t=950: was the 827-tick advance a single model call with no returned tool use, a harness timeout, or a provider stall (inference_wall_ms=None)?",
+  "Did A0 and A1 ever complete their gathers and return to zone 0 during the 827-tick blackout, or were they frozen mid-gather as the onset lines suggest?",
+  "Why does the digest record no failed turns and no clock turns while the controller nonetheless stopped issuing commands entirely after t=125?",
+  "Were the single-slot gathers a deliberate choice at low effort, or were node supplies at node7/node10 limited to one unit?"
+ ],
+ "instrument_concerns": [
+  "E.7 reports a single call advancing 827 ticks with inference_wall_ms=None; a missing wall-clock measurement means this may be harness/provider stall rather than model deliberation, and it accounts for ~87 percent of the episode's simulated duration.",
+  "The M buffer milestone table jumps from t=126 (T 17.0 P 20.0) directly to t=950 offline lines, so intra-blackout buffer trajectory is unsampled; integrity is recorded as declining 'over 1 steps' (E.3), which is an artifact of the sampling, not a real single-step collapse.",
+  "Cycle rows report mean_cycle=891t and idle fractions of 3.5/4.5 percent because the trips never closed; idle-share features therefore understate agent inactivity during the blackout.",
+  "In the replay arm the STALE flag at t=125 is produced by the clock advancing during inference (basis age 54 ticks), so it is partly a tool-surface effect rather than pure controller error."
+ ],
+ "confidence": "high",
+ "reader_notes": "Only 7 decision turns and 9 event/segment ids exist, so coverage is complete but thin. Terminal tick taken as 953 from E.6 terminal_state -> terminal_loss; death lane recorded as both thermal and power at t=950, and the outcome_check killing_lane field permits only one value, so thermal is entered and DEATH.multi_lane_collapse carries the joint fact. STRAT.stationary_coast is coded on the empty t=350-700 and t=700-1050 bins covering the final stretch before death at t=950 rather than the nominal 3500-tick horizon's last 10 percent, so it is medium confidence. COORD.role_split_lane rests on one cycle per agent on distinct lanes (thermal vs power) with no division score printed, hence medium confidence.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bb830ef6d290914920b08990760628a5db77ced61c2373e2e9ce035e6dc2fcca",
+  "usage": {
+   "inputTokens": 2685,
+   "outputTokens": 5551,
+   "totalTokens": 16793,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.46944,
+  "wall_s": 57.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:17:27Z"
+ }
+}

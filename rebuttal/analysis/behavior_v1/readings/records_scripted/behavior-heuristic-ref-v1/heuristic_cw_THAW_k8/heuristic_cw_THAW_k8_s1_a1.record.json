@@ -1,0 +1,484 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_THAW_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11768,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "t=21-709 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      1717,
+      2477
+     ],
+     "quote": "t=1717-2477 A0.C3 Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 149t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      6445,
+      7013
+     ],
+     "quote": "t=6445-7013 A0.C9 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      10565,
+      11198
+     ],
+     "quote": "t=10565-11198 A0.C16 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11768
+     ],
+     "quote": "t=0-11768 A0 SUMMARY cycles=17 gathers/trip={1: 8, 2: 2, 4: 7} zone_lanes={'T': 6, 'B/T': 12, 'P': 18, 'B/P': 4} mean_cycle=691t"
+    },
+    {
+     "ticks": [
+      0,
+      11768
+     ],
+     "quote": "t=0-11768 A1 SUMMARY cycles=17 gathers/trip={1: 9, 2: 1, 4: 7} zone_lanes={'T': 6, 'B/T': 12, 'P': 17, 'B/P': 4} mean_cycle=691t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      709,
+      1717
+     ],
+     "quote": "t=709-1717 A0.C2 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      10385,
+      10385
+     ],
+     "quote": "t=10385 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      10453,
+      11134
+     ],
+     "quote": "t=10453-11134 A1.C16 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11198,
+      11769
+     ],
+     "quote": "t=11198-11769 A0.C17 Z0>Z5 139t | gather x4 Z5(B/P)x4 | >Z0 139t"
+    },
+    {
+     "ticks": [
+      11113,
+      11113
+     ],
+     "quote": "t=11113 E.4 accessible_resource_nodes 5->7"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      10977,
+      10977
+     ],
+     "quote": "t=10977 E.3 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      11198,
+      11769
+     ],
+     "quote": "t=11198-11769 A0.C17 Z0>Z5 139t | gather x4 Z5(B/P)x4 | >Z0 139t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      10977,
+      10977
+     ],
+     "quote": "t=10977 E.3 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      11689,
+      11689
+     ],
+     "quote": "t=11689 E.6 thermal at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      10894,
+      10894
+     ],
+     "quote": "t=10894 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      11299,
+      11768
+     ],
+     "quote": "t=11299-11768 E.5 integrity 78.8->0.0 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      11689,
+      11689
+     ],
+     "quote": "t=11689 A1 noop critical=thermal(0%) energy=90"
+    },
+    {
+     "ticks": [
+      11697,
+      11697
+     ],
+     "quote": "t=11697 A1 process critical=thermal(0%) energy=90"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 log_steps=54 {'move_to': 2, 'gather': 16, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=42"
+    },
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "t=1800-3600 log_steps=52 {'gather': 16, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=40"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.batch_degradation_under_pressure",
+   "definition": "modal trip batch size falls from 4 to 1 as a critical lane approaches offline, indicating the controller narrows scope without recovering runway.",
+   "evidence": [
+    {
+     "ticks": [
+      6445,
+      7013
+     ],
+     "quote": "t=6445-7013 A0.C9 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      10565,
+      11198
+     ],
+     "quote": "t=10565-11198 A0.C16 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran symmetric four-slot batch trips across zones 1, 2 and 3 through t=5885, keeping all three lanes above 25 percent (t=3600 buffers T=40 P=20 B=28). From around t=5885 onward both agents' modal batch size collapsed to gather x1 on repeated Z0>Z3 trips (t=6445-7013, t=10565-11198), single-unit power runs that could not outpace the drain as power fell from 25 percent at t=1521 to 0 percent at t=10977 (E.3). The controller only redirected to the newly unlocked zone 5 combo node at t=11198-11769 (A0.C17) and t=11134-11769 (A1.C17), after power was already offline, and this reassignment came too late to prevent thermal from crossing zero at t=11689 (E.6). Integrity held at 100.0 until t=10894 (99.90) then bled rapidly from 78.8 to 0.0 between t=11299 and t=11768 (E.5), ending the episode in a loss at t=11768 with thermal recorded as the terminal killing lane despite power having failed first at t=10977.",
+ "notable_failure": {
+  "ticks": [
+   6445,
+   11198
+  ],
+  "what": "After t=5885 both agents shrank trips from x4 batches to x1-unit Z0>Z3 power runs (t=6445-7013 through t=10565-11198) instead of restoring larger batches or redirecting sooner to the newly accessible zone 5 combo node.",
+  "why": "Single-unit trips to the power node could not match the 0.0082 power drain rate, letting power cross to 0 percent at t=10977 (E.3) and cascading into a thermal failure at t=11689 (E.6) that killed the run at t=11768."
+ },
+ "turning_point_tick": 5885,
+ "metric_ideas": [
+  {
+   "name": "batch_size_trend_before_offline",
+   "definition": "modal gathers-per-trip in rolling windows leading up to a lane's first-<=10% readout, computed from the trip table gather x<n> fields",
+   "why": "This episode shows batch size dropping from x4 to x1 well before power hit 0 percent at t=10977, a leading indicator the controller degraded execution rather than reassigning.",
+   "evidence_ticks": [
+    5885,
+    6445,
+    10977
+   ]
+  },
+  {
+   "name": "unlock_to_use_lag",
+   "definition": "ticks between accessible_resource_nodes increase event and the first cycle line using the newly unlocked zone",
+   "why": "accessible_resource_nodes rose 5->7 at t=11113 but the zone 5 trip did not begin until t=11198/11134, close to death; measuring this lag would quantify reassignment tardiness.",
+   "evidence_ticks": [
+    11113,
+    11198
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10977,
+     10977
+    ],
+    "quote": "t=10977 E.3 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6445,
+     7013
+    ],
+    "quote": "t=6445-7013 A0.C9 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11689,
+     11689
+    ],
+    "quote": "t=11689 A1 noop critical=thermal(0%) energy=90"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 A0 SUMMARY cycles=17 gathers/trip={1: 8, 2: 2, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "per-agent A0:27 A1:27"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10800,
+     12600
+    ],
+    "quote": "t=10800-12600 log_steps=16 {'noop': 3, 'process': 3, 'deposit': 2, 'gather': 8} bin_action_starts=15"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11113,
+     11113
+    ],
+    "quote": "t=11113 E.4 accessible_resource_nodes 5->7"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 gathers in a zone not serving the critical lane at dispatch: 9/79"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11768,
+     11768
+    ],
+    "quote": "t=11768 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11768
+    ],
+    "quote": "t=0-11768 unit_id=behavior-heuristic-ref-v1/heuristic_cw_THAW_k8/s1_a1 controller=heuristic_cw condition=heuristic_cw_THAW_k8 config=thaw_econ133_1x arm=k8 K=8"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did batch size drop to x1 for both agents beginning around t=5885-6445 when the node still had supply for larger batches?",
+  "Was the zone 5/6 unlock available earlier than t=11113 but unused, or did the accessible_resource_nodes flag only flip at t=11113?",
+  "Does E.1's warning about undercounted interrupt penalties in realtime mode affect the trip-table durations reported here?"
+ ],
+ "instrument_concerns": [
+  "E.1 explicitly warns that 8 ticks elapsed between dispatch observations and interrupt penalties may be undercounted in realtime mode, so reward/tick accounting here may not be parity-comparable with the harness path.",
+  "Buffers are only sampled roughly every 500 ticks via OBS lines, so exact lane percentages between M milestones (e.g., the drop from x4 to x1 batching around t=5885-6445) cannot be pinpointed more precisely than the trip table allows."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic_cw controller (K=8), not an LLM; several rubric predictions in the codebook are written for LLM controllers and are marked not_applicable here (R10, R12) or judged on their own merits (R4, no bank-to-max behavior observed at all in the digest). The critical failure pattern is a late reassignment to zone 5 after both power and, subsequently, thermal collapsed, despite batch sizes and idle time otherwise looking disciplined for most of the episode.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "86726d20b4a9eee9ff3aa940155397537858651b1f08b126de0caf42782a38c8",
+  "usage": {
+   "inputTokens": 10619,
+   "outputTokens": 5409,
+   "totalTokens": 24585,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.24515,
+  "wall_s": 44.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:15:42Z"
+ }
+}

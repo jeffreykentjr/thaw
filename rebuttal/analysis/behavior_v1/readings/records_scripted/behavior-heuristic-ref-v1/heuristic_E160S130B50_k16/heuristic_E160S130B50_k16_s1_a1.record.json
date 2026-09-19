@@ -1,0 +1,416 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k16/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13176,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      885
+     ],
+     "quote": "t=21-885 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      885,
+      1781
+     ],
+     "quote": "t=885-1781 A0.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      5461,
+      5989
+     ],
+     "quote": "t=5461-5989 A0.C7 Z0>Z2 120t | gather x1 Z2(T)"
+    },
+    {
+     "ticks": [
+      8421,
+      8965
+     ],
+     "quote": "t=8421-8965 A0.C11 Z0>Z2 120t | gather x1 Z2(T)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      1781,
+      2917
+     ],
+     "quote": "t=1781-2917 A0.C3 Z0>Z1 229t | gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13176
+     ],
+     "quote": "A0 SUMMARY cycles=19 gathers/trip={1: 11, 4: 8} zone_lanes={'T': 16, 'P': 19, 'B/T': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      13176
+     ],
+     "quote": "A1 SUMMARY cycles=16 gathers/trip={1: 6, 2: 1, 4: 9} zone_lanes={'T': 7, 'P': 21, 'B/T': 16}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      11569,
+      11569
+     ],
+     "quote": "t=11569 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      11393,
+      11393
+     ],
+     "quote": "t=11393 A1 gather critical=power(14%) energy=85"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      13176,
+      13176
+     ],
+     "quote": "t=13176 DEATH killing lane (last critical readout): thermal (0% at t=13169)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      12602,
+      13176
+     ],
+     "quote": "t=12602-13176 E.3 integrity 100.0->0.0 (declining)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12897,
+      12897
+     ],
+     "quote": "t=12897 thermal first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      11985,
+      13169
+     ],
+     "quote": "t=11985 A1 gather critical=power(6%) energy=85"
+    },
+    {
+     "ticks": [
+      12897,
+      12897
+     ],
+     "quote": "t=12897 A0 deposit critical=thermal(0%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_dual_lane_collapse",
+   "definition": "power and thermal both cross zero offline within roughly 300 ticks of each other near death, with the agents still cycling power gathers as thermal drops",
+   "evidence": [
+    {
+     "ticks": [
+      12577,
+      12897
+     ],
+     "quote": "t=12577 power at 0% (offline) per controller critical= readout"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic ran symmetric four-slot batch cycling on both agents through roughly t=8421, with A0 and A1 alternating T, P, and combined B/T runs (t=21-885, t=917-1813). Around t=8421 both agents downshift to single-slot gathers (t=8421-8965, t=8997-9525), coinciding with the buffer milestones showing thermal first dipping below 25% at t=9921 while power was already critical earlier (t=1489). Power crossed to 0% at t=12577 (E.2) and thermal followed to 0% at t=12897 (E.4), after which integrity declined continuously from t=12602 to the terminal tick t=13176 (E.3). In the terminal segment agents kept gathering and processing under power-critical readouts as late as t=12417 and t=12577 even as thermal was silently draining, and the episode ended in a loss at t=13176 with thermal recorded as the killing lane (t=13176).",
+ "notable_failure": {
+  "ticks": [
+   12577,
+   13176
+  ],
+  "what": "Power went offline at t=12577 (E.2) and thermal followed to 0% at t=12897 (E.4); integrity then fell continuously to zero by t=13176 without either lane being recovered.",
+  "why": "The controller's batching dropped to single-slot trips from t=8421 onward (A0.C11-C19, A1.C10-C16), reducing throughput per trip just as both power and thermal runways were shrinking, leaving no reserve to absorb the near-simultaneous double-lane crisis."
+ },
+ "turning_point_tick": 8421,
+ "metric_ideas": [
+  {
+   "name": "batch_size_decay_rate",
+   "definition": "modal gathers-per-trip computed in rolling windows across the episode (from T table gather xN counts)",
+   "why": "This episode shows a clear regime shift from batch4 to batch1 around t=8421 that precedes the death spiral; a decay metric would flag this transition automatically.",
+   "evidence_ticks": [
+    7605,
+    8421,
+    8965
+   ]
+  },
+  {
+   "name": "dual_lane_critical_overlap_ticks",
+   "definition": "count of ticks where two or more lanes are simultaneously below the 10% critical threshold, from OBS/critical readout lines",
+   "why": "Power and thermal both approached and crossed zero within a narrow window (t=11569 to t=12897), a compound-risk signature that single-lane runway metrics miss.",
+   "evidence_ticks": [
+    11569,
+    12577,
+    12897
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12577,
+     12897
+    ],
+    "quote": "t=12577 power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "A0 SUMMARY cycles=19 gathers/trip={1: 11, 4: 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12897,
+     12897
+    ],
+    "quote": "t=12897 thermal first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 tick_compression=2.0 gather=15 process=30 speed=0.5 slots=4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "A0 SUMMARY cycles=19 ... idle=967t (7.3%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "A1 SUMMARY cycles=16 gathers/trip={1: 6, 2: 1, 4: 9}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 outcome=loss survival=13176/18000 realized_gap=36.28 cv=1.51"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 gathers in a zone not serving the critical lane at dispatch: 8/87"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "t=0-13176 gathers in a zone not serving the critical lane at dispatch: 8/87"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12602,
+     13176
+    ],
+    "quote": "t=12602 integrity first < 100 (99.90)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13176
+    ],
+    "quote": "unit_id=behavior-heuristic-ref-v1/heuristic_E160S130B50_k16/s1_a1 controller=heuristic condition=heuristic_E160S130B50_k16 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did both agents shift from batch-4 to batch-1 gathers after t=8421 despite no stated node depletion event in the digest?",
+  "Was the thermal lane's collapse at t=12897 caused by an unattended runway or by an actual gather/deposit miscount not visible in the T table?",
+  "What was the exact buffer level for thermal between the last M milestone at t=12600 (T=2) and the offline event at t=12897?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode', which may affect reliability of ERR-related judgments in this digest.",
+  "The final A0.C19 and A1.C16 cycle lines are truncated ('>Z0 ?t' and missing deposit), consistent with the episode ending mid-cycle at t=13176/13177."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller (no S/R/META applicable). The digest shows a mid-episode batching regime shift (4-slot to 1-slot) around t=8421 that is not clearly explained by node depletion in the T table; this coincides with the eventual dual power/thermal collapse. Death is attributed to thermal per the M and E lines even though power reached 0% first (t=12577 vs t=12897), consistent with 'last critical readout' semantics in the header.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4ed209bcc536a2789b04520fec45772535ed7eea16ccc60974db0310b8e31be8",
+  "usage": {
+   "inputTokens": 11995,
+   "outputTokens": 4204,
+   "totalTokens": 24756,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10161,
+  "wall_s": 36.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:19:37Z"
+ }
+}

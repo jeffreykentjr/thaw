@@ -1,0 +1,3 @@
+{"key": "compaction-probe-120k-v1:terra_L1_paused:seed=0:attempt=1", "reserved_usd": 4.85, "status": "reserved", "timestamp": "2026-09-03T18:21:34.386077+00:00"}
+{"actual_usd": 11.73820461, "key": "compaction-probe-120k-v1:terra_L1_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-03T18:39:08.856366+00:00"}
+{"key": "compaction-probe-120k-v1:terra_L1_replay_f1:seed=0:attempt=1", "reserved_usd": 23.6, "status": "reserved", "timestamp": "2026-09-03T18:39:08.857461+00:00"}

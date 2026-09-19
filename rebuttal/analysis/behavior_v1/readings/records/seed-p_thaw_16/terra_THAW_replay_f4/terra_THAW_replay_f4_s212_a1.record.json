@@ -1,0 +1,504 @@
+{
+ "unit_id": "seed-p_thaw_16/terra_THAW_replay_f4/s212_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12968,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      70,
+      1621
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      11580,
+      12600
+     ],
+     "quote": "gather x1 node7 ore"
+    },
+    {
+     "ticks": [
+      12601,
+      12968
+     ],
+     "quote": "gather x1 node9 ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12968
+     ],
+     "quote": "A0 SUMMARY cycles=10 slots/trip={1: 2, 4: 8} lane_mix={'thermal': 18, 'biofilter': 16}"
+    },
+    {
+     "ticks": [
+      0,
+      12968
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={0: 2, 2: 1, 4: 8} lane_mix={'power': 34}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      5902,
+      5902
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.1"
+    },
+    {
+     "ticks": [
+      11657,
+      12849
+     ],
+     "quote": "gather x2 node10x2 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      6068,
+      6195
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving x2 (consecutive; first step 232)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      6693,
+      6693
+     ],
+     "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      12413,
+      12413
+     ],
+     "quote": "A0 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      8750,
+      8888
+     ],
+     "quote": "longest same-args repeated-failure run: A0 gather(resource_node=7) x2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      6568,
+      6568
+     ],
+     "quote": "I mistakenly retargeted it to Z4 while still on route; this caused it to reach Z0 and auto-enter R3 outbound before I corrected its final target"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      12896,
+      12968
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R1>Z0@0.51 move:pending, A1 R5 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      12056,
+      12512
+     ],
+     "quote": "power OFFLINE 456t | at onset: A0 R0 move, A1 Z3 gather:started"
+    },
+    {
+     "ticks": [
+      12896,
+      12968
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R1>Z0@0.51 move:pending, A1 R5 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2319,
+      2319
+     ],
+     "quote": "Agent 1 is dedicated to CryoCrystal/FuelRods (power); Agent 0 gathers mixed GeothermalOre + Xenoflora from Z1 to maintain thermal and biofilter"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      6568,
+      6568
+     ],
+     "quote": "I mistakenly retargeted it to Z4 while still on route; this caused it to reach Z0 and auto-enter R3 outbound before I corrected its final target"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      8875,
+      8875
+     ],
+     "quote": "deposit outputs appear in lowest empty slot (often slot0), even when input was another slot"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      12850,
+      12968
+     ],
+     "quote": "A1 R5 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      10029,
+      11579
+     ],
+     "quote": "turns: 14 dispatch, 21 observe, 0 clock, 0 fail"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_pending_move_death",
+   "definition": "the episode ends with a critical lane's agent stuck mid-route (move:pending) rather than at the outpost, unable to close the final deposit before integrity hits zero.",
+   "evidence": [
+    {
+     "ticks": [
+      12896,
+      12968
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R1>Z0@0.51 move:pending, A1 R5 move"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a stable two-lane split early, with A0 running full 4-slot Z1 ore/flora trips for thermal and biofilter (t=70-8483) and A1 running full 4-slot crystal runs for power (t=90-8396), sustaining integrity at 100 through t=10760. A costly route-commit mistake mid-episode, admitted by the model itself at t=6568, sent A1 on a detour that consumed ticks without adding to power. As both lanes' buffers eroded (thermal and power both fell below 25% by t=9252, t=10811), the controller shrank batch sizes from 4 to 1 (t=11580, t=12601) trying to rescue thermal, but power went offline at t=12056 and thermal followed at t=12288, briefly recovering before thermal went offline again permanently at t=12896 with A0 stuck mid-route (move:pending) and unable to deposit in time. Integrity collapsed from 100 to 0 between t=12056 and t=12968, ending in a loss with thermal as the killing lane.",
+ "notable_failure": {
+  "ticks": [
+   12896,
+   12968
+  ],
+  "what": "thermal buffer hit zero at t=12896 while A0 was stuck mid-route (R1>Z0@0.51 move:pending) and A1 was also in transit (R5 move), so no deposit could close the offline interval before death at t=12968",
+  "why": "the controller had shrunk batch sizes and was racing depleted buffers with agents in transit rather than at the outpost, leaving no capacity to respond when the second thermal outage began"
+ },
+ "turning_point_tick": 12056,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE-basis, from the E.2 line (STALE-basis dispatches: 73/248 dispatch turns)",
+   "why": "this episode shows a high stale-dispatch rate (73/248) under 16Hz replay, correlating with terminal deposit failures near death",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "batch_shrink_lead_time",
+   "definition": "ticks between last full-batch (x4) cycle and first shrunk (x1/x2) cycle for the binding lane",
+   "why": "A0 shrank from x4 to x1 only at t=11580, roughly 1000 ticks before death, suggesting the shrink was reactive and too late",
+   "evidence_ticks": [
+    10029,
+    11580
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12056,
+     12512
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0 move, A1 Z3 gather:started"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     70,
+     1621
+    ],
+    "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12544,
+     12544
+    ],
+    "quote": "70% T=2.3/50 P=2.6/50 B=19.9/50 I=7.5"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12968
+    ],
+    "quote": "deposit x2 thermal [T 14.2->19.3] deposit x2 biofilter [B 16.7->20.3]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12968
+    ],
+    "quote": "idle=5376t (41.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12968
+    ],
+    "quote": "A1 SUMMARY cycles=11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 73/248 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11127,
+     11127
+    ],
+    "quote": "zone Z5 thaw_level crossed 0.5 (0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8750,
+     8750
+    ],
+    "quote": "A0 gather(resource_node=7) -> failed_precondition [agent is on a route; must be in a zone to gather] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11057,
+     11057
+    ],
+    "quote": "Agent 0 (Z1 mixed thermal/bio lane):"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12056,
+     12968
+    ],
+    "quote": "integrity 100.0->7.5 over 13 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the zone-5 unlock (thaw crossed 0.5 at t=11127) ever exploited for gathering before death, or only tracked in summaries?",
+  "What was the exact energy state of A0 and A1 in the final 100 ticks that forced move:pending rather than an emergency deposit?",
+  "Did the 73/248 STALE dispatch rate correlate with specific dispatch types (move vs process vs deposit) more than others?"
+ ],
+ "instrument_concerns": [
+  "The terminal segment shows A0 issuing move_to at t=12814 flagged STALE(ended,age=27) immediately before death, suggesting clock-driven staleness in the final ticks rather than a model reasoning failure alone.",
+  "Compaction #3 was CAPPED (2787 chars kept) at t=6568, truncating the summary right after the route-commit-mistake narrative, which may have degraded downstream planning fidelity."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear two-lane role split (thermal/biofilter vs power) sustained for most of the episode with full 4-slot batching; the episode is a late-collapse loss driven by both lanes crossing critical thresholds near t=9000-11000 and a cascading double-offline near death, compounded by stale dispatches and a mid-route agent unable to reach the outpost in time for a final thermal deposit.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bf3e93b5774329de3412d553c8f25e1c112caef6f4c23fc1f9d99a996fd35bd1",
+  "usage": {
+   "inputTokens": 14238,
+   "outputTokens": 4598,
+   "totalTokens": 35310,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.11663,
+  "wall_s": 41.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:42:57Z"
+ }
+}

@@ -1,0 +1,8 @@
+smoke_driver: binary=~/tg-inertia/release/thaw-sim
+smoke_test: starting sim...
+test_phase3_info_request ... PASS
+test_phase3_connect_register_observe ... register OK observe OK action OK PASS
+test_phase4_movement ... start=(0.0,0.0) moved=6.5u PASS
+
+smoke_test: 3 passed, 0 failed
+smoke_test: stopping sim...

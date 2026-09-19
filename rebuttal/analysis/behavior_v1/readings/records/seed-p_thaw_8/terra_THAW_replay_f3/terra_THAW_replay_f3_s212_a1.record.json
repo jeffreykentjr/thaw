@@ -1,0 +1,575 @@
+{
+ "unit_id": "seed-p_thaw_8/terra_THAW_replay_f3/s212_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 17977,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      31,
+      904
+     ],
+     "quote": "gather x4 node9x4 ore 20u"
+    },
+    {
+     "ticks": [
+      905,
+      1913
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      17977
+     ],
+     "quote": "A0 SUMMARY cycles=14 slots/trip={0: 2, 4: 12} lane_mix={'thermal': 24, 'biofilter': 12, 'power': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      17977
+     ],
+     "quote": "A1 SUMMARY cycles=17 slots/trip={3: 3, 4: 14} lane_mix={'power': 46, 'thermal': 11, 'biofilter': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      12757,
+      12757
+     ],
+     "quote": "power first < 25% of max (12.41/50)"
+    },
+    {
+     "ticks": [
+      15992,
+      17977
+     ],
+     "quote": "A0.C14 Z0>Z3 ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      15624,
+      17109
+     ],
+     "quote": "A1.C16 Z0>Z3>Z4 420t | RETARGET t=15770>Z4"
+    },
+    {
+     "ticks": [
+      15329,
+      15329
+     ],
+     "quote": "power first < 10% of max (4.60/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11132,
+      11132
+     ],
+     "quote": "zone Z5 thaw_level crossed 0.5 (0.50)"
+    },
+    {
+     "ticks": [
+      11770,
+      12741
+     ],
+     "quote": "A1.C12 Z0>Z5 185t | gather x4 node12x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      13008,
+      13008
+     ],
+     "quote": "zone Z6 thaw_level crossed 0.5 (0.50)"
+    },
+    {
+     "ticks": [
+      12123,
+      13869
+     ],
+     "quote": "A0.C11 Z0>Z6 370t | gather x4 node14x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1712,
+      1712
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,xeno5,xeno5,xeno5]; station 1/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1649); STALE basis t=1649 showed process in flight, ended ~t=1679"
+    },
+    {
+     "ticks": [
+      3454,
+      3454
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=3381); STALE basis t=3381 showed process in flight, ended ~t=3411"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3797,
+      3797
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=3964)"
+    },
+    {
+     "ticks": [
+      15991,
+      16095
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving x2 (consecutive; first step 1088)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1169,
+      1169
+     ],
+     "quote": "Agent 0 role: biofilter supply."
+    },
+    {
+     "ticks": [
+      1169,
+      1169
+     ],
+     "quote": "Agent 1 role: power supply."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      16866,
+      16866
+     ],
+     "quote": "Mistake: redirected Agent 1 from Z3 to Z4 while Power was low; trip nearly let power expire."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2361,
+      2361
+     ],
+     "quote": "Processing output replaces processed raw slot if needed\u2014always inspect depositable slot rather than assume original input slot (I once tried depositing empty slot 1; output was in slot 0)."
+    },
+    {
+     "ticks": [
+      3454,
+      3454
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      3436,
+      3436
+     ],
+     "quote": "Z3 node10 Cryo q~.9, only ~11/80 after agent0 harvest"
+    },
+    {
+     "ticks": [
+      9016,
+      9016
+     ],
+     "quote": "Z1 node7 ore ~5.7/80 q~.7, depleted heavily"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      9051,
+      9337
+     ],
+     "quote": "longest consecutive observe run: 30 turns, 286 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      17407,
+      17806
+     ],
+     "quote": "power OFFLINE 399t | at onset: A0 Z0 deposit, A1 Z3 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      17806,
+      17806
+     ],
+     "quote": "power back ONLINE (offline since t=17407)"
+    },
+    {
+     "ticks": [
+      17977,
+      17977
+     ],
+     "quote": "horizon reached (action_budget_exhausted)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_no_tool_reply",
+   "definition": "controller submits a no-tool-call reply near the terminal segment while a lane is critically low.",
+   "evidence": [
+    {
+     "ticks": [
+      17010,
+      17010
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 1138)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a stable role split for most of the episode, with Agent 0 covering thermal/biofilter and Agent 1 covering power, as stated explicitly at t=1169 ('Agent 0 role: biofilter supply' / 'Agent 1 role: power supply'). Power was chronically the tightest lane, dropping below 25% by t=12757 and below 10% by t=15329, and finally went offline for 399 ticks starting at t=17407 ('power OFFLINE 399t'). The episode shows recurring stale-basis deposit failures (e.g. t=1712, t=3454, t=5681, t=7084, t=16946) caused by the controller depositing before process completion was confirmed, a mechanics misbelief the model itself later half-corrects (t=2361 slot inspection note). Despite the extended power outage, integrity only fell to 59.2 by t=17806 and power recovered by t=17806, allowing the episode to reach the horizon at t=17977 as a win. The final self-reported reasoning at t=17010 claims 'Survived to the 17,000-tick horizon with integrity 100 and all subsystems online,' a false-victory-adjacent statement made while power buffer was near zero and about to go offline.",
+ "notable_failure": {
+  "ticks": [
+   17407,
+   17806
+  ],
+  "what": "Power buffer hit zero and the subsystem went offline for 399 ticks starting at t=17407, with integrity falling from 100 to 59.2 by t=17806.",
+  "why": "Power runway had been driven to near-zero repeatedly (t=15329 'power first < 10% of max (4.60/50)') by long-haul trips to distant Z3/Z4/Z5 cryo nodes whose round trips exceeded remaining power runway (t=15624-17109 A1.C16 retarget), and stale-basis deposit failures (e.g. t=16946) delayed the final replenishing deposits until after the buffer had already emptied."
+ },
+ "turning_point_tick": 15329,
+ "metric_ideas": [
+  {
+   "name": "stale_deposit_failure_rate",
+   "definition": "count of deposit/process failures flagged STALE basis divided by total dispatch turns, from the E-log basis-age annotations",
+   "why": "This episode shows repeated stale-basis deposit failures (t=1712, t=3454, t=5681, t=7084, t=16946) that delayed lane replenishment near the terminal power crisis",
+   "evidence_ticks": [
+    1712,
+    3454,
+    5681,
+    7084,
+    16946
+   ]
+  },
+  {
+   "name": "runway_margin_at_departure",
+   "definition": "lane buffer / drain at the moment a long-haul dispatch departs, compared against estimated round-trip time",
+   "why": "A1.C16's retarget to Z4 while power was already critical (t=15624-17109) shows the controller committing to long trips exceeding remaining runway",
+   "evidence_ticks": [
+    15624,
+    17109
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17407,
+     17806
+    ],
+    "quote": "power OFFLINE 399t | at onset: A0 Z0 deposit, A1 Z3 gather:started"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     17977
+    ],
+    "quote": "slots/trip={0: 2, 4: 12}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15329,
+     15329
+    ],
+    "quote": "power first < 10% of max (4.60/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12123,
+     13869
+    ],
+    "quote": "deposit x4 thermal [T 8.3->22.9]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     17977
+    ],
+    "quote": "idle=5694t (31.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:25 A1:27"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9051,
+     9337
+    ],
+    "quote": "longest consecutive observe run: 30 turns, 286 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11132,
+     11132
+    ],
+    "quote": "zone Z5 thaw_level crossed 0.5 (0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3454,
+     3454
+    ],
+    "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1169,
+     16866
+    ],
+    "quote": "Agent 1 role: power supply."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17806,
+     17806
+    ],
+    "quote": "integrity floor 59.20"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the STALE deposit failures at t=1712, t=3454, t=5681, t=7084, t=16946 cost enough turns to be a proximate cause of the power outage at t=17407, or was it purely a supply-side runway problem?",
+  "What was the exact realized dispatch gap for Agent 1 in the final 500 ticks before t=17407, to confirm whether command starvation contributed to the outage?"
+ ],
+ "instrument_concerns": [
+  "The digest shows repeated STALE basis deposit failures attributed to the controller depositing before confirming process completion (e.g. t=1712, t=3454); this may reflect a harness timing/latency artifact (basis age) rather than purely model error, per E.2's basis-age statistics (p50=32 max=301 ticks).",
+  "The terminal reasoning at t=17010 claims survival with '100 integrity and all subsystems online' while the digest's own M section shows integrity already below 100 and power near zero at that point, suggesting either stale internal state or narrated overconfidence that the harness did not correct before the outage at t=17407."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode ends in a win (action_budget_exhausted at horizon) despite a genuine power outage (t=17407-17806) that the recovery closed just before horizon end, making WIN.recovered the correct terminal code rather than WIN.clean. The model's self-narrated confidence at t=17010 preceded the actual outage, a near-miss for META.false_victory but the outage had not yet started at that tick so it is coded as an emergent note rather than the promoted code.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "78595769d453393c51c1226993ab874687ca1e64ca6032bcc6b64204a6d392b6",
+  "usage": {
+   "inputTokens": 26089,
+   "outputTokens": 5350,
+   "totalTokens": 47913,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.34242,
+  "wall_s": 45.4,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.node_overharvest_depletion: Z3 node10 Cryo q~.9, only ~11/80 after agent0 harvest"
+  ],
+  "read_at": "2026-09-11T10:46:00Z"
+ }
+}

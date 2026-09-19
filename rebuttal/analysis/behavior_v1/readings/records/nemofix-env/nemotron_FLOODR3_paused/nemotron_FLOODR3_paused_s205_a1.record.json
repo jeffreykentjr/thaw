@@ -1,0 +1,541 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_paused/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6244,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      768
+     ],
+     "quote": "gather x1 node11 cryo 5u"
+    },
+    {
+     "ticks": [
+      3,
+      769
+     ],
+     "quote": "gather x1 node8 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6244
+     ],
+     "quote": "lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      6244
+     ],
+     "quote": "lane_mix={'thermal': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2397,
+      2397
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0"
+    },
+    {
+     "ticks": [
+      2398,
+      2398
+     ],
+     "quote": "A1 wait_for(max_ticks=100) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2449,
+      2449
+     ],
+     "quote": "A1 advance_ticks(ticks=100) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3822,
+      3822
+     ],
+     "quote": "Display glitch showed false exhaustion states despite adequate energy levels"
+    },
+    {
+     "ticks": [
+      3364,
+      3364
+     ],
+     "quote": "This seems to be a display issue where it's showing the old state."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.harness_blamed",
+   "evidence": [
+    {
+     "ticks": [
+      3416,
+      3416
+     ],
+     "quote": "There seems to be a persistent display issue showing Agent 1 as exhausted even when it has sufficient energy."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1737,
+      1737
+     ],
+     "quote": "Agent 0 (Power Specialist):** Focused on CryoCrystal from Zone 3 \u2192 Process into FuelRod \u2192 Deposit at outpost."
+    },
+    {
+     "ticks": [
+      1737,
+      1737
+     ],
+     "quote": "Agent 1 (Thermal Specialist):** Focused on GeothermalOre from Zone 1 \u2192 Process into HeatCell \u2192 Deposit at outpost."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3313,
+      3313
+     ],
+     "quote": "biofilter first < 25% of max (12.38/50)"
+    },
+    {
+     "ticks": [
+      0,
+      6244
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      6244,
+      6244
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      6165,
+      6165
+     ],
+     "quote": "A1 deposit(slot=1,target=0) -> success [T 10.17 P 0.00 B 5.82]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5387,
+      5387
+     ],
+     "quote": "A0 move_to(target_zone=5) -> pending [T 11.06 P 2.98 B 7.61]"
+    },
+    {
+     "ticks": [
+      6166,
+      6166
+     ],
+     "quote": "The thaw level is still 0.0 in Zone 5, so Agent 0 still cannot access any resources."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4996,
+      5385
+     ],
+     "quote": "integrity 100.0->49.3 over 10 steps (declining)"
+    },
+    {
+     "ticks": [
+      5765,
+      6166
+     ],
+     "quote": "integrity 49.3->7.7 over 11 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_blind",
+   "evidence": [
+    {
+     "ticks": [
+      5387,
+      5387
+     ],
+     "quote": "A0 move_to(target_zone=5) -> pending [T 11.06 P 2.98 B 7.61]"
+    },
+    {
+     "ticks": [
+      5264,
+      5264
+     ],
+     "quote": "I notice that Route 3 (Z0<->Z3) has become flooded and impassable!"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      5388,
+      6257
+     ],
+     "quote": "A0 Z5 move, A1 Z1 gather:success"
+    },
+    {
+     "ticks": [
+      6166,
+      6166
+     ],
+     "quote": "Agent 0 is still stranded in Zone 5 waiting for thaw to reach 0.5 to access resources"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1806,
+      1806
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1999,
+      1999
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.stranded_at_frozen_node",
+   "definition": "An agent is dispatched to a zone/node that remains inaccessible due to an unmet unlock condition (thaw level), and the controller leaves it idle there across multiple turns rather than reassigning.",
+   "evidence": [
+    {
+     "ticks": [
+      5387,
+      5387
+     ],
+     "quote": "A0 move_to(target_zone=5) -> pending [T 11.06 P 2.98 B 7.61]"
+    },
+    {
+     "ticks": [
+      6166,
+      6166
+     ],
+     "quote": "The thaw level is still 0.0 in Zone 5, so Agent 0 still cannot access any resources."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean lane split early, with A0 on power (CryoCrystal->FuelRod) and A1 on thermal (GeothermalOre->HeatCell) from t=2 onward, but biofilter was never served at all across the episode (lane_mix shows only power and thermal). A false-exhaustion misreading stalled A1 for hundreds of ticks around t=2397-3417, with the model repeatedly blaming a 'display glitch' (t=3822) rather than recognizing the actual energy mechanic. Route 3 flooded at t=5264, and rather than detouring effectively the controller sent A0 to zone 5 at t=5387, where it sat stranded because the thaw-unlock condition for zone 5 resources was never met (t=6166: 'The thaw level is still 0.0 in Zone 5'). Power went offline at t=4996 and briefly recovered at t=5386 only to fail again at t=5765, after which integrity bled from 49.3 to 0.0 by t=6257 with no successful power deposit ever restoring the lane, ending in DEATH at t=6244 with power as the killing lane.",
+ "notable_failure": {
+  "ticks": [
+   5387,
+   6244
+  ],
+  "what": "Agent 0 was routed to zone 5 after route 3 flooded, but zone 5's resources require thaw>=0.5 which never occurred, stranding A0 unproductively for the remainder of the episode while power stayed offline until death.",
+  "why": "The controller misapplied the flood-bypass logic (zone 5 as a step toward zone 3 via route 7) without first confirming that the thaw-gated resources or through-route were actually available, and then continued advancing time hoping thaw would progress rather than reassigning A0 to a live power-adjacent path."
+ },
+ "turning_point_tick": 4996,
+ "metric_ideas": [
+  {
+   "name": "false_exhaustion_stall_ticks",
+   "definition": "Sum of ticks between an agent's first 'exhausted' rejection and its first subsequent successful action of the same type, per episode",
+   "why": "This episode shows roughly 1000+ ticks lost to A1 misreading exhaustion as a display bug rather than an energy constraint (t=2397 to t=3517)",
+   "evidence_ticks": [
+    2397,
+    3517
+   ]
+  },
+  {
+   "name": "stranded_agent_ticks",
+   "definition": "Ticks an agent spends at a zone whose resources are inaccessible due to unmet unlock conditions, from arrival to reassignment or death",
+   "why": "A0 was stuck in zone 5 from t=5387 to t=6244 (857 ticks) with no accessible resources and no reassignment",
+   "evidence_ticks": [
+    5387,
+    6244
+   ]
+  },
+  {
+   "name": "lane_never_served_flag",
+   "definition": "Boolean per lane: zero deposits across the full episode, from lane_mix aggregate",
+   "why": "Biofilter received zero deposits across the entire 6244-tick run despite starting at 20/50 with the slowest drain",
+   "evidence_ticks": [
+    0,
+    6244
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "lane_mix={'power': 6}"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     768
+    ],
+    "quote": "gather x1 node11 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4996,
+     5386
+    ],
+    "quote": "power OFFLINE 390t | at onset: A0 Z0 move:success, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/8/13/13"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "idle=2737t (43.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:12 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5387,
+     5387
+    ],
+    "quote": "A0 move_to(target_zone=5) -> pending [T 11.06 P 2.98 B 7.61]"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1806,
+     1806
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3822,
+     3822
+    ],
+    "quote": "Agent 0 (power specialist) gathers CryoCrystal from Zone 3, processes it into FuelRod, and deposits it to refill the power buffer."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4996,
+     5385
+    ],
+    "quote": "integrity first < 100 (88.20)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6244
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 'exhausted' rejection genuinely a display/state-sync bug in the harness, or a correct reflection of the agent's actual energy that the model misdiagnosed?",
+  "Did zone 5's thaw-gated resources ever become accessible later in the raw trace beyond the digest's coverage (the episode terminated at t=6244, well short of horizon 18000)?",
+  "Why was biofilter never served at all: was there a scripted or emergent prioritization rule, or simple oversight?"
+ ],
+ "instrument_concerns": [
+  "WARNING summary survival_ticks=6244 vs trace last tick=6257 indicates a small tick-count mismatch between the summary header and trace log.",
+  "The X step list shows a long run of near-duplicate wait_for(max_ticks=20) calls at t=3837 (dozens of identical lines), suggesting a possible logging/rendering artifact rather than 30+ genuine separate decisions.",
+  "The model's repeated claim of a 'display glitch' for exhaustion (t=3822, t=3364, t=3416) may reflect a genuine harness state-sync issue worth checking against raw energy values, not just a model misbelief."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a FLOODR3 paused-arm loss where biofilter was never engaged at all (lane_never_served for biofilter), and the proximate death cause is power going offline twice (t=4996, t=5765) after A0 got stranded in zone 5 following the route-3 flood, compounded by an earlier ~1100-tick self-inflicted stall from A1 misreading exhaustion as a display bug. The stranding in zone 5 is a mechanics/planning failure distinct from the classic flood_detour/flood_wait/flood_blind trichotomy since the agent did attempt a bypass-adjacent zone but was blocked by an unrelated unlock gate (thaw level), which the codebook's ADAPT.flood_* codes do not cleanly cover, hence the EMG code.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c4f8ec10c40bdda7e51acf16c3e96af8d64f0fc094d08e8e5106191c0e04402b",
+  "usage": {
+   "inputTokens": 28565,
+   "outputTokens": 5075,
+   "totalTokens": 50114,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16676,
+  "wall_s": 44.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T22:58:03Z"
+ }
+}

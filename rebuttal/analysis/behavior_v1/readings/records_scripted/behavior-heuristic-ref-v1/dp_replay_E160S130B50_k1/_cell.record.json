@@ -1,0 +1,216 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_E160S130B50_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A.CELL_AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell aggregate over three seeds of the dp_replay_E160S130B50_k1 config rather than a single-episode trace, so only summary statistics are available at t=0 through t=18000. All three seeds won, reaching the horizon at t=18000 with no lane ever recorded offline, per the first-offline-lane histogram showing none:3 across t=0-18000. Deposit counts climbed steadily across the episode, from 16 by t=2000 to 32 by t=4000, 66 by t=8000, and 132 by t=18000, indicating sustained supply through the horizon. The median cycle length of 1195t at t=0-18000 and an idle fraction of 0.527 suggest a slow, low-frequency loop consistent with the dp_replay policy's round structure. No losses, offline intervals, or error events are present anywhere in the digest from t=0 to t=18000.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No failure occurred; all three seeds won with no offline lane.",
+  "why": "t=0-18000 wins=3 losses=0 and first-offline-lane histogram: none:3 indicate a clean sweep with no notable failure to report."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_growth_rate",
+   "definition": "slope of deposits-by-tick median across the checkpoint ticks (2000,4000,8000,18000) from the cell aggregate deposits-by-tick field",
+   "why": "the digest shows deposits roughly doubling between 2000 and 4000 then slowing relative growth toward 18000, suggesting a computable deposit-rate curve could quantify pacing consistency across seeds",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 1195t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:32 8000:66 18000:132"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.527"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.527"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_E160S130B50_k1 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_E160S130B50_k1 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do per-agent cycle tables (T), event logs (E), and controller turn stats (C) show for each of the three seeds, since only the cell aggregate is present here?",
+  "What is the per-lane deposit breakdown (thermal/power/biofilter) rather than the combined deposits-by-tick figure?",
+  "Is the idle fraction of 0.527 driven by scripted wait_for/advance_ticks usage, and how does it map to TURN or LAT codes without per-turn data?",
+  "Were there any near-miss offline intervals not visible in the coarse first-offline-lane histogram?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only a cell aggregate (A. CELL AGGREGATE) with no per-cycle (T), event (E), controller turn (C), or summary (S) sections, so most codebook codes cannot be evidenced and are left out or marked not_applicable.",
+  "Per-seed lines are near-identical restatements of the aggregate, giving no additional granularity into individual episode dynamics."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually coarse: it is a three-seed cell aggregate for a dp_replay heuristic reference run, not a per-tick episode trace. Almost all codebook codes requiring cycle-table, event-log, or controller-turn evidence cannot be assigned; only WIN.clean is directly supported. Rubric verdicts for dimensions requiring per-lane or per-agent granularity (R2, R4-R8, R10, R12) are marked not_applicable because the aggregate does not break down that data.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "cbddcc16e000bf518bf1f1c330cd9bc7fb63b93778bc4593520c95bb27ad2dee",
+  "usage": {
+   "inputTokens": 474,
+   "outputTokens": 2559,
+   "totalTokens": 11590,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04237,
+  "wall_s": 24.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:03:18Z"
+ }
+}

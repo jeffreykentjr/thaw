@@ -1,0 +1,742 @@
+{
+ "unit_id": "seed-t1_nemo_econ/nemotron_E160S130B50_paused/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4557,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "S.1",
+  "S.2",
+  "R.0",
+  "R.1",
+  "R.2",
+  "R.7",
+  "R.10",
+  "R.11",
+  "R.14",
+  "R.15",
+  "R.18",
+  "R.19",
+  "R.26",
+  "R.28",
+  "R.29",
+  "R.31",
+  "R.32",
+  "R.35",
+  "R.40",
+  "R.41",
+  "R.42",
+  "R.46",
+  "R.47",
+  "R.48",
+  "R.55",
+  "R.56",
+  "R.57",
+  "R.58",
+  "R.60",
+  "R.61",
+  "R.63",
+  "R.65",
+  "R.66",
+  "R.69",
+  "R.72",
+  "R.73",
+  "R.76",
+  "R.77",
+  "R.81",
+  "R.82",
+  "R.85",
+  "R.86",
+  "R.87",
+  "R.88",
+  "R.91",
+  "R.93",
+  "R.94",
+  "R.97",
+  "R.98",
+  "R.102",
+  "R.105",
+  "R.106",
+  "R.107",
+  "R.108",
+  "R.109",
+  "R.110",
+  "R.111",
+  "R.112",
+  "R.113",
+  "R.115",
+  "R.116",
+  "R.119",
+  "R.123",
+  "R.126",
+  "R.127",
+  "R.129",
+  "R.130",
+  "R.131",
+  "R.132",
+  "R.133",
+  "R.134",
+  "R.135",
+  "R.136",
+  "R.138",
+  "R.139"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      923
+     ],
+     "quote": "A0.C1 Z0>Z3 191t | gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      2088,
+      2678
+     ],
+     "quote": "A0.C3 Z0>Z1 269t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2526,
+      2678
+     ],
+     "quote": "t=2526 thermal first < 10% of max (4.84/50)"
+    },
+    {
+     "ticks": [
+      2679,
+      3635
+     ],
+     "quote": "A0.C4 Z0>Z1 269t | gather x1 GeothermalOre ore 5u | >Z0 269t | process x1 (1 stalls) | deposit x1 thermal [T 3.8->6.8]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3633,
+      4557
+     ],
+     "quote": "t=3633-4557 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      2679,
+      4313
+     ],
+     "quote": "A1.C4 Z0>Z1 268t | gather x1 GeothermalOre ore 5u | >Z0 432t | process x1 (3 stalls) | deposit x1 thermal [T 4.5->7.5]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4557
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={0: 1, 1: 5} lane_mix={'power': 2, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      4557
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 4} lane_mix={'power': 2, 'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      2679,
+      3117
+     ],
+     "quote": "t=2679 A1 move_to(target_zone=1) -> pending"
+    },
+    {
+     "ticks": [
+      3117,
+      3117
+     ],
+     "quote": "t=3117 power first < 10% of max (4.33/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4557
+     ],
+     "quote": "idle=1676t (36.8% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "t=1800-3600 dispatch=26 observe=4 wait_for=20 advance_ticks=10"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 dispatch=21 observe=8 wait_for=0 advance_ticks=25"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1882,
+      1934
+     ],
+     "quote": "E.6 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3399,
+      3533
+     ],
+     "quote": "E.12 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "E.1 STALE-basis dispatches: 3/57 dispatch turns"
+    },
+    {
+     "ticks": [
+      2645,
+      2645
+     ],
+     "quote": "t=2645 A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=269)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "EMG.process_before_return",
+   "evidence": [
+    {
+     "ticks": [
+      244,
+      1500
+     ],
+     "quote": "E.2 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4557,
+      4557
+     ],
+     "quote": "t=4557 DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      3633,
+      4557
+     ],
+     "quote": "t=3633-4557 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3633,
+      4557
+     ],
+     "quote": "t=3633 integrity first < 100 (92.30)"
+    },
+    {
+     "ticks": [
+      4313,
+      4557
+     ],
+     "quote": "E.28 integrity 24.4->0.0 over 3 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3633,
+      4557
+     ],
+     "quote": "t=3633-4557 power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z0 noop:exhausted"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      2289,
+      2289
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      4311,
+      4311
+     ],
+     "quote": "S.2 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "Let me start by sending agent 0 to Zone 3 to gather CryoCrystal, and agent 1 to Zone 4 to gather CryoCrystal as well for parallel processing."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3400,
+      3400
+     ],
+     "quote": "Energy regenerates at 0.146/tick normally, but since thermal is offline, it's at 25% of that rate"
+    },
+    {
+     "ticks": [
+      3633,
+      3633
+     ],
+     "quote": "- Thermal buffer: 6.20/50 (still critical)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      4313,
+      4557
+     ],
+     "quote": "A0.C6 Z0>Z1 ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      3905,
+      4557
+     ],
+     "quote": "t=3905 A0 gather(resource_type=GeothermalOre) -> started"
+    },
+    {
+     "ticks": [
+      4314,
+      4557
+     ],
+     "quote": "t=4314 A0 wait_for(max_ticks=1000) -> finished"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.process_before_return",
+   "definition": "Controller repeatedly issues process at a remote gather zone before returning the agent to the outpost, incurring out-of-range failed preconditions.",
+   "evidence": [
+    {
+     "ticks": [
+      244,
+      244
+     ],
+     "quote": "E.2 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1500,
+      1500
+     ],
+     "quote": "E.5 A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 182.5 > 10.0] valid=false"
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhaustion_poll_loop",
+   "definition": "Controller alternates process attempts and small time advances against an exhausted agent instead of dispatching the healthy agent to the critical lane.",
+   "evidence": [
+    {
+     "ticks": [
+      3399,
+      3533
+     ],
+     "quote": "E.16 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3481,
+      3481
+     ],
+     "quote": "E.17 A1 advance_ticks(ticks=50) -> exhausted [agent is exhausted]"
+    }
+   ]
+  },
+  {
+   "code": "EMG.one_slot_per_trip_universal",
+   "definition": "Every completed trip in the episode gathered exactly one slot, a quarter of the certified batch of four.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4557
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={0: 1, 1: 5}"
+    },
+    {
+     "ticks": [
+      0,
+      4557
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 4}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a correct runway analysis at t=1 (\"Power has the shortest runway, so I should prioritize gathering CryoCrystal\") and sent both agents to cryo zones, but every trip thereafter carried only one slot (A0 summary slots/trip={0: 1, 1: 5}), so the four deposits by t=2087 could not keep pace with the 0.0098/tick power drain. Two early process attempts were issued at the gather zone rather than the outpost (E.2 at t=244, E.3 at t=498), and each cost a full return leg; long clock-only spans followed, leaving both agents idle over 35 percent of the episode (A1 idle=1676t, 36.8%). From t=2088 both agents switched to GeothermalOre for thermal and never returned to power, so power fell below 10 percent at t=3117 and went offline at t=3633 while A1 was noop:exhausted. From t=3399 to t=3533 the controller burned nine turns poking an exhausted A1 with process and advance_ticks instead of sending the healthy A0 for cryo, and even after diagnosing the offline power lane correctly at t=4311 (\"We need to get FuelRod to refill power buffer ASAP\") it dispatched both agents to zone 1 for ore at t=4312-4313. Integrity bled from 92.1 at t=3636 to 0.0 by t=4557, both compaction summaries being unavailable (t=2289, t=4311).",
+ "notable_failure": {
+  "ticks": [
+   2088,
+   3633
+  ],
+  "what": "After the second power deposit at t=2086 both agents were switched to ore/thermal for four consecutive cycles, and no cryo trip was ever launched again; power crossed 10 percent at t=3117 and went offline at t=3633.",
+  "why": "The controller monitored the lanes (it named power's short runway at t=1 and thermal's criticality at t=1882) but let a single-slot cadence and a full lane switch leave the binding lane unserved for over 1500 ticks, converting a recoverable deficit into the killing offline interval."
+ },
+ "turning_point_tick": 2088,
+ "metric_ideas": [
+  {
+   "name": "ticks_since_last_deposit_binding_lane",
+   "definition": "For each tick, elapsed ticks since the last deposit into the lane with the shortest runway, from trace deposit events plus buffer_snapshot drains; report max and value at first offline.",
+   "why": "Power received its last deposit at t=2086 and went offline at t=3633; this quantity would have flagged the neglect ~1500 ticks before death.",
+   "evidence_ticks": [
+    2086,
+    3117,
+    3633
+   ]
+  },
+  {
+   "name": "exhaustion_poll_turns",
+   "definition": "Count of decision turns whose result is 'exhausted' plus the clock turns interleaved between them, from the step list result field and tool name.",
+   "why": "Nine turns between t=3399 and t=3533 were spent on an exhausted agent while power drained to zero.",
+   "evidence_ticks": [
+    1882,
+    3399,
+    3533
+   ]
+  },
+  {
+   "name": "out_of_range_process_rate",
+   "definition": "Fraction of process dispatches failing with 'out of range' over all process dispatches, from failed_precondition reason strings.",
+   "why": "Four such failures (t=244, 498, 1296, 1500) each cost a full transit leg early in the episode.",
+   "evidence_ticks": [
+    244,
+    498,
+    1296,
+    1500
+   ]
+  },
+  {
+   "name": "slots_per_trip_ratio_to_dp",
+   "definition": "Mean gathered slots per completed trip divided by the DP batch of 4, from cycle table slots/trip.",
+   "why": "Every trip here gathered one slot, giving 0.25 of the certified throughput per transit.",
+   "evidence_ticks": [
+    923,
+    2087,
+    4313
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3633,
+     4557
+    ],
+    "quote": "t=3633-4557 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={0: 1, 1: 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3117,
+     3117
+    ],
+    "quote": "t=3117 power first < 10% of max (4.33/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4311,
+     4311
+    ],
+    "quote": "t=4311 A0 deposit(slot=1,target=0) -> success [T 8.13 P 0.00 B 8.10]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "idle=1615t (35.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:11 A1:10"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "condition=nemotron_E160S130B50_paused config=econ_m160_s130_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     4311,
+     4311
+    ],
+    "quote": "Currently all zones show thaw=0.0, so only zones 3-4 are accessible for CryoCrystal"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "turns: decision=142 dispatch=47 dispatch_all=52 observe=17 clock=68 get_rules=2 no_tool=1 fail=17"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2289,
+     2289
+    ],
+    "quote": "S.1 compaction #1 tokens_before=121188 checkpoint_tick=2289 summary=unavailable"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4557,
+     4557
+    ],
+    "quote": "t=4557 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4557
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the actual exhaustion recovery threshold, and how many ticks of A1's idle time (1676t) were mandatory recovery versus controller-imposed waiting?",
+  "Did the controller ever have an available cryo dispatch option between t=2088 and t=3633 (node 10/11 supply remaining), or was supply exhausted?",
+  "Why did both compaction summaries return 'Summary unavailable.' - model refusal, tool error, or token limit? This affects whether R10 measures the model or the harness.",
+  "Did the single-slot gathers reflect a node yield cap of 5u per gather call, or did the controller simply issue one gather per visit?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries are 'Summary unavailable.' (t=2289, t=4311), so post-compaction plan continuity cannot be attributed to the model rather than the summarizer.",
+  "One no_tool_call turn at t=2930 ('The agents are very low confidence') was counted as a decision turn; in a paused arm this costs no simulated time but does consume the turn budget.",
+  "E.1 reports 3/57 stale dispatches as 'arrival bets while basis showed en route' with none failing, so the STALE flag here may reflect a benign look-ahead pattern rather than a controller error.",
+  "The R section is compressed ('R first-sentence lines dropped; R class-change steps abridged'), so some reasoning about the lane switch at t=2088 may be missing from the digest.",
+  "wait_for at t=3400 returned 'exhausted' without advancing the clock (R.107: 'The wait_for didn't advance time'), a tool-surface effect that pushed the controller into advance_ticks polling."
+ ],
+ "confidence": "high",
+ "reader_notes": "Paused arm, so realized_gap=77 costs no simulated time and R7/R12 are not applicable. The episode's dominant defect is throughput, not mechanics: 11 completed trips each carried one slot, and the correct opening diagnosis at t=1 was never converted into a sustained power cadence. STRAT.stationary_coast and COORD.role_split_stage are marked low confidence: the last gather at t=3905 is inside the final 10 percent of survival but not of the 18000 horizon, and the role split is visible only in the two aborted terminal cycles.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ad5489e3da8f707a6d33cec14ddac96a5f0fd900a70bd89872ce54b02b3b84a7",
+  "usage": {
+   "inputTokens": 21247,
+   "outputTokens": 7987,
+   "totalTokens": 37791,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.93057,
+  "wall_s": 78.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:59:37Z"
+ }
+}

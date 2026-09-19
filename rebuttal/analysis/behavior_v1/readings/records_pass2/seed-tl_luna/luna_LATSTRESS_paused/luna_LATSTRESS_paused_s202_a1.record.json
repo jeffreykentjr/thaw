@@ -1,0 +1,453 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      238,
+      349
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      531,
+      664
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=22 slots/trip={1: 2, 2: 7, 3: 5, 4: 8} lane_mix={'thermal': 35, 'biofilter': 28}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=23 slots/trip={0: 1, 1: 4, 2: 5, 3: 5, 4: 8} lane_mix={'power': 61}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2031,
+      2031
+     ],
+     "quote": "t=2031 power first < 25% of max (5.83/30)"
+    },
+    {
+     "ticks": [
+      2032,
+      2101
+     ],
+     "quote": "gather x2 node10x2 cryo 10u | >Z0 14t | process x2 | deposit x2 power [P 3.4->9.1]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1019,
+      1019
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1020,
+      1020
+     ],
+     "quote": "A1 advance_ticks(ticks=20) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      27,
+      27
+     ],
+     "quote": "A0 move_to(target_zone=0) -> interrupted [action changed]"
+    },
+    {
+     "ticks": [
+      104,
+      104
+     ],
+     "quote": "A0 move_to(target_zone=0) -> interrupted [action changed]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      2124,
+      2124
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      2179,
+      2294
+     ],
+     "quote": "Z0>Z2 9t | gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "turns: decision=794 dispatch=458 dispatch_all=461 observe=13 clock=319 get_rules=0 no_tool=0 fail=5"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.long_idle_bank_span",
+   "definition": "An agent idles for an unusually long single span (hundreds of ticks) while a lane it serves is already well banked, delaying redistribution to a lower lane.",
+   "evidence": [
+    {
+     "ticks": [
+      1344,
+      2032
+     ],
+     "quote": "idle 613t in 1 spans (long: t=1419-2032)"
+    },
+    {
+     "ticks": [
+      1475,
+      2031
+     ],
+     "quote": "idle 500t in 1 spans (long: t=1531-2031)"
+    }
+   ]
+  }
+ ],
+ "narrative": "A0 and A1 split lanes cleanly from the start, with A0 servicing thermal/biofilter via Z1 nodes 7/8 (t=2-79 onward) and A1 servicing power via Z3 node 10 and later Z4 node 11 (t=3-135 onward). Both agents ran full four-slot batches through most of the episode, e.g. t=238-349 and t=531-664, though batch sizes shrank to 1-2 slots around t=1055-1419 as source nodes thinned. Power ran critically low near t=2031-2101 (power first below 25% at t=2031, P 3.4->9.1 at t=2032-2101), prompting a reactive push from A1 that recovered it by t=3500 (P 17.8->22.2). A1 hit an energy-exhaustion stall at t=1019-1020, and A0 suffered two interrupted move_to actions early on at t=27 and t=104. The episode reached the 3500-tick horizon with integrity holding at 100 throughout (t=1 through t=3500) and all three lanes nonzero at the end (T=7.9/30 P=10.0/30 B=19.0/30 at t=3500).",
+ "notable_failure": {
+  "ticks": [
+   2031,
+   2101
+  ],
+  "what": "Power buffer fell to 5.83/30 (below 25% of max) at t=2031 and continued dropping to 3.4 before A1's next deposit cycle closed it at t=2032-2101",
+  "why": "A1's long idle span (t=1531-2031, 500 ticks) while power was healthy delayed the next power gathering trip, letting the lane run down to its lowest point of the episode before recovery began."
+ },
+ "turning_point_tick": 2031,
+ "metric_ideas": [
+  {
+   "name": "idle_span_vs_lane_runway",
+   "definition": "Ratio of an agent's longest single idle span to the runway (buffer/drain) of the lane it is responsible for, computed from cycle-table idle spans and M milestone buffer levels",
+   "why": "Episode shows A1 idling 500 ticks (t=1531-2031) immediately preceding power's lowest point (5.83/30 at t=2031), suggesting idle spans directly eroded runway",
+   "evidence_ticks": [
+    1531,
+    2031
+   ]
+  },
+  {
+   "name": "batch_size_decay_rate",
+   "definition": "Slope of gathers-per-trip over the episode timeline, from T table slots/trip distributions per agent",
+   "why": "Both agents show a mid-episode collapse from 4-slot batches to 1-slot batches around t=1055-1474 as nodes depleted, then recovery to 4-slot batches later",
+   "evidence_ticks": [
+    1055,
+    1474
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "t=3500 100% T=7.9/30 P=10.0/30 B=19.0/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "slots/trip={1: 2, 2: 7, 3: 5, 4: 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2031,
+     2031
+    ],
+    "quote": "t=2031 power first < 25% of max (5.83/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     453,
+     531
+    ],
+    "quote": "deposit x4 biofilter [B 26.4->30.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1344,
+     2032
+    ],
+    "quote": "idle 613t in 1 spans (long: t=1419-2032)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "dispatch balance A0:41 A1:34"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "turns: decision=794 dispatch=458 dispatch_all=461 observe=13 clock=319"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2124,
+     2294
+    ],
+    "quote": "node 7 (ore, Z1) depleted to 0.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1019,
+     1020
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2976,
+     2976
+    ],
+    "quote": "Plan: survive to tick 3500 by keeping all subsystem buffers nonzero."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "mean_cycle=158t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 500-tick idle span for A1 (t=1531-2031) driven by controller decision latency or by a deliberate wait_for command visible only in the raw step list?",
+  "Did the STALE dispatch flags (E.1, 17/462) correlate with any of the specific interrupted or exhausted turns, or were they independent?",
+  "What specific dispatch caused the ABORTED cycle at A1.C20 (t=2769-2895)?"
+ ],
+ "instrument_concerns": [
+  "The step list detail behind STALE-basis dispatches (E.1) is only summarized in aggregate (17/462), not itemized per tick, limiting citation granularity.",
+  "Long idle spans (e.g., t=1419-2032, t=1531-2031) are reported as aggregate idle-time totals in the cycle table without per-tick breakdown of controller reasoning, making it hard to distinguish deliberate banking from latency-driven neglect."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm LATSTRESS win with clean role split (A0=thermal/biofilter, A1=power) sustained across all 9 compactions with consistent META.plan_explicit language. The main tension is between R3/R5 failures (power ran critically low at t=2031, long idle spans) and the eventual clean win with integrity never dropping below 100. R4 (bank_to_max) is arguably present given repeated biofilter/thermal deposits to 30.0/30 while power sat lower, but no single M line shows the other lane below 40% at the exact same tick as a cited bank event, so confidence is medium rather than high on that citation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b7d879ed7cb418b6c43589c537352f2613d0dea3273e0f4d4200732993e1c479",
+  "usage": {
+   "inputTokens": 19485,
+   "outputTokens": 4295,
+   "totalTokens": 32337,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12545,
+  "wall_s": 38.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:17:28Z"
+ }
+}

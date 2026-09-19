@@ -1,0 +1,404 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3371,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      259
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      259,
+      515
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3371
+     ],
+     "quote": "A0 SUMMARY cycles=13 gathers/trip={4: 13} zone_lanes={'T': 24, 'P': 20, 'B/T': 8} mean_cycle=259t idle=1567t"
+    },
+    {
+     "ticks": [
+      0,
+      3371
+     ],
+     "quote": "A1 SUMMARY cycles=13 gathers/trip={4: 13} zone_lanes={'T': 24, 'P': 20, 'B/T': 8} mean_cycle=259t idle=1553t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1065,
+      1065
+     ],
+     "quote": "t=1065 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1051,
+      1307
+     ],
+     "quote": "t=1051-1307 A0.C5 Z0>Z3 8t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      3371,
+      3371
+     ],
+     "quote": "t=3371 DEATH killing lane (last critical readout): thermal (0% at t=3369)"
+    },
+    {
+     "ticks": [
+      2361,
+      2361
+     ],
+     "quote": "t=2361 power first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2363,
+      2363
+     ],
+     "quote": "t=2363 integrity first < 100 (99.85)"
+    },
+    {
+     "ticks": [
+      3371,
+      3371
+     ],
+     "quote": "t=3371 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      2361,
+      3371
+     ],
+     "quote": "t=2361 power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      3249,
+      3249
+     ],
+     "quote": "t=3249 thermal first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      2603,
+      3123
+     ],
+     "quote": "t=2603-2859 A1.C11 Z0>Z2 6t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      3017,
+      3017
+     ],
+     "quote": "t=3017 biofilter first <= 25% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_flip_thrash",
+   "definition": "the controller's critical-lane readout alternates rapidly across lanes within a short window while the same node is still being serviced, indicating tight interleaving without dedicated lane assignment",
+   "evidence": [
+    {
+     "ticks": [
+      401,
+      449
+     ],
+     "quote": "t=401 A0 deposit critical=power(31%) energy=100"
+    },
+    {
+     "ticks": [
+      441,
+      441
+     ],
+     "quote": "t=441 A1 deposit critical=biofilter(50%) energy=100"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran both agents in tightly symmetric 6-8-12t cycles rotating through zones Z2 (thermal), Z3 (power) and Z1 (biofilter/thermal), each trip gathering the full 4-slot batch as seen at t=3-259 and t=259-515. Power first crossed the 25% critical threshold at t=1065 and hit 0% at t=2361 (E.1), after which agents continued to noop at Z3 rather than reassign, and integrity began declining at t=2363 (E.2). Thermal then degraded steadily through the back half of the run, crossing 25% at t=1849 and finally hitting 0% at t=3249 (E.4), triggering the terminal integrity collapse from 57.4 to 0.0 between t=3250 and t=3371 (E.5). By the terminal segment (t=3249-3369) both agents kept processing and depositing under a thermal(0%) critical flag with full energy, showing the mechanics loop continued to execute cleanly even as the world state had already crossed into an unrecoverable multi-lane failure. The episode ended in a loss at t=3371 with power having gone offline first (t=2361) and thermal killing the run last (t=3369-3371), consistent with a multi-lane collapse rather than a single starved lane.",
+ "notable_failure": {
+  "ticks": [
+   2361,
+   3371
+  ],
+  "what": "power buffer reached 0% at t=2361 (E.1) and never recovered above critical before thermal also collapsed to 0% at t=3249 (E.4), producing a compounding two-lane failure that integrity could not absorb",
+  "why": "the fixed-rotation cycle structure (Z2/Z3/Z1 alternating every ~256t) served each lane on a strict schedule regardless of real-time drain acceleration, so once one lane (power) fell behind the cadence, the rotation could not reprioritize fast enough to also protect thermal, leading to a second lane offline shortly before death"
+ },
+ "turning_point_tick": 2361,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_flip_rate",
+   "definition": "count of distinct critical-lane label changes per 100 ticks from the X step-list critical= field",
+   "why": "the digest shows critical labels flipping between power/biofilter/thermal within the same short cycle (e.g. t=401-449), suggesting the controller's fixed rotation is not synchronized with the actual most-critical lane; this metric would quantify that mismatch",
+   "evidence_ticks": [
+    401,
+    441,
+    449
+   ]
+  },
+  {
+   "name": "post_offline_recovery_lag",
+   "definition": "ticks between a lane's 0% offline event (M/E line) and the next deposit into that lane, from bin deposit events and M offline lines",
+   "why": "power went offline at t=2361 but the digest shows only partial recovery attempts (e.g. deposit critical=power(9%) at t=2489) before thermal also failed; this metric would show whether the rotation ever closed the power gap",
+   "evidence_ticks": [
+    2361,
+    2489,
+    3249
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2361,
+     2361
+    ],
+    "quote": "t=2361 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3,
+     259
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1169,
+     1169
+    ],
+    "quote": "t=1169 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "A0 SUMMARY cycles=13 gathers/trip={4: 13} zone_lanes={'T': 24, 'P': 20, 'B/T': 8} mean_cycle=259t idle=1567t (46.5%"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "A0 SUMMARY cycles=13 gathers/trip={4: 13}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "realized_gap=8.73 cv=0.45 dispatches=387 log_steps=337 deposits(bin)=102"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "config=latstress_1x arm=k8"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 8/104"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3371,
+     3371
+    ],
+    "quote": "t=3371 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3371
+    ],
+    "quote": "mean_cycle=259t idle=1567t (46.5%"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the heuristic's K=8 gating explicitly deprioritize power once it went offline at t=2361, or was the Z3 rotation simply next in a fixed sequence?",
+  "What was the exact drain-rate trajectory for thermal between t=1849 (25% critical) and t=3249 (0%) relative to the deposit cadence shown in the cycle table?",
+  "Were the noop spans at Z0 (idle 124t per cycle) a K=8 gating artifact or true agent idle waiting on the loop boundary?"
+ ],
+ "instrument_concerns": [
+  "Buffer milestones (M section) are only sampled roughly every 350 ticks via OBS lines up to ~500t apart, so exact lane percentages between samples (e.g. between t=2800 and t=3150) are interpolated/estimated rather than directly observed.",
+  "The X step list captures only a subset of steps (sparse ticks like t=113, t=121 skipping many intermediate ticks), so per-tick granularity of critical-lane flips is likely undercounted.",
+  "Terminal segment shows agents at full energy=100 and clean process/deposit sequencing even after thermal reached 0%, suggesting the harness continued normal action logging without any special handling once death conditions were already determined."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic reference episode (not an LLM), so META and STRAT codes tied to model reasoning are not applicable; S section explicitly states 'n/a (scripted controller)'. The episode is a clean multi-lane collapse loss driven by a rigid fixed-rotation cycle (Z2->Z3->Z1 repeating) that could not adapt cadence once power breached zero at t=2361, and thermal followed at t=3249, consistent with DEATH.multi_lane_collapse and LAT.death_spiral. Idle fractions near 46% for both agents (per-cycle idle spans of ~124t out of ~256t cycles) reflect the K=8 gating/loop structure rather than agent-level indecision.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d99e40c110db954e3467ed8e60a9b83c6df716a1274bfbfbb99cf00c59daea90",
+  "usage": {
+   "inputTokens": 13496,
+   "outputTokens": 4294,
+   "totalTokens": 26347,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10747,
+  "wall_s": 39.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:30:57Z"
+ }
+}

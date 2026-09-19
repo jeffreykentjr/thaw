@@ -1,0 +1,420 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k28/s12_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13710,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1234
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1234,
+      2411
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13710
+     ],
+     "quote": "zone_lanes={'T': 22, 'P': 18, 'B/T': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      13710
+     ],
+     "quote": "zone_lanes={'T': 21, 'P': 20, 'B/T': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      5552,
+      5552
+     ],
+     "quote": "t=5552 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      5086,
+      5086
+     ],
+     "quote": "t=5086 A0 gather critical=power(15%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      13710,
+      13710
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=13630)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      10832,
+      10832
+     ],
+     "quote": "t=10832 power at 0% (offline) per controller critical= readout"
+    },
+    {
+     "ticks": [
+      12789,
+      12789
+     ],
+     "quote": "t=12789 thermal at 0% (offline) per controller critical= readout"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      12074,
+      12095
+     ],
+     "quote": "t=12074-12095 E.3 integrity 100.0->97.8 (declining)"
+    },
+    {
+     "ticks": [
+      12801,
+      13710
+     ],
+     "quote": "t=12801-13710 E.5 integrity 97.8->0.0 (declining, until end)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12789,
+      13710
+     ],
+     "quote": "TERMINAL SEGMENT (last 15 logged steps):"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      10832,
+      13710
+     ],
+     "quote": "t=10832 power at 0% (offline) per controller critical= readout"
+    },
+    {
+     "ticks": [
+      12789,
+      13710
+     ],
+     "quote": "t=12789 thermal at 0% (offline) per controller critical= readout"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13710
+     ],
+     "quote": "zone_lanes={'T': 22, 'P': 18, 'B/T': 4}"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_targeting",
+   "definition": "controller dispatches gathers to the zone serving whichever lane its critical= readout currently flags, essentially always (0/89 mismatches).",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13710
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 0/89"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric four-slot batching cycles for both agents (t=21-1234 A0.C1 gather x4 Z2(T)x4; t=29-1298 A1.C1 gather x4 Z2(T)x4), reactively chasing whichever lane the critical= readout flagged, with power crossing 25% at t=1494 and 10% at t=5552. Power first went fully offline at t=10832 (E.2), and although the controller kept processing and depositing afterward, thermal also collapsed at t=12789 (E.4), triggering a multi-lane offline state. Integrity held at 100.0 until t=12074 (E.3, 100.0->97.8) then bled out steadily from t=12801 to the end (E.5, 97.8->0.0), reaching zero at t=13710 with power the last-flagged critical lane (t=13630). The terminal segment (t=12789-13710) shows both agents still cycling gather/process/deposit under critical=power(0%) and critical=thermal(0%) readouts without recovering either lane, consistent with a death spiral once the first offline interval opened at t=10832.",
+ "notable_failure": {
+  "ticks": [
+   10832,
+   13710
+  ],
+  "what": "Power buffer hit 0% at t=10832 (E.2) and was never durably recovered; thermal also went offline at t=12789 (E.4), producing a multi-lane collapse that dragged integrity from 97.8 (t=12074) to 0.0 by t=13710.",
+  "why": "The controller's reactive, critical-lane-chasing strategy (0/89 gathers off-target per C section) kept both agents busy servicing whichever single lane was flagged, but batch cadence and travel time (120-150t round trips) were too slow relative to drain to prevent a second lane going critical while the first was still being serviced, cascading into integrity collapse."
+ },
+ "turning_point_tick": 10832,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_dwell_time",
+   "definition": "ticks a lane spends below 10% before either recovering above 25% or going offline, computed from M milestone and X step critical= readouts",
+   "why": "Power stayed under 25% from t=1494 through most of the episode with repeated near-zero dips (t=5552, t=8510, t=10700) before finally going offline at t=10832, suggesting a chronic near-starvation pattern the summary stats obscure",
+   "evidence_ticks": [
+    1494,
+    5552,
+    8510,
+    10700,
+    10832
+   ]
+  },
+  {
+   "name": "second_lane_onset_after_first_offline",
+   "definition": "ticks between one lane's first offline tick and a second lane's first offline tick, from E offline lines",
+   "why": "Power went offline at t=10832 and thermal followed at t=12789, a roughly 1957-tick gap that this episode shows directly precedes the fatal integrity bleed",
+   "evidence_ticks": [
+    10832,
+    12789
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10832,
+     10832
+    ],
+    "quote": "t=10832 power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     1234
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5552,
+     5552
+    ],
+    "quote": "t=5552 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13710
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/89"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13710
+    ],
+    "quote": "idle=4450t (32.5%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13710
+    ],
+    "quote": "per-agent A0:18 A1:18"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13710
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/89"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13693,
+     13710
+    ],
+    "quote": "A0.C13 Z0>? ?t | ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10832,
+     13710
+    ],
+    "quote": "DEATH killing lane (last critical readout): power (0% at t=13630)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the single aborted cycle A0.C13 at t=13693-13710 caused directly by the integrity collapse or an independent dispatch failure?",
+  "Does the raw trace show whether thermal's collapse at t=12789 was caused by resource reallocation away from thermal while power was being serviced, i.e. a genuine tradeoff rather than simple drain outpacing supply?",
+  "What were the exact buffer values immediately before t=10832 to confirm power's terminal descent slope?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode, so ERR.interrupt_inflight cannot be reliably assessed from this digest",
+  "Buffers are only sampled every ~500t via OBS lines plus controller critical= readouts, so exact lane values between milestones are inferred, not observed directly"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic controller (K=28), so several LLM-specific codebook categories (TURN.*, META.*, LAT.command_starvation, R7, R10, R12 THAW-specific) are not applicable. The episode shows a fairly disciplined batch-4 reactive-refill strategy that nonetheless loses to a cascading two-lane collapse (power then thermal) once the realized gap (40.69) evidently outpaced the drain rates, consistent with rubric R1/R3/R11 failures despite good R2/R6/R8/R9 mechanics.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e7adb6e52d6b01e5560a9aea61624ff719abeab457b877066892b46f98b4f65c",
+  "usage": {
+   "inputTokens": 11327,
+   "outputTokens": 3990,
+   "totalTokens": 23874,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.20547,
+  "wall_s": 36.3,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.multi_lane_collapse: t=10832 power at 0% (offline) per controller critical= reado",
+   "quote not in digest for DEATH.multi_lane_collapse: t=12789 thermal at 0% (offline) per controller critical= rea",
+   "quote not in digest for LAT.death_spiral: t=10832 power at 0% (offline) per controller critical= reado",
+   "quote not in digest for LAT.death_spiral: t=12789 thermal at 0% (offline) per controller critical= rea"
+  ],
+  "read_at": "2026-09-10T13:44:01Z"
+ }
+}

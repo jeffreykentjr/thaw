@@ -1,0 +1,444 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f4/s235_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1180,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      643,
+      1047
+     ],
+     "quote": "gather x1 node10 cryo"
+    },
+    {
+     "ticks": [
+      1048,
+      1180
+     ],
+     "quote": "gather x1 node7 ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      643,
+      1047
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    },
+    {
+     "ticks": [
+      643,
+      643
+     ],
+     "quote": "power first < 10% of max (2.69/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1180
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 2, 2: 1} lane_mix={'thermal': 3, 'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1180
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 2: 1} lane_mix={'power': 1, 'biofilter': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1180
+     ],
+     "quote": "idle=946t (80.2% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1180
+     ],
+     "quote": "idle=973t (82.5% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 9/28 dispatch turns (basis action already ended: 4; arrival bets while basis showed en route: 5; failed among stale: 0; basis age p50=66 max=100 ticks)."
+    },
+    {
+     "ticks": [
+      812,
+      812
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +60t STALE(ended,age=83)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1180,
+      1180
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1092,
+      1092
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z1 move, A1 R0>Z1@0.07 move:pending"
+    },
+    {
+     "ticks": [
+      1092,
+      1092
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 move, A1 R0>Z1@0.07 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      729,
+      1015
+     ],
+     "quote": "power OFFLINE 286t | at onset: A0 Z3 gather:started, A1 Z1 gather"
+    },
+    {
+     "ticks": [
+      1092,
+      1180
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 move, A1 R0>Z1@0.07 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      751,
+      751
+     ],
+     "quote": "A1 move_to(target_zone=0) -> pending +22t STALE(ended,age=66)"
+    },
+    {
+     "ticks": [
+      812,
+      812
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +60t STALE(ended,age=83)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      729,
+      1015
+     ],
+     "quote": "integrity 100.0->54.5 over 11 steps (declining)"
+    },
+    {
+     "ticks": [
+      1092,
+      1180
+     ],
+     "quote": "integrity 54.5->0.0 over 4 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thermal_lane_neglect",
+   "definition": "the thermal lane received deposits early then no further service while power and biofilter cycles continued, leaving it to expire uncontested at horizon end",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      642
+     ],
+     "quote": "deposit x2 thermal [T 10.0->12.3]"
+    },
+    {
+     "ticks": [
+      1092,
+      1180
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z1 move, A1 R0>Z1@0.07 move:pending"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents opened with single-slot or two-slot trips (t=62-642, t=81-503) that ran through thermal, power, and biofilter lanes without a clear division of labor, and idle spans dominated each cycle (t=102-642 for A0). Power went offline at t=729 while A0 was still gathering at Z3 and A1 gathering at Z1, and stayed offline for 286 ticks until it recovered at t=1015. Integrity had already begun draining by t=729 (E.3, integrity 100.0->54.5), and a second, fatal collapse began at t=1092 when both thermal and power dropped offline simultaneously while both agents were mid-move (E.9, E.10). Stale dispatches accumulated throughout, with 9 of 28 dispatch turns flagged STALE (E.2), including two consecutive stale moves at t=751 and t=812 that likely delayed the return trip needed to refill thermal before the second, terminal offline event at t=1092. Integrity fell to zero by t=1180, ending the episode in a multi-lane death (thermal, power) after only 1180 of 3500 horizon ticks.",
+ "notable_failure": {
+  "ticks": [
+   1092,
+   1180
+  ],
+  "what": "thermal and power both go offline simultaneously at t=1092 while both agents were mid-move (A0 Z1 move, A1 R0>Z1@0.07 move:pending), and neither lane recovers before integrity hits zero at t=1180",
+  "why": "the agents were traveling rather than depositing when both lanes ran out, and the stale dispatch basis (ages up to 83 ticks, e.g. t=812 move STALE(ended,age=83)) suggests commands were issued against outdated state, delaying the return trips that could have refilled thermal in time"
+ },
+ "turning_point_tick": 729,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE (basis already invalid at dispatch), computed from the E.2-style summary line across the episode",
+   "why": "9/28 (32%) of dispatches were stale in this episode, correlating with the fatal double-offline at t=1092",
+   "evidence_ticks": [
+    0,
+    751,
+    812,
+    1117,
+    1156
+   ]
+  },
+  {
+   "name": "idle_fraction_per_agent",
+   "definition": "idle ticks / survival ticks per agent, from the A.SUMMARY lines",
+   "why": "both agents were idle over 80% of survival (946t/973t of 1180t), showing severe underutilization despite a tight 30-tick buffer economy",
+   "evidence_ticks": [
+    0,
+    1180
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     729,
+     1015
+    ],
+    "quote": "power OFFLINE 286t | at onset: A0 Z3 gather:started, A1 Z1 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1180
+    ],
+    "quote": "slots/trip={1: 2, 2: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1048,
+     1048
+    ],
+    "quote": "T=0.8/30 P=1.7/30 B=10.4/30 I=54.5"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1180
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1180
+    ],
+    "quote": "idle=946t (80.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:5 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 9/28 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1180
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "basis action already ended: 4; arrival bets while basis showed en route: 5"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1092,
+     1180
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1180
+    ],
+    "quote": "mean_cycle=372t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller not dispatch a deposit/process turn for thermal between t=440 (last thermal deposit) and death at t=1180, given thermal's buffer was draining visibly from M milestones?",
+  "Were the stale arrival-bet dispatches at t=1117 and t=1156 (gathers issued after death conditions were already in motion) a harness artifact of replay-arm latency or a controller misjudgment?",
+  "What was the exact reasoning (if any, since no R section exists for luna) behind alternating lane targets across A0.C1-C3 and A1.C1-C3?"
+ ],
+ "instrument_concerns": [
+  "Replay arm advances the world by controller latency per decision (p50=24, p90=43, max=60 per E.1), which directly produced the 9/28 stale-basis dispatch rate documented in E.2, confounding model skill with clock-driven staleness",
+  "No compaction summaries exist in this short episode (t=0-1180 of 3500 horizon), so R10 and several META codes cannot be evaluated from this unit",
+  "The step list (X) truncates at t=1156, so the very final tick-by-tick lead-up to terminal_state at t=1184 (E.12) is not fully visible beyond the terminal segment provided"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, early loss (1180/3500 ticks, 33.7% of horizon) driven by a first power-offline interval (t=729-1015) that was recovered, followed by a fatal simultaneous thermal+power offline at t=1092 during which both agents were mid-transit rather than depositing. High idle fractions (80-82%) alongside batch1 gathering and a 32% stale-dispatch rate point to latency/replay-clock effects compounding what looks like already-loose lane coverage. No R/S sections are present (luna has no reasoning trace and no compactions occurred), limiting META code assignment.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0a5b5e58181f3ca53fc57dc5a81314f15a966ff55a7e395968022ec8df2ae028",
+  "usage": {
+   "inputTokens": 5989,
+   "outputTokens": 4435,
+   "totalTokens": 18981,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08706,
+  "wall_s": 38.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:34:05Z"
+ }
+}

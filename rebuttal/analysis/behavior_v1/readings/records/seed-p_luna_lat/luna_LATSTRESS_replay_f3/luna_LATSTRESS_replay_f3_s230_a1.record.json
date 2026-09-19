@@ -1,0 +1,451 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f3/s230_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1440,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23"
+ ],
+ "codes": [
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1440
+     ],
+     "quote": "lane_mix={'thermal': 5, 'biofilter': 2, 'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1440
+     ],
+     "quote": "lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      911,
+      1108
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      1109,
+      1343
+     ],
+     "quote": "gather x1 node7 ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      953,
+      953
+     ],
+     "quote": "t=953 E.4 power OFFLINE (buffer 0.00) | agents: A0 Z3 gather:started, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      953,
+      953
+     ],
+     "quote": "t=953 integrity first < 100 (98.05)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 17/65 dispatch turns (basis action already ended: 11; arrival bets while basis showed en route: 6; failed among stale: 2; basis age p50=28 max=111 ticks)."
+    },
+    {
+     "ticks": [
+      1257,
+      1257
+     ],
+     "quote": "t=1257 A1 gather(resource_node=10) -> started +9t STALE(arrival_bet,age=111) [T 0.00 P 0.00 B 10.11]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1304,
+      1304
+     ],
+     "quote": "t=1304 A0 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      1324,
+      1324
+     ],
+     "quote": "t=1324 A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      953,
+      1440
+     ],
+     "quote": "t=953-1096 power OFFLINE 143t"
+    },
+    {
+     "ticks": [
+      1440,
+      1440
+     ],
+     "quote": "t=1440 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1440,
+      1440
+     ],
+     "quote": "t=1440 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      953,
+      1440
+     ],
+     "quote": "t=953 integrity first < 100 (98.05)"
+    },
+    {
+     "ticks": [
+      1440,
+      1440
+     ],
+     "quote": "t=1440 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1221,
+      1221
+     ],
+     "quote": "Plan: maintain all three outpost buffers by running parallel gather \u2192 return \u2192 process \u2192 deposit loops. Agent 0 primarily handles GeothermalOre for HeatCells (thermal) and occasional XenofloraSample for FilterCompound (biofilter). Agent 1 handles CryoCrystal for FuelRods (power)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1221,
+      1221
+     ],
+     "quote": "Previous issue: long replayed observation latency caused power/thermal buffers to drain and power went offline temporarily, causing integrity loss and doubled processing time. Avoid unnecessary observes and act promptly."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_idle_collapse",
+   "definition": "in the final segment before death, both agents cycle through stale gathers/processes/deposits without any successful deposit reaching a critical lane before horizon",
+   "evidence": [
+    {
+     "ticks": [
+      1421,
+      1440
+     ],
+     "quote": "t=1421 A0 observe() -> ok +18t [T 0.43 P 0.00 B 8.31]"
+    },
+    {
+     "ticks": [
+      1440,
+      1440
+     ],
+     "quote": "t=1440 thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode began with balanced dual-lane gathering, A0 on thermal/biofilter and A1 on power, but by t=953 power buffer hit zero (E.4) while both agents were still mid-transit at Z3. A second, more severe collapse hit at t=1221 when thermal and power both went offline simultaneously (E.10, E.11), driving integrity from 76.7 to 4.8 by t=1333 (E.8). Stale dispatches compounded the problem, with 17 of 65 dispatch turns flagged STALE and a max basis age of 111 ticks (E.2), producing failed deposits at t=1304 and t=1324 when agents targeted empty slots. By t=1421 power dropped offline again and thermal followed at t=1440, killing the outpost at the horizon-adjacent tick 1440 with integrity at 0.00 (E.19-E.23). The compaction summary at t=1221 explicitly diagnosed the cause ('long replayed observation latency caused power/thermal buffers to drain'), but the controller could not recover given batch-1 gathers and the accumulating stale-basis dispatch problem.",
+ "notable_failure": {
+  "ticks": [
+   1221,
+   1333
+  ],
+  "what": "Both thermal and power subsystems went offline simultaneously at t=1221 (E.10, E.11), and the controller's dispatches during this window relied on stale observation bases up to 111 ticks old, producing two failed_precondition deposits (t=1304, t=1324) instead of successful recoveries.",
+  "why": "Under the replay clock, the realized decision-to-decision gap (p50=11, max=38 per E.1) outpaced the loop cadence needed to service two simultaneously critical lanes with single-slot batch trips, so the controller's plan (from S.1) could not be executed before integrity collapsed from 76.7 to 4.8 over just 11 steps."
+ },
+ "turning_point_tick": 1221,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE (basis already invalid at dispatch time) computed from E-log STALE flags divided by total dispatch turns",
+   "why": "this episode shows 17/65 dispatch turns STALE with basis age up to 111 ticks, directly correlating with failed deposits near death",
+   "evidence_ticks": [
+    0,
+    1304,
+    1324
+   ]
+  },
+  {
+   "name": "simultaneous_offline_lane_count_over_time",
+   "definition": "count of lanes with buffer=0 at each tick, from M offline interval lines and E n_offline transitions",
+   "why": "the episode shows n_offline going 0->1->2->1->0->1 in the final third, capturing multi-lane collapse dynamics not visible from single-lane summaries",
+   "evidence_ticks": [
+    953,
+    1221,
+    1236,
+    1315,
+    1421,
+    1440
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     953,
+     953
+    ],
+    "quote": "t=953 power OFFLINE (buffer 0.00) | agents: A0 Z3 gather:started, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     911,
+     1108
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1046,
+     1046
+    ],
+    "quote": "t=1046 30% T=3.9/30 P=0.0/30(OFF) B=12.5/30 I=84.1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1440
+    ],
+    "quote": "deposits by 2000/4000/8000/final=12/12/12/12"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1440
+    ],
+    "quote": "idle=1106t (76.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:9 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 17/65 dispatch turns (basis action already ended: 11; arrival bets while basis showed en route: 6; failed among stale: 2; basis age p50=28 max=111 ticks)."
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1440
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1304,
+     1304
+    ],
+    "quote": "t=1304 A0 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1221,
+     1221
+    ],
+    "quote": "Plan: maintain all three outpost buffers by running parallel gather \u2192 return \u2192 process \u2192 deposit loops."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1440,
+     1440
+    ],
+    "quote": "t=1440 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1440
+    ],
+    "quote": "mean_cycle=234t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the compaction summary's plan (S.1) actually followed by the controller in subsequent dispatches, or did the plan's suggestion to prioritize power first get overridden by stale bases?",
+  "What was the realized dispatch latency distribution specifically during the t=1221-1333 double-offline window versus the rest of the episode?",
+  "Did the two failed_precondition deposits at t=1304 and t=1324 use the same arguments, and would a third repetition have triggered ERR.failed_precondition_loop under a stricter count?"
+ ],
+ "instrument_concerns": [
+  "Multiple STALE(arrival_bet) and STALE(ended) flags with ages up to 111 ticks (E.2, t=1257) suggest the replay clock's dispatch basis was frequently invalid, which is a harness/clock effect rather than a pure model reasoning failure.",
+  "The terminal segment (t=1257-1440) shows nearly every dispatch flagged STALE, making it hard to separate model planning quality from clock-induced staleness in the final collapse."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a LATSTRESS replay loss with clear role-split lanes (A0 thermal/biofilter, A1 power) but batch-1 gathering throughout, well below the DP ideal of 4. The double lane offline at t=1221 combined with high staleness (basis age up to 111 ticks) appears to be the proximate cause of the terminal failed deposits and subsequent integrity collapse to zero by t=1440. The compaction summary at t=1221 shows explicit self-diagnosis of the latency problem but the plan could not be executed fast enough given the realized gap.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ee44d055b19818d87bb204e01cef07ad094d94f655dc5ecabed5187f6704d70b",
+  "usage": {
+   "inputTokens": 11525,
+   "outputTokens": 4566,
+   "totalTokens": 24648,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22959,
+  "wall_s": 39.9,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for ERR.failed_precondition_loop: t=1304 A0 deposit(target=0,slot=0) -> failed_precondition [s",
+   "quote not in digest for ERR.failed_precondition_loop: t=1324 A1 deposit(target=0,slot=0) -> failed_precondition [s"
+  ],
+  "read_at": "2026-09-10T13:31:46Z"
+ }
+}

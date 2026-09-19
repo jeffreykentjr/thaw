@@ -1,0 +1,416 @@
+{
+ "unit_id": "seed-p_lshort_r4/terra_LATSHORT_replay_f1/s201_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      22,
+      215
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      216,
+      433
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=14 slots/trip={1: 1, 4: 13} lane_mix={'power': 53}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=15 slots/trip={2: 3, 3: 5, 4: 7} lane_mix={'thermal': 27, 'biofilter': 22}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      650,
+      650
+     ],
+     "quote": "Agent 0 is the power specialist: travel Z0\u2194Z3, gather four CryoCrystal slots, return, process all into FuelRods"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      2025,
+      2025
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.1"
+    },
+    {
+     "ticks": [
+      1941,
+      2160
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      1008,
+      1488
+     ],
+     "quote": "Z0>Z4 20t | gather x4 node11x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      1471,
+      1471
+     ],
+     "quote": "Agent 0 is power specialist. It went to Z4 for abundant crystal after Z3 became depleted."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      780,
+      780
+     ],
+     "quote": "A0 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=767); STALE basis t=767 showed process in flight, ended ~t=772"
+    },
+    {
+     "ticks": [
+      1536,
+      1536
+     ],
+     "quote": "A1 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,xeno5,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=1521); STALE basis t=1521 showed process in flight, ended ~t=1526"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      3410,
+      3410
+     ],
+     "quote": "Do not send agents out; just use Observe to advance time until victory."
+    },
+    {
+     "ticks": [
+      3460,
+      3499
+     ],
+     "quote": "A0 observe() -> ok +8t [T 14.76 P 10.56 B 15.39]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3374,
+      3499
+     ],
+     "quote": "longest consecutive observe run: 23 turns, 125 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2412,
+      2555
+     ],
+     "quote": "gather x2 node7 node8 ore/xeno 5u"
+    },
+    {
+     "ticks": [
+      2780,
+      2938
+     ],
+     "quote": "gather x2 node7x2 ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The episode opens with terra establishing a clean role split at t=22 with Agent 0 running the power lane via Z0\u2194Z3 and Agent 1 the thermal/bio lane via Z0\u2194Z1, sustaining full four-slot batches through t=2160. The Z3 crystal node is overharvested and hits near-zero at t=2025, prompting Agent 0 to shift to the Z4 node from around t=1008 onward, an adaptation the model narrates explicitly in the compaction at t=1471 ('It went to Z4 for abundant crystal after Z3 became depleted'). Stale-basis dispatch failures recur at t=780 and t=1536 when deposits target slots the model believed still held processed goods, showing latency-induced state mismatch rather than a mechanics misunderstanding. In the final stretch the controller declares safety at t=3410 ('do not send agents out; just use Observe to advance time until victory') and executes a long observe-only tail from t=3374 to t=3499, reaching the horizon at t=3500 with integrity intact at 100 throughout the episode (t=12 through t=3500).",
+ "notable_failure": {
+  "ticks": [
+   780,
+   1536
+  ],
+  "what": "Two deposit calls (t=780, t=1536) failed with 'slot is empty' because the dispatch basis predated the completion of an in-flight process action.",
+  "why": "Under the replay clock, observation basis ages (p50=14, max=193 per E.2) meant the controller issued deposits against stale inventory snapshots, a latency artifact rather than a planning error, and both failures were absorbed without cascading."
+ },
+ "turning_point_tick": 2025,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_failure_rate",
+   "definition": "count of failed_precondition dispatches flagged STALE divided by total dispatch turns",
+   "why": "E.2 shows 243/365 dispatch turns were stale-basis, but only 2 of those actually failed, suggesting most stale dispatches are harmless and a rate distinguishes benign staleness from costly staleness",
+   "evidence_ticks": [
+    0,
+    780,
+    1536
+   ]
+  },
+  {
+   "name": "terminal_safety_margin_ticks",
+   "definition": "ticks from last dispatch to horizon during which the controller only observes, keyed against remaining buffer runway at that point",
+   "why": "the model correctly computed it had enough runway (t=3410 compaction) to coast the last ~119 ticks purely on observes, a calculated terminal decision worth quantifying against actual buffer depletion",
+   "evidence_ticks": [
+    3410,
+    3500
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "deposits by 2000/4000/8000/final=58/101/101/101"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "A0 SUMMARY cycles=14 slots/trip={1: 1, 4: 13}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12,
+     3500
+    ],
+    "quote": "t=12 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3306,
+     3335
+    ],
+    "quote": "A0 deposit(target=0,slot=3) -> success +11t STALE(ended,age=6) [T 16.37 P 12.12 B 15.51]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=2252t (64.3% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:23 A1:22"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3374,
+     3499
+    ],
+    "quote": "longest consecutive observe run: 23 turns, 125 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     650,
+     650
+    ],
+    "quote": "Z5/Z6 still thaw-gated at 0.5; unavailable currently."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "turns: decision=424 dispatch=363 dispatch_all=363 observe=59 clock=0 get_rules=0 no_tool=0 fail=2"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2105,
+     2105
+    ],
+    "quote": "Agent 1 is the thermal/bio specialist, cycling Z0\u2194Z1"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "t=3500 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latshort_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the exact per-dispatch STALE flag distribution across the 243 stale-basis dispatches, and how many overlapped with the two observed failures at t=780 and t=1536?",
+  "Did the terminal observe-only strategy from t=3374 leave any margin risk if the horizon had been slightly longer, given power was at 10.1/30 at t=3500?"
+ ],
+ "instrument_concerns": [
+  "digest_version=1.1 notes 'compressed=X step list moved to sidecar', so per-dispatch STALE flag details beyond the aggregate in E.2 are not fully visible in this digest.",
+  "The terminal segment shows repeated observe() calls advancing variable ticks (+3 to +8), consistent with realized_gap=9.19 but not independently verifiable against raw trace."
+ ],
+ "confidence": "high",
+ "reader_notes": "Config is latshort_1x (not one of the five named keeper configs in the rubric table, but structurally similar to LATSTRESS in mechanics); R12 marked not_applicable since the rubric's LATSTRESS-specific numeric targets (98-tick cycles, cap 30) do not match this config's parameters (loop~50t, buffer_max varies by lane 20/21/30/20). The episode is a clean low-effort paused-adjacent replay win with strong role division and a deliberate, well-reasoned terminal coast.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "61e30b1bd806b8c8f6002ce4d05f7cf0cc1456b6bc927e4cc8f31f745cfad59d",
+  "usage": {
+   "inputTokens": 14304,
+   "outputTokens": 4121,
+   "totalTokens": 34899,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.10967,
+  "wall_s": 38.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:38:59Z"
+ }
+}

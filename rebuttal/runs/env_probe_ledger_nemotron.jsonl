@@ -1,0 +1,6 @@
+{"key": "env-nemotron:nemotron_THAW_paused:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T00:56:44.595240+00:00"}
+{"actual_usd": 2.75358555, "key": "env-nemotron:nemotron_THAW_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T01:11:10.066689+00:00"}
+{"key": "env-nemotron:nemotron_THAW_replay_f3:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T01:11:10.068971+00:00"}
+{"actual_usd": 0.51709755, "key": "env-nemotron:nemotron_THAW_replay_f3:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T01:16:54.932665+00:00"}
+{"key": "env-nemotron:nemotron_THAW_replay_f3:seed=0:attempt=2", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T01:16:54.933539+00:00"}
+{"actual_usd": 2.9493752000000004, "key": "env-nemotron:nemotron_THAW_replay_f3:seed=0:attempt=2", "status": "settled", "timestamp": "2026-09-05T01:30:41.762498+00:00"}

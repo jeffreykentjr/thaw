@@ -1,0 +1,225 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 wins=3 losses=0"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:32 8000:64 18000:128"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is an aggregate cell summary rather than a per-tick episode trace, reporting that at t=0 through t=18000 all three seeds of the heuristic controller on FLOODR3 k1 reached the horizon as wins with no losses. At t=18000 deposits reached a median of 128 across seeds, following a steady cadence of 16 by t=2000, 32 by t=4000, and 64 by t=8000. The first-offline-lane histogram shows power going offline first in all three seeds, though the outcome remained a win in each case. Idle fraction is reported as 0.000 at the aggregate level (t=0-18000), and cycle-length median is 764 ticks, but no individual cycle (A.C) or event (E.) lines are present to cite specific behaviors within the episode.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "The digest provides no event-level or cycle-level detail; power went offline first in all three seeds (t=0-18000) but the aggregate gives no tick at which this occurred or how it was resolved.",
+  "why": "Without A.C or E. segments, individual mechanics errors, coordination patterns, or turning points cannot be identified or cited, limiting the reading to aggregate-level codes only."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "first_offline_lane_rate",
+   "definition": "fraction of seeds in a cell whose first offline lane is a given subsystem, computed from the first-offline-lane histogram field in cell aggregates",
+   "why": "this episode's aggregate shows power offline first in 3 of 3 seeds despite all being wins, suggesting a systematic vulnerability worth tracking across cells",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:32 8000:64 18000:128"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k1 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 764t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k1 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k1 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 seed=1 outcome=win first_offline=power deposits={'2000': 16, '4000': 32, '8000': 64, '18000': 128} cycle_med=764 idle=0.000"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What tick did power go offline in each seed, and was there a recovered offline interval (WIN.recovered) or did integrity stay at 100 throughout (WIN.clean)?",
+  "What individual cycle (A.C) and event (E.) records exist for this cell, and do they show flood-route bypass behavior (ADAPT.flood_detour) as expected for FLOODR3?",
+  "Is the reported idle fraction of 0.000 an artifact of aggregation across seeds, and does it hold at the per-cycle level?",
+  "Which agent(s) served which lanes, and was there a role split between agents (COORD.role_split_lane)?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-level (A. CELL AGGREGATE) statistics with no per-cycle (A.C), per-event (E.), controller-turn (C), compaction summary (S), or reasoning (R) sections, so almost all codebook codes requiring cycle- or event-level evidence cannot be assigned.",
+  "The coverage_attestation is empty because no A<agent>.C<n> or E.<n> segment ids appear anywhere in the digest text."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is a cell-level aggregate summary (3 seeds of a scripted heuristic controller on FLOODR3 k1), not a per-episode trace with cycle and event segments. Per the citation rule, only aggregate-level facts (wins, deposits-by-tick, first-offline-lane histogram, idle fraction, cycle-length median) can be cited; nearly all codebook codes and several rubric dimensions require A.C/E. level detail that is simply absent, so they are marked not_applicable or judged conservatively from aggregate numbers alone. The coverage_attestation list is empty because no segment ids are present in this digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "385de6f0ffef69963fb29750b053a30a6197254961b4fd9b8b222a1d269ecc76",
+  "usage": {
+   "inputTokens": 469,
+   "outputTokens": 2787,
+   "totalTokens": 11813,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04578,
+  "wall_s": 24.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:10:13Z"
+ }
+}

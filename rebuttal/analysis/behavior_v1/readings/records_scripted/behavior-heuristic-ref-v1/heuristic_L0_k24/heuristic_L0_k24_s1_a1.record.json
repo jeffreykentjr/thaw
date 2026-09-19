@@ -1,0 +1,362 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_L0_k24/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1077
+     ],
+     "quote": "t=21-1077 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4 | idle 288t in 5 spans"
+    },
+    {
+     "ticks": [
+      1077,
+      2445
+     ],
+     "quote": "t=1077-2445 A0.C2 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4 | idle 264t in 4 spans"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      1077,
+      2445
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=16 gathers/trip={4: 16} zone_lanes={'T': 20, 'B/T': 16, 'P': 28} mean_cycle=1124t idle=3984t (22.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 gathers/trip={4: 16} zone_lanes={'T': 20, 'B/T': 16, 'P': 28} mean_cycle=1122t idle=4033t (22.4%; noop-at-Z0 runs >= 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1345,
+      1345
+     ],
+     "quote": "t=1345 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1345,
+      1345
+     ],
+     "quote": "t=1345 A0 gather critical=power(17%) energy=81"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_rotation",
+   "definition": "the controller cycles gathering across whichever lane is currently flagged critical, rotating thermal/power/biofilter targets over the episode rather than fixing a lane per agent.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 critical-lane priority flips per 1000 ticks: 0:1 1000:1 3000:1 4000:1 5000:1 7000:1 8000:1 9000:1 10000:1 11000:1 12000:1 13000:1 14000:3 15000:1 17000:1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.near_zero_off_target_gather",
+   "definition": "the controller almost always dispatches gathers to the zone serving the currently critical lane, with only a small fraction going to a non-critical lane.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 gathers in a zone not serving the critical lane at dispatch: 8/128"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran two agents symmetrically through 16 four-slot cycles apiece (t=21-1077 for A0.C1 through t=17301-18001 for A0.C16), rotating gather trips among zones Z1, Z2, and Z3 to track whichever lane the critical-lane readout flagged. Thermal first dipped under 25% at t=1, biofilter at t=769, and power at t=1345, and the controller responded by pivoting its next dispatch to the newly critical lane (t=1345 A0 gather critical=power(17%) energy=81). Power dropped as low as 10% around t=2377 but the controller kept feeding it via reactive gather-process-deposit loops (t=2401 A0 deposit critical=power(10%) energy=100), and integrity never left 100.0 across the whole run (t=1 integrity floor 100.00 through t=18000 horizon reached (win)). By the terminal segment (t=17497-18000) thermal was hovering at 17-18% but agents were still gathering and depositing normally (t=17977 A1 process critical=thermal(17%) energy=96), and the episode reached the full horizon as a clean win with no offline interval.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "No notable failure occurred in this episode; the controller won cleanly with integrity floor at 100.0 throughout.",
+  "why": "No offline interval, error, or death event is present in the digest to cite as a notable failure."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_dispatch_alignment",
+   "definition": "fraction of gather dispatches sent to a zone serving the currently-critical lane, computed from the C section's off-target gather ratio",
+   "why": "this episode explicitly reports 8/128 off-target gathers, showing the heuristic's reactive lane-targeting is near-optimal but not perfect",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "idle_span_regularity",
+   "definition": "count and duration of idle spans per cycle from the T section (e.g. 'idle 264t in 4 spans')",
+   "why": "both agents show a highly regular idle pattern (264t in 4 spans per cycle) suggesting structured waiting rather than command starvation",
+   "evidence_ticks": [
+    1077,
+    2445
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=16 P=21 B=37 (OBS t=18001) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={4: 16}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2377,
+     2377
+    ],
+    "quote": "t=2377 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4753,
+     4753
+    ],
+    "quote": "t=4753 A0 deposit critical=power(20%) energy=100"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=16 gathers/trip={4: 16} zone_lanes={'T': 20, 'B/T': 16, 'P': 28} mean_cycle=1124t idle=3984t (22.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "per-agent A0:18 A1:18"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18001,
+     18001
+    ],
+    "quote": "t=18001 E.2 end of metrics log outcome=win"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Does the 8/128 off-critical-lane gather count correspond to specific cycles that could be identified as unnecessary detours?",
+  "What is the exact energy-recovery/noop mechanic driving the regular 264t idle spans per cycle?",
+  "Was the realized_gap=38.66 (versus the reported K=24) reconcilable with per-decision latency, given this is a scripted/heuristic controller rather than an LLM?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', which may affect cross-arm comparability.",
+  "The X step list samples appear to repeat a near-identical gather/process/deposit skeleton every ~1076-1344 ticks, suggesting the digest may be showing a templated/compressed excerpt rather than every raw step."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic controller (not an LLM), so several LLM-specific codes (TURN.observe_loop, LAT.*, META.*) and dimensions (R7, R10) are not applicable; TURN.observe_heavy was dropped because no verbatim digest line supports an observe-turn-share claim. The episode is a clean win with integrity never leaving 100.0; the heuristic's reactive lane-following (STRAT.reactive_refill) combined with strict 4-slot batching (STRAT.batch4) explains the outcome. R4 (bank_to_max) is flagged not_met cautiously given ambiguous cap thresholds not stated explicitly for L0 in the digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "88c68a5da64d230346da7a2b4618f0b85e1c5d3e7c4b2be7c06bf76076315054",
+  "usage": {
+   "inputTokens": 14498,
+   "outputTokens": 4205,
+   "totalTokens": 27260,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22675,
+  "wall_s": 37.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:25:36Z"
+ }
+}

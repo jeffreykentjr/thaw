@@ -1,0 +1,511 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_paused/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5146,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      592
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      2087,
+      2948
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5146
+     ],
+     "quote": "lane_mix={'thermal': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      5146
+     ],
+     "quote": "lane_mix={'thermal': 3, 'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1866,
+      1866
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2846,
+      2846
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition [agent is exhausted] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1866,
+      1866
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1899,
+      1899
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1866,
+      1866
+     ],
+     "quote": "power first < 25% of max (9.70/50)"
+    },
+    {
+     "ticks": [
+      2487,
+      2487
+     ],
+     "quote": "power first < 10% of max (4.61/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5146,
+      5146
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3803,
+      3943
+     ],
+     "quote": "integrity 100.0->83.7 over 15 steps (declining)"
+    },
+    {
+     "ticks": [
+      4811,
+      5146
+     ],
+     "quote": "integrity 33.5->0.0 over 6 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3803,
+      4205
+     ],
+     "quote": "power OFFLINE 402t | at onset: A0 Z0 deposit, A1 R3>Z0@0.27 move:pending"
+    },
+    {
+     "ticks": [
+      4632,
+      5146
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z1@0.38 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      2086,
+      2086
+     ],
+     "quote": "3. **Agent 1 underutilized:** Idle while Agent 0 recovered \u2013 missed opportunity for parallel gathering."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2086,
+      2086
+     ],
+     "quote": "Prioritize **power subsystem** (now lowest buffer)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      3425,
+      3425
+     ],
+     "quote": "**Power buffer:** 2.92/50 (**critical** \u2013 still the top priority)"
+    },
+    {
+     "ticks": [
+      3427,
+      5146
+     ],
+     "quote": "A1.C6 Z0>Z3 225t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      4632,
+      5146
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z1@0.38 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      5012,
+      5012
+     ],
+     "quote": "A0 wait_for(max_ticks=100) -> pending [T 18.44 P 0.00 B 8.24]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5146
+     ],
+     "quote": "idle=1762t (34.2% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhaustion_loop_diagnosis",
+   "definition": "the model repeatedly diagnoses an exhausted-agent stall by trying unrelated actions (deposit, gather at empty zone) to clear a stuck state instead of waiting or reassigning.",
+   "evidence": [
+    {
+     "ticks": [
+      2846,
+      2846
+     ],
+     "quote": "Good! The gather failed as expected (no resources at outpost), but importantly, the \"last_action_outcome\" has been updated from the exhausted state to show the failed gather attempt."
+    }
+   ]
+  }
+ ],
+ "narrative": "The run opens with clean symmetric gathering by both agents on thermal at t=2-2087, but power is neglected from the start and crosses 25% low at t=1866 and 10% low at t=2487. A prolonged energy-exhaustion stall for Agent 0 beginning at t=1866 wastes many turns on failed process/deposit/gather calls through t=2846, during which the model repeatedly misdiagnoses the exhaustion mechanic rather than simply waiting for regen. Power finally goes offline at t=3803 and integrity begins bleeding, closing briefly at t=4205 before relapsing to offline again at t=4632 with no recovery before death. The terminal segment from t=4632 to t=5146 shows Agent 0 stuck in a wait/move loop with power pinned at 0.00, and integrity collapses from 33.5 to 0.0 over t=4811-5146, ending the episode as a loss at t=5146.",
+ "notable_failure": {
+  "ticks": [
+   1866,
+   2948
+  ],
+  "what": "Agent 0 becomes exhausted after a long haul and the controller spends dozens of turns (E.2-E.25) issuing failing process, deposit, gather, and advance_ticks calls while misreading the exhaustion mechanic, rather than simply waiting for energy regen.",
+  "why": "This burns a large span of simulated time without any resource being deposited into the critical power lane, directly contributing to power's collapse at t=3803."
+ },
+ "turning_point_tick": 3803,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_stall_ticks",
+   "definition": "sum of tick spans between consecutive 'exhausted' E-log entries for an agent before a successful action, from the E section",
+   "why": "This episode shows a single agent's exhaustion stall (t=1866 to t=2948) consuming a large fraction of the pre-death window while power went unserved",
+   "evidence_ticks": [
+    1866,
+    2948
+   ]
+  },
+  {
+   "name": "lane_neglect_duration_to_offline",
+   "definition": "ticks between a lane first crossing below 25% (M milestone) and its first OFFLINE event",
+   "why": "Power crossed 25% at t=1866 and went offline at t=3803, a long uncorrected slide despite two compaction summaries naming it critical",
+   "evidence_ticks": [
+    1866,
+    3803
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5146,
+     5146
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     592
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1866,
+     1866
+    ],
+    "quote": "power first < 25% of max (9.70/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "deposits by 2000/4000/8000/final=5/10/12/12"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "idle=1762t (34.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "idle=963t (18.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1866,
+     1866
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3425,
+     3425
+    ],
+    "quote": "**Power buffer:** 2.92/50 (**critical** \u2013 still the top priority)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3803,
+     3803
+    ],
+    "quote": "integrity first < 100 (97.70)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5146
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the model's confusion about the exhaustion mechanic (t=1866-2948) caused by a genuine ambiguity in the available_actions field, or a display artifact?",
+  "Why did Agent 1's cryo processing take 60 ticks starting at t=3943 while power was already offline \u2014 was there a faster recovery path the model missed?",
+  "Did the harness's energy regen rate during thermal-critical periods match the model's stated assumption of 25% normal rate at t=2750?"
+ ],
+ "instrument_concerns": [
+  "R.52 shows a corrupted tick value 'Arrived at tick 180000041' which looks like a display/logging artifact rather than a real game tick.",
+  "Extra_tool_call failures from agent -1 at t=3425 and t=3751 suggest a tool-dispatch bookkeeping issue rather than a model decision."
+ ],
+ "confidence": "high",
+ "reader_notes": "The episode's core failure is a long, self-inflicted exhaustion stall on Agent 0 (t=1866-2948) that ate the time budget while power (already the weakest lane) slid to critical and then offline at t=3803; a brief recovery at t=4205 relapsed to permanent offline at t=4632, and integrity bled out by t=5146. The model's own compaction summaries correctly named power critical at every checkpoint but the dispatched cycles kept splitting effort across thermal and power rather than fully committing to the power lane.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7c5be52efe5b38c445e7eb1895227865ce9415e2ba91268b4123e7df5f987004",
+  "usage": {
+   "inputTokens": 20286,
+   "outputTokens": 4530,
+   "totalTokens": 41290,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.28186,
+  "wall_s": 39.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:01:39Z"
+ }
+}

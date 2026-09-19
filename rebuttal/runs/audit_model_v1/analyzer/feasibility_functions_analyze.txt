@@ -1,0 +1,36 @@
+INFEASIBLE ~/Documents/scratch/thaw/.worktrees/wf_bfd2b77f-219-1/episodes/level0_1x.toml (binding=thermal buffer depletes at tick 12799, peak_agents=0.9639/2)
+  mode=endurance, horizon=18000, agents=2, slots=4, processing=2
+
+  thermal   : throughput/agent=0.0163 units/tick, batch=4, trip=736 ticks, peak_agents=n/a
+  power     : throughput/agent=0.0208 units/tick, batch=4, trip=578 ticks, peak_agents=0.7211
+  biofilter : throughput/agent=0.0109 units/tick, batch=4, trip=736 ticks, peak_agents=n/a
+
+  thermal    buffer: min=0.00 @ tick 12799, depletes=tick 12799, final=0.00
+  power      buffer: min=2.21 @ tick 3704, depletes=never, final=6.30
+  biofilter  buffer: min=0.00 @ tick 11594, depletes=tick 11594, final=0.00
+
+  FAIL: thermal buffer depletes at tick 12799
+  FAIL: biofilter buffer depletes at tick 11594
+  note: thermal buffer depleted at tick 12799
+  note: biofilter buffer depleted at tick 11594
+  note: interval 10656..11595: allocation requires 0.72 agents, have 2
+  note: interval 11595..18000: allocation requires 0.72 agents, have 2
+
+INFEASIBLE ~/Documents/scratch/thaw/.worktrees/wf_bfd2b77f-219-1/episodes/level1_1x.toml (binding=thermal buffer depletes at tick 12799, peak_agents=1.1802/2)
+  mode=endurance, horizon=18000, agents=2, slots=4, processing=2
+
+  thermal   : throughput/agent=0.0163 units/tick, batch=4, trip=736 ticks, peak_agents=n/a
+  power     : throughput/agent=0.0208 units/tick, batch=4, trip=578 ticks, peak_agents=0.9374
+  biofilter : throughput/agent=0.0109 units/tick, batch=4, trip=736 ticks, peak_agents=n/a
+
+  thermal    buffer: min=0.00 @ tick 12799, depletes=tick 12799, final=0.00
+  power      buffer: min=2.89 @ tick 2765, depletes=never, final=9.09
+  biofilter  buffer: min=0.00 @ tick 11594, depletes=tick 11594, final=0.00
+
+  FAIL: thermal buffer depletes at tick 12799
+  FAIL: biofilter buffer depletes at tick 11594
+  note: thermal buffer depleted at tick 12799
+  note: biofilter buffer depleted at tick 11594
+  note: interval 10656..11595: allocation requires 0.94 agents, have 2
+  note: interval 11595..18000: allocation requires 0.94 agents, have 2
+

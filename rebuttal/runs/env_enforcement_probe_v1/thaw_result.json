@@ -1,0 +1,130 @@
+{
+  "probe": "thaw",
+  "config": "/tmp/thaw_probe.toml",
+  "n_frames": 15200,
+  "zones_seen": 7,
+  "zone5_nodes_seen": 2,
+  "mean_thaw_early": 0.0031691404428571433,
+  "mean_thaw_late": 0.8096824957142857,
+  "mult_expected_early": 1.0015845702214285,
+  "mult_expected_late": 1.4048412478571428,
+  "biofilter_drain_early_per_tick": 0.0017394999999993388,
+  "biofilter_drain_late_per_tick": 0.0024109999999978983,
+  "biofilter_drain_ratio": 1.386030468524757,
+  "biofilter_buffer_early": 299.13025,
+  "biofilter_buffer_late": 270.20374,
+  "thermal_drain_early_per_tick": 0.0037535000000019636,
+  "thermal_drain_late_per_tick": 0.005263999999999669,
+  "thermal_drain_ratio": 1.4024244038888811,
+  "thermal_buffer_early": 298.12317,
+  "thermal_buffer_late": 235.2505,
+  "power_drain_early_per_tick": 0.006164499999999862,
+  "power_drain_late_per_tick": 0.0086394999999996,
+  "power_drain_ratio": 1.4014924162543263,
+  "power_buffer_early": 296.91772,
+  "power_buffer_late": 193.80397,
+  "mult_ratio_expected": 1.4026187000330517,
+  "zone5_initial_accessible": false,
+  "zone5_unlock_tick": 11113,
+  "zone5_mean_thaw_at_unlock": 0.5099147428571429,
+  "PASS_thaw_drain_ramp": true,
+  "PASS_thaw_unlock": true,
+  "thaw_trajectory_every_1000": [
+    {
+      "tick": 1,
+      "mean_thaw": 0.0,
+      "biofilter": 299.99826,
+      "z5_acc": false
+    },
+    {
+      "tick": 1001,
+      "mean_thaw": 0.00821,
+      "biofilter": 298.25876,
+      "z5_acc": false
+    },
+    {
+      "tick": 2001,
+      "mean_thaw": 0.02387,
+      "biofilter": 296.51926,
+      "z5_acc": false
+    },
+    {
+      "tick": 3001,
+      "mean_thaw": 0.04699,
+      "biofilter": 294.7645,
+      "z5_acc": false
+    },
+    {
+      "tick": 4001,
+      "mean_thaw": 0.07755,
+      "biofilter": 292.98746,
+      "z5_acc": false
+    },
+    {
+      "tick": 5001,
+      "mean_thaw": 0.11557,
+      "biofilter": 291.1792,
+      "z5_acc": false
+    },
+    {
+      "tick": 6001,
+      "mean_thaw": 0.16104,
+      "biofilter": 289.33505,
+      "z5_acc": false
+    },
+    {
+      "tick": 7001,
+      "mean_thaw": 0.21397,
+      "biofilter": 287.45065,
+      "z5_acc": false
+    },
+    {
+      "tick": 8001,
+      "mean_thaw": 0.27434,
+      "biofilter": 285.5146,
+      "z5_acc": false
+    },
+    {
+      "tick": 9001,
+      "mean_thaw": 0.34217,
+      "biofilter": 283.52393,
+      "z5_acc": false
+    },
+    {
+      "tick": 10001,
+      "mean_thaw": 0.41745,
+      "biofilter": 281.47232,
+      "z5_acc": false
+    },
+    {
+      "tick": 11001,
+      "mean_thaw": 0.50018,
+      "biofilter": 279.3521,
+      "z5_acc": false
+    },
+    {
+      "tick": 12001,
+      "mean_thaw": 0.5776,
+      "biofilter": 277.15967,
+      "z5_acc": true
+    },
+    {
+      "tick": 13001,
+      "mean_thaw": 0.6495,
+      "biofilter": 274.90582,
+      "z5_acc": true
+    },
+    {
+      "tick": 14001,
+      "mean_thaw": 0.72689,
+      "biofilter": 272.5876,
+      "z5_acc": true
+    },
+    {
+      "tick": 15001,
+      "mean_thaw": 0.80977,
+      "biofilter": 270.20132,
+      "z5_acc": true
+    }
+  ]
+}

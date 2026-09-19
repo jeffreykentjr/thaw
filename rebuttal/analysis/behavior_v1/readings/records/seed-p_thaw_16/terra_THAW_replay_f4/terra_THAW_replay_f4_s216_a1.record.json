@@ -1,0 +1,495 @@
+{
+ "unit_id": "seed-p_thaw_16/terra_THAW_replay_f4/s216_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11285,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      68,
+      2000
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      2001,
+      3723
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      9567,
+      10681
+     ],
+     "quote": "gather x2 node10x2 cryo 15u"
+    },
+    {
+     "ticks": [
+      10682,
+      11285
+     ],
+     "quote": "gather x2 node10x2 cryo 19u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11285
+     ],
+     "quote": "lane_mix={'power': 20, 'biofilter': 4, 'thermal': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      11285
+     ],
+     "quote": "lane_mix={'thermal': 12, 'power': 4, 'biofilter': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      8182,
+      8182
+     ],
+     "quote": "deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]; station 1/2; can_gather=[] can_process=1 can_deposit=0 (basis t=8106); STALE basis t=8106 showed process in flight, ended ~t=8136"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      8182,
+      8182
+     ],
+     "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1619,
+      1651
+     ],
+     "quote": "longest same-args repeated-failure run: A1 gather(resource_node=8) x2"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      9617,
+      9617
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=9633)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      11005,
+      11005
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.1"
+    },
+    {
+     "ticks": [
+      10916,
+      10916
+     ],
+     "quote": "A1 gather(resource_node=10) -> started +21t STALE(arrival_bet,age=119)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      9717,
+      10469
+     ],
+     "quote": "power OFFLINE 752t | at onset: A0 R3 move, A1 R3>Z3@0.80 move:pending"
+    },
+    {
+     "ticks": [
+      11146,
+      11285
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0 move, A1 R3>Z0@0.61 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      11285,
+      11285
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      10797,
+      10797
+     ],
+     "quote": "60% T=12.5/50 P=2.7/50 B=17.1/50 I=22.6"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      11005,
+      11005
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.1"
+    },
+    {
+     "ticks": [
+      11146,
+      11146
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0 move, A1 R3>Z0@0.61 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      10394,
+      10394
+     ],
+     "quote": "It had accidentally traveled Z0\u2192Z3 with a completely full ore inventory, could not gather crystals, then returned. This caused the power outage."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2677,
+      2677
+     ],
+     "quote": "Continue parallel lanes: A0 power crystals, A1 bio xenoflora."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2926,
+      3092
+     ],
+     "quote": "longest consecutive observe run: 9 turns, 166 ticks"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.full_inventory_wrong_route",
+   "definition": "an agent departs toward a resource zone carrying a full inventory of a different resource, wasting the trip and delaying the critical lane's refill.",
+   "evidence": [
+    {
+     "ticks": [
+      10394,
+      10394
+     ],
+     "quote": "A0: Z0, energy ~99.6, clean, inventory [empty, ore5 q.7, ore5 q.7, ore5 q.7], idle. It had accidentally traveled Z0\u2192Z3 with a completely full ore inventory, could not gather crystals, then returned. This caused the power outage."
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran disciplined four-slot batching for most of the episode (t=68-9442), with A1 progressively concentrating on the power lane (lane_mix power=20) while A0 rotated thermal and biofilter, but power's runway eroded steadily from t=2966 (power first < 25%) through t=5248 (power first < 10%) despite the S.2 and S.3 summaries correctly identifying power as the shortest-runway lane. A mid-episode routing mistake around t=9442-9617, later admitted in the S.4 summary as an agent that 'accidentally traveled Z0\u2192Z3 with a completely full ore inventory,' delayed the power delivery and coincided with the first power outage at t=9717-10469 (752 ticks offline), which the controller then recovered by t=10469. The recovery proved fragile: node 10 depleted to 0.1 at t=11005 just as the second power crisis was forming, and power went offline again at t=11146, this time permanently, with integrity collapsing from 22.6 to 0.0 over five steps by t=11285. The terminal segment shows A1 still attempting stale gathers and a stale process on the depleted node (t=10916 and t=11255) rather than switching lanes or nodes, ending in death by power starvation at t=11285.",
+ "notable_failure": {
+  "ticks": [
+   9442,
+   10469
+  ],
+  "what": "A0 traveled to Z3 fully loaded with ore, unable to gather crystals, and had to return empty-handed, delaying power lane resupply while power drained to zero and offline at t=9717.",
+  "why": "the routing/inventory-check mistake (admitted at t=10394 in S.4) meant no agent could deliver crystals in time, and the depleted node 10 (t=11005) meant the recovered power lane relapsed and could not be resupplied a second time before death at t=11285."
+ },
+ "turning_point_tick": 9442,
+ "metric_ideas": [
+  {
+   "name": "lane_relapse_count",
+   "definition": "count of M-section offline intervals per lane per episode, from the M buffer milestones offline lines",
+   "why": "this episode shows power going offline twice (t=9717-10469 and t=11146-death), the first recovered and the second fatal; a per-lane relapse count would separate transient outages from terminal collapse",
+   "evidence_ticks": [
+    9717,
+    10469,
+    11146,
+    11285
+   ]
+  },
+  {
+   "name": "full_inventory_misroute_rate",
+   "definition": "count of trips where an agent departs toward a resource zone with all inventory slots already full of a different resource type, from trace inventory snapshots at move_to dispatch",
+   "why": "the S.4 summary explicitly names this mistake as the cause of the fatal power outage at t=9717",
+   "evidence_ticks": [
+    10394
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11285,
+     11285
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     68,
+     2000
+    ],
+    "quote": "gather x4 node7x4 ore 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10797,
+     10797
+    ],
+    "quote": "60% T=12.5/50 P=2.7/50 B=17.1/50 I=22.6"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1246,
+     1246
+    ],
+    "quote": "A0 deposit(target=0,slot=0) -> success +41t [T 19.75 P 23.75 B 17.13]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11285
+    ],
+    "quote": "idle=5927t (52.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11285
+    ],
+    "quote": "cycles=9 slots/trip={2: 2, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 65/199 dispatch turns (basis action already ended: 52; arrival bets while basis showed en route: 13; failed among stale: 1; basis age p50=61 max=307 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11146,
+     11146
+    ],
+    "quote": "zone Z5 thaw_level crossed 0.5 (0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9617,
+     9617
+    ],
+    "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=9633)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10394,
+     10394
+    ],
+    "quote": "Rebuild buffers substantially: prioritize Power (shortest drain), then Thermal, Bio."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9717,
+     10469
+    ],
+    "quote": "power OFFLINE 752t | at onset: A0 R3 move, A1 R3>Z3@0.80 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x arm=replay 16.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the A0 Z0->Z3 full-inventory trip at ~t=9442 a controller dispatch error or a mechanics quirk (agent departed without an explicit check of inventory slots)?",
+  "Did node 10's depletion to 0.1 at t=11005 reflect over-harvesting by the controller across the episode, and was an alternative node (Z4 node11) ever actually attempted?",
+  "What was the exact content of the controller's decision at t=9442 that sent A0 to Z3 while carrying a full ore load?"
+ ],
+ "instrument_concerns": [
+  "High STALE dispatch rate (65/199 dispatch turns) suggests the replay clock's basis-invalidation is a major driver of behavior, potentially confounding controller skill with harness-induced staleness.",
+  "Compaction summaries (S.1-S.4) appear accurate to the state at checkpoint time but the controller's real-time actions sometimes deviate from the stated plan (e.g., the full-inventory misroute), suggesting the mismatch is a dispatch-time execution error rather than a memory or planning failure."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a THAW config replay_f4 loss driven by a double power-lane outage: the first (t=9717-10469) recovered, the second (t=11146-11285) was fatal, consistent with LAT.recovered_then_relapsed_lane. The proximate trigger named by the model itself in S.4 is a misrouted full-inventory trip; the terminal trigger is the depletion of node 10 (cryo/power) at t=11005 combined with continued stale dispatches to that same depleted node. Zone unlocks (Z0 t=7958, Z2 t=10835, Z5 t=11146) occurred but were never exploited before death, so ADAPT.unlock_used does not apply.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2feca7ddedb26702186eb553ca809591da01660af5bebf7878d5a78f6550adc9",
+  "usage": {
+   "inputTokens": 27508,
+   "outputTokens": 5005,
+   "totalTokens": 48987,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16254,
+  "wall_s": 45.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:44:16Z"
+ }
+}

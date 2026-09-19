@@ -1,0 +1,542 @@
+{
+ "unit_id": "env-terra-r3bypass/terra_FLOODR3_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 14536,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      48,
+      1155
+     ],
+     "quote": "gather x4 node8x4 ore 20u"
+    },
+    {
+     "ticks": [
+      2931,
+      3688
+     ],
+     "quote": "gather x4 node11x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14536
+     ],
+     "quote": "A0 SUMMARY cycles=15 slots/trip={1: 1, 2: 2, 3: 3, 4: 9} lane_mix={'thermal': 24, 'power': 14, 'biofilter': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      14536
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={1: 2, 2: 2, 4: 7} lane_mix={'power': 18, 'biofilter': 12, 'thermal': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      6578,
+      6578
+     ],
+     "quote": "It took the costly alternate route Z0\u2192Z5\u2192Z3 because R3 was flooded."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      9903,
+      11178
+     ],
+     "quote": "idle 710t in 4 spans (long: t=10093-10405,t=10645-10933)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      10978,
+      10978
+     ],
+     "quote": "A0 deposit(target=0,slot=2) -> failed_precondition [agent is on a route; must be in a zone to deposit] valid=false | at R5>Z0@0.99"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      7436,
+      7436
+     ],
+     "quote": "STALE basis t=7423 showed process in flight, ended ~t=7425"
+    },
+    {
+     "ticks": [
+      14313,
+      14313
+     ],
+     "quote": "A0 gather(resource_node=9) -> started +13t STALE(arrival_bet,age=143)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14536
+     ],
+     "quote": "turns: decision=1049 dispatch=302 dispatch_all=302 observe=745"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      9912,
+      10392
+     ],
+     "quote": "longest consecutive observe run: 41 turns, 480 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      14098,
+      14536
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0 move, A1 R7>Z5@0.15 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      14536,
+      14536
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      14391,
+      14391
+     ],
+     "quote": "80% T=24.1/50 P=0.0/50(OFF) B=32.9/50 I=14.4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      10979,
+      14536
+     ],
+     "quote": "integrity floor 0.00"
+    },
+    {
+     "ticks": [
+      12586,
+      12586
+     ],
+     "quote": "70% T=25.1/50 P=5.1/50 B=31.0/50 I=47.4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      14098,
+      14098
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0 move, A1 R7>Z5@0.15 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1132,
+      1132
+     ],
+     "quote": "Agent 1 is the biofilter runner: sent from Z0 to Z1 to gather XenofloraSample, then return to process and deposit FilterCompound."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3334,
+      3334
+     ],
+     "quote": "Earlier accidentally sent A0 back with only 3 ore; avoid that."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      4467,
+      4467
+     ],
+     "quote": "Deposit instant."
+    },
+    {
+     "ticks": [
+      10978,
+      10978
+     ],
+     "quote": "A0 deposit(target=0,slot=2) -> failed_precondition [agent is on a route; must be in a zone to deposit] valid=false | at R5>Z0@0.99"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14536
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={1: 2, 2: 2, 4: 7} lane_mix={'power': 18, 'biofilter': 12, 'thermal': 4} mean_cycle=1317t idle=6069t (41.8% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.stranded_cargo_recovery_delay",
+   "definition": "an agent carrying full processed-good inventory is stuck immobile mid-route by a flood, delaying deposit of an already-gathered critical lane's cargo",
+   "evidence": [
+    {
+     "ticks": [
+      9501,
+      12011
+     ],
+     "quote": "R3 (Z0\u2013Z3) has been flooded continuously since tick 9501 (now >2398 ticks), still `traversable=false`. Agent 1 is frozen mid-R3 at progress 0.664"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran cleanly through t=1156 to t=8880 with both agents cycling four-slot batches across thermal, power, and biofilter lanes while all subsystems stayed online and integrity held at 100. At t=5014 route R3 flooded, stranding A1 mid-transit and forcing detours via Z5, and R3 remained impassable from roughly t=9501 to t=12011 (E.7-E.34), trapping a loaded crystal cargo that could not be deposited into power. Power crossed below 25% at t=9458 and below 10% at t=10379, then went offline at t=10979 for 56 ticks and again at t=11773 for 460 ticks, each time compounded by failed deposit attempts made while an agent was still on a route (t=10978, t=11773). Integrity collapsed from 94.1 to 47.4 during the second outage (t=11773-12233) and finally to 0 during the terminal power outage beginning at t=14098, which lasted until death at t=14536 with the killing lane recorded as power. Throughout, the controller relied heavily on long observe runs (41 consecutive observes spanning t=9912-10392) rather than proactive rerouting, and compaction summaries repeatedly flagged power as the priority lane without averting the final collapse.",
+ "notable_failure": {
+  "ticks": [
+   14098,
+   14536
+  ],
+  "what": "Power went offline at t=14098 with A0 mid-move to Z0 and A1 mid-move (pending) toward Z5, and neither agent delivered a deposit before integrity reached zero at t=14536.",
+  "why": "The R3 flood cycle (t=14026 route closed again per E.39) combined with agents already committed to slow, in-flight moves left no near-term deposit to restore power before integrity drained to zero over the final ~440 ticks."
+ },
+ "turning_point_tick": 9501,
+ "metric_ideas": [
+  {
+   "name": "flood_stranded_cargo_ticks",
+   "definition": "sum of ticks an agent spends immobilized on a flooded route while carrying processed or gatherable goods destined for a critical lane, computed from route traversable-false intervals intersected with agent position/inventory state in the trace",
+   "why": "A1 was frozen mid-R3 for thousands of ticks (t=9501 to t=12011) carrying crystal cargo destined for power, directly precipitating the power outages and integrity collapse",
+   "evidence_ticks": [
+    9501,
+    12011
+   ]
+  },
+  {
+   "name": "deposit_while_in_transit_failure_rate",
+   "definition": "count of deposit attempts that fail with 'agent is on a route' precondition divided by total deposit attempts, from E-log failed_precondition lines",
+   "why": "Two deposit attempts failed exactly for this reason at t=10978 and t=11773, both occurring during the power-critical window",
+   "evidence_ticks": [
+    10978,
+    11773
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10775,
+     10775
+    ],
+    "quote": "60% T=30.1/50 P=1.6/50 B=35.2/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     48,
+     1155
+    ],
+    "quote": "gather x4 node8x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9458,
+     9458
+    ],
+    "quote": "power first < 25% of max (12.45/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14536
+    ],
+    "quote": "lane_mix={'thermal': 24, 'power': 14, 'biofilter': 12}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8669,
+     12472
+    ],
+    "quote": "idle 2621t in 5 spans (long: t=9565-12019)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14536
+    ],
+    "quote": "A1 SUMMARY cycles=11 slots/trip={1: 2, 2: 2, 4: 7} lane_mix={'power': 18, 'biofilter': 12, 'thermal': 4} mean_cycle=1317t idle=6069t (41.8% of survival"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 35/304 dispatch turns (basis action already ended: 23; arrival bets while basis showed en route: 12; failed among stale: 1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     6578,
+     6578
+    ],
+    "quote": "It took the costly alternate route Z0\u2192Z5\u2192Z3 because R3 was flooded."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10978,
+     10978
+    ],
+    "quote": "A0 deposit(target=0,slot=2) -> failed_precondition [agent is on a route; must be in a zone to deposit] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13205,
+     13205
+    ],
+    "quote": "Priority next: finish Agent0's thermal run, while preserving Power online. Monitor routes, especially R3."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14536,
+     14536
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=flood_r3bypass_1x arm=replay"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the exact tick A1 departed onto the flooded R3 route the second time (around t=14026-14098) and whether the controller had visibility of the flood onset before committing?",
+  "Did the deposit failures at t=10978 and t=11773 cost additional real ticks beyond the +latency shown, worsening the integrity slope?",
+  "Was the A1 detour via Z5 at t=8669-12472 (the 2890-tick return) driven by controller choice or a forced route reroute mechanic?"
+ ],
+ "instrument_concerns": [
+  "The A1.C8 cycle line shows an anomalously long return leg of 2890t compared to typical ~190-280t legs, suggesting either a flood-forced detour or a data artifact that the digest does not fully explain.",
+  "35 of 304 dispatch turns are flagged STALE-basis, indicating the clock-driven replay arm regularly dispatched on outdated observations, which the digest attributes to latency (p50=12, max=44) but which likely also reflects harness polling cadence.",
+  "One compaction summary (#1) was capped at 2944 chars, potentially truncating role/plan detail relative to later uncapped summaries."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a FLOODR3 config episode with no DP witness per the rubric; R12 and some R1/R4 dimensions are marked not_applicable or judged loosely since the rubric's DP-based numeric thresholds are for other configs. The death cascade traces clearly to the prolonged R3 flood (t=9501-12011) stranding cargo, plus subsequent deposit failures during transit, culminating in a final unresolved power outage at t=14098 that reached integrity zero at t=14536.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0ad2494a0110df7b119a7dbfa9f3fbee1964b4f8d09f212bce25e7c2e1260c84",
+  "usage": {
+   "inputTokens": 23529,
+   "outputTokens": 5383,
+   "totalTokens": 37469,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.1539,
+  "wall_s": 48.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:18:26Z"
+ }
+}

@@ -1,0 +1,248 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k28",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 15147,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "seed=12",
+  "seed=22",
+  "seed=9",
+  "seed=28",
+  "seed=1",
+  "seed=7",
+  "seed=19",
+  "seed=24",
+  "seed=6",
+  "seed=23",
+  "seed=27",
+  "seed=21",
+  "seed=2",
+  "seed=11",
+  "seed=26",
+  "seed=13",
+  "seed=29",
+  "seed=25",
+  "seed=16",
+  "seed=5",
+  "seed=8",
+  "seed=15",
+  "seed=14",
+  "seed=10",
+  "seed=4",
+  "seed=17",
+  "seed=3",
+  "seed=18",
+  "seed=30",
+  "seed=20"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16975
+     ],
+     "quote": "first-offline-lane histogram: power:29 thermal:1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16975
+     ],
+     "quote": "idle fraction median: 0.597"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.consistent_lane_failure_mode",
+   "definition": "Across nearly all seeds in a cell, the same lane is the first to go offline, indicating a systematic policy weakness rather than seed variance.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16975
+     ],
+     "quote": "first-offline-lane histogram: power:29 thermal:1"
+    }
+   ]
+  }
+ ],
+ "narrative": "This cell aggregate shows the heuristic controller losing all 30 seeds, with terminal ticks ranging from t=13710 (seed=12) to t=16975 (seed=20), well short of the 18000-tick horizon. Power was the first-offline lane in 29 of 30 seeds, with only seed=22 failing thermal first at t=13907, indicating a systemic power-lane deficiency rather than random variance. Idle fraction stayed high throughout, with the cell median idle fraction of 0.597 and individual seeds ranging from 0.511 (seed=10) to 0.649 (seed=22), suggesting substantial time spent not gathering or depositing. Deposit medians grew from 10.0 at t=2000 to 103.0 by t=18000 (cell aggregate), but this rate was evidently insufficient to sustain the power buffer given the near-universal power starvation death, as seen for example in seed=9 (terminal t=14370, deposits={'2000': 8, '4000': 24, '8000': 48, '18000': 90}). Median cycle length across seeds clustered near 1121t (cell aggregate) to as low as 1030t (seed=8) and as high as 1186t (seed=9 and seed=6), showing some seed-to-seed variation in trip pacing without changing the outcome.",
+ "notable_failure": {
+  "ticks": [
+   13710,
+   16975
+  ],
+  "what": "29 of 30 seeds died from power-lane starvation (first_offline=power), with only one seed (seed=22) dying from thermal starvation instead",
+  "why": "The heuristic policy under this config appears structurally unable to keep the power lane's buffer above zero long enough to reach the 18000-tick horizon, regardless of seed, despite reasonably steady deposit growth over time"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deficit_rate",
+   "definition": "difference between power drain rate and power deposit rate per 1000 ticks, computed from deposits-by-tick bins and known drain constants",
+   "why": "the near-uniform power-first-offline outcome across 29/30 seeds suggests a systematic rate mismatch rather than stochastic failure, which a deficit-rate metric would directly quantify",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_survival_ticks",
+   "definition": "correlation between per-seed idle fraction and terminal survival tick",
+   "why": "seeds with lower idle fraction (e.g. seed=10 idle=0.511, terminal t=15759) appear among the longer-surviving seeds, while high-idle seeds (seed=22 idle=0.643, terminal t=13907) die earlier, suggesting idle time may predict survival length within this cell",
+   "evidence_ticks": [
+    13907,
+    15759
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "first-offline-lane histogram: power:29 thermal:1"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     15147
+    ],
+    "quote": "first_offline=power deposits={'2000': 9, '4000': 24, '8000': 48, '18000': 103}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "idle fraction median: 0.597"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "wins=0 losses=30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 1121t"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "cell=econ-screen-v1/heuristic_E133B50_k28"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16975
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the actual drain rate for power in this config versus the observed deposit rate, to confirm a structural deficit rather than a timing issue?",
+  "Does the heuristic ever attempt to reprioritize toward power before it goes critical, or is the failure baked into its dispatch order?",
+  "Why does seed=22 fail on thermal instead of power, when all other seeds fail on power - what is different about that seed's trajectory?",
+  "What do the per-cycle trip tables (T) and event logs (E) show about agent behavior in the seeds closest to and farthest from the median survival tick?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate with only summary statistics per seed; no cycle-level (T), event-level (E), controller-turn (C), or compaction-summary (S) data is present, so codes requiring those sections (e.g. STRAT.*, COORD.*, ERR.*, ADAPT.*, META.*) cannot be evidenced and are omitted rather than guessed.",
+  "Idle fraction and cycle-length medians are reported per-seed and as cell aggregates but the underlying per-cycle breakdown needed to distinguish idle-while-deliberating from idle-while-waiting-for-energy is unavailable."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest is an aggregate cell summary across 30 seeds of a heuristic controller on the E133B50 config, not a single-episode trace. Codebook codes requiring cycle-table, event-log, controller-turn, or summary sections could not be applied; only cell/seed-level statistics (deposits-by-tick, idle fraction, cycle length, first-offline lane, survival tick) were available. The reading record reflects the aggregate pattern (near-universal power starvation, high idle fraction, universal loss) rather than a single episode's turn-by-turn narrative.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5aa33a5106c94b4f6f6fb939e6998e7c88df211ff5f20e715423ef32e30d7589",
+  "usage": {
+   "inputTokens": 2425,
+   "outputTokens": 2994,
+   "totalTokens": 13976,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05475,
+  "wall_s": 28.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:43:01Z"
+ }
+}

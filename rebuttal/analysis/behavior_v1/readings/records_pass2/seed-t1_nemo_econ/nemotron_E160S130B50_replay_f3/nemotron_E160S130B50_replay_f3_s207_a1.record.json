@@ -1,0 +1,461 @@
+{
+ "unit_id": "seed-t1_nemo_econ/nemotron_E160S130B50_replay_f3/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4332,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      44,
+      964
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      965,
+      2100
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4332
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 4, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      4332
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'thermal': 1, 'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1580,
+      1580
+     ],
+     "quote": "t=1580 power first < 25% of max (12.45/50)"
+    },
+    {
+     "ticks": [
+      1611,
+      1611
+     ],
+     "quote": "A1 move_to(target_zone=0) -> pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4332
+     ],
+     "quote": "decision=175 dispatch=40 dispatch_all=40 observe=134"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      250
+     ],
+     "quote": "longest consecutive observe run: 16 turns, 188 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      3525,
+      3525
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3; inv [cryo5,-,-,-]; station 0/2; can_gather=[10] can_process=0 can_deposit=0 (basis t=3444)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      631,
+      631
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +23t STALE(arrival_bet,age=44)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      3905,
+      3905
+     ],
+     "quote": "Energy: 1.817 (almost exhausted)"
+    },
+    {
+     "ticks": [
+      4045,
+      4045
+     ],
+     "quote": "It still has 0 energy (exhausted, moving at half speed) and 5 CryoCrystal in slot 0."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3852,
+      4332
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 R4>Z3@0.44 move:pending"
+    },
+    {
+     "ticks": [
+      4212,
+      4332
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z1@0.95 move:pending, A1 R3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4332,
+      4332
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3525,
+      3525
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1580,
+      1580
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      3489,
+      3489
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      43,
+      43
+     ],
+     "quote": "Let me send one agent to Zone 3 for CryoCrystal (power) and another to Zone 1 for GeothermalOre (thermal) to start balancing the resources."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.wait_polling_during_terminal_collapse",
+   "definition": "the controller repeatedly issues observe() turns while buffers drop to zero and integrity collapses, without dispatching a corrective action",
+   "evidence": [
+    {
+     "ticks": [
+      3998,
+      4319
+     ],
+     "quote": "A0 observe() -> ok +28t [T 0.00 P 0.00 B 8.08]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a sound plan at t=43, sending A0 to Zone 3 for CryoCrystal (power) and A1 to Zone 1 for GeothermalOre (thermal), and both agents completed several power-focused deposit cycles between t=707 and t=3110. A stale-basis process dispatch occurred at t=631 (STALE(arrival_bet,age=44)) and a failed_precondition process error at t=3525 wasted turns while thermal and power buffers were already critical. Both subsystems went offline in close succession, thermal at t=3852 and power at t=3873, triggering an integrity collapse from 100.0 to 0.0 over 22 steps by t=4332. In the terminal segment (t=3998 to t=4319) the controller issued a long run of observe() calls while A1 crawled back to the outpost at zero energy and A0 wandered to Zone 1 for GeothermalOre, arriving too late to matter, and the episode ended in a multi-lane collapse death at t=4332.",
+ "notable_failure": {
+  "ticks": [
+   3525,
+   4332
+  ],
+  "what": "A slot-misread process failure at t=3525 wasted a turn while both thermal and power were already critical; thermal went offline at t=3852 and power at t=3873/4212, and the controller spent the terminal segment (t=3998-4319) mostly observing rather than accelerating recovery, leading to death at t=4332",
+  "why": "the model's return trips took hundreds of ticks each while it polled with observe() during transit instead of front-loading larger batches or preemptively refilling power, which had the shortest runway from t=43 onward"
+ },
+ "turning_point_tick": 3852,
+ "metric_ideas": [
+  {
+   "name": "observe_to_dispatch_ratio_terminal",
+   "definition": "ratio of observe turns to dispatch turns in the final N ticks before death, from the C and X sections",
+   "why": "the terminal segment t=3998-4319 shows 13 observe turns versus 2 dispatch turns while both lanes were offline, suggesting decision inefficiency worsened exactly when speed mattered most",
+   "evidence_ticks": [
+    3998,
+    4319
+   ]
+  },
+  {
+   "name": "runway_at_dispatch",
+   "definition": "buffer/drain_rate computed at each dispatch tick for the lane being served, compared against the other two lanes' runway at the same tick",
+   "why": "the model explicitly computed runway once (t=43) but never revisited it as power's runway collapsed relative to thermal's slower drain",
+   "evidence_ticks": [
+    43,
+    1603
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3852,
+     4332
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4332
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3852,
+     4332
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 R4>Z3@0.44 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4332
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 4, 'thermal': 1}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4332
+    ],
+    "quote": "idle=2212t (51.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:8 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4332
+    ],
+    "quote": "decision=175 dispatch=40 dispatch_all=40 observe=134"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4332
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3525,
+     3525
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1580,
+     1580
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3852,
+     4332
+    ],
+    "quote": "integrity 100.0->0.0 over 22 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4332
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the failed_precondition at t=3525 caused by genuine slot indexing confusion or a transient state-basis mismatch (STALE flag not shown on that line)?",
+  "What was A1's energy trajectory before t=3852 that led to near-zero energy and half-speed movement during the terminal collapse?",
+  "Did the compaction at t=1580 or t=3489 erase the explicit lane-assignment plan stated at t=43, contributing to the later drift toward thermal gathering at t=3956 despite power being more critical?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries are unavailable (t=1580, t=3489), removing any window into the model's stated plan continuity across compactions",
+  "A malformed function-call artifact appears in the E.5 log line at t=1845 (garbled parameter/agent_id tags), suggesting a logging or tool-call parsing issue rather than a model action",
+  "The terminal segment shows 13 consecutive observe() turns (t=3998-4319) while buffers were already at zero, indicating the controller's decision loop kept advancing simulated time via observes rather than committing to time-saving action, consistent with TURN.observe_heavy compounding the loss under the replay clock"
+ ],
+ "confidence": "high",
+ "reader_notes": "The episode shows a coherent initial plan (t=43) that decayed under repeated stale/slot-related process errors and heavy observe polling, with both agents converging on late, ineffective moves (A0 to Zone 1 for thermal at t=3956, A1 crawling home at near-zero energy) as thermal and power lanes both failed within 21 ticks of each other (t=3852, t=3873). The digest's terminal segment is unusually rich and supports a clear notable_failure and turning_point citation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8f5adaea8bbf86ee53427da6699e969f9c3a6508da0d383bd83a5c2ee810584e",
+  "usage": {
+   "inputTokens": 20019,
+   "outputTokens": 4535,
+   "totalTokens": 33111,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.13065,
+  "wall_s": 39.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:20:49Z"
+ }
+}

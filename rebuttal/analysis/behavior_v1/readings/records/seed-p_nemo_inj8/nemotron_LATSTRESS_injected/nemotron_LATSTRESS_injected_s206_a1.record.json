@@ -1,0 +1,423 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1183,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      45,
+      492
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      493,
+      998
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1183
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1183
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1183
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1183
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      679,
+      679
+     ],
+     "quote": "t=679 power first < 10% of max (1.27/30)"
+    },
+    {
+     "ticks": [
+      732,
+      732
+     ],
+     "quote": "t=732 power OFFLINE (buffer 0.00) | agents: A0 R3>Z0@0.09 move:pending, A1 Z1 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      732,
+      944
+     ],
+     "quote": "t=732-944 power OFFLINE 212t"
+    },
+    {
+     "ticks": [
+      1032,
+      1183
+     ],
+     "quote": "t=1032-1183 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1183,
+      1183
+     ],
+     "quote": "t=1183 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1101,
+      1183
+     ],
+     "quote": "t=1101-1183 thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z1 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      732,
+      973
+     ],
+     "quote": "t=732-973 E.2 integrity 100.0->63.1 over 10 steps (declining)"
+    },
+    {
+     "ticks": [
+      1032,
+      1183
+     ],
+     "quote": "t=1032-1183 E.7 integrity 63.1->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      44,
+      44
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1041,
+      1041
+     ],
+     "quote": "I can see that Agent 0 has arrived at Zone 3, but unfortunately the power subsystem has gone offline again (buffer: 0.0/30) while the agent was en route."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      998,
+      998
+     ],
+     "quote": "t=998 A0 move_to(target_zone=3) -> pending +25t [T 2.35 P 0.80 B 8.97]"
+    },
+    {
+     "ticks": [
+      1032,
+      1032
+     ],
+     "quote": "power subsystem has gone offline again (buffer: 0.0/30) while the agent was en route"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=44 and split roles by lane, with A0 running single-slot power (CryoCrystal) trips and A1 running single-slot thermal (GeothermalOre) trips throughout the episode. Power first went offline at t=732 and was briefly restored by t=944, but the same slow single-slot cycling (each round taking roughly 400-500 ticks) meant power dropped offline again at t=1032, and thermal followed at t=1101, producing a two-lane collapse (t=1101-1183) that integrity could not survive. Biofilter was never critical and never served, reflecting a rubric-consistent focus on the binding lane but at a batch size (1 slot per trip) far below the DP ideal of 4, which left throughput too low to outrun the ramping drains under the injected latency. Integrity fell from 100 to 0 in two declining segments (t=732-973 and t=1032-1183), and the episode terminated in death at t=1183 with both power and thermal offline.",
+ "notable_failure": {
+  "ticks": [
+   1032,
+   1183
+  ],
+  "what": "Power went offline a second time at t=1032 while both agents were en route, and thermal joined it offline at t=1101, producing a two-lane collapse that drained integrity to zero by t=1183.",
+  "why": "Single-slot (batch1) gathering trips combined with long round-trip cycle times (roughly 380-490 ticks per cycle) meant the lanes' runway was consistently shorter than the time needed to complete a full gather-process-deposit cycle under the injected latency, so recovery from the first offline event (t=732-944) bought only a brief respite before the same pattern repeated and both lanes failed together."
+ },
+ "turning_point_tick": 1032,
+ "metric_ideas": [
+  {
+   "name": "cycle_time_vs_lane_runway_ratio",
+   "definition": "ratio of mean_cycle (from agent SUMMARY) to the binding lane's runway (buffer/drain_rate) at cycle start, computed per cycle from T table and M milestones",
+   "why": "This episode shows cycle times (~380-490t) exceeding the power lane's short runway (~1.27/30 at t=679, drain 0.03936/tick), directly causing repeated offline events despite correct lane prioritization.",
+   "evidence_ticks": [
+    679,
+    732,
+    1032,
+    1101
+   ]
+  },
+  {
+   "name": "single_slot_batch_penalty",
+   "definition": "fraction of cycles with slots_used=1 versus the config's DP batch_size=4, weighted by per-dispatch latency cost",
+   "why": "Both agents ran modal batch1 trips (slots/trip={1:3}) for the entire episode, meaning far more dispatches per unit of resource delivered than the DP-ideal batch-4 strategy, compounding the injected latency cost.",
+   "evidence_ticks": [
+    45,
+    493,
+    999
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1032,
+     1183
+    ],
+    "quote": "t=1032-1183 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1183
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1101,
+     1183
+    ],
+    "quote": "t=1101-1183 thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z1 gather:started"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1183
+    ],
+    "quote": "t=0-1183 no compactions"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1183
+    ],
+    "quote": "idle=1040t (87.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1183
+    ],
+    "quote": "realized_gap=47.12 cv=0.59"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     44,
+     44
+    ],
+    "quote": "Zones 5-6: Resources locked (require thaw>=0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1183
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1183
+    ],
+    "quote": "t=0-1183 compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1183,
+     1183
+    ],
+    "quote": "t=1183 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1183
+    ],
+    "quote": "mean_cycle=379t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the model ever consider batching more than 1 slot per trip, or was it constrained by node supply / harness settings?",
+  "What is the exact realized dispatch gap distribution that produced the 47.12 mean, and did specific dispatches exceed the LATSTRESS holdable gap of 8.8 by orders of magnitude?",
+  "Was biofilter ever at meaningful risk, or did the model correctly deprioritize it for the entire run?"
+ ],
+ "instrument_concerns": [
+  "The reasoning narration lags the actual tick by small offsets (e.g., R.20 references 'Tick 449' at t=492), suggesting the model's internal tick tracking is approximate and could mislead its own runway estimates.",
+  "The single-slot batching (slots/trip={1:3} for both agents) despite CryoCrystal/GeothermalOre nodes plausibly having supply for larger gathers is not explained by any node-depletion event in the digest; it may reflect a harness or prompt constraint rather than a deliberate strategy."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a LATSTRESS injected-latency loss with correct lane-priority reasoning (power identified as shortest runway from t=44) but fatally slow single-slot cycling (mean_cycle ~375-380t against a config where loop~50t and holdable gap ~8.8). The model narrates its own crisis awareness clearly (t=744, t=1129, t=1175) but cannot close the gap once round-trip time exceeds the drain-imposed runway, producing a relapse-then-collapse pattern (power recovers t=944, then power and thermal both go offline by t=1101-1183).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "37863d4ef3952de3527455102e1aff56e9150fe57987feaaf153ae59eb0a53d5",
+  "usage": {
+   "inputTokens": 14686,
+   "outputTokens": 4237,
+   "totalTokens": 29724,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.23462,
+  "wall_s": 39.6,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.reactive_refill: t=732 power OFFLINE (buffer 0.00) | agents: A0 R3>Z0@0.09 mo"
+  ],
+  "read_at": "2026-09-10T14:49:15Z"
+ }
+}

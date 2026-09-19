@@ -1,0 +1,475 @@
+{
+ "unit_id": "env-terra-r3bypass/terra_FLOODR3_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 14902,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      733
+     ],
+     "quote": "gather x4 node8x4 ore 20u"
+    },
+    {
+     "ticks": [
+      734,
+      1361
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14902
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={3: 1, 4: 10} lane_mix={'thermal': 17, 'power': 15, 'biofilter': 11}"
+    },
+    {
+     "ticks": [
+      0,
+      14902
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={3: 1, 4: 10} lane_mix={'power': 23, 'biofilter': 13, 'thermal': 7}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      9133,
+      10165
+     ],
+     "quote": "gather x4 node8x2 node9x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5983,
+      7772
+     ],
+     "quote": "A0 traveled Z0\u2192Z5\u2192Z3\u2192Z4 (R5+R7+R4) because R3 flooded, taking tick 5983\u21926644"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      9467,
+      13293
+     ],
+     "quote": "RETARGET t=12300>Z4 | gather x4 node12x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      7370,
+      7436
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      14902,
+      14902
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      14225,
+      14225
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 R3 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      14225,
+      14902
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 R3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1329,
+      1329
+     ],
+     "quote": "Plan: maintain buffers via parallel full-inventory resource loops. Use A0 primarily for CryoCrystal/power, A1 primarily for Xenoflora/biofilter"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      13292,
+      13292
+     ],
+     "quote": "Critical flood lesson:"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      11499,
+      11499
+     ],
+     "quote": "power first < 25% of max (11.70/50)"
+    },
+    {
+     "ticks": [
+      9467,
+      13293
+     ],
+     "quote": "RETARGET t=12300>Z4"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.flood_forced_route_freeze",
+   "definition": "an agent already committed to a flooded route becomes frozen mid-transit and must be re-dispatched once the route reopens",
+   "evidence": [
+    {
+     "ticks": [
+      9467,
+      12299
+     ],
+     "quote": "A1 was frozen on it at ~18% progress with movement action consumed. Once route became traversable at 12299, reissuing `move_to(A1, Z4)` resumed it successfully."
+    }
+   ]
+  },
+  {
+   "code": "EMG.flood_triggered_power_collapse",
+   "definition": "a flood window on the power-carrying route directly precedes the power buffer reaching zero and integrity loss",
+   "evidence": [
+    {
+     "ticks": [
+      9737,
+      13075
+     ],
+     "quote": "route R3 traversable True->False"
+    },
+    {
+     "ticks": [
+      13075,
+      13195
+     ],
+     "quote": "integrity 100.0->73.1 over 5 steps (declining)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran a stable paused-mode parallel-lane strategy with A0 mainly on thermal/power crystal runs and A1 mainly on power/biofilter through t=13293, using consistent 4-slot batches (e.g. t=2-733 gather x4 node8x4). A recurring R3 flood (first at t=5019-7699, then t=9737-12299, then t=14024 onward) repeatedly cut off the direct power route, forcing a costly Z0-Z5-Z3-Z4 detour at t=5983-7772 and freezing A1 mid-transit during the second flood window (t=9467-12299), which the controller recognized and resumed at t=12299 (RETARGET t=12300). Power first dropped below 25% at t=11499 and below 10% at t=12640, going fully offline at t=13075-13196 and causing integrity's first drop to 73.1 by t=13195. The third flood onset at t=14024 trapped A1 on route again (A1 R3 move) just as power hit zero a second time at t=14225, and this final offline interval never recovered, draining integrity from 73.1 to 0.0 by t=14902. The controller's compaction summaries at t=13292 explicitly flagged the flood/power interaction as a 'critical flood lesson' but the third flood recurrence still killed the run.",
+ "notable_failure": {
+  "ticks": [
+   14024,
+   14902
+  ],
+  "what": "A1 was caught traveling on route R3 (A1 R3 move) exactly as the third flood onset occurred at t=14024, coinciding with power buffer hitting zero at t=14225 and never recovering before integrity reached zero at t=14902.",
+  "why": "Despite the compaction summary at t=13292 documenting the flood-power interaction as a lesson, the controller dispatched or allowed A1 to remain committed to R3 travel through the third flood window with power already critically low, producing an unrecoverable offline interval."
+ },
+ "turning_point_tick": 14024,
+ "metric_ideas": [
+  {
+   "name": "flood_window_dispatch_risk",
+   "definition": "count of dispatches/moves issued on a flood-affected route within N ticks before a flood onset event, cross-referenced with the affected lane's buffer level at that time",
+   "why": "This episode shows the fatal move (A1 R3 move) landing exactly at flood onset t=14024 while power was already near critical, suggesting the controller did not check remaining buffer runway against flood recurrence timing (floods recurred every 4500 ticks per header disaster schedule).",
+   "evidence_ticks": [
+    14024,
+    14225,
+    14902
+   ]
+  },
+  {
+   "name": "offline_interval_recovery_gap",
+   "definition": "ticks between an offline lane going back online and the next offline event for the same lane, from M offline lines",
+   "why": "The first power outage (t=13075-13196) recovered quickly but the second (t=14225 onward) never recovered, showing recovery speed alone predicts survival better than outage frequency.",
+   "evidence_ticks": [
+    13075,
+    13196,
+    14225,
+    14902
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14225,
+     14902
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 R3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     14902
+    ],
+    "quote": "A0 SUMMARY cycles=11 slots/trip={3: 1, 4: 10}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12300,
+     12300
+    ],
+    "quote": "t=12300 70% T=24.5/50 P=5.1/50 B=35.7/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14902
+    ],
+    "quote": "M. BUFFER MILESTONES"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14902
+    ],
+    "quote": "idle=6263t (42.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:34 A1:34"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     14902
+    ],
+    "quote": "turns: decision=521 dispatch=295 dispatch_all=295 observe=10 clock=215 get_rules=0 no_tool=1 fail=1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5983,
+     7772
+    ],
+    "quote": "A0 traveled Z0\u2192Z5\u2192Z3\u2192Z4 (R5+R7+R4) because R3 flooded"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7370,
+     7370
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13292,
+     13292
+    ],
+    "quote": "Critical flood lesson:"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13075,
+     14902
+    ],
+    "quote": "power OFFLINE 121t | at onset: A0 Z0 deposit, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14902
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was A1's move to R3 at t=14024 a fresh dispatch by the controller or a continuation of a prior in-flight command, and did the controller have visibility into the imminent flood onset before dispatching?",
+  "What was the exact power buffer trajectory between t=13196 (recovery) and t=14225 (second offline) to see whether the controller had any window to react before the third flood?",
+  "Did the controller ever consider holding A1 at Z0 rather than sending it toward Z4 given the recurring flood pattern at t=5019, t=9737, t=14024 (roughly every 4500 ticks)?"
+ ],
+ "instrument_concerns": [
+  "The step list is compressed to a sidecar (digest_version=1.1 compressed=X step list moved to sidecar), so exact per-tick agent decisions between compactions are not fully visible in this digest.",
+  "E.1 reports 20/296 stale-basis dispatches but individual STALE flags are only in the sidecar step list, limiting direct verification of LAT.command_starvation or ERR.stale_dispatch beyond the aggregate count.",
+  "Compaction #4 at t=7436 was summary=CAPPED (2809 chars kept), truncating some detail about the flood detour and power expedition mid-summary."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm FLOODR3 episode where the model largely executed a sound role-split, full-batch strategy but was defeated by the third recurrence of the same flood mechanic that it had already identified and discussed in its own compaction summary at t=13292. The proximate cause of death is the coincidence of A1 being on the flooded route (A1 R3 move) exactly as power hit zero for the second, unrecovered time. Behavior codes here draw heavily on M and E sections since R section is sparse (only one reasoning entry, t=8342).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "53d611dbb12d8ef4a17add6eea74218d483953ac833e4d45d64c26555f77aeb5",
+  "usage": {
+   "inputTokens": 15164,
+   "outputTokens": 4828,
+   "totalTokens": 28549,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12048,
+  "wall_s": 45.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:18:00Z"
+ }
+}

@@ -1,0 +1,426 @@
+{
+ "unit_id": "seed-p_luna_inj16/luna_LATSTRESS_injected/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1195,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      671,
+      998
+     ],
+     "quote": "gather x1 node8 xeno"
+    },
+    {
+     "ticks": [
+      999,
+      1195
+     ],
+     "quote": "gather x1 node7 ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1195
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 2, 2: 1} lane_mix={'thermal': 3, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1195
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 2: 1} lane_mix={'power': 3, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1195
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 2, 2: 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1195
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 2: 1}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1038,
+      1038
+     ],
+     "quote": "A0 gather(resource_node=7) -> started +20t STALE(arrival_bet,age=39)"
+    },
+    {
+     "ticks": [
+      1073,
+      1073
+     ],
+     "quote": "A1 gather(resource_node=7) -> started +34t STALE(arrival_bet,age=55)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1074,
+      1195
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather, A1 Z1 gather:started"
+    },
+    {
+     "ticks": [
+      1101,
+      1195
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 R0>Z0@0.07 move:pending, A1 Z1 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      815,
+      977
+     ],
+     "quote": "power OFFLINE 162t | at onset: A0 Z0 move, A1 R3>Z0@0.09 move:pending"
+    },
+    {
+     "ticks": [
+      1074,
+      1195
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather, A1 Z1 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1195,
+      1195
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      815,
+      1195
+     ],
+     "quote": "integrity 100.0->71.6 over 8 steps (declining)"
+    },
+    {
+     "ticks": [
+      1074,
+      1195
+     ],
+     "quote": "integrity 71.6->0.0 over 6 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1073,
+      1073
+     ],
+     "quote": "A1 gather(resource_node=7) -> started +34t STALE(arrival_bet,age=55)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      1038,
+      1038
+     ],
+     "quote": "A0 gather(resource_node=7) -> started +20t STALE(arrival_bet,age=39) [T 1.06 P 0.52 B 10.53]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_low_yield",
+   "definition": "both agents show idle fractions above 75 percent of survival while completing only three cycles each.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1195
+     ],
+     "quote": "idle=967t (80.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1195
+     ],
+     "quote": "idle=903t (75.6% of survival; threshold 3t of loop 50t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with balanced dispatching (t=0-350 dispatch balance A0:4 A1:4) as both agents cycle thermal/biofilter and power lanes respectively, but power and thermal buffers deplete quickly (t=447 power first < 25% of max, t=773 thermal first < 25% of max). Power goes offline for 162 ticks (t=815-977) and briefly recovers, but the recovery is fragile: it drops offline again at t=1074 and never returns, followed by thermal going offline at t=1101, producing a multi-lane collapse. Idle spans dominate both agents' cycles throughout (t=96-156, t=252-309, t=698-747, t=903-976), and stale arrival-bet dispatches recur near the end (t=1038, t=1073), reflecting decisions made on outdated positional assumptions under the clock. Integrity bleeds from 100 at t=815 to 0 by t=1195, ending in DEATH with both thermal and power offline at the horizon (t=1195).",
+ "notable_failure": {
+  "ticks": [
+   1074,
+   1195
+  ],
+  "what": "power goes offline a second time at t=1074 and thermal follows at t=1101, both remaining offline through death at t=1195, while agents were mid-gather (A0 Z1 gather, A1 Z1 gather:started) rather than servicing the failing lanes.",
+  "why": "the controller had already recovered power once (t=815-977) but committed both agents to gathering trips instead of prioritizing the still-fragile power lane, and the resulting round trip exceeded the lane's remaining runway, leading to irrecoverable multi-lane collapse."
+ },
+ "turning_point_tick": 1074,
+ "metric_ideas": [
+  {
+   "name": "recovered_lane_relapse_gap",
+   "definition": "ticks between a lane's ONLINE recovery event and its next OFFLINE event, computed from consecutive M offline-interval lines for the same lane",
+   "why": "this episode shows power recovering at t=977 only to relapse at t=1074, a gap of 97 ticks that preceded fatal collapse",
+   "evidence_ticks": [
+    977,
+    1074
+   ]
+  },
+  {
+   "name": "stale_arrival_bet_rate_near_death",
+   "definition": "fraction of dispatch turns flagged STALE(arrival_bet) in the terminal segment versus the full episode, from E.2 and step list STALE flags",
+   "why": "stale arrival-bet dispatches cluster in the terminal segment (t=1038, t=1073) coincident with the fatal double lane offline",
+   "evidence_ticks": [
+    1038,
+    1073
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1195,
+     1195
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     671,
+     998
+    ],
+    "quote": "gather x1 node8 xeno"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1039,
+     1039
+    ],
+    "quote": "30% T=1.1/30 P=0.5/30 B=10.5/30 I=71.6"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1195
+    ],
+    "quote": "deposit(target=0,slot=2) -> success +23t [T 11.70 P 6.46 B 14.80]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1195
+    ],
+    "quote": "idle=967t (80.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 13/33 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1195
+    ],
+    "quote": "digest_version=1.1 est_tokens=2651"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "basis action already ended: 6; arrival bets while basis showed en route: 7"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     815,
+     1195
+    ],
+    "quote": "power OFFLINE 162t | at onset: A0 Z0 move, A1 R3>Z0@0.09 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1195
+    ],
+    "quote": "mean_cycle=371t idle=967t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the two gather dispatches at t=1038 and t=1073 (both flagged STALE arrival_bet, targeting node7) a deliberate coordinated choice or independent controller errors?",
+  "What was the exact deposit amount and timing that closed the first power offline interval at t=977, and could an earlier deposit have prevented the second offline at t=1074?"
+ ],
+ "instrument_concerns": [
+  "13 of 33 dispatch turns are flagged STALE, indicating the injected latency arm regularly causes decisions to be based on outdated world state, which may inflate apparent controller error relative to a paused arm.",
+  "The compressed digest shows only 3 cycles per agent over 1195 ticks; low turn counts make some codebook thresholds (e.g. STRAT.batch modal computation) marginal given only 2-3 cycle lines per agent."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, truncated-by-death episode (1195 of 3500 horizon ticks) with only 3 cycles per agent. The power lane relapse pattern (recover at t=977, fail again at t=1074) alongside near-simultaneous thermal failure at t=1101 is the clearest signal; stale arrival-bet dispatches cluster in exactly this terminal window, suggesting the injected latency directly contributed to the fatal double-lane collapse rather than a straightforward resource-management failure alone.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "11bc3d0faa0ec087ab958a1131f4365d996ba15fb1b65591d7b8ddce8368f073",
+  "usage": {
+   "inputTokens": 6366,
+   "outputTokens": 4209,
+   "totalTokens": 21376,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.08547,
+  "wall_s": 36.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:34:58Z"
+ }
+}

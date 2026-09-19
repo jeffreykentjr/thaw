@@ -1,0 +1,554 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f3/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1479,
+      2528
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      3371,
+      4387
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      10611,
+      10611
+     ],
+     "quote": "t=10611 power first < 10% of max (4.99/50)"
+    },
+    {
+     "ticks": [
+      12126,
+      13847
+     ],
+     "quote": "gather x2 node7 node8 ore/xeno 10u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1899,
+      12694
+     ],
+     "quote": "power first < 25% of max (12.43/50)"
+    },
+    {
+     "ticks": [
+      12694,
+      13142
+     ],
+     "quote": "power OFFLINE 448t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 23, 'power': 16, 'biofilter': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 29, 'biofilter': 18, 'thermal': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      3622,
+      4521
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      2529,
+      3370
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=1278 dispatch=354 dispatch_all=355 observe=921"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      11008,
+      11375
+     ],
+     "quote": "longest consecutive observe run: 28 turns, 367 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2842,
+      2842
+     ],
+     "quote": "STALE basis t=2820 showed gather in flight, ended ~t=2826"
+    },
+    {
+     "ticks": [
+      12925,
+      12925
+     ],
+     "quote": "STALE basis t=12913 showed process in flight, ended ~t=12914"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      7731,
+      7731
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=7744)"
+    },
+    {
+     "ticks": [
+      16221,
+      16221
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight (est end t=16226)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12694,
+      13142
+     ],
+     "quote": "power OFFLINE 448t | at onset: A0 R0>Z0@0.39 move:pending, A1 R4 move"
+    },
+    {
+     "ticks": [
+      13874,
+      14360
+     ],
+     "quote": "power OFFLINE 486t | at onset: A0 R3 move, A1 R4>Z3@0.27 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      12694,
+      14360
+     ],
+     "quote": "t=14360 integrity floor 5.50"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      13142,
+      13142
+     ],
+     "quote": "power back ONLINE (offline since t=12694)"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1170,
+      1170
+     ],
+     "quote": "Use Agent 0 primarily for GeothermalOre\u2192HeatCell and Agent 1 for XenofloraSample\u2192FilterCompound"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      13792,
+      13792
+     ],
+     "quote": "A previous accidental process command on-route interrupted movement and caused wasted time; movement had to be reissued. Avoid this."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.power_lane_under_provisioning",
+   "definition": "power lane consistently receives disproportionately fewer deposits relative to its drain rate, causing repeated near-offline crises despite explicit prioritization statements.",
+   "evidence": [
+    {
+     "ticks": [
+      1899,
+      1899
+     ],
+     "quote": "power first < 25% of max (12.43/50)"
+    },
+    {
+     "ticks": [
+      10611,
+      10611
+     ],
+     "quote": "power first < 10% of max (4.99/50)"
+    },
+    {
+     "ticks": [
+      12694,
+      14360
+     ],
+     "quote": "power OFFLINE 486t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established an explicit lane plan at t=1170 assigning Agent 0 to thermal via GeothermalOre and Agent 1 to power/biofilter via CryoCrystal and Xenoflora, and both agents ran four-slot batching trips through most of the episode, e.g. t=1479-2528 and t=3622-4521. Despite this plan, power's runway steadily eroded from t=1899 (power first below 25%) through t=10611 (below 10%), culminating in two offline intervals at t=12694-13142 and t=13874-14360 that dropped integrity from 100 to a floor of 5.50 by t=14360. The controller repeatedly self-diagnosed the power crisis in its compaction summaries (t=9410, t=10542, t=11685) but the long travel times to Z3/Z4 crystal nodes meant deposits arrived too late to prevent both offline events. After t=14360 integrity never recovered above 5.50, and the episode limped to a win at t=18000 with power still critically low (P=0.1/50 at t=18000), illustrating a WIN.recovered rather than a clean win. Throughout, the controller relied heavily on observe turns (921 of 1278 decisions) including a 28-turn observe run at t=11008-11375, and suffered stale dispatches and in-flight interruptions, e.g. at t=7731 and t=16221.",
+ "notable_failure": {
+  "ticks": [
+   12694,
+   14360
+  ],
+  "what": "Power buffer went offline twice in quick succession (t=12694-13142 and t=13874-14360), dropping integrity from 100 to a floor of 5.50, despite the controller repeatedly naming power as the priority lane in compaction summaries from t=9410 onward.",
+  "why": "Both agents were mid-transit returning from distant crystal nodes (Z3/Z4) when power hit zero; the round-trip travel time to the power-lane resource exceeded the buffer's remaining runway, and the controller's plan to prioritize power could not be executed fast enough given the long routes, as evidenced by 'at onset: A0 R0>Z0@0.39 move:pending, A1 R4 move' and 'A0 R3 move, A1 R4>Z3@0.27 move:pending'."
+ },
+ "turning_point_tick": 12694,
+ "metric_ideas": [
+  {
+   "name": "lane_deposit_lead_time",
+   "definition": "ticks between a lane crossing below 25% of buffer_max and the next deposit into that lane, computed from M milestone lines and deposit lines in the T table",
+   "why": "power crossed 25% at t=1899 but did not recover a healthy buffer until much later, and this lag directly preceded the two offline events at t=12694 and t=13874",
+   "evidence_ticks": [
+    1899,
+    10611,
+    12694,
+    13874
+   ]
+  },
+  {
+   "name": "observe_to_dispatch_ratio_per_cycle",
+   "definition": "ratio of observe turns to dispatch turns within each cycle, from the T table turns field",
+   "why": "cycles like A0.C10 (14 dispatch, 50 observe) and the 28-turn observe run at t=11008-11375 show heavy observe overhead that likely delayed reactive power replenishment",
+   "evidence_ticks": [
+    9438,
+    12125,
+    11008,
+    11375
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12694,
+     14360
+    ],
+    "quote": "power OFFLINE 486t | at onset: A0 R3 move, A1 R4>Z3@0.27 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1479,
+     2528
+    ],
+    "quote": "gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10611,
+     10611
+    ],
+    "quote": "power first < 10% of max (4.99/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=5711t (31.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatch balance A0:24 A1:24"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "STALE-basis dispatches: 32/357 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     4494,
+     4494
+    ],
+    "quote": "Z5/Z6 nodes remain thaw-gated (thaw 0.00; require thaw >=0.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7731,
+     7731
+    ],
+    "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=7744)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1170,
+     17408
+    ],
+    "quote": "Plan: Keep all three subsystem buffers above zero until tick 18000."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14360,
+     14360
+    ],
+    "quote": "t=14360 integrity floor 5.50"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x arm=replay"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider a shorter power-lane route (Z3 node10) consistently over the longer Z4 node11 route to reduce round-trip exposure during the critical power window around t=8000-14000?",
+  "What specifically caused the second power offline at t=13874 so soon after recovery at t=13142 \u2014 was a dispatch decision responsible, or was it purely a supply-timing artifact?",
+  "Were the 3 fail turns (t=1800-3600, t=12600-14400, t=16200-18000 bins) all failed_precondition, and did any contribute directly to the offline events?"
+ ],
+ "instrument_concerns": [
+  "STALE-basis dispatch flags (32/357) indicate the harness's observation basis was frequently outdated at dispatch time, which may have contributed to the interrupt events at t=7731 and t=16221 independent of model reasoning quality.",
+  "The high observe count (921) relative to dispatch (354) suggests the controller was polling heavily; whether this was model-driven caution or a harness requirement to confirm action completion before the next dispatch is unclear from the digest alone."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode is a narrow win: integrity bottomed at 5.50 and never recovered, meaning the outcome hinged on power staying just barely above zero for the remainder of the horizon (P=0.1/50 at t=18000). This is WIN.recovered in letter but effectively a near-loss; the rubric dimensions R1, R3, R5, R7, R9, R11 all show clear shortfalls despite an explicit and reasonable lane-assignment plan (META.plan_explicit) that the controller could not execute fast enough given travel times and its own interrupt/stale-dispatch errors.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "363dc4e955d21447d8208a13f9717a80458bb11eb485dcd8946ccd6e4060fb0c",
+  "usage": {
+   "inputTokens": 26656,
+   "outputTokens": 5106,
+   "totalTokens": 40319,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.15913,
+  "wall_s": 44.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:08:17Z"
+ }
+}

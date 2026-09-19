@@ -1,0 +1,224 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_THAW_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10621,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "the digest provides only a cell-level aggregate table with no per-tick cycle table (T), event log (E), controller turn use (C), or summaries (S), so per-episode behavior codes cannot be cited.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10621
+     ],
+     "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across all three seeds the episode ended at t=10621 with power as the first-offline lane in every case, well short of the 18000-tick horizon for the THAW config. Deposit counts climbed from 8 at t=2000 to 20 at t=4000 and 44 at t=8000 but the run terminated before the t=18000 checkpoint where the median shows 62, indicating the aggregate line includes ticks beyond the actual survival window. The median idle fraction of 0.625 across seeds at t=0-10621 suggests the agents spent the majority of the episode not gathering or processing. All three seeds (seed=1, seed=2, seed=3) show identical deposits, cycle_med=1312, and idle=0.625, consistent with deterministic heuristic behavior converging to the same power-lane failure at t=10621.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   10621
+  ],
+  "what": "power subsystem went offline and the episode ended in loss at t=10621 across all three seeds",
+  "why": "the digest only provides aggregate statistics (first-offline-lane histogram: power:3) without per-tick event or cycle detail to establish the mechanism, but the consistent power-lane failure and high idle fraction (0.625) suggest under-servicing of the power lane relative to its drain"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_vs_lane_failure",
+   "definition": "correlate idle fraction (bin/aggregate) with which lane first goes offline (first-offline-lane histogram) across cells to test whether high idle fraction predicts power-lane starvation",
+   "why": "this episode shows idle=0.625 co-occurring with first_offline=power in all 3 seeds, a pattern worth testing at scale",
+   "evidence_ticks": [
+    10621
+   ]
+  },
+  {
+   "name": "deposit_rate_before_death",
+   "definition": "deposits per 1000 ticks in the window immediately preceding terminal_tick, computed from deposits-by-tick bins",
+   "why": "the digest shows deposit counts only at fixed checkpoints (2000,4000,8000,18000) that do not align with the actual terminal_tick of 10621, obscuring the true deposit rate near death",
+   "evidence_ticks": [
+    8000,
+    10621
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 seed=1 outcome=loss first_offline=power deposits={'2000': 8, '4000': 20, '8000': 44, '18000': 62} cycle_med=1312 idle=0.625"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 idle fraction median: 0.625"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k32 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10621
+    ],
+    "quote": "t=0-10621 cycle-length median (median of per-seed medians): 1312t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What per-tick events or E-log entries explain why the power lane went offline in all three seeds?",
+  "Why do the deposit-by-tick figures include a t=18000 checkpoint when survival ended at t=10621 for all seeds?",
+  "What is the breakdown of idle time between the two agents, and does one agent idle more than the other (COORD.idle_agent)?",
+  "Are there cycle-level (T) or controller-turn (C) records available outside this aggregate digest that would allow codebook codes to be assigned?",
+  "What was the buffer level and runway for power immediately before the offline transition?"
+ ],
+ "instrument_concerns": [
+  "The digest contains only cell-level aggregate statistics; no cycle table (T), event log (E), controller turn use (C), or summaries (S) are present, preventing citation of most STRAT, COORD, TURN, ERR, ADAPT, LAT, and META codes.",
+  "The deposits-by-tick bins report a t=18000 checkpoint despite terminal_tick being 10621 for all seeds, suggesting the aggregate reporting window does not match actual per-seed survival, a potential harness/reporting mismatch.",
+  "Per-seed data is identical across seed=1, seed=2, seed=3 (deposits, cycle_med, idle), which is expected for a deterministic scripted heuristic but limits the ability to distinguish seed-level variance."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate-only summary for a scripted heuristic controller (heuristic_cw_THAW_k32) on the THAW config, not a full per-episode digest with cycle/event/controller-turn detail. Because the codebook's evidence rules require citations to T/E/C/S/R/X lines that are absent here, almost no codebook codes can be assigned; only the outcome-level facts (loss, power lane failure, idle fraction, cycle length) are available. Rubric verdicts are necessarily coarse and many dimensions are marked not_applicable due to lack of granular evidence.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d9f882c8d888289fbbcfcdc793baea824eb0cdde8111098f5acdecd15fa27b46",
+  "usage": {
+   "inputTokens": 472,
+   "outputTokens": 3205,
+   "totalTokens": 12234,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05206,
+  "wall_s": 28.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:13:45Z"
+ }
+}

@@ -1,0 +1,432 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s234_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      37,
+      321
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      322,
+      732
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=334t"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=331t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=830t (79.7% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      732,
+      732
+     ],
+     "quote": "The thermal subsystem is now in critical condition with the shortest runway. We need to shift focus to gathering GeothermalOre"
+    },
+    {
+     "ticks": [
+      696,
+      696
+     ],
+     "quote": "t=696 20% T=3.3/30 P=7.6/30 B=12.3/30 I=100.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      59
+     ],
+     "quote": "gather(resource_type=CryoCrystal) -> started +11t STALE(arrival_bet,age=22)"
+    },
+    {
+     "ticks": [
+      109,
+      109
+     ],
+     "quote": "gather(resource_type=CryoCrystal) -> started +11t STALE(arrival_bet,age=61)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      84
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      834,
+      1042
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00)"
+    },
+    {
+     "ticks": [
+      891,
+      1042
+     ],
+     "quote": "power OFFLINE (buffer 0.00)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      732,
+      732
+     ],
+     "quote": "move_to(target_zone=1) -> pending +36t [T 2.41 P 6.15 B 11.91]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      36,
+      36
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      59
+     ],
+     "quote": "I notice there's an issue with the routing - both agents seem to be on route 3 heading to zone 3, but agent 1 should be going to zone 4."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.perceived_routing_confusion",
+   "definition": "controller repeatedly expresses confusion about agent zone/route assignment despite correct dispatches, without corrective action",
+   "evidence": [
+    {
+     "ticks": [
+      356,
+      356
+     ],
+     "quote": "I notice there's a routing issue again - both agents seem to be on route 3, but agent 1 should be on route 4 going to..."
+    },
+    {
+     "ticks": [
+      781,
+      781
+     ],
+     "quote": "I notice there's a routing issue again - the descriptions show both agents heading to zone 1, but I sent agent 1 to zone 2."
+    },
+    {
+     "ticks": [
+      1012,
+      1012
+     ],
+     "quote": "I notice there's still a routing issue where both agents seem to be on route 0 and 1 respectively but both showing they're heading to zone 0."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode collapses early: at t=834 thermal goes offline and at t=891 power follows, driving integrity from 100 to 0 by t=1042 in a two-lane collapse. The controller correctly identified power's short runway at t=36 and later thermal's criticality at t=732, but each pivot came only after the lane was already near zero (t=696 shows thermal at 3.3/30), reflecting purely reactive refill rather than anticipatory balancing. Two stale dispatches occurred early (t=59 and t=109, ages 22 and 61 ticks) and a failed precondition at t=84 wasted a processing attempt at the wrong zone. Both agents spent the large majority of the episode idle (79.7% for A0, 77.9% for A1 per the summary lines), consistent with the long realized gaps (mean p50=18, max=36 per E.1) inherent to the replay clock. By the time GeothermalOre gathering began at t=833/861 to address thermal, power was already collapsing in parallel, and the death spiral from t=834 to t=1042 was never arrested.",
+ "notable_failure": {
+  "ticks": [
+   732,
+   891
+  ],
+  "what": "the controller diagnosed thermal as critical at t=732 and switched both agents to GeothermalOre gathering (t=833, t=861), but this pivot happened too late and in isolation, leaving power to drop from 6.15 at t=732 to 0.00 by t=891 with no parallel action to protect it",
+  "why": "the model practiced reactive, single-lane-at-a-time refill rather than balancing both critical lanes concurrently, and the round-trip latency (gather->process->deposit under a ~24-36 tick realized gap) meant the reactive switch could not close either gap before both lanes emptied"
+ },
+ "turning_point_tick": 732,
+ "metric_ideas": [
+  {
+   "name": "reactive_switch_lag",
+   "definition": "ticks between an M milestone showing a lane below 25% and the next gather dispatch targeting that lane's resource, computed from M and T/X lines",
+   "why": "this episode shows the model correctly names the critical lane (t=732 reasoning) but the resulting gather does not start until t=833, a lag during which the other lane also collapsed",
+   "evidence_ticks": [
+    696,
+    732,
+    833
+   ]
+  },
+  {
+   "name": "perceived_vs_actual_routing_mismatch_count",
+   "definition": "count of R-section lines expressing confusion about agent zone/route assignment when the corresponding X-line dispatch was correctly targeted",
+   "why": "three separate R lines (t=59, t=356, t=781, t=1012) show the model doubting correct dispatches, suggesting a persistent observational misread that consumed turns without behavioral consequence but signals unreliable self-monitoring",
+   "evidence_ticks": [
+    59,
+    356,
+    781,
+    1012
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     834,
+     1042
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     834,
+     1042
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=830t (79.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 2/27 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     732,
+     732
+    ],
+    "quote": "The thermal subsystem is now in critical condition with the shortest runway."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     84,
+     84
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     834,
+     1042
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=334t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the 'routing confusion' remarks (t=59, t=356, t=781, t=1012) caused by ambiguous observe payload text, or by the model misreading correct zone assignments?",
+  "What exact latency (realized gap) applied to each individual dispatch versus the p50/p90/max aggregate in E.1, to see if the fatal t=732 pivot suffered an outlier gap?",
+  "Was there a viable third gather option (e.g., zone 2 for power-relevant resources) that the model failed to consider when both lanes went critical simultaneously?"
+ ],
+ "instrument_concerns": [
+  "the digest's R-section repeatedly reports the model perceiving routing errors that do not appear as actual dispatch mismatches in the X step list, suggesting either an observation payload quirk or a harness display issue feeding the model ambiguous zone status",
+  "STALE dispatch flags (t=59, t=109) indicate the clock advanced the world past the observation basis before the dispatch executed, a latency arm artifact rather than a pure model choice"
+ ],
+ "confidence": "high",
+ "reader_notes": "Short episode (1042 of 3500 ticks) but fully instrumented; clean single-cycle death spiral driven by high idle fractions (~78-80%) and reactive-only lane switching. The controller's own reasoning trace (R section) is unusually rich and shows correct diagnostic runway math at t=36 and t=732, but execution lagged the diagnosis by roughly 100 ticks each time, which under the LATSTRESS drain rates was fatal.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b80a47d7d2ff92e09b4b7efdcc9bf31a19425dbc2c223a546ce36382b29c7ddb",
+  "usage": {
+   "inputTokens": 13018,
+   "outputTokens": 4284,
+   "totalTokens": 25859,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10588,
+  "wall_s": 39.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:48:02Z"
+ }
+}

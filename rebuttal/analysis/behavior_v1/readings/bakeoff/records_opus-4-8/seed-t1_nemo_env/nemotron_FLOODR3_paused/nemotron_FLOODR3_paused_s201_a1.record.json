@@ -1,0 +1,694 @@
+{
+ "unit_id": "seed-t1_nemo_env/nemotron_FLOODR3_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5268,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "R.0",
+  "R.1",
+  "R.2",
+  "R.5",
+  "R.6",
+  "R.8",
+  "R.18",
+  "R.20",
+  "R.21",
+  "R.22",
+  "R.27",
+  "R.30",
+  "R.31",
+  "R.38",
+  "R.40",
+  "R.42",
+  "R.43",
+  "R.44",
+  "R.45",
+  "R.46",
+  "R.48",
+  "R.56",
+  "R.66",
+  "R.67",
+  "R.68",
+  "R.69",
+  "R.70",
+  "R.72",
+  "R.139",
+  "R.169",
+  "R.284",
+  "R.285",
+  "R.286",
+  "R.287",
+  "R.288"
+ ],
+ "codes": [
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      194,
+      214
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x5 (consecutive; first step 6)"
+    },
+    {
+     "ticks": [
+      2591,
+      3815
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x56 (consecutive; first step 80)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3796,
+      3801
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3797,
+      3813
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1835,
+      1835
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2649,
+      2649
+     ],
+     "quote": "Agent 1: In Zone 4, energy 0.0 (exhausted)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      983,
+      983
+     ],
+     "quote": "A1 process(input_slot=2,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false"
+    },
+    {
+     "ticks": [
+      984,
+      984
+     ],
+     "quote": "A1 process(input_slot=1,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3814,
+      3814
+     ],
+     "quote": "STALE basis t=3796 showed process_failed in flight, ended ~t=3814"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1847,
+      1847
+     ],
+     "quote": "summary=UNAVAILABLE (20 chars verbatim below)"
+    },
+    {
+     "ticks": [
+      5020,
+      5020
+     ],
+     "quote": "compaction #4 tokens_before=120148 checkpoint_tick=5020 summary=UNAVAILABLE"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1847,
+      1847
+     ],
+     "quote": "With tick compression 2.0, effective drain per tick is double?"
+    },
+    {
+     "ticks": [
+      452,
+      452
+     ],
+     "quote": "Let me also process the CryoCrystal in slot 1:"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "I'll send agent 0 to Zone 3 to gather CryoCrystal, and agent 1 to Zone 4 to gather CryoCrystal as well for parallel processing."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={0: 1, 4: 1, 7: 1, 61: 1} lane_mix={'power': 7, 'thermal': 65}"
+    },
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={0: 2, 4: 2} lane_mix={'power': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "idle=2948t (56.0% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "idle=2634t (50.0% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "idle=2948t (56.0% of survival"
+    },
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "idle=2634t (50.0% of survival"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3796,
+      3796
+     ],
+     "quote": "power first < 10% of max (1.87/50)"
+    },
+    {
+     "ticks": [
+      1849,
+      5021
+     ],
+     "quote": "A1.C3 Z0>Z4 741t | ABORTED no gather | >Z0 741t | process x1 (9 stalls) | deposit x1 power [P 0.0->2.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4085,
+      5020
+     ],
+     "quote": "power OFFLINE 935t"
+    },
+    {
+     "ticks": [
+      5268,
+      5268
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5268,
+      5268
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      5020,
+      5020
+     ],
+     "quote": "Thermal: Buffer 18.90/50.0 (LOW)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4085,
+      4085
+     ],
+     "quote": "integrity first < 100 (93.90)"
+    },
+    {
+     "ticks": [
+      4133,
+      4779
+     ],
+     "quote": "integrity 90.6->24.5 over 13 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_blind",
+   "evidence": [
+    {
+     "ticks": [
+      5020,
+      5021
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending"
+    },
+    {
+     "ticks": [
+      5019,
+      5019
+     ],
+     "quote": "route R3 traversable True->False"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.polling_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      518,
+      1359
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight x6 (consecutive; first step 31)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.inventory_display_confusion",
+   "definition": "Controller repeatedly misinterprets the inventory snapshot, believing slots hold resources they do not, driving failed process/deposit calls.",
+   "evidence": [
+    {
+     "ticks": [
+      983,
+      983
+     ],
+     "quote": "the display isn't showing all the CryoCrystal that should be in slots 2 and 3 from the gathering"
+    },
+    {
+     "ticks": [
+      984,
+      984
+     ],
+     "quote": "The inventory display seems to be incomplete or not showing all slots properly."
+    }
+   ]
+  },
+  {
+   "code": "EMG.wrong_target_deposit_loop",
+   "definition": "Agent repeatedly deposits a raw/incompatible item to a target that does not accept it, generating a long failed_precondition run.",
+   "evidence": [
+    {
+     "ticks": [
+      3797,
+      3813
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with an explicit runway-based plan sending A0 to Z3 and A1 to Z4 for CryoCrystal at t=1, correctly identifying power as the shortest-runway lane. Early execution was crippled by interrupt-in-flight thrashing (t=194 x5, t=2591 x56) and by an inventory-display misbelief that spawned invalid process/deposit calls (t=983-984), so power was never restocked past a trickle. Agent 1 exhausted its energy and stalled at Z0 while looping exhausted-process and rejected-deposit calls (t=3796-3813), and power hit zero, taking the buffer offline at t=4085. Integrity then bled from 93.9 down toward zero across t=4085-5019 while all four compaction summaries were unavailable (t=1847, 2649, 3195, 5020), leaving the model without continuity. The episode ended in loss at t=5268 with power offline and integrity at 0.0, the other two lanes still healthy.",
+ "notable_failure": {
+  "ticks": [
+   3796,
+   3813
+  ],
+  "what": "A1 stuck at Z0 exhausted, alternating exhausted process attempts and rejected deposit(slot=0,target=0) calls in a long failed loop as power dropped to critical.",
+  "why": "The agent had run itself out of energy and held only raw cryo, but the controller kept issuing energy-costing and type-mismatched actions instead of waiting for regen or gathering, wasting the window in which power could have been refilled before it went offline at t=4085."
+ },
+ "turning_point_tick": 3796,
+ "metric_ideas": [
+  {
+   "name": "interrupt_inflight_count",
+   "definition": "Count of INTERRUPT E lines where a dispatch replaced an in-flight gather/process, summed and normalized by dispatch turns.",
+   "why": "This episode's yield collapse was driven by 5+6+56 interrupt bursts that voided completed work.",
+   "evidence_ticks": [
+    194,
+    518,
+    2591
+   ]
+  },
+  {
+   "name": "power_lane_deposit_deficit",
+   "definition": "Power deposits realized versus DP-required deposits per 1000 ticks over the survived span, from deposit lines and lane drain.",
+   "why": "Power received only ~7-8 units across the run while its drain was largest, causing single-lane starvation.",
+   "evidence_ticks": [
+    986,
+    1849,
+    5019
+   ]
+  },
+  {
+   "name": "exhausted_action_share",
+   "definition": "Fraction of decision turns returning 'exhausted' or acting on a zero-energy agent, from E lines.",
+   "why": "A1 burned decisions on exhausted process/wait/deposit loops (t=3796-3813) that advanced no state.",
+   "evidence_ticks": [
+    1835,
+    3796,
+    3813
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3796,
+     3796
+    ],
+    "quote": "power first < 10% of max (1.87/50)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "A1 SUMMARY cycles=4 slots/trip={0: 2, 4: 2} lane_mix={'power': 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4085,
+     4085
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1850,
+     3815
+    ],
+    "quote": "deposit x4 thermal [T 5.2->16.7]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "idle=2948t (56.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:69 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5020,
+     5021
+    ],
+    "quote": "A0 move_to(target_zone=1) -> pending"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2591,
+     3815
+    ],
+    "quote": "INTERRUPT A0 gather dispatched while gather in flight x56"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1847,
+     5020
+    ],
+    "quote": "summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4085,
+     4085
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the flood at t=5000/t=9500 actually block A0/A1 routing to Z3-Z4 during the survived window, or was the loss purely energy/interrupt driven before the bypass ever mattered?",
+  "Was the inventory display genuinely dropping slots (a tool-surface issue) or did the interrupts void gathers so slots really were empty when the model expected resources?",
+  "What was the true FuelRod yield per process cycle for A1, given the many stalls and exhaustion events?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries returned 'Summary unavailable.', so the model lost planned lane ownership across compactions (t=1847, 2649, 3195, 5020); the memory loss is partly harness-induced.",
+  "Repeated model reasoning references an inventory display 'not showing all slots' (t=983-984, t=1835) which may be a tool-surface rendering effect rather than a modeling error.",
+  "E.15/E.20/E.23/E.52 show malformed tool calls (tool_error, extra_tool_call, '</parameter'), suggesting parsing/tool-formatting failures at the harness boundary.",
+  "realized_gap=35.35 and cv=3.14 are reported despite arm=paused, so the gap figure reflects deliberation not clock advancement."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Loss at t=5268 from power single-lane starvation with thermal and biofilter healthy. Root causes are massive interrupt-in-flight thrashing (56 consecutive on A0), an inventory-display misbelief driving invalid process/deposit loops, A1 energy exhaustion stalls, and total compaction summary loss. FLOODR3 codes (bypass/detour) are largely N/A because the loss occurred before the flood-route bypass became decisive; flood_blind is coded low-confidence off the t=5020 move dispatch after R3 turned untraversable at t=5019. Batching was poor (A1 modal 2 slots) and both agents idled >50%.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-4-8",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "digest_sha256": "6d36e3e1c1d1fb9e648bc70701ed68a75fd7a7070b87e3ff4ef4ad122281e59d",
+  "usage": {
+   "inputTokens": 19172,
+   "outputTokens": 6175,
+   "totalTokens": 33904,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.61756,
+  "wall_s": 64.0,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.single_lane_starvation(power): Thermal: Buffer 18.90/50.0 (LOW)"
+  ],
+  "read_at": "2026-09-10T12:32:01Z"
+ }
+}

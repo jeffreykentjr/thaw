@@ -1,0 +1,451 @@
+{
+ "unit_id": "seed-p_terra_econ/terra_E160S130B50_paused/s214_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      787
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      16033,
+      18000
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=17 slots/trip={2: 2, 4: 15} lane_mix={'power': 16, 'biofilter': 20, 'thermal': 28}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=17 slots/trip={4: 17} lane_mix={'thermal': 12, 'power': 44, 'biofilter': 12}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      12502,
+      12502
+     ],
+     "quote": "t=12502 70% T=35.0/50 P=17.0/50 B=41.5/50 I=100.0"
+    },
+    {
+     "ticks": [
+      16831,
+      16962
+     ],
+     "quote": "power OFFLINE 131t | at onset: A0 Z0 deposit, A1 R4>Z3@0.01 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=798 dispatch=464 observe=9"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      13391,
+      13391
+     ],
+     "quote": "STALE basis t=13361 showed process in flight, ended ~t=13391"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 100% T=23.0/50 P=0.0/50(OFF) B=34.3/50 I=48.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      16831,
+      16962
+     ],
+     "quote": "power OFFLINE 131t | at onset: A0 Z0 deposit, A1 R4>Z3@0.01 move:pending"
+    },
+    {
+     "ticks": [
+      16962,
+      16962
+     ],
+     "quote": "power back ONLINE (offline since t=16831)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1573,
+      1573
+     ],
+     "quote": "Send Agent1 back to Z3 for another full CryoCrystal load soon (power shortest)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      15248,
+      15248
+     ],
+     "quote": "Earlier mistake: attempted deposit A1\u2019s processed output in wrong original slot"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      13358,
+      13358
+     ],
+     "quote": "t=13358 S.8 compaction #8 tokens_before=120227 checkpoint_tick=13358 summary=UNAVAILABLE (2919 chars verbatim below)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_horizon_bank_and_coast",
+   "definition": "controller deliberately abandons further logistics near the horizon, letting a lane stay offline because remaining ticks are too few to matter.",
+   "evidence": [
+    {
+     "ticks": [
+      17958,
+      17958
+     ],
+     "quote": "The final power batch brought it to ~7 buffer but was intentionally allowed to expire because there were insufficient ticks left to justify another trip."
+    }
+   ]
+  }
+ ],
+ "narrative": "For most of the episode the controller ran a stable role split, with A0 rotating across thermal, biofilter, and some power and A1 dedicated heavily to power via Z3/Z4 cryo runs, keeping all three lanes comfortably above 20% through t=12502 (T 35.0 P 17.0 B 41.5). Power was flagged as the tightening lane as early as t=9714 (Power 28.43/50) and t=11473 (Power 19.12/50, healthy but lowest / urgent priority), but the long Z4 round trips (370 ticks one-way) meant power kept sliding past t=12998 power first < 25% of max and t=15564 power first < 10% of max. Power finally went offline at t=16831 (power OFFLINE (buffer 0.00)) and briefly recovered by t=16962 before going offline again at t=17958 until the horizon, dragging integrity down from 100 at t=16831 to 48.0 at t=18000. A slot-misread mistake was self-diagnosed in the S.9 summary at t=15248 (Earlier mistake noted about depositing A1's processed output in the wrong slot), and a stale dispatch was logged at t=13391 during a process-in-flight misread. The controller consciously decided at t=17958 to let power stay offline rather than dispatch another haul, reaching the horizon as a win with integrity floor 48.0.",
+ "notable_failure": {
+  "ticks": [
+   16831,
+   18000
+  ],
+  "what": "Power buffer ran to zero twice near the end of the episode (t=16831-16962 and t=17958-18000), dropping integrity from 100 to 48.0 by horizon.",
+  "why": "Power was consistently the tightest lane from t=9714 onward and its main supply route (Z0-Z3-Z4, 370 ticks one-way) was too slow relative to its drain rate to keep pace once the buffer fell below 25% at t=12998, and the controller chose at t=17958 to accept the offline state rather than dispatch another haul given the remaining horizon."
+ },
+ "turning_point_tick": 12998,
+ "metric_ideas": [
+  {
+   "name": "lane_runway_vs_route_length",
+   "definition": "ratio of a lane's runway (buffer/drain) at trip departure to the round-trip travel time of the assigned node, computed from M milestones and cycle table durations",
+   "why": "Power's collapse tracked directly to reliance on the long Z4 route (370 ticks one-way) while its drain was the highest of the three lanes; a metric comparing runway to route length would flag this risk before offline events occur",
+   "evidence_ticks": [
+    9714,
+    11473,
+    12998,
+    16831
+   ]
+  },
+  {
+   "name": "end_horizon_abandonment_flag",
+   "definition": "boolean/derived field marking whether the controller explicitly stops servicing a lane near the horizon despite it being offline, from S summary text and remaining tick count",
+   "why": "The S.10 summary explicitly instructs not to send more expeditions with 42 ticks remaining despite power being offline, a deliberate end-game tradeoff distinct from ordinary lane_neglect",
+   "evidence_ticks": [
+    17958
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=23.0/50 P=0.0/50(OFF) B=34.3/50 I=48.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={4: 17}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16831,
+     16962
+    ],
+    "quote": "power OFFLINE 131t | at onset: A0 Z0 deposit, A1 R4>Z3@0.01 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12502,
+     12502
+    ],
+    "quote": "t=12502 70% T=35.0/50 P=17.0/50 B=41.5/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4603t (25.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:29 A1:30"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "decision=798 dispatch=464 observe=9"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1573,
+     1573
+    ],
+    "quote": "No threats, corruption, flooding, or thaw progression yet (all thaw 0.0)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "warnings=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13358,
+     13358
+    ],
+    "quote": "t=13358 S.8 compaction #8 tokens_before=120227 checkpoint_tick=13358 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16831,
+     18000
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 deposit:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the final decision to leave power offline at t=17958 the result of a correct integrity-drain calculation, or an approximation that happened to work out?",
+  "Why did power runway modeling in the S summaries (e.g. t=11473 'Power has ~1900 ticks runway') consistently underestimate how quickly power would collapse relative to the Z4 route length?",
+  "Did the slot-misread mistake referenced at t=15248 cause any additional failed deposits beyond the one logged at t=13391?"
+ ],
+ "instrument_concerns": [
+  "Compaction #8 summary was UNAVAILABLE at t=13358, removing visibility into the controller's stated plan for roughly the 13358-15248 window.",
+  "STALE-basis dispatch count (44/465) at t=0 (E.1) indicates a nontrivial fraction of dispatches used outdated state, though only one is confirmed to have failed."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean paused-arm win with a slow-building single-lane (power) failure driven by route length versus drain rate, culminating in two offline intervals near the horizon. The controller explicitly reasoned about and accepted the terminal power-offline state rather than attempting recovery, which is a deliberate end-game decision distinct from ordinary neglect.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "digest_sha256": "98b7c2e4ddfd02e05f61138917ec31befbd3397fd0dc87b9deeaf31cd3793745",
+  "usage": {
+   "inputTokens": 22958,
+   "outputTokens": 4454,
+   "totalTokens": 35969,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 8557,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 8557
+    }
+   ]
+  },
+  "usd": 0.31915,
+  "wall_s": 41.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:48:16Z"
+ }
+}

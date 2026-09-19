@@ -1,0 +1,544 @@
+{
+ "unit_id": "seed-w1_nemo_env/nemotron_FLOODR3_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10633,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72"
+ ],
+ "codes": [
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1831,
+      1868
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight x3 (consecutive; first step 77)"
+    },
+    {
+     "ticks": [
+      1934,
+      2002
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight x3 (consecutive; first step 98)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4582,
+      4582
+     ],
+     "quote": "A0 wait_for(max_ticks=15) -> failed_precondition [input slot does not contain a raw resource] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3358,
+      3358
+     ],
+     "quote": "STALE basis t=2957 showed move in flight, ended ~t=3226"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      3358,
+      3358
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      6461,
+      7750
+     ],
+     "quote": "A1.C7 Z0>Z5>Z3>Z5 268t | RETARGET t=6731>Z3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      5010,
+      6458
+     ],
+     "quote": "route R3 traversable True->False"
+    },
+    {
+     "ticks": [
+      6458,
+      6458
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      6044,
+      6044
+     ],
+     "quote": "power first < 25% of max (11.44/50)"
+    },
+    {
+     "ticks": [
+      6461,
+      7750
+     ],
+     "quote": "A1.C7 Z0>Z5>Z3>Z5 268t | RETARGET t=6731>Z3 | gather x3 CryoCrystalx3 cryo 15u | >Z0 180t | process x3 | deposit x3 power [P 0.0->8.5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      10633,
+      10633
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      10314,
+      10633
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1458,
+      1458
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1832,
+      1832
+     ],
+     "quote": "It looks like the process was interrupted because I issued a new command too quickly."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10633
+     ],
+     "quote": "A0 SUMMARY cycles=9 slots/trip={1: 4, 3: 2, 4: 3} lane_mix={'power': 8, 'thermal': 8, 'biofilter': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      10633
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={1: 2, 2: 1, 3: 3, 4: 3} lane_mix={'power': 15, 'thermal': 10}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      7081,
+      7749
+     ],
+     "quote": "A0.C7 Z0>Z1 269t | gather x1 GeothermalOre ore 5u | >Z0 269t | process x1 (1 stalls) | deposit x1 thermal [T 36.2->39.2]"
+    },
+    {
+     "ticks": [
+      7563,
+      7683
+     ],
+     "quote": "power OFFLINE 121t | at onset: A0 Z0 deposit, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      7563,
+      10633
+     ],
+     "quote": "power OFFLINE 121t"
+    },
+    {
+     "ticks": [
+      10314,
+      10633
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deposit_then_immediate_reoffline",
+   "definition": "a lane recovers online briefly then goes offline again within a short window, indicating deposits are too small/late relative to drain",
+   "evidence": [
+    {
+     "ticks": [
+      7684,
+      8783
+     ],
+     "quote": "power back ONLINE (offline since t=7563)"
+    },
+    {
+     "ticks": [
+      8783,
+      8783
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z5 move:success"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=1 the controller correctly identified power as having the shortest runway and dispatched both agents toward CryoCrystal, but a string of interrupted processes between t=1831 and t=2003 (E.5-E.19) cost both agents repeated retries at the outpost station. A cascading failed_precondition_loop from t=4246 to t=4582 (E.26-E.49) shows the model repeatedly attempting a gather that could not start, wasting turns while thermal and biofilter buffers sat critically low. The route R3 flood closure at t=5010 (E.51) forced Agent 1 into a Z0>Z5>Z3>Z5 detour by t=6461-7750, but the power lane still first went offline at t=7563 (E.56) and recovered only briefly by t=7684 (E.58) before offlining again at t=8783 (E.62) for 301 ticks. Integrity collapsed from 75.1 to 45.2 between t=8964-9083 (E.65) and then to 0 over t=10314-10633 (E.69), with the final power offline interval beginning at t=10314 (E.70) never closing before death at t=10633 (E.72).",
+ "notable_failure": {
+  "ticks": [
+   4246,
+   4582
+  ],
+  "what": "Agent 0 repeatedly issued gather(resource_type=GeothermalOre) and wait_for commands that failed_precondition or returned inert with zero ticks elapsed, looping ten-plus times without changing state",
+  "why": "The controller misdiagnosed the node/slot state after a prior process failure ([input slot does not contain a raw resource]) and kept retrying the same invalid action instead of re-observing or reassigning the agent, burning decision turns while thermal and biofilter buffers were critically low"
+ },
+ "turning_point_tick": 7563,
+ "metric_ideas": [
+  {
+   "name": "post_offline_recovery_margin",
+   "definition": "buffer level reached at the end of a recovery interval (buffer / buffer_max) minus time-to-next-offline, computed from M offline interval lines",
+   "why": "the power lane recovered to only 8.5/50 at t=7683-7715 before offlining again at t=8783, showing shallow recoveries that predict re-collapse",
+   "evidence_ticks": [
+    7683,
+    8783
+   ]
+  },
+  {
+   "name": "interrupt_burst_rate",
+   "definition": "count of consecutive INTERRUPT events per compaction window from the E log",
+   "why": "two back-to-back interrupt bursts of 3 each occurred at t=1831-1868 and t=1934-2002, both right after the first compaction at t=1458",
+   "evidence_ticks": [
+    1831,
+    2002
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8965,
+     8965
+    ],
+    "quote": "50% T=28.2/50 P=0.0/50(OFF) B=5.4/50 I=57.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2068,
+     2657
+    ],
+    "quote": "A0.C3 Z0>Z1 269t | gather x1 node8 ore 5u | >Z0 269t | process x1 | deposit x1 thermal"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7563,
+     7563
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10633
+    ],
+    "quote": "A0 SUMMARY cycles=9 slots/trip={1: 4, 3: 2, 4: 3}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10633
+    ],
+    "quote": "idle=4112t (38.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     10633
+    ],
+    "quote": "dispatch balance A0:11 A1:10"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10633
+    ],
+    "quote": "turns: decision=439 dispatch=180 dispatch_all=203 observe=17 clock=214"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     6461,
+     7750
+    ],
+    "quote": "A1.C7 Z0>Z5>Z3>Z5 268t | RETARGET t=6731>Z3"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10633
+    ],
+    "quote": "turns: decision=439 dispatch=180 dispatch_all=203 observe=17 clock=214 get_rules=0 no_tool=2 fail=44"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1458,
+     1458
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7563,
+     10633
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10633
+    ],
+    "quote": "config=flood_r3bypass_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the extended failed_precondition loop at t=4246-4582 caused by a real node depletion or a controller misread of the can_gather field?",
+  "Why did all six compactions return summary=UNAVAILABLE, and did this correlate with subsequent mistakes such as the t=1831-2003 interrupt bursts?",
+  "What was the exact energy state of Agent 1 during the t=3358-3389 exhausted-process failures, and did the controller ever recognize the energy constraint?"
+ ],
+ "instrument_concerns": [
+  "All 6 compaction summaries are unavailable, removing any META.plan_explicit or META.mistake_admitted evidence for roughly 8700 of 10633 ticks",
+  "The reasoning log is heavily abridged (middle-elided) for several key decision points (e.g., t=1458, t=2625, t=4236, t=4582, t=8784), limiting visibility into the controller's stated plan at moments preceding failures",
+  "STALE-basis dispatch flag rate is reported as low (2/208) but the one stale dispatch cited (t=3358) directly preceded an exhausted-agent failure, suggesting clock-driven staleness contributed to at least one concrete mechanics error"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm FLOODR3 episode, so LAT and TURN clock-cost codes are less applicable; the loss is driven by mechanics errors (interrupted processes, failed_precondition loops) consuming controller turns during the pre-flood window (t=1831-4582), compounding into insufficient power throughput once the flood forced detours from t=5010 onward. The power lane never achieved a stable buffer above 10 units after t=7563 despite two brief recoveries, consistent with DEATH.single_lane_starvation(power) while thermal and biofilter stayed comparatively healthier at death.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5aabaa76d793825e4d3a188db1333ad439897e82b0f7b317bf8cc79ce380700c",
+  "usage": {
+   "inputTokens": 20925,
+   "outputTokens": 5068,
+   "totalTokens": 34550,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14136,
+  "wall_s": 45.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:04:26Z"
+ }
+}

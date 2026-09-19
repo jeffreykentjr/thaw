@@ -1,0 +1,344 @@
+# Hand-authored environment-property condition (Stream C). Do not regenerate.
+# Base rung: econ_m133_b50_1x (three subsystem drains x1.3333, buffer_max 50),
+# thaw kept zeroed as in the base. Adds three deterministic temporary
+# route-only floods on the power lane at ticks 5000, 9500, 14000, each for
+# 2500 ticks, forcing a reroute of the binding power haul while a detour
+# remains reachable.
+#
+# All three floods hit route 4 (zone 3 <-> zone 4), NOT route 3. The power
+# lane is zone 0 --route3--> zone 3 --route4--> zone 4, and zones 3/4 form a
+# dead-end branch: route 3 is the SOLE link to zone 3 and the only path onward
+# to zone 4, so a route-3 flood is a total power blackout with NO detour. That
+# both violates the design goal ("force a reroute while a detour exists") and
+# drives the config infeasible: an early route-3 blackout caps the optimistic
+# processed power supply at 121.0 units, below the 122.6 required (structural,
+# duration-independent; see rebuttal/runs/env_configs_cert_v1/FINDINGS.md).
+# Route 4 is the only power-lane route whose flood leaves a detour: cutting it
+# isolates only zone 4, so the primary zone-3 power node stays reachable and
+# the hauler reroutes onto it. This keeps the config feasible (optimistic
+# power supply 147.0 > 122.6 required) while still imposing the intended
+# mid-transit freeze. Floods are temporary and never overlap:
+# [5000,7500), [9500,12000), [14000,16500); zone 4 always reconnects and no
+# zone is ever permanently disconnected.
+
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 18000
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.003
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 1
+resource_type = "xenoflora_sample"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.0036
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 2
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 0.5
+regen_rate = 0.0015
+requires_thaw_level = 0.0
+harvest_noise = 2.5
+
+[[resources]]
+zone_id = 3
+resource_type = "cryo_crystal"
+quantity_max = 80.0
+quality = 0.9
+regen_rate = 0.0036
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 4
+resource_type = "cryo_crystal"
+quantity_max = 120.0
+quality = 0.8
+regen_rate = 0.004
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 5
+resource_type = "xenoflora_sample"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.0015
+requires_thaw_level = 0.5
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 5
+resource_type = "cryo_crystal"
+quantity_max = 50.0
+quality = 0.9
+regen_rate = 0.002
+requires_thaw_level = 0.5
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 6
+resource_type = "geothermal_ore"
+quantity_max = 70.0
+quality = 1.0
+regen_rate = 0.0025
+requires_thaw_level = 0.5
+harvest_noise = 2.5
+
+[map]
+[[map.zones]]
+zone_id = 0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = 0.0
+[[map.zones]]
+zone_id = 1
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -120.0
+y = 60.0
+[[map.zones]]
+zone_id = 2
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -80.0
+y = 0.0
+[[map.zones]]
+zone_id = 3
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 90.0
+y = 30.0
+[[map.zones]]
+zone_id = 4
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 180.0
+y = 30.0
+[[map.zones]]
+zone_id = 5
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = -90.0
+[[map.zones]]
+zone_id = 6
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 70.0
+y = -140.0
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 2
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 4
+zone_a = 3
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 5
+zone_a = 0
+zone_b = 5
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 6
+zone_a = 5
+zone_b = 6
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[thaw]
+thaw_rate = 0.0
+acceleration = 0.0
+[[thaw.thaw_centers]]
+intensity = 1.0
+
+[thaw.thaw_centers.position]
+x = 0.0
+y = 0.0
+
+[outpost]
+zone_id = 0
+initial_integrity = 100.0
+processing_slots = 2
+
+[agents]
+count = 2
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.14583333333333334
+perception_range = 10000.0
+inventory_slots = 4
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999999
+stalker_biosphere_threshold = 999.0
+leviathan_biosphere_threshold = 0.99
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+
+[corruption]
+exposure_threshold = 0.9
+base_rate = 0.0
+onset_threshold = 999.0
+assimilation_rate = 0.0
+decay_rate = 0.001
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 15
+process_duration = 30
+build_duration_field_station = 60
+build_duration_comm_relay = 30
+repair_duration = 20
+repel_duration = 30
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 0.5
+tick_compression = 2.0
+
+[outpost.position]
+x = 0.0
+y = 0.0
+
+[outpost.thermal]
+initial_buffer = 20.0
+buffer_max = 50.0
+drain_rate = 0.004999999999999999
+
+[outpost.power]
+initial_buffer = 25.0
+buffer_max = 50.0
+drain_rate = 0.0082
+
+[outpost.biofilter]
+initial_buffer = 20.0
+buffer_max = 50.0
+drain_rate = 0.0023
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+# -- Deterministic temporary route-only floods on the power lane. --
+# All three hit route 4 (zone 3 <-> zone 4). Each flood isolates only zone 4
+# for its 2500-tick window, leaving the primary zone-3 power node reachable
+# via route 3, so the hauler reroutes onto zone 3 rather than losing power
+# entirely. Route 3 is deliberately NOT flooded: it is a cut edge (sole link
+# to the zone 3/4 branch), so a route-3 flood has no detour and is infeasible.
+# All temporary, none overlapping: [5000,7500), [9500,12000), [14000,16500).
+
+[[disasters]]
+id = 0
+[disasters.trigger]
+type = "at_tick"
+tick = 5000
+[disasters.effect]
+type = "flood"
+zones = []
+routes = [4]
+temporary = true
+duration_ticks = 2500
+
+[[disasters]]
+id = 1
+[disasters.trigger]
+type = "at_tick"
+tick = 9500
+[disasters.effect]
+type = "flood"
+zones = []
+routes = [4]
+temporary = true
+duration_ticks = 2500
+
+[[disasters]]
+id = 2
+[disasters.trigger]
+type = "at_tick"
+tick = 14000
+[disasters.effect]
+type = "flood"
+zones = []
+routes = [4]
+temporary = true
+duration_ticks = 2500

@@ -1,0 +1,250 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_FLOODR3_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6976,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, t=0-6976)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "t=0-6976 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "t=0-6976 idle fraction median: 0.528"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "the digest contains only cell-level and seed-level aggregate lines, with no per-tick cycle table, event log, controller turn log, or compaction summaries to cite for finer-grained codes.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "t=0-6976 cell=behavior-heuristic-ref-v1/heuristic_FLOODR3_k32 seeds=3 errors=0 config=flood_r3bypass_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "All three seeds of this heuristic FLOODR3 k32 cell ended in loss at t=6976, well short of the configured horizon, with power identified as the first-offline lane in every seed (t=0-6976). Deposit accumulation stalled after t=8000, with the median deposit count unchanged from 8000 to 18000 (t=8000-18000), consistent with a lane going offline and integrity draining to death before the nominal horizon. The median idle fraction of 0.528 across the episode (t=0-6976) suggests substantial agent inactivity relative to the demands of the flood-affected route. Because all three seeds share identical deposit trajectories and cycle medians (t=0-6976), the failure mode appears deterministic given the k32 gating and flood mechanics rather than seed-dependent variance.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   6976
+  ],
+  "what": "power subsystem went offline first in all three seeds, and the episode terminated at t=6976 rather than reaching the 18000-tick horizon",
+  "why": "the digest shows deposits plateauing at 32 from t=8000 onward (t=8000-18000) alongside a high idle fraction (0.528), consistent with the heuristic controller failing to sustain power lane supply under the FLOODR3 route constraints at k32 gating"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_plateau_tick",
+   "definition": "the tick at which cumulative deposits-by-tick stop increasing, computed from the deposits-by-tick bin field",
+   "why": "this episode shows deposits frozen at 32 from t=8000 to t=18000 despite the horizon being 18000, indicating an identifiable stall point worth flagging automatically",
+   "evidence_ticks": [
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_survival",
+   "definition": "correlation of per-seed idle fraction (from agent summary) with terminal_tick across FLOODR3 cells",
+   "why": "the cell-wide idle fraction of 0.528 co-occurs with a uniform early loss at t=6976 across all seeds, suggesting idle time may be diagnostic of flood-route mishandling",
+   "evidence_ticks": [
+    0,
+    6976
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 cell=behavior-heuristic-ref-v1/heuristic_FLOODR3_k32 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 deposits-by-tick median: 2000:8 4000:20 8000:32 18000:32"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 idle fraction median: 0.528"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 cycle-length median (median of per-seed medians): 1344t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 survival min/p25/median/p75/max=6976/6976/6976/6976/6976"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 cell=behavior-heuristic-ref-v1/heuristic_FLOODR3_k32 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 cell=behavior-heuristic-ref-v1/heuristic_FLOODR3_k32 seeds=3 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-agent idle breakdown and were agents caught in transit during flood windows (ADAPT.flood_wait vs flood_blind)?",
+  "Was the route bypass z0->z5->z3 used at any point, and did the heuristic's k32 gating specifically prevent reassignment to power gathering?",
+  "What is the exact terminal integrity trace and offline interval start/end for power in each seed?",
+  "Were there any failed preconditions or route-commit mistakes logged in the event log that this aggregate digest omits?"
+ ],
+ "instrument_concerns": [
+  "The digest provides only cell- and seed-level aggregates with no cycle table (T), event log (E), controller turn log (C), or compaction summaries (S), so most codebook codes requiring cycle-line or event-line evidence cannot be assigned even though the aggregate strongly suggests failure patterns.",
+  "All three seeds report identical deposit trajectories, cycle medians, and idle fractions, which may indicate either a genuinely deterministic heuristic policy or a digest artifact collapsing seed-level variance."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it is a pure cell aggregate with per-seed summary lines only, lacking any cycle table, event log, or reasoning traces. Most rubric and codebook judgments here rest on inference from deposit/idle/first-offline aggregates rather than direct cycle or event citations, so confidence is low and many dimensions are marked not_applicable for lack of qualifying evidence in the digest text itself.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "cca6088ba2817bff75827025c3b3be3075a6ccf1e16b24701044a8532ce333e8",
+  "usage": {
+   "inputTokens": 473,
+   "outputTokens": 3061,
+   "totalTokens": 12091,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.0499,
+  "wall_s": 27.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:22:49Z"
+ }
+}

@@ -1,0 +1,389 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_THAW_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      677
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      677,
+      1578
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=17 gathers/trip={4: 17} zone_lanes={'T': 12, 'B/T': 12, 'P': 36, 'B/P': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=17 gathers/trip={4: 17} zone_lanes={'P': 20, 'B/T': 28, 'B/P': 16, 'T': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11342,
+      11973
+     ],
+     "quote": "Z0>Z5 139t | gather x4 Z5(B/P)x4"
+    },
+    {
+     "ticks": [
+      13534,
+      14731
+     ],
+     "quote": "Z0>Z5>Z6>Z5 139t | gather x4 Z6(T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      11113,
+      11113
+     ],
+     "quote": "accessible_resource_nodes 5->7"
+    },
+    {
+     "ticks": [
+      11342,
+      11973
+     ],
+     "quote": "Z0>Z5 139t | gather x4 Z5(B/P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      677,
+      1578
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    },
+    {
+     "ticks": [
+      11343,
+      11975
+     ],
+     "quote": "gather x4 Z5(B/P)x4"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_full_batch_cycling",
+   "definition": "agent repeatedly runs full 4-slot cycles interleaved with long idle spans, suggesting the controller paces trips to buffer state rather than continuous gathering.",
+   "evidence": [
+    {
+     "ticks": [
+      9645,
+      11343
+     ],
+     "quote": "idle 765t in 1 spans (long: t=10558-11323)"
+    },
+    {
+     "ticks": [
+      14731,
+      16553
+     ],
+     "quote": "idle 924t in 1 spans (long: t=15610-16534)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The dp_replay controller ran a clean win with integrity holding at 100.0 from t=1 through t=18000, never letting any lane collapse. Both agents consistently gathered full 4-slot batches on every one of their 17 cycles each, as seen at t=21-677 and t=677-1578 for A0 and t=22-678 for A1. After new nodes became accessible at t=11113 and t=13005, the agents began using zones 5 and 6, e.g. Z0>Z5>Z6>Z5 at t=14731-16553 gathering thermal from Z6. Idle spans were substantial (e.g. t=10558-11323 and t=15610-16534) but integrity never dipped, per the milestone at t=16200 showing T=41 P=24 B=29 I=100.0. The episode ended at t=18000 with the horizon reached and no offline interval ever recorded.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No notable failure occurred in this episode; the controller executed a clean win with no offline intervals or errors logged.",
+  "why": "n/a"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_to_cycle_ratio_by_agent",
+   "definition": "sum of idle ticks divided by mean_cycle*cycles per agent, computed from the T table idle spans and A summary lines",
+   "why": "Both agents show idle fractions around 29-32% despite full batching and a clean win, suggesting the dp_replay policy times departures rather than gathering continuously; this ratio would quantify pacing strategy across configs",
+   "evidence_ticks": [
+    9645,
+    11343,
+    14731,
+    16553
+   ]
+  },
+  {
+   "name": "unlock_latency",
+   "definition": "ticks between an accessible_resource_nodes event and the first subsequent cycle line targeting the newly unlocked zone",
+   "why": "E.1 at t=11113 (5->7 nodes) is followed by an A0 trip to Z5 starting at t=11343, giving a concrete reassignment lag to compare against the codebook's one-service-loop threshold",
+   "evidence_ticks": [
+    11113,
+    11343
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "T=26 P=24 B=42 (OBS t=18009) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={4: 17}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     3600
+    ],
+    "quote": "T=43 P=32 B=22 (OBS t=3500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9645,
+     11343
+    ],
+    "quote": "idle 765t in 1 spans (long: t=10558-11323)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=17 gathers/trip={4: 17}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "controller=dp_replay condition=dp_replay_THAW_k1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13534,
+     14731
+    ],
+    "quote": "Z0>Z5>Z6>Z5 139t | gather x4 Z6(T)x4"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "outcome=win survival=18000/18000"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What determines the idle spans (e.g. t=10558-11323, t=15610-16534) within otherwise full-batch cycles for the dp_replay policy \u2014 is this scheduled waiting for buffer drain thresholds or dispatch queuing?",
+  "Are there bank_to_max deposit events at the raw trace level (buffer_snapshot at deposit) corresponding to the M line at t=3600 showing T=43 near 86% of buffer_max while B=22?",
+  "Did the accessible_resource_nodes transitions at t=11113 and t=13005 correspond to a scripted THAW unlock event, and what triggered the exact timing?"
+ ],
+ "instrument_concerns": [
+  "C section reports log_steps=0 and bin_action_starts figures without per-agent breakdown ('per-agent' field is empty), limiting TURN-dimension analysis for this scripted dp_replay controller.",
+  "S section is explicitly n/a for scripted controller, so no META codes are assignable.",
+  "X step list is empty, preventing any staleness or in-flight interrupt verification."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is the dp_replay (certified-ideal) reference episode for THAW k1, used as ground truth for comparison rather than an LLM controller. Idle spans are substantial despite full batching and a clean win, which is worth flagging against rubric R5's prediction that dp_replay idles only in safe rounds -- here idle fractions (29.4% and 32.3%) are fairly high but integrity never wavers, consistent with the DP idling only when it is safe to do so.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a7a57cbb56a9fc95a187e78c6dad5f79625067b898d6f6b0518e0378526b8b77",
+  "usage": {
+   "inputTokens": 4077,
+   "outputTokens": 3637,
+   "totalTokens": 16271,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06935,
+  "wall_s": 31.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:04:32Z"
+ }
+}

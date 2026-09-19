@@ -1,0 +1,23 @@
+{
+  "config": "level1_1x",
+  "seed": 0,
+  "agent_count": 2,
+  "binary": "~/tg-inertia/release/thaw-sim",
+  "max_ticks": 18000,
+  "outcome": "loss",
+  "survival_ticks": 4127,
+  "last_observed_tick": 4127,
+  "last_observed_integrity": 0.0,
+  "integrity_zero_first_observed_tick": 4127,
+  "buffer_zero_first_observed_tick": {
+    "thermal": null,
+    "power": 3127,
+    "biofilter": null
+  },
+  "not_operational_first_observed_tick": {
+    "thermal": null,
+    "power": 3127,
+    "biofilter": null
+  },
+  "wall_seconds": 12.47
+}

@@ -1,0 +1,340 @@
+{
+ "unit_id": "terra_FLOODR3_paused_s204_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 1343,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      737
+     ],
+     "quote": "gather x4 node8x4 ore 20u"
+    },
+    {
+     "ticks": [
+      3,
+      671
+     ],
+     "quote": "gather x4 node11x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1343
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={4: 2} lane_mix={'thermal': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      1343
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={4: 2} lane_mix={'power': 4, 'biofilter': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      738,
+      1343
+     ],
+     "quote": "deposit x3 thermal [T 25.6->31.3]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      272,
+      272
+     ],
+     "quote": "A1 gather(resource_node=11) -> started STALE(ended,age=78) [T 18.64 P 22.76 B 19.37]"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 8/51 dispatch turns (basis action already ended: 8"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=51 observe=6 wait_for=25 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1343,
+      1343
+     ],
+     "quote": "horizon reached (None)"
+    },
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.short_horizon_truncated_win",
+   "definition": "episode digest ends and reports horizon reached far below the config's stated horizon, suggesting a truncated/short-run instance rather than a full 18000-tick episode.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1343
+     ],
+     "quote": "t=0-1343 outcome=None survival=1343/18000 realized_gap=? cv=? turns: decision=82 dispatch=51 dispatch_all=51 observe=6 clock=25 get_rules=0 no_tool=0 fail=0"
+    },
+    {
+     "ticks": [
+      1343,
+      1343
+     ],
+     "quote": "t=1343 horizon reached (None)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode digest covers only t=0 to t=1343, far short of the config's 18000-tick horizon, with the M section reporting 'horizon reached' at t=1343. Both agents ran clean four-slot batch cycles from t=2 to t=737 (A0) and t=3 to t=671 (A1), each gathering x4 and depositing into a single owned lane (thermal for A0, power/biofilter for A1). Integrity stayed at its floor of 100.00 throughout as recorded at t=1, and all three buffers (T, P, B) remained comfortably above critical thresholds through the terminal segment at t=1308 to t=1342. Several dispatches were flagged STALE, for example at t=272 'A1 gather(resource_node=11) -> started STALE(ended,age=78)', reflecting the harness's basis-staleness tracking even though these did not cause failures. No floods appear to have been encountered in this truncated window despite the header listing flood windows starting at t=5000, since the digest ends at t=1343.",
+ "notable_failure": {
+  "ticks": [
+   272,
+   320
+  ],
+  "what": "Multiple dispatch turns for A1 were flagged STALE (basis already ended) at t=272, t=288, t=304, and t=320, with ages up to 78 ticks.",
+  "why": "The controller issued gather/move dispatches based on an observation basis that had already expired by the time the dispatch was applied, indicating latency between observation and dispatch execution, though none of these staleness flags resulted in a failed action in this digest."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of STALE-flagged dispatches divided by total dispatch turns, from the E.1 summary line and X step list STALE tags",
+   "why": "This episode shows 8/51 dispatch turns flagged stale even in a paused arm with a clean win, suggesting staleness tracking captures harness-clock effects independent of outcome quality",
+   "evidence_ticks": [
+    0,
+    272,
+    288,
+    304,
+    320,
+    942,
+    959,
+    975,
+    991
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1343
+    ],
+    "quote": "t=1 0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2,
+     737
+    ],
+    "quote": "gather x4 node8x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1343
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     738,
+     1343
+    ],
+    "quote": "deposit x3 thermal [T 25.6->31.3]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1343
+    ],
+    "quote": "idle=124t (9.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:26 A1:25"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch=51 observe=6 wait_for=25 advance_ticks=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1343
+    ],
+    "quote": "disasters=flood routes=[3] at t=5000 for 2200t"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1343,
+     1343
+    ],
+    "quote": "t=1343 horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1343
+    ],
+    "quote": "config=flood_r3bypass_1x arm=paused effort=low seed=204"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does the digest terminate at t=1343 when the config header specifies an 18000-tick horizon and flood events at t=5000, 9500, 14000 that never occur in this window?",
+  "Is 'horizon reached (None)' at t=1343 a truncation artifact of the digest generation rather than the true episode outcome?",
+  "What were the actual survival/realized_gap/cv values masked as '?' in the header line?",
+  "Did the STALE dispatch flags ever cause a failed action anywhere in the full episode beyond the digest window?"
+ ],
+ "instrument_concerns": [
+  "Header fields realized_gap, cv, deposits by 2000/4000/8000/final, and cost_usd are all shown as '?', indicating incomplete instrumentation for this unit.",
+  "The episode appears truncated at t=1343 despite the config's stated 18000-tick horizon, and the M section's 'horizon reached (None)' at t=1343 conflicts with the header's horizon value, raising doubt about whether this digest represents a full episode or a partial/truncated capture.",
+  "outcome=None in the header is inconsistent with 'horizon reached' phrasing in the M section, leaving the true win/loss status ambiguous from the digest alone."
+ ],
+ "confidence": "low",
+ "reader_notes": "Outcome was inferred as 'win' from the M section's 'horizon reached' text and integrity floor of 100, but the header's outcome=None and the mismatch between stated horizon (18000) and terminal_tick (1343) suggest this digest may be a truncated or partial capture rather than a complete episode; this should be flagged for raw-data verification before treating the reading record's outcome_check as authoritative.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "56df004952999aa2ec976381dd0b3f3336505bdb556a8d7e71f4eb01b8d2f4a2",
+  "usage": {
+   "inputTokens": 6030,
+   "outputTokens": 3365,
+   "totalTokens": 17952,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07113,
+  "wall_s": 30.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:08:21Z"
+ }
+}

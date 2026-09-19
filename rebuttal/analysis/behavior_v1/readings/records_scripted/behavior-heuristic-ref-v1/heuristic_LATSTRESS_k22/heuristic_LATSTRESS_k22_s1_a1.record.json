@@ -1,0 +1,387 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k22/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1643,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      663
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      663,
+      1323
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1643
+     ],
+     "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 8, 'P': 4} mean_cycle=548t idle=738t"
+    },
+    {
+     "ticks": [
+      0,
+      1643
+     ],
+     "quote": "A1 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 8, 'P': 4} mean_cycle=540t idle=761t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      1323,
+      1646
+     ],
+     "quote": "A0.C3 Z0>Z2 6t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1345,
+      1646
+     ],
+     "quote": "A1.C3 Z0>Z2 6t | gather x4 Z2(T)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1643,
+      1643
+     ],
+     "quote": "DEATH killing lane (last critical readout): thermal (0% at t=1629)"
+    },
+    {
+     "ticks": [
+      639,
+      639
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      636,
+      1013
+     ],
+     "quote": "integrity 100.0->43.3 (declining)"
+    },
+    {
+     "ticks": [
+      1417,
+      1643
+     ],
+     "quote": "integrity 43.3->0.0 (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1409,
+      1519
+     ],
+     "quote": "A0 gather critical=thermal(1%) energy=88"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      1365,
+      1519
+     ],
+     "quote": "A0 gather critical=thermal(4%) energy=88"
+    },
+    {
+     "ticks": [
+      1519,
+      1519
+     ],
+     "quote": "A1 gather critical=thermal(0%) energy=86"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      639,
+      639
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z0 noop, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      663,
+      1323
+     ],
+     "quote": "A0.C2 Z0>Z3 8t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_noop_stall",
+   "definition": "agent issues repeated noop actions while its lane reads 0 percent in the terminal segment, indicating no corrective action taken as death approaches",
+   "evidence": [
+    {
+     "ticks": [
+      1629,
+      1629
+     ],
+     "quote": "A0 noop critical=thermal(0%) energy=91"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents on symmetric T/P cycles (t=3-663, t=663-1323), each batching four slots per trip as expected for the heuristic. Power crosses zero at t=639 while both agents idle at Z0 (t=639, 'power at 0% (offline)'), and integrity begins its first decline shortly after at t=636. Rather than reassigning fully to power, both agents cycle back to thermal gathering at t=1323-1646 and t=1345-1646, leaving thermal to also collapse by t=1431 ('thermal at 0% (offline)'). By t=1629 agent A0 is issuing a noop while thermal reads 0 percent, and integrity reaches zero at t=1643, ending the run in a multi-lane collapse.",
+ "notable_failure": {
+  "ticks": [
+   1365,
+   1643
+  ],
+  "what": "Both agents continued gathering thermal (t=1365-1519) after thermal was already critical, and thermal went fully offline at t=1431 without triggering any corrective reassignment; integrity fell to zero at t=1643.",
+  "why": "The heuristic's critical-lane targeting reacted to the readout but the loop cadence (~50t) combined with K=22 gap meant thermal depleted before the next deposit cycle could restore it, and power had already gone offline at t=639 without full recovery, leaving no lane with margin when thermal also failed."
+ },
+ "turning_point_tick": 639,
+ "metric_ideas": [
+  {
+   "name": "dual_lane_offline_overlap_ticks",
+   "definition": "count of ticks where two or more lanes read 0 percent simultaneously, computed from OBS/critical readout lines in the M and X sections",
+   "why": "This episode shows power offline at t=639 and thermal offline at t=1431, with integrity declining continuously across both windows, suggesting overlapping or sequential lane failures compound integrity loss",
+   "evidence_ticks": [
+    639,
+    1431,
+    1643
+   ]
+  },
+  {
+   "name": "idle_at_outpost_fraction_per_cycle",
+   "definition": "fraction of each cycle's duration spent in idle/noop spans at zone 0, from the T table idle spans",
+   "why": "Both agents show idle spans of ~360-380 ticks per cycle out of ~550-660 tick cycles, roughly 55-70 percent within cycle, which may explain why lane recovery lagged behind drain",
+   "evidence_ticks": [
+    266,
+    662
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     639,
+     1431
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1050
+    ],
+    "quote": "30% T=10 P=0 B=9 (OBS t=1013) I=43.3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/24"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "idle=738t (44.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "per-agent A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "S. COMPACTION SUMMARIES t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     639,
+     1323
+    ],
+    "quote": "A0.C2 Z0>Z3 8t | gather x4 Z3(P)x4"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/24"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1643,
+     1643
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1643
+    ],
+    "quote": "realized_gap=22.61"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever attempt to dispatch an agent to biofilter, and if not, was biofilter simply never critical enough to trigger a switch?",
+  "What was the exact per-agent command latency contributing to realized_gap=22.61 relative to the nominal K=22?",
+  "Was there any deposit into power after t=1013 that could have prevented the second (thermal) collapse, given deposit critical=power(17%) appears at t=1189?"
+ ],
+ "instrument_concerns": [
+  "Buffer milestones (M section) are sampled only every ~500t via OBS lines, so the exact tick at which thermal or power crossed intermediate thresholds between OBS samples is inferred from the separate critical= readout lines, not directly co-located.",
+  "The controller turn use (C) bins are 350-tick windows that do not align exactly with cycle boundaries in the T table, making direct cross-reference between C bins and specific cycles approximate."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic controller run (K=22) on LATSTRESS, so R7/R10 are not applicable (no compaction, no LLM turn economy). The run shows a clear sequential double-lane failure: power offline at t=639, partial recovery attempt, then thermal offline at t=1431, with integrity bleeding continuously across both windows until death at t=1643. The digest's log_steps in the C section for t=1400-1750 show truncated per-agent counts (A0:4 A1:3) consistent with the episode ending mid-window.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d165f315cd44a31d9a1d27d31f7c4df373cd4422a9b0272e9b60f5777a3ffb5b",
+  "usage": {
+   "inputTokens": 4079,
+   "outputTokens": 3781,
+   "totalTokens": 16417,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07152,
+  "wall_s": 34.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:28:19Z"
+ }
+}

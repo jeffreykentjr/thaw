@@ -1,0 +1,469 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s220_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 982,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      96,
+      745
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      746,
+      982
+     ],
+     "quote": "gather x1 GeothermalOre ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 1, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 1, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      745,
+      745
+     ],
+     "quote": "Power has the shortest runway now, so I should continue focusing on power"
+    },
+    {
+     "ticks": [
+      746,
+      982
+     ],
+     "quote": "A0.C2 Z0>Z1 33t | gather x1 GeothermalOre ore"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      857,
+      982
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 move, A1 Z1 move:success"
+    },
+    {
+     "ticks": [
+      96,
+      745
+     ],
+     "quote": "A0.C1 Z0>Z3 25t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      145,
+      145
+     ],
+     "quote": "Agent 1 seems to have incorrectly joined agent 0 on route 3 instead of taking route 4 to Zone 4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      286,
+      286
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=768t (78.2% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=759t (77.3% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=768t (78.2% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      745,
+      745
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +64t [T 2.10 P 0.64 B 11.76]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      145,
+      145
+     ],
+     "quote": "I notice there's an issue with my move commands. Agent 1 seems to have incorrectly joined agent 0 on route 3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      820,
+      820
+     ],
+     "quote": "This means the power subsystem is now offline, which will double processing duration."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      95,
+      95
+     ],
+     "quote": "Send both agents to gather CryoCrystal from Zones 3 and 4, then process and deposit to refill power buffer."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_gather_waste",
+   "definition": "agent gathers only 1 of 4 available inventory slots per trip despite ample node supply, sharply reducing yield per dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      194,
+      194
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> started +28t"
+    },
+    {
+     "ticks": [
+      915,
+      915
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> started +58t"
+    }
+   ]
+  },
+  {
+   "code": "EMG.late_pivot_to_secondary_lane",
+   "definition": "controller only redirects effort to the second-most critical lane after the first lane has already gone offline",
+   "evidence": [
+    {
+     "ticks": [
+      745,
+      745
+     ],
+     "quote": "Actually, let me first gather some GeothermalOre to help with thermal since it's also critical."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents observing at t=18 and t=42, then A0 is sent to Zone 3 and A1 misdirected onto the same route at t=95-120, an error the controller admits at t=145. After a wasted single-slot gather cycle and a failed process attempt at t=286 (attempted mid-transit), both agents finally return, process, and deposit FuelRod into power at t=580 and t=615, but power is already critically low by then (P 5.13->5.75). By t=745 the controller recognizes thermal is also critical but only redispatches to Zone 1 at t=745-778, after which power goes offline at t=779 and thermal follows at t=857, triggering multi-lane collapse. Integrity then drains from 100 to 0 between t=779 and t=982, and the episode ends in DEATH at t=982 with both thermal and power offline, while agents were still en route gathering ore at t=915-950, too late to matter.",
+ "notable_failure": {
+  "ticks": [
+   95,
+   145
+  ],
+  "what": "Agent 1 was mistakenly routed to the same zone (Z3) as Agent 0 instead of its intended Zone 4 destination, wasting travel and gather time on a single lane",
+  "why": "the controller's move dispatch logic misassigned the target zone and only detected the error one decision turn later at t=145, costing a full trip's worth of dual-agent efficiency during a critical early window"
+ },
+ "turning_point_tick": 745,
+ "metric_ideas": [
+  {
+   "name": "single_slot_gather_rate",
+   "definition": "fraction of gather actions using fewer than max available inventory slots (bin: gathers_per_trip vs slots_used_max)",
+   "why": "both agents consistently gathered only 1 of 4 slots per trip (e.g. t=194, t=915), sharply reducing throughput relative to DP's batch_size 4",
+   "evidence_ticks": [
+    194,
+    216,
+    915,
+    950
+   ]
+  },
+  {
+   "name": "misroute_detection_lag",
+   "definition": "ticks elapsed between a dispatch error (wrong zone) and the controller's corrective recognition (from R reasoning text)",
+   "why": "the model detected its own Zone 3/4 misassignment only 50 ticks after issuing it (t=95 to t=145), delaying correction",
+   "evidence_ticks": [
+    95,
+    145
+   ]
+  },
+  {
+   "name": "second_lane_reaction_lag",
+   "definition": "ticks between a lane crossing critical threshold (<25% max) and the first dispatch targeting that lane's resource",
+   "why": "thermal crossed <25% at t=544 but redispatch to address thermal (Zone 1 GeothermalOre) did not occur until t=745",
+   "evidence_ticks": [
+    544,
+    745
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     779,
+     857
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     194,
+     194
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     857,
+     982
+    ],
+    "quote": "n_offline 1->2"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     580,
+     615
+    ],
+    "quote": "deposit(slot=1,target=0) -> success"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "idle=768t (78.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:2"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "latency_advanced_ticks p50=29 p90=41 max=64 over 30 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     745,
+     745
+    ],
+    "quote": "Power has the shortest runway now, so I should continue focusing on power. However, thermal is also getting very low."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     286,
+     286
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     779,
+     982
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "mean_cycle=442t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the failed_precondition at t=286 exactly (was the process command sent while agent was still at Zone 3, not Zone 0)?",
+  "Why did both agents gather only 1 slot instead of filling all 4 available slots given node quantities of 80 and 120?",
+  "Was the Zone 3/Zone 4 misassignment at t=95-120 a tool-call argument error or a harness routing bug?"
+ ],
+ "instrument_concerns": [
+  "Only 2 cycles per agent recorded across 982 ticks despite 30 decision turns, suggesting most controller turns were observes/no-ops that did not advance the trip table meaningfully",
+  "The single failed process at t=286 (out of range 94.9 > 10.0) is not clearly explained in the digest; the underlying mechanic (distance/location check) is inferred from R.11 reasoning rather than directly stated in E.2"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, decisive loss (982 of 3500 ticks, 28% of horizon) driven by an early routing mistake, single-slot batching, and a fatally slow pivot to the second critical lane (thermal) only after power had already gone offline. High idle fractions (78% and 77%) for both agents indicate the controller was not act-heavy despite the replay clock's ticking cost. The model's own reasoning traces show correct diagnosis of runway math but consistently late action relative to that diagnosis.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d6889a4df94b7a035e386c44159dfeb8c7e674feb8af6b5e193240e47caf62f2",
+  "usage": {
+   "inputTokens": 9503,
+   "outputTokens": 4428,
+   "totalTokens": 22488,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.0975,
+  "wall_s": 40.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:41:54Z"
+ }
+}

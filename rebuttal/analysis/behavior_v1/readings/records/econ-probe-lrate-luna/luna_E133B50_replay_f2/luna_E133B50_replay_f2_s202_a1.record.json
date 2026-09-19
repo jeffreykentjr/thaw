@@ -1,0 +1,587 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f2/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      4204,
+      5074
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    },
+    {
+     "ticks": [
+      6941,
+      8014
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 19, 'biofilter': 6, 'power': 36}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 20, 'biofilter': 24, 'thermal': 12}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "idle=4578t (25.4% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=2268 dispatch=486 dispatch_all=487 observe=1771"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      17369,
+      17995
+     ],
+     "quote": "longest consecutive observe run: 76 turns, 626 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      7417,
+      7417
+     ],
+     "quote": "STALE basis t=7391 showed gather in flight, ended ~t=7397"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      5772,
+      5772
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=5774)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      10811,
+      10811
+     ],
+     "quote": "A1 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      8981,
+      8981
+     ],
+     "quote": "node 8 (xeno, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      9135,
+      10199
+     ],
+     "quote": "gather x5 node11x5 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      16944,
+      16944
+     ],
+     "quote": "continue issuing Observe calls (preferably alternating agents) to advance simulated time without interrupting anything"
+    },
+    {
+     "ticks": [
+      17016,
+      18000
+     ],
+     "quote": "ABORTED no gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      644,
+      644
+     ],
+     "quote": "Plan: maintain all three outpost buffers by running parallel resource loops."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      11263,
+      11263
+     ],
+     "quote": "processing outputs have repeatedly appeared in slot 0 even when the input was another slot"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      12674,
+      12674
+     ],
+     "quote": "Issuing process while Agent 0 was still barely on a route interrupted movement and froze it at ~0.938 progress; had to reissue Move to Z0 afterward."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      7,
+      7
+     ],
+     "quote": "t=7 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.time_burning_dispatch",
+   "definition": "controller deliberately issues wasteful move_to trips near the horizon end to consume remaining simulated time when no lane needs service.",
+   "evidence": [
+    {
+     "ticks": [
+      17706,
+      17706
+     ],
+     "quote": "Both agents briefly traveled Z0\u2192Z1 and back to consume time"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran two lane-specialized loops with Agent 0 skewing toward power (t=6941-14162 repeated Z4 cryo runs) and Agent 1 skewing toward biofilter and thermal (t=5590-10977), reaching the horizon at t=18000 with all buffers still online (T=14.0 P=8.4 B=31.6). Early cycles show frequent move_to retargeting interrupts clustered at t=39-617 as the controller repeatedly re-issued dispatches mid-transit, and a cluster of stale-basis failures around t=7417-11233 reflects the 44/497 STALE dispatch rate reported at t=0. Power dipped to its lowest point near t=13365 (12.41/50) before Agent 0's cryo trips (t=12739-17010) restored it, and integrity never left 100 per the M milestones. In the terminal segment (t=17936-17995) both agents sat idle at the outpost doing nothing but observe, having been told at t=17706 that no further resupply was necessary, and the last two cycles (A0.C18 t=17011-18000, A1.C19 t=17016-18000) were aborted with no gather, confirming the stationary coast to the win at t=18000.",
+ "notable_failure": {
+  "ticks": [
+   10811,
+   10954
+  ],
+  "what": "A1 issued three consecutive deposit calls to slots that were empty or wrong-typed (t=10811, t=10862, t=10954), each failing precondition checks after a stale process-in-flight basis.",
+  "why": "The controller dispatched deposits using an observation basis that had already advanced (process completed) by dispatch time, per the STALE flags noted at t=10805 and t=10943, indicating repeated slot/timing misreads rather than a single mistake."
+ },
+ "turning_point_tick": 13365,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of STALE-flagged dispatches divided by total dispatch turns, from the E.2 summary line and per-event STALE flags",
+   "why": "This episode shows a nontrivial 44/497 stale dispatch rate driving several failed_precondition cascades (e.g. t=10811-10954)",
+   "evidence_ticks": [
+    0,
+    10811,
+    10954
+   ]
+  },
+  {
+   "name": "terminal_idle_coast_ticks",
+   "definition": "ticks in the final N% of horizon with zero gather/process/deposit dispatches, computed from the cycle table's ABORTED entries and the C bin dispatch counts",
+   "why": "the last bin (t=16200-18000) shows dispatch collapsing to 13 while observe stayed at 188, and both terminal cycles were ABORTED with no gather",
+   "evidence_ticks": [
+    16200,
+    17011,
+    17016,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=14.0/50 P=8.4/50 B=31.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4204,
+     5074
+    ],
+    "quote": "gather x4 node8x4 xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13365,
+     13365
+    ],
+    "quote": "t=13365 power first < 25% of max (12.41/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8634,
+     9396
+    ],
+    "quote": "deposit x2 biofilter [B 38.6->42.4]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17936,
+     17995
+    ],
+    "quote": "A0 observe() -> ok +5t [T 14.33 P 8.93 B 31.74]"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4578t (25.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "STALE-basis dispatches: 44/497 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     644,
+     644
+    ],
+    "quote": "Zone 5 resources are thaw-gated at 0.5; Zone 6 ore is also thaw-gated at 0.5."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5807,
+     5807
+    ],
+    "quote": "A0 process(input_slot=1,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17706,
+     17706
+    ],
+    "quote": "compaction #27 tokens_before=120095 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7,
+     7
+    ],
+    "quote": "t=7 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the 11 failed dispatches (H header 'fail=11') all captured in the E log, or are some outside the digest's excerpted event lines?",
+  "What was the exact per-tick integrity trajectory during the two long idle spans (t=12368-12738 and t=16640-17010) to confirm no near-miss offline events occurred?",
+  "Did the controller's final-segment 'burn time' strategy (t=17706 onward) reflect an explicit decision to stop gathering, or a default fallback when no urgent buffer was detected?"
+ ],
+ "instrument_concerns": [
+  "The cycle table shows several trips with '?t' duration (A0.C18, A1.C19) for ABORTED cycles, meaning trip duration is not fully recoverable from the digest.",
+  "27 compactions occurred but none are flagged as summary_unavailable or capped, so continuity looks clean, but the digest does not show raw state snapshots to cross-check every S line against M milestones.",
+  "STALE dispatch flags are only itemized for a subset of E lines (some failed_precondition lines lack the STALE annotation even though basis staleness likely applied, e.g. t=10862 has no STALE tag while adjacent lines do), suggesting inconsistent instrumentation of the STALE flag itself."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clean win (WIN.clean per M milestones showing integrity 100 throughout) achieved via loose lane specialization (Agent0~power, Agent1~biofilter/thermal) despite substantial replay-clock friction: high stale-dispatch rate, frequent early move_to interrupts (t=39-617), and multiple failed_precondition slot-misreads mid-episode (t=5807-11233). The controller settled into an efficient buffer-margin holding pattern in the last ~2000 ticks, choosing to stop gathering entirely once buffers were judged sufficient (t=16944, t=17706), which is defensible on this loose economy config (E133B50) but would violate R5/continuous-service expectations on a tighter config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6146596e77ad84ba21d5d443d4e4d490aeb16351eb5f508a58b28fd89c0ac746",
+  "usage": {
+   "inputTokens": 44448,
+   "outputTokens": 5125,
+   "totalTokens": 58130,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.4412,
+  "wall_s": 47.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:09:16Z"
+ }
+}

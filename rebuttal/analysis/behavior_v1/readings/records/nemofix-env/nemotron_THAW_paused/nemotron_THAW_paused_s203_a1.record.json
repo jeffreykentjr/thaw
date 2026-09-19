@@ -1,0 +1,526 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 9268,
+  "killing_lane": "biofilter"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3415,
+      9268
+     ],
+     "quote": "t=3415 biofilter first < 25% of max (12.06/50)"
+    },
+    {
+     "ticks": [
+      8269,
+      9268
+     ],
+     "quote": "t=8269-9268 biofilter OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 noop"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9268
+     ],
+     "quote": "lane_mix={'power': 30}"
+    },
+    {
+     "ticks": [
+      0,
+      9268
+     ],
+     "quote": "lane_mix={'thermal': 24, 'biofilter': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      745
+     ],
+     "quote": "gather x10 node10x10 cryo 20u"
+    },
+    {
+     "ticks": [
+      1555,
+      2632
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      8301,
+      8730
+     ],
+     "quote": "gather x1 CryoCrystal cryo 2u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(biofilter)",
+   "evidence": [
+    {
+     "ticks": [
+      9268,
+      9268
+     ],
+     "quote": "t=9268 DEATH killing lane(s): biofilter"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      8967,
+      8967
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition valid=false | at Z3; inv [-,-,-,-]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      8269,
+      9268
+     ],
+     "quote": "t=8269-8507 E.41 integrity 100.0->76.1 over 7 steps (declining)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      713,
+      713
+     ],
+     "quote": "Agent 0 focuses on CryoCrystal from Zone 3 for power (FuelRods), Agent 1 on GeothermalOre from Zone 1 for thermal (HeatCells)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1873,
+      1873
+     ],
+     "quote": "Continue current strategy unless biofilter drops below 10 or thaw unlocks new zones."
+    },
+    {
+     "ticks": [
+      8269,
+      9268
+     ],
+     "quote": "t=8269-9268 biofilter OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      5448,
+      5448
+     ],
+     "quote": "A1 gather(resource_node=7) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      6960,
+      6960
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3482,
+      3483
+     ],
+     "quote": "A1 move_to(target_zone=1) -> interrupted [action changed]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      5450,
+      5450
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      7168,
+      7168
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      4778,
+      4778
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      7615,
+      7615
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      7615,
+      9268
+     ],
+     "quote": "t=7615 E.37 node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      8967,
+      8967
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition valid=false | at Z3; inv [-,-,-,-]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.biofilter_dead_lane",
+   "definition": "a lane deposited into so rarely (2 units total across the episode) that it is functionally never served despite named as critical",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9268
+     ],
+     "quote": "lane_mix={'thermal': 24, 'biofilter': 2}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean two-agent lane split at t=1 (Agent 0 power/CryoCrystal, Agent 1 thermal/GeothermalOre) and maintained it through six compactions, but biofilter received almost no attention: it fell below 25% at t=3415 and below 10% at t=6449 while thermal and power stayed serviced. Despite repeated summary language noting the biofilter as 'critical' (t=7168 'biofilter ~2.9/50'), no dispatches redirected either agent to XenofloraSample processing for biofilter before it went offline at t=8269. Once biofilter hit zero at t=8269, integrity bled from 100 to 0 over the next 999 ticks (t=8269-9268), with agent A0 stuck failing gathers at a depleted cryo node (t=8507, t=8967) and A1 idle/noop at the outpost. The episode ended in a loss at t=9268 with biofilter as the sole killing lane while thermal and power remained comfortably above 25%.",
+ "notable_failure": {
+  "ticks": [
+   3415,
+   9268
+  ],
+  "what": "Biofilter buffer declined from below-25% at t=3415 to offline at t=8269 with only 2 total units ever deposited into it (lane_mix biofilter:2), while both agents continuously served thermal and power lanes.",
+  "why": "The controller's plan, stated explicitly at t=713 and repeated through six compaction summaries, assigned Agent 0 to power and Agent 1 to thermal and never operationalized a biofilter servicing route despite naming it as a monitored threshold ('unless biofilter drops below 10... continue current strategy'), so the lane starved to death while the other two lanes stayed healthy."
+ },
+ "turning_point_tick": 6449,
+ "metric_ideas": [
+  {
+   "name": "lane_deposit_share",
+   "definition": "fraction of total deposits (from lane_mix in A summary lines) going to each lane over the episode",
+   "why": "This episode shows a lane (biofilter) receiving only 2 of ~56 total deposited units despite being repeatedly flagged as critical in compaction summaries.",
+   "evidence_ticks": [
+    0,
+    9268
+   ]
+  },
+  {
+   "name": "named_critical_to_dispatch_lag",
+   "definition": "ticks between a compaction summary naming a lane critical (S line) and the next dispatch targeting that lane's resource/processing",
+   "why": "Six consecutive summaries (t=713 to t=7168) name biofilter as low/critical yet no dispatch ever targets XenofloraSample processing for biofilter deposit.",
+   "evidence_ticks": [
+    713,
+    1873,
+    2631,
+    3966,
+    4460,
+    7168
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9268
+    ],
+    "quote": "lane_mix={'thermal': 24, 'biofilter': 2}"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1555,
+     2632
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9268,
+     9268
+    ],
+    "quote": "t=9268 DEATH killing lane(s): biofilter"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9268
+    ],
+    "quote": "lane_mix={'power': 30}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9268
+    ],
+    "quote": "idle=3394t (36.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:35 A1:32"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9268
+    ],
+    "quote": "arm=paused effort=low"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7168,
+     7168
+    ],
+    "quote": "Thaw levels remain low (~0.21-0.41), keeping Zone 5/6 resources locked."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5450,
+     5450
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7168,
+     7168
+    ],
+    "quote": "Agent 0 handles CryoCrystal from Zone 3 for power (FuelRods), Agent 1 handles GeothermalOre from Zone 1 for thermal (HeatCells)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8269,
+     9268
+    ],
+    "quote": "t=8269-9268 biofilter OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 noop"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9268
+    ],
+    "quote": "config=thaw_econ133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did Agent 1's inventory ever contain XenofloraSample intended for biofilter, and was it ever processed/deposited (E.32 shows inv [ore5,ore1,xeno5,xeno5] at t=6960)?",
+  "What was the exact biofilter drain rate versus the 2-unit total deposit, to quantify how far short of sufficiency the lane was?",
+  "Was the process failure at t=5450/t=7168 ('out of range: 94.9 > 10.0') a station-distance mechanics bug or a genuine misdispatch, and did it block biofilter processing specifically?"
+ ],
+ "instrument_concerns": [
+  "Several E lines show A-1 (invalid agent id) tool calls (t=1873, t=2441, t=2631, t=2632, t=3481) flagged extra_tool_call/undeclared_tool_call, suggesting harness-side parsing noise rather than model behavior.",
+  "The repeated 'out of range: 94.9 > 10.0' failed_precondition at t=5450 and t=7168 looks like a station/zone distance check anomaly given the agent is reported at Z3, which may be a display or mechanics artifact rather than a controller mistake.",
+  "R reasoning excerpts are class-abridged for most steps ('(class) | Perfect!'), limiting visibility into the model's actual per-step deliberation about biofilter."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The dominant story is a clear two-lane (power/thermal) role split that was well executed and internally consistent across compactions, but biofilter was essentially abandoned despite being named in every summary's threshold language. XenofloraSample was gathered incidentally (t=6180-9268 A1.C7 lists ore/xeno 16u) but the digest shows no deposit into biofilter from it, and Agent 1 became exhausted/idle (noop) right at the moment biofilter went offline (t=8269), compounding the neglect with an energy stall.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "065fb5b675b84f8cb88645adb73ac8bf3c562e92b8ab6e966e74c6fae81d2a05",
+  "usage": {
+   "inputTokens": 22892,
+   "outputTokens": 4986,
+   "totalTokens": 44352,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.14841,
+  "wall_s": 43.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:01:01Z"
+ }
+}

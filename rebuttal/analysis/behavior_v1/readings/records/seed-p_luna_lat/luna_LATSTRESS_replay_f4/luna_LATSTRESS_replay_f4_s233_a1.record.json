@@ -1,0 +1,413 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f4/s233_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1289,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1034,
+      1289
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      1055,
+      1289
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      95,
+      1033
+     ],
+     "quote": "gather x3 node7x3 ore 15u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1289
+     ],
+     "quote": "lane_mix={'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1289
+     ],
+     "quote": "lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1289
+     ],
+     "quote": "idle=1049t (81.4% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1289
+     ],
+     "quote": "idle=975t (75.6% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      150,
+      150
+     ],
+     "quote": "gather(resource_node=7) -> started +38t STALE(arrival_bet,age=55)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      638,
+      1289
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process:success, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      1108,
+      1289
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1229,
+      1289
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      638,
+      1289
+     ],
+     "quote": "integrity 100.0->88.3 over 4 steps (declining)"
+    },
+    {
+     "ticks": [
+      1108,
+      1289
+     ],
+     "quote": "integrity 67.3->0.0 over 7 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1108,
+      1289
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z3 move"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.trip_slowdown_over_time",
+   "definition": "an agent's later cycles gather fewer slots than earlier cycles, reducing throughput as the episode progresses.",
+   "evidence": [
+    {
+     "ticks": [
+      95,
+      1033
+     ],
+     "quote": "gather x3 node7x3 ore 15u"
+    },
+    {
+     "ticks": [
+      1034,
+      1289
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran a single lane-committed cycle (A0 thermal, A1 power) starting at t=95 and t=112, each gathering three slots and depositing once before t=1033, but both idled over 75% of their survival time in long spans such as t=110-150 and t=123-187. Power first went offline at t=638 and cycled offline/online three more times by t=1006, each recovery followed by only a single deposit before draining again, showing no adjustment to the recurring power shortage. Integrity began declining at t=638 and collapsed sharply between t=1108 and t=1289 as power went offline permanently at t=1108 and thermal joined it at t=1229, producing the terminal multi-lane collapse at t=1289. The second cycle for each agent (starting near t=1034-1055) gathered only a single slot instead of three, reducing the batch efficiency seen earlier at t=95-1033 and leaving no time to recover before death.",
+ "notable_failure": {
+  "ticks": [
+   1108,
+   1289
+  ],
+  "what": "power lane went offline at t=1108 and never recovered, with thermal joining at t=1229, driving integrity from 67.3 to 0.0 over the final 7 recorded steps",
+  "why": "agents were mid-transit and mid-gather (A0 Z1 gather:started, A1 Z3 move at t=1108; A0 R0>Z0@0.07 move:pending, A1 Z3 gather at t=1229) rather than returning to deposit, so no fresh deposits arrived to bring either lane back online before the horizon-adjacent death at t=1289"
+ },
+ "turning_point_tick": 1108,
+ "metric_ideas": [
+  {
+   "name": "post_recovery_deposit_count",
+   "definition": "number of deposits made to a lane in the window immediately following an OFFLINE->ONLINE transition, from the E offline/online pairs and X deposit lines",
+   "why": "this episode shows power recovering three times (t=714, t=875, t=1006) but only a single deposit event follows each before the lane drains again, suggesting recovery was never durable",
+   "evidence_ticks": [
+    714,
+    800,
+    875,
+    965,
+    1006
+   ]
+  },
+  {
+   "name": "late_cycle_batch_degradation",
+   "definition": "ratio of gather slot count in an agent's last cycle versus its first cycle, from the T trip table slots/trip field",
+   "why": "both agents dropped from gather x3 in cycle 1 to gather x1 in cycle 2, correlating with the terminal collapse",
+   "evidence_ticks": [
+    95,
+    1034,
+    112,
+    1055
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1108,
+     1289
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1034,
+     1289
+    ],
+    "quote": "gather x1 node7 ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     696,
+     696
+    ],
+    "quote": "20% T=6.3/30 P=0.0/30(OFF) B=12.3/30 I=90.8"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1289
+    ],
+    "quote": "deposits by 2000/4000/8000/final=6/6/6/6"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1289
+    ],
+    "quote": "idle=1049t (81.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     700,
+     1050
+    ],
+    "quote": "dispatch balance A0:5 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 3/27 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1289
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1229,
+     1289
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1289
+    ],
+    "quote": "mean_cycle=596t idle=1049t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was A0/A1's precise reasoning (if any) for reducing to gather x1 in the second cycle instead of continuing batch-4 or batch-3 trips?",
+  "Was the recurring power offline/online cycling (t=638, t=801, t=966) caused by a fixed dispatch cadence that the controller failed to shorten despite repeated warnings?",
+  "Did the controller ever consider re-routing an agent specifically to power's node once it saw three prior offline events?"
+ ],
+ "instrument_concerns": [
+  "The digest shows STALE(arrival_bet) flags at t=150 and t=187 early in the episode, indicating dispatch decisions were made on outdated positional assumptions under the replay clock, which likely compounds the observed idle time and slow batch degradation.",
+  "Only 2 cycles per agent are reported in the T table despite deposits by 2000/4000/8000/final all reading 6/6/6/6, suggesting the digest may be truncating cycle detail beyond t=1289 or the deposit counter is not incrementing as expected relative to visible deposit events."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, data-dense episode (survival 1289/3500 ticks) with clear repeated power lane failures (t=638, t=801, t=966, t=1108) each followed by minimal recovery deposits, culminating in dual lane collapse (thermal+power) at t=1229-1289. Idle fractions above 75% for both agents strongly support R5 and R12 failures. No compactions occurred so R10 is not_applicable. Confidence is high because the M, E, T, and X sections are mutually consistent on tick citations.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "22c8c2a9766605163d2fc482a70f2d5d7d6c66313c39d901d8092fd3d42e75e5",
+  "usage": {
+   "inputTokens": 6116,
+   "outputTokens": 3874,
+   "totalTokens": 18547,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07903,
+  "wall_s": 35.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:32:50Z"
+ }
+}

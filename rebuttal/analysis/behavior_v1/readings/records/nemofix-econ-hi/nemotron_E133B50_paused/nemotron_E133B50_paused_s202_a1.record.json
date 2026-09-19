@@ -1,0 +1,472 @@
+{
+ "unit_id": "nemofix-econ-hi/nemotron_E133B50_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4682,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      1228
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      1228
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      3195,
+      3647
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      3648,
+      4665
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4682
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={0: 1, 1: 3, 3: 1, 4: 1} lane_mix={'power': 8, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4682
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 2, 1: 2, 3: 1} lane_mix={'thermal': 3, 'power': 2}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.lane_never_served",
+   "evidence": [
+    {
+     "ticks": [
+      2570,
+      2570
+     ],
+     "quote": "However, we also need to consider biofilter? We haven't been gathering XenofloraSample for biofilter."
+    },
+    {
+     "ticks": [
+      4473,
+      4473
+     ],
+     "quote": "Also note that biofilter buffer is low (9.71) and status critical."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      4473,
+      4473
+     ],
+     "quote": "Also note that biofilter buffer is low (9.71) and status critical. We should prioritize biofilter soon. But first deposit."
+    },
+    {
+     "ticks": [
+      4666,
+      4666
+     ],
+     "quote": "We should prioritize biofilter because it's critical (status critical)."
+    },
+    {
+     "ticks": [
+      4666,
+      4666
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2602,
+      2602
+     ],
+     "quote": "A1 process(input_slot=2,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2570,
+      2570
+     ],
+     "quote": "Agent 1 is at outpost with energy 0.292?"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2890,
+      2890
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      3423,
+      3423
+     ],
+     "quote": "A0 process(input_slot=3,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.process_off_station",
+   "evidence": [
+    {
+     "ticks": [
+      2294,
+      2294
+     ],
+     "quote": "A1 process(input_slot=2,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      2890,
+      2890
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2570,
+      2570
+     ],
+     "quote": "Agent 0 handles gathering CryoCrystal in Zone 3, processing at the outpost, and depositing FuelRod/HeatCell. Agent 1 gathers GeothermalOre in Zone 1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      2570,
+      2570
+     ],
+     "quote": "Problems encountered: Agent 1 attempted to process while still en route (failed precondition), and we briefly stalled when Agent 0\u2019s inventory filled with CryoCrystal before processing could begin."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.energy_gated_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2890,
+      2890
+     ],
+     "quote": "Better to let Agent 1 regenerate energy at outpost before going out again."
+    },
+    {
+     "ticks": [
+      4475,
+      4475
+     ],
+     "quote": "we should let it regen at outpost (thermal is online, so regen normal)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_termination",
+   "definition": "Episode ends not by game mechanics but by an upstream provider/infra failure (truncated output followed by provider_failure), leaving the world mid-play with all lanes still online.",
+   "evidence": [
+    {
+     "ticks": [
+      3699,
+      3699
+     ],
+     "quote": "provider_response -> truncated_output_retry status=incomplete/max_output_tokens"
+    },
+    {
+     "ticks": [
+      4682,
+      4682
+     ],
+     "quote": "provider_request -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear lane split, sending A0 to Zone 3 for CryoCrystal/power and A1 to Zone 1 for GeothermalOre/thermal, and the plan is stated explicitly in the compaction summary at t=2570. Biofilter was never gathered for across the whole run; the model repeatedly named it critical at t=2570, t=4473, t=4625, and t=4665 but each time dispatched agents to CryoCrystal or GeothermalOre instead, e.g. sending A1 to gather CryoCrystal again at t=4666 right after flagging biofilter as critical. Mechanical friction accumulated from repeated process failures at wrong zones, such as the out-of-range failures at t=2294, t=2890, and t=3423, and an outright energy exhaustion failure for A1 at t=2602. The episode never reached a lane-offline crisis (biofilter was still at 9.23/50 at t=4667) but ended abruptly at t=4682 from a provider_failure after a truncated output retry at t=3699, cutting off play mid-cycle with all three lanes still comfortably above zero. The digest thus shows an infrastructure-caused loss rather than a mechanics-caused death, though the biofilter neglect pattern (named-but-unserved) was already well established by the time of termination.",
+ "notable_failure": {
+  "ticks": [
+   3699,
+   4682
+  ],
+  "what": "A provider truncated_output_retry at t=3699 was followed by a hard provider_failure at t=4682, ending the episode outside of game mechanics while biofilter, thermal, and power were all still online.",
+  "why": "This is an infrastructure/harness failure (LLM provider truncation and subsequent request failure), not a controller mechanics or strategy failure, and it terminates an episode where the underlying resource management (aside from the unserved biofilter lane) had not yet produced a lane offline event."
+ },
+ "turning_point_tick": 4473,
+ "metric_ideas": [
+  {
+   "name": "named_but_unserved_lane_ticks",
+   "definition": "count of ticks between a reasoning mention naming a lane critical and the next dispatch that actually serves that lane (or episode end if never served)",
+   "why": "biofilter was repeatedly named critical at t=2570, t=4473, t=4625, t=4665 but never gathered for across the whole 4682-tick episode",
+   "evidence_ticks": [
+    2570,
+    4473,
+    4625,
+    4665
+   ]
+  },
+  {
+   "name": "provider_failure_termination_flag",
+   "definition": "boolean/tick derived from H header outcome field and terminal E lines indicating the episode ended via provider_failure rather than integrity zero",
+   "why": "this episode's outcome field is provider_failure and the last E lines show truncated_output_retry then provider_failure, which is not a mechanics-driven loss and should be separated from true DEATH codes in aggregate stats",
+   "evidence_ticks": [
+    3699,
+    4682
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4667,
+     4667
+    ],
+    "quote": "wait_for(max_ticks=20) -> success [T 11.59 P 13.61 B 9.23]"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4682
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={0: 1, 1: 3, 3: 1, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2570,
+     2570
+    ],
+    "quote": "we also need to consider biofilter? We haven't been gathering XenofloraSample for biofilter"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4682
+    ],
+    "quote": "deposits by 2000/4000/8000/final=7/12/14/14"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4682
+    ],
+    "quote": "idle=1930t (41.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     4682
+    ],
+    "quote": "A1 SUMMARY cycles=5 slots/trip={0: 2, 1: 2, 3: 1} lane_mix={'thermal': 3, 'power': 2}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "dispatch=15 observe=5 wait_for=3 advance_ticks=14 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4682
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2890,
+     2890
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3699,
+     3699
+    ],
+    "quote": "We are maintaining the outpost by cycling CryoCrystal from Zone 3 to produce FuelRod for power and HeatCell for thermal. Agent 0 handles gathering CryoCrystal in Zone 3, I need to continue the simulation."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     4682,
+     4682
+    ],
+    "quote": "horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4682
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=4682 a retryable infra event, and would the episode have continued to survive if retried (i.e. was biofilter on a trajectory to offline)?",
+  "Why did the model never dispatch either agent to gather XenofloraSample despite naming biofilter critical four separate times?",
+  "Did the repeated 'out of range' process failures at Z1/Z3 (t=2294, t=2890, t=3423) reflect a recurring misunderstanding of station location requirements, or a stale observation basis?"
+ ],
+ "instrument_concerns": [
+  "Episode terminated by provider_failure (t=4682) after a truncated_output_retry (t=3699), an infrastructure/API failure rather than a game-mechanics or model-strategy failure; outcome should not be scored as a true loss under normal DEATH taxonomy.",
+  "Digest reasoning steps are heavily elided (middle-elided, flagged, class-abridged) per the compression note at t=0-4682, so some intermediate reasoning about biofilter prioritization may be lost from view."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a truncated/short episode (4682 of 18000 ticks) ended by a provider-side failure rather than sim mechanics, so most DEATH/WIN codes and several rubric dimensions tied to full-horizon or lane-offline outcomes are not applicable. The clearest behavioral signal is a persistent lane_never_served/priority_named_not_acted pattern on biofilter, repeated across four separate reasoning steps, plus recurring process-off-station failures and one energy exhaustion event.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "299266eea09643d494509ddfbc673fee5378f532d2849097d689ebb4e4f8ac67",
+  "usage": {
+   "inputTokens": 26397,
+   "outputTokens": 4890,
+   "totalTokens": 47761,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 16474,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 16474
+    }
+   ]
+  },
+  "usd": 0.21432,
+  "wall_s": 44.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T22:54:48Z"
+ }
+}

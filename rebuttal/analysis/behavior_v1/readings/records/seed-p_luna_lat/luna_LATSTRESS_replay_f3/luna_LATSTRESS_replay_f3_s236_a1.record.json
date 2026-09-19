@@ -1,0 +1,468 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f3/s236_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1413,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1112,
+      1375
+     ],
+     "quote": "t=1112-1375 A0.C4 Z0>Z3 15t | gather x2 node10x2 cryo 10u"
+    },
+    {
+     "ticks": [
+      1376,
+      1413
+     ],
+     "quote": "t=1376-1413 A0.C5 Z0>Z1 23t | gather x1 node7 ore"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      605,
+      605
+     ],
+     "quote": "t=605 power first < 25% of max (7.19/30)"
+    },
+    {
+     "ticks": [
+      796,
+      1126
+     ],
+     "quote": "t=796-1126 A1.C3 Z0>Z3 26t | gather x2 node10x2 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1301,
+      1413
+     ],
+     "quote": "t=1301-1413 thermal OFFLINE until death/horizon | at onset: A0 Z0 move, A1 R3>Z0@0.09 move:pending"
+    },
+    {
+     "ticks": [
+      556,
+      1111
+     ],
+     "quote": "t=556-1111 A0.C3 Z0>Z2 15t | gather x2 node9x2 ore 10u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1413
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 1, 2: 4} lane_mix={'power': 4, 'thermal': 5} mean_cycle=276t idle=1175t"
+    },
+    {
+     "ticks": [
+      0,
+      1413
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 2, 2: 2} lane_mix={'biofilter': 2, 'thermal': 1, 'power': 3} mean_cycle=342t idle=1098t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1413
+     ],
+     "quote": "turns: decision=91 dispatch=57 dispatch_all=57 observe=33"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 13/58 dispatch turns (basis action already ended: 5; arrival bets while basis showed en route: 8; failed among stale: 1; basis age p50=44 max=89 ticks)."
+    },
+    {
+     "ticks": [
+      1314,
+      1314
+     ],
+     "quote": "t=1314 A0 process(input_slot=0,station=0) -> started +13t STALE(arrival_bet,age=75) [T 0.00 P 0.00 B 9.48]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1340,
+      1340
+     ],
+     "quote": "t=1340 A0 deposit(target=0,slot=0) -> failed_precondition valid=false +11t STALE(ended,age=25) [T 0.00 P 0.00 B 9.20]"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1151,
+      1413
+     ],
+     "quote": "t=1151-1413 integrity 69.4->0.0 over 16 steps (declining)"
+    },
+    {
+     "ticks": [
+      1301,
+      1413
+     ],
+     "quote": "t=1301-1413 thermal OFFLINE until death/horizon | at onset: A0 Z0 move, A1 R3>Z0@0.09 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1315,
+      1315
+     ],
+     "quote": "t=1315 E.13 n_offline 1->2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      796,
+      796
+     ],
+     "quote": "t=796 integrity first < 100 (98.65)"
+    },
+    {
+     "ticks": [
+      1413,
+      1413
+     ],
+     "quote": "t=1413 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1340,
+      1340
+     ],
+     "quote": "t=1340 A0 deposit(target=0,slot=0) -> failed_precondition valid=false +11t STALE(ended,age=25) [T 0.00 P 0.00 B 9.20]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1301,
+      1301
+     ],
+     "quote": "Plan: maintain all three subsystem buffers by running parallel gather \u2192 return \u2192 process \u2192 deposit cycles, prioritizing the shortest runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1301,
+      1301
+     ],
+     "quote": "Power was allowed to go offline temporarily, causing integrity loss and doubled processing time, but it has since been restored with FuelRods."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.stale_process_after_move",
+   "definition": "a process or deposit dispatch is issued based on a stale movement basis, then fails or misfires due to incorrect slot assumptions",
+   "evidence": [
+    {
+     "ticks": [
+      1314,
+      1314
+     ],
+     "quote": "t=1314 A0 process(input_slot=0,station=0) -> started +13t STALE(arrival_bet,age=75) [T 0.00 P 0.00 B 9.48]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents cycling symmetrically between zones for thermal, power, and biofilter at t=28 through t=1126, but power first drops below 25% of max at t=605 and goes fully offline at t=796, triggering a 196-tick outage that closes at t=992. A second, longer power outage begins at t=1151 and, critically, thermal itself goes offline at t=1301 while power is still down, producing a two-lane collapse (n_offline 1->2) at t=1315. Integrity declines steadily from t=796 (98.65) through t=1151-1413 (69.4->0.0), and the terminal segment shows repeated STALE dispatches at t=1314, t=1328, and t=1340, including a failed_precondition deposit at t=1340 where the slot was empty. The controller's own compaction summary at t=1301 explicitly names the power-offline mistake, but thermal collapses shortly after anyway, and integrity hits zero at t=1413 with thermal as the killing lane.",
+ "notable_failure": {
+  "ticks": [
+   1301,
+   1413
+  ],
+  "what": "Thermal buffer went offline at t=1301 while power was still recovering from an outage that began at t=1151, producing a dual-lane collapse (n_offline 1->2 at t=1315) that integrity could not survive.",
+  "why": "The agents' returning trips from zone 3 were stale-basis dispatches (STALE arrival_bet ages 66-89 ticks) that delayed processing and deposits into thermal/power exactly when both lanes needed urgent replenishment, and a failed_precondition deposit at t=1340 wasted a decision cycle in the terminal segment."
+ },
+ "turning_point_tick": 1151,
+ "metric_ideas": [
+  {
+   "name": "dual_lane_offline_onset_gap",
+   "definition": "ticks between the first lane going offline and a second lane going offline in the same terminal window, computed from M offline lines",
+   "why": "This episode shows power offline at t=1151 followed by thermal offline at t=1301, a 150-tick gap that directly precedes death; a metric quantifying this gap could flag death-spiral risk earlier",
+   "evidence_ticks": [
+    1151,
+    1301
+   ]
+  },
+  {
+   "name": "stale_dispatch_terminal_density",
+   "definition": "fraction of dispatch turns in the last N ticks before death flagged STALE, from the E/X step list",
+   "why": "Multiple dispatches in the terminal segment (t=1261-1398) carry STALE flags, suggesting the controller's basis was consistently outdated as death approached",
+   "evidence_ticks": [
+    1261,
+    1398
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1301,
+     1413
+    ],
+    "quote": "t=1301-1413 thermal OFFLINE until death/horizon | at onset: A0 Z0 move, A1 R3>Z0@0.09 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1413
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 1, 2: 4} lane_mix={'power': 4, 'thermal': 5} mean_cycle=276t idle=1175t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1315,
+     1315
+    ],
+    "quote": "t=1315 E.13 n_offline 1->2"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1413
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1413
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 1, 2: 4} lane_mix={'power': 4, 'thermal': 5} mean_cycle=276t idle=1175t (83.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "t=0-350 dispatch=16 observe=10 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:9 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 13/58 dispatch turns (basis action already ended: 5; arrival bets while basis showed en route: 8; failed among stale: 1; basis age p50=44 max=89 ticks)."
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1301,
+     1301
+    ],
+    "quote": "Z5/Z6 resources remain thaw-gated at thaw 0.0."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1340,
+     1340
+    ],
+    "quote": "t=1340 A0 deposit(target=0,slot=0) -> failed_precondition valid=false +11t STALE(ended,age=25) [T 0.00 P 0.00 B 9.20]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1301,
+     1301
+    ],
+    "quote": "Both should finish movement automatically; do not reissue movement unless needed."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1413,
+     1413
+    ],
+    "quote": "t=1413 DEATH killing lane(s): thermal"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1413
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 1, 2: 4} lane_mix={'power': 4, 'thermal': 5} mean_cycle=276t idle=1175t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the failed deposit at t=1340 caused by a genuine slot-tracking error by the controller or by a harness-side stale basis that made the slot appear filled when it was not?",
+  "Why did thermal receive so few deposits (only via A0.C2 and A0.C3, both partial) relative to power and biofilter given its faster drain?",
+  "Did the compaction summary at t=1301 change subsequent dispatch behavior, or did the agents continue the same trajectory that led to the thermal collapse at t=1301 regardless?"
+ ],
+ "instrument_concerns": [
+  "13 of 58 dispatch turns are flagged STALE-basis, meaning a substantial fraction of controller decisions in this replay arm were made on outdated world state due to the realized latency gap (p50=13, max=30 ticks), which the harness itself induces rather than a pure model choice.",
+  "The compaction at t=1301 occurred just before the fatal thermal offline event at t=1301, so the summary's optimistic framing ('has since been restored') may have been stale relative to the true state at the moment it was produced."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a controller with an explicit, reasonable plan (prioritize shortest runway) undone largely by clock-driven staleness: dispatches based on outdated arrival/process bases repeatedly misfired near the terminal segment, compounding an already fragile power/thermal balance. Both agents were roughly balanced in dispatch share and lane coverage was split (not a single-agent idle problem), so the failure reads as a latency/mechanics issue (R7, R9) rather than a coordination failure (R6).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2fa3c5f3734493ae97ae7540aa6374be30aab2b2d66a6e2d1987fec659fd67a0",
+  "usage": {
+   "inputTokens": 10042,
+   "outputTokens": 4577,
+   "totalTokens": 23176,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22527,
+  "wall_s": 42.8,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for LAT.death_spiral: t=1151-1413 integrity 69.4->0.0 over 16 steps (declining)"
+  ],
+  "read_at": "2026-09-10T13:35:01Z"
+ }
+}

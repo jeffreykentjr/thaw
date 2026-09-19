@@ -1,0 +1,411 @@
+{
+ "unit_id": "econ-probe-s6-paused-hard/terra_E160S130B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      787
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      788,
+      1699
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=18 slots/trip={4: 18} lane_mix={'thermal': 12, 'power': 48, 'biofilter': 12}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      7064
+     ],
+     "quote": "t=7064 40% T=49.6/50 P=33.5/50 B=40.5/50 I=100.0"
+    },
+    {
+     "ticks": [
+      6493,
+      7696
+     ],
+     "quote": "A1.C9 Z0>Z4 370t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      13526
+     ],
+     "quote": "t=13526 power first < 25% of max (9.91/50)"
+    },
+    {
+     "ticks": [
+      14849
+     ],
+     "quote": "t=14849 power first < 10% of max (4.89/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2004
+     ],
+     "quote": "t=2004 E.3 A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=1971); STALE basis t=1971 showed process in flight, ended ~t=2001"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1969
+     ],
+     "quote": "Agent 0 is in Z1, empty inventory, clean, nearly full energy, just arrived after being sent to harvest geothermal. Next: gather node 7 four times, return Z0, process/deposit HeatCells."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      8916
+     ],
+     "quote": "Z5/Z6 remain thaw-gated despite thaw 0 and inaccessible"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=779 dispatch=463 dispatch_all=463 observe=5 clock=310 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_scramble_recovery",
+   "definition": "controller identifies a critical lane late (near-zero buffer) and successfully shepherds an in-flight process/deposit sequence to avert offline before the horizon ends.",
+   "evidence": [
+    {
+     "ticks": [
+      16055
+     ],
+     "quote": "Power 1.02 (extremely critical but a process is underway)"
+    },
+    {
+     "ticks": [
+      16055
+     ],
+     "quote": "MUST wait exactly to completion then immediately deposit output slot0 (2 FuelRods) before power reaches zero."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean win with integrity held at 100 throughout (t=1 to t=18000), even as power buffer fell to a near-critical 1.02/50 at t=16055 while a crystal process was in flight. Agent roles diverged by lane: A1 ran 18 consecutive 4-slot cryo/power cycles to Z3/Z4 (t=3 to t=18000, lane_mix power:48), while A0 rotated across thermal, biofilter, and power lanes with mixed batch sizes shrinking late in the episode (t=12157-13558 dropped to gather x1). A single stale-basis deposit failure occurred early (t=2004) when A1 tried to deposit an empty slot because the compaction basis was outdated. Node depletion events at Z1 ore (t=8932, t=11172) forced smaller batches in later A0 cycles (t=13559-14946 gather x2), but the controller never redirected to unused zones (Z2/Z5/Z6 remained unexplored per the compaction summaries at t=8916 and t=10868). The controller's careful sequencing near the power crisis (t=16055 compaction: 'MUST wait exactly to completion then immediately deposit') closed the gap just before horizon, landing at t=18000 with power at 1.9/50, the episode's lowest recorded buffer state.",
+ "notable_failure": {
+  "ticks": [
+   13526,
+   16055
+  ],
+  "what": "Power buffer fell continuously from t=13526 (9.91/50, <25%) through t=14849 (4.89/50, <10%) to t=16055 (1.02/50), driven by long Z4 round trips (370t) that outpaced A1's power deposits relative to drain.",
+  "why": "The controller relied on a single agent (A1) cycling exclusively power via a distant Z4 node (370-ticks each way) after Z3 crystal depleted, and did not preemptively add a second lane-serving agent or shift A0 to power sooner, letting the lane's runway erode close to offline before recovering."
+ },
+ "turning_point_tick": 16055,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_recovery_margin",
+   "definition": "minimum buffer value reached for a lane before it recovers above 20% of max, computed from M milestone lines and deposit lines in T table",
+   "why": "power dropped to 1.02/50 (2% of max) at t=16055 yet recovered without going offline; a margin metric would quantify how close this episode came to a lane failure despite a clean win",
+   "evidence_ticks": [
+    16055,
+    18000
+   ]
+  },
+  {
+   "name": "stale_basis_dispatch_rate",
+   "definition": "count of E-log lines flagged STALE divided by total dispatch turns, from header line 'STALE-basis dispatches: 48/464'",
+   "why": "the header reports 48/464 stale-basis dispatches with one resulting failure, indicating a nontrivial but mostly harmless staleness rate in a paused arm",
+   "evidence_ticks": [
+    0,
+    2004
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000
+    ],
+    "quote": "t=18000 100% T=12.0/50 P=1.9/50 B=36.3/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={1: 1, 2: 4, 4: 13}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16055
+    ],
+    "quote": "Power 1.02 (extremely critical but a process is underway)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7064
+    ],
+    "quote": "t=7064 40% T=49.6/50 P=33.5/50 B=40.5/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4918t (27.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:29 A1:25"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=779 dispatch=463 dispatch_all=463 observe=5 clock=310"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     8916
+    ],
+    "quote": "Z5/Z6 remain thaw-gated despite thaw 0 and inaccessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1969,
+     16055
+    ],
+    "quote": "compaction #9 tokens_before=120289 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider dispatching A0 to Z4 (power) rather than relying solely on A1, given power's persistent criticality from t=10868 onward?",
+  "What caused the single dispatch fail at t=1800-3600 bin (fail=1) beyond the stale deposit at t=2004 -- were they the same event?",
+  "Why did neither agent explore Z2 despite compaction summaries repeatedly noting it as an option (even if lower quality)?"
+ ],
+ "instrument_concerns": [
+  "The header reports 48/464 stale-basis dispatches but only one is shown explicitly in the event log (t=2004); the other 47 are not individually citable from this digest.",
+  "The step list is compressed to a sidecar (digest_version=1.1 est_tokens=9785 compressed=X step list moved to sidecar), so fine-grained per-dispatch STALE flags beyond t=2004 cannot be verified from this digest alone."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Paused arm with low realized_gap variance; the episode is a clean win by integrity (never below 100) despite power buffer nearly hitting zero at t=16055-18000. The model's compaction summaries show explicit, consistent lane-priority reasoning (META.plan_explicit) across all 9 compactions, with no META.mistake_admitted or META.state_error found. Idle percentage (27.3% for A0, 17.1% for A1) is notable given the paused arm normally allows near-zero idle; this may reflect necessary waits for in-flight gather/process rather than deliberation delay, but the digest does not fully disambiguate this.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4895006d13d641295c10853239c5308ffbfb77937152363aae34191faa82228c",
+  "usage": {
+   "inputTokens": 19815,
+   "outputTokens": 4332,
+   "totalTokens": 32704,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12699,
+  "wall_s": 41.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:14:59Z"
+ }
+}

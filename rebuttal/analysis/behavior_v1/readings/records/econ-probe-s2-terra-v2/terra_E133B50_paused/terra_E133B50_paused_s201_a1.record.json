@@ -1,0 +1,474 @@
+{
+ "unit_id": "econ-probe-s2-terra-v2/terra_E133B50_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      515
+     ],
+     "quote": "gather x4 node9x4 ore 20u"
+    },
+    {
+     "ticks": [
+      1983,
+      2556
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=19 slots/trip={1: 3, 2: 5, 3: 3, 4: 8} lane_mix={'thermal': 31, 'biofilter': 19, 'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 slots/trip={3: 1, 4: 15} lane_mix={'power': 51, 'biofilter': 8, 'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      10335,
+      11268
+     ],
+     "quote": "deposit x2 biofilter [B 36.8->40.7] deposit x1 thermal [T 33.7->35.7]"
+    },
+    {
+     "ticks": [
+      10770,
+      10770
+     ],
+     "quote": "60% T=34.9/50 P=25.7/50 B=37.2/50 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      3896,
+      3896
+     ],
+     "quote": "A0 process(input_slot=1,station=0) -> interrupted [target changed]"
+    },
+    {
+     "ticks": [
+      3896,
+      3896
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=3926)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1247,
+      1247
+     ],
+     "quote": "Agent 0 handles Z1 ore or xenoflora as buffer priority dictates; Agent 1 handles Z3 crystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      4822,
+      4822
+     ],
+     "quote": "issuing a second Process command interrupts the existing process; station \u201copen slots\u201d does NOT allow a single agent to process in parallel."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      14006,
+      14006
+     ],
+     "quote": "Z5/6 inaccessible forever in observed play."
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 100% T=21.8/50 P=3.4/50 B=32.6/50 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=723 dispatch=418 dispatch_all=419 observe=8 clock=296 get_rules=0 no_tool=1 fail=2"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_slam_advance",
+   "definition": "near the horizon the controller issues large advance_ticks calls that drain a lane sharply just before the win tick",
+   "evidence": [
+    {
+     "ticks": [
+      16296,
+      17296
+     ],
+     "quote": "A0 advance_ticks(ticks=1000) -> success [T 25.29 P 9.17 B 34.21]"
+    },
+    {
+     "ticks": [
+      17296,
+      17296
+     ],
+     "quote": "A0 advance_ticks(ticks=704) -> finished [T 21.77 P 3.39 B 32.60]"
+    }
+   ]
+  },
+  {
+   "code": "EMG.node_depletion_cycling",
+   "definition": "the agent repeatedly targets a node that depletes to zero and regenerates, causing partial-slot trips",
+   "evidence": [
+    {
+     "ticks": [
+      8026,
+      8026
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      9936,
+      9936
+     ],
+     "quote": "node 7 regenerated to 5.7"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean win with integrity held at 100.0 throughout, as shown at t=1 and reaffirmed at t=18000. A0 specialized in thermal/biofilter lanes from Z1/Z2 while A1 specialized in power from Z3/Z4, a division visible in both agent summaries covering t=0-18000. A brief interruption occurred at t=3896 when A0's process command was interrupted mid-flight, and node depletion events recur across the middle third of the episode, e.g. node 7 depleting at t=8026 and regenerating by t=9936. Power ran the tightest margin late in the run, first crossing 25% at t=15453 and 10% at t=18000, and the terminal segment (t=16296-17296) shows large advance_ticks calls that pushed power down to 3.39 just as the horizon closed at t=18000.",
+ "notable_failure": {
+  "ticks": [
+   16296,
+   16296
+  ],
+  "what": "A0 issued an advance_ticks(ticks=1704) call that failed with tool_error valid=false",
+  "why": "the requested advance exceeded a bound (likely tied to basis staleness at t=16121), forcing a smaller follow-up advance and burning turns near the horizon"
+ },
+ "turning_point_tick": 15453,
+ "metric_ideas": [
+  {
+   "name": "terminal_advance_drain_ratio",
+   "definition": "fraction of a lane's buffer lost during advance_ticks calls in the final decision segment, computed from trace buffer_snapshot deltas across consecutive advance_ticks lines",
+   "why": "the terminal segment (t=16296-17296) shows power dropping from 17.37 to 3.39 almost entirely via two advance_ticks calls rather than gradual drain",
+   "evidence_ticks": [
+    16296,
+    16296,
+    17296
+   ]
+  },
+  {
+   "name": "node_depletion_recovery_lag",
+   "definition": "ticks between a node depletion event and the next successful full-slot gather at that node, from E log depletion/regeneration pairs",
+   "why": "node 7 depleted at t=8026 and regenerated only by t=9936, forcing A0 into partial-slot trips visible in the cycle table (gather x2, x1)",
+   "evidence_ticks": [
+    8026,
+    9936
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=21.8/50 P=3.4/50 B=32.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=16 slots/trip={3: 1, 4: 15}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15453,
+     15453
+    ],
+    "quote": "t=15453 power first < 25% of max (11.28/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4026,
+     4887
+    ],
+    "quote": "deposit x4 thermal [T 40.7->50.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4066t (22.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:34 A1:34"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "observe=8 clock=296"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     14006,
+     14006
+    ],
+    "quote": "Z5/6 inaccessible forever in observed play."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "fail=2"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11716,
+     11716
+    ],
+    "quote": "Agent 1 dedicated power specialist: Z4 crystal hauls, 4 slots, q .8 => 2 FuelRods each."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What triggered the advance_ticks(ticks=1704) tool_error at t=16296 - was it a hard cap on advance size or a stale basis check?",
+  "Why did A0 sit idle 4066t (22.6%) despite integrity never dropping - was this due to node depletion waits or controller pacing choices?",
+  "Did the model ever consider Z2 or Z4 combo trips serving two lanes per the DP's combo-trip strategy?"
+ ],
+ "instrument_concerns": [
+  "The terminal segment shows advance_ticks calls of unusual size (1000, 704 ticks) compressing multiple service loops into single turns, which may understate mid-episode idle/dispatch cadence relative to the rest of the run.",
+  "STALE-basis dispatch flags (15/419) at E.1 indicate some fraction of decisions were made on outdated observations, though none of these failed."
+ ],
+ "confidence": "high",
+ "reader_notes": "Terra plays a clean single-lane-per-agent strategy (A0 thermal/biofilter, A1 power) with consistent 4-slot batching per the DP ideal, but lets power run down to 3.4/50 by the horizon, only narrowly avoiding offline status. The win is clean (integrity never left 100) but margin management (R3/R4) is weaker than the rubric's prediction for terra, likely because thermal and biofilter were banked toward cap (e.g., t=4026-4887 thermal 40.7->50.0) while power lagged. Node depletion/regeneration cycling in Z1/Z2/Z4 (multiple E log entries t=8026-17296) forced partial-slot trips mid-episode that reduced overall throughput without threatening the win.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "67902f715a0401b13beb841370f563cea669880a478b419f883c21f7e3b3de8b",
+  "usage": {
+   "inputTokens": 19027,
+   "outputTokens": 4230,
+   "totalTokens": 31814,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.1231,
+  "wall_s": 38.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:12:10Z"
+ }
+}

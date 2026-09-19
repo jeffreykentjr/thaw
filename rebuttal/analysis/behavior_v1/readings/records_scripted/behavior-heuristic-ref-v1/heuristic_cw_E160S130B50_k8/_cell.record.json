@@ -1,0 +1,216 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12848,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds=1,2,3)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12848
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell-level aggregate over three seeds rather than a per-tick trace, so behavior can only be characterized at the aggregate level; at t=0-12848 all three seeds ended in loss with power as the first-offline lane. At t=0-12848 idle fraction median is 0.000, suggesting continuous agent activity across the episode. Deposit accumulation by t=2000 through t=18000 (16, 32, 65, 84) shows a steady but ultimately insufficient supply rate to the power lane given the config's drain. Cycle-length median of 608t at t=0-12848 is consistent across all three seeds, indicating deterministic heuristic behavior rather than per-seed variance. The uniform terminal_tick of 12848 across seeds points to a systematic, reproducible failure mode tied to power lane depletion rather than stochastic variation.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12848
+  ],
+  "what": "All three seeds lost with power identified as the first-offline lane at terminal tick 12848",
+  "why": "Deposit rate to the power lane across the horizon (16 by t=2000, 32 by t=4000, 65 by t=8000, 84 by t=18000) was insufficient to keep pace with drain, per the cell aggregate's first-offline-lane histogram showing power:3"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "lane_deposit_rate_vs_drain_ratio",
+   "definition": "computed from deposits-by-tick bins divided by expected drain accumulation per lane over the same interval",
+   "why": "the aggregate shows power consistently as first-offline across all seeds, suggesting a systematic undersupply visible in the deposits-by-tick series",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k8"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "deposits-by-tick median: 2000:16 4000:32 8000:65 18000:84"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k8"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k8"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-agent cycle table (T section) and event log (E section) for these seeds, since only the cell aggregate is present here?",
+  "What were the actual buffer levels and integrity trajectory leading up to the power lane offline event?",
+  "Were there any controller decision logs (C section) or reasoning traces (R section) available for this heuristic run?",
+  "What is the exact tick at which power first went offline versus the terminal tick 12848?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only the cell-level (A) aggregate section; no per-tick cycle table (T), event log (E), controller turn use (C), or compaction summaries (S) are provided, severely limiting code assignment and rubric evidence granularity",
+  "Survival min/p25/median/p75/max are all identical (12848), consistent with a deterministic heuristic policy, but this cannot be verified without per-seed trace data"
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest supplied is only the cell aggregate (section A) with no trip/cycle table, event log, controller turn data, or summaries. Most codebook codes and several rubric dimensions require finer-grained evidence (T, E, C, S, R sections) that is absent here, so most rubric judgments are marked not_applicable and only the DEATH code and R1/R3/R5/R11 could be supported directly from the aggregate statistics given.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1191a8dfd375c182a196b3366f274dc4aa516487efefae04fb62c62794bd9fb1",
+  "usage": {
+   "inputTokens": 475,
+   "outputTokens": 2414,
+   "totalTokens": 11446,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.0402,
+  "wall_s": 21.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:09:49Z"
+ }
+}

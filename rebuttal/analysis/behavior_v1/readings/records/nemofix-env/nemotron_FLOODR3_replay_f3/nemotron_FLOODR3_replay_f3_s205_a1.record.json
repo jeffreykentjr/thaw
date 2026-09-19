@@ -1,0 +1,449 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_replay_f3/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5269,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      44,
+      1147
+     ],
+     "quote": "t=44-1147 A0.C1 Z0>Z3 234t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      1148,
+      3042
+     ],
+     "quote": "t=1148-3042 A0.C2 Z0>Z3 207t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5269
+     ],
+     "quote": "lane_mix={'power': 2, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      5269
+     ],
+     "quote": "lane_mix={'power': 2, 'thermal': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5269
+     ],
+     "quote": "decision=258 dispatch=39 dispatch_all=39 observe=219"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2140,
+      3025
+     ],
+     "quote": "t=2140-3025 longest consecutive observe run: 37 turns, 885 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      64,
+      290
+     ],
+     "quote": "t=64 R.4 A0 observe (first) | Both agents are now en route - agent 0 on route 3 to zone 3, and agent 1 on route 3 to zone 4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1647,
+      1647
+     ],
+     "quote": "I'm maintaining the outpost by focusing on the power subsystem (shortest runway)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      3042,
+      3042
+     ],
+     "quote": "Actually, thermal has the shortest runway now! I need to shift focus to thermal."
+    },
+    {
+     "ticks": [
+      3052,
+      3062
+     ],
+     "quote": "t=3052 A1 move_to(target_zone=1) -> pending +9t [T 4.74 P 9.97 B 12.98]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4284,
+      5269
+     ],
+     "quote": "t=4284-5269 power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      5269,
+      5269
+     ],
+     "quote": "t=5269 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4284,
+      5269
+     ],
+     "quote": "t=4284-5269 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      3042,
+      3052
+     ],
+     "quote": "Actually, thermal has the shortest runway now! I need to shift focus to thermal."
+    },
+    {
+     "ticks": [
+      3231,
+      3346
+     ],
+     "quote": "t=3231 R.162 A0 gather (class, verbatim)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      4981,
+      5269
+     ],
+     "quote": "t=5256 A0 observe() -> ok +23t [T 0.72 P 0.00 B 7.91]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      3010,
+      3042
+     ],
+     "quote": "The main challenge is the slow drain of the thermal buffer, which is now critical (<6 units) but still operational."
+    },
+    {
+     "ticks": [
+      3042,
+      3231
+     ],
+     "quote": "Let me send both agents to gather GeothermalOre to replenish the thermal buffer."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.abandoned_binding_lane_pivot",
+   "definition": "The controller shifts both agents off the binding (fastest-draining) lane to a secondary lane just before the binding lane hits zero, causing the abandoned lane to go offline unaddressed.",
+   "evidence": [
+    {
+     "ticks": [
+      3042,
+      3042
+     ],
+     "quote": "Actually, thermal has the shortest runway now! I need to shift focus to thermal. Let me send both agents to gather GeothermalOre to replenish the thermal buffer."
+    },
+    {
+     "ticks": [
+      4284,
+      4284
+     ],
+     "quote": "t=4284 power OFFLINE (buffer 0.00)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller spent the early episode (t=44 to t=3042) correctly identifying power as the shortest-runway lane and running symmetric CryoCrystal-to-FuelRod loops on both agents (t=1062, t=1090 deposits into power), but at t=3042 it recalculated runways and pivoted both agents to GeothermalOre for thermal, abandoning power despite power's buffer already trending toward critical. This pivot left power undeposited from t=3042 onward while the two agents processed and deposited only into thermal (t=3565, t=3914), and power crossed zero at t=4284, going OFFLINE and never recovering (t=4284-5269). The terminal segment (t=4981 to t=5256) shows fifteen consecutive observe turns with zero dispatches while integrity bled from near 100 to 0 (t=4284 integrity first <100 at 98.40, t=5269 integrity floor 0.00), and the episode ended at t=5269 with power named as the killing lane. A long uninterrupted observe run of 37 turns spanning t=2140 to t=3025 shows heavy transit-polling overhead that consumed decision turns without advancing the plan.",
+ "notable_failure": {
+  "ticks": [
+   3042,
+   4284
+  ],
+  "what": "At t=3042 the controller reasoned that thermal now had the shortest runway and redirected both agents to gather GeothermalOre for thermal, fully abandoning the power lane even though power was still draining toward zero.",
+  "why": "Power buffer had no further deposits after this pivot (last power deposit at t=2121) and crossed zero at t=4284, going OFFLINE for the rest of the episode and ultimately killing the outpost by t=5269; the controller never revisited power once it committed to the thermal pivot."
+ },
+ "turning_point_tick": 3042,
+ "metric_ideas": [
+  {
+   "name": "lane_pivot_abandonment_gap",
+   "definition": "Ticks between the last deposit into a lane before a controller-stated lane-priority pivot and that lane's offline tick.",
+   "why": "This episode shows a clean example: last power deposit at t=2121, pivot reasoning at t=3042, power offline at t=4284, a computable window showing the pivot's cost.",
+   "evidence_ticks": [
+    2121,
+    3042,
+    4284
+   ]
+  },
+  {
+   "name": "terminal_observe_dispatch_ratio",
+   "definition": "Ratio of observe turns to dispatch turns in the terminal segment (from first offline to death).",
+   "why": "The terminal segment (t=4981-5269) is fifteen consecutive observes with no dispatches, quantifying a total-abandonment failure mode distinct from mechanics errors.",
+   "evidence_ticks": [
+    4981,
+    5269
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4284,
+     5269
+    ],
+    "quote": "t=4284-5269 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5269
+    ],
+    "quote": "slots/trip={1: 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3042,
+     4284
+    ],
+    "quote": "Actually, thermal has the shortest runway now! I need to shift focus to thermal."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5269
+    ],
+    "quote": "t=0-5269 deposits by 2000/4000/8000/final=3/6/7/7"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5269
+    ],
+    "quote": "idle=2950t (56.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:8 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2140,
+     3025
+    ],
+    "quote": "t=2140-3025 longest consecutive observe run: 37 turns, 885 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     5016,
+     5016
+    ],
+    "quote": "t=5016 E.10 route R3 traversable True->False"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4575,
+     4575
+    ],
+    "quote": "WARNING compaction #3: summary_text differs from checkpoint_input text"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4284,
+     5269
+    ],
+    "quote": "t=4284 integrity first < 100 (98.40)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5269
+    ],
+    "quote": "condition=nemotron_FLOODR3_replay_f3 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there a flood event affecting route 3 that coincided with or contributed to the pivot away from power at t=3042, given disasters=flood routes=[3] at t=5000 for 2200t occurring after death?",
+  "Did the model's runway calculation at t=3042 correctly account for power's true depletion trajectory, or was it based on stale buffer readings?",
+  "Why does the compaction #3 warning (summary_text differs from checkpoint_input text) occur, and did it affect the model's later decisions?"
+ ],
+ "instrument_concerns": [
+  "WARNING compaction #3: summary_text differs from checkpoint_input text at t=4575 suggests a harness-side inconsistency between the summary shown to the model and the true checkpoint state.",
+  "A tool_error at t=2965 (A-1 observe() -> tool_error valid=false) suggests an instrument-level malformed dispatch (agent id -1) rather than a model reasoning error.",
+  "A no_tool_call event at t=4465 (CTRL thinking() -> no_tool_call valid=false) shows the model replying without issuing a tool call during the critical power-offline window, which may reflect degraded generation rather than deliberate inaction."
+ ],
+ "confidence": "high",
+ "reader_notes": "The disasters listed in the header (flood at t=5000, 9500, 14000) never actually occur before death at t=5269, so FLOODR3-specific ADAPT codes (flood_detour/flood_wait/flood_blind) do not apply to this unit despite the condition name; the death is a pure lane-abandonment / runway-mismanagement failure that happened to occur in a FLOODR3 arm before any flood windows opened, except the route status flip at t=5016 (route R3 traversable True->False) which appears related to the pending flood at t=5000 but the episode had already ended functionally (power offline, integrity bleeding) by then.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "26b516a86eb10fa05f900aad00d6ca03bf14341fcd26c9bcf0a79d6ecc8e11da",
+  "usage": {
+   "inputTokens": 27967,
+   "outputTokens": 4541,
+   "totalTokens": 48982,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15696,
+  "wall_s": 40.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:00:18Z"
+ }
+}

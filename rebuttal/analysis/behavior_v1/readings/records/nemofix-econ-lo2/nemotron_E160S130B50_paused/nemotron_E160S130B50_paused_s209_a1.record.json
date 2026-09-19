@@ -1,0 +1,519 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E160S130B50_paused/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4327,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      793
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      794,
+      1782
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4327
+     ],
+     "quote": "lane_mix={'power': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      4327
+     ],
+     "quote": "lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3354,
+      4327
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1629,
+      1629
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1710,
+      1710
+     ],
+     "quote": "A1 advance_ticks(ticks=40) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2948,
+      2948
+     ],
+     "quote": "A1 wait_for(max_ticks=1000) -> failed_precondition [target does not accept this item type] valid=false"
+    },
+    {
+     "ticks": [
+      2948,
+      2948
+     ],
+     "quote": "A1 wait_for(max_ticks=1000) x46"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1629,
+      1710
+     ],
+     "quote": "A1 advance_ticks(ticks=20) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2946,
+      2947
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      4160,
+      4160
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> started STALE(arrival_bet,age=61)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4327,
+      4327
+     ],
+     "quote": "DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3354,
+      4327
+     ],
+     "quote": "integrity 100.0->78.2 over 11 steps (declining)"
+    },
+    {
+     "ticks": [
+      4212,
+      4328
+     ],
+     "quote": "integrity 11.6->0.0 over 5 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1750,
+      1750
+     ],
+     "quote": "I've been maintaining the outpost by focusing on the power subsystem, which had the shortest initial runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1630,
+      1630
+     ],
+     "quote": "The wait_for isn't advancing time because agent 1 is exhausted and can't process."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      3322,
+      3322
+     ],
+     "quote": "Thermal buffer: Extremely critical at 0.07"
+    },
+    {
+     "ticks": [
+      3354,
+      3355
+     ],
+     "quote": "Agent 0 has successfully gathered 5 CryoCrystal (quality 0.9) at zone 3. Now I need to have Agent 0 return to the outpost to process this into HeatCell for the thermal subsystem, while Agent 1 can gather more CryoCrystal for power."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_fixation",
+   "definition": "the controller deposits into only one lane throughout the episode despite two other lanes also draining, never processing anything for the other lanes",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4327
+     ],
+     "quote": "lane_mix={'power': 5}"
+    },
+    {
+     "ticks": [
+      3354,
+      3354
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z3 gather:success, A1 Z0 deposit"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller committed both agents at t=1 to a power-only strategy after computing runway (power ~2540 ticks shortest) and never revisited thermal or biofilter despite both trending down; thermal crossed below 25% at t=1373 and below 10% at t=2914 with no gather or process ever redirected to it. Agent 1 became exhausted repeatedly starting at t=1629 and entered a 46-call failed_precondition loop from t=2948 trying to deposit raw CryoCrystal instead of FuelRod, wasting turns while thermal buffer emptied. Thermal went OFFLINE at t=3354, triggering integrity decline (t=3354-4327: 100.0->0.0), and the model's own reasoning at t=3354 acknowledged the offline state but continued routing both agents to power/CryoCrystal cycling rather than thermal-specific processing. By t=4159-4274 the terminal segment shows the same power-focused gather/process/deposit loop continuing uninterrupted even as integrity fell to zero at t=4327, ending in a loss with thermal as the sole killing lane.",
+ "notable_failure": {
+  "ticks": [
+   2948,
+   3009
+  ],
+  "what": "A1 repeatedly issued wait_for and process calls against a slot holding raw CryoCrystal, producing 46 identical failed_precondition [target does not accept this item type] responses before processing correctly.",
+  "why": "The controller's mental model of what was in slot 0 (processed FuelRod vs raw CryoCrystal) was stale/wrong, and it kept re-issuing the same deposit target without re-observing state, wasting decision turns and simulated time while thermal continued to drain toward zero (thermal reached OFFLINE six ticks after the loop resolved, at t=3354)."
+ },
+ "turning_point_tick": 3354,
+ "metric_ideas": [
+  {
+   "name": "lane_never_addressed_fraction",
+   "definition": "fraction of the episode's deposits that go to lanes other than the single lane the controller commits to at t=1, computed from lane_mix in the A0/A1 SUMMARY lines",
+   "why": "this episode shows 100% of deposits (9/9) going to power while thermal and biofilter received zero attention, directly causing the thermal death",
+   "evidence_ticks": [
+    0,
+    4327
+   ]
+  },
+  {
+   "name": "repeated_failure_burst_length",
+   "definition": "max run length of identical failed_precondition dispatches with the same arguments, from the E log",
+   "why": "the 46-call wait_for loop at t=2948 is a clear, quantifiable stall that cost real decision turns without advancing state",
+   "evidence_ticks": [
+    2948,
+    2948
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3354,
+     3354
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z3 gather:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     793
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3354,
+     4327
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "lane_mix={'power': 5}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4327
+    ],
+    "quote": "idle=2242t (51.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:11 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch=16 observe=4 wait_for=54 advance_ticks=18 get_rules=0 no_tool=0 fail=51"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3354,
+     3355
+    ],
+    "quote": "Now I need to have Agent 0 return to the outpost to process this into HeatCell for the thermal subsystem, while Agent 1 can gather more CryoCrystal for power."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2948,
+     2948
+    ],
+    "quote": "longest same-args repeated-failure run: A1 wait_for(max_ticks=1000) x46"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2948,
+     2948
+    ],
+    "quote": "I have been maintaining the outpost by focusing on the power subsystem, which had the shortest initial runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4327,
+     4327
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the model ever consider a HeatCell-producing recipe for thermal, or was CryoCrystal only ever routed to FuelRod for power throughout the raw trace?",
+  "What was A1's exact inventory slot state during the 46-call failed_precondition loop at t=2948 that caused the model to keep retrying the same wait_for call instead of re-observing or re-processing?",
+  "Was there a separate resource/recipe needed for thermal (HeatCell) that the model never gathered for, and if so was that node ever visited?"
+ ],
+ "instrument_concerns": [
+  "The E log records 46 nearly-identical E.11-E.60 failed_precondition lines for a single stuck deposit target, inflating the fail turn count (t=1800-3600 shows fail=51) without corresponding new information for the reader.",
+  "R.156 reasoning block at t=3322 contains an unusually long repeated 'Do not assume...' list that looks like model output degeneration/looping rather than substantive reasoning."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a single-lane fixation episode: the model computed runway correctly at t=1 (power shortest) but never re-derived a plan once thermal became critical, instead reasoning about thermal's criticality (t=3322, t=3354) while continuing to dispatch only power-lane cycles. Death by thermal despite power lane surviving to the end (P=1.56-3.55 range near death) is consistent with DEATH.single_lane_starvation(thermal), though power itself was also critically low, so the 'others stay above 25 percent' clause of that code is only marginally satisfied by biofilter (B=8.38-9.7 at death, ~17-19% of 50) \u2014 flagged as low confidence on the precise DEATH code boundary.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7b223a3d02bde903b1e2f99575b85c9e0f7a002ea1582b82df3a72d7c686cce7",
+  "usage": {
+   "inputTokens": 21369,
+   "outputTokens": 4762,
+   "totalTokens": 42605,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.14048,
+  "wall_s": 42.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:03:57Z"
+ }
+}

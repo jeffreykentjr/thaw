@@ -1,0 +1,465 @@
+{
+ "unit_id": "seed-p_nemo_inj4/nemotron_LATSTRESS_injected/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1627,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      28,
+      275
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      276,
+      515
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1627
+     ],
+     "quote": "A0 SUMMARY cycles=7 slots/trip={1: 7} lane_mix={'power': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      1627
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={1: 7} lane_mix={'thermal': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1140,
+      1140
+     ],
+     "quote": "t=1140 biofilter first < 25% of max (7.41/30)"
+    },
+    {
+     "ticks": [
+      0,
+      1627
+     ],
+     "quote": "lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1627,
+      1627
+     ],
+     "quote": "t=1627 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      876,
+      876
+     ],
+     "quote": "t=876 integrity first < 100 (98.05)"
+    },
+    {
+     "ticks": [
+      1627,
+      1627
+     ],
+     "quote": "t=1627 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      876,
+      992
+     ],
+     "quote": "t=876-992 power OFFLINE 116t | at onset: A0 Z3 gather, A1 Z1 gather:success"
+    },
+    {
+     "ticks": [
+      1075,
+      1208
+     ],
+     "quote": "t=1075-1208 power OFFLINE 133t | at onset: A0 Z3 move, A1 Z1 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      934,
+      934
+     ],
+     "quote": "t=934 A0 process(input_slot=0,station=0) -> started +23t STALE(arrival_bet,age=51)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1512,
+      1627
+     ],
+     "quote": "t=1512-1627 power OFFLINE until death/horizon | at onset: A0 Z3 gather:success, A1 Z1 gather"
+    },
+    {
+     "ticks": [
+      1585,
+      1627
+     ],
+     "quote": "t=1585-1627 thermal OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1627
+     ],
+     "quote": "turns: decision=132 dispatch=68 dispatch_all=68 observe=64"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.duplicate_extra_tool_call_from_A-1",
+   "definition": "A phantom agent id -1 issues an extra tool call duplicating the real agent's next intended action, always flagged extra_tool_call valid=false.",
+   "evidence": [
+    {
+     "ticks": [
+      934,
+      934
+     ],
+     "quote": "t=934 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      1533,
+      1533
+     ],
+     "quote": "t=1533 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean role split at t=28 with A0 running the power lane from zone 3 and A1 running the thermal lane from zone 1, both restricted to single-slot gathers throughout (t=28-1627). Power first went offline at t=876 and the model correctly diagnosed the crisis in its reasoning at t=899, prioritizing FuelRod deposits, but the recovery loop was too slow: power cycled offline and online three more times (t=1075-1208, t=1288-1424, t=1512-1627) while integrity bled continuously from t=876 to t=1627. Biofilter was left almost entirely unserved, crossing below 25% at t=1140, while both agents kept cycling only power and thermal. By t=1607 the reasoning notes thermal had also gone offline, and at t=1627 both thermal and power were dead simultaneously, driving integrity to zero.",
+ "notable_failure": {
+  "ticks": [
+   876,
+   1627
+  ],
+  "what": "Power lane repeatedly cycled offline and online (t=876-992, t=1075-1208, t=1288-1424, t=1512-1627) without the controller ever stabilizing a sufficient buffer margin, and thermal joined it offline at t=1585-1627, causing a two-lane collapse at death.",
+  "why": "Single-slot batching (slots/trip={1:7} for both agents) combined with a strict two-lane rotation left no reserve capacity to absorb the recurring power drain, and biofilter neglect meant no diversification of effort once power/thermal thrashing began; each recovery deposit only reached ~3/30 before the next drain cycle emptied the buffer again."
+ },
+ "turning_point_tick": 876,
+ "metric_ideas": [
+  {
+   "name": "offline_recurrence_count",
+   "definition": "count of distinct OFFLINE-to-ONLINE-to-OFFLINE cycles for a single lane within an episode, computed from M offline interval lines",
+   "why": "This episode shows power going offline four separate times (t=876, t=1075, t=1288, t=1512), a repeated-failure pattern not captured by a single offline/online flag",
+   "evidence_ticks": [
+    876,
+    992,
+    1075,
+    1208,
+    1288,
+    1424,
+    1512,
+    1627
+   ]
+  },
+  {
+   "name": "phantom_agent_extra_call_rate",
+   "definition": "fraction of dispatch turns generating an A-1 extra_tool_call event, from E log agent id field",
+   "why": "A near-1:1 pattern of A-1 extra_tool_call duplicate dispatches appears from t=934 through t=1594, an instrument-level artifact worth quantifying",
+   "evidence_ticks": [
+    934,
+    991,
+    1030,
+    1075,
+    1117,
+    1156,
+    1207,
+    1240,
+    1277,
+    1320,
+    1377,
+    1423,
+    1449,
+    1484,
+    1533,
+    1585
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1140,
+     1140
+    ],
+    "quote": "t=1140 biofilter first < 25% of max (7.41/30)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1627
+    ],
+    "quote": "A0 SUMMARY cycles=7 slots/trip={1: 7}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     876,
+     876
+    ],
+    "quote": "t=876 power OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z1 gather:success"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1627
+    ],
+    "quote": "deposits by 2000/4000/8000/final=12/12/12/12"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1627
+    ],
+    "quote": "idle=1305t (80.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1627
+    ],
+    "quote": "dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1627
+    ],
+    "quote": "realized_gap=23.39"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1627
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     934,
+     934
+    ],
+    "quote": "t=934 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     890,
+     890
+    ],
+    "quote": "t=890 S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1627,
+     1627
+    ],
+    "quote": "t=1627 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1627
+    ],
+    "quote": "mean_cycle=228t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does the harness emit repeated A-1 extra_tool_call dispatches that mirror the real agent's subsequent action; is this a controller replay artifact or a genuine phantom-agent bug?",
+  "Was biofilter ever gathered/deposited at all during the episode, or was it entirely unserved (lane_mix shows only power for A0 and thermal for A1)?",
+  "What was the actual content behind the unavailable compaction summary at t=890, and did its absence contribute to the repeated power relapse cycles afterward?"
+ ],
+ "instrument_concerns": [
+  "Compaction summary at t=890 is unavailable ('Summary unavailable.'), removing any mid-episode plan record.",
+  "Repeated A-1 extra_tool_call valid=false dispatches from t=934 through t=1594 duplicate the real agent's subsequent action; these appear to be a harness-side artifact rather than model behavior and should be excluded from behavior codes proper.",
+  "STALE flag fired once (1/68 dispatch turns) at t=934, correlating with the first A-1 anomaly, suggesting instrument-level basis staleness rather than model error."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Biofilter is never mentioned in either agent's lane_mix (power x7 for A0, thermal x7 for A1), implying total neglect of the biofilter lane, though the digest does not show it crossing 0 before death; this is likely because the episode ended (t=1627) before biofilter's slower drain caught up, masking what would likely have been a third failing lane. The recurring A-1 extra_tool_call phenomenon dominates the event log from t=934 onward and appears mechanically distinct from the model's actual dispatches shown in the terminal segment and step list, so codes ERR.* were applied conservatively to the STALE flag only, not to the A-1 pattern itself.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6dc3c65a4bf7154f9ef6e6b05a50dcf12cfcc5f13ceef9eec3f49c52f7a375d9",
+  "usage": {
+   "inputTokens": 24441,
+   "outputTokens": 4276,
+   "totalTokens": 39518,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.29574,
+  "wall_s": 39.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:43:52Z"
+ }
+}

@@ -1,0 +1,501 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E133B50_paused/s202_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6975,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1141,
+      1920
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      1730,
+      2511
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6975
+     ],
+     "quote": "lane_mix={'power': 1, 'thermal': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      6975
+     ],
+     "quote": "lane_mix={'power': 8}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3915,
+      3915
+     ],
+     "quote": "power first < 10% of max (4.90/50)"
+    },
+    {
+     "ticks": [
+      4501,
+      5249
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      3883,
+      3883
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3919,
+      3919
+     ],
+     "quote": "A0 advance_ticks(ticks=50) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3915,
+      3917
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3919,
+      3919
+     ],
+     "quote": "A0 wait_for(max_ticks=50) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      5248,
+      5537
+     ],
+     "quote": "power OFFLINE 289t | at onset: A0 Z0 deposit, A1 Z0 move:success"
+    },
+    {
+     "ticks": [
+      6953,
+      6975
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      5537,
+      5537
+     ],
+     "quote": "power back ONLINE (offline since t=5248)"
+    },
+    {
+     "ticks": [
+      5997,
+      5997
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z3 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      6975,
+      6975
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5248,
+      5536
+     ],
+     "quote": "integrity 100.0->70.8 over 7 steps (declining)"
+    },
+    {
+     "ticks": [
+      6953,
+      6975
+     ],
+     "quote": "integrity 11.7->0.0 over 5 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2207,
+      2207
+     ],
+     "quote": "Agent 0 focuses on GeothermalOre from zone 1 (thermal)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      5536,
+      5536
+     ],
+     "quote": "The wait_for jumped to the completion time (tick 5367) but current tick is 5536"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      933,
+      933
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition [produced 3 units of FuelRod] valid=false | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=582); STALE basis t=582 showed process in flight, ended ~t=612"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      6953,
+      6975
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 move:success"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.wait_advance_thrash_under_exhaustion",
+   "definition": "Repeated alternation of wait_for and advance_ticks calls attempting to bridge an exhausted agent, none of which advance the blocking condition.",
+   "evidence": [
+    {
+     "ticks": [
+      3919,
+      3969
+     ],
+     "quote": "A0 advance_ticks(ticks=100) -> exhausted [agent is exhausted]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear plan splitting Agent 0 onto thermal (zone 1 GeothermalOre) and Agent 1 onto power (zone 3 CryoCrystal), stated explicitly at t=2207 and reaffirmed at t=4293. Power's buffer eroded steadily from the start and first went offline at t=5248, recovered briefly at t=5537, then relapsed at t=5997, and recovered again at t=6493 before a final terminal offline at t=6953 that reached integrity zero at t=6975. A costly detour occurred mid-episode when Agent 0 became exhausted at t=3883 and the controller wasted several turns (t=3919-3969) issuing wait_for and advance_ticks calls that all failed with 'agent is exhausted', delaying the thermal deposit and compounding pressure on the whole system. Both agents ran single-slot (batch1) trips throughout (t=1141-6975), never batching to 4 slots despite each node having ample supply, which kept per-trip yield low relative to power's high drain (0.0082/tick). By the terminal segment (t=6475-6975) each recovery of power was immediately undone by the next drain cycle, illustrating a death spiral the controller narrated but could not outpace given the single-slot cadence and one exhaustion-driven stall early on.",
+ "notable_failure": {
+  "ticks": [
+   3883,
+   3969
+  ],
+  "what": "Agent 0 became exhausted at t=3883 and the controller issued a sequence of wait_for and advance_ticks calls (t=3919, t=3919, t=3919, t=3969) that all returned 'exhausted', failing to progress the block until t=4069.",
+  "why": "The controller misjudged the recovery mechanic, repeatedly retrying blocked actions instead of recognizing energy would only regenerate passively, costing roughly 150+ ticks of stalled thermal processing while power was already critical, deepening the resource shortfall that led to the first offline interval at t=5248."
+ },
+ "turning_point_tick": 5248,
+ "metric_ideas": [
+  {
+   "name": "offline_relapse_count",
+   "definition": "count of distinct offline-to-online-to-offline transitions per lane from M offline interval lines",
+   "why": "power went offline, recovered, and relapsed twice (t=5248-5537, t=5997-6493, t=6953-6975), a pattern not captured by a single offline-duration metric",
+   "evidence_ticks": [
+    5248,
+    5537,
+    5997,
+    6493,
+    6953
+   ]
+  },
+  {
+   "name": "exhaustion_stall_ticks",
+   "definition": "sum of ticks between an agent's first exhausted-rejection and its next successful action",
+   "why": "the exhaustion stall at t=3883-4069 visibly delayed thermal processing during a critical window",
+   "evidence_ticks": [
+    3883,
+    4069
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5250,
+     5250
+    ],
+    "quote": "30% T=8.8/50 P=0.0/50(OFF) B=7.9/50 I=99.4"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6975
+    ],
+    "quote": "slots/trip={1: 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6975,
+     6975
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6975
+    ],
+    "quote": "lane_mix={'power': 1, 'thermal': 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6975
+    ],
+    "quote": "idle=3135t (44.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "dispatch balance A0:9 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6975
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "Zone 5/6 resources are thaw-gated (require thaw\u22650.50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3915,
+     3919
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4293,
+     4293
+    ],
+    "quote": "Agent 0 handles GeothermalOre from zone 1 for thermal, Agent 1 handles CryoCrystal from zone 3 for power"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5248,
+     5248
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the single-slot (batch1) cadence a policy choice or an artifact of the node/inventory model constraining gather to one call per dispatch?",
+  "Did the exhaustion stall at t=3883-4069 have a materially different counterfactual buffer trajectory had the model waited passively instead of retrying?",
+  "What is the exact energy regeneration rate that made the wait_for/advance_ticks retries fail repeatedly?"
+ ],
+ "instrument_concerns": [
+  "E.8 shows an A-1 (invalid agent id) extra_tool_call at t=2476, suggesting a harness-level dispatch artifact rather than a model action.",
+  "Two no_tool_call events (t=3068, t=6206) indicate the model occasionally returned no tool call, consuming a turn without effect."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a paused-arm episode, so latency/decision-economy codes (TURN.*, LAT.command_starvation) are not applicable; R7 and R12 are marked not_applicable per rubric scope. The core failure mode is single-slot batching combined with an energy-exhaustion stall early on, compounding a power lane that never had enough margin, leading to three offline intervals and eventual integrity collapse at t=6975.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7b13e62b75d7f274427401f4fc111bfb58aa562edc655b2d0402708d994955d7",
+  "usage": {
+   "inputTokens": 28032,
+   "outputTokens": 4623,
+   "totalTokens": 49129,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15838,
+  "wall_s": 43.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:04:04Z"
+ }
+}

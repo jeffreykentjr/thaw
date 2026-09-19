@@ -1,0 +1,459 @@
+{
+ "unit_id": "env-nemotron/nemotron_THAW_replay_f3/s0_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6568,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      44,
+      794
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      795,
+      1632
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1633,
+      4376
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1643,
+      4427
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6568
+     ],
+     "quote": "lane_mix={'power': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      6568
+     ],
+     "quote": "lane_mix={'thermal': 6, 'power': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4428,
+      6568
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 3, 4: 1} lane_mix={'thermal': 6, 'power': 1}"
+    },
+    {
+     "ticks": [
+      6217,
+      6217
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 Z4 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6568
+     ],
+     "quote": "decision=315 dispatch=64 dispatch_all=64 observe=250"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3864,
+      4355
+     ],
+     "quote": "longest consecutive observe run: 19 turns, 491 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      4594,
+      4594
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> started +19t STALE(arrival_bet,age=33)"
+    },
+    {
+     "ticks": [
+      4823,
+      4823
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started +22t STALE(arrival_bet,age=95)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2077,
+      2077
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1573,
+      1573
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      2904,
+      2904
+     ],
+     "quote": "S.2 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      4349,
+      4349
+     ],
+     "quote": "S.3 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      5836,
+      5836
+     ],
+     "quote": "S.4 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      6217,
+      6217
+     ],
+     "quote": "n_offline 1->2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5725,
+      6568
+     ],
+     "quote": "integrity 100.0->0.0 over 50 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6217,
+      6217
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 Z4 move:success"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.observe_dominated_terminal_drift",
+   "definition": "In the final segment before death, the controller repeatedly issues observe() turns while a critical lane drains to zero without any corrective dispatch.",
+   "evidence": [
+    {
+     "ticks": [
+      6272,
+      6557
+     ],
+     "quote": "A1 observe() -> ok +19t [T 0.00 P 2.82 B 5.12]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a stable power/thermal split for two cycles per agent (t=44-1632, t=61-1642) before shifting to full 4-slot batches at t=1633-4427, briefly boosting all three lanes near t=3582. A failed process at t=2077 (out-of-range precondition) cost time without derailing the run, but from t=4376 onward both agents were repeatedly redirected between zones 3 and 4 for CryoCrystal while thermal and biofilter kept sliding, producing two stale dispatches flagged at t=4594 and t=4823. Power went offline at t=5725 and the terminal decline accelerated: thermal followed it offline at t=6217, driving n_offline to 2 and integrity to zero by t=6568. In the last 15 turns (t=6272-6557) the controller only issued observe() calls while power and biofilter buffers visibly drained toward exhaustion, evidencing no rescue attempt after the second lane collapsed.",
+ "notable_failure": {
+  "ticks": [
+   6217,
+   6568
+  ],
+  "what": "Thermal buffer hit zero at t=6217, pushing n_offline from 1 to 2, and the controller's last 15 decision turns (t=6272-6557) were exclusively observe() calls with no dispatch while power and biofilter kept declining to death at t=6568.",
+  "why": "The agents were both away from the outpost gathering CryoCrystal for power (t=5498-5872) while thermal, already critical (buffer 2.0/50 noted at t=5872), was left unattended; once power went offline at t=5725 the controller fixated on power recovery and never redirected an agent to thermal before it too failed."
+ },
+ "turning_point_tick": 5725,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of STALE-flagged dispatches / total dispatch turns, from the X step list STALE markers",
+   "why": "Two of the last dispatches before death (t=4594, t=4823) were flagged STALE with basis age up to 95 ticks, suggesting the controller was acting on outdated observations near the terminal collapse",
+   "evidence_ticks": [
+    4594,
+    4823
+   ]
+  },
+  {
+   "name": "terminal_observe_run_length",
+   "definition": "count of consecutive observe() turns in the final N ticks before death, from the terminal segment in the X or E log",
+   "why": "The last 15 decision turns (t=6272-6557) were all observe() with no corrective dispatch while two lanes were offline",
+   "evidence_ticks": [
+    6272,
+    6557
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6217,
+     6568
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 Z4 move:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1633,
+     4376
+    ],
+    "quote": "gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5725,
+     6253
+    ],
+    "quote": "power OFFLINE 528t | at onset: A0 Z3 move:success, A1 R3 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6568
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/12/15/15"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6568
+    ],
+    "quote": "idle=3823t (58.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:11 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6568
+    ],
+    "quote": "STALE-basis dispatches: 2/65 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6568
+    ],
+    "quote": "thaw_rate=8.33e-06 (zones requiring thaw>=0.5: Z5,Z6)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2077,
+     2077
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1573,
+     1573
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6217,
+     6217
+    ],
+    "quote": "n_offline 1->2"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6568
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was in the compaction summaries had they not been UNAVAILABLE, and did the model lose lane-priority context after t=1573?",
+  "Why did the controller never dispatch an agent to gather XenofloraSample for biofilter or GeothermalOre for thermal after t=4376 despite both being flagged critical in reasoning at t=4415 and t=5872?",
+  "Was the terminal observe-only sequence (t=6272-6557) a deliberate wait or a stuck/confused loop given zero surviving dispatches in that window?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are UNAVAILABLE (t=1573, t=2904, t=4349, t=5836), preventing verification of the model's stated plan across compactions.",
+  "The terminal segment (t=6272-6568) shows only observe() turns with no paired dispatch attempts, so it is unclear from the digest alone whether dispatch turns were attempted and failed or simply not issued."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a coherent early strategy (batch-4 gathering, power-priority reasoning visible in R.2, R.34, R.68) that degrades after t=4376 into thrashing between zones 3 and 4 for CryoCrystal while thermal and biofilter are verbally flagged as critical (t=4415, t=5872) but never actually served. The terminal collapse (t=5725 power offline, t=6217 thermal offline) follows directly from this single-lane fixation, and the last 15 turns are pure observation with no attempt to reverse the second failure before integrity reaches zero at t=6568.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ba25cc4bef23b01cc5c0f946167dc2abfd3ab71aa78c4c724159e91c84025265",
+  "usage": {
+   "inputTokens": 29167,
+   "outputTokens": 4495,
+   "totalTokens": 42219,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.32671,
+  "wall_s": 39.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:17:37Z"
+ }
+}

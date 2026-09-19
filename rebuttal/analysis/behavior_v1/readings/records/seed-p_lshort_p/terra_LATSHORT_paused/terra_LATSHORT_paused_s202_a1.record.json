@@ -1,0 +1,570 @@
+{
+ "unit_id": "seed-p_lshort_p/terra_LATSHORT_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19"
+ ],
+ "codes": [
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "lane_mix={'power': 53}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "lane_mix={'thermal': 27, 'biofilter': 21}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      74
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      1937,
+      2027
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      837,
+      1056
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1057,
+      1425
+     ],
+     "quote": "gather x2 node10x2 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      2899,
+      2899
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      2697,
+      2875
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      1113,
+      1113
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,-,cryo5]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1108); STALE basis t=1108 showed process in flight, ended ~t=1113"
+    },
+    {
+     "ticks": [
+      1273,
+      1273
+     ],
+     "quote": "A0 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,cryo5]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1268); STALE basis t=1268 showed process in flight, ended ~t=1273"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      899,
+      899
+     ],
+     "quote": "A1 process(input_slot=3,station=0) -> interrupted [target changed] | at Z0; inv [-,-,ore5,ore5]; station 1/2; can_gather=[] can_process=0 can_deposit=0 (basis t=895)"
+    },
+    {
+     "ticks": [
+      899,
+      899
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=900)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      2799,
+      2799
+     ],
+     "quote": "10% T=20.8/21 P=27.6/30 B=19.4/20 I=100.0"
+    },
+    {
+     "ticks": [
+      1744,
+      1744
+     ],
+     "quote": "50% T=14.9/21 P=13.4/30 B=12.8/20 I=100.0"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.energy_gated_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2131,
+      2131
+     ],
+     "quote": "It needs to recharge before another Z4 trip: full round movement costs roughly 55 energy because movement route tick cost is ~1.305; dispatching with ~70+ is safer."
+    },
+    {
+     "ticks": [
+      1057,
+      1425
+     ],
+     "quote": "idle 311t in 3 spans (long: t=1115-1267,t=1275-1425)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_husbandry",
+   "evidence": [
+    {
+     "ticks": [
+      2732,
+      2732
+     ],
+     "quote": "Z4 node 11 is nearly exhausted but regenerates .024/tick, currently about 5.75. **Z3 node 10 is now the preferred next power source**"
+    },
+    {
+     "ticks": [
+      2617,
+      2733
+     ],
+     "quote": "gather x3 node11x3 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      154,
+      154
+     ],
+     "quote": "Agent 0 is power/crystal runner. Currently at Z0, clean, energy 94.98, inventory: slot 0 FuelRod x3 (quality .9), slots 1/2 empty, slot 3 CryoCrystal x5."
+    },
+    {
+     "ticks": [
+      672,
+      672
+     ],
+     "quote": "Agent 0 is the power/crystal runner using Z3 CryoCrystal node 10 (quality ~0.9, current quantity ~24 and recovering slowly)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1930,
+      1930
+     ],
+     "quote": "Processing outputs tend to use first empty slot, not necessarily input slot if there is space."
+    },
+    {
+     "ticks": [
+      899,
+      899
+     ],
+     "quote": "A1 process(input_slot=3,station=0) -> interrupted [target changed]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      2899,
+      2899
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      3423,
+      3423
+     ],
+     "quote": "node 7 regenerated to 9.5"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "horizon reached (win)"
+    },
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      2923,
+      2923
+     ],
+     "quote": "A0 advance_ticks(ticks=500) -> success [T 7.56 P 6.30 B 13.94]"
+    },
+    {
+     "ticks": [
+      3423,
+      3423
+     ],
+     "quote": "A0 advance_ticks(ticks=77) -> finished [T 5.71 P 3.27 B 13.09]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.compaction_driven_wait_for_discipline",
+   "definition": "The model repeatedly self-corrects via compaction summaries to insert wait_for before deposit/process after observed interrupt failures.",
+   "evidence": [
+    {
+     "ticks": [
+      1447,
+      1447
+     ],
+     "quote": "In-flight actions must finish before redispatch: a prior mistake at exact finishing tick caused an interruption; use `wait_for` before issuing the next process."
+    },
+    {
+     "ticks": [
+      2365,
+      2365
+     ],
+     "quote": "never issue deposit before `wait_for` confirms process completion, or it interrupts processing"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean paused-arm win with integrity held at 100.00 throughout (t=1 through t=3500), with terra dividing labor cleanly between A0 on power via Z3/Z4 crystal nodes and A1 on thermal/biofilter via Z1 ore/xenoflora, as reflected in the lane_mix summaries at t=0-3500. Early stale-basis deposit failures at t=1113 and t=1273, and an in-flight process interruption at t=899, prompted explicit mechanics corrections in the compaction summaries (t=1447, t=2131, t=2365) about waiting before redispatch. The controller managed node depletion pressure by shifting A0 from the depleting Z3 node10 to the more abundant Z4 node11 around t=1447, and later back toward Z3 node10 as Z4 depleted by t=2732, showing active node husbandry rather than blind overharvesting. Power briefly dipped below 25% of max at t=3423 (6.30/30) near the very end, but the episode nonetheless reached the horizon cleanly at t=3500 with all lanes still online. The terminal segment (t=2895-3500) shows the controller coasting via long advance_ticks calls (t=2923, t=3423) after final deposits, consistent with a terminal-coast pattern rather than continued active dispatching.",
+ "notable_failure": {
+  "ticks": [
+   1108,
+   1273
+  ],
+  "what": "Repeated stale-basis deposit failures (slot is empty) at t=1113 and t=1273 where A0's dispatch basis predated process completion",
+  "why": "The controller's observation basis (t=1108, t=1268) was stale relative to when the process actually finished (~t=1113, ~t=1273), causing deposit calls to target already-emptied slots"
+ },
+ "turning_point_tick": 1447,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_failure_rate",
+   "definition": "count of E-log lines flagged STALE with failed_precondition divided by total dispatch turns",
+   "why": "This episode shows a recurring pattern (t=1113, t=1273, t=1499, t=2224) of stale-basis deposit failures that a rate metric would surface as a systemic issue despite the overall win",
+   "evidence_ticks": [
+    1113,
+    1273,
+    1499,
+    2224
+   ]
+  },
+  {
+   "name": "node_switch_latency",
+   "definition": "ticks between a node depletion/low-supply event noted in the S-summary and the next dispatch to an alternate node",
+   "why": "The controller explicitly switched A0 from Z3 to Z4 (t=1447) and back toward Z3 (t=2732) in response to depletion, a behavior worth quantifying",
+   "evidence_ticks": [
+    1447,
+    2732
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "100% T=5.7/21 P=3.3/30 B=13.1/20 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "slots/trip={2: 1, 3: 5, 4: 9}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3423,
+     3423
+    ],
+    "quote": "power first < 25% of max (6.30/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2799,
+     2799
+    ],
+    "quote": "80% T=19.5/21 P=27.9/30 B=18.9/20 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=1736t (49.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "dispatch balance A0:36 A1:41"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "arm=paused effort=low"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     154,
+     154
+    ],
+    "quote": "Z5/Z6 resources remain thaw-gated at 0.5; all zone thaw levels still 0 at tick 154."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 55/373 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2732,
+     2732
+    ],
+    "quote": "A0 power runner"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latshort_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the 55/373 STALE-basis dispatches include the four failures shown in E.6, E.7, E.9, E.14, or were there additional stale successes not logged as failures?",
+  "What was the exact energy trajectory for A0 and A1 around the long idle spans (e.g., t=217-620) to confirm energy-gated dispatch versus deliberate recharge choice?",
+  "Did node 7's depletion at t=2899 and regeneration at t=3423 affect any planned A1 dispatch that the digest's terminal segment does not show?"
+ ],
+ "instrument_concerns": [
+  "The digest's STRAT.batch4/batch1/batch2 mechanical codes should ideally be cross-checked against the bin's gathers_per_trip field rather than only the cycle table, per rule that these are mechanical/node-limited.",
+  "Compaction summaries (S.1-S.7) are model self-reports; several mechanics claims (e.g., 'Processing outputs tend to use first empty slot') are stated as belief and only partially corroborated by E-log evidence, risking META.mechanics_misbelief conflation with correct behavior."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a LATSHORT (latshort_1x) config, not explicitly covered by the registered rubric table (which lists LATSTRESS, not LATSHORT); R12's LATSTRESS-specific loop discipline dimension is marked not_applicable accordingly. R7 and R8 are marked not_applicable because arm=paused and no THAW/FLOODR3 reactivity events (unlock, flood) occurred in this episode. The episode is a clean win by integrity but exhibits substantial idle time (~50% for both agents) and a nontrivial STALE dispatch rate (55/373), suggesting rubric conformance is mixed despite the win outcome.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "46d0193909d02741cefb30f47561a11c4f73a9a49155922dc37146f05e973c62",
+  "usage": {
+   "inputTokens": 18307,
+   "outputTokens": 5404,
+   "totalTokens": 40185,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 16474,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 16474
+    }
+   ]
+  },
+  "usd": 0.19776,
+  "wall_s": 49.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:38:23Z"
+ }
+}

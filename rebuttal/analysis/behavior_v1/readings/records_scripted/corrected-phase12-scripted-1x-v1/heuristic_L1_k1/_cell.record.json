@@ -1,0 +1,218 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L1_k1 config=level1_1x",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 16691,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-30)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16691
+     ],
+     "quote": "t=0-16691 first-offline-lane histogram: power:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16691
+     ],
+     "quote": "t=0-16691 idle fraction median: 0.002"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_seed_collapse",
+   "definition": "every seed in the cell reaches an identical terminal tick, deposit trajectory, and failure lane, indicating a deterministic scripted policy failure mode rather than seed-driven variance.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16691
+     ],
+     "quote": "t=0-16691 survival min/p25/median/p75/max=16691/16691/16691/16691/16691"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across all 30 seeds the heuristic_L1_k1 policy on level1_1x fails identically, with every run terminating at t=16691 after power goes offline first in all 30 seeds (t=0-16691, 'first-offline-lane histogram: power:30'). Deposit accumulation is steady but apparently insufficient to keep power's buffer above zero, with median deposits climbing from 20 at t=2000 to 101 by t=18000 (t=2000-18000, \"deposits-by-tick median\"), yet the horizon of 18000 is never reached because integrity bleeds out at t=16691. The near-zero idle fraction (t=0-16691, 'idle fraction median: 0.002') indicates the agents were continuously working rather than stalling, so the failure looks structural (drain outpacing allocation to power) rather than a controller-decision-turn problem. The cycle length is stable at a median of 470 ticks per cycle across all seeds (t=0-16691, 'cycle-length median (median of per-seed medians): 470t'), consistent with a single deterministic policy replaying the same schedule regardless of seed.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   16691
+  ],
+  "what": "All 30 seeds lose with power as the first-offline lane at the identical terminal tick 16691, well short of the 18000 horizon.",
+  "why": "The scripted heuristic_L1_k1 policy under-services the power lane relative to its drain rate across every seed, producing a deterministic single-lane starvation death rather than seed-dependent variance."
+ },
+ "turning_point_tick": 16691,
+ "metric_ideas": [
+  {
+   "name": "power_supply_deficit_rate",
+   "definition": "computed as median deposits-by-tick for power lane minus cumulative power drain over the same window, from the deposits-by-tick and drain_rate fields",
+   "why": "this cell shows a uniform power-lane failure across all seeds despite steady overall deposit growth, suggesting the lane-specific deficit (not aggregate output) drives the loss",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "seed_variance_index",
+   "definition": "standard deviation of terminal_tick across seeds within a cell, from the survival percentile fields",
+   "why": "this cell shows zero variance (min=p25=median=p75=max=16691), an unusually deterministic outcome worth flagging for scripted policies",
+   "evidence_ticks": [
+    16691
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 cycle-length median (median of per-seed medians): 470t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 deposits-by-tick median: 2000:20.0 4000:40.0 8000:65.0 18000:101.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 idle fraction median: 0.002"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 idle fraction median: 0.002"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k1 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k1 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16691
+    ],
+    "quote": "t=0-16691 wins=0 losses=30"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-lane drain and buffer trajectory for power specifically, to confirm slow bleed versus sudden collapse (DEATH.integrity_bleed_slow vs sudden)?",
+  "Is the k=1 gating in heuristic_L1_k1 responsible for under-servicing power, and would k=2 or higher change the allocation?",
+  "Were thermal and biofilter kept above 25 percent at time of power's offline transition, confirming single_lane_starvation rather than multi_lane_collapse?",
+  "What tick did power's buffer first cross below 20 percent, to establish whether the response was reactive_refill or lane_neglect?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell aggregate summary only; no per-cycle (T), per-event (E), controller-turn (C), or narrative (S/R) segments are present, so most codebook codes requiring cycle- or event-level citations cannot be assigned.",
+  "The identical terminal tick and deposit trajectory across all 30 seeds suggests either a fully deterministic scripted policy or a possible instrument artifact collapsing seed variation; raw per-seed traces would be needed to distinguish these."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest is aggregate-only (section A), lacking T/E/C/S/R/X segments, so coverage_attestation lists the single aggregate block rather than per-agent cycle or event ids, none of which appear in this digest. Most STRAT/COORD/TURN/ADAPT/LAT/META codes could not be evidenced at all given the absence of cycle-level or event-level lines; only DEATH and cell-level R1/R3/R5/R9/R11 could be judged from the aggregate fields provided.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2d7d4386a27e580620e5459408d013abd72730c15e8283a475da07cac3a72788",
+  "usage": {
+   "inputTokens": 2387,
+   "outputTokens": 2850,
+   "totalTokens": 13794,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05248,
+  "wall_s": 27.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:37:19Z"
+ }
+}

@@ -1,0 +1,266 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/dp_replay_L1_k1 config=level1_1x",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate",
+  "seed=1",
+  "seed=2",
+  "seed=3",
+  "seed=4",
+  "seed=5",
+  "seed=6",
+  "seed=7",
+  "seed=8",
+  "seed=9",
+  "seed=10",
+  "seed=11",
+  "seed=12",
+  "seed=13",
+  "seed=14",
+  "seed=15",
+  "seed=16",
+  "seed=17",
+  "seed=18",
+  "seed=19",
+  "seed=20",
+  "seed=21",
+  "seed=22",
+  "seed=23",
+  "seed=24",
+  "seed=25",
+  "seed=26",
+  "seed=27",
+  "seed=28",
+  "seed=29",
+  "seed=30"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:30"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_seed_replay",
+   "definition": "every seed in the cell produces identical deposit counts, cycle medians, and idle fraction, indicating a deterministic scripted/DP replay rather than seed-varying behavior.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 seed=1 outcome=win first_offline=None deposits={'2000': 16, '4000': 32, '8000': 52, '18000': 108} cycle_med=1196 idle=0.738"
+    }
+   ]
+  }
+ ],
+ "narrative": "This cell aggregates 30 seeds of a dp_replay_L1_k1 scripted controller on level1_1x, and all 30 seeds win outright by t=18000 with no offline interval recorded (t=0-18000, first-offline-lane histogram: none:30). Deposit accumulation is identical across every seed, reaching 16 by t=2000, 32 by t=4000, 52 by t=8000, and 108 by t=18000, showing a deterministic cadence rather than stochastic variation. The per-seed median cycle length of 1196 ticks at t=1196 matches the DP round-length structure expected for this config family. Idle fraction is reported as 0.738 for every seed across t=0-18000, indicating the agents (or the scripted policy driving them) spend the majority of ticks not gathering, consistent with a low-pressure economy where the DP idles when lanes are safe. No terminal or crisis event appears anywhere in the digest, so there is no notable failure to report for this cell.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No failure occurred; the digest shows uniform wins with no offline lane across all 30 seeds.",
+  "why": "The aggregate reports first-offline-lane histogram: none:30 and wins=30 losses=0, so no notable failure can be cited from this digest."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_safe_round_share",
+   "definition": "fraction of idle ticks that occur while all lane buffers are above a safety threshold, computed from per-tick buffer snapshots and idle spans in the trace",
+   "why": "The cell-wide idle fraction of 0.738 is very high yet all seeds win cleanly, suggesting idling is a rational DP behavior (waiting because lanes are safe) rather than starvation; distinguishing safe-idle from risky-idle would validate this.",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "cross_seed_variance_index",
+   "definition": "standard deviation of deposit counts and cycle_med across the 30 seeds at fixed ticks, from the per-seed aggregate rows",
+   "why": "Every seed row in this digest is byte-identical (deposits, cycle_med, idle), which is unusual for stochastic seeding and worth flagging as a determinism check metric.",
+   "evidence_ticks": [
+    2000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 1196t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16.0 4000:32.0 8000:52.0 18000:108.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.738"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.738"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L1_k1 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L1_k1 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L1_k1 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/dp_replay_L1_k1 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level1_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What underlies the identical per-seed deposit counts, cycle_med, and idle fraction across all 30 seeds \u2014 is this a deterministic scripted policy with no seed-dependent randomness, or is the aggregation collapsing seed-level variance?",
+  "Is the 0.738 idle fraction distributed as long safe-round idles (as R5 predicts for dp_replay) or does it include any risky idle spans, given no cycle-level (T) or event-log (E) detail is present in this digest?",
+  "No per-agent (A0/A1), per-cycle (C), or event (E) segments are present in this digest; is a fuller trace available to verify cycle-level and coordination behaviors?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-aggregate (A) and per-seed summary lines; no T (cycle table), E (event log), C (controller turn), S (compaction summary), R (reasoning), or X (step list) sections are present, so most codebook codes requiring cycle- or event-level citations (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be evaluated and are omitted rather than assigned.",
+  "All 30 seeds report byte-identical deposit, cycle_med, and idle values, which may indicate the aggregate summary rounds or truncates seed-level variance, or that this scripted/dp_replay policy is fully deterministic; the digest format does not allow distinguishing these possibilities."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate-only cell summary (30 seeds, all wins, level1_1x, dp_replay_L1_k1 scripted controller) with no cycle table, event log, controller-turn, or compaction-summary sections. Nearly all codebook codes require T/E/C/S/R evidence that simply is not present here, so the codes list is empty and most rubric dimensions are marked not_applicable for lack of citable evidence, per the cite-or-omit rule. The reading record is therefore necessarily thin and reflects the aggregate nature of the source rather than a single-episode trace.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "44b028fc36986331e40bae875065218014b3c7a24835763540e6dfe00cc4fde7",
+  "usage": {
+   "inputTokens": 2389,
+   "outputTokens": 3346,
+   "totalTokens": 14292,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05992,
+  "wall_s": 30.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:34:14Z"
+ }
+}

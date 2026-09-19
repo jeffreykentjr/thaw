@@ -1,0 +1,8 @@
+{"key": "cost-floor-smoke-chained-v1:terra_L1_paused:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-02T11:17:43.546589+00:00"}
+{"actual_usd": 0.58854554, "key": "cost-floor-smoke-chained-v1:terra_L1_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-02T11:18:47.541389+00:00"}
+{"key": "cost-floor-smoke-stateless-v1:terra_L1_paused:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-02T11:18:47.811079+00:00"}
+{"actual_usd": 0.25817924000000003, "key": "cost-floor-smoke-stateless-v1:terra_L1_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-02T11:19:56.120700+00:00"}
+{"key": "cost-floor-smoke-stateless-v1:terra_L1_replay_f1:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-02T11:19:56.121528+00:00"}
+{"actual_usd": 0.26792292999999995, "key": "cost-floor-smoke-stateless-v1:terra_L1_replay_f1:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-02T11:21:04.987947+00:00"}
+{"key": "cost-floor-smoke-stateless-v1:luna_L1_paused:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-02T11:21:04.988822+00:00"}
+{"actual_usd": 0.024464121, "key": "cost-floor-smoke-stateless-v1:luna_L1_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-02T11:21:59.028582+00:00"}

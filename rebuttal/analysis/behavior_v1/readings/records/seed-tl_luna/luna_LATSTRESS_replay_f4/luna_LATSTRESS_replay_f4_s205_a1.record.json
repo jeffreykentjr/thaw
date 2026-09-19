@@ -1,0 +1,423 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_replay_f4/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1045,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      696,
+      696
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      57,
+      57
+     ],
+     "quote": "gather x3 node8x3 xeno 10u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1045
+     ],
+     "quote": "lane_mix={'biofilter': 3, 'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1045
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1045
+     ],
+     "quote": "idle=856t (81.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1045
+     ],
+     "quote": "idle=837t (80.1% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      767,
+      767
+     ],
+     "quote": "gather(resource_node=7) -> started +21t STALE(arrival_bet,age=71)"
+    },
+    {
+     "ticks": [
+      817,
+      817
+     ],
+     "quote": "gather(resource_node=7) -> started +22t STALE(ended,age=49)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      838,
+      1045
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 gather, A1 Z0 process:success"
+    },
+    {
+     "ticks": [
+      969,
+      1045
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 R3>Z3@0.09 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1045
+     ],
+     "quote": "idle=856t (81.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1045
+     ],
+     "quote": "idle=837t (80.1% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1045,
+      1045
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      720,
+      1045
+     ],
+     "quote": "integrity 94.9->0.0 over 9 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      969,
+      969
+     ],
+     "quote": "A1 R3>Z3@0.09 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      696,
+      1045
+     ],
+     "quote": "process x1 | idle 282t in 6 spans"
+    },
+    {
+     "ticks": [
+      838,
+      1045
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aborted_terminal_move",
+   "definition": "a cycle at the very end of the episode ends with no gather completed, only a move that never resolves before death",
+   "evidence": [
+    {
+     "ticks": [
+      969,
+      1045
+     ],
+     "quote": "A1.C2 Z0>Z3 31t | ABORTED no gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents spent the first phase of the episode running long single-lane trips with heavy idle time, as seen at t=57-695 for A0's biofilter cycle and t=75-968 for A1's power cycle, each idling over 80% of their survival window. Power first dipped offline briefly at t=720-746 and again at t=838-859, but the real collapse began at t=838 when thermal also went OFFLINE simultaneously with power, per t=838 E.9 and E.10 showing n_offline going from 0 to 2. From t=838 onward integrity declined continuously (t=838-1045 E.8 integrity 94.9->0.0 over 9 steps), and repeated STALE-flagged gather dispatches at t=767, t=817, t=882, and t=906 show the controller committing to stale observation bases while thermal stayed at 0.00 the whole time. The terminal blow came at t=969 when power went offline for the final time while A1's move to zone 3 was still pending (t=969 E.14), locking in DEATH by multi-lane collapse at t=1045.",
+ "notable_failure": {
+  "ticks": [
+   838,
+   1045
+  ],
+  "what": "Thermal and power both went offline simultaneously at t=838, and thermal never recovered through horizon/death at t=1045, while power intermittently recovered but failed again at t=969 and stayed offline to death.",
+  "why": "The controller kept issuing stale gather dispatches (age up to 71 ticks) on node7 for the thermal/ore lane while power and thermal buffers were already near zero, and the long idle spans (81.9% and 80.1% of survival for A0 and A1) meant neither lane was serviced fast enough to recover before both drained past the point of no return."
+ },
+ "turning_point_tick": 838,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_share",
+   "definition": "fraction of dispatch turns flagged STALE (basis already invalid) out of total dispatch turns, computed from E.2-style counts per episode",
+   "why": "this episode shows 14/30 dispatch turns stale (E.2), correlating with the terminal collapse window t=838-1045 where multiple STALE gather dispatches occurred",
+   "evidence_ticks": [
+    767,
+    817,
+    882,
+    906
+   ]
+  },
+  {
+   "name": "dual_agent_idle_overlap",
+   "definition": "ticks where both agents are simultaneously idle, derived from per-agent idle spans in the T table",
+   "why": "both A0 and A1 show over 80% idle fractions independently; overlapping idle windows likely explain why lanes were not serviced fast enough during the t=696-1045 collapse",
+   "evidence_ticks": [
+    696,
+    1045
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1045,
+     1045
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     696,
+     696
+    ],
+    "quote": "gather x4 node7x4 ore 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     720,
+     746
+    ],
+    "quote": "power OFFLINE 26t | at onset: A0 Z1 move, A1 Z0 process:success"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1045
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1045
+    ],
+    "quote": "idle=856t (81.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 14/30 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1045
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 14/30 dispatch turns (basis action already ended: 12; arrival bets while basis showed en route: 2; failed among stale: 0; basis age p50=49 max=107 ticks)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1045,
+     1045
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1045
+    ],
+    "quote": "mean_cycle=494t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the A1 final move at t=968-1045 (Z0>Z3, ABORTED no gather) a direct result of a stale dispatch basis, and would a fresher observation have redirected the agent to a closer lane?",
+  "What specific reasoning (if any, since no R-section reasoning was logged) drove the controller to keep dispatching gathers to node7 while thermal and power were both at 0.00 buffer for extended periods (t=838-1045)?",
+  "Why did power recover twice (t=746, t=859) but thermal never recover after t=838 \u2014 was there a deposit attempt for thermal that failed or was thermal simply never targeted after t=696?"
+ ],
+ "instrument_concerns": [
+  "14 of 30 dispatch turns are STALE-basis (E.2), meaning nearly half the controller's decisions were made on observation bases that were already outdated at dispatch time, which is a clock/latency artifact of the replay arm rather than a pure model failure.",
+  "The A1.C2 cycle at t=969-1045 is marked ABORTED with 'no gather', truncated by episode end/death rather than a controller choice, limiting what can be inferred about intended behavior in the terminal segment."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short survival (1045/3500 ticks, 0.30 of horizon) LATSTRESS replay loss with high idle fractions on both agents (81.9%, 80.1%) and heavy staleness (14/30 dispatches STALE). The single biofilter deposit and single power deposit sequence, combined with thermal going offline at t=838 and never recovering, drove the multi-lane collapse. No compaction occurred so R4/R10 are not_applicable; no flood or thaw mechanics apply so R8 is not_applicable for this LATSTRESS unit.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4a11d3a5c76842b304909dbf81708a466952d7d4823565312dff1504bf6d4a15",
+  "usage": {
+   "inputTokens": 5735,
+   "outputTokens": 4084,
+   "totalTokens": 18376,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08103,
+  "wall_s": 37.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:52:37Z"
+ }
+}

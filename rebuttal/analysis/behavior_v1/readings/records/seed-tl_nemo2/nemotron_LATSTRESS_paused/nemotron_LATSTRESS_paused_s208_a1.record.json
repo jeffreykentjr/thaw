@@ -1,0 +1,576 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_paused/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1759,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      57
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      58,
+      111
+     ],
+     "quote": "gather x1 XenofloraSample xeno 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1759
+     ],
+     "quote": "A0 SUMMARY cycles=24 slots/trip={0: 4, 1: 18, 2: 1, 4: 1} lane_mix={'power': 8, 'biofilter': 1, 'thermal': 15}"
+    },
+    {
+     "ticks": [
+      0,
+      1759
+     ],
+     "quote": "A1 SUMMARY cycles=22 slots/trip={0: 1, 1: 20, 5: 1} lane_mix={'thermal': 4, 'biofilter': 5, 'power': 16}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      181,
+      181
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      568,
+      616
+     ],
+     "quote": "A0 wait_for() -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1032,
+      1043
+     ],
+     "quote": "A0 advance_ticks(ticks=10) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1401,
+      1414
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1626,
+      1626
+     ],
+     "quote": "STALE basis t=1562 showed move in flight, ended ~t=1577"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      700,
+      700
+     ],
+     "quote": "INTERRUPT A1 process dispatched while gather in flight (est end t=703)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      199,
+      199
+     ],
+     "quote": "compaction #1 tokens_before=120756 summary=UNAVAILABLE"
+    },
+    {
+     "ticks": [
+      1712,
+      1712
+     ],
+     "quote": "compaction #9 tokens_before=121407 summary=UNAVAILABLE"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1402
+     ],
+     "quote": "This suggests that even with 7.875 energy, they're still considered exhausted for processing."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1372,
+      1372
+     ],
+     "quote": "longest consecutive observe run: 5 turns, 0 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      200,
+      250
+     ],
+     "quote": "A0 advance_ticks(ticks=10) -> exhausted"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1561,
+      1625
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      668,
+      776
+     ],
+     "quote": "gather x5 CryoCrystalx5 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.duplicate_extra_tool_call_storm",
+   "definition": "A run of dispatch attempts logged as agent A-1 (invalid/phantom agent id) returning extra_tool_call, suggesting a harness/tool-surface artifact rather than model action.",
+   "evidence": [
+    {
+     "ticks": [
+      307,
+      335
+     ],
+     "quote": "A-1 process(input_slot=0,station=0) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      1626,
+      1712
+     ],
+     "quote": "A-1 advance_ticks() -> tool_error valid=false"
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhaustion_processing_confusion",
+   "definition": "Model repeatedly attempts process/wait actions on an exhausted agent without recognizing a minimum energy threshold, cycling advance_ticks calls instead of reallocating the task to the other agent.",
+   "evidence": [
+    {
+     "ticks": [
+      1396,
+      1414
+     ],
+     "quote": "Agent 1 now has 16.625 energy but is still getting \"exhausted\" when trying to process."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ends not from a lane collapsing but from a provider_failure at t=1759, with integrity still at 100 and all three buffers healthy (t=1 through t=1734 milestones). Early on the controller wastes many turns walking Agent 0 through repeated exhausted-state failures at t=181 through t=250 and again at t=568 through t=616, using advance_ticks to force energy regen instead of reassigning the carried resource to the rested Agent 1. A parallel and puzzling stream of A-1 (invalid agent id) extra_tool_call and tool_error entries recurs from t=307 to t=1712, suggesting harness noise rather than deliberate model behavior. Nine consecutive compactions from t=199 to t=1712 all return summary=UNAVAILABLE, so no plan or lane assignment persists across compaction boundaries. Near the end, at t=1626 a stale-basis dispatch is flagged after a move that had already completed at t=1577, and node 9 in Zone 2 depletes at t=1644, forcing the last cycles (A0.C21-24) into smaller batches before the run is cut short by the provider failure at t=1759.",
+ "notable_failure": {
+  "ticks": [
+   181,
+   616
+  ],
+  "what": "Agent 0 becomes exhausted after excessive travel and the controller spends dozens of turns issuing process/wait_for/advance_ticks calls that all fail with 'agent is exhausted' instead of having Agent 1 process the carried CryoCrystal or GeothermalOre.",
+  "why": "The model held a mechanics misbelief that a higher energy floor blocks processing (t=1402, t=1413) and repeatedly polled with advance_ticks rather than reallocating the task, burning simulated time (idle 121t at t=199-265, 45t at t=524-615) without harming buffers only because the episode was in the paused arm."
+ },
+ "turning_point_tick": 1644,
+ "metric_ideas": [
+  {
+   "name": "exhausted_agent_stall_ticks",
+   "definition": "sum of ticks between an agent entering exhausted state (energy 0) and its next successful action, computed from E-log exhausted entries and the following success line",
+   "why": "This episode shows repeated multi-decision stalls (t=181-265, t=568-616, t=1396-1414) where the controller could have reassigned the task to the rested agent instead of waiting out exhaustion",
+   "evidence_ticks": [
+    181,
+    250,
+    568,
+    616,
+    1396,
+    1414
+   ]
+  },
+  {
+   "name": "phantom_agent_dispatch_rate",
+   "definition": "count of E-log lines attributed to agent id -1 (invalid) per 1000 ticks",
+   "why": "A large recurring block of A-1 extra_tool_call/tool_error entries (t=307 to t=1712) appears to be an instrument artifact distinct from the two real agents' behavior and should be separated from model error rates",
+   "evidence_ticks": [
+    307,
+    1712
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1734,
+     1734
+    ],
+    "quote": "50% T=22.4/30 P=17.7/30 B=12.9/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1759
+    ],
+    "quote": "slots/trip={0: 4, 1: 18, 2: 1, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1734
+    ],
+    "quote": "0% T=20.0/30 P=25.0/30 B=20.0/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1339,
+     1476
+    ],
+    "quote": "deposit x1 power [P 26.0->29.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1759
+    ],
+    "quote": "idle=765t (43.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:21 A1:21"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1759
+    ],
+    "quote": "condition=nemotron_LATSTRESS_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1759
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1759
+    ],
+    "quote": "turns: decision=622 dispatch=237 dispatch_all=265 observe=63 clock=289 get_rules=0 no_tool=4 fail=47"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     199,
+     1712
+    ],
+    "quote": "summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1734
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1759
+    ],
+    "quote": "mean_cycle=72t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What produced the A-1 (agent id -1) extra_tool_call/tool_error entries from t=307 to t=1712 \u2014 is this a harness bug, a malformed tool call from the model, or a logging artifact of the invalid-agent path?",
+  "Was the provider_failure at t=1759 a genuine model-serving outage unrelated to the episode's internal state, or triggered by the compaction/summary-unavailable pattern?",
+  "Why does the mechanics documentation appear to disagree with the model's repeated finding of an unstated energy threshold for processing (t=1402-1414)?"
+ ],
+ "instrument_concerns": [
+  "All nine compactions (t=199 through t=1712) returned 'Summary unavailable.', preventing any assessment of memory continuity via META.plan_explicit or META.state_error.",
+  "The recurring A-1 (invalid agent id) log lines from t=307 to t=1712 look like a tool-surface or harness artifact rather than genuine model dispatches, and inflate apparent error counts if not separated from A0/A1 turns.",
+  "Episode ended via provider_failure at t=1759, not a game-mechanics death, so DEATH codes and lane-based killing_lane do not apply; outcome is scored as loss only because horizon (3500) was not reached."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode is a non-mechanical loss (provider_failure) at t=1759 with all buffers and integrity healthy at the last milestone (t=1734), so DEATH.* and WIN.* codes are inapplicable; codebook coverage is dominated by TURN/ERR/META codes describing wasted turns and harness noise rather than a lane-driven collapse. The dominant behavioral signal is repeated energy-exhaustion mishandling and unavailable compaction summaries, both of which cost decision turns but, because the arm is paused, did not directly threaten survival before the external truncation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "213698b298a7f135e545393aee0e59d4993c797fd1d60a5c86978cbc7581f3ce",
+  "usage": {
+   "inputTokens": 32464,
+   "outputTokens": 5197,
+   "totalTokens": 46218,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.17791,
+  "wall_s": 46.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:01:29Z"
+ }
+}

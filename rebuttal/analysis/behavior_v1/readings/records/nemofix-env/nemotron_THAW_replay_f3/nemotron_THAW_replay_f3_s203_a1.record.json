@@ -1,0 +1,588 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_replay_f3/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5783,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2602,
+      3838
+     ],
+     "quote": "A0.C3 Z0>Z3 200t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      3839,
+      5534
+     ],
+     "quote": "A0.C4 Z0>Z3 200t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      57,
+      1329
+     ],
+     "quote": "A0.C1 Z0>Z2 183t | gather x3 GeothermalOrex3 ore 15u"
+    },
+    {
+     "ticks": [
+      2602,
+      3838
+     ],
+     "quote": "A0.C3 Z0>Z3 200t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      5296,
+      5783
+     ],
+     "quote": "t=5296 A1 observe() -> ok +28t [T 1.90 P 0.00 B 7.53]"
+    },
+    {
+     "ticks": [
+      5757,
+      5757
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> started +14t [T 0.00 P 0.00 B 6.40]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5783
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 3, 2: 1, 3: 1} lane_mix={'thermal': 3, 'power': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      5783
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 4} lane_mix={'thermal': 1, 'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5783
+     ],
+     "quote": "decision=210 dispatch=53 dispatch_all=55 observe=153"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3865,
+      4088
+     ],
+     "quote": "longest consecutive observe run: 14 turns, 223 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      5296,
+      5743
+     ],
+     "quote": "t=5643 A1 observe() -> ok +27t [T 0.05 P 0.31 B 6.68]"
+    },
+    {
+     "ticks": [
+      5678,
+      5727
+     ],
+     "quote": "t=5678 A0 observe() -> ok +35t [T 0.00 P 0.00 B 6.60]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      2231,
+      2231
+     ],
+     "quote": "A0 process(input_slot=1,station=0) -> interrupted [target changed]"
+    },
+    {
+     "ticks": [
+      2231,
+      2231
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=2246)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2976,
+      2976
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      4192,
+      4192
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      5118,
+      5118
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4565,
+      4689
+     ],
+     "quote": "power OFFLINE 124t"
+    },
+    {
+     "ticks": [
+      5678,
+      5783
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4565,
+      4689
+     ],
+     "quote": "power OFFLINE 124t | at onset: A0 Z0 process, A1 R4>Z3@0.01 move:pending"
+    },
+    {
+     "ticks": [
+      5067,
+      5451
+     ],
+     "quote": "power OFFLINE 384t | at onset: A0 Z0 deposit, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      5783,
+      5783
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4565,
+      5783
+     ],
+     "quote": "integrity first < 100 (98.70)"
+    },
+    {
+     "ticks": [
+      5783,
+      5783
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5678,
+      5678
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 R3>Z3@0.76 move:pending, A1 R3 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3557,
+      3557
+     ],
+     "quote": "This seems to be a display issue where it shows the wrong zone but the route info is correct."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.harness_blamed",
+   "evidence": [
+    {
+     "ticks": [
+      5678,
+      5678
+     ],
+     "quote": "This suggests the move command for agent 1 to zone 4 may not have been properly registered, or there's some display issue."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      3626,
+      3626
+     ],
+     "quote": "focusing on the power subsystem which was critically low. Both agents have been gathering CryoCrystal from zones 3 and 4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      5743,
+      5743
+     ],
+     "quote": "Thermal: 0.0 (offline)"
+    },
+    {
+     "ticks": [
+      5757,
+      5757
+     ],
+     "quote": "Let me start with agent 0 gathering CryoCrystal"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.route_confusion_narration",
+   "definition": "controller repeatedly narrates apparent routing/zone display discrepancies without correcting course, burning turns on observe.",
+   "evidence": [
+    {
+     "ticks": [
+      5616,
+      5616
+     ],
+     "quote": "both agents show they're on route_id 3 heading to zone 3, but agent 1 should be heading to zone 4"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller began by splitting the two agents across thermal (zone 1/2 ore) and power (zone 3/4 cryo) lanes, running full 3-slot batches early (t=57-1329) but shrinking to single-slot trips by t=2602-3838 as the round-trip cost of the far cryo nodes ate into the loop. Thermal was left unserved from t=1330 onward while both agents chased power, and by t=4565 power went offline for the first time, recovering only briefly before relapsing at t=5067-5451 for 384 ticks. During the terminal segment the controller repeatedly polled with observe turns narrating apparent zone/route confusion (t=5616, t=5678) while both lanes bled toward zero, and thermal and power both went offline simultaneously at t=5678, triggering the terminal integrity collapse to 0 by t=5783. The episode ends in DEATH.multi_lane_collapse with the controller still dispatching gathers at t=5757, too late to reverse the drain.",
+ "notable_failure": {
+  "ticks": [
+   5616,
+   5695
+  ],
+  "what": "Controller misreads both agents as being on route 3 to zone 3 (rather than agent 1 heading to zone 4) and spends multiple observe turns narrating a 'display issue' instead of reissuing a corrective move, while thermal and power buffers both fall to zero.",
+  "why": "This polling-instead-of-acting response during a dual-lane crisis directly precedes the simultaneous thermal+power offline event at t=5678 that starts the fatal integrity drain."
+ },
+ "turning_point_tick": 4565,
+ "metric_ideas": [
+  {
+   "name": "lane_neglect_duration_thermal",
+   "definition": "ticks between last thermal deposit and thermal offline onset, from T table deposit lines and M offline lines",
+   "why": "Thermal received its last deposit far earlier than power (A0 lane_mix shows thermal=3 early cycles only) while power dominated later attention, letting thermal decay unnoticed until t=5678",
+   "evidence_ticks": [
+    1330,
+    5678
+   ]
+  },
+  {
+   "name": "offline_relapse_count",
+   "definition": "count of distinct offline intervals per lane per episode from M milestone lines",
+   "why": "Power went offline twice (t=4565-4689, t=5067-5451) before the final joint collapse, showing a repeated failure to secure margin after recovery",
+   "evidence_ticks": [
+    4565,
+    5067,
+    5678
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5396,
+     5396
+    ],
+    "quote": "30% T=1.4/50 P=0.0/50(OFF) B=7.3/50 I=50.2"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3839,
+     5534
+    ],
+    "quote": "A0.C4 Z0>Z3 200t | gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5678,
+     5783
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5783
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5783
+    ],
+    "quote": "idle=3681t (63.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:13 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3865,
+     4088
+    ],
+    "quote": "longest consecutive observe run: 14 turns, 223 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5783
+    ],
+    "quote": "thaw_rate=8.33e-06 (zones requiring thaw>=0.5: Z5,Z6)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2231,
+     2231
+    ],
+    "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=2246)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3626,
+     3626
+    ],
+    "quote": "Power subsystem is critically low"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5678,
+     5783
+    ],
+    "quote": "n_offline 0->2"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5783
+    ],
+    "quote": "config=thaw_econ133_1x arm=replay 8.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the route-3/route-4 zone-display discrepancy narrated at t=5616-5695 an actual dispatch error or purely an observation rendering artifact?",
+  "Did the second agent's move_to(target_zone=4) at t=5575 actually register on route 4, or was it silently redirected to route 3 as the controller suspected?"
+ ],
+ "instrument_concerns": [
+  "Multiple extra_tool_call valid=false events (t=1984, t=2601, t=3036, t=5534) show the harness rejecting a second tool call per turn, which the controller repeatedly misattributed to a 'display issue' rather than a one-tool-per-turn constraint (t=5575).",
+  "R.65 (t=1781) shows raw JSON leakage into the reasoning trace, suggesting a malformed or truncated observation rendering."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode is a clear multi-lane collapse under THAW/replay conditions where a reasonable early strategy (parallel thermal/power gathering) degraded into single-slot power-focused trips while thermal was neglected; the controller's persistent misreading of zone/route telemetry during the final crisis consumed decision turns that could have redirected agents faster. No STALE-flagged dispatch failures were evidenced (only 1 STALE dispatch total, and it succeeded), so ERR.stale_dispatch_failed was not coded.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6b127448b03408dddbbcf8cb6eca6cb6d95cb6538c72d8510955624f5d0b86c4",
+  "usage": {
+   "inputTokens": 25304,
+   "outputTokens": 5199,
+   "totalTokens": 46977,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15884,
+  "wall_s": 44.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:02:26Z"
+ }
+}

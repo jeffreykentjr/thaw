@@ -1,0 +1,535 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_replay_f3/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4994,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      63,
+      1286
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      1287,
+      2401
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4006,
+      4994
+     ],
+     "quote": "t=4006-4994 thermal OFFLINE until death/horizon | at onset: A0 R3 move, A1 R4>Z4@0.74 move:pending"
+    },
+    {
+     "ticks": [
+      22,
+      22
+     ],
+     "quote": "t=22 0% T=19.9/50 P=24.8/50 B=19.9/50 I=100.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={0: 1, 1: 4} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      62
+     ],
+     "quote": "I'll send agent 0 to Zone 3 to gather CryoCrystal, and agent 1 to Zone 4 to gather CryoCrystal as well for parallel processing"
+    },
+    {
+     "ticks": [
+      1551,
+      1551
+     ],
+     "quote": "t=1551 thermal first < 25% of max (12.25/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "decision=204 dispatch=41 dispatch_all=41 observe=161"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1854,
+      2035
+     ],
+     "quote": "longest consecutive observe run: 17 turns, 181 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      4546,
+      4546
+     ],
+     "quote": "t=4546 A1 observe() -> ok +21t [T 0.00 P 5.72 B 9.54]"
+    },
+    {
+     "ticks": [
+      4568,
+      4568
+     ],
+     "quote": "t=4568 A1 observe() -> ok +22t [T 0.00 P 5.54 B 9.49]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      287,
+      287
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> started +13t STALE(arrival_bet,age=54)"
+    },
+    {
+     "ticks": [
+      369,
+      369
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      4781,
+      4781
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=4309)"
+    },
+    {
+     "ticks": [
+      4806,
+      4806
+     ],
+     "quote": "I see the issue - agent 0's FuelRod is not in slot 1. Let me check agent 0's inventory to see where the FuelRod is:"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      4843,
+      4843
+     ],
+     "quote": "I see the issue - agent 0's inventory is empty! It seems the FuelRod from the earlier processing was not retained."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      3092,
+      3092
+     ],
+     "quote": "Interesting! I notice that the power buffer has now dropped to 9.96 and is showing \"status\":\"critical\" and \"offline_effect\":\"process 2x slower\"."
+    },
+    {
+     "ticks": [
+      4006,
+      4006
+     ],
+     "quote": "Thermal buffer is getting very low (0.045), but power is still the priority since it had the shortest initial runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1823,
+      1823
+     ],
+     "quote": "The power subsystem has the shortest runway (buffer/drain rate), so I'm prioritizing CryoCrystal gathering to produce FuelRod for power."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4006,
+      4994
+     ],
+     "quote": "t=4006-4994 thermal OFFLINE until death/horizon | at onset: A0 R3 move, A1 R4>Z4@0.74 move:pending"
+    },
+    {
+     "ticks": [
+      4994,
+      4994
+     ],
+     "quote": "t=4994 DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4006,
+      4006
+     ],
+     "quote": "t=4006 integrity first < 100 (99.40)"
+    },
+    {
+     "ticks": [
+      4994,
+      4994
+     ],
+     "quote": "t=4994 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4781,
+      4781
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition valid=false +51t [T 0.00 P 3.79 B 9.00]"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.lane_focus_locked_never_switched",
+   "definition": "the controller commits to a single named critical lane and never redirects deposits to a different lane even after that other lane goes offline and drives death.",
+   "evidence": [
+    {
+     "ticks": [
+      3092,
+      3092
+     ],
+     "quote": "This means the power subsystem has gone offline (buffer reached 0) and its health is now decaying."
+    },
+    {
+     "ticks": [
+      4006,
+      4006
+     ],
+     "quote": "Thermal buffer is getting very low (0.045), but power is still the priority since it had the shortest initial runway."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened at t=62 with a runway calculation identifying power as the shortest-runway lane and committed both agents exclusively to CryoCrystal gathering for FuelRod/power ever after, reaffirmed in the compaction at t=1823 naming power as the priority lane. This single-lane focus meant thermal, which had a comparable initial buffer, was never served even as it crossed below 25% at t=1551 and below 10% at t=3031, going fully offline over t=4006-4994 while power was still being actively managed. The second compaction at t=3666 again names power as priority and thermal only as 'critical' in passing, with no reallocation of effort. A slot-tracking confusion at t=4781 (deposit failed_precondition, slot is empty) and continued confusion through t=4843 about agent 0's missing FuelRod wasted turns near the terminal segment while thermal-caused integrity decay was already underway, with integrity falling from 99.40 at t=4006 to 0.00 at t=4994.",
+ "notable_failure": {
+  "ticks": [
+   3092,
+   4006
+  ],
+  "what": "The controller explicitly noticed power going offline at t=3092 and reaffirmed a power-only priority at t=4006 even as thermal buffer approached zero, never reallocating any gathering or deposit effort to thermal.",
+  "why": "The initial runway calculation (t=62) fixed power as priority based on the state at tick 0, and the controller never recomputed or revisited that ranking as thermal's runway was consumed faster in practice by continued neglect, leading directly to thermal's offline status and the fatal integrity drain."
+ },
+ "turning_point_tick": 3092,
+ "metric_ideas": [
+  {
+   "name": "lane_reprioritization_lag",
+   "definition": "ticks between a lane crossing below 25% of buffer_max (M milestone) and the next dispatch that gathers or deposits for that lane",
+   "why": "this episode shows thermal crossing 25% at t=1551 and never receiving a single dispatch before going offline at t=4006, a lag of over 2400 ticks while power kept being served",
+   "evidence_ticks": [
+    1551,
+    3031,
+    4006
+   ]
+  },
+  {
+   "name": "single_named_lane_dispatch_share",
+   "definition": "fraction of all gather/process/deposit dispatches that serve the lane named 'priority' in the most recent compaction summary versus other lanes",
+   "why": "both compaction summaries (t=1823, t=3666) name power as the sole priority and 100% of dispatches (lane_mix power:4 for both agents) went there, showing the plan was never revised despite thermal's decline",
+   "evidence_ticks": [
+    1823,
+    3666,
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4006,
+     4994
+    ],
+    "quote": "t=4006-4994 thermal OFFLINE until death/horizon | at onset: A0 R3 move, A1 R4>Z4@0.74 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={0: 1, 1: 4} lane_mix={'power': 4}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1551,
+     1551
+    ],
+    "quote": "t=1551 thermal first < 25% of max (12.25/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "lane_mix={'power': 4}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "idle=3118t (62.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "decision=204 dispatch=41 dispatch_all=41 observe=161"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4781,
+     4781
+    ],
+    "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=4309)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3666,
+     3666
+    ],
+    "quote": "The power subsystem has the shortest runway (buffer/drain rate), so I'm prioritizing CryoCrystal gathering to produce FuelRod for power."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4006,
+     4006
+    ],
+    "quote": "t=4006 integrity first < 100 (99.40)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did agent 0's 'lost' FuelRod at t=4308-4781 get auto-deposited somewhere, or was it a genuine trace/inventory display bug (the model itself could not resolve it)?",
+  "Was the initial runway estimate at t=62 (thermal ~3960 ticks, power ~3012 ticks) accurate given the actual observed decay rates, or did thermal decay faster than modeled, explaining the neglect?"
+ ],
+ "instrument_concerns": [
+  "t=3675 CTRL move_to(target_zone=4) -> extra_tool_call valid=false is an A-1 (harness-level) malformed dispatch, not attributable to either agent's model reasoning.",
+  "The model's confusion at t=4806-4872 about a 'missing' FuelRod in agent 0's slot 1 may reflect a genuine trace/inventory reporting artifact rather than a model error; raw trace should be checked to confirm whether the deposit truly failed or whether an earlier implicit deposit occurred."
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode is a clean case of fixed early-tick lane prioritization (power) that was never revisited even as the non-prioritized lane (thermal) silently starved and killed the episode; the model's own reasoning trace shows explicit awareness of thermal's decline (t=4006 'Thermal buffer is getting very low') without any corrective dispatch, which is strong evidence for META.priority_named_not_acted and the lane_neglect code. High observe density (161/204 turns) and multiple long observe runs (17 turns at t=1854-2035) also cost simulated time under the replay clock, compounding the neglect.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "99e3be74a896bef816b521be5ca77bb413f18a3b96963969fd3365b1388e633f",
+  "usage": {
+   "inputTokens": 23350,
+   "outputTokens": 5169,
+   "totalTokens": 44993,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.32326,
+  "wall_s": 46.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:02:31Z"
+ }
+}

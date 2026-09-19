@@ -1,0 +1,499 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_replay_f3/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4938,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1516,
+      3946
+     ],
+     "quote": "t=1516 thermal first < 25% of max (12.40/50)"
+    },
+    {
+     "ticks": [
+      3946,
+      4938
+     ],
+     "quote": "t=3946-4938 thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 process"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      44,
+      1488
+     ],
+     "quote": "t=44-1488 A0.C1 Z0>Z3 299t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      53,
+      1515
+     ],
+     "quote": "t=53-1515 A1.C1 Z0>Z4 377t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.serial_lane_rescue",
+   "evidence": [
+    {
+     "ticks": [
+      43,
+      43
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    },
+    {
+     "ticks": [
+      4113,
+      4938
+     ],
+     "quote": "t=4113-4938 A0.C4 Z0>Z1 272t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1852,
+      1852
+     ],
+     "quote": "The thermal and biofilter buffers are slowly decreasing but remain above critical levels."
+    },
+    {
+     "ticks": [
+      3006,
+      3006
+     ],
+     "quote": "t=3006 thermal first < 10% of max (4.84/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1852,
+      1852
+     ],
+     "quote": "We are maintaining the outpost by focusing on the power subsystem, which has the shortest runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      3933,
+      3933
+     ],
+     "quote": "Power buffer has increased from initial ~24.9 to ~18.2 after deposits (accounting for ongoing drain), showing our efforts are helping."
+    },
+    {
+     "ticks": [
+      3946,
+      3946
+     ],
+     "quote": "t=3946 integrity first < 100 (99.80)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      4617,
+      4831
+     ],
+     "quote": "t=4617 A0 observe() -> ok +36t [T 0.00 P 4.44 B 9.19]"
+    },
+    {
+     "ticks": [
+      475,
+      655
+     ],
+     "quote": "t=475-655 longest consecutive observe run: 12 turns, 180 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      3946,
+      4877
+     ],
+     "quote": "t=3946-4938 thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      4617,
+      4853
+     ],
+     "quote": "t=4831 A0 observe() -> ok +19t [T 0.00 P 2.60 B 8.67]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1866,
+      1866
+     ],
+     "quote": "t=1866 A0 gather(resource_type=CryoCrystal) -> started +8t STALE(ended,age=97)"
+    },
+    {
+     "ticks": [
+      2175,
+      2175
+     ],
+     "quote": "t=2175 A0 process(input_slot=0,station=0) -> started +16t STALE(arrival_bet,age=30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "t=0-4938 A0 SUMMARY cycles=4 slots/trip={1: 3, 2: 1} lane_mix={'power': 4, 'thermal': 1} mean_cycle=1223t"
+    },
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "t=0-4938 A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 3, 'thermal': 1} mean_cycle=1220t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "t=0-4938 outcome=loss survival=4938/18000 realized_gap=118.46 cv=0.83 turns: decision=180 dispatch=42 dispatch_all=42 observe=138"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      3946,
+      4938
+     ],
+     "quote": "t=3946 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      4443,
+      4468
+     ],
+     "quote": "t=4443 A0 gather(resource_type=GeothermalOre) -> started +19t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4938,
+      4938
+     ],
+     "quote": "t=4938 DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3946,
+      4938
+     ],
+     "quote": "t=3946-4938 E.9 integrity 100.0->0.0 over 48 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_pivot_too_slow",
+   "definition": "the controller correctly identifies the neglected lane and dispatches a gather trip for it, but only after that lane is already offline and the round trip cannot complete before death.",
+   "evidence": [
+    {
+     "ticks": [
+      4112,
+      4938
+     ],
+     "quote": "t=4112 A0 move_to(target_zone=1) -> pending +13t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=43 and both agents cycled CryoCrystal into FuelRod for power through t=4124, but thermal was left almost entirely unserved, crossing 25% at t=1516 and 10% at t=3006 while the compaction summaries at t=1852 and t=3933 kept repeating the same power-focused plan without noting thermal's decline. Thermal went offline at t=3946, triggering a fast integrity collapse (t=3946-4938, E.9) that reached zero exactly at t=4938. Only after thermal was already offline did the controller send both agents to Zone 1 for GeothermalOre (t=4112-4124), too late to complete the gather-process-deposit loop before death. The terminal segment (t=4617-4853) shows a long transit-polling observe run while both agents were en route back to the outpost, burning the last ticks before integrity floor was reached at t=4938.",
+ "notable_failure": {
+  "ticks": [
+   1516,
+   3946
+  ],
+  "what": "Thermal buffer fell from just above 25% at t=1516 to fully offline at t=3946 with zero deposits into that lane across the entire episode preceding the offline event, while both agents ran identical power-focused cycles.",
+  "why": "The compaction summaries at t=1852 and t=3933 both describe 'thermal and biofilter buffers are slowly decreasing but remain above critical levels' without a runway calculation for thermal, so the plan never reassigned either agent off power until after thermal was already at zero."
+ },
+ "turning_point_tick": 3946,
+ "metric_ideas": [
+  {
+   "name": "lane_runway_min_at_dispatch",
+   "definition": "for each dispatch, the minimum across lanes of buffer/drain_rate at dispatch time; flags when the controller commits to a lane other than the minimum-runway lane",
+   "why": "this episode shows repeated dispatches to power (the initially binding lane) continuing after thermal's runway became shorter, without ever recalculating",
+   "evidence_ticks": [
+    1516,
+    2124,
+    3006
+   ]
+  },
+  {
+   "name": "compaction_summary_staleness",
+   "definition": "diff between two consecutive compaction summaries' text; flag near-identical summaries across compactions that ignore intervening state changes",
+   "why": "S.1 (t=1852) and S.2 (t=3933) are nearly verbatim identical despite thermal dropping from >25% to <10% between them",
+   "evidence_ticks": [
+    1852,
+    3933
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3946,
+     4938
+    ],
+    "quote": "t=3946 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z0 process"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "t=0-4938 A0 SUMMARY cycles=4 slots/trip={1: 3, 2: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1516,
+     3946
+    ],
+    "quote": "t=1516 thermal first < 25% of max (12.40/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "t=0-4938 deposits by 2000/4000/8000/final=2/6/7/7"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "t=0-4938 A0 SUMMARY ... idle=2903t (58.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 dispatch=14 observe=53 wait_for=0 advance_ticks=0 get_rules=0 no_tool=1 fail=0 | dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "t=0-4938 ... turns: decision=180 dispatch=42 dispatch_all=42 observe=138"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1516,
+     4112
+    ],
+    "quote": "t=1516 thermal first < 25% of max (12.40/50)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1866,
+     2175
+    ],
+    "quote": "t=1866 A0 gather(resource_type=CryoCrystal) -> started +8t STALE(ended,age=97)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1852,
+     3933
+    ],
+    "quote": "t=3933 S.2 compaction #2 tokens_before=121316 checkpoint_tick=3863 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3946,
+     4938
+    ],
+    "quote": "t=4938 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-4938 unit_id=nemofix-env/nemotron_THAW_replay_f3/s204_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider thermal's runway explicitly in reasoning beyond the initial t=43 calculation, or was thermal never recomputed after the first R.2 estimate?",
+  "What was the exact drain-ramp schedule for thermal under THAW, and did it accelerate faster than the initial 3980-tick estimate implied?",
+  "Was the Zone 1 GeothermalOre trip (t=4112) a reactive response to the t=3946 offline event, or was it already planned before thermal went offline?"
+ ],
+ "instrument_concerns": [
+  "The R section shows heavy compression/truncation artifacts (e.g., t=333, t=4257 contain raw JSON tool-call dumps and garbled text '\u0421\u0443\u0434\u0438' mixed into reasoning), suggesting provider truncation or chat leakage rather than clean model reasoning.",
+  "E.6 shows a provider_response truncated_output_retry at t=2440, indicating possible mid-episode generation truncation that could affect turn counts.",
+  "The two compaction summaries (t=1852, t=3933) are nearly verbatim identical, raising the question of whether summarization is actually re-deriving state or just repeating a cached template."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-lane-starvation death: the controller fixated on power (correctly identified as shortest runway at t=43) and never revisited thermal, which had the second-shortest runway per its own t=43 calculation (thermal ~3980 ticks) but was overtaken by faster real drain. The fixation persisted through two compactions with identical text, and the eventual reassignment to Zone 1 geothermal ore (for thermal recovery) came only after thermal was already offline, too late to save the run. The terminal segment's 12-observe transit-polling run while both agents returned from Zone 1 (t=4617-4831) exemplifies decision-economy failure compounding the lane-neglect failure.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "db71839ce2df6d7b0c2db3a1189e4fc72a0b57f2ffa5203bcabaaba1dcb0bec6",
+  "usage": {
+   "inputTokens": 22222,
+   "outputTokens": 5162,
+   "totalTokens": 43858,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.31665,
+  "wall_s": 45.0,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for ADAPT.no_reassign: t=3946 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit"
+  ],
+  "read_at": "2026-09-10T23:03:15Z"
+ }
+}

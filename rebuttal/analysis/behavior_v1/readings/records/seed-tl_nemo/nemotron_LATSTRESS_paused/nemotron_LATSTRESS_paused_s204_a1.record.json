@@ -1,0 +1,558 @@
+{
+ "unit_id": "seed-tl_nemo/nemotron_LATSTRESS_paused/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1123,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      41
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      42,
+      81
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1123
+     ],
+     "quote": "A0 SUMMARY cycles=18 slots/trip={0: 7, 1: 10, 4: 1} lane_mix={'power': 7, 'biofilter': 2, 'thermal': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      1123
+     ],
+     "quote": "A1 SUMMARY cycles=18 slots/trip={0: 6, 1: 11, 4: 1} lane_mix={'thermal': 9, 'biofilter': 3, 'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      209,
+      209
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      492,
+      492
+     ],
+     "quote": "A1 wait_for(max_ticks=1000) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      624,
+      624
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      692,
+      692
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      760,
+      760
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      359,
+      426
+     ],
+     "quote": "A0.C8 Z0>Z1 30t | ABORTED no gather | >Z0 30t | process x0 (1 stalls) | idle 34t in 3 spans"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      629,
+      696
+     ],
+     "quote": "A0.C12 Z0>Z1 30t | ABORTED no gather | >Z0 30t | process x0 (1 stalls) | idle 32t in 2 spans | turns: 2 dispatch, 3 observe, 2 clock, 5 fail"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      152,
+      152
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      323,
+      323
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      624,
+      624
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      830,
+      830
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      1057,
+      1057
+     ],
+     "quote": "| Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      227,
+      227
+     ],
+     "quote": "Agent 0 is still showing as exhausted even with 17.5 energy. Let me check the energy threshold for exhaustion."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      940,
+      979
+     ],
+     "quote": "A0.C15 Z0>Z3 11t | gather x1 CryoCrystal cryo 5u | >Z0 11t | process x1 | deposit x1 power [P 3.3->6.3]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.inert_gather_loop",
+   "definition": "Repeated gather calls that resolve with zero ticks elapsed and no gather started because the target node is unavailable, forming a sustained futile loop distinct from failed_precondition.",
+   "evidence": [
+    {
+     "ticks": [
+      389,
+      389
+     ],
+     "quote": "inert gather (rejected) x1 A0 gather(resource_type=XenofloraSample) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable)"
+    },
+    {
+     "ticks": [
+      796,
+      796
+     ],
+     "quote": "inert gather (rejected) x3 A1 gather(resource_type=XenofloraSample) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.provider_failure_horizon",
+   "definition": "Episode terminates not by loss or win but by an upstream provider/infra failure, truncating the trial before mechanics resolve.",
+   "evidence": [
+    {
+     "ticks": [
+      1123,
+      1123
+     ],
+     "quote": "provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      1123,
+      1123
+     ],
+     "quote": "final_state -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran clean single-lane thermal/power cycles from t=2 to t=163 before a shift to Zone 1 xenoflora runs beginning around t=163 triggered a long sequence of exhaustion failures, with A0 stuck unable to process at t=209 through t=248 due to low energy despite repeated retries. From t=359 to t=940 both agents entered a sustained ABORTED-trip loop with repeated 'no gather started' failures at t=389, t=458, t=524, t=590, t=660, t=728, and t=796, alongside failed deposits at t=624, t=692, t=760, and t=828 because the outpost rejected raw XenofloraSample. All five compactions (t=152, t=323, t=624, t=830, t=1057) returned 'Summary unavailable', denying the controller any persisted plan across this crisis. Recovery finally occurred around t=940 to t=1123 when both agents resumed short, efficient cryo/ore cycles and even executed a 4-slot gather at t=1056-1123, but the episode was cut short at t=1123 by a provider_failure rather than by mechanics, leaving the outcome technically a loss at 1123/3500 ticks survived with integrity still at or near 100.",
+ "notable_failure": {
+  "ticks": [
+   359,
+   940
+  ],
+  "what": "Both agents repeatedly attempted to gather XenofloraSample at Zone 1 and returned to the outpost with ABORTED trips, deposits failing because raw XenofloraSample cannot be deposited directly, spanning roughly 580 ticks of idle and failed cycles.",
+  "why": "The controller misdiagnosed the exhaustion/slot-occupied state as a node availability problem, repeatedly retrying gather and deposit on the wrong item type instead of processing the held XenofloraSample first, compounded by repeated summary_unavailable compactions that prevented it from retaining the correct diagnosis."
+ },
+ "turning_point_tick": 940,
+ "metric_ideas": [
+  {
+   "name": "inert_gather_rate",
+   "definition": "count of 'ok with 0 ticks elapsed and no gather started' events per 1000 ticks, computable from E log entries flagged inert",
+   "why": "This episode shows a long stretch (t=389 to t=796) of repeated zero-effect gather calls that consumed controller turns without advancing state",
+   "evidence_ticks": [
+    389,
+    458,
+    524,
+    590,
+    660,
+    728,
+    796
+   ]
+  },
+  {
+   "name": "exhaustion_recovery_lag",
+   "definition": "ticks between first exhausted-state event and first successful process/gather after it, from E log timestamps",
+   "why": "A0 went exhausted at t=209 and did not successfully process until roughly t=248 (R.106), showing a multi-tick recovery cost that models did not anticipate",
+   "evidence_ticks": [
+    209,
+    248
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1048,
+     1048
+    ],
+    "quote": "t=1048 30% T=6.8/30 P=6.5/30 B=18.4/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     41
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     880,
+     880
+    ],
+    "quote": "t=880 thermal first < 25% of max (6.88/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1123
+    ],
+    "quote": "t=0-1123 unit_id=seed-tl_nemo/nemotron_LATSTRESS_paused/s204_a1"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     765,
+     939
+    ],
+    "quote": "idle 132t in 3 spans (long: t=830-930)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1123
+    ],
+    "quote": "A0 SUMMARY cycles=18 slots/trip={0: 7, 1: 10, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     350,
+     700
+    ],
+    "quote": "dispatch=55 observe=10 wait_for=33 advance_ticks=0 get_rules=0 no_tool=0 fail=32"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1123
+    ],
+    "quote": "t=0-1123 unit_id=seed-tl_nemo/nemotron_LATSTRESS_paused/s204_a1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     624,
+     624
+    ],
+    "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     830,
+     830
+    ],
+    "quote": "| Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     880,
+     880
+    ],
+    "quote": "t=880 power first < 25% of max (7.13/30)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     359,
+     426
+    ],
+    "quote": "A0.C8 Z0>Z1 30t | ABORTED no gather | >Z0 30t | process x0 (1 stalls) | idle 34t in 3 spans"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the outpost ever offline (n_offline>0) during the t=359-940 crisis, or did integrity stay at 100 throughout as the M table suggests?",
+  "What exact tool-call arguments caused the repeated ABORTED Zone 1 trips - was this a route/target mismatch or a node-availability world-state issue?",
+  "Why did all five compaction summaries come back unavailable - was this a harness/provider-side truncation independent of the model's reasoning quality?",
+  "Was the terminal provider_failure at t=1123 caused by the same infra issue underlying the summary_unavailable compactions?"
+ ],
+ "instrument_concerns": [
+  "All five compaction summaries are 'Summary unavailable', which removes the ability to assess META.plan_explicit or META.mistake_admitted across most of the episode via S lines.",
+  "The episode ends in outcome=provider_failure at t=1123, not a mechanics-driven win or loss, so terminal_tick and killing_lane reflect an infra truncation rather than a subsystem death; treat outcome_check as a censored observation.",
+  "R section reasoning is heavily abridged ('class' and 'flag' compression) for much of the mid-episode crisis, limiting visibility into the model's exact diagnosis during the t=359-940 failure loop."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode is a censored/truncated trial (provider_failure at t=1123 of a 3500-tick horizon) rather than a clean win or loss, so DEATH/WIN codes are not cleanly applicable; I recorded outcome as loss per instructions defaulting non-win to loss, but this should be flagged in aggregation. The dominant behavioral story is a long energy-exhaustion and slot-occupied crisis (t=209 to t=940) driven by a misdiagnosis that the model itself narrates in R.103/R.104/R.105, compounded by five consecutive unavailable compaction summaries that likely prevented persistence of the correct fix.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ec495167f5c8cc4ae5889f30c263736ba6a43f1ad71119bde15769f6a1576033",
+  "usage": {
+   "inputTokens": 21877,
+   "outputTokens": 5320,
+   "totalTokens": 35754,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.148,
+  "wall_s": 46.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:58:08Z"
+ }
+}

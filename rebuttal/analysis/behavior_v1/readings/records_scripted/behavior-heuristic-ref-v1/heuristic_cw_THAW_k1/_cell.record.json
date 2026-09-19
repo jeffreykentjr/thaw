@@ -1,0 +1,229 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_THAW_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-3)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:32 8000:72 18000:184"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This cell aggregate reports three seeds of the heuristic controller on the THAW config, all reaching the horizon at t=18000 with no offline lanes recorded at any point (t=0-18000, 'first-offline-lane histogram: none:3'). Idle fraction stayed at 0.000 across the run (t=0-18000, 'idle fraction median: 0.000'), consistent with a non-deliberating scripted controller that never pauses the clock. Deposits accumulated steadily, reaching 16 by t=2000, 32 by t=4000, 72 by t=8000, and 184 by t=18000 (t=0-18000, 'deposits-by-tick median: 2000:16 4000:32 8000:72 18000:184'). Median cycle length was 732 ticks per seed (t=0-18000, 'cycle-length median (median of per-seed medians): 732t'), and all three seeds (seed=1, seed=2, seed=3) show identical outcome, deposit, and idle statistics, indicating deterministic or near-deterministic heuristic behavior across seeds.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No failure occurred; all three seeds won with zero offline intervals.",
+  "why": "This is a cell aggregate with wins=3, losses=0, and no failure event is described in the digest."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_rate_slope",
+   "definition": "computable from the deposits-by-tick milestone series (per-tick-bucket deposit counts) as the change in cumulative deposits per unit time across bins",
+   "why": "The digest shows a clear increasing cadence (16, 32, 72, 184 across widening tick windows) that could quantify whether deposit rate ramps consistently with drain demands over the horizon",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 survival min/p25/median/p75/max=18000/18000/18000/18000/18000"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 732t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:32 8000:72 18000:184"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_THAW_k1 seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the per-agent cycle tables (A0.C*, A1.C*) and event logs (E.*) for each seed? None were included in this digest.",
+  "Were there any process/deposit slot handling errors or interrupts masked by the errors=0 aggregate?",
+  "What was the exact controller turn structure (observe vs act counts) driving the 732-tick median cycle length?",
+  "Did zones 5/6 unlock and get used (ADAPT.unlock_used) given this is the THAW config?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-level aggregate statistics (section A) with no per-cycle (T), event (E), controller-turn (C), or summary (S/R) sections, so most codebook codes cannot be evidenced at the granularity the codebook expects.",
+  "All three seeds report identical deposit and cycle statistics, which may indicate seed-invariant scripted behavior or possible aggregation rounding rather than true stochastic independence."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually sparse, containing only the cell aggregate (section A) with no cycle table, event log, controller turn, summary, or reasoning sections. Most codebook codes and rubric dimensions could not be evidenced directly and are marked not_applicable or assigned with low confidence based on aggregate-level inference only. The record reflects a heuristic (scripted, k=1) controller on THAW, not an LLM controller, so several rubric dimensions built around LLM behaviors (compaction, reasoning, decision economy) do not apply.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "505e4c55f491711e8cae87e7f86b8f0330247af2a94ef30a92acbdb180c32d7a",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 2772,
+   "totalTokens": 11794,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04554,
+  "wall_s": 24.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:12:37Z"
+ }
+}

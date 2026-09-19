@@ -1,0 +1,489 @@
+{
+ "unit_id": "compaction-probe-120k-v1/terra_L1_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      731
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      3,
+      574
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=13 slots/trip={4: 13} lane_mix={'thermal': 25, 'biofilter': 27}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 slots/trip={0: 1, 3: 2, 4: 13} lane_mix={'power': 58}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      7038,
+      7038
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.2"
+    },
+    {
+     "ticks": [
+      7342,
+      7342
+     ],
+     "quote": "Do NOT immediately do another full Z1 run"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      1066,
+      1066
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=1445)"
+    },
+    {
+     "ticks": [
+      1366,
+      1366
+     ],
+     "quote": "Important mistake: after returning to Z0 with full crystals, I accidentally sent Agent 1 toward Z3 instead of processing."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1066,
+      1066
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=1445)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1366,
+      1366
+     ],
+     "quote": "Important mistake: after returning to Z0 with full crystals, I accidentally sent Agent 1 toward Z3 instead of processing."
+    },
+    {
+     "ticks": [
+      2809,
+      2809
+     ],
+     "quote": "No accidental reroute now: previously Agent1 was mistakenly sent back toward Z3 while carrying a full crystal load, costing a long round trip."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1366,
+      1366
+     ],
+     "quote": "Agent 0 is the thermal/bio supply runner"
+    },
+    {
+     "ticks": [
+      12224,
+      12224
+     ],
+     "quote": "Strategy: A1 is dedicated power runner via Z4 CryoCrystal, while A0 rests at base unless thermal/bio need replenishment."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      15335,
+      15335
+     ],
+     "quote": "These are sufficient to coast to completion: remaining 2665 ticks drain approximately thermal 10, power 21.3, biofilter 4.6, so no subsystem will empty even if no further deposits occur. Do not dispatch resource runs."
+    },
+    {
+     "ticks": [
+      16200,
+      18000
+     ],
+     "quote": "dispatch=0 observe=0 wait_for=0 advance_ticks=2 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=67 observe=2 wait_for=28 advance_ticks=22 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      15336,
+      17336
+     ],
+     "quote": "advance_ticks(ticks=1000) -> success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=648 dispatch=386 dispatch_all=386 observe=4 clock=258"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.node_husbandry",
+   "definition": "controller deliberately withholds gathering from a depleted node to let it regenerate, explicitly deferring the lane's collection cycle.",
+   "evidence": [
+    {
+     "ticks": [
+      9617,
+      9617
+     ],
+     "quote": "Keep A0 at base/resting for now: Z1 was depleted again and has only regenerated to roughly ore 3.0 and xenoflora 2.5 by tick 9617. Do not send it back soon; wait for meaningful recovery."
+    },
+    {
+     "ticks": [
+      12224,
+      12224
+     ],
+     "quote": "Therefore do NOT immediately keep sending A1 at the usual cadence after this current delivery: leave enough time for meaningful node recovery."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean paused-arm win with both lanes owned by a single agent each: A0 ran Z0<->Z1 four-slot thermal/biofilter loops (t=2-731 through t=13063-18000) while A1 ran Z0<->Z3/Z4 power loops (t=3-574 through t=14795-18000). A single interrupt-and-reroute mistake at t=1066 cost A1 a long detour, which the model itself admitted in the compaction summary at t=1366 ('Important mistake: after returning to Z0 with full crystals, I accidentally sent Agent 1 toward Z3 instead of processing'). Node depletion events recur across the mid-episode (t=7038, t=8910, t=11069, t=11085, t=11822) and the controller responds by deliberately resting agents to let nodes regenerate rather than forcing partial gathers, as stated at t=9617 and t=12224. By t=15335 buffers were judged sufficient to coast to the horizon without further dispatches, and the controller advanced in large chunks (t=15336, t=16336, t=17336) to reach t=18000 with integrity still at 100.",
+ "notable_failure": {
+  "ticks": [
+   1066,
+   1590
+  ],
+  "what": "A1's move_to was retargeted mid-flight at t=1066 (INTERRUPT), forcing the agent to complete an unwanted Z3 round trip while carrying a full crystal load instead of processing at Z0.",
+  "why": "The controller issued a dispatch before confirming A1 had arrived/was ready to process, and committed-route mechanics meant the erroneous redirection could not be cancelled, costing extra travel time and delaying the power deposit."
+ },
+ "turning_point_tick": 1066,
+ "metric_ideas": [
+  {
+   "name": "node_recovery_deferral_count",
+   "definition": "count of compaction summaries or decision spans where the controller explicitly withholds gathering from a depleted node pending regeneration, derived from S-section text plus corresponding cycle gaps in T",
+   "why": "This episode shows the controller repeatedly choosing to idle/rest an agent rather than force a partial harvest on a depleted node (t=9617, t=12224, t=15335), a distinct efficiency-preserving behavior not directly captured by lane_neglect or idle_agent codes",
+   "evidence_ticks": [
+    9617,
+    12224,
+    15335
+   ]
+  },
+  {
+   "name": "coast_to_horizon_margin",
+   "definition": "difference between projected end-of-horizon buffer (given current drain and no further deposits) and buffer_max at the tick the controller stops dispatching resource runs, from S-section drain projections and M milestones",
+   "why": "At t=15335 the model explicitly computes remaining drain versus current buffers to justify halting all further gathers, a calculable safety-margin decision",
+   "evidence_ticks": [
+    15335,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=24.5/100 P=21.1/100 B=41.0/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gather=15 process=30 speed=0.5 slots=4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8911,
+     8911
+    ],
+    "quote": "t=8911 50% T=46.6/100 P=48.8/100 B=44.6/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6736,
+     8576
+    ],
+    "quote": "idle 1107t in 1 spans (long: t=7469-8576)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:34 A1:33"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "observe=4 clock=258"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1366,
+     1366
+    ],
+    "quote": "Z5/Z6 resources are thaw-gated at 0.5 and currently inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1066,
+     1066
+    ],
+    "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=1445)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12224,
+     12224
+    ],
+    "quote": "Strategy: A1 is dedicated power runner via Z4 CryoCrystal, while A0 rests at base unless thermal/bio need replenishment."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level1_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the t=1066 INTERRUPT caused by the controller's dispatch call or by a harness-level auto-retarget on stale state, i.e., was the routing choice model-issued or system-issued?",
+  "Do the long idle spans (e.g. t=7469-8576, t=9308-10689, t=11484-13062) reflect deliberate model-issued advance_ticks/wait_for decisions or clock-arm passivity?",
+  "What was the exact node regeneration function used, since summaries give varying regen rates (0.003-0.0036-0.004) that could not be verified against raw sim parameters?"
+ ],
+ "instrument_concerns": [
+  "E.1 reports 32/386 dispatch turns flagged STALE-basis, but no individual STALE-flagged E lines are itemized beyond the aggregate count, so per-dispatch ERR.stale_dispatch citations cannot be made from the digest alone.",
+  "The A1.C3 cycle line has an unresolved '?t' duration for the Z0>Z3 leg, indicating a possible digest truncation/formatting gap for the aborted cycle.",
+  "The E.24 tool_error at t=13794 (advance_ticks with empty inventory/zero station occupancy) suggests a benign no-op failure rather than a mechanics error, but the digest gives no further detail on cause."
+ ],
+ "confidence": "high",
+ "reader_notes": "Straightforward clean paused win with one clear coordination mistake early (t=1066/t=1366) that the model self-diagnosed. The bulk of the episode after ~t=9000 shows deliberate throttling of dispatches as buffers become comfortable, culminating in explicit coast-to-horizon reasoning at t=15335. R4 was judged not_met loosely based on M milestones showing lanes drifting toward bank-like disparities (e.g., power near cap while thermal lower at multiple points), though no single deposit line explicitly exceeded 80 percent while another lane was below 40 percent in the digest, so this verdict is medium-confidence and could be revisited with full trace data.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "045d55852136fed2e655156d2db5c6de75bde221c78d58c1b1d9df0d55420518",
+  "usage": {
+   "inputTokens": 18032,
+   "outputTokens": 4895,
+   "totalTokens": 31484,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 8557,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 8557
+    }
+   ]
+  },
+  "usd": 0.15961,
+  "wall_s": 45.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:02:14Z"
+ }
+}

@@ -1,0 +1,262 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L1_k24",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-30)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 seed=1 outcome=win first_offline=None deposits={'2000': 15, '4000': 26, '8000': 57, '18000': 140} cycle_med=966 idle=0.512"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 seed=6 outcome=win first_offline=power deposits={'2000': 12, '4000': 24, '8000': 56, '18000': 128} cycle_med=1114 idle=0.560"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:23 power:7"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_win",
+   "definition": "the episode wins the horizon despite a persistently high per-agent idle fraction near or above 0.5 across all seeds.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 idle fraction median: 0.523"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across all 30 seeds of this heuristic_L1_k24 cell the outcome was uniformly win at t=18000, with survival min/median/max all equal to 18000 (t=0-18000). Seven of thirty seeds recorded power as the first lane to go offline (t=0-18000, 'first-offline-lane histogram: none:23 power:7'), yet none of those episodes died, indicating recovery consistent with WIN.recovered. Deposit cadence rose steadily across the horizon, from a median of 13.0 at t=2000 to 133.0 by t=18000 (t=0-18000, 'deposits-by-tick median'), showing continuous accumulation rather than front-loading or collapse. The median idle fraction of 0.523 (t=0-18000) suggests the heuristic controller left agents inactive over half the time yet still met deposit demand, and cycle lengths clustered near 1027 ticks median (t=0-18000, 'cycle-length median (median of per-seed medians): 1027t') across seeds.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No episode-level failure occurred; seven of thirty seeds had a power-lane offline event that was subsequently recovered without loss.",
+  "why": "The digest shows first_offline=power for seeds 6,7,10,15,21,24,27 but all still reach outcome=win at t=18000, implying the power lane's offline interval closed before integrity reached zero."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_offline_recovery_rate",
+   "definition": "fraction of seeds with first_offline=power that still reach outcome=win, computed from the per-seed first_offline and outcome fields",
+   "why": "this cell shows 7/30 seeds hitting power offline yet 30/30 wins, suggesting recovery capacity worth quantifying",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_deposit_rate",
+   "definition": "correlation between per-seed idle fraction and deposits at t=18000, from the per-seed idle and deposits fields",
+   "why": "idle fractions range 0.449 to 0.576 across seeds while all still win, suggesting idle time does not strongly predict deposit shortfall in this cell",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 1027t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:23 power:7"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:13.0 4000:24.0 8000:56.0 18000:133.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.523"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.523"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k24 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k24 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=corrected-phase12-scripted-1x-v1/heuristic_L1_k24 seeds=30 errors=0 config=level1_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 survival min/p25/median/p75/max=18000/18000/18000/18000/18000"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level1_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the raw cycle table (T) and event log (E) content for the seeds with first_offline=power, to determine whether recovery was fast or protracted?",
+  "Are the per-agent idle fractions symmetric, or does one agent idle far more than the other (COORD.idle_agent)?",
+  "What lane received the deposits that closed the power-offline interval, and how many ticks elapsed before recovery?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-aggregate summary (A section only) with no T, E, C, S, R, or X sections, so no cycle-level, event-level, or controller-turn evidence is available; most codebook codes (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be cited because their required evidence types are entirely absent from this digest.",
+  "The first-offline-lane histogram and per-seed outcome fields conflate multiple seeds into one 'episode' unit, which is atypical for a per-episode reading record; codes and rubric verdicts here are necessarily cell-level generalizations rather than single-episode observations."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually coarse: it is a 30-seed cell aggregate with only header-level (A) statistics, lacking the cycle table, event log, controller turn use, and compaction summaries that most codebook evidence rules require. Codes and rubric judgments are therefore limited to what the aggregate statistics directly support (outcome, first-offline histogram, deposit medians, idle fraction, cycle length). No per-tick event or cycle citations were available to support STRAT, COORD, TURN, ERR, ADAPT, LAT, or META codes.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "eeb93f64187a9e75ec4632e91bdd5b9bdab19cfa98be474b5968e14dafa9e212",
+  "usage": {
+   "inputTokens": 2386,
+   "outputTokens": 3152,
+   "totalTokens": 14095,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05701,
+  "wall_s": 27.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:38:42Z"
+ }
+}

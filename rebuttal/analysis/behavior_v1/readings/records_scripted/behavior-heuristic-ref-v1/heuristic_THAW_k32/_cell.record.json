@@ -1,0 +1,212 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_THAW_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 9873,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9873
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell aggregate over three seeds rather than a per-tick episode digest, so only summary statistics are available: at t=0-9873 all three seeds ended in loss with power as the first-offline lane. Deposit counts climbed from 8 at t=2000 to 56 by t=18000 per the median deposits-by-tick line, though the episode itself terminated at t=9873 for all seeds. Idle fraction is reported as 0.642 across the run at t=0-9873, suggesting substantial agent idling. Cycle-length median is reported as 1328t for the span t=0-9873, but no individual cycle (A.C) or event (E.) lines are present in this digest to cite further behavior detail.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   9873
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=9873",
+  "why": "The digest only reports an aggregate histogram (power:3) without per-tick cycle or event detail to establish causal mechanics of the power lane's collapse"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_at_death",
+   "definition": "idle fraction reported at episode-cell level (idle fraction median) cross-tabulated with first_offline lane and terminal_tick",
+   "why": "the cell shows idle=0.642 co-occurring uniformly with power-lane death across all three seeds, suggesting idle time may correlate with the starvation of the binding lane",
+   "evidence_ticks": [
+    0,
+    9873
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 1328t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "deposits-by-tick median: 2000:8 4000:20 8000:43 18000:56"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "idle fraction median: 0.642"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "cell=behavior-heuristic-ref-v1/heuristic_THAW_k32"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "seeds=3 errors=0 config=thaw_econ133_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9873
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the per-tick cycle (A.C) and event (E.) logs show for each seed leading up to the power lane going offline?",
+  "Was integrity draining gradually before t=9873 or did it collapse suddenly (DEATH.integrity_bleed_slow vs a fast collapse)?",
+  "What was the controller doing (observe vs act ratio, batching size) that produced idle=0.642?",
+  "Why does deposits-by-tick include a 18000 entry when survival max is 9873 - is this a scheduling artifact or median across seeds with different terminal ticks?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate (three seeds) with no per-tick cycle table (T), event log (E), controller turn use (C), compaction summaries (S), or reasoning (R) sections, so no codebook codes requiring cycle/event citations can be assigned beyond the DEATH code inferable from the histogram line.",
+  "The deposits-by-tick median line reports a value at tick 18000 despite survival max being 9873, which is inconsistent and likely reflects a fixed reporting grid rather than actual continued simulation, a possible harness artifact."
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest provided is an aggregate cell summary, not a single-episode digest with cycle tables, event logs, or controller turn sections. Per the schema and coverage rules, no A<agent>.C<n> or E.<n> segment ids are present, so the coverage_attestation is empty and most codebook codes cannot be cited with tick-level evidence beyond the single histogram line. This severely limits the granularity of behavioral coding possible for this record.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "78095986b12cd1b2234f7dc3f02f063f19b47d4eb27ff12fca8229c805ec2311",
+  "usage": {
+   "inputTokens": 469,
+   "outputTokens": 2312,
+   "totalTokens": 11338,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.03865,
+  "wall_s": 23.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:32:13Z"
+ }
+}

@@ -1,0 +1,500 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E133B50_replay_f3/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6427,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1764,
+      3427
+     ],
+     "quote": "A0.C2 Z0>Z3 192t | gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      4358,
+      5535
+     ],
+     "quote": "A0.C4 Z0>Z1 313t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      1763
+     ],
+     "quote": "A0.C1 Z0>Z3 192t | gather x3 node10x3 cryo 15u"
+    },
+    {
+     "ticks": [
+      3428,
+      4357
+     ],
+     "quote": "A0.C3 Z0>Z1 279t | gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      4358,
+      5535
+     ],
+     "quote": "A0.C4 Z0>Z1 313t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6427
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 3, 2: 1, 3: 1} lane_mix={'power': 4, 'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      6427
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 4, 3: 1} lane_mix={'power': 4, 'thermal': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      3781,
+      3781
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      3802,
+      3802
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +20t [T 3.99 P 11.82 B 11.25]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1683,
+      1683
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=1707)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3843,
+      3843
+     ],
+     "quote": "A1 move_to(target_zone=0) -> pending +11t STALE(ended,age=80) [T 3.78 P 11.48 B 11.16]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      6143,
+      6363
+     ],
+     "quote": "A0 observe() -> ok +18t [T 2.19 P 0.00 B 5.87]"
+    },
+    {
+     "ticks": [
+      6199,
+      6199
+     ],
+     "quote": "A1 observe() -> ok +19t [T 1.91 P 0.00 B 5.74]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      6143,
+      6363
+     ],
+     "quote": "Both agents are still en route back to the outpost. Agent 0 is at 18.3% and agent 1 is at 13.8%. I need to wait for them to arrive."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5610,
+      6427
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z1@0.28 move:pending, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      5247,
+      5382
+     ],
+     "quote": "thermal OFFLINE 135t | at onset: A0 Z0 move:success, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      5382,
+      5382
+     ],
+     "quote": "thermal back ONLINE (offline since t=5247)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1652,
+      1652
+     ],
+     "quote": "I've established a resource pipeline to maintain the outpost's power subsystem, which had the shortest runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      5535,
+      5535
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +11t [T 5.22 P 0.61 B 7.27]"
+    },
+    {
+     "ticks": [
+      5610,
+      5610
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0>Z1@0.28 move:pending, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      5247,
+      5247
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      5524,
+      5524
+     ],
+     "quote": "Both agents were sent to zone 1 to gather GeothermalOre for thermal recovery."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_call_burst",
+   "definition": "the controller repeatedly returns no_tool_call across multiple separated turns without a repair mechanism, wasting turns while the clock runs",
+   "evidence": [
+    {
+     "ticks": [
+      2288,
+      2288
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 107)"
+    },
+    {
+     "ticks": [
+      3611,
+      3611
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 143)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a sound plan, correctly identifying power's shorter runway at t=61 and sending both agents to gather CryoCrystal, and early cycles (t=62-2447) built healthy power deposits. But thermal was neglected while power was banked, and by t=3611 the controller itself flagged thermal as CRITICAL with only ~1100 ticks runway, yet both agents were already committed to routes serving other lanes and could not be redirected in time. Thermal went offline at t=5247 and recovered by t=5382, but the recovery trip to zone 1 for geothermal ore left power undefended, and power went offline at t=5610 and never recovered, triggering the terminal integrity bleed from t=5610 to t=6427. In the final segment (t=6014-6427) the controller repeatedly dispatched agents on a long round trip to zone 1 and back while observing transit progress at high frequency, burning the last ticks polling rather than banking a faster local action, and the episode ended in death at t=6427 with power as the killing lane.",
+ "notable_failure": {
+  "ticks": [
+   5535,
+   6427
+  ],
+  "what": "After closing the thermal offline interval at t=5382, the controller sent both agents on a long round trip to zone 1 for GeothermalOre while power's buffer was already critically low (0.61 at t=5535), and power went offline at t=5610 before the agents even arrived; the ensuing return trip and re-process cycle (failed at Z1, requiring a move back to Z0) consumed the remaining ticks to death at t=6427.",
+  "why": "The dispatch committed both agents to a long-haul trip whose round-trip duration exceeded power's remaining runway, and repeated failed_precondition errors from processing away from the outpost (t=6070, t=6421) wasted additional time that could have gone to a faster local recovery."
+ },
+ "turning_point_tick": 5535,
+ "metric_ideas": [
+  {
+   "name": "runway_vs_commit_gap",
+   "definition": "at each dispatch, the difference between the target lane's current runway (buffer/drain) and the estimated round-trip duration of the commanded route, computed from trace move_to/gather/process/deposit durations",
+   "why": "the fatal dispatch at t=5535 sent agents on a ~280-tick round trip while power runway was under 100 ticks (0.61/0.0082), a mismatch the digest shows directly in the M and X lines",
+   "evidence_ticks": [
+    5535,
+    5610,
+    6427
+   ]
+  },
+  {
+   "name": "off_station_process_attempt_rate",
+   "definition": "count of process() calls issued while agent location != outpost (zone 0), from E lines with failed_precondition and 'out of range'",
+   "why": "three separate failed_precondition process attempts at non-outpost zones wasted turns and simulated time under the clock",
+   "evidence_ticks": [
+    499,
+    3781,
+    6070
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5610,
+     6427
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z1@0.28 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1764,
+     3427
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3611,
+     3611
+    ],
+    "quote": "Thermal subsystem is CRITICAL with only 5.5 buffer (vs drain rate 0.005/tick)."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1067,
+     1067
+    ],
+    "quote": "A0 deposit(slot=0,target=0) -> success +25t [T 14.66 P 25.24 B 17.54]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6427
+    ],
+    "quote": "idle=3500t (54.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:12 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     78,
+     266
+    ],
+    "quote": "longest consecutive observe run: 16 turns, 188 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5524,
+     5524
+    ],
+    "quote": "Next steps: Immediately send both agents back to zone 1 to gather more GeothermalOre for thermal"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3781,
+     3781
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5524,
+     5524
+    ],
+    "quote": "I'm managing two agents to keep the outpost alive by prioritizing the subsystem with the shortest runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5610,
+     6427
+    ],
+    "quote": "integrity 81.8->0.0 over 38 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the extra_tool_call at t=5535 (A-1 move_to) a harness artifact separate from the actual A0 dispatch, and did it cost additional simulated time beyond what's shown?",
+  "Did the model's mental model of processing location (it took two failed attempts to learn processing requires zone 0) ever get corrected in a summary, or was it re-learned each time after compaction?",
+  "What was the actual travel time budget the controller believed it had when committing to the t=5535 zone-1 trip, versus power's true remaining runway?"
+ ],
+ "instrument_concerns": [
+  "Two extra_tool_call events attributed to agent A-1 (t=5535, t=5918) suggest a harness-level duplicate or malformed dispatch rather than a model action; these should be checked against raw trace before treating as controller behavior.",
+  "Several no_tool_call events (t=2288, t=2971, t=3323, t=3611, t=4023) indicate the model sometimes replied without invoking a tool, consuming turns; unclear from digest whether this reflects prompt/tool-schema friction or genuine indecision."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a plausible early plan (prioritize power, t=61) executed reasonably through t=2447, but the model failed to reassign resources fast enough once thermal became critical at t=3611, and the recovery trip for thermal at t=5247-5382 left power exposed just long enough to kill the run. The terminal segment (t=6014-6427) is dominated by observe-heavy transit polling while a lane sat at zero, consistent with STRAT.long_haul_beyond_runway and TURN.transit_polling. Confidence is medium because some causal links (why power crashed so soon after thermal recovery) rely on inferring intent from R-section reasoning rather than an explicit stated tradeoff.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5c27c5196de806f5ec5d29e2ef1658b4ff80ea19c0fe425fdb359f033ca44dc8",
+  "usage": {
+   "inputTokens": 25527,
+   "outputTokens": 5120,
+   "totalTokens": 47121,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15832,
+  "wall_s": 47.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:06:31Z"
+ }
+}

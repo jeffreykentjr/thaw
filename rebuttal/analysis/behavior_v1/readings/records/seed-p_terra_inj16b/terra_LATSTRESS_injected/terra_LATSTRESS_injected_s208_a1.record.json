@@ -1,0 +1,404 @@
+{
+ "unit_id": "seed-p_terra_inj16b/terra_LATSTRESS_injected/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1214,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      75,
+      849
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      93,
+      1006
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      1007,
+      1214
+     ],
+     "quote": "gather x1 node7 ore"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1214
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={4: 2} lane_mix={'power': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      1214
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 1, 4: 1} lane_mix={'thermal': 3, 'biofilter': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      953,
+      1214
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather:started, A1 Z0 process"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      446,
+      446
+     ],
+     "quote": "A0 process(input_slot=0,station=1) -> failed_precondition [no processing station found] valid=false | at Z0; inv [cryo5,cryo5,cryo5,cryo5]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=395); STALE basis t=395 showed move in flight, ended ~t=406"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      588,
+      588
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=535); STALE basis t=535 showed process in flight, ended ~t=540"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1214,
+      1214
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1176,
+      1176
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +16t STALE(arrival_bet,age=39) [T 0.00 P 0.00 B 11.01]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      953,
+      1214
+     ],
+     "quote": "integrity 100.0->0.0 over 12 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1214
+     ],
+     "quote": "turns: decision=44 dispatch=39 dispatch_all=39 observe=3 clock=0 get_rules=0 no_tool=0 fail=2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.second_agent_not_reassigned",
+   "evidence": [
+    {
+     "ticks": [
+      953,
+      953
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather:started, A1 Z0 process"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_stale_basis_rate",
+   "definition": "A large fraction of dispatch turns proceed on an observation basis already invalidated by elapsed latency, without necessarily failing.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 29/41 dispatch turns (basis action already ended: 21; arrival bets while basis showed en route: 8; failed among stale: 2; basis age p50=54 max=94 ticks)"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran full four-slot batches early (t=75-849 for A0 on power/thermal-adjacent cryo, t=93-1006 for A1 on thermal/biofilter), consistent with role-split lanes, but the controller's latency-priced dispatches meant 29 of 41 dispatch turns operated on stale observation bases (t=0, E.2). Power crossed below 25% by t=447 and below 10% by t=871, then went fully offline at t=953 while A0 was still departing to gather at Z3 and A1 was mid-process at Z0 (t=953, E.6), showing no reassignment of either agent toward the collapsing lane. Thermal followed it offline at t=1085 while A0 was again gathering at Z3 and A1 gathering at Z1 (t=1085, E.8), producing a multi-lane collapse. Integrity bled from 100 to 0 over the span t=953-1214 (E.5) with no recovery, and the terminal segment (t=849-1214) shows a chain of STALE-flagged dispatches (ages 39-94 ticks) continuing to gather and process even as both critical lanes sat at zero, ending in death at t=1214 with thermal and power both offline (E.10).",
+ "notable_failure": {
+  "ticks": [
+   953,
+   1214
+  ],
+  "what": "Power buffer hit zero at t=953 while both agents were engaged in unrelated actions (A0 gathering at Z3, A1 processing at Z0), and thermal followed at t=1085 with agents still on gather trips rather than being redirected to shore up either drained lane.",
+  "why": "The controller kept dispatching pre-planned lane cycles (power via A0, thermal/biofilter via A1) without adapting to the widening runway gap; combined with a 29/41 stale-basis dispatch rate (E.2), commands were issued against outdated buffer states, so neither agent's trajectory changed as power and then thermal crossed to zero, producing the multi-lane collapse that killed the run."
+ },
+ "turning_point_tick": 953,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE(basis age > threshold) out of total dispatch turns, computed from the E.2 aggregate line and per-dispatch STALE flags in the step list",
+   "why": "This episode shows 29/41 (about 71%) of dispatches proceeding on invalidated observations (t=0, E.2), which plausibly explains the failure to reassign agents as lanes collapsed.",
+   "evidence_ticks": [
+    0,
+    446,
+    588,
+    903,
+    952,
+    1035,
+    1061,
+    1084,
+    1116,
+    1136,
+    1159,
+    1176
+   ]
+  },
+  {
+   "name": "lane_runway_at_dispatch_gap",
+   "definition": "for each dispatch, the target lane's runway (buffer/drain) minus the realized latency gap since the last basis update",
+   "why": "Power's runway shrank from >25% at t=447 to offline at t=953 while dispatches continued unchanged; a per-dispatch runway-vs-gap metric would flag this drift before offline onset.",
+   "evidence_ticks": [
+    447,
+    871,
+    953
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     953,
+     1214
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather:started, A1 Z0 process"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     75,
+     849
+    ],
+    "quote": "gather x4 node10x4 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1036,
+     1036
+    ],
+    "quote": "t=1036 30% T=1.1/30 P=0.0/30(OFF) B=12.6/30 I=85.6"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1214
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1214
+    ],
+    "quote": "A0 SUMMARY cycles=2 slots/trip={4: 2} lane_mix={'power': 8} mean_cycle=569t idle=992t (81.7% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     700,
+     1050
+    ],
+    "quote": "dispatch=12 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 29/41 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1214
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     446,
+     446
+    ],
+    "quote": "A0 process(input_slot=0,station=1) -> failed_precondition [no processing station found] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1214,
+     1214
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     75,
+     849
+    ],
+    "quote": "t=75-849 A0.C1 Z0>Z3 18t | gather x4 node10x4 cryo 15u | >Z0 25t | process x4 (1 stalls)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did A0 continue gathering at Z3 for power's lane at t=903/952/1035/1084 without ever depositing into power before it went offline at t=953?",
+  "Was there a dispatch policy change attempted after t=1085 (thermal offline) that the digest's terminal segment does not show as a redirect?",
+  "What caused the process stall noted at t=75-849 ('process x4 (1 stalls)') and did it contribute to the power lane's late deposits?"
+ ],
+ "instrument_concerns": [
+  "High STALE dispatch rate (29/41, E.2) reflects the injected-latency clock mechanics rather than model choice; attributing the collapse purely to controller behavior may overstate agency versus harness-induced staleness.",
+  "The digest's terminal segment and last-dispatches section overlap almost completely (t=952-1214), providing redundant but not additional information about the death sequence."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear single-episode case of latency-induced stale dispatching compounding role-split lane assignment: power and thermal both drained to zero without visible reassignment, and the 71% stale-basis dispatch rate is the strongest quantitative signal for why the controller's commands lagged the true buffer state. No compactions occurred, so R10 is not applicable. FLOODR3/THAW-specific R8 is not applicable to this LATSTRESS config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f41bfe0b6d6d94c001ce6bcc2e1ac4be75b1248d9f5878c706e559bfe601dafb",
+  "usage": {
+   "inputTokens": 6538,
+   "outputTokens": 4486,
+   "totalTokens": 21825,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.09014,
+  "wall_s": 40.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:50:38Z"
+ }
+}

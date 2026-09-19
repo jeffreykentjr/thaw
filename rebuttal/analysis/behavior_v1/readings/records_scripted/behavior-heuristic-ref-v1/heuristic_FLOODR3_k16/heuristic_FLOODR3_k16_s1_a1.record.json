@@ -1,0 +1,434 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_FLOODR3_k16/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12585,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      869
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      869,
+      1749
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      1749,
+      2789
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12585
+     ],
+     "quote": "zone_lanes={'T': 4, 'P': 21, 'B/T': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      12585
+     ],
+     "quote": "zone_lanes={'T': 5, 'B/T': 16, 'P': 10}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      6710,
+      7957
+     ],
+     "quote": "Z0>Z5>Z3 139t | gather x3 Z3(P)x3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      5000,
+      7200
+     ],
+     "quote": "config disaster flood routes=[3]"
+    },
+    {
+     "ticks": [
+      6710,
+      7957
+     ],
+     "quote": "Z0>Z5>Z3 139t | gather x3 Z3(P)x3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12585,
+      12585
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=12289)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      9173,
+      12085
+     ],
+     "quote": ">Z0 2378t | process x1 | deposit x1 | idle 25t in 1 spans"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      11905,
+      12049
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      12171,
+      12585
+     ],
+     "quote": "integrity 41.4->0.0 (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1505,
+      1505
+     ],
+     "quote": "power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      7957,
+      8565
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.trip_return_stall",
+   "definition": "a return leg (>Z0) takes far longer than the modal duration for the same route, indicating a stalled or delayed transit not explained by processing.",
+   "evidence": [
+    {
+     "ticks": [
+      9173,
+      12085
+     ],
+     "quote": ">Z0 2378t | process x1 | deposit x1 | idle 25t in 1 spans"
+    }
+   ]
+  },
+  {
+   "code": "EMG.batch_degradation_after_flood",
+   "definition": "gather batch size per trip shrinks from 4 to 1 in the ticks following a flood event, without a stated cause in the digest.",
+   "evidence": [
+    {
+     "ticks": [
+      7957,
+      9173
+     ],
+     "quote": "gather x1 Z3(P)"
+    },
+    {
+     "ticks": [
+      9500,
+      11700
+     ],
+     "quote": "config disaster flood routes=[3]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric four-slot batching across both agents through t=7957, alternating between zones 1, 2, and 3 (t=21 to t=7957), and correctly detoured through zone 5 to bypass the first flood on route 3 at t=6710-7957 during the flood window t=5000-7200. After the flood ended at t=7200, batch sizes collapsed from x4/x3 down to x1 per trip for both agents from t=7957 through t=12085, coincident with a second flood at t=9500-11700 and a severely elongated return leg of 2378 ticks in A0.C11 (t=9173-12085). Power crossed the 25% critical threshold at t=1505 and recovered intermittently, but by t=11905 power hit 0% offline while A0 was mid-move and A1 was noop (t=11905), triggering integrity decline from 100.0 to 41.4 by t=12049 and to 0.0 by t=12585 (t=12171-12585). The terminal segment shows continued gather actions on a dead power lane at t=12257-12289 with no successful deposit reaching power before death at t=12585. The episode ended in a loss with power as the sole killing lane despite thermal and biofilter remaining apparently healthy through the buffer milestones up to t=10800 (T=17 P=4 B=27).",
+ "notable_failure": {
+  "ticks": [
+   9173,
+   12085
+  ],
+  "what": "A0's C11 cycle shows a 2378-tick return-to-outpost span (versus the modal ~149t) coinciding with reduced batch size (x1) during the second flood window (t=9500-11700), followed shortly by power lane collapse to 0% at t=11905.",
+  "why": "The elongated transit and shrunk batching during the second flood left power under-served for an extended interval; by the time the agents resumed normal cadence the lane had already gone offline, and the controller could not recover before integrity reached zero at t=12585."
+ },
+ "turning_point_tick": 9173,
+ "metric_ideas": [
+  {
+   "name": "post_flood_batch_recovery_lag",
+   "definition": "ticks between flood-end event and the next trip returning to modal batch size (gathers_per_trip), computed from T-table cycle rows and E flood-end lines",
+   "why": "this episode shows batch size dropping to 1 for multiple cycles after floods (t=7957-9173, t=9500-11700) without full recovery before death",
+   "evidence_ticks": [
+    7200,
+    7957,
+    9500,
+    11700
+   ]
+  },
+  {
+   "name": "return_leg_duration_anomaly_ratio",
+   "definition": "ratio of observed return-leg duration to the modal return-leg duration for the same route, from T-table cycle rows",
+   "why": "A0.C11's 2378t return versus the modal 149t on the same Z3->Z0 route flags an anomalous stall preceding the death spiral",
+   "evidence_ticks": [
+    9173,
+    12085
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11905,
+     11905
+    ],
+    "quote": "power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7957,
+     9173
+    ],
+    "quote": "gather x1 Z3(P)"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10800,
+     10800
+    ],
+    "quote": "t=10800 60% T=17 P=4 B=27 (OBS t=11009) I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 8/68"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "idle=773t (6.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "cycles=12 gathers/trip={1: 3, 3: 2, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "S. COMPACTION SUMMARIES\nt=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     6710,
+     7957
+    ],
+    "quote": "Z0>Z5>Z3 139t | gather x3 Z3(P)x3"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12585
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 8/68"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11905,
+     12585
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=flood_r3bypass_1x arm=k16 K=16"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused A0's return leg in C11 (t=9173-12085) to take 2378 ticks instead of the modal 149 ticks \u2014 was it another flood-induced route block not logged in E, or an agent stuck state?",
+  "Why did gather batch size drop to x1 for multiple consecutive cycles (t=7957-9173, t=9141-12588) after the floods ended \u2014 was node supply depleted or was this a controller dispatch artifact?",
+  "Was the power lane ever actively targeted between t=9345 (last successful power gather) and t=11905 (power offline), or did the controller misjudge the criticality signal during the second flood?"
+ ],
+ "instrument_concerns": [
+  "E.1 notes: '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', flagging a possible undercount of interrupt-related mechanics throughout the episode.",
+  "The A0.C11 cycle's 2378-tick return leg (t=9173-12085) is anomalous relative to all other same-route cycles and is not explained by any E line, suggesting either a missing event or a digest compression artifact around the second flood window."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller (K=16), so several rubric dimensions tied to controller reasoning/compaction (R7, R10) and to lane-cap banking specific to LATSTRESS/economy configs (R4, R12) are not applicable to this FLOODR3 config and controller type. The death is clearly power-lane single-lane starvation following the second flood window, with batch degradation and an unexplained long return leg as the proximate mechanical anomaly preceding collapse.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4cfb6d560fced8f530b23084bc0f2dfb28a08546b18d59fa5013d6bb060886bb",
+  "usage": {
+   "inputTokens": 9452,
+   "outputTokens": 4240,
+   "totalTokens": 22249,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09452,
+  "wall_s": 39.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:22:45Z"
+ }
+}

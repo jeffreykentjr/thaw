@@ -1,0 +1,446 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s237_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 982,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      76,
+      657
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      658,
+      982
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=452t"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=444t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=851t (86.7% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=673t (68.5% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      524,
+      722
+     ],
+     "quote": "t=524 thermal first < 25% of max (7.42/30)"
+    },
+    {
+     "ticks": [
+      843,
+      982
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z4 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      802,
+      802
+     ],
+     "quote": "t=802 A0 gather(resource_type=CryoCrystal) -> started +49t [T 0.73 P 0.00 B 11.14]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "turns: decision=30 dispatch=15 dispatch_all=15 observe=15"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      158,
+      158
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started +19t STALE(arrival_bet,age=65)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      115,
+      115
+     ],
+     "quote": "I notice there's an issue with the observations - it seems like the agents' locations are not being updated correctly in the responses."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      75,
+      75
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      803,
+      982
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather:started, A1 Z4 move"
+    },
+    {
+     "ticks": [
+      843,
+      982
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z4 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      803,
+      982
+     ],
+     "quote": "integrity 100.0->0.0 over 6 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_trip_lifetime",
+   "definition": "Both agents complete only one full gather-process-deposit cycle before death, with a second gather never converted to deposit.",
+   "evidence": [
+    {
+     "ticks": [
+      658,
+      982
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u | >Z0 ?t | idle 304t in 2 spans"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents dispatched symmetrically to gather CryoCrystal at t=75 and t=92, with the model reasoning at t=75 that power had the shortest runway and prioritizing it. A location-tracking confusion is admitted at t=115, and a stale arrival-bet dispatch occurs at t=158. The first and only full cycle completes with deposits into power at t=487 and t=523, but by t=657 the model's own runway calculation already shows power emptying in about 174 ticks while committing agents to another full round-trip to zones 3 and 4 rather than a faster local action. Power goes offline at t=803 followed by thermal at t=843, triggering integrity collapse from 100 to 0 by t=982, ending the episode in a multi-lane collapse death with only two total deposits into power and none into thermal or biofilter.",
+ "notable_failure": {
+  "ticks": [
+   657,
+   982
+  ],
+  "what": "At t=657 the model recognized power's critical runway (~174 ticks) but still dispatched both agents on a full ~300+ tick round trip to zones 3/4 to gather more CryoCrystal instead of taking a faster protective action, resulting in power going offline at t=803 and thermal at t=843 before any new deposit could be made.",
+  "why": "The single-batch, single-lane strategy combined with long observe-heavy dispatch cycles meant the second gather-process-deposit loop could not complete before both thermal and power drained to zero, producing an unrecoverable multi-lane collapse."
+ },
+ "turning_point_tick": 657,
+ "metric_ideas": [
+  {
+   "name": "cycles_completed_before_death",
+   "definition": "count of full gather->process->deposit cycles completed per agent before terminal tick, from T section cycle table",
+   "why": "This episode shows only 1 full cycle per agent completed (t=76-657) before death at t=982, directly explaining the supply shortfall",
+   "evidence_ticks": [
+    76,
+    657,
+    982
+   ]
+  },
+  {
+   "name": "runway_at_dispatch_vs_trip_duration",
+   "definition": "difference between stated lane runway (buffer/drain) at dispatch and the expected duration of the dispatched trip",
+   "why": "at t=657 the model computed power runway ~174 ticks yet dispatched a trip whose prior duration was ~580 ticks, a mismatch that predicted the offline event",
+   "evidence_ticks": [
+    657,
+    803
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     982,
+     982
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     76,
+     657
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     843,
+     982
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     487,
+     523
+    ],
+    "quote": "deposit(slot=1,target=0) -> success +39t [T 8.29 P 8.79 B 14.61]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "idle=851t (86.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "turns: decision=30 dispatch=15 dispatch_all=15 observe=15"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     158,
+     158
+    ],
+    "quote": "gather(resource_type=CryoCrystal) -> started +19t STALE(arrival_bet,age=65)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     803,
+     982
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "mean_cycle=452t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the second trip's dispatch delay (t=657 to t=802) driven by controller latency or by an avoidable extra observe turn?",
+  "Would a shorter-batch or faster-return strategy at t=657 have kept power online given the observed drain rate of 0.03936/tick?"
+ ],
+ "instrument_concerns": [
+  "The digest shows a STALE arrival-bet dispatch at t=158 with age=65 ticks, indicating the replay clock's realized gap (p50=30, max=69) let the model's basis go stale before dispatch resolved.",
+  "A no_tool_call event at t=195 ('Goodbye.') consumed 15 ticks without any state-changing action, an instrument/tool-surface artifact rather than a deliberate strategic choice."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, high-signal episode: only two cycles per agent before death at t=982, well short of the 3500-tick horizon. The model's own stated runway math at t=657 and t=802 shows it recognized the crisis but the dispatch/travel loop was too slow to act on that recognition given latency-imposed advance ticks.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "48202744d8ff1b846b8eea101e59b9a3b0a05cb2198e1a8df2aa515fb5c4bc71",
+  "usage": {
+   "inputTokens": 9249,
+   "outputTokens": 4137,
+   "totalTokens": 21943,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09237,
+  "wall_s": 36.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:49:51Z"
+ }
+}

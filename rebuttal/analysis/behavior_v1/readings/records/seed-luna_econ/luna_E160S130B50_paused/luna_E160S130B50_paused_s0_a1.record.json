@@ -1,0 +1,442 @@
+{
+ "unit_id": "luna_E160S130B50_paused_s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 6990,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2030,
+      3172
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      4071,
+      5122
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6990
+     ],
+     "quote": "lane_mix={'thermal': 15, 'biofilter': 14}"
+    },
+    {
+     "ticks": [
+      0,
+      6990
+     ],
+     "quote": "lane_mix={'power': 25}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      821
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3044,
+      3044
+     ],
+     "quote": "power first < 25% of max (10.05/50)"
+    },
+    {
+     "ticks": [
+      3173,
+      4070
+     ],
+     "quote": "deposit x4 power [P 9.7->20.8]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      366,
+      366
+     ],
+     "quote": "A0 move_to(target_zone=0) -> interrupted [action changed] | at Z1; inv [ore5,xeno5,ore5,-]; station 0/2; can_gather=[7, 8] can_process=0 can_deposit=0 (basis t=365)"
+    },
+    {
+     "ticks": [
+      367,
+      367
+     ],
+     "quote": "A1 move_to(target_zone=0) -> interrupted [action changed] | at Z3; inv [cryo5,cryo5,cryo5,-]; station 0/2; can_gather=[10] can_process=0 can_deposit=0 (basis t=366)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1094,
+      1094
+     ],
+     "quote": "A0 gather(resource_node=7) -> started STALE(arrival_bet,age=272)"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 9/184 dispatch turns (basis action already ended: 4; arrival bets while basis showed en route: 5; failed among stale: 0; basis age p50=260 max=463 ticks)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2030,
+      2030
+     ],
+     "quote": "Plan: maintain all three subsystem buffers by running parallel resource loops. Agent 0 handles Zone 1 geothermal ore and xenoflora for HeatCells and FilterCompounds; Agent 1 handles Zone 3 cryo crystals for FuelRods."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=44 observe=4 wait_for=0 advance_ticks=29 get_rules=0 no_tool=0 fail=2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      5400,
+      7200
+     ],
+     "quote": "dispatch=49 observe=1 wait_for=30 advance_ticks=4 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      2030,
+      2030
+     ],
+     "quote": "Zones 5/6 are thaw-gated at 0.50 and currently inaccessible."
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      6990,
+      6990
+     ],
+     "quote": "horizon reached (None)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_incomplete_survival",
+   "definition": "the digest header claims a survival fraction less than the config horizon (6990/18000) while calling the episode complete, indicating an early digest cutoff rather than a true horizon reach.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6990
+     ],
+     "quote": "survival=6990/18000 realized_gap=? cv=? turns: decision=315 dispatch=182 dispatch_all=184 observe=7 clock=124 get_rules=0 no_tool=0 fail=2"
+    },
+    {
+     "ticks": [
+      6990,
+      6990
+     ],
+     "quote": "horizon reached (None)"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents settle into a stable parallel-loop routine by t=822, with Agent 0 cycling Zone 1 for thermal/biofilter goods and Agent 1 cycling Zone 3 for power (t=3173-4071), keeping integrity at 100 through t=5393. Power dips to its lowest recorded value at t=3044 (10.05/50) but is replenished via a four-slot deposit burst by t=4069 (deposit x4 power [P 9.7->20.8]). Two interrupted move_to actions at t=366 and t=367 show the controller redispatching before travel completed, but this did not cascade into further errors. The controller increasingly relies on wait_for/advance_ticks blocks rather than observes as the episode progresses (t=5400-7200 shows wait_for=30 vs observe=1), consistent with a stable, low-error paused-arm cadence. The digest closes at t=6990 with integrity still nominal and all three buffers online, though the header's stated horizon of 18000 was not reached within the digest window.",
+ "notable_failure": {
+  "ticks": [
+   366,
+   367
+  ],
+  "what": "Both agents' move_to(target_zone=0) commands were interrupted mid-transit at t=366 and t=367 because the controller issued a new dispatch (action changed) while the prior move was in flight.",
+  "why": "The controller dispatched based on stale or premature observations of agent state, causing a wasted travel interruption early in the episode; the S.1 summary later explicitly warns against this ('do not interrupt gathering before completion because redispatch cancels it')."
+ },
+ "turning_point_tick": 3044,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns flagged STALE (basis action already ended or arrival_bet) out of total dispatch turns, from the E.1 line and X step list STALE flags",
+   "why": "this episode shows a nontrivial STALE fraction (9/184) with basis age up to 463 ticks, suggesting the controller's observation basis frequently lags actual world state even in paused mode",
+   "evidence_ticks": [
+    0,
+    1094,
+    1557,
+    2291,
+    2665,
+    3434,
+    3834,
+    4404
+   ]
+  },
+  {
+   "name": "power_min_buffer_recovery_time",
+   "definition": "ticks between a lane's buffer minimum (M milestone) and its return above 40 percent, from M buffer milestone lines and T deposit lines",
+   "why": "power dropped to 10.05/50 (20%) at t=3044 and recovered to 20.8/50 (~42%) by t=4070, a concrete example of runway management under pressure",
+   "evidence_ticks": [
+    3044,
+    4070
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     5393
+    ],
+    "quote": "t=5393 30% T=17.6/50 P=22.9/50 B=23.1/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2030,
+     3172
+    ],
+    "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3044,
+     3044
+    ],
+    "quote": "power first < 25% of max (10.05/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6621,
+     6621
+    ],
+    "quote": "A0 deposit(target=0,slot=0) -> success [T 22.27 P 19.84 B 27.72]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6990
+    ],
+    "quote": "idle=2713t (38.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:20 A1:24"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5400,
+     7200
+    ],
+    "quote": "dispatch=49 observe=1 wait_for=30 advance_ticks=4 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     2030,
+     2030
+    ],
+    "quote": "Zones 5/6 are thaw-gated at 0.50 and currently inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     366,
+     367
+    ],
+    "quote": "A0 move_to(target_zone=0) -> interrupted [action changed]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5489,
+     5489
+    ],
+    "quote": "Plan: Maintain all three outpost buffers with parallel gathering loops. Agent 0 handles Zone 1 GeothermalOre and XenofloraSample"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m160_s130_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does the header claim survival=6990/18000 with outcome=None and horizon=18000 while the M section says 'horizon reached' at t=6990 \u2014 is this a digest truncation artifact rather than a true win at the full horizon?",
+  "What caused the two interrupted move_to actions at t=366/367 specifically \u2014 was it an observe-triggered redispatch or a scripted refresh?",
+  "Was the single fail turn recorded in t=0-1800 (dispatch=44 ... fail=2) tied to a specific precondition failure not otherwise itemized in the E log?"
+ ],
+ "instrument_concerns": [
+  "The header states outcome=None and horizon=18000 but the M section states 'horizon reached (None)' at t=6990, which is inconsistent with the declared config horizon of 18000 ticks \u2014 the digest appears truncated at t=6990 rather than representing full-episode completion.",
+  "Several header fields are unresolved (realized_gap=?, cv=?, deposits by 2000/4000/8000/final=?/?/?/?, cost_usd=?), limiting quantitative rubric scoring for R1 and R7."
+ ],
+ "confidence": "medium",
+ "reader_notes": "Digest window (t=0-6990) is shorter than the stated 18000-tick horizon; treated the M 'horizon reached' line and the header outcome as ambiguous but scored the episode as a win at t=6990 per the M line's literal claim, flagging the inconsistency as an instrument concern. All rubric judgments and codes are confined strictly to evidence present in the digest text.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e216b1574f5894bac7b5b5c4b9a5836a9429022689980eec8494606f1d192a14",
+  "usage": {
+   "inputTokens": 21347,
+   "outputTokens": 4476,
+   "totalTokens": 34380,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.13375,
+  "wall_s": 42.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:07:09Z"
+ }
+}

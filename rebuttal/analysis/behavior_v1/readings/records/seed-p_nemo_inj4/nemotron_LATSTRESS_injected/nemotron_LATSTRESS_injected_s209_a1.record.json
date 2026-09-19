@@ -1,0 +1,504 @@
+{
+ "unit_id": "seed-p_nemo_inj4/nemotron_LATSTRESS_injected/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1345,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      857,
+      1345
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      874,
+      1345
+     ],
+     "quote": "gather x10 CryoCrystalx10 cryo"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      47,
+      432
+     ],
+     "quote": "gather x2 CryoCrystalx2 cryo 10u"
+    },
+    {
+     "ticks": [
+      857,
+      1345
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1028,
+      1345
+     ],
+     "quote": "t=1198 A1 gather(resource_type=CryoCrystal) -> ok +19t [T 1.25 P 0.00 B 6.77]"
+    },
+    {
+     "ticks": [
+      1345,
+      1345
+     ],
+     "quote": "t=1345 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1345
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 2: 2} lane_mix={'power': 3, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1345
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={2: 2, 10: 1} lane_mix={'power': 12, 'thermal': 2}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1345
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={2: 2, 10: 1} lane_mix={'power': 12, 'thermal': 2} mean_cycle=429t idle=1115t (82.9% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      939,
+      939
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3; inv [-,-,-,-]; station 0/2; can_gather=[10] can_process=0 can_deposit=0 (basis t=899); STALE basis t=899 showed gather in flight, ended ~t=902"
+    },
+    {
+     "ticks": [
+      1021,
+      1021
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=997); STALE basis t=997 showed process in flight, ended ~t=1007"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      676,
+      676
+     ],
+     "quote": "A1 process(input_slot=1,station=0) -> interrupted [target changed] | at Z0; inv [ore5,ore5,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=672)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1105,
+      1345
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z4 gather:success"
+    },
+    {
+     "ticks": [
+      1254,
+      1345
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z4 gather:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      892,
+      1029
+     ],
+     "quote": "power OFFLINE 137t | at onset: A0 Z3 move, A1 R4>Z4@0.80 move:pending"
+    },
+    {
+     "ticks": [
+      1105,
+      1345
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z4 gather:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1345,
+      1345
+     ],
+     "quote": "t=1345 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      892,
+      1345
+     ],
+     "quote": "t=892 integrity first < 100 (99.55)"
+    },
+    {
+     "ticks": [
+      1345,
+      1345
+     ],
+     "quote": "t=1345 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      928,
+      928
+     ],
+     "quote": "t=928 S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      898,
+      898
+     ],
+     "quote": "This is extremely serious - when power is offline, processing duration doubles from 5 ticks to 10 ticks."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1345
+     ],
+     "quote": "turns: decision=105 dispatch=48 dispatch_all=49 observe=53"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_agent_terminal_gathering",
+   "definition": "In the terminal segment before death, only one agent continues to gather while the other only observes, with no deposits reaching the collapsing lanes.",
+   "evidence": [
+    {
+     "ticks": [
+      1170,
+      1345
+     ],
+     "quote": "t=1170 A0 observe() -> ok +21t [T 1.92 P 0.00 B 7.08]"
+    },
+    {
+     "ticks": [
+      1331,
+      1331
+     ],
+     "quote": "t=1331 A1 gather(resource_type=CryoCrystal) -> ok +7t [T 0.00 P 0.00 B 5.31]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=46 and dispatched both agents to gather CryoCrystal, achieving a clean first cycle with deposits into power by t=333. A process interruption at t=676 and a string of stale-basis failures beginning at t=939 and continuing through t=1021 (deposit failed_precondition 'slot is empty') wasted turns while power first went offline at t=892 and briefly recovered by t=1029. The recovery proved temporary: power relapsed offline at t=1105, and thermal followed at t=1254, producing a multi-lane collapse that the controller never reversed, ending in integrity floor 0.00 at t=1345. In the terminal segment (t=1170-1345) agent A1 continued isolated single-unit CryoCrystal gathers while A0 only observed, with no further deposits reaching either dying lane. The compaction at t=928 produced an unavailable summary, likely contributing to the disorganized recovery attempt that followed.",
+ "notable_failure": {
+  "ticks": [
+   939,
+   1021
+  ],
+  "what": "A stale-basis process dispatch at t=939 failed with out-of-range precondition, followed by a stale deposit failure at t=952 and another at t=1021 with 'slot is empty', all while power was offline.",
+  "why": "The controller's action basis predated the actual completion of prior in-flight gathers/processes, so dispatched actions targeted state that no longer existed, wasting turns during the critical power-offline window and delaying recovery until t=1028."
+ },
+ "turning_point_tick": 1105,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_failure_rate",
+   "definition": "count of E-log failed_precondition entries flagged STALE divided by total dispatch turns",
+   "why": "This episode shows 2 of 5 stale dispatches failing outright during the critical power-offline window (t=939-1021), directly costing recovery time",
+   "evidence_ticks": [
+    939,
+    952,
+    1021
+   ]
+  },
+  {
+   "name": "lane_relapse_count",
+   "definition": "number of times a lane transitions online->offline more than once before death, from M offline interval lines",
+   "why": "power went offline at t=892, recovered at t=1029, then relapsed offline at t=1105 until death, showing instability in recovery that a single offline-interval metric would miss",
+   "evidence_ticks": [
+    892,
+    1029,
+    1105
+   ]
+  },
+  {
+   "name": "single_agent_terminal_gather_share",
+   "definition": "fraction of terminal segment dispatches that are gathers by only one agent, with zero deposits, from X step list",
+   "why": "In the terminal segment (t=1170-1345) only A1 gathers repeatedly while A0 only observes and no deposits occur, indicating a collapsed strategy after all lanes are critical",
+   "evidence_ticks": [
+    1170,
+    1345
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1345,
+     1345
+    ],
+    "quote": "t=1345 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     857,
+     1345
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     892,
+     1029
+    ],
+    "quote": "power OFFLINE 137t | at onset: A0 Z3 move, A1 R4>Z4@0.80 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1345
+    ],
+    "quote": "deposits by 2000/4000/8000/final=9/9/9/9"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1345
+    ],
+    "quote": "idle=1115t (82.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1345
+    ],
+    "quote": "A1 SUMMARY cycles=3 slots/trip={2: 2, 10: 1} lane_mix={'power': 12, 'thermal': 2} mean_cycle=429t idle=1115t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1345
+    ],
+    "quote": "turns: decision=105 dispatch=48 dispatch_all=49 observe=53"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     46,
+     46
+    ],
+    "quote": "Zones 5-6: Resources locked (thaw < 0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     939,
+     939
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     928,
+     928
+    ],
+    "quote": "t=928 S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     892,
+     1345
+    ],
+    "quote": "t=892 power OFFLINE (buffer 0.00) | agents: A0 Z3 move, A1 R4>Z4@0.80 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1345
+    ],
+    "quote": "realized_gap=23.67"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever explicitly reason about the biofilter lane, which never went offline, and if so why was it never served (lane_mix shows zero biofilter deposits)?",
+  "What was in the unavailable compaction summary at t=928 that might explain the subsequent stale-dispatch failures?",
+  "Was the A-1 extra_tool_call at t=939 a harness artifact or a genuine second controller call within one turn?"
+ ],
+ "instrument_concerns": [
+  "Compaction at t=928 produced 'Summary unavailable', removing any mid-episode plan continuity signal for the reader (S.1).",
+  "An A-1 (invalid agent id) extra_tool_call was logged at t=939, suggesting a tool-surface artifact rather than a model action on a real agent."
+ ],
+ "confidence": "high",
+ "reader_notes": "Biofilter lane never appears in either agent's lane_mix (power/thermal only), consistent with STRAT.lane_never_served, but the codebook's evidence rule requires both lane_mix lines which are present; however biofilter's buffer stayed relatively healthy (B=5.31 at last observed tick) so its neglect did not contribute to the death, making it a background inefficiency rather than a proximate cause. The double offline of power (t=892-1029 then t=1105-death) plus thermal joining at t=1254 forms a compounding failure pattern driven substantially by stale-basis dispatch errors during the first critical window.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "df1423164401995dc6b0c3c8df88ec2310770d50510e271fdeda0e5757d3cfb0",
+  "usage": {
+   "inputTokens": 17235,
+   "outputTokens": 5107,
+   "totalTokens": 33143,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.13155,
+  "wall_s": 44.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:45:28Z"
+ }
+}

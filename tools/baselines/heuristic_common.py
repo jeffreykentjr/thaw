@@ -37,10 +37,71 @@ def buf_ratio(sub):
 
 LANES = ("thermal", "power", "biofilter")
 
+# Lane-ranking rules for the heuristic family. "ratio" is the historical
+# v1 rule (lowest buffer / buffer_max first). "runway" is the rulebook and
+# LLM-prompt rule (shortest buffer / drain_rate first), which serves the
+# lane that empties soonest rather than the one that is fractionally
+# lowest. The sim multiplies every lane's drain_rate by the same
+# thaw-progress scalar each tick, so ranking by the configured base rate
+# orders lanes identically to ranking by the live per-tick drain.
+PRIORITY_RULES = ("ratio", "runway")
 
-def most_critical(bs):
-    ratios = {s: buf_ratio(bs.get(s, {})) for s in LANES}
-    return min(ratios, key=ratios.get)
+
+def runway_ticks(sub, drain_rate):
+    """Ticks until the lane's buffer reaches 0 at its base drain rate."""
+    try:
+        rate = float(drain_rate)
+    except (TypeError, ValueError):
+        rate = 0.0
+    if rate <= 0.0:
+        return float("inf")
+    return sub.get("buffer", 0) / rate
+
+
+def validate_drain_rates(drain_rates, lanes=LANES):
+    """Return {lane: float drain_rate} for every lane in `lanes`, or raise.
+
+    Runway ranking is undefined without a positive drain rate for each
+    lane, so a missing or non-positive rate is a hard error rather than a
+    silent fallback to the ratio rule."""
+    if not isinstance(drain_rates, dict):
+        raise ValueError("runway priority needs a {lane: drain_rate} dict")
+    resolved = {}
+    for lane in lanes:
+        try:
+            rate = float(drain_rates[lane])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(
+                f"runway priority: no drain_rate for lane {lane!r}"
+            ) from None
+        if rate <= 0.0:
+            raise ValueError(
+                f"runway priority: drain_rate for lane {lane!r} must be "
+                f"positive, got {rate}"
+            )
+        resolved[lane] = rate
+    return resolved
+
+
+def lane_scores(bs, lanes=LANES, priority="ratio", drain_rates=None):
+    """Score each lane so that the lowest score is the most critical."""
+    if priority == "ratio":
+        return {s: buf_ratio(bs.get(s, {})) for s in lanes}
+    if priority == "runway":
+        rates = validate_drain_rates(drain_rates, lanes)
+        return {s: runway_ticks(bs.get(s, {}), rates[s]) for s in lanes}
+    raise ValueError(
+        f"unknown priority rule {priority!r}; expected one of {PRIORITY_RULES}"
+    )
+
+
+def most_critical(bs, priority="ratio", drain_rates=None):
+    """The most-critical lane across all three subsystems.
+
+    Ties resolve in LANES order (thermal, power, biofilter), matching the
+    historical v1 behaviour of dict-order min()."""
+    scores = lane_scores(bs, LANES, priority, drain_rates)
+    return min(scores, key=scores.get)
 
 
 def lanes_for_agent(agent_id, n_agents=2):
@@ -66,12 +127,13 @@ def lanes_for_agent(agent_id, n_agents=2):
     return assigned or ("power",)
 
 
-def most_critical_among(bs, lanes):
-    """The most-critical (lowest buffer ratio) lane among a scientist's
-    assigned subset. Empty subset falls back to the global most-critical."""
+def most_critical_among(bs, lanes, priority="ratio", drain_rates=None):
+    """The most-critical lane among a scientist's assigned subset, under
+    the same ranking rule as most_critical. Empty subset falls back to the
+    global most-critical."""
     lanes = tuple(lanes) or LANES
-    ratios = {s: buf_ratio(bs.get(s, {})) for s in lanes}
-    return min(ratios, key=ratios.get)
+    scores = lane_scores(bs, lanes, priority, drain_rates)
+    return min(scores, key=scores.get)
 
 
 def inv_items(obs):

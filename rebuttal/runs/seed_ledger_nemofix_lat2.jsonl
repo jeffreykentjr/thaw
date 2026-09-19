@@ -1,0 +1,4 @@
+{"key": "nemofix-lat2:nemotron_LATSTRESS_paused:seed=205:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-10T23:01:25.486616+00:00"}
+{"actual_usd": 4.10949115, "key": "nemofix-lat2:nemotron_LATSTRESS_paused:seed=205:attempt=1", "status": "settled", "timestamp": "2026-09-10T23:21:23.078547+00:00"}
+{"key": "nemofix-lat2:nemotron_LATSTRESS_paused:seed=206:attempt=1", "reserved_usd": 4.10949115, "status": "reserved", "timestamp": "2026-09-10T23:21:23.079226+00:00"}
+{"actual_usd": 8.093547150000001, "key": "nemofix-lat2:nemotron_LATSTRESS_paused:seed=206:attempt=1", "status": "settled", "timestamp": "2026-09-10T23:58:35.487392+00:00"}

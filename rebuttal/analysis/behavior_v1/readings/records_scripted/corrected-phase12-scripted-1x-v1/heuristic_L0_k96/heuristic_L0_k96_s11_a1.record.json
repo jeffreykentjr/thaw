@@ -1,0 +1,407 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L0_k96/s11_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8968,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      2997
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      2997,
+      6164
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "A1 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2453,
+      2453
+     ],
+     "quote": "power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      2997,
+      6164
+     ],
+     "quote": "Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4105,
+      4105
+     ],
+     "quote": "power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      2997,
+      6164
+     ],
+     "quote": "A0.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      8968,
+      8968
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=8868)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4066,
+      8968
+     ],
+     "quote": "t=4066 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      4066,
+      4583
+     ],
+     "quote": "E.2 integrity 100.0->48.2 (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      8868,
+      8868
+     ],
+     "quote": "t=8868 A1 deposit critical=power(0%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4} mean_cycle=2982t idle=4286t (47.8%"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      4105,
+      4105
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 route>Z0 move, A1 Z3 noop"
+    },
+    {
+     "ticks": [
+      6164,
+      8968
+     ],
+     "quote": "A0.C3 Z0>Z1 229t | gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.fixed_round_robin_lane_sequence",
+   "definition": "controller cycles both agents through a fixed T then P then B/T lane sequence regardless of which lane is currently most critical",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      2997
+     ],
+     "quote": "Z0>Z2 120t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      2997,
+      6164
+     ],
+     "quote": "Z0>Z3 150t | gather x4 Z3(P)x4"
+    },
+    {
+     "ticks": [
+      6164,
+      8968
+     ],
+     "quote": "Z0>Z1 229t | gather x4 Z1(B/T)x4"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran an identical scripted three-cycle sequence (thermal at t=21-3113, power at t=2997-6457, biofilter/thermal at t=6164-8968) with 4-slot batches every trip, but power crossed 0% at t=4105 while both agents were mid-cycle away from resupplying it, and the lane stayed at or near 0% through the terminal segment ending t=8868. Integrity began declining at t=4066 and fell to 48.2 by t=4583, then held at that level until a final collapse from 48.2 to 0.0 between t=8486 and t=8968. Despite power being critical from t=1869 onward (first <=25%) and offline from t=4105, the controller did not send either agent back to the power node again after the C2 cycle ended near t=6164/6457, instead proceeding to the biofilter/thermal zone. The episode ended in a loss at t=8968 with power as the last critical readout at 0% (t=8868), consistent with single-lane starvation despite thermal and biofilter remaining serviced.",
+ "notable_failure": {
+  "ticks": [
+   4105,
+   8968
+  ],
+  "what": "Power buffer hit 0% at t=4105 and the controller never re-dispatched either agent to the power zone (Z3) again after cycle C2 (ending ~t=6164/6457); both agents moved on to zone Z1 for biofilter/thermal instead.",
+  "why": "The scripted heuristic appears to follow a fixed lane rotation (T then P then B/T) rather than re-targeting the currently most critical lane, so once power went offline it was left unserved through to death at t=8968."
+ },
+ "turning_point_tick": 4105,
+ "metric_ideas": [
+  {
+   "name": "post_offline_reassignment_lag",
+   "definition": "ticks between a lane's first 0% readout (M milestone) and the next gather dispatch targeting that lane's zone",
+   "why": "power went offline at t=4105 (E.3) and this episode's trip table shows no subsequent gather trip to Z3 (power) before death at t=8968",
+   "evidence_ticks": [
+    4105,
+    8968
+   ]
+  },
+  {
+   "name": "critical_lane_priority_flip_rate",
+   "definition": "count of controller critical-lane priority flips per 1000 ticks, from the C section counts",
+   "why": "the digest reports flips of 1,2,1 per 1000-tick bin (C section), useful to correlate rotation rigidity with lane starvation",
+   "evidence_ticks": [
+    1000,
+    7000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4105,
+     8968
+    ],
+    "quote": "power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     2997
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4105,
+     4105
+    ],
+    "quote": "power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4} mean_cycle=2982t idle=4286t (47.8%"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "A1 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4} mean_cycle=2970t idle=4206t (46.9%"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "controller=heuristic condition=heuristic_L0_k96"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/24"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/24"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8968,
+     8968
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "config=level0_1x arm=k96"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the scripted heuristic not re-target zone Z3 (power) after it went offline at t=4105, given power was flagged critical from t=1869 onward?",
+  "Was the C3 cycle's route to Z1 (biofilter/thermal) chosen by a fixed lane rotation script or by a critical-lane readout that misidentified power's continued 0% state?",
+  "What does the 'gathers in a zone not serving the critical lane at dispatch: 0/24' metric mean given power was clearly the critical/offline lane for most of t=4105-8968 yet no gather trips targeted it after t=3895?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that realtime-mode dispatch observation gaps (12 ticks) may cause interrupt penalties to be undercounted, making reward not parity-comparable with the harness path.",
+  "The M section's per-lane percentage milestones are sparse (every ~1800 ticks) and interpolated from OBS lines that don't always align exactly with the stated tick (e.g. t=5400 milestone sourced from OBS t=5566), limiting precision on exact lane recovery/decline timing.",
+  "Zone inference is approximate (interact_range proxy), so exact zone-entry ticks for gather starts are inferred rather than logged directly."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller (not an LLM), so several rubric dimensions tied to controller reasoning (R7, R10) and to codebook TURN/LAT/META codes are not applicable. The core failure mode is a rigid three-lane rotation (T, P, B/T) that visited power only once before it went offline at t=4105 and never returned, producing a slow integrity bleed (t=4066 to t=8968) culminating in a power-lane death despite thermal and biofilter buffers remaining serviced through the terminal segment.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "18a631b2ed507d912dfa9e4573e2ad7fcc80cee61e0674ec50c9774efec093e1",
+  "usage": {
+   "inputTokens": 4507,
+   "outputTokens": 4193,
+   "totalTokens": 17257,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07898,
+  "wall_s": 37.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:36:59Z"
+ }
+}

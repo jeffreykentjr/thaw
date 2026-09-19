@@ -1,0 +1,839 @@
+note: FLOODR3 (flood_r3bypass_1x) has no planned schedule; dp_replay skipped
+cells=418 episodes planned=418 (already done 0) workers=12
+  heuristic_L0_k1                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k2                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k3                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k4                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k5                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k6                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k7                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k8                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k9                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k10                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k11                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k12                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k13                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k14                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k15                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k16                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k20                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k24                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k28                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k32                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k40                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k48                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_L0_k64                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  dp_replay_L0_k1                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate
+  dp_replay_L0_k2                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k4                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k6                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k8                  seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k10                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k12                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k13                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k16                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k20                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k24                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k28                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k32                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k40                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k48                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_L0_k64                 seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  heuristic_cw_L0_k1               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k2               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k3               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k4               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k5               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k6               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k7               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k8               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k9               seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k10              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k11              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k12              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k13              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k14              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k15              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k16              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k20              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k24              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k28              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k32              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k40              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k48              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_L0_k64              seed=1 :: --config level0_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_E133B50_k1             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k2             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k3             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k4             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k5             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k6             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k7             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k8             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k9             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k10            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k11            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k12            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k13            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k14            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k15            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k16            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k20            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k24            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k28            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k32            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k40            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k48            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E133B50_k64            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  dp_replay_E133B50_k1             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate
+  dp_replay_E133B50_k2             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k4             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k6             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k8             seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k10            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k12            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k13            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k16            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k20            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k24            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k28            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k32            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k40            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k48            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E133B50_k64            seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  heuristic_cw_E133B50_k1          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k2          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k3          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k4          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k5          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k6          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k7          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k8          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k9          seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k10         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k11         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k12         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k13         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k14         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k15         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k16         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k20         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k24         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k28         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k32         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k40         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k48         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E133B50_k64         seed=1 :: --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_E160S130B50_k1         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k2         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k3         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k4         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k5         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k6         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k7         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k8         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k9         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k10        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k11        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k12        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k13        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k14        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k15        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k16        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k20        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k24        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k28        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k32        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k40        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k48        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_E160S130B50_k64        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  dp_replay_E160S130B50_k1         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate
+  dp_replay_E160S130B50_k2         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k4         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k6         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k8         seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k10        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k12        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k13        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k16        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k20        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k24        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k28        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k32        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k40        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k48        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_E160S130B50_k64        seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  heuristic_cw_E160S130B50_k1      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k2      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k3      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k4      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k5      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k6      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k7      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k8      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k9      seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k10     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k11     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k12     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k13     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k14     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k15     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k16     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k20     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k24     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k28     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k32     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k40     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k48     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_E160S130B50_k64     seed=1 :: --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_THAW_k1                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k2                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k3                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k4                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k5                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k6                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k7                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k8                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k9                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k10               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k11               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k12               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k13               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k14               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k15               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k16               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k20               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k24               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k28               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k32               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k40               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k48               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_THAW_k64               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  dp_replay_THAW_k1                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate
+  dp_replay_THAW_k2                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k4                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k6                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k8                seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k10               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k12               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k13               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k16               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k20               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k24               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k28               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k32               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k40               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k48               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_THAW_k64               seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  heuristic_cw_THAW_k1             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k2             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k3             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k4             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k5             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k6             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k7             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k8             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k9             seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k10            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k11            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k12            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k13            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k14            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k15            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k16            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k20            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k24            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k28            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k32            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k40            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k48            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_THAW_k64            seed=1 :: --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_FLOODR3_k1             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k2             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k3             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k4             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k5             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k6             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k7             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k8             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k9             seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k10            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k11            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k12            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k13            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k14            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k15            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k16            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k20            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k24            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k28            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k32            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k40            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k48            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_FLOODR3_k64            seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_cw_FLOODR3_k1          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k2          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k3          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k4          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k5          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k6          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k7          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k8          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k9          seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k10         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k11         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k12         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k13         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k14         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k15         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k16         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k20         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k24         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k28         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k32         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k40         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k48         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_FLOODR3_k64         seed=1 :: --config flood_r3bypass_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_LATSTRESS_k1           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k2           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k3           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k4           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k5           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k6           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k7           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k8           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k9           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k10          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k11          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k12          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k13          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k14          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k15          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k16          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k20          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k24          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k28          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k32          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k40          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k48          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSTRESS_k64          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  dp_replay_LATSTRESS_k1           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate
+  dp_replay_LATSTRESS_k2           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k4           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k6           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k8           seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k10          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k12          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k13          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k16          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k20          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k24          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k28          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k32          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k40          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k48          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSTRESS_k64          seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  heuristic_cw_LATSTRESS_k1        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k2        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k3        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k4        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k5        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k6        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k7        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k8        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k9        seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k10       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k11       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k12       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k13       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k14       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k15       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k16       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k20       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k24       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k28       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k32       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k40       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k48       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSTRESS_k64       seed=1 :: --config latstress_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_LATSHORT_k1            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k2            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k3            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k4            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k5            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k6            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k7            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k8            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k9            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k10           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k11           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k12           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k13           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k14           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k15           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k16           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k20           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k24           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k28           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k32           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k40           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k48           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  heuristic_LATSHORT_k64           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000
+  dp_replay_LATSHORT_k1            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate
+  dp_replay_LATSHORT_k2            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k4            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k6            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k8            seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k10           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k12           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k13           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k16           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k20           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k24           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k28           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k32           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k40           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k48           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  dp_replay_LATSHORT_k64           seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --schedule ~/Documents/scratch/thaw/.worktrees/wf_ed372413-9e1-1/episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report
+  heuristic_cw_LATSHORT_k1         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k2         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 2 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k3         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 3 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k4         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 4 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k5         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 5 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k6         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 6 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k7         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 7 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k8         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 8 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k9         seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 9 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k10        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 10 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k11        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 11 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k12        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 12 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k13        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 13 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k14        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 14 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k15        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 15 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k16        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 16 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k20        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 20 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k24        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 24 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k28        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 28 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k32        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 32 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k40        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 40 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k48        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 48 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+  heuristic_cw_LATSHORT_k64        seed=1 :: --config latshort_1x --synchronous --no-realtime --seed 1 --action-interval-ticks 64 --action-interval-jitter-cv 0.0 --action-interval-scope global --max-steps 40000 --commit-window
+done heuristic_L0_k12                 seed=1 outcome=win survival=18000 deposits=168 gap=28.024960998439937 wall=24s
+done heuristic_L0_k11                 seed=1 outcome=win survival=18000 deposits=172 gap=27.440860215053764 wall=25s
+done heuristic_L0_k10                 seed=1 outcome=win survival=18000 deposits=164 gap=28.84430176565008 wall=25s
+done heuristic_L0_k9                  seed=1 outcome=win survival=18000 deposits=176 gap=27.163141993957705 wall=26s
+done heuristic_L0_k8                  seed=1 outcome=win survival=18000 deposits=103 gap=37.38364779874214 wall=27s
+done heuristic_L0_k7                  seed=1 outcome=win survival=18000 deposits=184 gap=26.082608695652173 wall=27s
+done heuristic_L0_k6                  seed=1 outcome=win survival=18000 deposits=176 gap=26.673621460506705 wall=29s
+done heuristic_L0_k5                  seed=1 outcome=win survival=18000 deposits=176 gap=26.505216095380028 wall=31s
+done heuristic_L0_k4                  seed=1 outcome=win survival=18000 deposits=96 gap=38.02114164904862 wall=36s
+done heuristic_L0_k3                  seed=1 outcome=win survival=18000 deposits=186 gap=25.362482369534554 wall=42s
+done heuristic_L0_k13                 seed=1 outcome=win survival=18000 deposits=158 gap=29.865448504983387 wall=25s
+done heuristic_L0_k14                 seed=1 outcome=win survival=18000 deposits=153 gap=30.647359454855195 wall=25s
+done heuristic_L0_k15                 seed=1 outcome=win survival=18000 deposits=143 gap=33.42936802973978 wall=25s
+done heuristic_L0_k1                  seed=1 outcome=win survival=18000 deposits=100 gap=None wall=51s
+done heuristic_L0_k16                 seed=1 outcome=win survival=18000 deposits=99 gap=38.475374732334046 wall=25s
+done heuristic_L0_k20                 seed=1 outcome=win survival=18000 deposits=133 gap=35.67460317460318 wall=24s
+done heuristic_L0_k24                 seed=1 outcome=win survival=18000 deposits=120 gap=38.65806451612903 wall=23s
+done heuristic_L0_k28                 seed=1 outcome=win survival=18000 deposits=120 gap=39.7960088691796 wall=22s
+done heuristic_L0_k32                 seed=1 outcome=win survival=18000 deposits=104 gap=45.87755102040816 wall=22s
+done heuristic_L0_k2                  seed=1 outcome=win survival=18000 deposits=100 gap=36.681724845995895 wall=54s
+done heuristic_L0_k40                 seed=1 outcome=win survival=18000 deposits=88 gap=52.97935103244838 wall=21s
+done heuristic_L0_k48                 seed=1 outcome=loss survival=16285 deposits=72 gap=59.8235294117647 wall=19s
+done heuristic_L0_k64                 seed=1 outcome=loss survival=9899 deposits=32 gap=74.74809160305344 wall=12s
+done dp_replay_L0_k12                 seed=1 outcome=win survival=18000 deposits=99 gap=51.689655172413794 wall=25s
+done dp_replay_L0_k10                 seed=1 outcome=win survival=18000 deposits=99 gap=51.60919540229885 wall=26s
+done dp_replay_L0_k13                 seed=1 outcome=win survival=18000 deposits=98 gap=51.92485549132948 wall=25s
+done dp_replay_L0_k16                 seed=1 outcome=win survival=18000 deposits=99 gap=51.67816091954023 wall=24s
+done dp_replay_L0_k8                  seed=1 outcome=win survival=18000 deposits=100 gap=51.32378223495702 wall=27s
+done dp_replay_L0_k20                 seed=1 outcome=win survival=18000 deposits=97 gap=52.26744186046512 wall=23s
+done dp_replay_L0_k6                  seed=1 outcome=win survival=18000 deposits=100 gap=51.38681948424069 wall=30s
+done dp_replay_L0_k24                 seed=1 outcome=win survival=18000 deposits=96 gap=52.36363636363637 wall=23s
+done dp_replay_L0_k28                 seed=1 outcome=win survival=18000 deposits=96 gap=52.63343108504399 wall=23s
+done dp_replay_L0_k64                 seed=1 outcome=loss survival=7017 deposits=24 gap=73.43157894736842 wall=9s
+done dp_replay_L0_k4                  seed=1 outcome=win survival=18000 deposits=100 gap=51.277936962750715 wall=37s
+done dp_replay_L0_k32                 seed=1 outcome=win survival=18000 deposits=96 gap=53.20710059171598 wall=22s
+done dp_replay_L0_k40                 seed=1 outcome=win survival=18000 deposits=90 gap=56.30094043887147 wall=22s
+done dp_replay_L0_k48                 seed=1 outcome=win survival=18000 deposits=84 gap=59.24752475247525 wall=22s
+done dp_replay_L0_k1                  seed=1 outcome=win survival=18000 deposits=100 gap=None wall=59s
+done dp_replay_L0_k2                  seed=1 outcome=win survival=18000 deposits=100 gap=51.24355300859599 wall=58s
+done heuristic_cw_L0_k7               seed=1 outcome=win survival=18000 deposits=184 gap=26.082608695652173 wall=28s
+done heuristic_cw_L0_k5               seed=1 outcome=win survival=18000 deposits=184 gap=25.620542082738943 wall=32s
+done heuristic_cw_L0_k6               seed=1 outcome=win survival=18000 deposits=184 gap=25.626248216833094 wall=29s
+done heuristic_cw_L0_k4               seed=1 outcome=win survival=18000 deposits=96 gap=38.02114164904862 wall=36s
+done heuristic_cw_L0_k3               seed=1 outcome=win survival=18000 deposits=184 gap=25.450784593437945 wall=42s
+done heuristic_cw_L0_k9               seed=1 outcome=win survival=18000 deposits=176 gap=27.163141993957705 wall=26s
+done heuristic_cw_L0_k10              seed=1 outcome=win survival=18000 deposits=168 gap=27.628705148205928 wall=25s
+done heuristic_cw_L0_k8               seed=1 outcome=win survival=18000 deposits=103 gap=37.38364779874214 wall=27s
+done heuristic_cw_L0_k1               seed=1 outcome=win survival=18000 deposits=184 gap=None wall=50s
+done heuristic_cw_L0_k11              seed=1 outcome=win survival=18000 deposits=172 gap=27.440860215053764 wall=25s
+done heuristic_cw_L0_k12              seed=1 outcome=win survival=18000 deposits=168 gap=28.024960998439937 wall=24s
+done heuristic_cw_L0_k2               seed=1 outcome=win survival=18000 deposits=178 gap=26.423529411764704 wall=57s
+done heuristic_cw_L0_k14              seed=1 outcome=win survival=18000 deposits=152 gap=30.746987951807228 wall=24s
+done heuristic_cw_L0_k13              seed=1 outcome=win survival=18000 deposits=158 gap=29.865448504983387 wall=25s
+done heuristic_cw_L0_k15              seed=1 outcome=win survival=18000 deposits=147 gap=32.11607142857143 wall=24s
+done heuristic_cw_L0_k16              seed=1 outcome=win survival=18000 deposits=99 gap=38.475374732334046 wall=24s
+done heuristic_cw_L0_k64              seed=1 outcome=loss survival=9899 deposits=32 gap=74.25954198473282 wall=12s
+done heuristic_cw_L0_k20              seed=1 outcome=win survival=18000 deposits=133 gap=35.67460317460318 wall=23s
+done heuristic_cw_L0_k24              seed=1 outcome=win survival=18000 deposits=120 gap=38.65806451612903 wall=23s
+done heuristic_cw_L0_k28              seed=1 outcome=win survival=18000 deposits=120 gap=39.7960088691796 wall=23s
+done heuristic_cw_L0_k32              seed=1 outcome=win survival=18000 deposits=104 gap=45.87755102040816 wall=22s
+done heuristic_cw_L0_k40              seed=1 outcome=win survival=18000 deposits=88 gap=52.97935103244838 wall=21s
+done heuristic_cw_L0_k48              seed=1 outcome=loss survival=16285 deposits=72 gap=57.736654804270465 wall=19s
+done heuristic_E133B50_k8             seed=1 outcome=loss survival=13081 deposits=76 gap=37.75722543352601 wall=20s
+done heuristic_E133B50_k4             seed=1 outcome=loss survival=13584 deposits=80 gap=36.68852459016394 wall=27s
+done heuristic_E133B50_k10            seed=1 outcome=win survival=18000 deposits=158 gap=30.100502512562816 wall=25s
+done heuristic_E133B50_k9             seed=1 outcome=win survival=18000 deposits=168 gap=27.982839313572544 wall=26s
+done heuristic_E133B50_k7             seed=1 outcome=win survival=18000 deposits=176 gap=26.476900149031298 wall=28s
+done heuristic_E133B50_k6             seed=1 outcome=win survival=18000 deposits=168 gap=28.15962441314554 wall=29s
+done heuristic_E133B50_k11            seed=1 outcome=win survival=18000 deposits=168 gap=27.886115444617786 wall=25s
+done heuristic_E133B50_k5             seed=1 outcome=win survival=18000 deposits=168 gap=28.256735340729 wall=32s
+done heuristic_E133B50_k12            seed=1 outcome=win survival=18000 deposits=160 gap=29.634266886326195 wall=24s
+done heuristic_E133B50_k1             seed=1 outcome=loss survival=13714 deposits=80 gap=None wall=39s
+done heuristic_E133B50_k3             seed=1 outcome=win survival=18000 deposits=176 gap=26.208643815201192 wall=41s
+done heuristic_E133B50_k2             seed=1 outcome=loss survival=13955 deposits=81 gap=37.394101876675606 wall=43s
+done heuristic_E133B50_k48            seed=1 outcome=loss survival=7101 deposits=29 gap=61.89473684210526 wall=9s
+done heuristic_E133B50_k40            seed=1 outcome=loss survival=8935 deposits=40 gap=55.15527950310559 wall=11s
+done heuristic_E133B50_k32            seed=1 outcome=loss survival=12390 deposits=72 gap=45.69741697416974 wall=16s
+done heuristic_E133B50_k64            seed=1 outcome=loss survival=6844 deposits=24 gap=76.2247191011236 wall=9s
+done heuristic_E133B50_k13            seed=1 outcome=win survival=18000 deposits=160 gap=29.85024958402662 wall=25s
+done heuristic_E133B50_k14            seed=1 outcome=win survival=18000 deposits=152 gap=30.72289156626506 wall=24s
+done heuristic_E133B50_k24            seed=1 outcome=loss survival=14781 deposits=100 gap=38.41253263707572 wall=19s
+done heuristic_E133B50_k28            seed=1 outcome=loss survival=14659 deposits=96 gap=40.01092896174863 wall=18s
+done heuristic_E133B50_k20            seed=1 outcome=loss survival=15756 deposits=120 gap=33.66594360086768 wall=20s
+done heuristic_E133B50_k16            seed=1 outcome=loss survival=16023 deposits=92 gap=39.27272727272727 wall=21s
+done heuristic_E133B50_k15            seed=1 outcome=loss survival=17931 deposits=144 gap=32.313974591651544 wall=24s
+done dp_replay_E133B50_k12            seed=1 outcome=win survival=18000 deposits=108 gap=46.63129973474801 wall=25s
+done dp_replay_E133B50_k20            seed=1 outcome=win survival=18000 deposits=108 gap=46.737400530503976 wall=23s
+done dp_replay_E133B50_k24            seed=1 outcome=win survival=18000 deposits=108 gap=46.854111405835546 wall=23s
+done dp_replay_E133B50_k16            seed=1 outcome=win survival=18000 deposits=108 gap=46.51458885941645 wall=25s
+done dp_replay_E133B50_k10            seed=1 outcome=win survival=18000 deposits=108 gap=46.657824933687 wall=27s
+done dp_replay_E133B50_k13            seed=1 outcome=win survival=18000 deposits=108 gap=46.689655172413794 wall=26s
+done dp_replay_E133B50_k8             seed=1 outcome=win survival=18000 deposits=108 gap=46.45092838196287 wall=28s
+done dp_replay_E133B50_k28            seed=1 outcome=win survival=18000 deposits=108 gap=47.0132625994695 wall=23s
+done dp_replay_E133B50_k6             seed=1 outcome=win survival=18000 deposits=108 gap=46.50397877984085 wall=30s
+done dp_replay_E133B50_k4             seed=1 outcome=win survival=18000 deposits=108 gap=46.41909814323608 wall=37s
+done dp_replay_E133B50_k64            seed=1 outcome=loss survival=8439 deposits=32 gap=71.65811965811966 wall=11s
+done dp_replay_E133B50_k48            seed=1 outcome=loss survival=13317 deposits=64 gap=57.55844155844156 wall=17s
+done dp_replay_E133B50_k40            seed=1 outcome=win survival=18000 deposits=103 gap=49.613259668508285 wall=22s
+done dp_replay_E133B50_k32            seed=1 outcome=win survival=18000 deposits=108 gap=46.854111405835546 wall=22s
+done dp_replay_E133B50_k1             seed=1 outcome=win survival=18000 deposits=108 gap=None wall=57s
+done dp_replay_E133B50_k2             seed=1 outcome=win survival=18000 deposits=108 gap=46.40318302387268 wall=58s
+done heuristic_cw_E133B50_k4          seed=1 outcome=loss survival=13586 deposits=80 gap=36.65573770491803 wall=27s
+done heuristic_cw_E133B50_k5          seed=1 outcome=win survival=18000 deposits=168 gap=27.97971918876755 wall=32s
+done heuristic_cw_E133B50_k6          seed=1 outcome=win survival=18000 deposits=168 gap=28.015600624024962 wall=29s
+done heuristic_cw_E133B50_k8          seed=1 outcome=loss survival=13081 deposits=76 gap=37.75722543352601 wall=20s
+done heuristic_cw_E133B50_k7          seed=1 outcome=win survival=18000 deposits=176 gap=26.476900149031298 wall=28s
+done heuristic_cw_E133B50_k3          seed=1 outcome=win survival=18000 deposits=176 gap=27.045112781954888 wall=42s
+done heuristic_cw_E133B50_k10         seed=1 outcome=win survival=18000 deposits=160 gap=29.427168576104748 wall=26s
+done heuristic_cw_E133B50_k11         seed=1 outcome=win survival=18000 deposits=168 gap=27.886115444617786 wall=25s
+done heuristic_cw_E133B50_k9          seed=1 outcome=win survival=18000 deposits=168 gap=27.982839313572544 wall=26s
+done heuristic_cw_E133B50_k12         seed=1 outcome=win survival=18000 deposits=160 gap=29.634266886326195 wall=24s
+done heuristic_cw_E133B50_k1          seed=1 outcome=win survival=18000 deposits=181 gap=None wall=51s
+done heuristic_cw_E133B50_k13         seed=1 outcome=win survival=18000 deposits=160 gap=29.85024958402662 wall=25s
+done heuristic_cw_E133B50_k2          seed=1 outcome=win survival=18000 deposits=174 gap=26.378947368421052 wall=56s
+done heuristic_cw_E133B50_k16         seed=1 outcome=loss survival=16181 deposits=91 gap=39.68316831683168 wall=22s
+done heuristic_cw_E133B50_k14         seed=1 outcome=win survival=18000 deposits=153 gap=30.804794520547944 wall=24s
+done heuristic_cw_E133B50_k40         seed=1 outcome=loss survival=8935 deposits=40 gap=55.15527950310559 wall=11s
+done heuristic_cw_E133B50_k48         seed=1 outcome=loss survival=7101 deposits=29 gap=61.89473684210526 wall=9s
+done heuristic_cw_E133B50_k20         seed=1 outcome=loss survival=15756 deposits=120 gap=33.66594360086768 wall=21s
+done heuristic_cw_E133B50_k15         seed=1 outcome=win survival=18000 deposits=142 gap=33.12730627306273 wall=24s
+done heuristic_cw_E133B50_k64         seed=1 outcome=loss survival=6844 deposits=24 gap=74.54945054945055 wall=9s
+done heuristic_cw_E133B50_k24         seed=1 outcome=loss survival=14781 deposits=100 gap=38.41253263707572 wall=19s
+done heuristic_cw_E133B50_k32         seed=1 outcome=loss survival=11366 deposits=64 gap=44.77470355731225 wall=15s
+done heuristic_cw_E133B50_k28         seed=1 outcome=loss survival=14659 deposits=96 gap=40.01092896174863 wall=18s
+done heuristic_E160S130B50_k8         seed=1 outcome=loss survival=12848 deposits=84 gap=33.89645776566758 wall=19s
+done heuristic_E160S130B50_k4         seed=1 outcome=loss survival=12929 deposits=85 gap=33.82887700534759 wall=26s
+done heuristic_E160S130B50_k9         seed=1 outcome=win survival=18000 deposits=179 gap=26.45735294117647 wall=26s
+done heuristic_E160S130B50_k10        seed=1 outcome=loss survival=17565 deposits=152 gap=30.068846815834767 wall=25s
+done heuristic_E160S130B50_k11        seed=1 outcome=win survival=18000 deposits=168 gap=28.07488299531981 wall=25s
+done heuristic_E160S130B50_k7         seed=1 outcome=win survival=18000 deposits=168 gap=28.04368174726989 wall=28s
+done heuristic_E160S130B50_k6         seed=1 outcome=win survival=18000 deposits=180 gap=26.32796486090776 wall=29s
+done heuristic_E160S130B50_k1         seed=1 outcome=loss survival=13017 deposits=85 gap=None wall=36s
+done heuristic_E160S130B50_k12        seed=1 outcome=loss survival=17129 deposits=152 gap=29.411359724612737 wall=24s
+done heuristic_E160S130B50_k5         seed=1 outcome=win survival=18000 deposits=184 gap=25.85383502170767 wall=31s
+done heuristic_E160S130B50_k2         seed=1 outcome=loss survival=12964 deposits=86 gap=34.285714285714285 wall=39s
+done heuristic_E160S130B50_k40        seed=1 outcome=loss survival=6057 deposits=26 gap=55.41284403669725 wall=8s
+done heuristic_E160S130B50_k32        seed=1 outcome=loss survival=6756 deposits=32 gap=51.15151515151515 wall=9s
+done heuristic_E160S130B50_k48        seed=1 outcome=loss survival=5980 deposits=24 gap=62.65263157894737 wall=8s
+done heuristic_E160S130B50_k3         seed=1 outcome=win survival=18000 deposits=184 gap=26.03617945007236 wall=41s
+done heuristic_E160S130B50_k28        seed=1 outcome=loss survival=9267 deposits=56 gap=40.41628959276018 wall=12s
+done heuristic_E160S130B50_k13        seed=1 outcome=loss survival=17614 deposits=152 gap=29.89328743545611 wall=24s
+done heuristic_E160S130B50_k64        seed=1 outcome=loss survival=5980 deposits=17 gap=78.3157894736842 wall=8s
+done heuristic_E160S130B50_k15        seed=1 outcome=loss survival=12725 deposits=96 gap=34.01069518716577 wall=18s
+done heuristic_E160S130B50_k16        seed=1 outcome=loss survival=13176 deposits=85 gap=36.27548209366391 wall=18s
+done heuristic_E160S130B50_k24        seed=1 outcome=loss survival=12687 deposits=88 gap=36.80938416422288 wall=17s
+done heuristic_E160S130B50_k20        seed=1 outcome=loss survival=13804 deposits=104 gap=35.204081632653065 wall=18s
+done heuristic_E160S130B50_k14        seed=1 outcome=loss survival=15735 deposits=136 gap=29.893333333333334 wall=21s
+done dp_replay_E160S130B50_k24        seed=1 outcome=win survival=18000 deposits=128 gap=39.258278145695364 wall=23s
+done dp_replay_E160S130B50_k28        seed=1 outcome=win survival=18000 deposits=126 gap=40.39550561797753 wall=23s
+done dp_replay_E160S130B50_k8         seed=1 outcome=win survival=18000 deposits=132 gap=36.61605206073753 wall=29s
+done dp_replay_E160S130B50_k20        seed=1 outcome=win survival=18000 deposits=132 gap=37.18004338394794 wall=25s
+done dp_replay_E160S130B50_k13        seed=1 outcome=win survival=18000 deposits=132 gap=36.82863340563991 wall=26s
+done dp_replay_E160S130B50_k12        seed=1 outcome=win survival=18000 deposits=132 gap=36.72885032537961 wall=27s
+done dp_replay_E160S130B50_k16        seed=1 outcome=win survival=18000 deposits=132 gap=36.859002169197396 wall=26s
+done dp_replay_E160S130B50_k10        seed=1 outcome=win survival=18000 deposits=132 gap=36.767895878524946 wall=27s
+done dp_replay_E160S130B50_k6         seed=1 outcome=win survival=18000 deposits=132 gap=36.63774403470716 wall=31s
+done dp_replay_E160S130B50_k4         seed=1 outcome=win survival=18000 deposits=132 gap=36.57266811279826 wall=36s
+done dp_replay_E160S130B50_k64        seed=1 outcome=loss survival=6023 deposits=24 gap=68.36363636363636 wall=9s
+done dp_replay_E160S130B50_k48        seed=1 outcome=loss survival=10858 deposits=56 gap=52.405797101449274 wall=14s
+done dp_replay_E160S130B50_k40        seed=1 outcome=loss survival=16015 deposits=96 gap=46.647230320699705 wall=20s
+done dp_replay_E160S130B50_k32        seed=1 outcome=win survival=18000 deposits=119 gap=43.02392344497608 wall=23s
+done dp_replay_E160S130B50_k1         seed=1 outcome=win survival=18000 deposits=132 gap=None wall=56s
+done dp_replay_E160S130B50_k2         seed=1 outcome=win survival=18000 deposits=132 gap=36.55965292841648 wall=57s
+done heuristic_cw_E160S130B50_k4      seed=1 outcome=loss survival=12931 deposits=85 gap=33.839572192513366 wall=26s
+done heuristic_cw_E160S130B50_k5      seed=1 outcome=win survival=18000 deposits=184 gap=25.926193921852388 wall=31s
+done heuristic_cw_E160S130B50_k8      seed=1 outcome=loss survival=12848 deposits=84 gap=33.89645776566758 wall=19s
+done heuristic_cw_E160S130B50_k6      seed=1 outcome=win survival=18000 deposits=184 gap=25.96237337192475 wall=29s
+done heuristic_cw_E160S130B50_k7      seed=1 outcome=win survival=18000 deposits=169 gap=27.90232558139535 wall=28s
+done heuristic_cw_E160S130B50_k3      seed=1 outcome=win survival=18000 deposits=184 gap=25.71 wall=42s
+done heuristic_cw_E160S130B50_k9      seed=1 outcome=win survival=18000 deposits=179 gap=26.41850220264317 wall=26s
+done heuristic_cw_E160S130B50_k10     seed=1 outcome=win survival=18000 deposits=170 gap=27.77434312210201 wall=26s
+done heuristic_cw_E160S130B50_k11     seed=1 outcome=win survival=18000 deposits=168 gap=28.057722308892355 wall=25s
+done heuristic_cw_E160S130B50_k12     seed=1 outcome=loss survival=17129 deposits=152 gap=29.411359724612737 wall=24s
+done heuristic_cw_E160S130B50_k13     seed=1 outcome=loss survival=17614 deposits=152 gap=29.89328743545611 wall=24s
+done heuristic_cw_E160S130B50_k1      seed=1 outcome=win survival=18000 deposits=184 gap=None wall=51s
+done heuristic_cw_E160S130B50_k16     seed=1 outcome=loss survival=13176 deposits=85 gap=36.27548209366391 wall=18s
+done heuristic_cw_E160S130B50_k15     seed=1 outcome=loss survival=13805 deposits=112 gap=31.517241379310345 wall=19s
+done heuristic_cw_E160S130B50_k14     seed=1 outcome=loss survival=15668 deposits=136 gap=29.907869481765836 wall=21s
+done heuristic_cw_E160S130B50_k20     seed=1 outcome=loss survival=13804 deposits=104 gap=35.204081632653065 wall=18s
+done heuristic_cw_E160S130B50_k32     seed=1 outcome=loss survival=6756 deposits=32 gap=50.38805970149254 wall=9s
+done heuristic_cw_E160S130B50_k40     seed=1 outcome=loss survival=6057 deposits=27 gap=55.41284403669725 wall=8s
+done heuristic_cw_E160S130B50_k48     seed=1 outcome=loss survival=5980 deposits=24 gap=60.121212121212125 wall=8s
+done heuristic_cw_E160S130B50_k28     seed=1 outcome=loss survival=9267 deposits=56 gap=40.41628959276018 wall=12s
+done heuristic_cw_E160S130B50_k2      seed=1 outcome=win survival=18000 deposits=174 gap=26.993939393939392 wall=57s
+done heuristic_cw_E160S130B50_k64     seed=1 outcome=loss survival=5980 deposits=18 gap=76.3076923076923 wall=8s
+done heuristic_cw_E160S130B50_k24     seed=1 outcome=loss survival=12687 deposits=88 gap=36.80938416422288 wall=16s
+done heuristic_THAW_k8                seed=1 outcome=loss survival=11768 deposits=71 gap=36.32298136645963 wall=18s
+done heuristic_THAW_k4                seed=1 outcome=loss survival=11816 deposits=73 gap=35.39393939393939 wall=24s
+done heuristic_THAW_k10               seed=1 outcome=win survival=18000 deposits=160 gap=29.235772357723576 wall=26s
+done heuristic_THAW_k11               seed=1 outcome=win survival=18000 deposits=168 gap=27.781395348837208 wall=25s
+done heuristic_THAW_k12               seed=1 outcome=loss survival=17815 deposits=160 gap=29.01141924959217 wall=25s
+done heuristic_THAW_k9                seed=1 outcome=win survival=18000 deposits=176 gap=26.624441132637855 wall=27s
+done heuristic_THAW_k7                seed=1 outcome=win survival=18000 deposits=184 gap=25.913169319826338 wall=28s
+done heuristic_THAW_k6                seed=1 outcome=win survival=18000 deposits=176 gap=26.622222222222224 wall=30s
+done heuristic_THAW_k1                seed=1 outcome=loss survival=11833 deposits=73 gap=None wall=34s
+done heuristic_THAW_k5                seed=1 outcome=win survival=18000 deposits=182 gap=26.171761280931587 wall=31s
+done heuristic_THAW_k2                seed=1 outcome=loss survival=11816 deposits=73 gap=35.29090909090909 wall=37s
+done heuristic_THAW_k3                seed=1 outcome=win survival=18000 deposits=184 gap=25.326676176890157 wall=42s
+done heuristic_THAW_k48               seed=1 outcome=loss survival=6635 deposits=24 gap=62.628571428571426 wall=9s
+done heuristic_THAW_k40               seed=1 outcome=loss survival=7503 deposits=32 gap=53.12977099236641 wall=10s
+done heuristic_THAW_k32               seed=1 outcome=loss survival=9873 deposits=56 gap=46.1042654028436 wall=13s
+done heuristic_THAW_k64               seed=1 outcome=loss survival=6630 deposits=22 gap=76.65116279069767 wall=9s
+done heuristic_THAW_k28               seed=1 outcome=loss survival=11638 deposits=72 gap=40.05693950177936 wall=15s
+done heuristic_THAW_k13               seed=1 outcome=win survival=18000 deposits=160 gap=29.21276595744681 wall=25s
+done heuristic_THAW_k14               seed=1 outcome=loss survival=17677 deposits=152 gap=29.951807228915662 wall=24s
+done heuristic_THAW_k15               seed=1 outcome=loss survival=12623 deposits=96 gap=32.74932614555256 wall=18s
+done heuristic_THAW_k24               seed=1 outcome=loss survival=12580 deposits=88 gap=36.38709677419355 wall=17s
+done heuristic_THAW_k16               seed=1 outcome=loss survival=13398 deposits=85 gap=36.32311977715877 wall=19s
+done heuristic_THAW_k20               seed=1 outcome=loss survival=16530 deposits=128 gap=33.78323108384458 wall=22s
+done dp_replay_THAW_k20               seed=1 outcome=win survival=18000 deposits=132 gap=38.915401301518436 wall=23s
+done dp_replay_THAW_k24               seed=1 outcome=win survival=18000 deposits=128 gap=39.41721854304636 wall=23s
+done dp_replay_THAW_k12               seed=1 outcome=win survival=18000 deposits=132 gap=38.57510729613734 wall=26s
+done dp_replay_THAW_k8                seed=1 outcome=win survival=18000 deposits=135 gap=38.038054968287526 wall=29s
+done dp_replay_THAW_k16               seed=1 outcome=win survival=18000 deposits=132 gap=38.441113490364025 wall=25s
+done dp_replay_THAW_k10               seed=1 outcome=win survival=18000 deposits=132 gap=38.15845824411135 wall=27s
+done dp_replay_THAW_k13               seed=1 outcome=win survival=18000 deposits=132 gap=38.747844827586206 wall=26s
+done dp_replay_THAW_k28               seed=1 outcome=win survival=18000 deposits=121 gap=41.51501154734411 wall=22s
+done dp_replay_THAW_k6                seed=1 outcome=win survival=18000 deposits=134 gap=38.1228813559322 wall=31s
+done dp_replay_THAW_k4                seed=1 outcome=win survival=18000 deposits=135 gap=37.924050632911396 wall=37s
+done dp_replay_THAW_k64               seed=1 outcome=loss survival=8113 deposits=31 gap=72.07207207207207 wall=11s
+done dp_replay_THAW_k48               seed=1 outcome=loss survival=10258 deposits=48 gap=57.11731843575419 wall=14s
+done dp_replay_THAW_k40               seed=1 outcome=loss survival=13046 deposits=71 gap=50.73929961089494 wall=17s
+done dp_replay_THAW_k32               seed=1 outcome=win survival=18000 deposits=116 gap=43.544794188861985 wall=22s
+done dp_replay_THAW_k1                seed=1 outcome=win survival=18000 deposits=136 gap=None wall=59s
+done heuristic_cw_THAW_k4             seed=1 outcome=loss survival=11816 deposits=73 gap=35.41818181818182 wall=24s
+done dp_replay_THAW_k2                seed=1 outcome=win survival=18000 deposits=136 gap=37.87789473684211 wall=58s
+done heuristic_cw_THAW_k8             seed=1 outcome=loss survival=11768 deposits=71 gap=36.32298136645963 wall=18s
+done heuristic_cw_THAW_k5             seed=1 outcome=win survival=18000 deposits=184 gap=26.004335260115607 wall=31s
+done heuristic_cw_THAW_k6             seed=1 outcome=win survival=18000 deposits=184 gap=25.901591895803183 wall=29s
+done heuristic_cw_THAW_k7             seed=1 outcome=win survival=18000 deposits=184 gap=25.903039073806077 wall=28s
+done heuristic_cw_THAW_k9             seed=1 outcome=win survival=18000 deposits=176 gap=26.624441132637855 wall=26s
+done heuristic_cw_THAW_k3             seed=1 outcome=win survival=18000 deposits=187 gap=25.303797468354432 wall=43s
+done heuristic_cw_THAW_k10            seed=1 outcome=win survival=18000 deposits=168 gap=27.862714508580343 wall=25s
+done heuristic_cw_THAW_k12            seed=1 outcome=loss survival=17815 deposits=160 gap=29.01141924959217 wall=24s
+done heuristic_cw_THAW_k11            seed=1 outcome=win survival=18000 deposits=168 gap=27.76434108527132 wall=25s
+done heuristic_cw_THAW_k1             seed=1 outcome=win survival=18000 deposits=184 gap=None wall=51s
+done heuristic_cw_THAW_k13            seed=1 outcome=win survival=18000 deposits=160 gap=29.19148936170213 wall=25s
+done heuristic_cw_THAW_k16            seed=1 outcome=loss survival=13405 deposits=85 gap=36.36768802228412 wall=18s
+done heuristic_cw_THAW_k14            seed=1 outcome=loss survival=17788 deposits=152 gap=30.893169877408056 wall=24s
+done heuristic_cw_THAW_k2             seed=1 outcome=win survival=18000 deposits=190 gap=24.9625520110957 wall=56s
+done heuristic_cw_THAW_k15            seed=1 outcome=loss survival=17679 deposits=147 gap=31.86823104693141 wall=24s
+done heuristic_cw_THAW_k24            seed=1 outcome=loss survival=12580 deposits=88 gap=36.38709677419355 wall=16s
+done heuristic_cw_THAW_k28            seed=1 outcome=loss survival=11638 deposits=72 gap=40.05693950177936 wall=15s
+done heuristic_cw_THAW_k32            seed=1 outcome=loss survival=10621 deposits=62 gap=44.69198312236287 wall=14s
+done heuristic_cw_THAW_k48            seed=1 outcome=loss survival=6635 deposits=24 gap=62.628571428571426 wall=9s
+done heuristic_cw_THAW_k20            seed=1 outcome=loss survival=16530 deposits=128 gap=33.78323108384458 wall=21s
+done heuristic_cw_THAW_k40            seed=1 outcome=loss survival=7503 deposits=32 gap=53.12977099236641 wall=10s
+done heuristic_cw_THAW_k64            seed=1 outcome=loss survival=6630 deposits=23 gap=74.9090909090909 wall=9s
+done heuristic_FLOODR3_k8             seed=1 outcome=loss survival=12810 deposits=67 gap=45.67741935483871 wall=19s
+done heuristic_FLOODR3_k12            seed=1 outcome=loss survival=15391 deposits=104 gap=34.339285714285715 wall=21s
+done heuristic_FLOODR3_k4             seed=1 outcome=loss survival=12463 deposits=64 gap=34.094182825484765 wall=25s
+done heuristic_FLOODR3_k9             seed=1 outcome=loss survival=15634 deposits=104 gap=26.21476510067114 wall=23s
+done heuristic_FLOODR3_k7             seed=1 outcome=loss survival=15634 deposits=104 gap=32.710691823899374 wall=24s
+done heuristic_FLOODR3_k11            seed=1 outcome=loss survival=17331 deposits=124 gap=35.57494866529774 wall=24s
+done heuristic_FLOODR3_k5             seed=1 outcome=loss survival=15634 deposits=104 gap=30.808678500986193 wall=28s
+done heuristic_FLOODR3_k10            seed=1 outcome=loss survival=17624 deposits=124 gap=36.3235294117647 wall=25s
+done heuristic_FLOODR3_k6             seed=1 outcome=win survival=18000 deposits=140 gap=33.71482176360225 wall=29s
+done heuristic_FLOODR3_k1             seed=1 outcome=loss survival=12463 deposits=64 gap=None wall=36s
+done heuristic_FLOODR3_k2             seed=1 outcome=loss survival=12585 deposits=63 gap=39.89808917197452 wall=40s
+done heuristic_FLOODR3_k24            seed=1 outcome=loss survival=6976 deposits=32 gap=42.292682926829265 wall=10s
+done heuristic_FLOODR3_k28            seed=1 outcome=loss survival=6976 deposits=32 gap=48.22222222222222 wall=10s
+done heuristic_FLOODR3_k32            seed=1 outcome=loss survival=6976 deposits=32 gap=48.61068702290076 wall=9s
+done heuristic_FLOODR3_k3             seed=1 outcome=win survival=18000 deposits=152 gap=31.392294220665498 wall=41s
+done heuristic_FLOODR3_k40            seed=1 outcome=loss survival=6844 deposits=24 gap=56.0655737704918 wall=9s
+done heuristic_FLOODR3_k48            seed=1 outcome=loss survival=6844 deposits=24 gap=64.15841584158416 wall=9s
+done heuristic_FLOODR3_k16            seed=1 outcome=loss survival=12585 deposits=64 gap=41.427609427609426 wall=17s
+done heuristic_FLOODR3_k15            seed=1 outcome=loss survival=14171 deposits=96 gap=29.96815286624204 wall=19s
+done heuristic_FLOODR3_k13            seed=1 outcome=loss survival=16347 deposits=108 gap=35.39519650655022 wall=23s
+done heuristic_FLOODR3_k14            seed=1 outcome=loss survival=15146 deposits=92 gap=38.95336787564767 wall=21s
+done heuristic_FLOODR3_k64            seed=1 outcome=loss survival=6844 deposits=24 gap=76.2247191011236 wall=9s
+done heuristic_FLOODR3_k20            seed=1 outcome=loss survival=15268 deposits=103 gap=39.329896907216494 wall=20s
+done heuristic_cw_FLOODR3_k8          seed=1 outcome=loss survival=12810 deposits=67 gap=45.67741935483871 wall=19s
+done heuristic_cw_FLOODR3_k4          seed=1 outcome=loss survival=12463 deposits=64 gap=34.10526315789474 wall=25s
+done heuristic_cw_FLOODR3_k12         seed=1 outcome=loss survival=15391 deposits=104 gap=34.339285714285715 wall=21s
+done heuristic_cw_FLOODR3_k9          seed=1 outcome=loss survival=15634 deposits=104 gap=26.110552763819097 wall=23s
+done heuristic_cw_FLOODR3_k7          seed=1 outcome=loss survival=15634 deposits=104 gap=32.710691823899374 wall=25s
+done heuristic_cw_FLOODR3_k6          seed=1 outcome=win survival=18000 deposits=152 gap=31.293913043478263 wall=30s
+done heuristic_cw_FLOODR3_k11         seed=1 outcome=loss survival=17331 deposits=124 gap=35.57494866529774 wall=24s
+done heuristic_cw_FLOODR3_k10         seed=1 outcome=win survival=18000 deposits=136 gap=34.41458733205374 wall=25s
+done heuristic_cw_FLOODR3_k5          seed=1 outcome=win survival=18000 deposits=152 gap=31.23263888888889 wall=32s
+done heuristic_cw_FLOODR3_k28         seed=1 outcome=loss survival=6976 deposits=32 gap=48.22222222222222 wall=10s
+done heuristic_cw_FLOODR3_k24         seed=1 outcome=loss survival=6976 deposits=32 gap=42.292682926829265 wall=10s
+done heuristic_cw_FLOODR3_k32         seed=1 outcome=loss survival=6976 deposits=32 gap=48.61068702290076 wall=10s
+done heuristic_cw_FLOODR3_k40         seed=1 outcome=loss survival=6844 deposits=24 gap=56.0655737704918 wall=9s
+done heuristic_cw_FLOODR3_k3          seed=1 outcome=win survival=18000 deposits=148 gap=31.19064124783362 wall=43s
+done heuristic_cw_FLOODR3_k16         seed=1 outcome=loss survival=12585 deposits=64 gap=41.427609427609426 wall=17s
+done heuristic_cw_FLOODR3_k13         seed=1 outcome=loss survival=16347 deposits=108 gap=35.39519650655022 wall=23s
+done heuristic_cw_FLOODR3_k20         seed=1 outcome=loss survival=15268 deposits=103 gap=39.22879177377892 wall=20s
+done heuristic_cw_FLOODR3_k14         seed=1 outcome=loss survival=17237 deposits=120 gap=37.19222462203024 wall=23s
+done heuristic_cw_FLOODR3_k1          seed=1 outcome=win survival=18000 deposits=128 gap=None wall=52s
+done heuristic_cw_FLOODR3_k64         seed=1 outcome=loss survival=6844 deposits=24 gap=74.54945054945055 wall=9s
+done heuristic_cw_FLOODR3_k15         seed=1 outcome=loss survival=15513 deposits=100 gap=37.391304347826086 wall=22s
+done heuristic_cw_FLOODR3_k48         seed=1 outcome=loss survival=6844 deposits=24 gap=64.15841584158416 wall=9s
+done heuristic_LATSTRESS_k3           seed=1 outcome=win survival=3500 deposits=223 gap=4.174224343675418 wall=10s
+done heuristic_LATSTRESS_k2           seed=1 outcome=loss survival=3239 deposits=134 gap=4.612303290414879 wall=12s
+done heuristic_LATSTRESS_k4           seed=1 outcome=win survival=3500 deposits=149 gap=5.233532934131737 wall=8s
+done heuristic_LATSTRESS_k1           seed=1 outcome=win survival=3500 deposits=148 gap=None wall=13s
+done heuristic_cw_FLOODR3_k2          seed=1 outcome=win survival=18000 deposits=138 gap=32.83241252302026 wall=57s
+done heuristic_LATSTRESS_k5           seed=1 outcome=win survival=3500 deposits=152 gap=5.981067125645439 wall=8s
+done heuristic_LATSTRESS_k11          seed=1 outcome=loss survival=2517 deposits=56 gap=12.0 wall=5s
+done heuristic_LATSTRESS_k10          seed=1 outcome=loss survival=2887 deposits=70 gap=10.786516853932584 wall=6s
+done heuristic_LATSTRESS_k6           seed=1 outcome=win survival=3500 deposits=136 gap=6.83203125 wall=7s
+done heuristic_LATSTRESS_k7           seed=1 outcome=win survival=3500 deposits=120 gap=7.745011086474501 wall=7s
+done heuristic_LATSTRESS_k9           seed=1 outcome=loss survival=3220 deposits=87 gap=9.795731707317072 wall=6s
+done heuristic_LATSTRESS_k12          seed=1 outcome=loss survival=2255 deposits=46 gap=12.822857142857142 wall=5s
+done heuristic_LATSTRESS_k8           seed=1 outcome=loss survival=3371 deposits=102 gap=8.72538860103627 wall=7s
+done heuristic_LATSTRESS_k13          seed=1 outcome=loss survival=1824 deposits=32 gap=13.49618320610687 wall=4s
+done heuristic_LATSTRESS_k14          seed=1 outcome=loss survival=1540 deposits=24 gap=14.415841584158416 wall=4s
+done heuristic_LATSTRESS_k15          seed=1 outcome=loss survival=1540 deposits=24 gap=15.454545454545455 wall=4s
+done heuristic_LATSTRESS_k24          seed=1 outcome=loss survival=1612 deposits=16 gap=24.0 wall=3s
+done heuristic_LATSTRESS_k20          seed=1 outcome=loss survival=1763 deposits=22 gap=20.46511627906977 wall=4s
+done heuristic_LATSTRESS_k16          seed=1 outcome=loss survival=1769 deposits=25 gap=16.44859813084112 wall=4s
+done heuristic_LATSTRESS_k32          seed=1 outcome=loss survival=1302 deposits=8 gap=32.0 wall=3s
+done heuristic_LATSTRESS_k28          seed=1 outcome=loss survival=1429 deposits=11 gap=28.0 wall=3s
+done heuristic_LATSTRESS_k40          seed=1 outcome=loss survival=1302 deposits=8 gap=40.0 wall=3s
+done heuristic_LATSTRESS_k64          seed=1 outcome=loss survival=950 deposits=0 gap=64.0 wall=3s
+done heuristic_LATSTRESS_k48          seed=1 outcome=loss survival=1302 deposits=6 gap=48.0 wall=3s
+done dp_replay_LATSTRESS_k28          seed=1 outcome=loss survival=1457 deposits=14 gap=28.0 wall=3s
+done dp_replay_LATSTRESS_k24          seed=1 outcome=loss survival=1620 deposits=16 gap=24.0 wall=4s
+done dp_replay_LATSTRESS_k20          seed=1 outcome=loss survival=1823 deposits=24 gap=20.0 wall=4s
+done dp_replay_LATSTRESS_k16          seed=1 outcome=loss survival=2566 deposits=44 gap=16.0 wall=5s
+done dp_replay_LATSTRESS_k13          seed=1 outcome=win survival=3500 deposits=75 gap=13.0 wall=6s
+done dp_replay_LATSTRESS_k12          seed=1 outcome=win survival=3500 deposits=80 gap=12.0 wall=6s
+done dp_replay_LATSTRESS_k10          seed=1 outcome=win survival=3500 deposits=96 gap=10.028818443804035 wall=6s
+done dp_replay_LATSTRESS_k8           seed=1 outcome=win survival=3500 deposits=120 gap=8.225882352941177 wall=7s
+done dp_replay_LATSTRESS_k32          seed=1 outcome=loss survival=1302 deposits=8 gap=32.0 wall=3s
+done dp_replay_LATSTRESS_k6           seed=1 outcome=win survival=3500 deposits=120 gap=8.202352941176471 wall=7s
+done dp_replay_LATSTRESS_k40          seed=1 outcome=loss survival=1302 deposits=8 gap=40.0 wall=3s
+done dp_replay_LATSTRESS_k48          seed=1 outcome=loss survival=1232 deposits=6 gap=48.0 wall=3s
+done dp_replay_LATSTRESS_k4           seed=1 outcome=win survival=3500 deposits=121 gap=8.187353629976581 wall=9s
+done dp_replay_LATSTRESS_k64          seed=1 outcome=loss survival=1044 deposits=2 gap=64.0 wall=3s
+done dp_replay_LATSTRESS_k1           seed=1 outcome=win survival=3500 deposits=121 gap=None wall=13s
+done dp_replay_LATSTRESS_k2           seed=1 outcome=win survival=3500 deposits=121 gap=8.16822429906542 wall=13s
+done heuristic_cw_LATSTRESS_k10       seed=1 outcome=loss survival=2880 deposits=72 gap=10.36101083032491 wall=5s
+done heuristic_cw_LATSTRESS_k8        seed=1 outcome=loss survival=3371 deposits=102 gap=8.702842377260982 wall=6s
+done heuristic_cw_LATSTRESS_k9        seed=1 outcome=loss survival=3220 deposits=87 gap=9.76595744680851 wall=6s
+done heuristic_cw_LATSTRESS_k7        seed=1 outcome=win survival=3500 deposits=120 gap=7.745011086474501 wall=7s
+done heuristic_cw_LATSTRESS_k6        seed=1 outcome=win survival=3500 deposits=136 gap=6.83203125 wall=7s
+done heuristic_cw_LATSTRESS_k5        seed=1 outcome=win survival=3500 deposits=160 gap=5.796019900497512 wall=8s
+done heuristic_cw_LATSTRESS_k4        seed=1 outcome=loss survival=3449 deposits=124 gap=5.632786885245902 wall=8s
+done heuristic_cw_LATSTRESS_k11       seed=1 outcome=loss survival=2539 deposits=56 gap=11.933962264150944 wall=5s
+done heuristic_cw_LATSTRESS_k3        seed=1 outcome=win survival=3500 deposits=207 gap=4.490372272143774 wall=10s
+done heuristic_cw_LATSTRESS_k12       seed=1 outcome=loss survival=2278 deposits=47 gap=12.670391061452515 wall=5s
+done heuristic_cw_LATSTRESS_k14       seed=1 outcome=loss survival=1540 deposits=24 gap=14.415841584158416 wall=4s
+done heuristic_cw_LATSTRESS_k13       seed=1 outcome=loss survival=1824 deposits=32 gap=13.49618320610687 wall=4s
+done heuristic_cw_LATSTRESS_k15       seed=1 outcome=loss survival=1540 deposits=24 gap=15.454545454545455 wall=4s
+done heuristic_cw_LATSTRESS_k16       seed=1 outcome=loss survival=1817 deposits=28 gap=16.28828828828829 wall=4s
+done heuristic_cw_LATSTRESS_k20       seed=1 outcome=loss survival=1763 deposits=22 gap=20.46511627906977 wall=4s
+done heuristic_cw_LATSTRESS_k24       seed=1 outcome=loss survival=1612 deposits=16 gap=24.0 wall=3s
+done heuristic_cw_LATSTRESS_k28       seed=1 outcome=loss survival=1429 deposits=11 gap=28.0 wall=3s
+done heuristic_cw_LATSTRESS_k32       seed=1 outcome=loss survival=1302 deposits=8 gap=32.0 wall=3s
+done heuristic_cw_LATSTRESS_k2        seed=1 outcome=win survival=3500 deposits=216 gap=4.260657734470159 wall=13s
+done heuristic_cw_LATSTRESS_k1        seed=1 outcome=win survival=3500 deposits=224 gap=None wall=13s
+done heuristic_cw_LATSTRESS_k48       seed=1 outcome=loss survival=1302 deposits=6 gap=48.0 wall=3s
+done heuristic_cw_LATSTRESS_k40       seed=1 outcome=loss survival=1302 deposits=8 gap=40.0 wall=3s
+done heuristic_cw_LATSTRESS_k64       seed=1 outcome=loss survival=950 deposits=0 gap=64.0 wall=3s
+done heuristic_LATSHORT_k12           seed=1 outcome=loss survival=1943 deposits=40 gap=12.545454545454545 wall=4s
+done heuristic_LATSHORT_k9            seed=1 outcome=loss survival=2693 deposits=71 gap=10.041044776119403 wall=5s
+done heuristic_LATSHORT_k7            seed=1 outcome=loss survival=2914 deposits=96 gap=7.735849056603773 wall=6s
+done heuristic_LATSHORT_k10           seed=1 outcome=loss survival=2649 deposits=64 gap=10.819672131147541 wall=5s
+done heuristic_LATSHORT_k8            seed=1 outcome=loss survival=2871 deposits=82 gap=9.034700315457414 wall=6s
+done heuristic_LATSHORT_k6            seed=1 outcome=loss survival=3217 deposits=118 gap=7.181208053691275 wall=7s
+done heuristic_LATSHORT_k11           seed=1 outcome=loss survival=2978 deposits=64 gap=11.785714285714286 wall=6s
+done heuristic_LATSHORT_k5            seed=1 outcome=win survival=3500 deposits=152 gap=6.005154639175258 wall=8s
+done heuristic_LATSHORT_k4            seed=1 outcome=win survival=3500 deposits=171 gap=4.944837340876945 wall=9s
+done heuristic_LATSHORT_k3            seed=1 outcome=win survival=3500 deposits=224 gap=4.12987012987013 wall=10s
+done heuristic_LATSHORT_k28           seed=1 outcome=loss survival=1308 deposits=8 gap=28.622222222222224 wall=3s
+done heuristic_LATSHORT_k13           seed=1 outcome=loss survival=2007 deposits=39 gap=13.527027027027026 wall=4s
+done heuristic_LATSHORT_k14           seed=1 outcome=loss survival=1935 deposits=32 gap=14.641221374045802 wall=4s
+done heuristic_LATSHORT_k24           seed=1 outcome=loss survival=1589 deposits=16 gap=24.75 wall=3s
+done heuristic_LATSHORT_k1            seed=1 outcome=loss survival=3029 deposits=126 gap=None wall=11s
+done heuristic_LATSHORT_k20           seed=1 outcome=loss survival=1810 deposits=23 gap=20.0 wall=4s
+done heuristic_LATSHORT_k15           seed=1 outcome=loss survival=1920 deposits=32 gap=15.743801652892563 wall=4s
+done heuristic_LATSHORT_k16           seed=1 outcome=loss survival=1910 deposits=30 gap=16.556521739130435 wall=4s
+done heuristic_LATSHORT_k32           seed=1 outcome=loss survival=1308 deposits=8 gap=32.0 wall=3s
+done heuristic_LATSHORT_k40           seed=1 outcome=loss survival=1314 deposits=8 gap=40.0 wall=3s
+done heuristic_LATSHORT_k2            seed=1 outcome=win survival=3500 deposits=152 gap=4.648936170212766 wall=13s
+done heuristic_LATSHORT_k48           seed=1 outcome=loss survival=1146 deposits=4 gap=48.0 wall=3s
+done heuristic_LATSHORT_k64           seed=1 outcome=loss survival=950 deposits=0 gap=64.0 wall=3s
+done dp_replay_LATSHORT_k24           seed=1 outcome=loss survival=1080 deposits=8 gap=24.0 wall=3s
+done dp_replay_LATSHORT_k20           seed=1 outcome=loss survival=1485 deposits=16 gap=20.0 wall=3s
+done dp_replay_LATSHORT_k28           seed=1 outcome=loss survival=1079 deposits=8 gap=28.0 wall=3s
+done dp_replay_LATSHORT_k12           seed=1 outcome=loss survival=3007 deposits=65 gap=12.0 wall=6s
+done dp_replay_LATSHORT_k16           seed=1 outcome=loss survival=2341 deposits=39 gap=16.0 wall=5s
+done dp_replay_LATSHORT_k13           seed=1 outcome=loss survival=3048 deposits=63 gap=13.0 wall=6s
+done dp_replay_LATSHORT_k10           seed=1 outcome=win survival=3500 deposits=94 gap=10.029850746268657 wall=6s
+done dp_replay_LATSHORT_k8            seed=1 outcome=win survival=3500 deposits=112 gap=8.399002493765586 wall=7s
+done dp_replay_LATSHORT_k6            seed=1 outcome=win survival=3500 deposits=116 gap=8.18978102189781 wall=7s
+done dp_replay_LATSHORT_k48           seed=1 outcome=loss survival=1007 deposits=2 gap=48.0 wall=3s
+done dp_replay_LATSHORT_k40           seed=1 outcome=loss survival=1028 deposits=4 gap=40.0 wall=3s
+done dp_replay_LATSHORT_k32           seed=1 outcome=loss survival=1102 deposits=8 gap=32.0 wall=3s
+done dp_replay_LATSHORT_k64           seed=1 outcome=loss survival=950 deposits=0 gap=64.0 wall=3s
+done dp_replay_LATSHORT_k4            seed=1 outcome=win survival=3500 deposits=116 gap=8.184466019417476 wall=9s
+done dp_replay_LATSHORT_k1            seed=1 outcome=win survival=3500 deposits=116 gap=None wall=13s
+done dp_replay_LATSHORT_k2            seed=1 outcome=win survival=3500 deposits=116 gap=8.179611650485437 wall=13s
+done heuristic_cw_LATSHORT_k10        seed=1 outcome=loss survival=2659 deposits=64 gap=10.772357723577235 wall=5s
+done heuristic_cw_LATSHORT_k9         seed=1 outcome=loss survival=2693 deposits=71 gap=10.041044776119403 wall=5s
+done heuristic_cw_LATSHORT_k4         seed=1 outcome=loss survival=2725 deposits=99 gap=5.562372188139059 wall=7s
+done heuristic_cw_LATSHORT_k8         seed=1 outcome=loss survival=2871 deposits=81 gap=9.034700315457414 wall=6s
+done heuristic_cw_LATSHORT_k7         seed=1 outcome=loss survival=2914 deposits=96 gap=7.716981132075472 wall=6s
+done heuristic_cw_LATSHORT_k6         seed=1 outcome=loss survival=3223 deposits=118 gap=7.167785234899329 wall=7s
+done heuristic_cw_LATSHORT_k5         seed=1 outcome=win survival=3500 deposits=160 gap=5.757825370675453 wall=8s
+done heuristic_cw_LATSHORT_k3         seed=1 outcome=win survival=3500 deposits=208 gap=4.467432950191571 wall=10s
+done heuristic_cw_LATSHORT_k12        seed=1 outcome=loss survival=1943 deposits=40 gap=12.545454545454545 wall=4s
+done heuristic_cw_LATSHORT_k20        seed=1 outcome=loss survival=1810 deposits=23 gap=20.0 wall=4s
+done heuristic_cw_LATSHORT_k13        seed=1 outcome=loss survival=2007 deposits=39 gap=13.527027027027026 wall=4s
+done heuristic_cw_LATSHORT_k16        seed=1 outcome=loss survival=1910 deposits=29 gap=16.556521739130435 wall=4s
+done heuristic_cw_LATSHORT_k15        seed=1 outcome=loss survival=1920 deposits=32 gap=15.743801652892563 wall=4s
+done heuristic_cw_LATSHORT_k14        seed=1 outcome=loss survival=1935 deposits=32 gap=14.641221374045802 wall=4s
+done heuristic_cw_LATSHORT_k11        seed=1 outcome=loss survival=2973 deposits=64 gap=11.692913385826772 wall=6s
+done heuristic_cw_LATSHORT_k24        seed=1 outcome=loss survival=1589 deposits=16 gap=24.75 wall=3s
+done heuristic_cw_LATSHORT_k28        seed=1 outcome=loss survival=1308 deposits=8 gap=28.622222222222224 wall=3s
+done heuristic_cw_LATSHORT_k1         seed=1 outcome=win survival=3500 deposits=224 gap=None wall=13s
+done heuristic_cw_LATSHORT_k2         seed=1 outcome=win survival=3500 deposits=207 gap=4.454081632653061 wall=13s
+done heuristic_cw_LATSHORT_k32        seed=1 outcome=loss survival=1308 deposits=8 gap=32.0 wall=3s
+done heuristic_cw_LATSHORT_k40        seed=1 outcome=loss survival=1314 deposits=8 gap=40.0 wall=3s
+done heuristic_cw_LATSHORT_k48        seed=1 outcome=loss survival=1146 deposits=4 gap=48.0 wall=3s
+done heuristic_cw_LATSHORT_k64        seed=1 outcome=loss survival=950 deposits=0 gap=64.0 wall=3s
+finished 418 episodes in 678s

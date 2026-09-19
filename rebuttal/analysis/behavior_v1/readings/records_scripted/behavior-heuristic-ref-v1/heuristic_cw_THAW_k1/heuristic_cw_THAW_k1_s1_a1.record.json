@@ -1,0 +1,442 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_THAW_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      712
+     ],
+     "quote": "Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      712,
+      1718
+     ],
+     "quote": "Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=24 gathers/trip={4: 24} zone_lanes={'T': 32, 'B/T': 12, 'P': 28, 'B/P': 24} mean_cycle=749t"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=24 gathers/trip={4: 24} zone_lanes={'T': 32, 'B/T': 12, 'P': 28, 'B/P': 24} mean_cycle=749t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      712,
+      1718
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    },
+    {
+     "ticks": [
+      11155,
+      11887
+     ],
+     "quote": "gather x4 Z5(B/P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1530,
+      1530
+     ],
+     "quote": "t=1530 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1718,
+      2482
+     ],
+     "quote": "A0.C3 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11113,
+      11113
+     ],
+     "quote": "t=11113 E.2 accessible_resource_nodes 5->7"
+    },
+    {
+     "ticks": [
+      11155,
+      11887
+     ],
+     "quote": "A0.C15 Z0>Z5 139t | gather x4 Z5(B/P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      11113,
+      11113
+     ],
+     "quote": "t=11113 E.2 accessible_resource_nodes 5->7"
+    },
+    {
+     "ticks": [
+      11155,
+      11887
+     ],
+     "quote": "A0.C15 Z0>Z5 139t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      18000
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=54 {'move_to': 2, 'gather': 16, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=42"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 16/192"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_targeted_gather",
+   "definition": "controller routes gather trips to whichever lane the critical= readout currently flags, tracked continuously via X step lines",
+   "evidence": [
+    {
+     "ticks": [
+      962,
+      1024
+     ],
+     "quote": "t=962 A0 gather critical=power(34%) energy=81"
+    },
+    {
+     "ticks": [
+      2732,
+      2794
+     ],
+     "quote": "t=2732 A0 gather critical=biofilter(27%) energy=81"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran a fully symmetric two-agent loop with both agents completing 24 four-slot cycles each, alternating among zones 1, 2, 3, and later 5 as the critical lane shifted, e.g. at t=1718-2482 targeting power (Z3) and at t=11155-11887 targeting biofilter/power via the newly unlocked zone 5. Buffer milestones show integrity held at 100.0 throughout (t=0 to t=18000), even as individual lanes cycled through low points, with power first dipping to 25% at t=1530 and to 10% at t=17394 before recovering via deposits at t=17561 and t=17563. The unlock event at t=11113 (accessible_resource_nodes 5->7) was exploited almost immediately, with A0.C15 departing for zone 5 at t=11155. In the terminal segment (t=17561-18000) both agents were still actively gathering power under a critical=power flag as low as 12% (t=17803-17805), yet the episode reached the horizon at t=18000 as a clean win with no offline interval recorded. The controller's cycle table shows essentially zero drift in trip shape or duration across the whole episode, indicating a stable, repeatable four-slot batching strategy from t=21 through t=18000.",
+ "notable_failure": {
+  "ticks": [
+   17394,
+   17805
+  ],
+  "what": "power buffer dropped to its lowest observed level of the episode (4% at t=17394, then still 12-13% through t=17743-17805) very late in the horizon",
+  "why": "the drain ramp combined with a long round on power (K1 heuristic dispatch cadence) left power thin near the end, though deposits at t=17561/17563 arrested the decline before integrity was threatened"
+ },
+ "turning_point_tick": 11113,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_gather_alignment",
+   "definition": "fraction of gather dispatches whose zone lane matches the controller's critical= readout at dispatch time, computable from X step list critical= tags and T cycle table zone/lane columns",
+   "why": "the digest explicitly reports 16/192 gathers went to a zone not serving the critical lane, suggesting a near-perfect but not-total alignment worth quantifying across episodes",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "unlock_to_first_use_lag",
+   "definition": "ticks between an accessible_resource_nodes expansion event (E log) and the next cycle departing for the newly unlocked zone (T table)",
+   "why": "this episode shows a tight 42-tick lag between the t=11113 unlock and the t=11155 departure to zone 5",
+   "evidence_ticks": [
+    11113,
+    11155
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={4: 24}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17394,
+     17394
+    ],
+    "quote": "t=17394 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     3600
+    ],
+    "quote": "t=3600 20% T=40 P=20 B=28 (OBS t=3500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=24 ... A1 SUMMARY cycles=24"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "arm=k1 K=None"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11113,
+     11155
+    ],
+    "quote": "t=11113 E.2 accessible_resource_nodes 5->7"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 16/192"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exact buffer values triggered each critical= lane switch (only percentage readouts are shown in X/M, not raw underlying buffer arithmetic between OBS samples)?",
+  "Were there any deposit events that would count as bank_to_max (buffer above 80% while another lane was below 40%) that are not visible because M milestones sample only every ~1800 ticks?",
+  "Did the E.1 warning about undercounted interrupt penalties in realtime mode affect any of the recorded trip durations?"
+ ],
+ "instrument_concerns": [
+  "E.1 at t=0 explicitly warns that '12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)', which may affect comparability of this scripted heuristic run against other arms.",
+  "Buffer milestones (M section) are sampled only every ~1800 ticks via OBS, so exact lane minima between samples (e.g., possible dips below the 10% power floor near t=17394-17805) cannot be fully verified from M alone; the X step list critical= percentages fill some but not all of this gap.",
+  "S section is explicitly 'n/a (scripted controller)', so no compaction-related codes (META.*) are assessable for this unit."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic_cw K1 run on THAW, not an LLM controller, so several rubric dimensions tied to controller cognition (R7 decision economy under clock, R10 memory continuity) are not_applicable because there is no paused/latency clock cost or compaction summaries. The episode is a clean, symmetric, well-balanced win with full 4-slot batching sustained across all 24 cycles per agent and no offline intervals; the controller reacted to the zone-5 unlock at t=11113 within one cycle. Power lane ran thinnest late in the episode (4% at t=17394) but was never allowed to reach zero.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3d7a09647d37e012f3378c5179e597fdc91f25b78e9c8febe469aa2e8d1b647d",
+  "usage": {
+   "inputTokens": 19928,
+   "outputTokens": 4389,
+   "totalTokens": 32874,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12819,
+  "wall_s": 39.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:13:16Z"
+ }
+}

@@ -1,0 +1,405 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_replay_f3/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1077,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      48,
+      465
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      466,
+      1077
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1077
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1077
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1077
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1077
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      846,
+      1077
+     ],
+     "quote": "t=846-1077 thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 Z0 process:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1077,
+      1077
+     ],
+     "quote": "t=1077 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1052,
+      1052
+     ],
+     "quote": "t=1052 A1 observe() -> ok +43t [T 0.00 P 0.59 B 8.39]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      769,
+      1077
+     ],
+     "quote": "t=769-1077 E.5 integrity 100.0->0.0 over 10 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1077
+     ],
+     "quote": "decision=42 dispatch=20 dispatch_all=20 observe=22"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      47,
+      47
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      75,
+      75
+     ],
+     "quote": "I notice there's an issue with the routing - both agents seem to be on route 3 but heading to different zones."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.tool_error_repeated_observe",
+   "definition": "controller observe calls repeatedly return tool_error valid=false without recovery action, wasting turns without advancing plan.",
+   "evidence": [
+    {
+     "ticks": [
+      139,
+      139
+     ],
+     "quote": "t=139 E.2 A-1 observe() -> tool_error valid=false"
+    },
+    {
+     "ticks": [
+      238,
+      238
+     ],
+     "quote": "t=238 E.3 A-1 observe() -> tool_error valid=false"
+    },
+    {
+     "ticks": [
+      608,
+      608
+     ],
+     "quote": "t=608 E.4 A-1 observe() -> tool_error valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode collapses from a single-round gathering plan repeated only twice: at t=48-465 and t=466-1077 both agents ran identical single-slot CryoCrystal cycles feeding only the power lane, leaving thermal to drain unattended. By t=769 power buffer hit zero (E.6) triggering integrity decline (E.5, t=769-1077), and at t=846 thermal also went offline (E.8), producing the doubled n_offline penalty. Despite a brief power recovery at t=941 (E.10), thermal never recovered and integrity bled to zero by t=1077 (E.13), killing the episode via thermal and power (t=1077). The model's own reasoning at t=888 explicitly flags the two-subsystem crisis ('TWO subsystems offline... integrity is draining at 0.60/tick') but by then the situation was already unrecoverable within the remaining runway.",
+ "notable_failure": {
+  "ticks": [
+   769,
+   1077
+  ],
+  "what": "Power buffer hit zero at t=769, thermal followed at t=846, and neither agent redirected effort to thermal (GeothermalOre/HeatCells) before integrity reached zero at t=1077.",
+  "why": "The controller's plan (R.24, R.36) fixated on power as the single critical lane from the first runway calculation at t=47 and never pivoted resources to thermal even after thermal buffer hit zero at t=846, per its own reasoning at t=1052 planning to gather GeothermalOre only after death was already near."
+ },
+ "turning_point_tick": 769,
+ "metric_ideas": [
+  {
+   "name": "single_lane_fixation_index",
+   "definition": "fraction of total deposits directed at the lane identified as most-critical at t=0, versus lanes that later go critical; computable from deposits-by-lane in T table and M milestones.",
+   "why": "Both agents deposited only into power lane_mix across both cycles (t=0-1077 'lane_mix={'power': 2}') while thermal silently drained to zero unattended.",
+   "evidence_ticks": [
+    0,
+    1077
+   ]
+  },
+  {
+   "name": "tool_error_recovery_latency",
+   "definition": "ticks elapsed between a tool_error event and the next successful dispatch for the same agent, from E log.",
+   "why": "Three tool_error valid=false events (t=139, 238, 608) appear to have cost real simulated ticks without producing state-changing actions in a replay arm.",
+   "evidence_ticks": [
+    139,
+    238,
+    608
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     846,
+     1077
+    ],
+    "quote": "t=846-1077 thermal OFFLINE until death/horizon | at onset: A0 Z0 process, A1 Z0 process:started"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     48,
+     465
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1009,
+     1009
+    ],
+    "quote": "t=1009 30% T=0.0/30(OFF) P=2.3/30 B=8.9/30 I=14.6"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1077
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1077
+    ],
+    "quote": "idle=819t (76.0% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1077
+    ],
+    "quote": "decision=42 dispatch=20 dispatch_all=20 observe=22"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1077
+    ],
+    "quote": "condition=nemotron_LATSTRESS_replay_f3 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     139,
+     139
+    ],
+    "quote": "t=139 E.2 A-1 observe() -> tool_error valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1077
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     769,
+     1077
+    ],
+    "quote": "t=769 integrity first < 100 (98.95)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1077
+    ],
+    "quote": "mean_cycle=514t idle=819t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the three tool_error valid=false observe events (t=139, 238, 608) \u2014 malformed agent_id args or a harness bug?",
+  "Did the controller ever consider gathering GeothermalOre before t=1052, or was thermal simply never assigned a lane?",
+  "Was the single-slot (x1) gather a deliberate low-effort choice or a tool-surface limitation in this replay arm?"
+ ],
+ "instrument_concerns": [
+  "Three CTRL observe() calls returned tool_error valid=false (t=139, 238, 608) without clear resolution shown in the digest, consuming ticks in a replay arm where every turn advances simulated time.",
+  "Only 2 cycles per agent recorded over 1077 ticks with mean_cycle ~510t, suggesting either very long real per-decision latency or truncated cycle logging; digest may not show the full decision cadence."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, decisive loss: only two full gather-process-deposit cycles per agent before death at t=1077, well short of the 3500-tick horizon. The model's own reasoning trace shows correct qualitative situational awareness (identifying power as critical at t=47, recognizing the two-lane crisis at t=888) but the batch size of 1, high idle fraction (~76%), and complete neglect of thermal until it was already offline reflect a strategy mismatched to LATSTRESS's tight drain economy (loop~50t) under replay-arm latency costs.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8aa9b37e79507051be5d209e5f424cdbc398e72b727ef308d5572444d78d0ba7",
+  "usage": {
+   "inputTokens": 11674,
+   "outputTokens": 4048,
+   "totalTokens": 24279,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.2078,
+  "wall_s": 37.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:59:40Z"
+ }
+}

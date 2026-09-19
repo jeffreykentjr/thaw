@@ -1,0 +1,280 @@
+{
+ "unit_id": "seed-w2_nemo_eff/nemotron_E133B50_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      3
+     ],
+     "quote": "t=2-3 A0.C1 Z0>Z3 ?t | ABORTED no gather | turns: 1 dispatch, 0 observe, 0 clock, 0 fail"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 dispatch=2 observe=2 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:1 A1:1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "We should prioritize power subsystem (FuelRod from CryoCrystal). CryoCrystal nodes are in Z3 and Z4 (always accessible) and Z5 (thaw>=0.5)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "So drain per tick is multiplied by 2? Probably yes. So effective drain per simulated tick: thermal 0.01, power 0.0164, biofilter 0.0046."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_termination",
+   "definition": "Episode terminates almost immediately due to an infrastructure/provider failure rather than any agent or world-mechanics event.",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      3
+     ],
+     "quote": "t=3 E.1 provider_request -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode terminated at t=3 due to a provider_failure, after only two dispatch turns had been issued (t=0 to t=2). At t=0 the controller observed A0 and at t=1 observed A1, before committing A0 to move_to zone 3 at t=1 and A1 to move_to zone 1 at t=2, both aimed at addressing the power lane's shortest computed runway. Both trips were aborted with no gather ever completed, as shown at t=2-3 for A0 and t=3 for A1. The R-log reasoning at t=0-2 shows a coherent runway-prioritization plan (power lane shortest at ~1524-3049 ticks depending on compression assumption) that was never executed due to the abrupt provider_failure at t=3. No buffer changed materially between t=1 (T=20.0 P=25.0 B=20.0) and the terminal tick t=3, and integrity remained at its initial floor of 100.00 per t=1.",
+ "notable_failure": {
+  "ticks": [
+   3,
+   3
+  ],
+  "what": "The episode ended at t=3 via a provider_failure event, with both agents' move_to actions still pending and no gathers, processes, or deposits ever completed.",
+  "why": "The failure originated from the provider/infrastructure layer (E.1 provider_request -> provider_failure) rather than from any in-simulation mechanics error, agent mistake, or resource depletion; the episode digest shows no world-state cause for termination."
+ },
+ "turning_point_tick": 3,
+ "metric_ideas": [
+  {
+   "name": "provider_failure_rate",
+   "definition": "count of episodes per model/condition cell terminating via E.<n> provider_request -> provider_failure before any deposit is logged",
+   "why": "This episode shows a complete infrastructure-caused termination at t=3 with zero deposits recorded across 2000/4000/8000/final bins, contaminating survival statistics unrelated to model behavior",
+   "evidence_ticks": [
+    3
+   ]
+  },
+  {
+   "name": "plan_to_execution_lag",
+   "definition": "ticks elapsed between a stated R-log plan (lane prioritization, target zone) and the corresponding dispatched action reaching a terminal (non-pending) state",
+   "why": "The R-log at t=0-2 lays out a full multi-step plan for prioritizing power via zone 3/4 CryoCrystal gathering, but neither dispatched move_to action (t=1, t=2) resolved before termination at t=3",
+   "evidence_ticks": [
+    0,
+    1,
+    2,
+    3
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     2,
+     3
+    ],
+    "quote": "ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "Power has shortest runway (~1524 ticks). Thermal next (~2000). Biofilter longest."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3
+    ],
+    "quote": "idle=0t (0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:1 A1:1"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch=2 observe=2 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3
+    ],
+    "quote": "t=3 horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure a model API outage, timeout, or malformed tool call that the harness could not recover from?",
+  "Would the controller's stated plan (power-priority via zone 3/4 CryoCrystal) have been executed correctly had the episode continued past t=3?",
+  "Is the tick_compression interpretation in the R-log (doubling drain rates) actually correct per the simulator, or is this a misbelief that would have affected later play?"
+ ],
+ "instrument_concerns": [
+  "Episode outcome is driven entirely by an infrastructure/provider_failure at t=3, not by any model behavior; survival=3/18000 and all rubric dimensions concerning sustained play are not_applicable.",
+  "The digest labels config=econ_m133_b50_1x and condition=nemotron_E133B50_paused but outcome_check requires classifying an infra failure as win/loss; here it is coded loss by default since horizon (18000) was not reached, though this may misrepresent the nature of the failure.",
+  "Only 4 decision turns and 2 dispatches exist total, giving very limited behavioral evidence for most codebook categories (STRAT, COORD, ADAPT, LAT largely inapplicable)."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a near-empty episode terminated by a provider_failure at t=3, before any gather/process/deposit occurred. The R-log shows a well-formed initial plan (prioritize power lane, route to zone 3/4) but almost no behavior codes apply since no cycle completed. Most codebook and rubric entries are not_applicable due to the truncated infra failure rather than model or mechanics failure.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6a1e0165f24c280428a0584250751aed20d9c3cd7ee27ff1d270424a32c44bb8",
+  "usage": {
+   "inputTokens": 4748,
+   "outputTokens": 3212,
+   "totalTokens": 16517,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06499,
+  "wall_s": 32.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:05:24Z"
+ }
+}

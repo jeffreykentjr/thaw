@@ -1,0 +1,502 @@
+{
+ "unit_id": "seed-w1_nemo_env/nemotron_THAW_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6332,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      828,
+      1418
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      1419,
+      2236
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6332
+     ],
+     "quote": "A0 SUMMARY cycles=9 slots/trip={0: 3, 1: 5, 2: 1} lane_mix={'power': 4, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      6332
+     ],
+     "quote": "A1 SUMMARY cycles=8 slots/trip={0: 1, 1: 7} lane_mix={'power': 6, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      5548,
+      5548
+     ],
+     "quote": "t=5548 A0 gather(resource_type=GeothermalOre) -> ok INERT [T 2.56 P 3.35 B 6.92]"
+    },
+    {
+     "ticks": [
+      5548,
+      5548
+     ],
+     "quote": "thermal first < 10% of max (2.56/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2205,
+      2205
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4977,
+      4977
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      2950,
+      2950
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      2951,
+      2951
+     ],
+     "quote": "Agent 0 failed to process because they're still in Zone 1, not at the outpost (Zone 0)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      4423,
+      4423
+     ],
+     "quote": "inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    },
+    {
+     "ticks": [
+      5548,
+      5548
+     ],
+     "quote": "inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      6102,
+      6332
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      6222,
+      6222
+     ],
+     "quote": "power back ONLINE (offline since t=6102)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      2236,
+      2236
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      6221,
+      6221
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize getting FuelRods from CryoCrystal to refill the power buffer."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      6102,
+      6102
+     ],
+     "quote": "n_offline 0->2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      6102,
+      6332
+     ],
+     "quote": "integrity first < 100 (58.85)"
+    },
+    {
+     "ticks": [
+      6332,
+      6332
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6221,
+      6221
+     ],
+     "quote": "deposit(slot=1,target=0) -> success [T 0.00 P 2.99 B 5.25]"
+    },
+    {
+     "ticks": [
+      6332,
+      6332
+     ],
+     "quote": "DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3477,
+      6332
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      6102,
+      6332
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.long_haul_wait_for",
+   "definition": "controller issues a single wait_for(max_ticks=1000) that lets a long move/process complete uninterrupted, ceding fine control while lanes drain unattended.",
+   "evidence": [
+    {
+     "ticks": [
+      5566,
+      6102
+     ],
+     "quote": "A0 wait_for(max_ticks=1000) -> success [T 0.00 P 0.00 B 5.54]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear lane-priority plan at t=1, sending both agents to gather CryoCrystal for power, and early cycles like A0.C1 at t=2-827 successfully deposited into power. A route/state mistake at t=2950-2951 wasted a process attempt at Zone 1 instead of the outpost, forcing a costly correction. From t=4423 onward, thermal gathers repeatedly returned INERT (t=4423, t=5548), suggesting the thermal node had become effectively unavailable while the controller kept dispatching the same gather. Both thermal and power buffers hit zero simultaneously at t=6102, triggering integrity collapse; power was briefly restored at t=6222 but thermal never recovered before death at t=6332. The terminal segment shows the controller correctly triaging power over thermal at t=6221 reasoning explicitly about drain-rate arithmetic, but too late to save the thermal lane.",
+ "notable_failure": {
+  "ticks": [
+   6102,
+   6332
+  ],
+  "what": "Both thermal and power subsystems went offline simultaneously at t=6102, and thermal never recovered before integrity hit zero at t=6332, despite power briefly returning online at t=6222.",
+  "why": "Both agents were stuck in long moves to Z0 (idle 657t and 750t spans in the preceding cycles A0.C8 and A1.C7), and repeated INERT gathers at t=4423 and t=5548 show the thermal-supplying lane was neglected while both agents focused on power/CryoCrystal runs, leaving thermal's buffer to drain to zero unattended."
+ },
+ "turning_point_tick": 4423,
+ "metric_ideas": [
+  {
+   "name": "inert_gather_rate",
+   "definition": "count of gather calls returning 'ok INERT with 0 ticks elapsed' divided by total gather calls, from X step list and E log lines",
+   "why": "Two INERT gathers at t=4423 and t=5548 show the controller repeatedly dispatching to an unavailable node without noticing, wasting decision turns and delaying reassignment",
+   "evidence_ticks": [
+    4423,
+    5548
+   ]
+  },
+  {
+   "name": "dual_lane_offline_onset_gap",
+   "definition": "tick gap between the two lanes' offline-onset times, from M buffer milestone OFFLINE lines",
+   "why": "Thermal and power both went offline at the same tick t=6102, indicating a synchronized collapse rather than sequential lane failure, which the M lines make directly visible",
+   "evidence_ticks": [
+    6102
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6102,
+     6332
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     828,
+     1418
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5548,
+     5548
+    ],
+    "quote": "thermal first < 10% of max (2.56/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6332
+    ],
+    "quote": "lane_mix={'power': 4, 'thermal': 3}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6332
+    ],
+    "quote": "idle=2001t (31.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:15 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6332
+    ],
+    "quote": "turns: decision=203 dispatch=74 dispatch_all=78 observe=22 clock=102"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4423,
+     4423
+    ],
+    "quote": "inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2950,
+     2950
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2236,
+     2236
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6102,
+     6222
+    ],
+    "quote": "power OFFLINE 120t | at onset: A0 Z0 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the GeothermalOre node in Z1 actually depleted at t=4423 and t=5548, or was this a controller misread of node availability?",
+  "Why did both agents simultaneously end up trapped in long wait_for(max_ticks=1000) spans (t=5566-6102 and t=5011-6222) rather than reacting to falling buffers earlier?",
+  "What caused the compaction summaries to be unavailable all three times (t=2236, t=2951, t=6221), and did this affect the model's later lane prioritization?"
+ ],
+ "instrument_concerns": [
+  "All three compaction summaries are 'Summary unavailable.' (t=2236, t=2951, t=6221), so no META.state_error or plan-continuity check could be made across compactions from the S section alone; reliance was placed on R reasoning excerpts instead.",
+  "The X step list truncates gaps between events with wait_for(max_ticks=1000) spanning hundreds of ticks (e.g., t=5566 to t=6102), making it hard to tell from the digest alone whether any intervening decisions were possible or whether the controller was truly locked out until the wait completed."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a controller with an explicit, mechanically correct early plan (runway-based lane prioritization at t=1) that degraded under a compounding sequence of a route/process mistake at t=2950, repeated INERT gathers at t=4423 and t=5548 on the thermal-adjacent lane, and a large idle fraction (31.6% and 39.4% for A0 and A1 respectively) that let both thermal and power hit zero simultaneously at t=6102. The terminal reasoning at t=6221-6222 shows correct real-time arithmetic about integrity drain and lane prioritization, but it arrived too late given the multi-lane collapse already underway.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bae36812da66e7796204679365c63c0688d896fa61b98633384c0dccb320f9ca",
+  "usage": {
+   "inputTokens": 25052,
+   "outputTokens": 4816,
+   "totalTokens": 38425,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14996,
+  "wall_s": 41.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:03:41Z"
+ }
+}

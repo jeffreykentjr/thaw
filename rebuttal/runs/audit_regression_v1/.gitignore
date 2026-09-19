@@ -1,0 +1,6 @@
+# Per-episode sim logs (about 30 KB each), metrics binaries (1.2 to 1.7 MB
+# each, about 70 MB for the run) and step-log traces are kept out of the
+# repository. SHA256SUMS records their digests so a local copy can be verified.
+*/logs/
+*/metrics/
+*/traces/

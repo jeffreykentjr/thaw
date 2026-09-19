@@ -1,0 +1,660 @@
+{
+ "unit_id": "seed-tl_terra_16/terra_LATSTRESS_replay_f4/s210_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1517,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "R.60"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      739
+     ],
+     "quote": "A0.C1 Z0>Z1 26t | gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      78,
+      766
+     ],
+     "quote": "A1.C1 Z0>Z3 15t | gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1251,
+      1517
+     ],
+     "quote": "A0.C3 Z0>Z1 30t | gather x1 node7 ore"
+    },
+    {
+     "ticks": [
+      1082,
+      1517
+     ],
+     "quote": "A1.C3 Z0>Z3 34t | gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1517
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      78,
+      766
+     ],
+     "quote": "deposit x4 power [P 10.0->8.8]"
+    },
+    {
+     "ticks": [
+      1082,
+      1517
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1517
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 2: 1, 4: 1} lane_mix={'thermal': 5, 'biofilter': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1517
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1517
+     ],
+     "quote": "turns: decision=60 dispatch=51 dispatch_all=51 observe=6 clock=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.polling_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1116,
+      1116
+     ],
+     "quote": "t=1116 A0 observe() -> ok +34t [T 5.22 P 0.00 B 7.68]"
+    },
+    {
+     "ticks": [
+      1052,
+      1052
+     ],
+     "quote": "t=1052 A0 process(input_slot=0,station=0) -> started +28t STALE(arrival_bet,age=97)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 35/54 dispatch turns (basis action already ended: 26; arrival bets while basis showed en route: 9; failed among stale: 3; basis age p50=48 max=105 ticks)"
+    },
+    {
+     "ticks": [
+      256,
+      256
+     ],
+     "quote": "STALE basis t=223 showed gather in flight, ended ~t=226"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      452,
+      452
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,ore5,ore5,ore5]"
+    },
+    {
+     "ticks": [
+      1001,
+      1001
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,-,-,-]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1517
+     ],
+     "quote": "idle=1215t (80.1% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1517
+     ],
+     "quote": "idle=1068t (70.4% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      852,
+      954
+     ],
+     "quote": "idle 453t in 7 spans (long: t=755-793,t=797-848,t=852-954,t=970-1052,t=1058-1141,t=1142-1200,t=1211-1250)"
+    },
+    {
+     "ticks": [
+      954,
+      954
+     ],
+     "quote": "t=954 A0 move_to(target_zone=0) -> pending +24t STALE(ended,age=105)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1116,
+      1517
+     ],
+     "quote": "integrity 87.5->0.0 over 15 steps (declining)"
+    },
+    {
+     "ticks": [
+      1425,
+      1517
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.thrash",
+   "evidence": [
+    {
+     "ticks": [
+      767,
+      1081
+     ],
+     "quote": "A1.C2 Z0>Z1>Z3 27t | RETARGET t=826>Z3"
+    },
+    {
+     "ticks": [
+      825,
+      825
+     ],
+     "quote": "t=825 A1 move_to(target_zone=3) -> pending +31t STALE(ended,age=58)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      766,
+      826
+     ],
+     "quote": "A1.C2 Z0>Z1>Z3 27t | RETARGET t=826>Z3"
+    },
+    {
+     "ticks": [
+      766,
+      766
+     ],
+     "quote": "t=766 A1 move_to(target_zone=1) -> pending +26t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      890,
+      890
+     ],
+     "quote": "t=890 power first < 10% of max (1.97/30)"
+    },
+    {
+     "ticks": [
+      1082,
+      1517
+     ],
+     "quote": "A1.C3 Z0>Z3 34t | gather x1 node10 cryo | >Z0 27t | process x1 | deposit x1 power [P 0.0->3.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      1517,
+      1517
+     ],
+     "quote": "t=1517 DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      1396,
+      1396
+     ],
+     "quote": "t=1396 40% T=0.0/30(OFF) P=0.7/30 B=6.6/30 I=40.7"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1425,
+      1425
+     ],
+     "quote": "t=1425 E.17 n_offline 1->2"
+    },
+    {
+     "ticks": [
+      1339,
+      1465
+     ],
+     "quote": "t=1339-1465 thermal OFFLINE 126t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      955,
+      955
+     ],
+     "quote": "t=955 integrity first < 100 (97.75)"
+    },
+    {
+     "ticks": [
+      1116,
+      1517
+     ],
+     "quote": "integrity 87.5->0.0 over 15 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.one_action_per_turn_pipelining_absent",
+   "definition": "Controller issues a single micro-action per turn (one gather slot, one process, one deposit) so a four-slot trip consumes ~14 latency-costing dispatches, making trip duration scale with realized gap rather than with sim durations.",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      739
+     ],
+     "quote": "turns: 14 dispatch, 2 observe, 0 clock, 2 fail"
+    },
+    {
+     "ticks": [
+      222,
+      222
+     ],
+     "quote": "t=222 A0 gather(resource_node=7) -> started +26t STALE(ended,age=42)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.arrival_bet_dispatch",
+   "definition": "Controller dispatches an action assuming an agent will have arrived/finished, betting on transit completion rather than confirming state (basis showed en route).",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "arrival bets while basis showed en route: 9"
+    },
+    {
+     "ticks": [
+      1052,
+      1052
+     ],
+     "quote": "t=1052 A0 process(input_slot=0,station=0) -> started +28t STALE(arrival_bet,age=97)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.terminal_no_tool_turn",
+   "definition": "In the terminal segment the controller spends a latency-costing turn producing prose without a tool call.",
+   "evidence": [
+    {
+     "ticks": [
+      1500,
+      1500
+     ],
+     "quote": "t=1500 CTRL thinking() -> no_tool_call valid=false +35t [T 2.14 P 0.00 B 5.44]"
+    },
+    {
+     "ticks": [
+      1500,
+      1500
+     ],
+     "quote": "Thermal was restored, but power remains offline and integrity is critically low."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clean lane split (A0 to thermal via ore at Z1, A1 to power via cryo at Z3) and two full four-slot batches, but every slot was gathered, processed and deposited as a separate latency-costing turn, so at t=67-739 the first A0 cycle alone consumed '14 dispatch' turns against a 50-tick loop. With realized_gap=26.38 and 35/54 dispatches on a stale basis (E.2 at t=0, basis age p50=48 max=105), both agents sat idle most of the episode (A0 idle=1215t 80.1%, A1 idle=1068t 70.4%), and power fell below 10 percent at t=890 and went offline at t=955 while A0 was still in transit. After that interval closed at t=1024, the controller never rebuilt any lane: A0.C3 (t=1251) and A1.C3 (t=1082) each carried one slot, and power went offline again at t=1116 and t=1425 while thermal collapsed at t=1339. Integrity bled from t=955 (97.75) to 0.00 at t=1517, and the last turn before death was a no-tool prose reply at t=1500 that correctly diagnosed the state without acting; mechanics errors were few (t=256, t=452, t=1001), so this loss is a throughput and clock-economy failure rather than a rules failure.",
+ "notable_failure": {
+  "ticks": [
+   1082,
+   1517
+  ],
+  "what": "After power's first offline interval closed at t=1024, the controller reverted to single-slot trips for the binding lane: A1.C2 and A1.C3 each 'gather x1 node10 cryo' delivering 'deposit x1 power [P 0.0->3.0]', i.e. ~3 units per ~400-tick cycle against a 0.03936 drain.",
+  "why": "At realized_gap 26.38 each dispatch costs ~26 ticks of world time, so a one-slot trip carries nearly the same latency overhead as a four-slot trip for a quarter of the goods; power could never regain runway and went offline again at t=1116 and t=1425, driving integrity to 0.00 at t=1517."
+ },
+ "turning_point_tick": 955,
+ "metric_ideas": [
+  {
+   "name": "slots_per_dispatch_turn",
+   "definition": "Total gathered slots delivered divided by dispatch turns spent on that agent's cycle (from T cycle 'gather xN' and per-cycle 'turns: N dispatch'), aggregated per episode.",
+   "why": "This episode's first cycle spent 14 dispatches for 4 slots; late cycles spent 5 dispatches for 1 slot, showing throughput collapse invisible in gathers_per_trip alone.",
+   "evidence_ticks": [
+    67,
+    1251
+   ]
+  },
+  {
+   "name": "post_recovery_batch_regression",
+   "definition": "Mean slots per trip in the window after the first offline interval closes (M offline end tick) minus mean slots per trip before it, from the T cycle table.",
+   "why": "Batch size fell from 4 to 1 after the t=1024 power recovery, which preceded the second and fatal offline at t=1116.",
+   "evidence_ticks": [
+    1024,
+    1116
+   ]
+  },
+  {
+   "name": "binding_lane_deposit_deficit_rate",
+   "definition": "For the largest-drain lane, deposited units per 1000 ticks from deposit lines minus drain_rate*1000 from the header lane spec, computed in rolling windows.",
+   "why": "Power received 6 deposits over 1517 ticks against 0.03936 drain, a structural deficit visible from t=604 onward well before the first offline at t=955.",
+   "evidence_ticks": [
+    604,
+    955
+   ]
+  },
+  {
+   "name": "stale_arrival_bet_share",
+   "definition": "Count of STALE(arrival_bet) dispatch flags divided by all dispatch turns (E.2 breakdown plus per-step STALE tags).",
+   "why": "9 of 54 dispatches were arrival bets with basis ages up to 97 ticks, and these coincide with the failed preconditions and wasted turns.",
+   "evidence_ticks": [
+    1052,
+    1308
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1517,
+     1517
+    ],
+    "quote": "t=1517 DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1517
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 2: 1, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1024,
+     1024
+    ],
+    "quote": "t=1024 30% T=7.4/30 P=3.0/30 B=8.7/30 I=87.5"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     603,
+     603
+    ],
+    "quote": "t=603 A0 deposit(target=0,slot=0) -> success +21t STALE(ended,age=42) [T 14.50 P 7.23 B 13.33]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1517
+    ],
+    "quote": "idle=1215t (80.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     350,
+     700
+    ],
+    "quote": "dispatch=15 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1 | dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 35/54 dispatch turns (basis action already ended: 26; arrival bets while basis showed en route: 9; failed among stale: 3; basis age p50=48 max=105 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1517
+    ],
+    "quote": "config=latstress_1x arm=replay 16.0Hz effort=low seed=210"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1517
+    ],
+    "quote": "turns: decision=60 dispatch=51 dispatch_all=51 observe=6 clock=0 get_rules=0 no_tool=1 fail=3"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     955,
+     1024
+    ],
+    "quote": "t=955-1024 power OFFLINE 69t | at onset: A0 R0>Z0@0.07 move:pending, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1517
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 1, 2: 1, 4: 1} lane_mix={'thermal': 5, 'biofilter': 2} mean_cycle=483t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the tool surface permit multi-slot gather or batched deposit in one call, or is the one-action-per-turn pattern forced by the API (this determines whether EMG.one_action_per_turn_pipelining_absent is a model choice)?",
+  "Why did A1 move_to(zone=1) at t=766 and then retarget to zone 3 at t=826 - was the zone 1 dispatch a stated plan change or an error?",
+  "Was the t=1500 no_tool_call turn a refusal or a truncated tool call, and did it consume the same 35-tick latency as a normal turn?",
+  "Exact per-lane deposit unit amounts (the digest shows buffer deltas of ~3.0 per deposit but not the goods-to-buffer conversion) to compute R1 supply rates precisely.",
+  "Whether the 595t/621t idle spans in cycle C1 reflect agents genuinely stopped or merely awaiting the next single-slot command (the idle threshold is 3t of a 50t loop)."
+ ],
+ "instrument_concerns": [
+  "Replay arm at realized_gap=26.38 versus the LATSTRESS holdable gap ~8.8: the config is certified unsurvivable at this gap, so much of the loss is clock-imposed rather than controller-chosen.",
+  "35/54 dispatches carried a STALE basis with age p50=48 max=105 ticks; the harness advances the world by controller latency, so the observation the model reasoned from was already invalid at dispatch time and the three failed preconditions (t=256, t=452, t=1001) are all attributable to that staleness.",
+  "Idle fractions (80.1% / 70.4%) are computed against a 3t threshold on a 50t loop, so they largely measure gap-induced command starvation rather than controller inactivity.",
+  "The E.2 line counts 54 dispatch turns while the H header reports dispatch=51; this discrepancy should be reconciled before using either as a denominator.",
+  "The step list appears complete (61 turns per E.1) with warnings=0 and no compaction, so no truncation concerns for this episode."
+ ],
+ "confidence": "high",
+ "reader_notes": "Both DEATH.single_lane_starvation(power) and DEATH.multi_lane_collapse are coded: power is the named killing lane at t=1517 while biofilter sat near 19 percent (below the 25 percent clause of the single-lane rule), and n_offline reached 2 at t=1425 with thermal offline t=1339-1465 but back online at t=1465, so the strict at-death multi-lane condition cannot be settled from the digest. COORD.symmetric was dropped as unsupported; the lane_mix summaries support role_split_lane. R4 and R9 are met on the merits (no banking to cap while another lane was short; only 3 failures in 60 decisions, all stale-basis), so this episode separates adequate mechanics from inadequate throughput under the clock.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8c6930c518240d9855ab8a8136fd8ef724c158b5e6821b563b1d4e3934dfdb76",
+  "usage": {
+   "inputTokens": 8430,
+   "outputTokens": 8289,
+   "totalTokens": 25276,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.62188,
+  "wall_s": 84.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:49:48Z"
+ }
+}

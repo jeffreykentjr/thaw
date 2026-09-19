@@ -1,0 +1,537 @@
+{
+ "unit_id": "seed-p_lshort_r6/terra_LATSHORT_replay_f1/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      23,
+      378
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      379,
+      658
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2213,
+      2524
+     ],
+     "quote": "gather x2 node11x2 cryo 5u"
+    },
+    {
+     "ticks": [
+      2525,
+      2692
+     ],
+     "quote": "gather x1 node11 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      914,
+      914
+     ],
+     "quote": "Z3 crystal node is depleted from 80 to roughly 38 but regenerates slowly"
+    },
+    {
+     "ticks": [
+      2693,
+      2866
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=14 slots/trip={1: 6, 2: 1, 4: 7} lane_mix={'power': 33, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=13 slots/trip={1: 3, 2: 2, 3: 1, 4: 7} lane_mix={'thermal': 18, 'biofilter': 14, 'power': 6}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "decision=318 dispatch=274 dispatch_all=274 observe=38"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      185,
+      185
+     ],
+     "quote": "A0 deposit(target=1,slot=0) -> failed_precondition [target does not accept this item type] valid=false | at Z0; inv [cryo5,cryo5,cryo5,cryo5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=164); STALE basis t=164 showed process in flight, ended ~t=169"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      257,
+      257
+     ],
+     "quote": "A0 deposit(target=0,slot=1) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,cryo5,cryo5,cryo5]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1814,
+      1814
+     ],
+     "quote": "It had movement accidentally interrupted: I mistakenly tried Process while still on-route, which failed precondition and stopped movement."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      914,
+      914
+     ],
+     "quote": "Processing outputs often relocate into the first empty inventory slot (typically slot 0), so inspect depositable slots or target slot 0 rather than assuming the input slot holds output."
+    },
+    {
+     "ticks": [
+      2743,
+      2743
+     ],
+     "quote": "When processing a raw item with spare inventory slots, output does NOT always replace input slot; it may occupy another free slot (often slot 1 or 2)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      914,
+      914
+     ],
+     "quote": "Agent 0: Power lane. Travels Z0 \u2194 Z3, gathers CryoCrystal node 10, processes to FuelRods and deposits."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      2743,
+      2846
+     ],
+     "quote": "power OFFLINE 103t | at onset: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      3000,
+      3105
+     ],
+     "quote": "power OFFLINE 105t | at onset: A0 Z3 move:success, A1 Z0 process"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      3224,
+      3260
+     ],
+     "quote": "thermal OFFLINE 36t | at onset: A0 Z0 process:started, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      3181,
+      3243
+     ],
+     "quote": "power OFFLINE 62t | at onset: A0 Z1 gather, A1 R3>Z0@0.09 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2743,
+      2743
+     ],
+     "quote": "integrity first < 100 (96.25)"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "integrity floor 27.29"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      2743,
+      2846
+     ],
+     "quote": "power OFFLINE 103t | at onset: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      2846,
+      2846
+     ],
+     "quote": "power back ONLINE (offline since t=2743)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_stale_success_rate",
+   "definition": "A large share of dispatches carry a STALE flag but still succeed, indicating the basis-age gap is systematically large yet often harmless.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 174/280 dispatch turns (basis action already ended: 132; arrival bets while basis showed en route: 42; failed among stale: 5; basis age p50=20 max=106 ticks)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a stable two-lane loop for most of the episode, with A0 on power (Z3 cryo) and A1 on thermal+biofilter (Z1 ore/xeno) using full four-slot batches through t=1961, e.g. at t=1596-1960 A0.C6 still gathering x4. Node depletion at Z3 forced A0 to shift to the farther Z4 node by t=1596-1960, and batch sizes shrank from x4 to x2 to x1 as the power lane became critical around t=2213-2692. Despite an explicit emergency plan at t=2743 (S.3) to send A0 on a short Z3 trip to save power, the lane still went offline three separate times (t=2743-2846, t=3000-3105, t=3181-3243) and thermal joined it offline twice near the end (t=2965-2972, t=3224-3260, t=3389-3445), driving integrity down to 27.29 by t=3500. The episode nonetheless reached the horizon as a win, though with a badly eroded integrity margin and unresolved lane instability in the terminal segment through t=3500.",
+ "notable_failure": {
+  "ticks": [
+   2743,
+   3474
+  ],
+  "what": "Power lane cycled offline four separate times (t=2743-2846, t=3000-3105, t=3181-3243, t=3474-3500) after node depletion forced longer-haul, lower-yield gathers, and integrity fell from 100 to 27.29.",
+  "why": "Node 10 at Z3 was over-harvested early (depleted from 80 to ~17 per S.2 at t=1814), forcing a shift to the distant, lower-quality node 11 at Z4, which lengthened power resupply cycles; when the controller reverted to short Z3 trips (S.3 at t=2743) the node had not recovered enough to sustain deposits, and batch sizes shrank to 1-2 slots, insufficient to outpace the power drain."
+ },
+ "turning_point_tick": 1814,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_success_rate",
+   "definition": "fraction of STALE-flagged dispatches that nonetheless succeed, computed from the E.2 stale-dispatch summary and per-dispatch STALE flags in the step list",
+   "why": "This episode shows 174/280 dispatches flagged STALE with only 5 failing among them, suggesting staleness alone is a weak failure predictor and a success-conditioned rate would better isolate risky staleness",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "batch_shrink_recovery_lag",
+   "definition": "ticks between first sub-4 batch size on a lane and the lane's first offline event, from the trip table and M offline lines",
+   "why": "The power lane shrank to batch x2/x1 around t=2213-2692 well before its first offline at t=2743, suggesting batch shrink is a leading indicator of coming lane failure",
+   "evidence_ticks": [
+    2213,
+    2743
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2743,
+     2846
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2525,
+     2692
+    ],
+    "quote": "gather x1 node11 cryo"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3181,
+     3260
+    ],
+    "quote": "integrity 62.9->41.6 over 9 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "lanes=T:20/21@0.024 P:25/30@0.03936 B:20/20@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=2569t (73.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:13 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 174/280 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     914,
+     914
+    ],
+    "quote": "No corruption, threats, or thaw progression observed yet (all zones thaw 0.0)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2425,
+     2425
+    ],
+    "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2743,
+     2743
+    ],
+    "quote": "Agent 0 was just dispatched from Z0 to **Z3** (route R3) to gather the high-quality CryoCrystal node 10, rather than Z4."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "integrity floor 27.29"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latshort_1x arm=replay 6.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the shift from Z3 node 10 to Z4 node 11 at t=1596-1960 a controller decision or forced by depletion below a gather threshold?",
+  "Do the STALE arrival_bet flags correlate with the eventual failed_precondition deposits at t=2425 and t=2484, or are they independent?",
+  "What was the exact node 10 regeneration rate that made the t=2743 emergency short-trip plan insufficient to avert repeated power outages?"
+ ],
+ "instrument_concerns": [
+  "High STALE dispatch rate (174/280) suggests the replay clock's latency-driven basis staleness is pervasive in this arm, though most stale dispatches still succeeded, which may understate its practical harm in aggregate metrics.",
+  "The digest's E.2 stale summary and per-dispatch STALE flags in the step list overlap in coverage but are reported separately, which could double-count staleness if not reconciled in back-filled metrics."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a win but with severe integrity erosion (100 -> 27.29) driven by repeated power and thermal outages in the last ~750 ticks, following a node-depletion-forced strategy shift at t=1596-1960/t=1814 and batch shrinkage under pressure. The compaction summaries (S.1-S.3) show good plan continuity and explicit mistake admission but persistent slot-misread mechanics errors recur even after being named as a lesson (t=914, t=1814, t=2743 all restate similar corrections), suggesting the meta-commentary did not translate into fixed behavior.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3b9bef91bdc3052af38a119a57eca83c408fa6c5d75f7353cbc0835e3d31011b",
+  "usage": {
+   "inputTokens": 29627,
+   "outputTokens": 5285,
+   "totalTokens": 51386,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.1731,
+  "wall_s": 47.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:39:59Z"
+ }
+}

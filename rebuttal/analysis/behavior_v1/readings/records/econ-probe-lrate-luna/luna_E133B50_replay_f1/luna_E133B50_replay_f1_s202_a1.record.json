@@ -1,0 +1,598 @@
+{
+ "unit_id": "econ-probe-lrate-luna/luna_E133B50_replay_f1/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      8,
+      723
+     ],
+     "quote": "gather x4 node8x4 xeno 15u"
+    },
+    {
+     "ticks": [
+      724,
+      1594
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=24 slots/trip={0: 1, 1: 6, 2: 6, 4: 11} lane_mix={'biofilter': 28, 'thermal': 33, 'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=20 slots/trip={0: 1, 1: 1, 2: 2, 3: 3, 4: 12, 5: 1} lane_mix={'power': 63, 'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      3
+     ],
+     "quote": "t=3 0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0"
+    },
+    {
+     "ticks": [
+      8,
+      723
+     ],
+     "quote": "Z0>Z1 271t | gather x4 node8x4 xeno 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=4494 dispatch=478 dispatch_all=478 observe=4015"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      16098,
+      16436
+     ],
+     "quote": "longest consecutive observe run: 90 turns, 338 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17912,
+      17912
+     ],
+     "quote": "Agent 0 is clean, idle in outpost Z0, empty inventory, full energy. It has no in-flight action."
+    },
+    {
+     "ticks": [
+      17971,
+      17995
+     ],
+     "quote": "A1 observe() -> ok +2t [T 23.14 P 31.62 B 29.66]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      15801,
+      17258
+     ],
+     "quote": "Z0>Z1>Z6 891t | RETARGET t=15842>Z6 | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      16664,
+      16664
+     ],
+     "quote": "Agent 1 is clean, empty inventory, energy ~75.3, stationary in Z6 after completing its move."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      303,
+      303
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight (est end t=316)"
+    },
+    {
+     "ticks": [
+      1600,
+      1600
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=1673)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2756,
+      2756
+     ],
+     "quote": "STALE basis t=2750 showed gather in flight, ended ~t=2752"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 35/479 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      292,
+      292
+     ],
+     "quote": "Plan: maintain the outpost by running parallel resource loops. Agent 0 is assigned to biofilter/thermal support from Zone 1; Agent 1 is assigned to power support from Zone 3."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      2855,
+      2855
+     ],
+     "quote": "One attempted gather when inventory was full failed harmlessly and did not disrupt the plan."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      12185,
+      12376
+     ],
+     "quote": "node 9 regenerated to 5.0"
+    },
+    {
+     "ticks": [
+      7897,
+      7897
+     ],
+     "quote": "Buffers: Thermal ~28.58/50, Power ~35.35/50, Biofilter ~43.86/50."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.buffer_coasting_endgame",
+   "definition": "Near the horizon, the controller deliberately stops gathering and only issues observes because buffers are judged sufficient to reach the end without further work.",
+   "evidence": [
+    {
+     "ticks": [
+      16017,
+      16017
+     ],
+     "quote": "Continue issuing Observe calls to advance time, preserving both agents' in-flight movement; only return/process/deposit if a future observation shows it is needed."
+    },
+    {
+     "ticks": [
+      17912,
+      17912
+     ],
+     "quote": "Avoid issuing movement/gather/process commands now; only Observe."
+    }
+   ]
+  },
+  {
+   "code": "EMG.no_tool_call_end_stall",
+   "definition": "Repeated no_tool_call events cluster near end of episode, indicating model replying without issuing a tool call rather than acting.",
+   "evidence": [
+    {
+     "ticks": [
+      16440,
+      17363
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 4086)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with the controller establishing a clean two-agent role split at t=292, Agent 0 on biofilter/thermal via Zone 1 and Agent 1 on power via Zone 3, which persists with only lane rebalancing (e.g. switching to Z2/Z4 fallback nodes around t=7897 and t=1752) through most of the run. Both agents batch at 4 slots per trip for the bulk of cycles (e.g. t=8-723, t=724-1594), keeping buffers comfortably above 20 percent of cap through t=14398 (80% milestone at T=36.0/50, P=41.9/50, B=37.9/50). Around t=15801 both agents are retargeted to the newly-thawed Zone 6 (RETARGET t=15842>Z6), but these trips are aborted with no gather (t=15801-17258, t=15805-17311), after which the controller switches into an explicit end-game coasting mode from roughly t=16017 onward, issuing observe-only turns because buffers were judged sufficient for the remaining horizon (t=17912 'Avoid issuing movement/gather/process commands now; only Observe'). The longest observe run of 90 turns spans t=16098-16436, and the terminal ten turns from t=17971-18000 are all observes with slowly draining but healthy buffers (T 23.02-23.14, P 31.42-31.62, B 29.61-29.66). The episode reaches the horizon at t=18000 with integrity at 100 throughout and no offline interval recorded in the M milestones.",
+ "notable_failure": {
+  "ticks": [
+   15801,
+   17311
+  ],
+  "what": "Both agents were retargeted to Zone 6 mid-episode (RETARGET t=15842>Z6, RETARGET t=15846>Z6) but the resulting trips were aborted with no gather, producing long idle spans (178t and 412t) instead of productive output.",
+  "why": "The controller attempted to use the newly-unlocked Zone 6 node but mis-executed the trip, wasting hundreds of ticks of agent time near the end of the episode without any resource yield."
+ },
+ "turning_point_tick": 15801,
+ "metric_ideas": [
+  {
+   "name": "endgame_coast_onset_tick",
+   "definition": "The tick after which the controller ceases issuing gather/process/deposit commands and relies solely on buffered runway to reach horizon, detectable from S summaries stating 'do not gather/process/deposit unless...' combined with zero subsequent dispatch actions of those types.",
+   "why": "This episode shows the controller explicitly switching to observe-only coasting from about t=16017 to t=18000, a distinct late-episode strategy shift worth quantifying separately from active service.",
+   "evidence_ticks": [
+    16017,
+    16664,
+    17300,
+    17912
+   ]
+  },
+  {
+   "name": "aborted_trip_tick_cost",
+   "definition": "Ticks spent (idle + travel) on cycles marked ABORTED with no gather divided by total episode ticks, from the T trip table.",
+   "why": "Two aborted Zone 6 trips (t=15801-17258, t=15805-17311) consumed roughly 1600 and 1500 ticks respectively without any resource yield, a measurable inefficiency.",
+   "evidence_ticks": [
+    15801,
+    17258,
+    15805,
+    17311
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=23.0/50 P=31.4/50 B=29.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     8,
+     723
+    ],
+    "quote": "gather x4 node8x4 xeno 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7200,
+     7200
+    ],
+    "quote": "t=7200 40% T=32.0/50 P=33.0/50 B=45.4/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12376,
+     12376
+    ],
+    "quote": "Buffers approximately Thermal 40.2/50, Power 46.6/50, Biofilter 39.6/50."
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16098,
+     16436
+    ],
+    "quote": "longest consecutive observe run: 90 turns, 338 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:27 A1:27"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=4494 dispatch=478 dispatch_all=478 observe=4015"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15801,
+     17258
+    ],
+    "quote": "Z0>Z1>Z6 891t | RETARGET t=15842>Z6 | ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 35/479 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     292,
+     292
+    ],
+    "quote": "Plan: maintain the outpost by running parallel resource loops. Agent 0 is assigned to biofilter/thermal support from Zone 1; Agent 1 is assigned to power support from Zone 3."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3,
+     3
+    ],
+    "quote": "t=3 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x arm=replay"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exactly happened during the two ABORTED Zone 6 trips (t=15801-17258, t=15805-17311) that prevented any gather from occurring?",
+  "Were the deposits classified as bank_to_max actually mistakes given the episode's comfortable overall buffer margins, or was this appropriate given the sufficiently loose economy?",
+  "What proportion of the 4015 observe turns were zero-state-change polling versus necessary monitoring of in-flight actions?"
+ ],
+ "instrument_concerns": [
+  "The digest does not show step-list level detail for the aborted Zone 6 cycles (A0.C23, A1.C19), making it hard to determine the precise cause of the abort beyond the RETARGET note.",
+  "High observe count (4015 of 4494 decision turns) combined with STALE dispatch flags (35/479) suggests possible clock/latency interaction effects on decision quality, but the digest doesn't fully attribute causation.",
+  "R.* reasoning entries are sparse and clustered near the end of the episode, so early-episode model reasoning cannot be directly assessed from R section alone."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a win with integrity at 100 throughout (WIN.clean candidate), achieved via a stable early/mid-game role split and batch-4 gathering, followed by an explicit and somewhat wasteful endgame coasting strategy once the model judged buffers sufficient. The Zone 6 unlock attempt near t=15800 was not exploited productively despite ADAPT.unlock_used being nominally present (agents did reach Z6), underscoring a mismatch between reactivity (R8) intent and execution outcome.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c8bde8739fea4102d90f93a4eb6fe5d3222707bc68333aa24d93d0e3c2bccd2d",
+  "usage": {
+   "inputTokens": 74170,
+   "outputTokens": 5567,
+   "totalTokens": 88294,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.30858,
+  "wall_s": 49.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:08:45Z"
+ }
+}

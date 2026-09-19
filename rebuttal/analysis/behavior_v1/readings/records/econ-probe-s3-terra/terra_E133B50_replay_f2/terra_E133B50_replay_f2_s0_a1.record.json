@@ -1,0 +1,581 @@
+{
+ "unit_id": "econ-probe-s3-terra/terra_E133B50_replay_f2/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      78,
+      896
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      897,
+      1773
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      11695,
+      12114
+     ],
+     "quote": "gather x1 node9 ore 5u"
+    },
+    {
+     "ticks": [
+      15930,
+      18000
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      9563,
+      10278
+     ],
+     "quote": "gather x2 node7 node8 ore/xeno 10u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      78,
+      896
+     ],
+     "quote": "deposit x4 power [P 19.2->29.7]"
+    },
+    {
+     "ticks": [
+      7198,
+      7198
+     ],
+     "quote": "t=7198 40% T=43.0/50 P=36.0/50 B=35.4/50 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      16917,
+      16917
+     ],
+     "quote": "the outpost is completely safe and requires no more resource trips to survive through tick 18000"
+    },
+    {
+     "ticks": [
+      17991,
+      17991
+     ],
+     "quote": "t=17991 A0 observe() -> ok +5t [T 20.04 P 14.46 B 32.62]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1403,
+      1403
+     ],
+     "quote": "Maintain dedicated lanes: agent 0 generally handles bio/thermal Z1 as required; agent 1 power Z3."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "turns: decision=2212 dispatch=438 dispatch_all=441 observe=1763"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      16475,
+      17562
+     ],
+     "quote": "longest consecutive observe run: 131 turns, 1087 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.get_rules_as_clock",
+   "evidence": [
+    {
+     "ticks": [
+      2627,
+      2627
+     ],
+     "quote": "`get_rules` calls were used merely to advance time without interrupting work; observations are better for state."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1711,
+      1711
+     ],
+     "quote": "STALE basis t=1705 showed process in flight, ended ~t=1706"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      10173,
+      10173
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=10198)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      16917,
+      16917
+     ],
+     "quote": "Z5/Z6 resources remain inaccessible because thaw shows 0.0."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      881,
+      881
+     ],
+     "quote": "Agent 0 is the power lane: hauled four full CryoCrystal slots from Z3, processed/deposited them as FuelRods."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      9436,
+      9436
+     ],
+     "quote": "Third partial ore gathering was accidentally interrupted exactly at completion threshold because move was sent too soon; no third slot was obtained."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1956,
+      1956
+     ],
+     "quote": "Processing can be performed while an agent is technically on a route, but it **interrupts/stalls movement** and strands it at route progress until a new Move is issued."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      15516,
+      15516
+     ],
+     "quote": "t=15516 S.24 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.self_corrected_route_belief",
+   "definition": "the model states an incorrect mechanic belief in one summary and corrects it in a later summary based on observed evidence.",
+   "evidence": [
+    {
+     "ticks": [
+      12692,
+      12692
+     ],
+     "quote": "Important movement behavior correction: `move_to(target_zone=...)` only travels the current route edge; multi-edge paths do NOT automatically continue despite the prompt/summary claim."
+    },
+    {
+     "ticks": [
+      13182,
+      13182
+     ],
+     "quote": "Key movement clarification: despite earlier confusion, a `move_to(target_zone=...)` with a multi-edge destination did continue Agent1 from Z4\u2192Z3\u2192Z0 automatically on its last return."
+    }
+   ]
+  },
+  {
+   "code": "EMG.conservative_coast_estimate",
+   "definition": "the model computes projected end-of-horizon buffer levels under a worst-case drain multiplier to justify ceasing resource trips.",
+   "evidence": [
+    {
+     "ticks": [
+      16917,
+      16917
+     ],
+     "quote": "Even assuming the maximum stated 1.5x drain multiplier applies every remaining tick, required buffers are approximately Thermal 8.34, Power 13.68, Biofilter 3.84."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established explicit lane roles early (t=881, agent 0 power/agent 1 thermal-later-relabeled) and kept both agents cycling four-slot hauls through most of the mid-game (t=3328-9589 shows repeated gather x4 cycles). Around t=8357 both agents shift to smaller batches (gather x2, x1) as the near nodes (Z1, Z3) deplete faster than they regenerate, producing STALE dispatch flags (t=1711, t=7156) and several interrupted in-flight actions (t=9239, t=10173, t=14191). Despite dozens of no_tool_call events clustered around t=9652-9976 and one unavailable compaction summary at t=15516, buffers never dropped below the mid-20s (t=16194 90% shows T=29.0 P=26.2 B=36.7), and integrity stayed at 100.0 throughout (t=18000). From roughly t=14400 onward the controller recognized sufficient runway and coasted with pure observe polling (t=16917 'no more resource trips to survive through tick 18000'), ending with a long final idle span of 674 ticks (t=14867-15541) and reaching the horizon cleanly at t=18000.",
+ "notable_failure": {
+  "ticks": [
+   10173,
+   10198
+  ],
+  "what": "A0 issued a process command to the same slot while a prior process was still in flight, interrupting it (t=10173, est end t=10198), and the same agent immediately re-attempted a different slot target moments later (t=10180).",
+  "why": "The controller's mental model of when it was safe to issue a new process command lagged the true completion time, repeatedly causing self-inflicted interrupts of in-flight actions, wasting processing progress and turns."
+ },
+ "turning_point_tick": 14598,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of E-log lines flagged STALE divided by total dispatch turns (from E.2 aggregate and per-line STALE flags)",
+   "why": "This episode shows 70/449 dispatch turns flagged stale (E.2), correlating with several failed_precondition events (E.7, E.8, E.20, E.49) and quantifying clock-driven mechanics errors distinct from model reasoning errors",
+   "evidence_ticks": [
+    0,
+    1711,
+    7156,
+    14108
+   ]
+  },
+  {
+   "name": "coast_margin_ratio",
+   "definition": "ratio of projected end-of-horizon buffer (computed from base drain and remaining ticks) to buffer_max at the tick the controller stops dispatching resource trips",
+   "why": "The model explicitly computed this ratio at t=16917 and t=17473 to justify halting all gathering, a decision-quality behavior not captured by existing rubric metrics",
+   "evidence_ticks": [
+    16917,
+    17473
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=20.0/50 P=14.4/50 B=32.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={1: 1, 2: 8, 4: 10}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     16194,
+     16194
+    ],
+    "quote": "t=16194 90% T=29.0/50 P=26.2/50 B=36.7/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3328,
+     4227
+    ],
+    "quote": "deposit x4 power [P 35.0->45.8]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14598,
+     18000
+    ],
+    "quote": "idle 674t in 1 spans (long: t=14867-15541)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:30 A1:30"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 70/449 dispatch turns (basis action already ended: 49; arrival bets while basis showed en route: 21; failed among stale: 5; basis age p50=10 max=943 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     17473,
+     17473
+    ],
+    "quote": "thaw 0.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10173,
+     10173
+    ],
+    "quote": "INTERRUPT A0 process dispatched while process in flight (est end t=10198)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15516,
+     15516
+    ],
+    "quote": "t=15516 S.24 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13,
+     13
+    ],
+    "quote": "t=13 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What did the raw step list show around t=9652-9976 no_tool_call sequence -- was this a model API failure or an actual empty response?",
+  "Did the aborted A1.C18 cycle at t=15535-15929 result from a mistaken retarget, and what was the original intended zone?",
+  "Was the summary_unavailable at t=15516 caused by an infra fault or a token overflow specific to that compaction?"
+ ],
+ "instrument_concerns": [
+  "Compaction summary at t=15516 is unavailable, leaving a gap in the model's stated plan right before the terminal coast phase begins",
+  "The digest's terminal segment (t=17771-18000) only shows agent 0 observing; agent 1's state during the same window is not itemized, limiting idle-agent verification",
+  "Multiple no_tool_call events (t=9652-9976, t=14747-14795) suggest tool-call parsing or API hiccups rather than deliberate model behavior, which could inflate observe/turn counts"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clean win with no offline intervals; the model's own compaction summaries are unusually detailed and self-correcting (e.g., the move_to multi-edge belief flip-flop at t=12692 and t=13182), which is a rich source for META codes. The episode also shows an explicit, well-reasoned decision to stop gathering entirely once buffers are judged sufficient (t=16917, t=17473), a form of endgame optimization not directly named in the codebook. Dropped ERR.energy_stall because no digest line contained a verbatim quote supporting it.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ff952819f70180113baa23bff19b88dddb525d5629e85651439e997c7a53647b",
+  "usage": {
+   "inputTokens": 45208,
+   "outputTokens": 5302,
+   "totalTokens": 59067,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.45136,
+  "wall_s": 48.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:13:41Z"
+ }
+}

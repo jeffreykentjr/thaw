@@ -1,0 +1,466 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E133B50_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4994,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      793
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      794,
+      1833
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4159,
+      4994
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4159,
+      4994
+     ],
+     "quote": "t=4159 integrity first < 100 (83.99)"
+    },
+    {
+     "ticks": [
+      4994,
+      4994
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1573,
+      3013
+     ],
+     "quote": "thermal first < 10% of max (4.94/50)"
+    },
+    {
+     "ticks": [
+      2,
+      4994
+     ],
+     "quote": "lane_mix={'power': 7}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1598,
+      1598
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2882,
+      3013
+     ],
+     "quote": "A1 advance_ticks(ticks=40) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2252,
+      2275
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [agent is on a route; must be in a zone to deposit]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      2222,
+      2222
+     ],
+     "quote": "gather(resource_type=CryoCrystal) -> started STALE(arrival_bet,age=182)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2040,
+      2040
+     ],
+     "quote": "The power subsystem has the shortest runway, so I prioritize it. Both agents operate in parallel: one gathers in zone 3, the other in zone 4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      4255,
+      4255
+     ],
+     "quote": "The thermal subsystem is offline and needs attention soon."
+    },
+    {
+     "ticks": [
+      4255,
+      4255
+     ],
+     "quote": "Agent 0: Zone 3 (CryoCrystal for power)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      4994
+     ],
+     "quote": "lane_mix={'power': 7}"
+    },
+    {
+     "ticks": [
+      3,
+      4994
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4994
+     ],
+     "quote": "turns: decision=165 dispatch=48 dispatch_all=51 observe=18 clock=93"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhaustion_recovery_polling",
+   "definition": "controller repeatedly issues advance_ticks/process calls to an exhausted agent, misjudging the energy threshold needed to act",
+   "evidence": [
+    {
+     "ticks": [
+      1650,
+      1701
+     ],
+     "quote": "Agent 1 has now recovered to 15.17 energy, which should be sufficient to process."
+    }
+   ]
+  },
+  {
+   "code": "EMG.thermal_ignored_for_power_focus",
+   "definition": "the controller's stated plan and every observed dispatch route CryoCrystal exclusively to power, leaving thermal unserved until it drains to zero",
+   "evidence": [
+    {
+     "ticks": [
+      1573,
+      1573
+     ],
+     "quote": "thermal first < 25% of max (12.14/50)"
+    },
+    {
+     "ticks": [
+      4159,
+      4159
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=1 and dedicated both agents to gathering CryoCrystal for FuelRod deposits into power throughout the episode (lane_mix power:7 and power:3 in the two agent summaries), but this single-lane focus meant thermal was never served and crossed offline at t=4159. Agent 1 suffered a severe energy stall from roughly t=1598 to t=3053, repeatedly failing process and advance_ticks calls while exhausted, wasting hundreds of ticks that could have gone toward diversifying deposits. A route-precondition failure loop at t=2252-2275 further wasted controller turns while agent 0 sat mid-route unable to deposit. Once thermal went offline at t=4159, integrity fell continuously (t=4159 to t=4994) with no reassignment to thermal ever attempted, and the episode ended in death at t=4994 with thermal as the sole offline killing lane while power (14.1) and biofilter (10.4) remained above zero.",
+ "notable_failure": {
+  "ticks": [
+   4159,
+   4994
+  ],
+  "what": "Thermal buffer reached zero at t=4159 and the controller never redirected gathering effort to a thermal-producing resource; the last dispatches at t=4255-4446 continued to send both agents to zones 3/4 for CryoCrystal (power lane) even as biofilter also dropped to 9.8/50",
+  "why": "The controller's plan, stated explicitly in both compaction summaries (t=2040, t=3278), fixated on power's runway calculation from t=1 and never revisited thermal's drain even after it crossed below 25% at t=1573 and 10% at t=3013, so no corrective action existed before thermal hit zero and integrity bled to death"
+ },
+ "turning_point_tick": 4159,
+ "metric_ideas": [
+  {
+   "name": "single_lane_dispatch_fraction",
+   "definition": "fraction of all deposits routed to one lane versus total deposits across all lanes, computed from lane_mix fields in agent summaries",
+   "why": "this episode shows near-total (10 of 10) deposits going to power while thermal never received any, directly explaining the death by neglect",
+   "evidence_ticks": [
+    1,
+    4994
+   ]
+  },
+  {
+   "name": "exhaustion_recovery_turn_cost",
+   "definition": "count of consecutive failed dispatches (process/wait_for/advance_ticks) issued to an agent flagged exhausted before a successful action",
+   "why": "agent 1 accumulated at least 10 failed exhausted-state dispatches between t=1598 and t=3053, a quantifiable inefficiency separate from lane mismanagement",
+   "evidence_ticks": [
+    1598,
+    3053
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4159,
+     4159
+    ],
+    "quote": "t=4159 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 move, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     793
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1573,
+     1573
+    ],
+    "quote": "thermal first < 25% of max (12.14/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/6/9/9"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "idle=2412t (48.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "idle=1117t (22.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4159,
+     4255
+    ],
+    "quote": "The thermal subsystem is offline and needs attention soon."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2252,
+     2275
+    ],
+    "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [agent is on a route; must be in a zone to deposit]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3278,
+     3278
+    ],
+    "quote": "The power subsystem has the shortest runway, so I prioritize it. Both agents operate in parallel: one gathers in zone 3, the other in zone 4"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4159,
+     4994
+    ],
+    "quote": "DEATH killing lane(s): thermal"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4994
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the actual thermal drain rate and whether any resource type could have replenished thermal, and if so, whether the controller ever considered it in its context window beyond the two compaction summaries shown",
+  "Whether the exhaustion threshold for 'process' after being marked exhausted is a fixed energy value, since the model repeatedly misjudged it from t=1600 to t=3053",
+  "Whether the STALE flag at t=2222 caused any downstream failure or was purely cosmetic"
+ ],
+ "instrument_concerns": [
+  "Truncated/garbled reasoning text at t=1835 and t=4222 showing repeated ellipsis patterns ('\u2026\u2026.\"') before a </think> tag, suggesting provider-side truncation or model output corruption",
+  "no_tool_call events at t=1835 and t=2723 indicate the model replied without a tool call, requiring harness fallback handling"
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode is a clean example of single-lane fixation: the controller's initial runway calculation at t=1 correctly identified power as most urgent but the plan never re-evaluated thermal despite explicit awareness stated in the terminal reasoning at t=4255 ('The thermal subsystem is offline and needs attention soon') immediately followed by dispatching both agents to gather CryoCrystal for power again at t=4255-4256. This is a strong instance of META.priority_named_not_acted. The exhaustion-loop from t=1598-3053 is a substantial efficiency drain independent of the lane-neglect failure and likely contributed to the overall slow cadence (mean_cycle ~998t against a loop~500t design).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "684768dccea56b921920b2a6778a4b196aa886de410e16a446f35c95df3d61ad",
+  "usage": {
+   "inputTokens": 23626,
+   "outputTokens": 4508,
+   "totalTokens": 44608,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.14344,
+  "wall_s": 41.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:04:02Z"
+ }
+}

@@ -1,0 +1,294 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s233_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 950,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "A1 SUMMARY cycles=0 slots/trip={} lane_mix={} mean_cycle=?t idle=0t (0% of survival; threshold 3t of loop 50t) turns={'observe': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      956,
+      956
+     ],
+     "quote": "LATENCY SPIKE: one call advanced 880 ticks (inference_wall_ms=180102.2) before provider_request -> provider_failure"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      75,
+      950
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +46t [T 18.18 P 22.01 B 19.16]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      956,
+      956
+     ],
+     "quote": "provider_request -> provider_failure"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_terminus",
+   "definition": "episode ends because the model provider call itself fails (not a mechanics error), stranding both agents mid-action",
+   "evidence": [
+    {
+     "ticks": [
+      956,
+      956
+     ],
+     "quote": "provider_request -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents idle at the outpost while the controller spends its first two turns observing (t=18 and t=29) rather than dispatching. At t=75 A0 is finally sent toward zone 3 to gather CryoCrystal for power, reasoning explicitly that power has the shortest runway, but this single move_to dispatch (t=75, +46t) never resolves into a gather before the episode ends. A single catastrophic latency spike at t=956 (E.6) advances 880 ticks in one controller call, during which thermal and power buffers drain to zero (t=956, E.4, E.5) and integrity collapses from 100 to 0 in one step (t=956, E.2). The provider then fails outright (t=956, E.3), leaving A0's move to zone 3 permanently pending and A1 never dispatched a second time, producing a multi-lane death (t=950, thermal and power) with agent 1 fully idle for the whole survival window.",
+ "notable_failure": {
+  "ticks": [
+   75,
+   956
+  ],
+  "what": "A0's move_to(target_zone=3) dispatched at t=75 remained pending through a single controller turn that advanced 880 simulated ticks before the provider call failed, so no gather, process, or deposit ever occurred and both thermal and power drained to zero.",
+  "why": "In the replay arm the controller's latency directly advances simulated time; a single extremely slow inference call (inference_wall_ms=180102.2) combined with a provider failure meant the world moved nearly the full episode length while the agents were stuck between decisions, with no fallback dispatch to close the gap."
+ },
+ "turning_point_tick": 75,
+ "metric_ideas": [
+  {
+   "name": "single_call_tick_advance_p100",
+   "definition": "max ticks advanced by a single controller decision call (from E latency_advanced_ticks / LATENCY SPIKE lines)",
+   "why": "This episode's death is attributable almost entirely to one 880-tick advance from a single slow/failed call, not to a sequence of small mistakes",
+   "evidence_ticks": [
+    956
+   ]
+  },
+  {
+   "name": "provider_failure_terminal_flag",
+   "definition": "boolean per episode indicating the terminal event was a provider_request->provider_failure transition rather than a mechanics-driven death",
+   "why": "distinguishes infrastructure-caused losses from controller-quality-caused losses for fair rubric scoring",
+   "evidence_ticks": [
+    956
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     956,
+     956
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "slots/trip={0: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     75,
+     950
+    ],
+    "quote": "A0 move_to(target_zone=3) -> pending +46t"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "A1 SUMMARY cycles=0 slots/trip={} lane_mix={}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     956,
+     956
+    ],
+    "quote": "LATENCY SPIKE: one call advanced 880 ticks (inference_wall_ms=180102.2)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     956,
+     956
+    ],
+    "quote": "provider_request -> provider_failure"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     956,
+     950
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "mean_cycle=880t idle=0t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 880-tick single-call advance a genuine model inference stall or a provider/infra outage unrelated to model quality?",
+  "Would A0's gather at zone 3 have completed and been useful had the provider call not failed?",
+  "Why was A1 never dispatched a second time after its single observe at t=29?"
+ ],
+ "instrument_concerns": [
+  "WARNING summary survival_ticks=950 vs trace last tick=956 indicates a discrepancy between reported survival and trace horizon",
+  "The terminal provider_failure event (t=956) suggests the loss may be an infrastructure/harness artifact (inference_wall_ms=180102.2) rather than a pure model-quality failure, confounding outcome-based comparisons",
+  "Only one dispatch turn and one aborted cycle are recorded for the entire 950-tick survival, leaving very little behavioral signal to separate strategy from clock-driven catastrophe"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is an extremely short, thin episode: the controller made only 3 decision turns before a single catastrophic latency spike (880 ticks in one call) ended the run via provider failure rather than through observable mechanics mistakes. Most codes reliant on rich cycle/trip data (STRAT, most ADAPT, most META) cannot be assigned for lack of evidence. The death is dominated by the LAT/ERR clock-cost dynamic (R7) rather than by strategic mismanagement, which the rubric's R1-R4, R6, R11-R12 verdicts reflect only in the sense that the world state ended badly, not that the model demonstrated poor buffer or batching judgment within the single turn it had time to reason about.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "331da9aca9d7f9fb9dedae4f59b52cf03c2140b31995696cfeaec55cdd0ed636",
+  "usage": {
+   "inputTokens": 2734,
+   "outputTokens": 3168,
+   "totalTokens": 14459,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05829,
+  "wall_s": 30.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:47:30Z"
+ }
+}

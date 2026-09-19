@@ -1,0 +1,230 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-3)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 wins=3 losses=0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "Across all three seeds the heuristic controller ran the E160S130B50 config to the full horizon at t=18000 with zero losses. Deposits accumulated steadily, reaching 16 by t=2000, 32 by t=4000, 72 by t=8000, and 184 by t=18000 in every seed. Idle fraction stayed at 0.000 across the episode, with a median cycle length of 764 ticks. The first-offline-lane histogram shows power as the flagged lane in all three seeds, but the aggregate reports no losses through t=18000, indicating any offline dip was not fatal.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "All three seeds show power flagged in the first-offline-lane histogram despite finishing as wins",
+  "why": "The digest is an aggregate summary and does not include per-tick M or E lines showing the offline interval, so whether or how power recovered cannot be confirmed from this data alone"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_cadence_slope",
+   "definition": "rate of change of cumulative deposits between successive tick checkpoints (2000, 4000, 8000, 18000) per lane",
+   "why": "the digest shows deposit counts at fixed checkpoints (16, 32, 72, 184) that could reveal whether cadence increases, decreases, or stays constant across the run",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k1"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 764t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 survival min/p25/median/p75/max=18000/18000/18000/18000/18000"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What does the 'first-offline-lane histogram: power:3' actually represent given wins=3 losses=0 -- did power go offline temporarily in all three seeds and recover, or is this a different kind of flag?",
+  "What were the per-tick buffer levels for power, thermal, and biofilter to assess runway balancing (R3)?",
+  "What was the batch size per trip (gathers_per_trip) to confirm any STRAT.batch code assignment?",
+  "Was there any offline interval duration recorded, and did integrity drop during it?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate across three seeds rather than a per-episode trace; no A<agent>.C<n> cycle lines or E.<n> event lines are present, so most codebook codes cannot be cited with tick-level evidence.",
+  "The unit_id given in the header names a cell (heuristic_cw_E160S130B50_k1) rather than a single episode unit, which may not match the expected per-episode unit_id schema.",
+  "The first-offline-lane histogram entry for power:3 in a zero-loss aggregate is potentially informative but uninterpretable without underlying M or E lines."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate summary over three seeds, not a single-episode trace with cycle/event granularity. Because the schema calls for one reading record citing ticks within a single episode's segments (A.C, E.), and this digest provides only cell-level statistics, most codes and rubric judgments are necessarily marked not_applicable or low-confidence. The header identifies the object as a cell, not an episode unit, which is an instrument/format mismatch worth flagging. The STRAT.batch4 code was removed because no verbatim digest line supports a specific batch-size quote.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "404c45df8ecaa4b0a9d0faa35e62ce6a391af1280391e64a5bb2e7f38aceaea4",
+  "usage": {
+   "inputTokens": 472,
+   "outputTokens": 2597,
+   "totalTokens": 11626,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09325,
+  "wall_s": 23.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:07:27Z"
+ }
+}

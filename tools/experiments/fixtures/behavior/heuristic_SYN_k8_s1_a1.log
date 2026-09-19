@@ -1,0 +1,33 @@
+PROMPT VARIANT: default | EXECUTION MODE: synchronous/blocking
+
+OBS   tick=     2 agent=0 zone=0 pos=(0,0) energy=100 corrupt=clean T=20 P=25 B=20
+OBS   tick=     2 agent=1 zone=0 pos=(0,0) energy=100 corrupt=clean T=20 P=25 B=20
+step=    1 tick=     2 agent=0 move_to      critical=thermal(20%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    2 tick=     7 agent=1 move_to      critical=thermal(20%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    3 tick=     6 agent=0 gather       critical=thermal(19%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    4 tick=     9 agent=0 gather       critical=thermal(19%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    5 tick=    11 agent=1 gather       critical=thermal(19%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    6 tick=    14 agent=1 gather       critical=thermal(18%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    7 tick=    20 agent=0 process      critical=biofilter(18%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    8 tick=    25 agent=0 process      critical=biofilter(17%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=    9 tick=    28 agent=0 deposit      critical=biofilter(17%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=   10 tick=    34 agent=0 deposit      critical=biofilter(16%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=   11 tick=    40 agent=1 process      critical=biofilter(15%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=   12 tick=    45 agent=1 process      critical=biofilter(15%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=   13 tick=    60 agent=1 deposit      critical=biofilter(14%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=   14 tick=   105 agent=0 gather       critical=biofilter(9%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+OBS   tick=   200 agent=0 zone=0 pos=(0,0) energy=100 corrupt=clean T=23 P=27 B=3
+OBS   tick=   200 agent=1 zone=0 pos=(0,0) energy=100 corrupt=clean T=23 P=27 B=3
+step=   15 tick=   108 agent=0 gather       critical=biofilter(5%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=   16 tick=   200 agent=0 noop         critical=biofilter(2%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+step=   17 tick=   260 agent=1 noop         critical=biofilter(0%) energy=100 corrupt=clean       reward=+0.0000 total=+0.0000
+
+--- Summary ---
+Config: synthetic_config
+Steps: 17
+Action interval (K ticks): 8
+Action interval jitter CoV: 0.5
+Realized gap mean/cv: 16.0 / 0.4 (missed-boundary redraws: 3)
+Outcome: loss
+Survival ticks: 300
+RESULT_JSON: {"agent": "heuristic", "config": "synthetic_config", "seed": 1, "steps": 17, "outcome": "loss", "survival_ticks": 300, "action_interval_ticks": 8, "action_interval_jitter_cv": 0.5, "gate": {"realized_mean_gap": 16.0, "realized_cv": 0.4, "realized_dispatch_count": 17}}

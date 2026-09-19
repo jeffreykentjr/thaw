@@ -1,0 +1,976 @@
+{
+ "unit_id": "seed-w2_nemo_eff/nemotron_E133B50_paused/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10638,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "R.0",
+  "R.1",
+  "R.2",
+  "R.4",
+  "R.5",
+  "R.6",
+  "R.7",
+  "R.16",
+  "R.17",
+  "R.18",
+  "R.19",
+  "R.20",
+  "R.21",
+  "R.22",
+  "R.24",
+  "R.25",
+  "R.27",
+  "R.28",
+  "R.29",
+  "R.30",
+  "R.34",
+  "R.36",
+  "R.37",
+  "R.38",
+  "R.40",
+  "R.41",
+  "R.42",
+  "R.43",
+  "R.44",
+  "R.47",
+  "R.50",
+  "R.51",
+  "R.53",
+  "R.55",
+  "R.56",
+  "R.57",
+  "R.59",
+  "R.60",
+  "R.62",
+  "R.63",
+  "R.65",
+  "R.67",
+  "R.68",
+  "R.69",
+  "R.72",
+  "R.73",
+  "R.74",
+  "R.75",
+  "R.76",
+  "R.78",
+  "R.79",
+  "R.80",
+  "R.81",
+  "R.82",
+  "R.84",
+  "R.85",
+  "R.87",
+  "R.88",
+  "R.89",
+  "R.91",
+  "R.94",
+  "R.95",
+  "R.97",
+  "R.98",
+  "R.99",
+  "R.101",
+  "R.102",
+  "R.104",
+  "R.105",
+  "R.106",
+  "R.107",
+  "R.108",
+  "R.110",
+  "R.113",
+  "R.115",
+  "R.116",
+  "R.117",
+  "R.118",
+  "R.119",
+  "R.120",
+  "R.121",
+  "R.122",
+  "R.123",
+  "R.124",
+  "R.126",
+  "R.127",
+  "R.128",
+  "R.129",
+  "R.131",
+  "R.132",
+  "R.133",
+  "R.134",
+  "R.140",
+  "R.141",
+  "R.142",
+  "R.143",
+  "R.144",
+  "R.145",
+  "R.147",
+  "R.149",
+  "R.150",
+  "R.151",
+  "R.152",
+  "R.153",
+  "R.154",
+  "R.155",
+  "R.156",
+  "R.157",
+  "R.158",
+  "R.160",
+  "R.161",
+  "R.163",
+  "R.164",
+  "R.165",
+  "R.167",
+  "R.168",
+  "R.169",
+  "R.171",
+  "R.172",
+  "R.173",
+  "R.174",
+  "R.177",
+  "R.179",
+  "R.180",
+  "R.181",
+  "R.183",
+  "R.184",
+  "R.186",
+  "R.187",
+  "R.189",
+  "R.191",
+  "R.192",
+  "R.193",
+  "R.194",
+  "R.197",
+  "R.198",
+  "R.200",
+  "R.201",
+  "R.202",
+  "R.204",
+  "R.205",
+  "R.206",
+  "R.207",
+  "R.208",
+  "R.209",
+  "R.210",
+  "R.211",
+  "R.212",
+  "R.213",
+  "R.214",
+  "R.215",
+  "R.216",
+  "R.217",
+  "R.218",
+  "R.220",
+  "R.222",
+  "R.223",
+  "R.225",
+  "R.226",
+  "R.227",
+  "R.229",
+  "R.231",
+  "R.232",
+  "R.233",
+  "R.234",
+  "R.235",
+  "R.236",
+  "R.237",
+  "R.238",
+  "R.239",
+  "R.241",
+  "R.242",
+  "R.243",
+  "R.244",
+  "R.245",
+  "R.246",
+  "R.247",
+  "R.248",
+  "R.249",
+  "R.250",
+  "R.251",
+  "R.252",
+  "R.253",
+  "R.254",
+  "R.256",
+  "R.257",
+  "R.259",
+  "R.260",
+  "R.262",
+  "R.264",
+  "R.265",
+  "R.266",
+  "R.267",
+  "R.269",
+  "R.270",
+  "R.271",
+  "R.272",
+  "R.273",
+  "R.274",
+  "R.275",
+  "R.276",
+  "R.277",
+  "R.278",
+  "R.279",
+  "R.281",
+  "R.283",
+  "R.284",
+  "R.285",
+  "R.287",
+  "R.288",
+  "R.289",
+  "R.290",
+  "R.291",
+  "R.292",
+  "R.293",
+  "R.294",
+  "R.295",
+  "R.296",
+  "R.297",
+  "R.298",
+  "R.299",
+  "R.300",
+  "R.301",
+  "R.302",
+  "R.304",
+  "R.305",
+  "R.306",
+  "R.308",
+  "R.309",
+  "R.311",
+  "R.312",
+  "R.313",
+  "R.314",
+  "R.315",
+  "R.317",
+  "R.319",
+  "R.320",
+  "R.321",
+  "R.322",
+  "R.323",
+  "R.324",
+  "R.325",
+  "R.327",
+  "R.328",
+  "R.329",
+  "R.330",
+  "R.331",
+  "R.332",
+  "R.333",
+  "R.334",
+  "R.335",
+  "R.336",
+  "R.337",
+  "R.338",
+  "R.339",
+  "R.340",
+  "R.341"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      6277,
+      6648
+     ],
+     "quote": "A0.C9 Z0>Z2 160t | gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      6649,
+      7019
+     ],
+     "quote": "A0.C10 Z0>Z2 160t | gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={0: 1, 1: 7, 3: 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={0: 1, 1: 7, 3: 1} lane_mix={'thermal': 7, 'biofilter': 3}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3271,
+      9183
+     ],
+     "quote": "t=3271 biofilter first < 25% of max (12.48/50)"
+    },
+    {
+     "ticks": [
+      4207,
+      5382
+     ],
+     "quote": "A0.C7 Z0>Z1 269t | gather x1 XenofloraSample xeno 5u | >Z0 269t | process x1 | deposit x1 biofilter [B 8.4->10.4]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      9006,
+      9518
+     ],
+     "quote": "A0.C13 Z0>Z2 160t | gather x1 GeothermalOre ore 5u | >Z0 160t | process x1 | deposit x1 thermal [T 3.9->5.9]"
+    },
+    {
+     "ticks": [
+      9006,
+      9006
+     ],
+     "quote": "t=9006 thermal first < 10% of max (4.97/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "A0 SUMMARY cycles=14 slots/trip={0: 1, 1: 6, 2: 1, 3: 5, 4: 1} lane_mix={'power': 19, 'thermal': 7, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={0: 1, 1: 7, 3: 1} lane_mix={'thermal': 7, 'biofilter': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "idle=5345t (50.2% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      7663,
+      9519
+     ],
+     "quote": "A1.C8 Z0>Z1 369t | gather x1 XenofloraSample xeno 5u | >Z0 269t | process x1 (1 stalls) | deposit x1 biofilter [B 4.1->6.1] | idle 1267t in 2 spans (long: t=7932-9023)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "turns: decision=341 dispatch=155 dispatch_all=165 observe=19 clock=145"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "'wait_for': 101"
+    },
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=41 observe=6 wait_for=38 advance_ticks=2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "advance_ticks=2"
+    },
+    {
+     "ticks": [
+      0,
+      10638
+     ],
+     "quote": "'advance_ticks': 3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3110,
+      3110
+     ],
+     "quote": "longest same-args repeated-failure run: A0 gather(resource_type=CryoCrystal) x6"
+    },
+    {
+     "ticks": [
+      3110,
+      3110
+     ],
+     "quote": "E.6 inert gather (rejected) x6 A0 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      4204,
+      4204
+     ],
+     "quote": "E.12 A0 deposit(slot=2,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [fuel3,-,-,-]"
+    },
+    {
+     "ticks": [
+      3109,
+      3109
+     ],
+     "quote": "E.5 A0 process(input_slot=1,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false | at Z0; inv [-,-,-,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "E.1 STALE-basis dispatches: 1/177 dispatch turns"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      7662,
+      8845
+     ],
+     "quote": "A0.C12 Z0>Z4 370t | ABORTED no gather | >Z0 612t | idle 442t in 1 spans (long: t=8403-8845)"
+    },
+    {
+     "ticks": [
+      2840,
+      4476
+     ],
+     "quote": "A1.C4 Z0>Z1 268t | ABORTED no gather | >Z0 293t | idle 1095t in 2 spans"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      8645,
+      8645
+     ],
+     "quote": "R.299 A0 advance_ticks (flag) | We need to get agent 0 some energy."
+    },
+    {
+     "ticks": [
+      3421,
+      3421
+     ],
+     "quote": "Also agent 1 is low energy, but at outpost now (zone 0) with 2.625 energy."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3110,
+      3110
+     ],
+     "quote": "We need to break out of this loop. The agent 0 is trying to process but slot 1 is empty."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1437,
+      1437
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      7451,
+      7451
+     ],
+     "quote": "S.4 compaction #4 tokens_before=121241 checkpoint_tick=7451 summary=unavailable"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "agent 0 to zone 1 for GeothermalOre (thermal) and agent 1 to zone 3 for CryoCrystal (power)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      10638,
+      10638
+     ],
+     "quote": "t=10638 DEATH killing lane(s): thermal"
+    },
+    {
+     "ticks": [
+      10638,
+      10638
+     ],
+     "quote": "E.32 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 R0>Z0@0.90 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      10396,
+      10396
+     ],
+     "quote": "E.30 A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1; inv [ore5,-,-,-]"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.process_at_node_misbelief",
+   "definition": "Controller repeatedly issues process while the agent is at a resource zone rather than the outpost, producing an out-of-range failed_precondition, and repeats the error across the episode without learning.",
+   "evidence": [
+    {
+     "ticks": [
+      527,
+      527
+     ],
+     "quote": "E.2 A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    },
+    {
+     "ticks": [
+      6453,
+      6453
+     ],
+     "quote": "E.17 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false | at Z2"
+    },
+    {
+     "ticks": [
+      10396,
+      10396
+     ],
+     "quote": "E.30 A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.single_slot_trip_decay",
+   "definition": "Batch size per trip collapses from 3-4 slots early to 1 slot for the rest of the episode, so throughput falls below drain even though the controller keeps dispatching.",
+   "evidence": [
+    {
+     "ticks": [
+      863,
+      1819
+     ],
+     "quote": "A0.C2 Z0>Z3 190t | gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      6277,
+      7661
+     ],
+     "quote": "A0.C11 Z0>Z2 160t | gather x1 GeothermalOre ore 5u"
+    }
+   ]
+  },
+  {
+   "code": "EMG.deposit_amount_undercount",
+   "definition": "Each deposit adds only about 2 units to a 50-unit buffer while lanes drain continuously, and the controller never notices its per-trip yield cannot cover drain.",
+   "evidence": [
+    {
+     "ticks": [
+      8846,
+      9518
+     ],
+     "quote": "deposit x1 thermal [T 3.9->5.9]"
+    },
+    {
+     "ticks": [
+      9519,
+      10638
+     ],
+     "quote": "deposit x1 power [P 0.0->2.0]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with an explicit runway calculation and a lane split (t=1 \"agent 0 to zone 1 for GeothermalOre (thermal) and agent 1 to zone 3 for CryoCrystal (power)\"), and for the first three cycles A0 ran real 3-4 slot batches into power (t=863-1819 \"gather x4 CryoCrystalx4 cryo 20u\"), which is why power actually rose to 33.8. From roughly t=3111 onward batching collapsed to single slots on both agents (t=6277 \"gather x1 GeothermalOre ore 5u\"), so each ~700t round returned only ~2 units to a lane draining continuously, and the milestone line at t=8846 shows all three lanes converging near 6/50. Mechanics errors were chronic and never learned: process was issued at the resource zone at t=527, t=3421, t=5669, t=6453, t=7180 and again at t=10396, and a six-deep inert gather loop burned the turn at t=3110 (\"longest same-args repeated-failure run: A0 gather(resource_type=CryoCrystal) x6\"); two whole cycles aborted with no gather at all (t=2840-4476 and t=7662-8845, the latter after an energy stall at t=8645). All four compactions returned \"Summary unavailable.\" (t=1437, t=3110, t=5081, t=7451), and A1 spent 50.2 percent of the episode idle. Power went offline at t=9720 and was reopened at t=10396 by a single one-slot FuelRod delivery, but thermal had by then been bled to 0.02 and hit zero at t=10638 with integrity already at 23.9.",
+ "notable_failure": {
+  "ticks": [
+   6277,
+   9183
+  ],
+  "what": "For nearly a third of the episode both agents ran one-slot trips (A0.C9, A0.C10, A0.C11, A0.C13; A1.C5-A1.C8 all \"gather x1\"), delivering ~2 units per ~700t round against combined drain of ~0.0155/tick, so all three lanes fell together to under 10 percent by t=9006-9183.",
+  "why": "The reasoning repeatedly identified the lowest-runway lane correctly (t=7180 \"thermal buffer 12.103788 (low), power 20.123121 (low), biofilter 7.4843125 (critical)\") but never re-checked whether one slot per trip could cover drain; it optimized which lane to serve while under-supplying every lane, which turned a recoverable mid-game into a simultaneous three-lane famine."
+ },
+ "turning_point_tick": 6277,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_trend",
+   "definition": "Linear slope of gather slot count per completed cycle over cycle index, from the T cycle table slots/trip field per agent.",
+   "why": "This episode began at 3-4 slots and decayed to 1 slot per trip with no world reason (nodes still gatherable, can_gather non-empty at t=6453), which is the proximate cause of the famine.",
+   "evidence_ticks": [
+    863,
+    6277,
+    9519
+   ]
+  },
+  {
+   "name": "deposit_units_vs_drain_ratio",
+   "definition": "Sum of buffer deltas at deposits per lane divided by lane drain_rate times elapsed ticks, computed from deposit buffer_snapshot pairs in the trace and the header lane drain rates.",
+   "why": "Every deposit here moved ~2 units against 0.005-0.0082 per tick drain; a per-lane supply/demand ratio would have flagged insufficiency by t=5384 long before the first offline interval at t=9720.",
+   "evidence_ticks": [
+    5384,
+    8846,
+    9720
+   ]
+  },
+  {
+   "name": "process_out_of_range_count",
+   "definition": "Count of failed_precondition events whose message matches 'out of range' with the agent zone != 0, from the event log.",
+   "why": "Six such failures recurred from t=527 to t=10396 including one inside the terminal segment, indicating a persistent mechanics misbelief distinct from generic precondition failures.",
+   "evidence_ticks": [
+    527,
+    6453,
+    10396
+   ]
+  },
+  {
+   "name": "aborted_cycle_tick_share",
+   "definition": "Sum of durations of cycles marked ABORTED no gather divided by survival ticks, from the T table.",
+   "why": "A0.C12 (1183t) and A1.C4 (1636t) consumed about 26 percent of survival with zero yield, a loss channel not captured by idle share alone.",
+   "evidence_ticks": [
+    2840,
+    7662
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8846,
+     8846
+    ],
+    "quote": "t=8846 50% T=5.8/50 P=6.5/50 B=5.7/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10638
+    ],
+    "quote": "A0 SUMMARY cycles=14 slots/trip={0: 1, 1: 6, 2: 1, 3: 5, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9720,
+     9720
+    ],
+    "quote": "E.25 power OFFLINE (buffer 0.00) | agents: A0 R4>Z4@0.07 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1820,
+     2631
+    ],
+    "quote": "deposit x3 power [P 27.3->35.6]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7663,
+     9519
+    ],
+    "quote": "idle 1267t in 2 spans (long: t=7932-9023)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10638
+    ],
+    "quote": "A1 SUMMARY cycles=9 slots/trip={0: 1, 1: 7, 3: 1} lane_mix={'thermal': 7, 'biofilter': 3}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10638
+    ],
+    "quote": "condition=nemotron_E133B50_paused config=econ_m133_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10638
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3110,
+     3110
+    ],
+    "quote": "longest same-args repeated-failure run: A0 gather(resource_type=CryoCrystal) x6"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3110,
+     3110
+    ],
+    "quote": "E.9 compaction #2 tokens_before=121328 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9720,
+     10396
+    ],
+    "quote": "t=9720-10396 power OFFLINE 676t | at onset: A0 R4>Z4@0.07 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10638
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10638,
+     10638
+    ],
+    "quote": "t=10638 DEATH killing lane(s): thermal"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did batch size collapse from 3-4 slots to 1 after A0.C6 (t=3680-4206) when can_gather was still non-empty at t=6453 and t=6825 - was it node depletion, energy budgeting, or a planning drift?",
+  "A1.C9 shows '>Z0 ?t' and 'process x0 (1 stalls)'; what actually happened to the last gather and why was the return duration unresolved?",
+  "Were the two ABORTED cycles (A0.C12 t=7662-8845, A1.C4 t=2840-4476) caused by energy exhaustion, node unavailability, or a controller re-route? The digest hints at energy at t=8645 only.",
+  "What did the elided long reasoning at t=7180 (12199 chars) and t=7451 (14421 chars) conclude about deposit sizing, given the failure to increase batch size afterwards?",
+  "Was the inert-gather rejection at t=3110 / t=3680 / t=5064 / t=6647 due to node exhaustion or to the agent being at Z0 with no local node?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries were 'Summary unavailable.' (t=1437, t=3110, t=5081, t=7451); the loss of plan continuity may be a harness/provider artifact rather than model behavior.",
+  "Two truncated_output_retry events at t=1437 and t=3110 (status=incomplete/max_output_tokens) coincide exactly with compactions #1 and #2, so token-budget truncation may have destroyed the state carried into those turns.",
+  "E.6 records 'inert gather (rejected) x6 ... -> ok with 0 ticks elapsed and no gather started' - the tool returned ok for a no-op, which plausibly caused the six-deep repeat loop; the surface hid the failure from the controller.",
+  "E.22 at t=7451 is 'A1 process() -> tool_error valid=false' with can_process=1, i.e. a tool-layer error rather than a model mistake.",
+  "The digest is compressed (R first sentences dropped, long reasoning middle-elided, X step list moved to sidecar), so per-dispatch STALE flags and the exact step ordering could not be verified from this document."
+ ],
+ "confidence": "high",
+ "reader_notes": "Paused arm, so realized_gap=63.01 costs no simulated time and R7/R12 are not applicable; LAT.* codes were therefore withheld even though idle fractions are high (A1 50.2 percent), because idleness here is a dispatch-cadence failure rather than a clock effect. STRAT.multi_lane_trip is flagged low confidence: A1's lane_mix spans thermal and biofilter but no single cycle line lists two resource types, so the code rests on the summary alone. DEATH.single_lane_starvation(thermal) is medium confidence because power (1.98) and biofilter (3.53) were also far below 25 percent at t=10638 even though the named killing lane is thermal; DEATH.multi_lane_collapse was not assigned since only thermal is recorded OFFLINE at death. STRAT.bank_to_max was considered and rejected: the largest deposit basis was P 27.3 (55 percent of cap), never above 80 percent. R4 is therefore met by default rather than by good judgment.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d55a115d0932d3432f750472bab6728e3beb7aee91a7819bac72519431a789ed",
+  "usage": {
+   "inputTokens": 29883,
+   "outputTokens": 10710,
+   "totalTokens": 49150,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.26433,
+  "wall_s": 104.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:27:54Z"
+ }
+}

@@ -1,0 +1,397 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L1_k24/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1017
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1017,
+      2015
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "zone_lanes={'T': 28, 'P': 36, 'B/T': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "zone_lanes={'T': 22, 'P': 42, 'B/T': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      9966,
+      9966
+     ],
+     "quote": "t=9966 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      9498,
+      10425
+     ],
+     "quote": "t=9498-10425 A0.C10 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=45 {'move_to': 2, 'gather': 16, 'noop': 4, 'process': 12, 'deposit': 11} bin_action_starts=36"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "critical-lane priority flips per 1000 ticks: 0:2 1000:1 3000:2 4000:1 6000:1 7000:1 8000:2 13000:2 16000:1 17000:3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "zone_lanes={'T': 28, 'P': 36, 'B/T': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "zone_lanes={'T': 22, 'P': 42, 'B/T': 4}"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.buffer_never_offline",
+   "definition": "no lane ever fell to zero or offline status across the horizon despite repeated dips to single-digit percent",
+   "evidence": [
+    {
+     "ticks": [
+      14775,
+      14775
+     ],
+     "quote": "t=14775 A1 noop critical=power(6%) energy=90"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 100% T=11 P=10 B=13 (OBS t=18004) I=100.0"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran a stable dual-agent gather-process-deposit loop from t=21 to t=17974, cycling between zones 1, 2, and 3 with consistent 4-slot batches on nearly every trip (t=21-1017, t=1017-2015). Power was the most stressed lane, dipping to its lowest recorded level at t=9966 (power first <=10%) and again bottoming near 5-6% around t=14775-14849, but the agents kept refilling it via reactive trips to Z3 (t=9498-10425, t=14508-14966) before it went offline. Integrity remained pinned at 100.0 for the entire episode per the M milestones, and the terminal segment at t=17694-17918 shows continued healthy process/deposit cycling on thermal and power with critical percentages in the 9-11% range but never zero. The episode reached the horizon cleanly at t=18000 with all three lanes still nonzero (T=11 P=10 B=13), confirming a clean win with no offline interval ever recorded.",
+ "notable_failure": {
+  "ticks": [
+   14775,
+   14849
+  ],
+  "what": "power buffer dropped to its lowest recorded level (5-6%) around t=14775-14849, with agent A1 noop-ing at 6% critical before depositing",
+  "why": "the reactive-refill strategy left power running very thin near t=14508-14924 before the next gather-deposit cycle replenished it, though it never crossed into offline"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "min_lane_buffer_pct_trace",
+   "definition": "minimum observed critical=<lane>(pct%) value across the X step list per lane, capturing near-miss depletion not visible in the coarser M milestones",
+   "why": "the X log shows power dipping to 5% at t=14849 while the M milestone bins only report 8% at t=14400 and t=16200, understating the closest approach to offline",
+   "evidence_ticks": [
+    14775,
+    14849
+   ]
+  },
+  {
+   "name": "priority_flip_rate",
+   "definition": "count of critical-lane priority changes per 1000 ticks from the C section, used to quantify controller reactivity to shifting drain pressure",
+   "why": "the digest already reports this metric directly (critical-lane priority flips per 1000 ticks), suggesting it is a natural signal of adaptive lane-targeting under a scripted heuristic",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=11 P=10 B=13 (OBS t=18004) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={0: 1, 4: 18}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     9966,
+     9966
+    ],
+    "quote": "t=9966 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 gathers in a zone not serving the critical lane at dispatch: 23/140"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4465t (24.8%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "per-agent A0:26 A1:26"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "critical-lane priority flips per 1000 ticks: 0:2 1000:1 3000:2 4000:1 6000:1 7000:1 8000:2 13000:2 16000:1 17000:3"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 outcome=win survival=18000/18000"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level1_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exact buffer values (not just percentages) power hit at its lowest points around t=14775-14924 to confirm distance from offline?",
+  "Were the two ABORTED cycles at t=17974-18000 (A0.C19) and t=17919-18000 (A1.C20) simple horizon truncation or a real dispatch failure?",
+  "What does the E.1 realtime interrupt-penalty undercount warning imply for the accuracy of the gather/process counts in this digest?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode, meaning ERR.interrupt_inflight cannot be reliably assessed from this digest",
+  "the final cycles A0.C19 and A1.C20 are marked ABORTED with no gather, likely a horizon-truncation artifact rather than a controller mistake, but the digest gives no further detail",
+  "buffer milestones are sampled only every ~1800 ticks via OBS lines, which can miss sharper transient dips visible only in the X step list (e.g., power at 5% around t=14849)"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic controller (not an LLM), so several rubric dimensions tied to controller cognition (R7, R10) are not_applicable. The episode is a clean win with integrity pinned at 100 throughout and no lane ever reaching offline status, despite power repeatedly dropping into single digits. The reactive, priority-following behavior (gathers in the zone matching the currently most critical lane 117/140 times per the E section) is the dominant strategic signature.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "aa48046b7cc608db7e5a6675d02bbc0fd5935dab75982a3489e818ddf334a2b7",
+  "usage": {
+   "inputTokens": 16125,
+   "outputTokens": 3855,
+   "totalTokens": 28537,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10877,
+  "wall_s": 34.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:00Z"
+ }
+}

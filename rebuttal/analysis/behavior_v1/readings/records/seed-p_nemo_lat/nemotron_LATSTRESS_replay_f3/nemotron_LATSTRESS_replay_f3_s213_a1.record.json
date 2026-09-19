@@ -1,0 +1,459 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s213_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      36,
+      403
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      404,
+      856
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      856,
+      856
+     ],
+     "quote": "Let me analyze the current situation after our Power-focused mission"
+    },
+    {
+     "ticks": [
+      857,
+      1042
+     ],
+     "quote": "t=857-1042 thermal OFFLINE until death/horizon | at onset: A0 R0>Z1@0.07 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      530,
+      530
+     ],
+     "quote": "t=530 thermal first < 25% of max (7.28/30)"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=335t"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=330t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "turns: decision=48 dispatch=24 dispatch_all=24 observe=24 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      59
+     ],
+     "quote": "I notice there's an issue - agent 1 seems to be on route 3 (heading to zone 3) instead of route 4 (heading to zone 4)."
+    },
+    {
+     "ticks": [
+      438,
+      438
+     ],
+     "quote": "I notice the same issue happened again - both agents seem to be heading to zone 3 instead of agent 1 going to zone 4."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      857,
+      1042
+     ],
+     "quote": "t=857-1042 thermal OFFLINE until death/horizon | at onset: A0 R0>Z1@0.07 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      1006,
+      1006
+     ],
+     "quote": "t=1006 A0 gather(resource_type=GeothermalOre) -> started +30t [T 0.00 P 0.00 B 8.88]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      857,
+      857
+     ],
+     "quote": "t=857 integrity first < 100 (96.38)"
+    },
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      856,
+      856
+     ],
+     "quote": "Let me start by moving agent 0 to Zone 1:"
+    },
+    {
+     "ticks": [
+      891,
+      891
+     ],
+     "quote": "the Thermal subsystem buffer hit 0 and went OFFLINE (shown as \"operational\": false). This is exactly what I was trying to prevent - the Thermal subsystem has failed."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      35,
+      35
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      403,
+      403
+     ],
+     "quote": "we actually lost ground because the drain continued while we were gathering/processing."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.dual_offline_realization_lag",
+   "definition": "the controller narrates awareness of a second lane going offline only after both have already failed, showing decision cadence trailing world state",
+   "evidence": [
+    {
+     "ticks": [
+      942,
+      942
+     ],
+     "quote": "Another critical development! While agent 1 was en route to Zone 2, the Power subsystem buffer also hit 0 and went OFFLINE (shown as \"operational\": false). "
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=35 and committed both agents to CryoCrystal gathering, repeating the same power-only cycle through t=403 and t=856 while thermal quietly drained from safe to critical. Route confusion appeared at t=59 and again at t=438, where the model believed agent 1 was misrouted to zone 3 rather than zone 4, though both agents nonetheless completed their trips. By t=403 the model itself noted it had 'lost ground' on power despite two deposits, and by t=856 it recognized thermal had flipped to the more urgent lane, but the reassignment came too late: thermal went offline at t=857 and power followed at t=892. Integrity then bled from 100 to 0 between t=857 and t=1042 with no lane recovering, and the episode ended in death with both thermal and power offline at t=1042.",
+ "notable_failure": {
+  "ticks": [
+   403,
+   891
+  ],
+  "what": "Controller ran two consecutive full power-focused cycles (ending t=403 and t=856) without ever servicing thermal, despite thermal crossing the 25% and 10% thresholds at t=530 and t=742 respectively, and only redirected agents to gather GeothermalOre after thermal had already gone offline at t=857.",
+  "why": "Single-lane fixation on the initially most-critical lane (power) caused the controller to under-monitor thermal's independently draining runway; by the time it reassigned effort at t=856 the thermal buffer was already near zero, making recovery impossible before offline onset at t=857."
+ },
+ "turning_point_tick": 403,
+ "metric_ideas": [
+  {
+   "name": "lane_switch_lag",
+   "definition": "ticks between a lane crossing the 25%-of-max threshold (M milestone) and the first subsequent gather dispatch targeting that lane's resource",
+   "why": "thermal crossed 25% at t=530 but was not targeted until t=856, a lag of 326 ticks that directly preceded its offline event at t=857",
+   "evidence_ticks": [
+    530,
+    856,
+    857
+   ]
+  },
+  {
+   "name": "cycle_net_buffer_delta",
+   "definition": "buffer change for the targeted lane over a full gather-process-deposit cycle, computed from M/X buffer snapshots at cycle start and end",
+   "why": "the model explicitly computed that power's net change over its second cycle was negative despite two deposits, showing the cycle duration outpaced replenishment rate",
+   "evidence_ticks": [
+    403
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1042,
+     1042
+    ],
+    "quote": "t=1042 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     36,
+     403
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     530,
+     530
+    ],
+    "quote": "t=530 thermal first < 25% of max (7.28/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=885t (84.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:5 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "turns: decision=48 dispatch=24 dispatch_all=24 observe=24"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     856,
+     856
+    ],
+    "quote": "I need to immediately shift focus to Thermal subsystem to prevent it from failing."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     857,
+     1042
+    ],
+    "quote": "t=857-1042 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=335t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the perceived zone-3/zone-4 routing confusion at t=59 and t=438 an actual dispatch error or a misread of the observation by the model, given both agents' trips still completed successfully?",
+  "What was the exact realized per-decision gap distribution driving the 335t/330t mean cycle times, and how much of that was clock latency versus travel/process time?"
+ ],
+ "instrument_concerns": [
+  "The model's own tick-403 and tick-856 narrated buffer estimates sometimes diverge slightly from the X-step-list snapshot values at nearby ticks, suggesting the model reasoning uses slightly stale or rounded internal estimates rather than the freshest observation.",
+  "No compaction occurred in this short 1042-tick episode, so R10 evidence is unavailable and rated not_applicable rather than tested."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short (1042-tick) LATSTRESS replay loss driven by single-lane fixation on power while thermal drained unnoticed; the model's own reasoning trace explicitly documents the misprioritization and its post-hoc realization, making this a clean case of R3/R8 rubric failure with strong META.mistake_admitted evidence. Both agents were dispatched symmetrically and idle time is very high (84-85%) consistent with the realized_gap=43.35 exceeding the LATSTRESS heuristic ~8.8 threshold.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e16cca527609f917a6d8e0ded3111e8ebc590c4771fa174ef09589a0335c888c",
+  "usage": {
+   "inputTokens": 16501,
+   "outputTokens": 4347,
+   "totalTokens": 29405,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.24856,
+  "wall_s": 38.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:38:39Z"
+ }
+}

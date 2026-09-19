@@ -1,0 +1,471 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_replay_f3/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1910,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      805,
+      1518
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      1178,
+      1530
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1910
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={3: 1, 4: 3} lane_mix={'thermal': 8, 'biofilter': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      1910
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 3: 1, 4: 3} lane_mix={'power': 15}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      987,
+      987
+     ],
+     "quote": "t=987 power first < 25% of max (7.15/30)"
+    },
+    {
+     "ticks": [
+      1178,
+      1530
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      155,
+      155
+     ],
+     "quote": "A0 gather(resource_node=7) -> failed_precondition [inventory full] valid=false"
+    },
+    {
+     "ticks": [
+      497,
+      497
+     ],
+     "quote": "A0 gather(resource_node=8) -> failed_precondition [inventory full] valid=false"
+    },
+    {
+     "ticks": [
+      986,
+      986
+     ],
+     "quote": "A0 gather(resource_node=7) -> failed_precondition [inventory full] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 50/106 dispatch turns (basis action already ended: 43; arrival bets while basis showed en route: 7; failed among stale: 10; basis age p50=20 max=179 ticks)"
+    },
+    {
+     "ticks": [
+      1055,
+      1055
+     ],
+     "quote": "STALE basis t=876 showed move in flight, ended ~t=887"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1355,
+      1355
+     ],
+     "quote": "A1 process(input_slot=1,station=0) -> interrupted [target changed]"
+    },
+    {
+     "ticks": [
+      1370,
+      1370
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> interrupted [target changed]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1910,
+      1910
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1178,
+      1406
+     ],
+     "quote": "integrity 100.0->64.4 over 19 steps (declining)"
+    },
+    {
+     "ticks": [
+      1714,
+      1910
+     ],
+     "quote": "integrity 64.4->0.0 over 2 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1143,
+      1143
+     ],
+     "quote": "Roles:"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1143,
+      1143
+     ],
+     "quote": "Never issue gather when inventory is full; this caused failed-precondition actions several times."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1910
+     ],
+     "quote": "decision=131 dispatch=94 dispatch_all=96 observe=25 clock=0 get_rules=0 no_tool=0 fail=12"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.gather_full_inventory_repeat",
+   "definition": "controller repeatedly dispatches gather at a node when the agent's inventory is already full, producing failed_precondition, across multiple cycles despite the mistake being previously admitted.",
+   "evidence": [
+    {
+     "ticks": [
+      155,
+      155
+     ],
+     "quote": "A0 gather(resource_node=7) -> failed_precondition [inventory full] valid=false"
+    },
+    {
+     "ticks": [
+      1599,
+      1599
+     ],
+     "quote": "A0 gather(resource_node=8) -> failed_precondition valid=false +13t STALE(ended,age=13)"
+    },
+    {
+     "ticks": [
+      1671,
+      1671
+     ],
+     "quote": "A1 gather(resource_node=10) -> failed_precondition valid=false +9t STALE(ended,age=9)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents running symmetric single-lane loops, A0 on thermal/biofilter via zone 1 and A1 on power via zone 3, but by t=1178 power buffer hits zero and goes offline for 228 ticks (t=1178-1406), coinciding with integrity's first drop below 100 at t=1178. Despite a compaction at t=1143 explicitly naming the mistake of gathering with a full inventory, the same failed_precondition pattern recurs afterward, e.g. at t=1599 and t=1671, showing the stated plan did not change controller behavior. Power comes back online briefly at t=1406 only to go offline again permanently at t=1714, and thermal follows it offline at t=1910, producing a multi-lane collapse that drives integrity from 64.4 to 0.0 in just two steps (t=1714-1910). The terminal segment (t=1542-1910) is dominated by stale dispatches with basis ages up to 92 ticks (t=1623) while both lanes bleed out, ending in DEATH at t=1910 with killing lanes thermal and power.",
+ "notable_failure": {
+  "ticks": [
+   1178,
+   1910
+  ],
+  "what": "Power buffer hit zero at t=1178, recovered briefly at t=1406, then went offline again permanently at t=1714, and thermal joined it offline at t=1910, causing DEATH before the 3500-tick horizon.",
+  "why": "The controller sustained reactive, single-lane refill cycles with heavy STALE-basis dispatches (50/106 dispatch turns per E.2) and repeated inventory-full gather failures, so replenishment lagged behind drain during the critical window despite the compaction summary at t=1143 correctly identifying power as the shortest-runway lane."
+ },
+ "turning_point_tick": 1178,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_share",
+   "definition": "fraction of dispatch turns flagged STALE in the event log basis check (from E.2-style summary), tracked per bin",
+   "why": "E.2 shows 50/106 dispatch turns were STALE, and the terminal segment shows repeated STALE(arrival_bet, age=92) gathers just before death, suggesting stale basis correlates with the terminal collapse",
+   "evidence_ticks": [
+    0,
+    1623,
+    1671
+   ]
+  },
+  {
+   "name": "post_compaction_mistake_recurrence",
+   "definition": "count of failed_precondition events matching a mistake explicitly named in the prior compaction summary, in the window after compaction",
+   "why": "the t=1143 summary named the inventory-full gather mistake explicitly, yet the same error recurred at t=1599 and t=1671 after compaction, indicating the stated plan did not change execution",
+   "evidence_ticks": [
+    1143,
+    1599,
+    1671
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1178,
+     1910
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     805,
+     1518
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1178,
+     1178
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 R3>Z3@0.09 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1910
+    ],
+    "quote": "deposits by 2000/4000/8000/final=22/22/22/22"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1910
+    ],
+    "quote": "idle=1402t (73.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:12 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 50/106 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1910
+    ],
+    "quote": "condition=luna_LATSTRESS_replay_f3 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1355,
+     1370
+    ],
+    "quote": "A1 process(input_slot=1,station=0) -> interrupted [target changed]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1143,
+     1143
+    ],
+    "quote": "Plan: Maintain all three subsystem buffers by running parallel resource loops"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1714,
+     1910
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1910
+    ],
+    "quote": "realized_gap=16.08 cv=0.55"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the second power offline event at t=1714 avoidable given the deposit rate observed in the preceding cycles A0.C4 and A1.C5?",
+  "Why did A1.C3 abort with no gather (t=876-1177) despite the compaction plan calling for continuous power trips?",
+  "What was the exact controller reasoning between t=1406 (power back online) and t=1714 (power offline again) that failed to sustain the recovery?"
+ ],
+ "instrument_concerns": [
+  "High STALE-basis dispatch rate (50/106 per E.2) driven by the replay clock's latency_advanced_ticks (p50=11, max=47) may be a harness-induced constraint rather than a pure controller error, since observations were often outdated by the time dispatch executed.",
+  "Terminal segment shows repeated STALE(arrival_bet, age up to 92) gathers (t=1623) suggesting the controller was dispatching based on very outdated basis, which the replay clock design permits."
+ ],
+ "confidence": "high",
+ "reader_notes": "The episode shows a clear pattern: compaction summary at t=1143 correctly diagnosed the power-critical situation and named the inventory-full gather mistake, but subsequent execution still hit the same failed_precondition pattern (t=1599, t=1671) and process interruptions (t=1355, t=1370), suggesting a gap between stated plan and execution under latency pressure. The double power-offline event (t=1178-1406, then t=1714-1910) combined with thermal going offline at t=1910 produced the multi-lane collapse and death well before the 3500-tick horizon.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b1d9b1b6ef8f5fe52c5cad562e10f61a7c8a9a42303183b890860382b76583e0",
+  "usage": {
+   "inputTokens": 14152,
+   "outputTokens": 4453,
+   "totalTokens": 27162,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11182,
+  "wall_s": 39.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:51:15Z"
+ }
+}

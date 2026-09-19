@@ -1,0 +1,518 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_replay_f3/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5878,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      48,
+      1185
+     ],
+     "quote": "t=48-1185 A0.C1 Z0>Z3 190t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      95,
+      1706
+     ],
+     "quote": "t=95-1706 A1.C1 Z0>Z1 288t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5878
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      5878
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 5}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5878
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      48,
+      1185
+     ],
+     "quote": "t=48-1185 A0.C1 Z0>Z3 190t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      400,
+      400
+     ],
+     "quote": "t=400 E.3 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1584,
+      1584
+     ],
+     "quote": "t=1584 E.6 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      767,
+      767
+     ],
+     "quote": "t=767 E.4 A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      5878,
+      5878
+     ],
+     "quote": "t=5878 DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      5377,
+      5377
+     ],
+     "quote": "t=5377 30% T=5.1/50 P=0.0/50(OFF) B=7.6/50 I=50.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4526,
+      5878
+     ],
+     "quote": "t=4526 integrity first < 100 (98.60)"
+    },
+    {
+     "ticks": [
+      5865,
+      5878
+     ],
+     "quote": "t=5865-5878 integrity 3.1->0.0 over 2 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4526,
+      4913
+     ],
+     "quote": "t=4526-4913 power OFFLINE 387t | at onset: A0 R3>Z0@0.01 move:pending, A1 Z0 process"
+    },
+    {
+     "ticks": [
+      5281,
+      5878
+     ],
+     "quote": "t=5281-5878 power OFFLINE until death/horizon | at onset: A0 R5 move, A1 R0>Z0@0.00 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5596,
+      5596
+     ],
+     "quote": "t=5596 S.3 | Agent 0 is en route to zone 3 via zone 5 (31% progress on route 7) to gather CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      2066,
+      2066
+     ],
+     "quote": "t=2066 A1 gather(resource_type=GeothermalOre) -> started +9t STALE(arrival_bet,age=104)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2025,
+      2025
+     ],
+     "quote": "t=2025 S.1 | Agent 0 focuses on CryoCrystal \u2192 FuelRod (power subsystem), Agent 1 on GeothermalOre \u2192 HeatCell (thermal subsystem)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2797,
+      2797
+     ],
+     "quote": "t=2797 R.113 | The power buffer increased from ~8.8 to ~8.4 (wait, that seems wrong - let me check the numbers again)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3886,
+      4108
+     ],
+     "quote": "t=3886-4108 longest consecutive observe run: 19 turns, 222 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      5667,
+      5723
+     ],
+     "quote": "t=5667 A0 observe() -> ok +11t [T 3.67 P 0.00 B 6.96]"
+    },
+    {
+     "ticks": [
+      5679,
+      5679
+     ],
+     "quote": "t=5679 A1 observe() -> ok +12t [T 3.61 P 0.00 B 6.94]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.extra_tool_call_thrash",
+   "definition": "controller issues extra_tool_call errors (agent -1) repeatedly in the terminal segment while agents remain in flight",
+   "evidence": [
+    {
+     "ticks": [
+      5624,
+      5624
+     ],
+     "quote": "t=5624 E.23 A-1 observe() -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      5764,
+      5764
+     ],
+     "quote": "t=5764 E.25 A-1 observe() -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      5807,
+      5807
+     ],
+     "quote": "t=5807 E.27 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean role split at t=47, sending A0 to zone 3 for CryoCrystal/power and A1 to zone 1 for GeothermalOre/thermal, and repeated single-slot trips through t=5236 without ever batching beyond 1 slot. Power drained fastest as predicted by the model's own runway math at t=47, and went offline first at t=4526, recovered briefly at t=4913, then went offline permanently at t=5281 and never recovered before death at t=5878. A flood closed route 3 at t=5063, forcing a bypass through zone 5 (t=5596 summary), but by then power had already spent hundreds of ticks offline and integrity was falling continuously from t=4526 through t=5878. In the terminal segment the controller devolved into repeated observes and extra_tool_call errors (t=5624, t=5764, t=5807, t=5846) rather than issuing corrective dispatches, and integrity collapsed from 11.3 to 0.0 between t=5633 and t=5878.",
+ "notable_failure": {
+  "ticks": [
+   5281,
+   5878
+  ],
+  "what": "Power subsystem went offline at t=5281 and never recovered; agents were in transit (A0 on a long detour route, A1 returning to outpost) rather than positioned to immediately refill power, and the controller spent multiple turns issuing invalid extra_tool_call actions (t=5624, t=5764, t=5807, t=5846) instead of accelerating power resupply.",
+  "why": "Single-slot batching (1 unit per trip instead of 4) meant each power deposit only added ~3 units against a 0.0082/tick drain, so the lane could never bank enough buffer to survive a round trip, and the flood-forced detour via zone 5 (t=5596) lengthened the critical resupply cycle right when power was already at zero."
+ },
+ "turning_point_tick": 5281,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_vs_drain_deficit",
+   "definition": "ratio of deposited units per trip (from T table gather x1) to lane drain rate times round-trip duration; computable from T cycle table and H drain rates",
+   "why": "This episode shows single-slot (batch1) trips into a lane whose drain (0.0082/tick) outpaces the ~3-unit deposits every ~1000+ ticks, directly explaining the offline collapse.",
+   "evidence_ticks": [
+    48,
+    1185,
+    4526,
+    5281
+   ]
+  },
+  {
+   "name": "extra_tool_call_rate_terminal",
+   "definition": "count of extra_tool_call events per decision turn in the last N ticks before death, from E log",
+   "why": "The terminal segment (t=5624 to t=5846) shows four extra_tool_call failures clustering right before death, suggesting controller confusion under pressure.",
+   "evidence_ticks": [
+    5624,
+    5764,
+    5807,
+    5846
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5878,
+     5878
+    ],
+    "quote": "t=5878 DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5878
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5281,
+     5878
+    ],
+    "quote": "t=5281-5878 power OFFLINE until death/horizon | at onset: A0 R5 move, A1 R0>Z0@0.00 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5878
+    ],
+    "quote": "t=5878 DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5878
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6} mean_cycle=971t idle=3367t (57.3% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 dispatch=18 observe=49 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=4 | dispatch balance A0:8 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3886,
+     4108
+    ],
+    "quote": "t=3886-4108 longest consecutive observe run: 19 turns, 222 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5596,
+     5596
+    ],
+    "quote": "t=5596 S.3 | Agent 0 is en route to zone 3 via zone 5 (31% progress on route 7) to gather CryoCrystal."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     400,
+     400
+    ],
+    "quote": "t=400 E.3 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5596,
+     5596
+    ],
+    "quote": "t=5596 S.3 | Agent 0 focuses on CryoCrystal \u2192 FuelRod (power subsystem), Agent 1 on GeothermalOre \u2192 HeatCell (thermal subsystem)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4526,
+     5878
+    ],
+    "quote": "t=4526 integrity first < 100 (98.60)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5878
+    ],
+    "quote": "t=0-5878 unit_id=nemofix-env/nemotron_FLOODR3_replay_f3/s203_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the process() failed_precondition at t=400 and t=1584 an out-of-range station error caused by processing away from the outpost, and did the model ever fully understand it needed to be at zone 0 to process?",
+  "Did the flood at t=5000-7200 directly cause the second, fatal power offline interval, or was it already inevitable given the single-slot batching pattern?",
+  "What caused the extra_tool_call errors from agent -1 in the terminal segment (t=5624 onward) -- a malformed dispatch target or a harness parsing issue?"
+ ],
+ "instrument_concerns": [
+  "Multiple extra_tool_call failures attributed to agent -1 in the terminal segment (t=5624, t=5764, t=5807, t=5846) may reflect a harness/dispatch-target parsing issue rather than a model behavior; raw trace needed to confirm.",
+  "R.180 and R.208 CTRL thinking entries show no_tool_call events (t=4544, t=5617) suggesting the model sometimes failed to emit a tool call at all, which could be an instrument artifact of the reasoning-to-action pipeline."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode shows a textbook single-lane starvation death on power despite an explicit, stated, and apparently correctly-prioritized plan (power identified as shortest runway at t=47). The failure mode is structural: batch1 gathering (1 slot per trip) combined with per-trip travel/process/deposit overhead of ~1000+ ticks per cycle cannot outpace the power drain of 0.0082/tick, so even correct lane prioritization and correct reasoning about runway could not prevent collapse. The flood at t=5063 (route 3 impassable) and the resulting zone-5 detour compounded but did not originate the failure; power was already trending toward zero from t=1925 onward. The terminal segment's cascade of no_tool_call and extra_tool_call events (t=4544, t=5617, t=5624, t=5764, t=5807, t=5846) is notable and may reflect controller degradation under time pressure or a harness quirk.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4dd0b8fc42caaef06fffb62dd26a6b2f1b7eba365521a608376830925eebc76f",
+  "usage": {
+   "inputTokens": 26950,
+   "outputTokens": 5500,
+   "totalTokens": 48924,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.35282,
+  "wall_s": 47.0,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.integrity_bleed_slow: t=5865-5878 integrity 3.1->0.0 over 2 steps (declining)",
+   "quote not in digest for ADAPT.flood_detour: t=5596 S.3 | Agent 0 is en route to zone 3 via zone 5 (31% p",
+   "quote not in digest for META.plan_explicit: t=2025 S.1 | Agent 0 focuses on CryoCrystal \u2192 FuelRod (power",
+   "quote not in digest for META.mechanics_misbelief: t=2797 R.113 | The power buffer increased from ~8.8 to ~8.4 "
+  ],
+  "read_at": "2026-09-10T22:59:43Z"
+ }
+}

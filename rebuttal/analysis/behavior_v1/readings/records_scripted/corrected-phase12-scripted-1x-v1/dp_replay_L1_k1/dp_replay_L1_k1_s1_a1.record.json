@@ -1,0 +1,359 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/dp_replay_L1_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "E.1"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      677
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      22,
+      678
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      677,
+      1575
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=14 gathers/trip={4: 14} zone_lanes={'P': 40, 'B/T': 16}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=13 gathers/trip={4: 13} zone_lanes={'T': 8, 'B/T': 28, 'P': 16}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "idle=6563t (36.5%; noop-at-Z0 runs >= 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "idle=6727t (37.4%; noop-at-Z0 runs >= 25t of loop 500t)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      7200,
+      7200
+     ],
+     "quote": "t=7200 40% T=38 P=29 B=24 (OBS t=7000) I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.long_idle_span_recurrent",
+   "definition": "a single cycle repeatedly contains one very long idle span (multiple hundreds to 1500+ ticks) within an otherwise short cycle, suggesting scheduled waiting rather than productive work",
+   "evidence": [
+    {
+     "ticks": [
+      2979,
+      5136
+     ],
+     "quote": "idle 1584t in 1 spans (long: t=3533-5117)"
+    },
+    {
+     "ticks": [
+      8793,
+      10989
+     ],
+     "quote": "idle 1263t in 1 spans (long: t=9707-10970)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The dp_replay scripted controller ran a clean win, holding integrity at 100.0 from t=1 through t=18000 with no offline interval recorded in the M milestones. Both agents cycled in four-slot batches on fixed lane assignments: agent A0 favored the B/T lane at zones 1 and 2 (t=677-1575, t=1575-2979) while A1 favored the P lane at zones 3 and 4 (t=22-678, t=2978-5135). Buffer levels stayed comfortably positive across all milestones, e.g. t=7200 T=38 P=29 B=24 and t=16200 T=33 P=25 B=30, never approaching zero. Both agents show substantial idle time within cycles, such as A0's 1584-tick idle span in cycle C4 (t=3533-5117) and A1's 1585-tick idle span in the same window (t=3531-5116), consistent with a scripted loop pacing that leaves slack once buffers are healthy. The episode ends at t=18000 with the horizon reached and no critical-lane priority flips recorded across the whole run.",
+ "notable_failure": null,
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_span_alignment_ratio",
+   "definition": "fraction of an agent's total idle time concentrated in a single long idle span per cycle (from T table 'idle Xt in 1 spans (long: ...)' lines) versus distributed across multiple short spans",
+   "why": "this episode shows both agents repeatedly producing one dominant long idle span per cycle rather than many short pauses, suggesting scripted pacing tied to the 500t loop rather than reactive waiting",
+   "evidence_ticks": [
+    2979,
+    5136,
+    8793,
+    10989
+   ]
+  },
+  {
+   "name": "lane_coverage_balance",
+   "definition": "per-agent distribution of zone_lanes counts (from A_SUMMARY zone_lanes dict) normalized to show concentration on one lane versus shared coverage",
+   "why": "A1 served P 40 times vs B/T 16 times while A0 served B/T 28 times vs P 16 and T 8, showing asymmetric lane specialization worth quantifying",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=18000 100% T=41 P=20 B=29 (OBS t=18004) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={4: 13}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     3600
+    ],
+    "quote": "t=3600 20% T=27 P=36 B=30 (OBS t=3500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=6563t (36.5%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=13"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 log_steps=0 {} bin_action_starts=46"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 no critical-lane priority flips"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 gathers in a zone not serving the critical lane at dispatch: 0/0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=level1_1x arm=k1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Are the long idle spans within cycles (e.g. t=3533-5117) waiting on process slots, energy regen, or loop-boundary gating in the scripted policy?",
+  "Why does A1 never serve the T lane alone (zone_lanes shows only P and B/T), and does this reflect a fixed role assignment in the dp_replay script?",
+  "What does 'no critical-lane priority flips' mean operationally given buffers fluctuated between 19 and 41 across the run?"
+ ],
+ "instrument_concerns": [
+  "log_steps=0 and dispatches=0 in the header despite a full trip/cycle table being present, suggesting the controller-turn and dispatch instrumentation was not populated for this scripted dp_replay run",
+  "TERMINAL SEGMENT reports 'last 0 logged steps' with no additional event detail, limiting visibility into the final tick's actions",
+  "S and X sections are empty/n/a because the controller is scripted, so no META codes are assignable"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted dp_replay episode, not an LLM controller, so TURN/LAT/META codes tied to observe/wait behavior and compaction are largely not_applicable. The win is clean with integrity floor 100.0 throughout. Idle percentages (36.5%, 37.4%) are high but likely reflect the scripted policy's loop-boundary waiting rather than deliberation cost, since C section shows dispatch counts per bin rather than observe/act turns. R4 is marked not_met cautiously based on buffer levels showing lanes above roughly 70-80% of max (T=27,B=30 at 20%) while other lanes were lower, but the digest does not give explicit deposit-level buffer-before snapshots, so this citation is the best available proxy from M lines.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d716fe435025c5d0cc7ddd8469f12d1b9dd18cf2537cb47a182bd223461e1d3a",
+  "usage": {
+   "inputTokens": 3500,
+   "outputTokens": 3630,
+   "totalTokens": 15687,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06752,
+  "wall_s": 33.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:34:34Z"
+ }
+}

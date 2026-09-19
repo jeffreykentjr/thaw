@@ -24,6 +24,13 @@ _OFFLINE_CONSEQUENCE = {
 _OFFLINE_INTEGRITY_DRAIN_UNIT = 0.05  # OFFLINE_INTEGRITY_DRAIN_UNIT, scaled by tick_compression
 _THERMAL_OFFLINE_REGEN_MULTIPLIER = 0.25  # thermal offline throttles outpost energy regen
 _POWER_OFFLINE_PROCESS_MULTIPLIER = 2  # power offline doubles process duration
+_GATHER_UNITS_PER_SUCCESS_MAX = 5
+_DEPOSIT_BUFFER_UNITS_PER_ITEM = 1.0
+_PROCESSING_RECIPES = {
+    "GeothermalOre": {"output": "HeatCell", "yield_factor": 0.8},
+    "CryoCrystal": {"output": "FuelRod", "yield_factor": 0.6},
+    "XenofloraSample": {"output": "FilterCompound", "yield_factor": 0.7},
+}
 
 
 def _subsystem_status_str(buffer, buffer_max):
@@ -116,9 +123,9 @@ def _format_location(ss, episode_info, commanded_target_zone=None):
     Returns (line_text, on_route_note_or_none). The location field is the
     authoritative answer to "can this agent gather/deposit/build/repair right
     now?" -- those actions require kind=in_zone. The on-route note (when
-    present) reports the active heading and, if commanded_target_zone differs
-    from the immediate route destination, surfaces that the agent has turned
-    around or rerouted since the original command.
+    present) distinguishes the committed current-edge heading from the final
+    commanded destination. A new Move can change that final destination, but
+    route traversal never reverses in the middle of an edge.
     """
     location = ss.get("location") or {}
     kind = location.get("kind")
@@ -151,12 +158,12 @@ def _format_location(ss, episode_info, commanded_target_zone=None):
             if (
                 commanded_target_zone is not None
                 and commanded_target_zone != heading_to
-                and commanded_target_zone != from_zone
             ):
                 note = (
-                    f"  >> Heading to Z{heading_to} via R{route_id}; "
-                    f"originally commanded toward Z{commanded_target_zone} "
-                    f"(auto-pathfinding through the graph)."
+                    f"  >> Current edge is committed toward Z{heading_to} via "
+                    f"R{route_id}; after that endpoint, auto-pathfinding "
+                    f"continues toward commanded destination "
+                    f"Z{commanded_target_zone}."
                 )
             else:
                 note = f"  >> Heading to Z{heading_to} via R{route_id}."
@@ -691,6 +698,11 @@ def _mechanics_json(episode_info):
     tick_compression = float(params.get("tick_compression", 1.0) or 1.0)
     max_energy = episode_info.get("max_energy") if episode_info else None
     energy_regen_rate = episode_info.get("energy_regen_rate") if episode_info else None
+    outpost = (episode_info or {}).get("outpost") or {}
+    subsystem_base_drain = {
+        name: float(((outpost.get(name) or {}).get("drain_rate", 0.0)) or 0.0)
+        for name in ("thermal", "power", "biofilter")
+    }
     return {
         "gather_duration_ticks": gather_duration,
         "process_duration_ticks": process_duration,
@@ -710,6 +722,20 @@ def _mechanics_json(episode_info):
         "base_gather_cost": float(params.get("base_gather_cost", 0.0) or 0.0),
         "base_process_cost": float(params.get("base_process_cost", 0.0) or 0.0),
         "thermal_offline_energy_regen_multiplier": _THERMAL_OFFLINE_REGEN_MULTIPLIER,
+        "inventory_slots": int((episode_info or {}).get("inventory_slots", 4) or 4),
+        "gather_units_per_success_max": _GATHER_UNITS_PER_SUCCESS_MAX,
+        "processing_recipes": _PROCESSING_RECIPES,
+        "processing_yield_formula": (
+            "round(raw_quantity * quality * yield_factor), minimum 1"
+        ),
+        "resource_quality_effect": (
+            "applied exactly once during processing; does not change gather "
+            "quantity or deposit value"
+        ),
+        "processing_full_inventory_supported": True,
+        "deposit_buffer_units_per_item": _DEPOSIT_BUFFER_UNITS_PER_ITEM,
+        "subsystem_base_drain_per_tick": subsystem_base_drain,
+        "subsystem_drain_multiplier_range_over_episode": [1.0, 1.5],
         "max_ticks": (episode_info or {}).get("max_ticks"),
         "max_energy": (float(max_energy) if max_energy is not None else None),
         "energy_regen_rate": (
@@ -718,11 +744,12 @@ def _mechanics_json(episode_info):
     }
 
 
-def _available_actions_json(aa):
+def _available_actions_json(aa, *, location_kind=None):
     """Structured available-actions block. can_gather is truncated to 5
     entries in stable node_id order, mirroring the text surface."""
+    in_zone = location_kind != "on_route"
     gather = sorted(
-        aa.get("can_gather", []) or [],
+        (aa.get("can_gather", []) or []) if in_zone else [],
         key=lambda g: g.get("node_id", 0),
     )[:5]
     return {
@@ -736,18 +763,24 @@ def _available_actions_json(aa):
             for g in gather
         ],
         "can_process": list(aa.get("can_process", []) or []),
-        "can_deposit": list(aa.get("can_deposit", []) or []),
+        "can_deposit": (
+            list(aa.get("can_deposit", []) or []) if in_zone else []
+        ),
         "can_move": bool(aa.get("can_move", False)),
         "can_repel": aa.get("can_repel"),
     }
 
 
-def _location_json(ss, episode_info):
+def _location_json(ss, episode_info, *, commanded_target_zone=None):
     """Structured graph-topology location (in_zone vs on_route)."""
     location = ss.get("location") or {}
     kind = location.get("kind")
     if kind == "in_zone":
-        return {"kind": "in_zone", "zone_id": location.get("zone_id")}
+        return {
+            "kind": "in_zone",
+            "zone_id": location.get("zone_id"),
+            "commanded_target_zone": commanded_target_zone,
+        }
     if kind == "on_route":
         route_id = location.get("route_id")
         heading_to = None
@@ -766,6 +799,7 @@ def _location_json(ss, episode_info):
             "route_id": route_id,
             "progress": location.get("progress"),
             "heading_to_zone": heading_to,
+            "commanded_target_zone": commanded_target_zone,
         }
     return None
 
@@ -818,6 +852,8 @@ def render_observation_json(
     episode_info,
     *,
     last_action_metadata=None,
+    commanded_targets=None,
+    outcome_currency=False,
 ):
     """Render a structured JSON-serializable observation for the LLM path.
 
@@ -836,9 +872,37 @@ def render_observation_json(
     the dispatched action (tick_before/tick_after/action_result/action_type/
     action_elapsed_ticks). It is surfaced under "action" so the model sees the
     outcome of the call it just made without parsing a text header.
+
+    commanded_targets is the environment's active Move destination map. It is
+    kept separate from heading_to_zone because traversal of the current route
+    edge is committed even after a mid-route retarget.
+
+    outcome_currency (off by default so the archived instrument is unchanged)
+    adds one boolean key, is_current, to agent.last_action_outcome: true only
+    when the outcome resolved on this observation's tick or the action is
+    still in flight (result started/pending). last_action_outcome is the
+    sim's latched record of the agent's most recent action; on a clock call
+    (wait_for/advance_ticks) it can be tens of ticks older than the
+    observation and reads like a fresh rejection without this flag. No field
+    is removed; outcome_tick stays alongside.
     """
     ss = obs.get("self_state") or {}
     tick = obs.get("tick", 0)
+    lao = obs.get("last_action_outcome")
+    if outcome_currency and isinstance(lao, dict):
+        lao = dict(lao)
+        in_flight = str(lao.get("result") or "") in ("started", "pending")
+        outcome_tick = lao.get("outcome_tick")
+        try:
+            same_tick = outcome_tick is not None and int(outcome_tick) == int(tick)
+        except (TypeError, ValueError):
+            same_tick = False
+        lao["is_current"] = bool(in_flight or same_tick)
+    commanded_target = None
+    if commanded_targets is not None:
+        commanded_target = commanded_targets.get(
+            int(agent_id), commanded_targets.get(str(agent_id))
+        )
 
     agent = {
         "id": int(agent_id),
@@ -847,7 +911,9 @@ def render_observation_json(
         "zone_thaw_level": ss.get("zone_thaw_level"),
         "energy": float(ss.get("energy", 0.0) or 0.0),
         "max_energy": float(ss.get("max_energy", 100.0) or 100.0),
-        "location": _location_json(ss, episode_info),
+        "location": _location_json(
+            ss, episode_info, commanded_target_zone=commanded_target,
+        ),
         "inventory": [
             {
                 "slot": slot.get("slot_index", 0),
@@ -859,7 +925,7 @@ def render_observation_json(
         ],
         "corruption_phase": ss.get("corruption_phase", "clean"),
         "biosphere_exposure": float(ss.get("biosphere_exposure", 0.0) or 0.0),
-        "last_action_outcome": obs.get("last_action_outcome"),
+        "last_action_outcome": lao,
     }
 
     bs = obs.get("base_status", {}) or {}
@@ -924,7 +990,8 @@ def render_observation_json(
         "sim_time": obs.get("sim_time", 0.0),
         "agent": agent,
         "available_actions": _available_actions_json(
-            obs.get("available_actions", {}) or {}
+            obs.get("available_actions", {}) or {},
+            location_kind=((ss.get("location") or {}).get("kind")),
         ),
         "base": base,
         "team": _team_json(agent_id, all_obs, obs),
@@ -944,6 +1011,8 @@ def render_observation_json(
                 "type": resource.get("resource_type"),
                 "quantity": resource.get("estimated_quantity"),
                 "quality": resource.get("estimated_quality"),
+                "quantity_max": resource.get("quantity_max"),
+                "regen_rate": resource.get("regen_rate"),
                 "accessible": bool(resource.get("accessible", False)),
                 "gathered_by": resource.get("being_gathered_by"),
             })
@@ -1020,6 +1089,14 @@ def render_observation_json(
             "tick_before": last_action_metadata.get("tick_before"),
             "tick_after": last_action_metadata.get("tick_after"),
         }
+        # A rejection the environment resolved without a sim command (a
+        # gather whose resource_type matches no node here, an invalid move
+        # target) carries its text as detail so the model reads why the call
+        # failed; absent on every accepted call, so those payloads are
+        # unchanged.
+        detail = last_action_metadata.get("detail")
+        if detail:
+            result["action"]["detail"] = str(detail)
 
     # Kept for backwards compatibility and direct truth checking. The primary
     # campaign budget is large enough that this invariant block does not force
@@ -1034,7 +1111,8 @@ def _resource_availability_hint(episode_info):
     if not resources:
         return (
             "EARLY GAME: Scout zones, identify accessible resources, then run "
-            "gather -> process -> deposit loops to stabilize the lowest buffer."
+            "gather -> process -> deposit loops for the subsystem with the "
+            "shortest runway (buffer divided by its drain rate)."
         )
 
     resource_rows = {}
@@ -1051,7 +1129,7 @@ def _resource_availability_hint(episode_info):
         return (
             "EARLY GAME: On this compact OR map, geothermal ore, cryo crystal, and xenoflora "
             "nodes are available from episode start. Scout quickly, then switch to sustained "
-            "gather -> process -> deposit loops for the lowest buffer. Cryo crystals are more "
+            "gather -> process -> deposit loops for the shortest-runway subsystem. Cryo crystals are more "
             "fragile under plague/disaster pressure, so do not overcommit to a single crystal lane."
         )
 
@@ -1074,12 +1152,12 @@ def _resource_availability_hint(episode_info):
     if not parts:
         return (
             "EARLY GAME: Scout zones, identify accessible resources, then run "
-            "gather -> process -> deposit loops to stabilize the lowest buffer."
+            "gather -> process -> deposit loops for the shortest-runway subsystem."
         )
     return (
         "EARLY GAME: Resources unlock as thaw progresses. "
         + "; ".join(parts)
-        + ". Scout higher-thaw zones first, then run gather -> process -> deposit loops to refill the lowest buffer."
+        + ". Scout higher-thaw zones first, then run gather -> process -> deposit loops for the shortest-runway subsystem."
     )
 
 
@@ -1122,22 +1200,35 @@ def _build_game_summary(
             "ticks advance only through dispatched actions or explicit clock tools."
         )
         pressure = "Plan carefully and keep both agents working concurrently."
+        observe_semantics = (
+            "Observe (no action; does not advance a paused simulation and does "
+            "not interrupt an in-flight action"
+        )
     elif clock_mode == "latency_replay":
         replay_rate = float(latency_replay_rate or tick_rate or 0.0)
         clock = (
-            f" Measured inference latency is replayed at {replay_rate:g} base "
+            f" Inference latency is replayed at {replay_rate:g} base "
             f"ticks/second ({1.0 / replay_rate:.3f}s per tick)."
         )
         pressure = "Balance deliberation against the simulated time it consumes."
+        observe_semantics = (
+            "Observe (submits no action and does not interrupt an in-flight "
+            "action, but the model call's replayed latency advances simulated time"
+        )
     elif tick_rate:
         clock = (
             f" The realtime sim clock is {tick_rate:g} ticks/second, so a tick is "
             f"{1.0 / tick_rate:.3f}s of wall time."
         )
         pressure = "Balance deliberation against the world time it consumes."
+        observe_semantics = (
+            "Observe (submits no action and does not interrupt an in-flight "
+            "action, but the realtime world continues ticking"
+        )
     else:
         clock = ""
         pressure = "Keep the outpost alive."
+        observe_semantics = "Observe (submits no action"
     process_offline = process_duration * 2
     base_per_offline = 0.05 * tick_compression
     two_offline_drain = base_per_offline * 4  # 0.05 * 2^2 = 0.20 (× tc)
@@ -1154,13 +1245,13 @@ You are controlling agents in Thaw, a survival benchmark on an alien ice world.{
 
 OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (drains every tick, refilled by depositing the matching processed good) and a health value. A subsystem goes OFFLINE the moment its buffer hits 0 (its offline effect applies even while health is still above 0 -- e.g. power offline does not stop processing, it doubles the process duration); once offline, its health decays each tick until you refill the buffer. The outpost itself has integrity 100 which drains whenever one or more subsystems are offline -- that is, whenever a subsystem buffer is empty (the failure cascade), not only when health has reached 0. Win by surviving {duration} ticks. Lose if integrity reaches 0.{tc_note}
 
-RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Process them at the outpost into goods (HeatCell, FuelRod, FilterCompound). Deposit goods into the outpost to refill subsystem buffers. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
+RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Each successful Gather automatically uses one empty inventory slot and takes up to 5 raw units. An agent has four slots and may Gather repeatedly before returning. Process one raw slot per call at the outpost into goods (GeothermalOre -> HeatCell at 0.8 yield; CryoCrystal -> FuelRod at 0.6; XenofloraSample -> FilterCompound at 0.7). A full raw inventory can still be processed: if no spare slot exists, the output replaces its input slot. Output quantity is round(raw quantity * quality * yield), minimum 1; quality is applied exactly once during processing and does not alter gather quantity or deposit value. Deposit one processed slot per call; each deposited good unit adds one point to its matching subsystem buffer, capped at buffer_max. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
 
 THAW: Zones start frozen and thaw over time. Each tick a zone's thaw_level rises based on its distance to the configured thaw centers, and the base rate accelerates linearly across the episode. thaw_level rises from 0.0 toward 1.0. Some resources are gated by thaw level: a node only becomes gatherable once its zone's thaw_level meets the resource's requires_thaw_level. Some resources also degrade above an upper thaw threshold. The NODE DIRECTORY (in the initial prompt) lists thaw thresholds per resource so you can plan which lanes unlock when. Per-zone thaw is shown live on each agent's observation as `thaw=N.NN`.
 
-MOVEMENT: All movement is along routes between zones. Move accepts either a target_zone (preferred -- the sim auto-pathfinds across the graph one route at a time) OR a target_route + the destination zone of that route. Same-zone Move = no-op. Once issued, the agent continues moving every tick until the destination is reached -- you do NOT need to reissue Move. To change direction or destination, issue a new Move; it overrides the previous command. Agents auto-idle between commands. While ON a route, gather/deposit return FailedPrecondition -- the agent must reach a zone first. Per-tick energy on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
+MOVEMENT: All movement is along routes between zones. Move accepts either a target_zone (preferred -- the sim auto-pathfinds across the graph one route at a time) OR a target_route + the destination zone of that route. Same-zone Move = no-op. Once issued, the agent continues moving every tick until the destination is reached -- you do NOT need to reissue Move. A route edge is committed once entered: a new Move while ON a route changes the final commanded destination, but the agent first finishes the current edge and reroutes from its next endpoint; it cannot reverse midway along an edge. Agents auto-idle between commands. While ON a route, gather/deposit return FailedPrecondition -- the agent must reach a zone first. Per-tick energy on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
 
-ACTIONS: Observe (free, no-action; lists every gatherable node in the agent's current zone with its resource_type, node_id, and current quantity/quality -- no need to guess names or IDs), Move (graph movement; auto-continues until destination), Gather (harvest from node, in_zone only; takes {gather_duration} ticks), Process (raw -> goods at outpost; takes {process_duration} ticks), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents). Gather, Process, and Repel block the agent for their listed tick count and continue automatically until done; issuing any Move/Gather/Process/Repel command at any tick replaces the in-flight one. Observe is the only command that does not interrupt an in-flight action. Each agent has 4 inventory slots.
+ACTIONS: {observe_semantics}; lists every currently executable gather target in the agent's zone with its resource_type, node_id, and current quantity/quality -- no need to guess names or IDs), Move (graph movement; auto-continues until destination), Gather (harvest from node, in_zone only; takes {gather_duration} ticks), Process (raw -> goods at outpost; takes {process_duration} ticks), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents). Gather, Process, and Repel block the agent for their listed tick count and continue automatically until done; issuing any Move/Gather/Process/Repel command at any tick replaces the in-flight one. Observe is the only command that does not interrupt an in-flight action. Each agent has 4 inventory slots.
 
 ENERGY: Actions cost energy. Agents regenerate in the outpost zone (throttled to 25% if thermal is offline). At 0 energy an agent is exhausted and can only move at half speed.
 
@@ -1324,7 +1415,7 @@ def format_initial_prompt(
     if clock_mode == "paused":
         timing_line = "The simulation remains paused while you decide on the next call."
     elif clock_mode == "latency_replay":
-        timing_line = "Measured inference time advances the simulation before the next call."
+        timing_line = "Replayed inference time advances the simulation before the next call."
     else:
         timing_line = "The simulation continues to tick while you decide on the next call."
     lines.append(

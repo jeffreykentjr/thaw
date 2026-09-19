@@ -1,0 +1,479 @@
+{
+ "unit_id": "seed-p_lshort_r8/terra_LATSHORT_replay_f1/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2207,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      32,
+      504
+     ],
+     "quote": "gather x4 node7x3 node8 ore/xeno 15u"
+    },
+    {
+     "ticks": [
+      39,
+      517
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      966,
+      1629
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      1630,
+      1826
+     ],
+     "quote": "gather x1 node7 ore"
+    },
+    {
+     "ticks": [
+      1827,
+      2080
+     ],
+     "quote": "gather x1 node7 ore"
+    },
+    {
+     "ticks": [
+      2081,
+      2207
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2207
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 3, 4: 3} lane_mix={'thermal': 10, 'biofilter': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      2207
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 1, 2: 1, 3: 1, 4: 3} lane_mix={'power': 18}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      766,
+      766
+     ],
+     "quote": "t=766 power first < 25% of max (6.85/30)"
+    },
+    {
+     "ticks": [
+      1130,
+      1130
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      2207,
+      2207
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1410,
+      1455
+     ],
+     "quote": "integrity 100.0->91.4 over 5 steps (declining)"
+    },
+    {
+     "ticks": [
+      1898,
+      2207
+     ],
+     "quote": "integrity 61.2->0.0 over 19 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1719,
+      1783
+     ],
+     "quote": "thermal OFFLINE 64t | at onset: A0 R0 move, A1 Z0 deposit:success"
+    },
+    {
+     "ticks": [
+      1913,
+      1986
+     ],
+     "quote": "thermal OFFLINE 73t | at onset: A0 R0>Z0@0.07 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1719,
+      1783
+     ],
+     "quote": "thermal OFFLINE 64t"
+    },
+    {
+     "ticks": [
+      2116,
+      2207
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 move, A1 Z0 process:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1130,
+      1130
+     ],
+     "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,cryo5,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=1103); STALE basis t=1103 showed process in flight, ended ~t=1108"
+    },
+    {
+     "ticks": [
+      1769,
+      1769
+     ],
+     "quote": "A0 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [ore5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=1733); STALE basis t=1733 showed process in flight, ended ~t=1738"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1278,
+      1278
+     ],
+     "quote": "Two-agent endurance plan: maintain parallel supply lanes. Agent 0 runs Z0\u2194Z1 for GeothermalOre (thermal) and XenofloraSample (biofilter). Agent 1 runs Z0\u2194Z3 for CryoCrystal (power)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1278,
+      1278
+     ],
+     "quote": "commands can accidentally fail if depositing wrong slot after processing changes/replaces a slot."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.stale_arrival_bet_saturation",
+   "definition": "the majority of dispatch turns carry STALE arrival_bet/ended flags, indicating the replay clock consistently outpaces the controller's observation basis",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2207
+     ],
+     "quote": "STALE-basis dispatches: 61/119 dispatch turns (basis action already ended: 43; arrival bets while basis showed en route: 18; failed among stale: 2; basis age p50=28 max=143 ticks)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode began with clean role split and full-slot batching, with A0 running Z0<->Z1 for thermal/biofilter and A1 running Z0<->Z3 for power (t=32-965, t=1278 summary). Buffers eroded steadily under the replay clock's tick jumps, with power first crossing 25% by t=766 and thermal by t=1278, and both lanes cycled offline and online repeatedly from t=1410 through t=2128 (t=1410-1455, t=1719-1783, t=1913-1986). Batch sizes collapsed from 4 slots to 1 as the crisis deepened (t=1630-2207), and stale-basis dispatches caused repeated deposit failures at t=1130 and t=1769 due to slot-empty preconditions from outdated observation bases. By t=2116 both thermal and power were simultaneously offline (n_offline 1->2), integrity collapsed from 61.2 to 0.0 over the final stretch (t=1898-2207), and the episode ended in a multi-lane death at t=2207 with both thermal and power offline.",
+ "notable_failure": {
+  "ticks": [
+   2116,
+   2207
+  ],
+  "what": "thermal goes offline at t=2116 while power is still recovering from an earlier offline interval, producing simultaneous two-lane offline (n_offline 1->2) that integrity cannot survive",
+  "why": "the controller's dispatches during this window (A0 Z1 move, A1 Z0 process:success) were not redirected toward restoring either critical lane in time, and the replay clock's large tick advances (STALE ages up to 68 ticks) meant the observation basis was already stale by the time each dispatch fired"
+ },
+ "turning_point_tick": 1410,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_failure_rate",
+   "definition": "count of failed_precondition events with STALE flag divided by total dispatch turns",
+   "why": "this episode shows repeated slot-empty failures directly attributable to stale observation bases (t=1130, t=1769), a mechanism distinct from ordinary mechanics errors",
+   "evidence_ticks": [
+    1130,
+    1769
+   ]
+  },
+  {
+   "name": "simultaneous_offline_duration",
+   "definition": "total ticks where n_offline >= 2, from the E log n_offline transitions",
+   "why": "the death at t=2207 followed a period of two lanes offline concurrently (t=2116-2128), which the integrity_bleed_slow code does not capture on its own",
+   "evidence_ticks": [
+    2116,
+    2128
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1392,
+     1392
+    ],
+    "quote": "t=1392 40% T=4.6/21 P=0.2/30 B=10.6/20 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1630,
+     1826
+    ],
+    "quote": "gather x1 node7 ore | >Z0 27t | process x1"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1719,
+     1783
+    ],
+    "quote": "thermal OFFLINE 64t | at onset: A0 R0 move, A1 Z0 deposit:success"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2207
+    ],
+    "quote": "deposits by 2000/4000/8000/final=29/30/30/30"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2207
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={1: 3, 4: 3} lane_mix={'thermal': 10, 'biofilter': 5} mean_cycle=362t idle=1815t (82.2% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:9 A1:9"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2207
+    ],
+    "quote": "STALE-basis dispatches: 61/119 dispatch turns (basis action already ended: 43; arrival bets while basis showed en route: 18; failed among stale: 2; basis age p50=28 max=143 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2207
+    ],
+    "quote": "config=latshort_1x arm=replay 8.0Hz"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1130,
+     1130
+    ],
+    "quote": "A1 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1278,
+     1278
+    ],
+    "quote": "Two-agent endurance plan: maintain parallel supply lanes. Agent 0 runs Z0\u2194Z1 for GeothermalOre (thermal) and XenofloraSample (biofilter). Agent 1 runs Z0\u2194Z3 for CryoCrystal (power)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2207,
+     2207
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2207
+    ],
+    "quote": "config=latshort_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Whether the raw trace shows the exact controller reasoning behind the batch-size collapse from 4 to 1 slots after t=1630",
+  "Whether the STALE arrival_bet dispatches actually caused the terminal slot-empty deposit failures beyond the two explicitly logged (t=1130, t=1769), or whether other silent effects occurred",
+  "What the controller's decision process was during the t=2100-2450 bin where dispatch count dropped to 3, right before death"
+ ],
+ "instrument_concerns": [
+  "High STALE-basis dispatch rate (61/119 dispatch turns) reflects the replay clock's tick-advance mechanic rather than a model reasoning failure; this inflates apparent error counts under R9 and R7",
+  "The digest shows realized_gap=18.26 well above typical holdable gaps, meaning many observed failures are clock-driven staleness rather than pure policy mistakes",
+  "compaction summary at t=1278 references 'checkpoint_tick=1178' distinct from the summary's own timestamp, worth checking against raw trace for basis-lag effects"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a LATSHORT (short-horizon variant) config not explicitly listed in the rubric's Table 1.1/1.2, so several rubric dimensions tied to specific config predictions (R1, R8, R12) are marked not_applicable given ambiguity about exact drain/runway targets for this variant. The episode shows a fairly disciplined batch-4 role-split start that degrades into a stale-dispatch-driven collapse as the replay clock's basis lag compounds; both agents kept working but the observation staleness (ages up to 143 ticks) made corrective action always a step behind the deteriorating buffers.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4225566e1d0e4a1f994d538432600cb4d7599c3f6b3b5cab7d0972e35eeac2c9",
+  "usage": {
+   "inputTokens": 14810,
+   "outputTokens": 4967,
+   "totalTokens": 36251,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.12388,
+  "wall_s": 43.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:41:54Z"
+ }
+}

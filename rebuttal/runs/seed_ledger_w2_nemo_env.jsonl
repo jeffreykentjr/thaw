@@ -1,0 +1,6 @@
+{"key": "seed-w2_nemo_env:nemotron_THAW_paused:seed=201:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-05T16:59:43.967332+00:00"}
+{"actual_usd": 3.1610914, "key": "seed-w2_nemo_env:nemotron_THAW_paused:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-05T17:16:31.933480+00:00"}
+{"key": "seed-w2_nemo_env:nemotron_THAW_replay_f3:seed=201:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-05T17:16:31.934702+00:00"}
+{"actual_usd": 2.0459884, "key": "seed-w2_nemo_env:nemotron_THAW_replay_f3:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-05T17:27:42.913828+00:00"}
+{"key": "seed-w2_nemo_env:nemotron_FLOODR3_paused:seed=201:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-05T17:27:42.915596+00:00"}
+{"actual_usd": 2.2091622499999994, "key": "seed-w2_nemo_env:nemotron_FLOODR3_paused:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-05T17:42:01.021765+00:00"}

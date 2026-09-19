@@ -1,0 +1,214 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, no per-agent cycle or event segments present in digest)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 wins=3 losses=0"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell aggregate over three seeds rather than a single-episode trace, so at t=0 the heuristic controller begins the LATSTRESS_k1 config and all three seeds survive to t=3500. By t=2000 deposits had reached 99 units across seeds, and by t=3500 deposits reached 148, matching the aggregate cadence reported for later windows at t=4000 and t=8000. The first-offline-lane histogram shows power as the lane that went offline in all three seeds, though no tick or duration for that offline interval is given. Median cycle length of 58t and idle fraction of 0.119 held uniformly across seed=1, seed=2, and seed=3, suggesting stable, repeatable behavior rather than per-episode variation, but the absence of a tick-level event log or cycle table prevents citation of any specific behavioral code beyond the aggregate win outcome at t=3500.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   3500
+  ],
+  "what": "no notable failure is evidenced in this digest",
+  "why": "the digest contains only cell-aggregate summary lines (survival, deposits, cycle length, idle fraction) with no event log, cycle table, or per-tick trace to support identification of a specific mechanical or coordination failure"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "first_offline_lane_rate",
+   "definition": "fraction of seeds in a cell whose first-offline lane is a given lane, computed from the first-offline-lane histogram field",
+   "why": "this digest shows power offline in all 3 of 3 seeds (power:3), suggesting a systematic binding constraint worth tracking across cells",
+   "evidence_ticks": [
+    0,
+    3500
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 deposits-by-tick median: 2000:99 3500:148 4000:148 8000:148"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cycle-length median (median of per-seed medians): 58t"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 idle fraction median: 0.119"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 survival min/p25/median/p75/max=3500/3500/3500/3500/3500"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 idle fraction median: 0.119"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What tick did the power lane go offline in each seed, and for how long, given the histogram only names the lane not the interval?",
+  "Were there per-agent cycle tables (A0.C*, A1.C*) or event logs (E.*) in the raw episode data that were omitted from this aggregate digest?",
+  "Does the 0.119 idle fraction concentrate near the offline interval or is it distributed evenly across the episode?",
+  "What were the actual deposit counts per lane (thermal/power/biofilter) rather than the combined median?"
+ ],
+ "instrument_concerns": [
+  "This digest provides only cell-level aggregate statistics (median/percentile survival, deposit medians, cycle-length medians, idle fraction) with no per-tick event log, cycle table, or agent-level trace; nearly all codebook codes requiring cycle-line or event-line citations cannot be evidenced from this material alone.",
+  "The coverage_attestation cannot list A<agent>.C<n> or E.<n> segment ids because none appear in this digest; only the cell aggregate (A) and per-seed summary lines are present."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is a cell-level aggregate across 3 seeds rather than a single-episode trace with cycle tables and event logs. Per the coding rules (cite or omit), most codebook codes cannot be assigned because the required E/T/C/S/R evidence lines are absent; only the aggregate outcome (win, power as first-offline lane, cycle length, idle fraction) can be cited. Rubric verdicts above are necessarily coarse-grained, inferred from aggregate fields rather than per-decision evidence, and should be treated as low-confidence placeholders pending the underlying per-episode digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "026faf03e195f5f17666cba8a865a13f3621a240f10cdd567cd4f70b33a8874f",
+  "usage": {
+   "inputTokens": 462,
+   "outputTokens": 2547,
+   "totalTokens": 11566,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04216,
+  "wall_s": 23.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:26:27Z"
+ }
+}

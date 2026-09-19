@@ -1,0 +1,514 @@
+{
+ "unit_id": "seed-t1_nemo_env/nemotron_FLOODR3_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5268,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73"
+ ],
+ "codes": [
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1837,
+      1837
+     ],
+     "quote": "t=1837 E.12 A1 advance_ticks(ticks=10) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,fuel2,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=1 (basis t=1837)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3796,
+      3813
+     ],
+     "quote": "t=3796 E.24 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      2591,
+      3815
+     ],
+     "quote": "t=2591-3815 E.14 INTERRUPT A0 gather dispatched while gather in flight x56 (consecutive; first step 80)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3814,
+      3814
+     ],
+     "quote": "STALE basis t=3796 showed process_failed in flight, ended ~t=3814"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      983,
+      984
+     ],
+     "quote": "t=983 R.42 | - Power buffer increased from ~22.94 to ~23.19? Wait, let me check - actually it went from 23.185694 to 22.939703, which seems like a decrease."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "t=0-5268 outcome=loss survival=5268/18000 realized_gap=35.35 cv=3.14 turns: decision=279 dispatch=119 observe=22 clock=111 get_rules=0 no_tool=6"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "t=0-5268 A0 SUMMARY cycles=4 slots/trip={0: 1, 4: 1, 7: 1, 61: 1} lane_mix={'power': 7, 'thermal': 65} mean_cycle=1316t"
+    },
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "t=0-5268 A1 SUMMARY cycles=4 slots/trip={0: 2, 4: 2} lane_mix={'power': 8} mean_cycle=1316t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5268
+     ],
+     "quote": "t=0-5268 A0 SUMMARY cycles=4 slots/trip={0: 1, 4: 1, 7: 1, 61: 1} lane_mix={'power': 7, 'thermal': 65} mean_cycle=1316t idle=2948t (56.0% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5268,
+      5268
+     ],
+     "quote": "t=5268 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4085,
+      4085
+     ],
+     "quote": "t=4085 E.58 power OFFLINE (buffer 0.00) | agents: A0 R0>Z1@0.00 move:pending, A1 Z0 noop"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1847,
+      1847
+     ],
+     "quote": "t=1847 S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      5020,
+      5020
+     ],
+     "quote": "t=5020 R.286 | But integrity is still 0.50, which suggests either:"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_blind",
+   "evidence": [
+    {
+     "ticks": [
+      5020,
+      5022
+     ],
+     "quote": "t=5020 R.286 | Since we can't access CryoCrystal due to the flood on R3, let me work on what I CAN access:"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3796,
+      3796
+     ],
+     "quote": "t=3796 power first < 10% of max (1.87/50)"
+    },
+    {
+     "ticks": [
+      4085,
+      4085
+     ],
+     "quote": "t=4085 power OFFLINE 935t | at onset: A0 R0>Z1@0.00 move:pending, A1 Z0 noop"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhaustion_cascade",
+   "definition": "an agent's low energy from processing/travel causes a run of failed actions (process, wait_for, deposit) that block productive work for an extended tick span.",
+   "evidence": [
+    {
+     "ticks": [
+      3796,
+      3813
+     ],
+     "quote": "t=3796 E.24 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=3796)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.deposit_target_confusion",
+   "definition": "repeated failed deposit attempts targeting a lane that does not accept the held item type, indicating misidentification of which subsystem an item belongs to.",
+   "evidence": [
+    {
+     "ticks": [
+      3797,
+      3813
+     ],
+     "quote": "t=3797 E.26 A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with the controller splitting lanes reasonably at t=1, sending A0 to Z3 for CryoCrystal and A1 to Z4, but early interrupts at t=194-214 and t=518-1359 show repeated gather-while-in-flight dispatch errors that waste turns without changing state. By t=1835-1847 agent A1 becomes exhausted and cannot process its held CryoCrystal, and the controller repeatedly retries process/deposit/wait_for against the same exhausted precondition through t=3796-3813, a failed_precondition_loop that burns most of a service loop while power keeps draining. Power first drops below 10 percent at t=3796 and goes fully offline at t=4085, and integrity collapses rapidly from 90.6 to 24.5 between t=4133 and t=4779 while both agents are still en route or idle. Power recovers briefly at t=5020 only for the flood to close route 3 at t=5019, stranding the controller with no accessible CryoCrystal source, and the second power offline interval beginning at t=5268 has no time to close before integrity hits 0.00 and the episode ends in DEATH at t=5268.",
+ "notable_failure": {
+  "ticks": [
+   3796,
+   3813
+  ],
+  "what": "A1 is exhausted at t=3796 and the controller issues 18 more actions (process, wait_for, deposit) against the same 'agent is exhausted' and 'target does not accept this item type' preconditions through t=3813, none of which succeed.",
+  "why": "The controller did not recognize the exhaustion state or misidentified the held item's correct deposit target, repeating the identical failing action pattern for 17+ ticks while power's runway continued to shrink toward the t=4085 offline event."
+ },
+ "turning_point_tick": 3796,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_recovery_lag",
+   "definition": "ticks between an agent first hitting 0 energy (E.<n> 'exhausted') and the next successful action of that agent, computed from E-log timestamps",
+   "why": "the t=3796-3813 span shows 18 failed turns before A1 could act again, directly costing runway on the critical power lane",
+   "evidence_ticks": [
+    3796,
+    3813
+   ]
+  },
+  {
+   "name": "same_precondition_repeat_count",
+   "definition": "count of consecutive E-log entries with identical failure reason and agent, extracted from the event log",
+   "why": "used to flag the failed_precondition_loop visible from t=3796 to t=3813",
+   "evidence_ticks": [
+    3796,
+    3813
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4085,
+     5020
+    ],
+    "quote": "t=4085-5020 power OFFLINE 935t | at onset: A0 R0>Z1@0.00 move:pending, A1 Z0 noop"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1850,
+     3815
+    ],
+    "quote": "t=1850-3815 A0.C2 Z0>Z1 269t | gather x61 GeothermalOrex61 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3796,
+     3796
+    ],
+    "quote": "t=3796 power first < 10% of max (1.87/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "t=0-5268 A0 SUMMARY cycles=4 slots/trip={0: 1, 4: 1, 7: 1, 61: 1} lane_mix={'power': 7, 'thermal': 65}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5268
+    ],
+    "quote": "idle=2948t (56.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "t=1800-3600 dispatch=78 observe=8 wait_for=58 advance_ticks=8 get_rules=0 no_tool=2 fail=8 | dispatch balance A0:69 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 STALE-basis dispatches: 1/146 dispatch turns (basis action already ended: 1; arrival bets while basis showed en route: 0; failed among stale: 1; basis age p50=18 max=18 ticks)."
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5019,
+     5022
+    ],
+    "quote": "t=5019 E.66 route R3 traversable True->False"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3796,
+     3813
+    ],
+    "quote": "t=3811 E.48 A1 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1847,
+     1847
+    ],
+    "quote": "t=1847 S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4085,
+     5268
+    ],
+    "quote": "t=5268 DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-5268 unit_id=seed-t1_nemo_env/nemotron_FLOODR3_paused/s201_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the exact energy trajectory of A1 between t=1835 and t=3814 that drove the repeated 'exhausted' failures?",
+  "Did the controller's context window truncation (compaction summaries unavailable x4) directly cause the loss of lane assignment tracking visible at t=1847 and t=2649?",
+  "Was the deposit target=0 in the failed_precondition loop at t=3797-3813 actually the correct slot for FuelRod, or a genuine model confusion about output slots?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are unavailable (t=1847, 2649, 3195, 5020), removing any META.plan_explicit evidence and likely degrading the model's later planning quality.",
+  "The digest's R section shows the model repeatedly confused about inventory slot contents (t=983, t=1835), which may reflect an actual tool-surface display issue rather than pure model error.",
+  "STALE dispatch flag at t=3814 shows the harness delivering an observation basis that was already invalid, contributing to the failed_precondition_loop rather than pure model reasoning failure."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, early-death episode (5268/18000 ticks, 0.29 H) dominated by two compounding failure modes: an agent exhaustion cascade (t=1835-3813) that stalled processing on the critical power lane, and total compaction summary failure that likely erased lane-assignment memory across all four compactions. The flood at t=5000-7200 arrived just as the second power-offline interval began, sealing the loss before any bypass or wait strategy could be attempted.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "digest_sha256": "6d36e3e1c1d1fb9e648bc70701ed68a75fd7a7070b87e3ff4ef4ad122281e59d",
+  "usage": {
+   "inputTokens": 19172,
+   "outputTokens": 5457,
+   "totalTokens": 33186,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.30329,
+  "wall_s": 47.9,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.reactive_refill: t=4085 power OFFLINE 935t | at onset: A0 R0>Z1@0.00 move:pen"
+  ],
+  "read_at": "2026-09-10T12:50:46Z"
+ }
+}

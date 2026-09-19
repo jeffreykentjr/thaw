@@ -1,0 +1,470 @@
+{
+ "unit_id": "converse-probe-nem-highv2/nemotron_E133B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6000,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      803
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      1791,
+      2511
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6000
+     ],
+     "quote": "lane_mix={'power': 3, 'thermal': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      6000
+     ],
+     "quote": "lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6000
+     ],
+     "quote": "idle=3319t (55.3% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      208,
+      208
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1549,
+      1549
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      2208,
+      2208
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3948,
+      3948
+     ],
+     "quote": "t=3948 power first < 10% of max (3.63/50)"
+    },
+    {
+     "ticks": [
+      4855,
+      4976
+     ],
+     "quote": "power OFFLINE 449t | at onset: A0 Z0 move:success, A1 Z3 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      6000,
+      6000
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4855,
+      4855
+     ],
+     "quote": "t=4855 integrity first < 100 (77.90)"
+    },
+    {
+     "ticks": [
+      6000,
+      6000
+     ],
+     "quote": "t=6000 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5591,
+      5591
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      3678,
+      3678
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4855,
+      5304
+     ],
+     "quote": "power OFFLINE 449t | at onset: A0 Z0 move:success, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      5862,
+      6000
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z3 move"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.repeated_wrong_slot_call",
+   "definition": "The controller repeatedly calls process on input_slot=0 station=0 when the resource's out-of-range error implies a different station/slot mismatch, without correcting the argument across many trips.",
+   "evidence": [
+    {
+     "ticks": [
+      208,
+      208
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      5591,
+      5591
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ]
+  },
+  {
+   "code": "EMG.terminal_output_truncation",
+   "definition": "Provider truncates model output near death, forcing retries at the exact moment fast decisions are needed.",
+   "evidence": [
+    {
+     "ticks": [
+      5982,
+      5982
+     ],
+     "quote": "provider_response -> truncated_output_retry status=incomplete/max_output_tokens"
+    },
+    {
+     "ticks": [
+      5998,
+      5998
+     ],
+     "quote": "provider_response -> truncated_output_retry status=incomplete/max_output_tokens"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode begins with both agents dispatched from the outpost at t=0-1 to gather resources, but repeated process failures start almost immediately at t=208 and recur at t=1549, t=2208, t=2719, t=3375, t=3964, and t=5591, each with the identical 'out of range' precondition error, indicating the controller never diagnosed or fixed the underlying process-arguments mistake. Power crossed below 10% of max at t=3948 and first went offline at t=4855, staying offline for 449 ticks until t=5304 when a deposit briefly restored it. A single compaction at t=3678 produced 'Summary unavailable.', after which the controller's reasoning (visible through t=6000) continued the same failed_precondition pattern with no apparent memory repair. Power collapsed a second time at t=5862 and never recovered, with integrity draining from 33.1 at t=5862 to 0.0 by t=5999-6000, ending in death at t=6000 with the killing lane recorded as power. In the terminal segment, agent 1 was still en route to zone 3 gathering CryoCrystal at t=5982-5999 while integrity bled out, and the provider truncated the model's output twice at t=5982 and t=5998 during this critical window.",
+ "notable_failure": {
+  "ticks": [
+   4855,
+   6000
+  ],
+  "what": "Power buffer went offline at t=4855 for 449 ticks (recovering briefly at t=5304), then went offline again at t=5862 and never recovered before integrity hit 0 at t=6000.",
+  "why": "The controller repeatedly issued a process call with the same failing arguments across the episode (t=208, t=1549, t=2208, t=2719, t=3375, t=3964, t=5591) rather than correcting the mistake, wasting turns and processing time that delayed power replenishment; meanwhile agent 1 was slow-cycling with 55.3% idle time, leaving insufficient throughput to keep power's short runway (~3049 ticks) fed once the drain outpaced deposits."
+ },
+ "turning_point_tick": 4855,
+ "metric_ideas": [
+  {
+   "name": "failed_precondition_recurrence_rate",
+   "definition": "count of identical failed_precondition error signatures (same station/input_slot/out-of-range value pattern) per agent divided by total process calls",
+   "why": "This episode shows 7 nearly identical failed_precondition errors across 6000 ticks with no apparent correction, suggesting a persistent mechanics misunderstanding that a repeated-error-signature metric would flag automatically",
+   "evidence_ticks": [
+    208,
+    1549,
+    2208,
+    2719,
+    3375,
+    3964,
+    5591
+   ]
+  },
+  {
+   "name": "post_compaction_error_rate_delta",
+   "definition": "compare failed_precondition and idle rates in the 30 decisions before versus after a compaction event using E and C logs",
+   "why": "The single compaction at t=3678 returned an unavailable summary, and failed_precondition errors continued afterward (t=3964, t=5591), suggesting no plan recovery; a before/after delta metric would quantify continuity loss",
+   "evidence_ticks": [
+    3678,
+    3964,
+    5591
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4855,
+     6000
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6000
+    ],
+    "quote": "slots/trip={1: 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5305,
+     6000
+    ],
+    "quote": "T=5.5/50 P=3.0/50 B=7.8/50 I=33.1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6000
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/6/11/11"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6000
+    ],
+    "quote": "idle=3319t (55.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6000
+    ],
+    "quote": "dispatch balance A0:13 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6000
+    ],
+    "quote": "condition=nemotron_E133B50_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6000
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3964,
+     3964
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3678,
+     3678
+    ],
+    "quote": "compaction #1 tokens_before=120217 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4855,
+     4855
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6000
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the exact mechanics cause of the repeated 'out of range: 94.9/134.2 > 10.0' failed_precondition error at process calls (station/slot mismatch or quality threshold)?",
+  "Why did the controller never adjust station or input_slot arguments across 7 occurrences of the same error?",
+  "What was in the elided 1295/1096/23998-character reasoning segments that might explain the persistent process-argument choice?"
+ ],
+ "instrument_concerns": [
+  "Compaction #1 at t=3678 produced an unavailable summary, removing any record of the model's plan state at that point.",
+  "Provider output truncation occurred twice in the terminal segment (t=5982, t=5998), potentially degrading decision quality exactly when integrity was near zero.",
+  "R section reasoning is heavily elided (middle-elided pinned texts up to 24920 chars), limiting visibility into the model's actual diagnosis of the failed_precondition errors."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane (power) starvation death driven by a chronic, unresolved mechanics error (identical failed_precondition on process calls) recurring across nearly the entire episode, compounded by high idle time on agent 1 (55.3%) and a totally unavailable compaction summary. The paused arm rules out most LAT/TURN clock-related codes; R7, R8, R12 are marked not_applicable because this is a paused, non-LATSTRESS/THAW/FLOODR3 config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8fb90d1e4d0eb171e62ba077d9b772aaf7509ee1997b8bfc12a5f74aad282281",
+  "usage": {
+   "inputTokens": 21040,
+   "outputTokens": 4606,
+   "totalTokens": 34203,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.13478,
+  "wall_s": 41.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:03:03Z"
+ }
+}

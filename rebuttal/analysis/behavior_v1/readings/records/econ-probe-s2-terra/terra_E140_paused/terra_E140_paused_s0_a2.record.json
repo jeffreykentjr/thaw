@@ -1,0 +1,212 @@
+{
+ "unit_id": "econ-probe-s2-terra/terra_E140_paused/s0_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "E.1",
+  "E.2"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_no_episode",
+   "definition": "the episode terminates at t=0 due to a provider/infra failure before any controller decision or agent action occurs",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 outcome=provider_failure survival=0/18000 realized_gap=? cv=? turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 E.1 provider_request -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=0 the episode header records outcome=provider_failure with zero decision turns and zero dispatches, meaning no controller action was ever taken. At t=0 the buffer milestones show initial lane levels (T=20.0/100, P=25.0/100, B=20.0/100, I=100.0) but these are simply starting conditions, not a played-out trajectory. At t=0 the event log contains only E.1 provider_request -> provider_failure and E.2 final_state -> provider_failure, confirming the run terminated on an infrastructure failure rather than any in-simulation mechanic. At t=0 the horizon reached line is annotated horizon reached (provider_failure), and the controller turn use table for t=0-1800 shows all-zero counts across dispatch, observe, wait_for, advance_ticks, get_rules, no_tool, and fail. No trip/cycle data, compaction summaries, or step list entries exist because the episode never advanced past initialization.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "the episode terminated immediately at t=0 due to a provider_failure with zero decision turns, zero dispatches, and no agent actions of any kind",
+  "why": "an infrastructure/provider-level fault (E.1 provider_request -> provider_failure) prevented the controller from ever issuing a decision, so no behavior of the model under test can be observed or scored"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-1800 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=provider_failure survival=0/18000 realized_gap=? cv=? turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 (empty)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 horizon reached (provider_failure)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the underlying provider error (rate limit, timeout, malformed response) behind E.1 provider_request -> provider_failure?",
+  "Was this failure retried or is the episode permanently excluded from analysis (infra_excluded=True)?",
+  "Should this unit be excluded from cross-model comparison entirely given zero decision turns?"
+ ],
+ "instrument_concerns": [
+  "The episode records infra_excluded=True and censored=False, suggesting the harness flags this as an infrastructure artifact rather than model behavior, but it still produced a full digest with header/milestone/event structure implying a completed episode.",
+  "No decision turns, dispatches, or observes occurred, so this digest contains no information about the model's behavior; it documents a provider-level failure only.",
+  "The M section reports 'horizon reached (provider_failure)' which conflates the horizon-reached win condition language with a failure outcome, a potential labeling inconsistency in the instrument."
+ ],
+ "confidence": "high",
+ "reader_notes": "This unit is a degenerate/null episode: a provider_failure at t=0 aborted the run before any controller turn occurred. All codebook codes require cycle, event, or controller-turn evidence of actual behavior, none of which exists here beyond the two terminal E lines. All rubric dimensions are therefore not_applicable except R11, which is not_met because the episode did not reach a clean or recovered win state (it terminated via infra failure, effectively a loss for survival purposes at tick 0).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d13050cc1b5d4b80aa8c16a8f27041909a037340f4fa0b161fb2dea1edc0e232",
+  "usage": {
+   "inputTokens": 786,
+   "outputTokens": 2344,
+   "totalTokens": 11687,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04009,
+  "wall_s": 21.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:12:19Z"
+ }
+}

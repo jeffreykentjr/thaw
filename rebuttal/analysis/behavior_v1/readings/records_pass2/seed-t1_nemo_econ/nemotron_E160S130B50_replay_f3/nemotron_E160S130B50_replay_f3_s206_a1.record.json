@@ -1,0 +1,499 @@
+{
+ "unit_id": "seed-t1_nemo_econ/nemotron_E160S130B50_replay_f3/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4490,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      29,
+      1281
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      1282,
+      3222
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4490
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 1, 'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4490
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'thermal': 2, 'power': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4490
+     ],
+     "quote": "idle=2382t (53.1% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      4490
+     ],
+     "quote": "idle=2385t (53.1% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4490
+     ],
+     "quote": "decision=187 dispatch=71 dispatch_all=71 observe=113"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      493,
+      753
+     ],
+     "quote": "longest consecutive observe run: 15 turns, 260 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2722,
+      2722
+     ],
+     "quote": "deposit(slot=0,target=0) -> success +24t STALE(ended,age=48)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1860,
+      1996
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving x12 (consecutive; first step 72)"
+    },
+    {
+     "ticks": [
+      2243,
+      2590
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving x15 (consecutive; first step 100)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      3223,
+      4490
+     ],
+     "quote": "RETARGET t=3256>Z1,t=3287>Z1,t=3318>Z1,t=3349>Z1,t=3382>Z1,t=3466>Z3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      3670,
+      4490
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0 move, A1 Z2 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4188,
+      4223
+     ],
+     "quote": "thermal OFFLINE 35t | at onset: A0 Z3 noop, A1 Z0 process:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4141,
+      4141
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1808,
+      1808
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      3387,
+      3387
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      4222,
+      4222
+     ],
+     "quote": "Integrity: 40.39 (down from 100)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3670,
+      4490
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.thrash",
+   "evidence": [
+    {
+     "ticks": [
+      3255,
+      3465
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving x6 (consecutive; first step 138)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.gibberish_reasoning_burst",
+   "definition": "controller reasoning trace degrades into non-informative repeated fragments/non-English text mid-episode",
+   "evidence": [
+    {
+     "ticks": [
+      2227,
+      2227
+     ],
+     "quote": "\u2026\u2026.\""
+    }
+   ]
+  },
+  {
+   "code": "EMG.no_tool_call_stall",
+   "definition": "model replies without issuing any tool call, consuming a decision turn and advancing time with no action",
+   "evidence": [
+    {
+     "ticks": [
+      347,
+      347
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 12)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a reasonable plan, sending A0 to thermal and A1 to power gathering at t=28, but by t=1860 A0's return trip was interrupted twelve times in a row (t=1860-1996) as the model kept re-issuing move_to while the agent was already en route, and A1 suffered a similar fifteen-interrupt storm at t=2243-2590. A garbled, near-empty reasoning burst appeared at t=2227, coinciding with a tool_error and stale dispatch at t=2698-2722, signalling a controller-side degradation rather than a world event. Power went offline at t=3670 and never recovered, and thermal also dropped offline at t=4188-4223 while both agents were stuck away from the outpost (A0 noop at Z3, A1 mid-process at Z0), compounding integrity drain. The terminal segment (t=4095-4467) shows the controller repeatedly observing A0's slow crawl back from Z3 to Z0 to process a FuelRod that would have restored power, but integrity reached zero at t=4490 before the process could complete, ending in a power-lane death with thermal already having briefly cycled offline earlier at t=4188.",
+ "notable_failure": {
+  "ticks": [
+   1860,
+   1996
+  ],
+  "what": "A0's move_to command was retargeted while already in flight twelve consecutive times (t=1860-1996), each retarget consuming a dispatch turn without changing the agent's actual trajectory, followed by a tool_error at t=1921.",
+  "why": "The controller repeatedly re-issued the same move_to(target_zone=0) command while the agent was already executing that move, wasting decision turns and simulated time under the replay clock, which directly ate into the runway that power (the binding lane) needed."
+ },
+ "turning_point_tick": 3670,
+ "metric_ideas": [
+  {
+   "name": "interrupt_retarget_rate",
+   "definition": "count of INTERRUPT events per agent per 1000 ticks where a move_to/gather/process is retargeted while already in flight (from E log INTERRUPT lines)",
+   "why": "This episode shows two large interrupt storms (t=1860-1996, t=2243-2590) totaling 27+ wasted retargets that likely delayed the return trips feeding thermal/power deposits",
+   "evidence_ticks": [
+    1860,
+    1996,
+    2243,
+    2590
+   ]
+  },
+  {
+   "name": "reasoning_degradation_flag",
+   "definition": "boolean per decision turn flagging non-informative or garbled reasoning text (e.g., repeated punctuation, non-target-language fragments) detected in R section",
+   "why": "The reasoning trace at t=2227 collapsed into repeated ellipses and foreign-language fragments, suggesting a controller failure mode distinct from normal errors",
+   "evidence_ticks": [
+    2227
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3670,
+     4490
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 R0 move, A1 Z2 move:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     29,
+     1281
+    ],
+    "quote": "gather x1 node7 ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3670,
+     3670
+    ],
+    "quote": "power first < 10% of max (4.96/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4490
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/7/8/8"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4490
+    ],
+    "quote": "idle=2382t (53.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:7 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4490
+    ],
+    "quote": "decision=187 dispatch=71 dispatch_all=71 observe=113"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4490
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4141,
+     4141
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1808,
+     1808
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4188,
+     4223
+    ],
+    "quote": "thermal OFFLINE 35t | at onset: A0 Z3 noop, A1 Z0 process:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4490
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the gibberish reasoning burst at t=2227 caused by a model API/decoding issue rather than the model's own policy?",
+  "Did the repeated interrupt-retargeting at t=1860-1996 and t=2243-2590 originate from the harness resending the last command or from genuine duplicate tool calls by the model?",
+  "What was the exact content of the elided 13279-character reasoning block at t=347 that might explain the subsequent no_tool_call?"
+ ],
+ "instrument_concerns": [
+  "Two of two compactions produced 'Summary unavailable.' (t=1808, t=3387), removing any mid-episode plan continuity signal.",
+  "The reasoning trace at t=2227 contains non-informative, apparently corrupted text, which may reflect a sidecar/logging artifact rather than true model output.",
+  "Long reasoning steps are middle-elided (e.g., t=347, t=1846), limiting visibility into the model's actual plan at key junctures."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, early-terminating loss (4490/18000 ticks, 25% of horizon) driven by a cascade of interrupted in-flight moves consuming controller turns and simulated time under the replay clock, compounding into a power-lane starvation that the controller could not outrun even after correctly diagnosing the fix (send A0 back to Z0 to process FuelRod) in its terminal reasoning.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "de19a15cf991adf1f07504694d2b8cea317c71f9cff2090e5bee17d8c59a78f8",
+  "usage": {
+   "inputTokens": 19166,
+   "outputTokens": 4636,
+   "totalTokens": 32359,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12961,
+  "wall_s": 40.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:13:04Z"
+ }
+}

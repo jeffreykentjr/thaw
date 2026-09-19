@@ -1,0 +1,50 @@
+Episode: episodes/level1_1x.toml
+  horizon=18000, agents=2, slots=4, processing=2
+  buffer resolution: 5.0 units
+
+Verify-only mode: loaded 25 rounds from episodes/schedules/schedule_level1_1x_exhaustive.json
+
+FEASIBLE  dp_min=0.00  verified_min=17.32 (biofilter @ tick 1553)
+
+  thermal   : deposited=   88, final_buffer=40.50
+  power     : deposited=  140, final_buffer=21.09
+  biofilter : deposited=   40, final_buffer=28.95
+
+  --- Round-by-Round Trace ---
+  tick range       assignment                    buf_T  buf_P  buf_B dep_T dep_P dep_B  min_buf_in_round
+  [     0,   657) 1xT+1xP                        25.5   31.7   18.9     8    12     0  17.54@  thermal@655  
+  [   657,  1555) 2xB                            22.2   24.6   33.3     0     0    16  17.32@biofilter@1553 
+  [  1555,  2458) 1xT+1xP                        30.8   29.3   31.8    12    12     0  17.36@    power@2456 
+  [  2458,  2958) 2xI                            28.9   25.4   30.9     0     0     0  25.35@    power@2957 
+  [  2958,  3615) 2xP                            26.4   44.1   29.8     0    24     0  20.11@    power@3613 
+  [  3615,  4115) 2xI                            24.6   40.1   28.9     0     0     0  24.57@  thermal@4114 
+  [  4115,  4615) 2xI                            22.7   36.1   28.0     0     0     0  22.69@  thermal@4614 
+  [  4615,  5115) 2xI                            20.8   32.1   27.2     0     0     0  20.82@  thermal@5114 
+  [  5115,  6018) 2xT                            41.4   24.9   25.6    24     0     0  17.44@  thermal@6016 
+  [  6018,  6675) 1xP+1xI                        39.0   31.6   24.5     0    12     0  19.64@    power@6673 
+  [  6675,  7871) 2xP                            34.5   38.1   22.4     0    16     0  22.08@    power@7869 
+  [  7871,  8772) 1xB+1xC[B+T]                   40.1   30.9   30.9     9     0    10  20.87@biofilter@8770 
+  [  8772,  9968) 2xP                            35.6   37.3   28.8     0    16     0  21.31@    power@9966 
+  [  9968, 10468) 2xI                            33.7   33.3   27.9     0     0     0  27.94@biofilter@10467
+  [ 10468, 10968) 2xI                            31.9   29.3   27.1     0     0     0  27.08@biofilter@10967
+  [ 10968, 11866) 1xP+1xB                        28.5   34.1   33.5     0    12     8  22.14@    power@11864
+  [ 11866, 12366) 2xI                            26.6   30.1   32.7     0     0     0  26.63@  thermal@12365
+  [ 12366, 13562) 2xP                            22.1   36.6   30.6     0    16     0  20.58@    power@13560
+  [ 13562, 14143) 1xT+1xI                        28.0   31.9   29.6     8     0     0  19.97@  thermal@14141
+  [ 14143, 15339) 1xP+1xC[B+T]                   32.5   30.4   29.5     9     8     2  22.37@    power@15337
+  [ 15339, 16242) 1xT+1xC[B+T]                   47.1   23.1   32.0    18     0     4  23.15@    power@16241
+  [ 16242, 16899) 1xP+1xI                        44.6   29.9   30.8     0    12     0  17.90@    power@16897
+  [ 16899, 17399) 2xI                            42.8   25.9   30.0     0     0     0  25.89@    power@17398
+  [ 17399, 17899) 2xI                            40.9   21.9   29.1     0     0     0  21.90@    power@17898
+  [ 17899, 18000) 2xI                            40.5   21.1   28.9     0     0     0  21.09@    power@17999
+
+  --- Final resource node supply ---
+  config:0: 10.08
+  config:1: 43.34
+  config:2: 16.55
+  config:3: 6.58
+  config:4: 25.01
+  config:5: 50.00
+  config:6: 50.00
+  config:7: 70.00
+

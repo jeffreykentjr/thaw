@@ -1,0 +1,502 @@
+{
+ "unit_id": "seed-w1_luna_econ/luna_E133B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      896
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      2734,
+      3463
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 29, 'biofilter': 25}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 53}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      12006,
+      12006
+     ],
+     "quote": "t=12006 power first < 10% of max (4.55/50)"
+    },
+    {
+     "ticks": [
+      12135,
+      14003
+     ],
+     "quote": "gather x3 node11x3 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      10166,
+      14449
+     ],
+     "quote": "t=10166 power first < 25% of max (11.64/50)"
+    },
+    {
+     "ticks": [
+      14449,
+      14570
+     ],
+     "quote": "power OFFLINE 121t | at onset: A0 Z0 deposit, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      14449,
+      14570
+     ],
+     "quote": "t=14449 power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      14449,
+      14570
+     ],
+     "quote": "power OFFLINE 121t | at onset: A0 Z0 deposit, A1 Z0 move:success"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 100% T=9.0/50 P=11.9/50 B=28.6/50 I=69.9"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      13713,
+      13713
+     ],
+     "quote": "STALE basis t=13698 showed gather in flight, ended ~t=13713"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 30/382 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      12039,
+      12039
+     ],
+     "quote": "Agent 1 was mistakenly sent toward Z3 while carrying an unprocessed cryo inventory; retargeted back to Z0, causing extra travel."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      11509,
+      11509
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=11688)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1900,
+      1900
+     ],
+     "quote": "Agent 0 handles GeothermalOre (HeatCells for thermal) and XenofloraSample (FilterCompounds for biofilter) from Z1. Agent 1 handles CryoCrystal (FuelRods for power) from Z3."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      12039,
+      12039
+     ],
+     "quote": "Agent 1 was mistakenly sent toward Z3 while carrying an unprocessed cryo inventory; retargeted back to Z0, causing extra travel."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      12600,
+      14400
+     ],
+     "quote": "dispatch=37 observe=11 wait_for=1 advance_ticks=26 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      9896,
+      9896
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      7780,
+      7780
+     ],
+     "quote": "Agent 1 handles CryoCrystal from abundant Z4 (node 11)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.crowded_deposit_at_offline_onset",
+   "definition": "both agents are present at the outpost performing deposit/move actions at the exact tick a lane goes offline, suggesting the offline was not due to agent unavailability but pure buffer depletion timing.",
+   "evidence": [
+    {
+     "ticks": [
+      14449,
+      14449
+     ],
+     "quote": "at onset: A0 Z0 deposit, A1 Z0 move:success"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller split lanes cleanly from the start, with A0 running Z1 thermal/biofilter loops (t=2-896 onward) and A1 running Z3/Z4 cryo-for-power loops (t=3-897 onward), a division stated explicitly in the first compaction summary at t=1900. Power's runway was chronically shorter than the others, falling below 25% at t=10166 and below 10% at t=12006, and despite A1 shifting to the abundant Z4 node (documented at t=7780) power still went offline for 121 ticks at t=14449-14570, dragging integrity down to a floor of 69.9 by t=14569. A routing mistake at t=12039 (A1 mistakenly sent toward Z3 while carrying unprocessed cargo) and a mid-flight interrupt at t=11509 compounded the power shortage in the run-up to the outage. After power recovered at t=14570 the episode stabilized, with A1 running dense 4-slot cryo cycles (t=14004-18000) that kept power climbing past the earlier lows, and the episode reached the horizon at t=18000 as a win with all three buffers still nonzero.",
+ "notable_failure": {
+  "ticks": [
+   14449,
+   14570
+  ],
+  "what": "Power buffer hit zero and the subsystem went offline for 121 ticks, dropping integrity from 100 to a floor of 69.9",
+  "why": "Power had the shortest configured runway and was repeatedly deprioritized while A0 kept servicing thermal/biofilter loads and A1's cryo travel (Z3/Z4, up to 603t return trips) outpaced its ability to keep pace with power's drain, compounded by a routing mistake at t=12039 that wasted travel time just before the critical window"
+ },
+ "turning_point_tick": 14449,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "fraction of dispatch turns whose basis action had already ended or whose STALE flag fired, from the E.1 style dispatch-basis-age log",
+   "why": "this episode shows a nontrivial 30/382 (~7.9%) stale-basis dispatch rate that correlates with the observe-heavy period around the power crisis (t=12600-14400)",
+   "evidence_ticks": [
+    0,
+    13713,
+    14921,
+    15676
+   ]
+  },
+  {
+   "name": "lane_runway_min_ratio",
+   "definition": "minimum observed buffer/buffer_max ratio per lane over the episode, from M milestone lines",
+   "why": "power's ratio dropped to 0.00 (offline) while thermal and biofilter stayed above 25%, cleanly separating single-lane starvation from multi-lane collapse",
+   "evidence_ticks": [
+    12006,
+    14449,
+    17332
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14449,
+     14570
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={2: 1, 4: 13}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12006,
+     12006
+    ],
+    "quote": "t=12006 power first < 10% of max (4.55/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12135,
+     14003
+    ],
+    "quote": "deposit x3 power [P 0.9->6.4]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=6471t (35.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:28 A1:16"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 30/382 dispatch turns (basis action already ended: 22"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7780,
+     7780
+    ],
+    "quote": "All zones remain thaw=0.0, so only Z1/Z3 lanes used."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13713,
+     13713
+    ],
+    "quote": "gather(resource_node=9) -> failed_precondition [inventory full] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     16112,
+     16112
+    ],
+    "quote": "Agent 1 is the main Power/FuelRod worker; Agent 0 remains at Z0 regenerating energy"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14449,
+     14569
+    ],
+    "quote": "t=14569 integrity floor 69.90"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the routing mistake at t=12039 (A1 sent toward Z3 while carrying unprocessed cryo) triggered by a controller misread or a stale observation basis?",
+  "Did the observe spike in the t=12600-14400 and t=14400-16200 bins directly precede or follow the power offline event, and was it reactive monitoring or wasted deliberation?",
+  "What specific tool call caused the 1 fail at A0.C14 (t=13489-18000) and the 2 fails in the t=14400-16200 controller bin?"
+ ],
+ "instrument_concerns": [
+  "The digest's per-bin controller turn table shows dispatch balance sometimes omitting one agent (e.g. t=14400-16200 shows only A1:36, no A0 entry), which may reflect a display truncation rather than true zero dispatches to A0.",
+  "STALE basis flags (E.1, E.11, E.25, E.26) indicate the harness's observation-to-dispatch lag introduced decision-time mismatches independent of model reasoning quality."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a paused-arm win with one closed offline interval (power, 121 ticks) that cost roughly 30 integrity points but did not threaten the horizon. The model's own compaction summaries show consistent lane-ownership planning and explicit self-correction language (route mistake admission at t=12039), but the underlying buffer management shows repeated bank_to_max-adjacent behavior (biofilter/thermal serviced steadily while power ran near zero for an extended span from t=10166 to t=14570).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3e232c4a501399b363b4bcaccfe7f4fba77b450fd14f3585390cd34ba9951ea2",
+  "usage": {
+   "inputTokens": 17481,
+   "outputTokens": 4748,
+   "totalTokens": 30786,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.26829,
+  "wall_s": 42.5,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.single_lane_starvation(power): t=14449 power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit,"
+  ],
+  "read_at": "2026-09-10T14:02:16Z"
+ }
+}

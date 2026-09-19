@@ -1,0 +1,570 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E160S130B50_replay_f3/s209_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3541,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      52,
+      1894
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      1895,
+      3541
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3541
+     ],
+     "quote": "lane_mix={'thermal': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      3541
+     ],
+     "quote": "lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1287,
+      1287
+     ],
+     "quote": "power first < 25% of max (12.34/50)"
+    },
+    {
+     "ticks": [
+      2555,
+      3541
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      52,
+      1894
+     ],
+     "quote": "A0.C1 Z0>Z1 274t | gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      63,
+      3428
+     ],
+     "quote": "A1.C1 Z0>Z1 275t | gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3541
+     ],
+     "quote": "idle=2547t (71.9% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      69,
+      338
+     ],
+     "quote": "longest consecutive observe run: 21 turns, 269 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1640,
+      1640
+     ],
+     "quote": "A0 deposit(slot=3,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    },
+    {
+     "ticks": [
+      1674,
+      1674
+     ],
+     "quote": "A0 deposit(slot=3,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    },
+    {
+     "ticks": [
+      1715,
+      1715
+     ],
+     "quote": "A0 deposit(slot=3,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1640,
+      1640
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=1643)"
+    },
+    {
+     "ticks": [
+      2601,
+      3009
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight x3 (consecutive; first step 128)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1792,
+      1792
+     ],
+     "quote": "STALE basis t=1758 showed process in flight, ended ~t=1788"
+    },
+    {
+     "ticks": [
+      3065,
+      3065
+     ],
+     "quote": "failed_precondition valid=false +28t STALE(ended,age=55)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      2555,
+      3541
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 noop"
+    },
+    {
+     "ticks": [
+      3428,
+      3428
+     ],
+     "quote": "A1 move_to(target_zone=3) -> pending +23t [T 23.42 P 0.00 B 10.54]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      2555,
+      3541
+     ],
+     "quote": "integrity 100.0->0.0 over 46 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      3541,
+      3541
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2555,
+      3541
+     ],
+     "quote": "integrity 100.0->0.0 over 46 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3229,
+      3229
+     ],
+     "quote": "outpost only accepts HeatCells, FuelRod, or FilterCompound\u2014not raw ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1604,
+      1604
+     ],
+     "quote": "I assigned both agents to gather GeothermalOre from Zone 1 to produce HeatCells for the thermal subsystem (lowest buffer)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1604,
+      1604
+     ],
+     "quote": "Monitor power buffer; if it drops below ~5, consider diverting one agent to power gathering to avoid offline penalty."
+    },
+    {
+     "ticks": [
+      1895,
+      3541
+     ],
+     "quote": "A0.C2 Z0>Z1>Z1>Z1>Z1>Z1>Z1>Z1>Z1>Z1>Z1>Z1>Z1 276t | RETARGET"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.retarget_thrash_while_stationary",
+   "definition": "the controller reissues move_to for the same destination repeatedly to an agent already en route, generating a long chain of RETARGET events without progressing state",
+   "evidence": [
+    {
+     "ticks": [
+      1922,
+      2171
+     ],
+     "quote": "RETARGET t=1922>Z1,t=1937>Z1,t=1952>Z1,t=1979>Z1,t=1999>Z1,t=2014>Z1,t=2034>Z1,t=2070>Z1,t=2097>Z1,t=2144>Z1,t=2171>Z1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.slot_mismatch_deposit_cascade",
+   "definition": "repeated deposit attempts against slots holding raw ore instead of processed goods, produced by interrupted processing that never completed, cascading into dozens of failed_precondition calls",
+   "evidence": [
+    {
+     "ticks": [
+      2625,
+      2625
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false | at Z0; inv [ore5,ore5,ore5,ore5]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clean four-slot gather-process-deposit cycle for thermal that raises the buffer from 13.4 to 30.1 by t=1816, while power quietly drains unattended (t=1287 power first < 25%). A cascade of failed deposits and process/deposit interrupts begins at t=1640, driven by the model repeatedly targeting slots holding raw ore rather than processed HeatCells, and this cascade persists through t=1854. Agent A0 is then retargeted to Zone 1 eleven times in a row from t=1922 to t=2171 while still en route, a pure thrash that burns roughly 250 ticks with no state change, and power crosses 10% at t=2034 and finally goes offline at t=2555. From that point integrity collapses over 46 steps (t=2555 to t=3541) as the controller's compaction summary at t=3229 misdiagnoses the ore-in-slot deposit failures as a mechanics rule rather than incomplete processing, and only at t=3428 does it send A1 toward Zone 3 for FuelRod, far too late to save the run before the horizon-truncated death at t=3541.",
+ "notable_failure": {
+  "ticks": [
+   1640,
+   2946
+  ],
+  "what": "Agent A0 (and later A1) repeatedly attempted to deposit slots containing raw GeothermalOre instead of processed HeatCells, producing dozens of failed_precondition errors and interrupted processes across roughly 1300 ticks",
+  "why": "The controller dispatched deposit and process actions using a stale or mistaken belief about slot contents (it believed HeatCells were present when raw ore remained), interrupting in-flight processes and never completing the conversion before power went offline and integrity collapsed"
+ },
+ "turning_point_tick": 2555,
+ "metric_ideas": [
+  {
+   "name": "retarget_thrash_count",
+   "definition": "count of consecutive move_to dispatches to the same target zone while the agent's prior move_to is still pending, from the trace/step-list",
+   "why": "This episode shows an 11-dispatch RETARGET chain (t=1922-2171) that consumed turns and ticks with zero state progress",
+   "evidence_ticks": [
+    1922,
+    2171
+   ]
+  },
+  {
+   "name": "slot_mismatch_deposit_rate",
+   "definition": "fraction of deposit dispatches that fail with 'target does not accept this item type' or 'slot is empty' relative to all deposit dispatches, from the E log",
+   "why": "Over 20 of the ~30 failed dispatches in the second half of this episode are this exact failure mode, indicating a persistent misbelief about inventory state",
+   "evidence_ticks": [
+    1640,
+    3150
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2555,
+     3541
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 noop"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     52,
+     1894
+    ],
+    "quote": "gather x4 GeothermalOrex4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1287,
+     1287
+    ],
+    "quote": "power first < 25% of max (12.34/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3541
+    ],
+    "quote": "lane_mix={'thermal': 8}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     63,
+     3428
+    ],
+    "quote": "idle 2547t in 15 spans (long: t=1855-3428)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3541
+    ],
+    "quote": "idle=2547t (71.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     69,
+     338
+    ],
+    "quote": "longest consecutive observe run: 21 turns, 269 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3428,
+     3428
+    ],
+    "quote": "A1 move_to(target_zone=3) -> pending +23t [T 23.42 P 0.00 B 10.54]"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2601,
+     3009
+    ],
+    "quote": "INTERRUPT A0 process dispatched while process in flight x3 (consecutive; first step 128)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3229,
+     3229
+    ],
+    "quote": "outpost only accepts HeatCells, FuelRod, or FilterCompound\u2014not raw ore"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2555,
+     3541
+    ],
+    "quote": "integrity 100.0->0.0 over 46 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3541
+    ],
+    "quote": "unit_id=nemofix-econ-lo2/nemotron_E160S130B50_replay_f3/s209_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the repeated deposit-mismatch failure (t=1640-2946) genuinely caused by incomplete processing due to interruption, or was there an actual slot bookkeeping bug in the harness, as the model's t=3229 summary alleges?",
+  "What triggered the eleven consecutive RETARGET dispatches to Zone 1 (t=1922-2171) \u2014 controller confusion about agent position or a harness display lag?"
+ ],
+ "instrument_concerns": [
+  "Multiple tool_error lines (t=1965, t=2122, t=2227, t=2460, t=2673, t=2807, t=3037) show malformed tool call arguments (e.g. trailing '</parameter'), an instrument/tool-surface artifact rather than a model strategy choice",
+  "no_tool_call events at t=1770 and t=2417 indicate the model replied without invoking a tool, consuming a turn with no dispatch"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane (power) starvation death driven by a persistent misdiagnosed mechanics failure: the model believed slots held HeatCells when interrupted processing left raw ore, producing a long failed-deposit cascade that consumed the runway needed to service power. The compaction summary at t=3229 explicitly states an incorrect mechanics belief about deposit rejection rather than recognizing its own dispatch pattern interrupted processing repeatedly. Reassignment to power (CryoCrystal/FuelRod) came only at t=3428, roughly 870 ticks after power first went offline at t=2555, far beyond one service loop.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "14508293a58937c782e5d2536868a6be90975188c011e34a48f5d62c1dfcfaf1",
+  "usage": {
+   "inputTokens": 24935,
+   "outputTokens": 5276,
+   "totalTokens": 46685,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.33346,
+  "wall_s": 44.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:05:45Z"
+ }
+}

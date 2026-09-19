@@ -1,0 +1,229 @@
+{
+ "unit_id": "econ-probe-s2-terra/terra_E140_paused/s0_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "E.1",
+  "E.2"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_zero_turns",
+   "definition": "Episode terminated at t=0 by a provider/infrastructure failure with no controller decision turns and no world advance, so no behavior is observable.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "E.1 provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=0 the header records outcome=provider_failure with survival=0/18000 and infra_excluded=True, so this unit carries no gameplay at all. At t=0 the event log contains only two lines, E.1 provider_request -> provider_failure and E.2 final_state -> provider_failure, and the terminal segment covers the last 0 decision turns. At t=0 the trip table reads \"no dispatches recorded\" and the step list is empty, so no batching, coordination, or lane-service behavior can be coded. At t=0 the buffer milestones show only the initial state T=20.0/100 P=25.0/100 B=20.0/100 I=100.0 with integrity floor 100.00, i.e. the world never advanced past initialization. Every rubric dimension is therefore not_applicable and this unit should be excluded from behavior-feature aggregation, consistent with infra_excluded=True at t=0.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "The provider request failed at t=0, terminating the episode before any decision turn (E.1 provider_request -> provider_failure).",
+  "why": "Infrastructure/provider fault, not controller behavior; the header marks infra_excluded=True and decision=0, so no model action contributed."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "infra_excluded_unit_flag",
+   "definition": "Boolean from the header field infra_excluded plus outcome==provider_failure and decision_turns==0; used to filter units out of behavior and rubric aggregates.",
+   "why": "This episode has a header outcome that looks like a terminal event but contains zero decisions, so any survival or rubric average that includes it is biased.",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "observable_decision_turns",
+   "definition": "Count of decision turns in the C section (dispatch+observe+clock+get_rules+no_tool+fail); gates whether any code may be assigned.",
+   "why": "All C bins are zero here, showing the need for an explicit codability threshold before reading.",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "0% T=20.0/100 P=25.0/100 B=20.0/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "dispatch balance -"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m140_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m140_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the underlying provider error (rate limit, timeout, refusal) behind E.1 provider_request -> provider_failure?",
+  "Was this seed/arm cell re-run successfully, and does a replacement unit exist for econ_m140_1x s0_a2?",
+  "Does the harness bill any cost or emit partial reasoning before a provider_failure (cost_usd=0.000 suggests not)?"
+ ],
+ "instrument_concerns": [
+  "The header reports outcome=provider_failure with survival=0/18000 and infra_excluded=True; the terminal state is produced entirely by the harness/provider, not by the model.",
+  "The M section prints 'horizon reached (provider_failure)' at t=0, which could be misparsed as a win by automated tooling despite zero elapsed ticks.",
+  "The M section also emits 'first < 25% of max' milestones for all three lanes at t=0 purely from the initial buffer configuration, which would inflate any milestone-count feature."
+ ],
+ "confidence": "high",
+ "reader_notes": "No codable behavior: zero decision turns, zero dispatches, empty step list, no compactions. Only segments present are E.1 and E.2; there are no A<agent>.C<n> cycle ids to attest. All rubric dimensions marked not_applicable and no codebook codes assigned per the cite-or-omit rule. Recommend this unit be dropped from all behavior-feature and rubric-conformance aggregates.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d13050cc1b5d4b80aa8c16a8f27041909a037340f4fa0b161fb2dea1edc0e232",
+  "usage": {
+   "inputTokens": 786,
+   "outputTokens": 2240,
+   "totalTokens": 11583,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.19263,
+  "wall_s": 25.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:12:05Z"
+ }
+}

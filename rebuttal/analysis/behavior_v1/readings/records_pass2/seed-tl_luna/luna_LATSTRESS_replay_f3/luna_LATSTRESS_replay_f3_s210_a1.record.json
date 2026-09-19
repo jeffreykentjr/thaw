@@ -1,0 +1,610 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_replay_f3/s210_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1308,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "S.1"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      353,
+      482
+     ],
+     "quote": "A0.C2 Z0>Z1 16t | gather x1 node8 xeno 5u"
+    },
+    {
+     "ticks": [
+      483,
+      760
+     ],
+     "quote": "A0.C3 Z0>Z1 20t | gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      746,
+      1083
+     ],
+     "quote": "A1.C3 Z0>Z3 15t | gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 3, 2: 1} lane_mix={'power': 5}"
+    },
+    {
+     "ticks": [
+      465,
+      745
+     ],
+     "quote": "A1.C2 Z0>Z3 18t | gather x1 node10 cryo 10u | >Z0 21t | process x2 | deposit x2 power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 4, 2: 1} lane_mix={'thermal': 4, 'biofilter': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 3, 2: 1} lane_mix={'power': 5}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "idle=1092t (83.5% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "idle=912t (69.7% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "turns: decision=88 dispatch=47 dispatch_all=47 observe=41 clock=0"
+    },
+    {
+     "ticks": [
+      350,
+      700
+     ],
+     "quote": "dispatch=15 observe=13 wait_for=0 advance_ticks=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      103,
+      103
+     ],
+     "quote": "A1 gather(resource_node=10) -> started +19t STALE(arrival_bet,age=58)"
+    },
+    {
+     "ticks": [
+      197,
+      197
+     ],
+     "quote": "A1 move_to(target_zone=0) -> pending +9t STALE(ended,age=28)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "idle=912t (69.7% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "latency_advanced_ticks p50=13 p90=21 max=30 over 88 turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      1205,
+      1285
+     ],
+     "quote": "t=1205 A0 observe() -> ok +17t [T 0.08 P 0.00 B 10.70]"
+    },
+    {
+     "ticks": [
+      483,
+      760
+     ],
+     "quote": "idle 235t in 5 spans (long: t=524-579,t=595-657,t=683-760)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1025,
+      1308
+     ],
+     "quote": "t=1025-1308 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1249,
+      1308
+     ],
+     "quote": "t=1249-1308 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1308,
+      1308
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      880,
+      880
+     ],
+     "quote": "t=880 integrity first < 100 (97.45)"
+    },
+    {
+     "ticks": [
+      1025,
+      1308
+     ],
+     "quote": "integrity 88.1->0.0 over 18 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      713,
+      713
+     ],
+     "quote": "t=713 power first < 10% of max (2.94/30)"
+    },
+    {
+     "ticks": [
+      746,
+      1083
+     ],
+     "quote": "A1.C3 Z0>Z3 15t | gather x1 node10 cryo 5u | >Z0 12t | process x1 | deposit x1 power [P 0.0->3.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1249,
+      1249
+     ],
+     "quote": "Agent 0 handles Z1 resources, alternating GeothermalOre for HeatCells and XenofloraSample for FilterCompound."
+    },
+    {
+     "ticks": [
+      1249,
+      1249
+     ],
+     "quote": "Prioritize Power because it has the shortest runway, then Thermal, then Biofilter."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      1249,
+      1249
+     ],
+     "quote": "Integrity has fallen to ~60.1, so restoring Power and Thermal is urgent."
+    },
+    {
+     "ticks": [
+      1025,
+      1308
+     ],
+     "quote": "integrity 88.1->0.0 over 18 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1249,
+      1249
+     ],
+     "quote": "Power repeatedly ran empty despite deliveries"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_shuttle_under_latency",
+   "definition": "Under a costly-decision arm the controller runs one-slot trips so each round trip returns only 5 raw units, making per-dispatch yield far below the loop's drain requirement.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 4, 2: 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "deposits by 2000/4000/8000/final=9/9/9/9"
+    }
+   ]
+  },
+  {
+   "code": "EMG.cycle_time_dilation",
+   "definition": "Mean cycle duration inflates to several times the certified loop length because latency-advanced observes and gaps fill the trip, not travel or work time.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 3, 2: 1} lane_mix={'power': 5} mean_cycle=315t"
+    },
+    {
+     "ticks": [
+      0,
+      1308
+     ],
+     "quote": "loop~50t lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+    }
+   ]
+  },
+  {
+   "code": "EMG.terminal_no_deposit_stall",
+   "definition": "In the final segment the controller starts gathers/processes but issues no deposit for the offline lanes before death.",
+   "evidence": [
+    {
+     "ticks": [
+      1285,
+      1285
+     ],
+     "quote": "t=1285 A1 process(input_slot=0,station=0) -> started +24t [T 0.00 P 0.00 B 9.80]"
+    },
+    {
+     "ticks": [
+      1249,
+      1308
+     ],
+     "quote": "t=1249-1308 thermal OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z0 move"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller set a clean lane split (A0 on thermal/biofilter from Z1, A1 on power from Z3, per the agent summaries covering t=0-1308) but ran it at one slot per trip, so each cycle delivered only 5 raw units against a 50-tick loop; by t=343 power had fallen from 24.4 to 14.5 and by t=683 to 4.1. With a realized gap of 27.13 ticks and 41 observes out of 88 decision turns, agents sat idle 69.7 percent (A0) and 83.5 percent (A1) of the episode, so the throughput deficit was structural rather than a single bad dispatch. Power went offline first at t=880, was recovered at t=943 by a single deposit (t=942 A1 deposit(target=0,slot=1) -> success), then went offline for good at t=1025 while thermal drained unattended and hit zero at t=1249. In the terminal segment the controller kept spending turns on observes (t=1039, t=1054, t=1141, t=1205, t=1261, t=1300) and its last dispatch at t=1285 was a process, never a deposit, so integrity bled to zero and the run ended in multi-lane collapse at t=1308.",
+ "notable_failure": {
+  "ticks": [
+   1025,
+   1308
+  ],
+  "what": "After power went offline the second time at t=1025 and thermal was already under 5, the controller spent six of its remaining fifteen turns on observe and its last dispatch (t=1285 process) produced no deposit, so neither offline lane was ever restored.",
+  "why": "In a replay arm each observe advances the world (E.1 p50=13, max=30 ticks), so polling while two lanes are at zero converts deliberation directly into integrity loss; the digest shows integrity 88.1->0.0 over 18 steps in exactly that window."
+ },
+ "turning_point_tick": 683,
+ "metric_ideas": [
+  {
+   "name": "raw_units_per_realized_gap",
+   "definition": "sum of gathered raw units per agent divided by (survival ticks / realized_gap), computable from cycle-table gather counts, header realized_gap, and survival",
+   "why": "This episode lost because one-slot trips returned 5 units per multi-hundred-tick cycle while the gap was 27 ticks; a per-dispatch yield metric would flag it before any lane went offline.",
+   "evidence_ticks": [
+    353,
+    746,
+    1096
+   ]
+  },
+  {
+   "name": "terminal_observe_share",
+   "definition": "observe turns divided by decision turns within the last 15 decision turns of the episode (terminal segment lines)",
+   "why": "Six of fifteen terminal turns were observes while two lanes were at zero, and the final dispatch was not a deposit.",
+   "evidence_ticks": [
+    1039,
+    1205,
+    1300
+   ]
+  },
+  {
+   "name": "offline_recovery_deposit_lag",
+   "definition": "ticks from each lane OFFLINE event to the next successful deposit into that lane, from E lines plus deposit steps",
+   "why": "Power recovered at t=943 after a 62-tick lag but the second offline at t=1025 never got a deposit at all; the contrast is the whole failure.",
+   "evidence_ticks": [
+    880,
+    942,
+    1025
+   ]
+  },
+  {
+   "name": "stale_dispatch_basis_age_p95",
+   "definition": "p95 of the basis age reported in the per-dispatch STALE flags (E.2 and step-list flags)",
+   "why": "Two of 47 dispatches were stale with basis age up to 58 ticks, more than one loop length.",
+   "evidence_ticks": [
+    103,
+    197
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1308
+    ],
+    "quote": "deposits by 2000/4000/8000/final=9/9/9/9"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1308
+    ],
+    "quote": "A1 SUMMARY cycles=4 slots/trip={1: 3, 2: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     713,
+     713
+    ],
+    "quote": "t=713 power first < 10% of max (2.94/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     342,
+     342
+    ],
+    "quote": "t=342 A1 deposit(target=0,slot=2) -> success +9t [T 17.77 P 14.50 B 16.21]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     761,
+     1095
+    ],
+    "quote": "idle 287t in 5 spans (long: t=776-810,t=814-983,t=999-1024,t=1035-1068,t=1069-1095)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:8 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1308
+    ],
+    "quote": "turns: decision=88 dispatch=47 dispatch_all=47 observe=41 clock=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1308
+    ],
+    "quote": "config=latstress_1x arm=replay 8.0Hz effort=low seed=210"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1249,
+     1249
+    ],
+    "quote": "Agent 1 handles Z3 CryoCrystal for FuelRods."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1025,
+     1308
+    ],
+    "quote": "t=1025-1308 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1308
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 4, 2: 1} lane_mix={'thermal': 4, 'biofilter': 2} mean_cycle=253t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller stop at one slot per gather when slots=4 and node supply was ~75-80 units (per S.1)? Do the raw tool calls show a slot-availability misread or a deliberate choice?",
+  "Did the compaction at t=1249 delay the next dispatch (the 56-tick gap between the t=1205 and t=1261 observes), or was that just latency variance?",
+  "In the terminal segment, was a deposit for thermal ever available (was A0's ore processed to an output slot) before t=1308?",
+  "The S.1 summary states integrity ~60.1 while the E lines show integrity 88.1 at t=1025 declining; which value was in the model's observation at checkpoint_tick=1205?"
+ ],
+ "instrument_concerns": [
+  "Replay arm: each turn advances the world by measured latency (E.1 p50=13, max=30), so observe turns alone consumed a large share of the 1308 ticks; the idle fractions are partly harness-produced rather than pure policy.",
+  "Two of 47 dispatches carried STALE flags (basis age up to 58 ticks), i.e. the tool surface let the controller act on an observation older than one loop.",
+  "The A0.C5 and A1.C4 cycles are truncated by death at t=1308, so their slot counts and lane attribution are incomplete.",
+  "Compaction #1 at t=1249 occurred inside the terminal collapse window, so post-compaction behavior can only be judged over the last ~60 ticks."
+ ],
+ "confidence": "high",
+ "reader_notes": "Header records killing lane(s) thermal and power; power was the first and continuously offline lane from t=1025 (and earlier t=880-943), so power is coded as the killing lane with DEATH.multi_lane_collapse also assigned. Lane split and stated plan were sound (R4, R6, R10 met); the failure is throughput: one-slot trips plus a 27-tick realized gap yielded only 9 deposits in 1308 ticks against a ~50-tick loop. STRAT.batch2 not assigned since only one cycle per agent shows gather x2.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8d3eacf66e6910443d63819b0f316fb06978ca54d9bd9899d4027c9a5297ed1f",
+  "usage": {
+   "inputTokens": 9274,
+   "outputTokens": 6856,
+   "totalTokens": 24687,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.43387,
+  "wall_s": 69.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:15:12Z"
+ }
+}

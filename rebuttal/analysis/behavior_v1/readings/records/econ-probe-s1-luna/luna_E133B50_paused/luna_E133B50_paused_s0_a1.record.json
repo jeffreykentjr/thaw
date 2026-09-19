@@ -1,0 +1,469 @@
+{
+ "unit_id": "econ-probe-s1-luna/luna_E133B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2450,
+      3810
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      726,
+      1502
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 57, 'biofilter': 4}"
+    },
+    {
+     "ticks": [
+      9687,
+      10261
+     ],
+     "quote": "deposit x4 power [P 5.7->16.9]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 33, 'biofilter': 24}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 57, 'biofilter': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      7750,
+      7750
+     ],
+     "quote": "power first < 25% of max (11.45/50)"
+    },
+    {
+     "ticks": [
+      9687,
+      10261
+     ],
+     "quote": "gather x4 node10x4 cryo 20u | >Z0 190t | process x4 | deposit x4 power [P 5.7->16.9]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      6979,
+      6979
+     ],
+     "quote": "40% T=30.1/50 P=17.8/50 B=25.9/50"
+    },
+    {
+     "ticks": [
+      6614,
+      7879
+     ],
+     "quote": "deposit x4 thermal [T 28.6->40.1]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      6207,
+      6207
+     ],
+     "quote": "STALE basis t=6192 showed gather in flight, ended ~t=6207"
+    },
+    {
+     "ticks": [
+      7379,
+      7379
+     ],
+     "quote": "STALE basis t=7347 showed gather in flight, ended ~t=7362"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      10374,
+      10374
+     ],
+     "quote": "node 9 (ore, Z2) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      11196,
+      12135
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      4112,
+      4112
+     ],
+     "quote": "Z5 nodes 12 Xenoflora and 13 CryoCrystal, and Z6 node 14 ore, are still inaccessible because thaw level is 0.0"
+    },
+    {
+     "ticks": [
+      15958,
+      15958
+     ],
+     "quote": "Z5 nodes 12/13 and Z6 node 14 remain thaw-gated/inaccessible because thaw is still 0.0"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2386,
+      2386
+     ],
+     "quote": "Plan: maintain all three outpost buffers by running parallel resource loops."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.long_idle_span_pattern",
+   "definition": "recurring single long idle span per cycle (500-900t) while agent's action is in flight and controller uses advance_ticks/clock, seen across many cycles.",
+   "evidence": [
+    {
+     "ticks": [
+      3298,
+      3810
+     ],
+     "quote": "idle 625t in 4 spans (long: t=3298-3810)"
+    },
+    {
+     "ticks": [
+      12505,
+      12867
+     ],
+     "quote": "idle 362t in 1 spans (long: t=12505-12867)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran a stable two-agent parallel-lane loop from t=2 through t=18000, with A0 covering thermal/biofilter from Z1/Z2 and A1 covering power from Z3/Z4, and the controller kept both lanes above zero the entire horizon per the M milestones (t=1 to t=18000, I=100.0 throughout). Power buffer was chronically the tightest lane, dropping below 25% at t=7750 and below 10% at t=15831, while thermal and biofilter stayed comfortably banked, showing an implicit bank-to-max pattern on thermal at t=6614-7879 while power sat near 17.8/50 at t=6979. Stale dispatch flags recurred at t=6207 and t=7379 where gather actions ended before the dispatch basis was refreshed, and a related failed deposit occurred at t=6610 from an empty slot. Node depletion events at t=10374 (node 9) and t=16279 (node 7) did not derail the loop, as regeneration at t=13717 and t=17966 restored supply without lane collapse. The episode closed cleanly at t=18000 with all three lanes online and integrity at 100 throughout, consistent with WIN.clean.",
+ "notable_failure": {
+  "ticks": [
+   6207,
+   7379
+  ],
+  "what": "Two stale-basis dispatch failures occurred on A1: a gather at t=6207 failed due to inventory full when the basis showed a gather still in flight, and another gather at t=7379 failed similarly; a deposit at t=6610 failed because the targeted slot was empty.",
+  "why": "The controller dispatched actions using an observation basis (t=6192, t=6578, t=7347) that had already gone stale by the time the dispatch executed, producing failed_precondition errors rather than successful actions, though these did not threaten survival."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "count of STALE-flagged dispatches divided by total dispatch turns, from E.1 aggregate and per-event STALE flags",
+   "why": "This episode reports E.1 STALE-basis dispatches: 23/421 dispatch turns, with concrete failures at t=6207, t=6610, t=7379, suggesting a directly measurable clock-mismatch error rate even in a paused arm.",
+   "evidence_ticks": [
+    0,
+    6207,
+    6610,
+    7379
+   ]
+  },
+  {
+   "name": "lane_bank_margin",
+   "definition": "difference between deposit-time buffer level and 80% of buffer_max for the receiving lane, compared against the least-full lane's buffer at the same tick (from T table deposit brackets and M milestones)",
+   "why": "Thermal deposits pushed T to 40.1/50 at t=7879 while power sat at 11.45/50 (t=7750), a pattern worth quantifying as a bank-to-max signal even though the episode won.",
+   "evidence_ticks": [
+    6614,
+    7879,
+    7750
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=18000 100% T=21.0/50 P=17.4/50 B=33.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={1: 1, 2: 1, 3: 2, 4: 12}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15831,
+     15831
+    ],
+    "quote": "power first < 10% of max (3.19/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6614,
+     7879
+    ],
+    "quote": "deposit x4 thermal [T 28.6->40.1]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=5710t (31.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "cycles=16 slots/trip={2: 1, 3: 1, 4: 14}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 23/421 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     4112,
+     4112
+    ],
+    "quote": "Z5 nodes 12 Xenoflora and 13 CryoCrystal, and Z6 node 14 ore, are still inaccessible because thaw level is 0.0 (<0.5 gate)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6207,
+     6207
+    ],
+    "quote": "A1 gather(resource_node=8) -> failed_precondition [inventory full]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     15958,
+     15958
+    ],
+    "quote": "Plan: Maintain all three outpost subsystems using parallel loops."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the 23 stale-basis dispatches distributed evenly across both agents or concentrated on A1 given the two visible E.5-E.7 failures involve only A1?",
+  "Did the controller's repeated banking of thermal above 40/50 (t=7879) while power sat near 11-17/50 reflect an explicit strategy choice, or an artifact of node/travel-time asymmetry between Z1 and Z3/Z4?",
+  "What caused the 3 total failed turns beyond the two shown at t=6610 and the gather failures - was there a third distinct failure not itemized in the event log excerpt?"
+ ],
+ "instrument_concerns": [
+  "The digest's step list is compressed to a sidecar (digest_version=1.1 est_tokens=8669 compressed=X step list moved to sidecar), so per-tick dispatch detail beyond the terminal segment and E-log excerpts is unavailable for full verification of stale-dispatch distribution.",
+  "Only 3 of the E-log's 23 flagged stale dispatches (E.5, E.6, E.7) are itemized with quotes; the remaining 20 are only summarized in aggregate (E.1), limiting per-event coding confidence."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm luna episode that wins cleanly (WIN.clean) with integrity never dropping from 100. The main texture is the persistent power-lane tightness (below 25% at t=7750, below 10% at t=15831) alongside comfortably banked thermal/biofilter, plus a handful of stale-dispatch failures that did not threaten survival. Role split by lane (A0: thermal/biofilter, A1: power/biofilter-minor) is explicit in both the T summary and S compaction plans.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0eb6d396d52540e8447397ba436735033e39a522e855f4571fd7c440d0d0711b",
+  "usage": {
+   "inputTokens": 17652,
+   "outputTokens": 4526,
+   "totalTokens": 30735,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12341,
+  "wall_s": 41.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:10:23Z"
+ }
+}

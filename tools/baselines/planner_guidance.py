@@ -177,7 +177,7 @@ class GuidedMantleAdapter:
         log_path: Path,
         *,
         model: str = "openai.gpt-5.6-terra",
-        profile: str = "bedrock",
+        profile: str | None = None,
         region: str = "us-east-2",
         provider_factory: Callable[[], MantleProvider] | None = None,
     ):

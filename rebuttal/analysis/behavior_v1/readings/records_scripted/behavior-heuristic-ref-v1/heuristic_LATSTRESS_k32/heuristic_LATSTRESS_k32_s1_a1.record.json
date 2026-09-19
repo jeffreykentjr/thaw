@@ -1,0 +1,356 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k32/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1302,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      963
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      963,
+      1304
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "A0 SUMMARY cycles=2 gathers/trip={4: 2} zone_lanes={'T': 4, 'P': 4} mean_cycle=650t"
+    },
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "A1 SUMMARY cycles=2 gathers/trip={4: 2} zone_lanes={'T': 4, 'P': 4} mean_cycle=634t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      449,
+      449
+     ],
+     "quote": "t=449 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      963,
+      1304
+     ],
+     "quote": "A0.C2 Z0>Z3 8t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      641,
+      641
+     ],
+     "quote": "t=641 power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      3,
+      963
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      1302,
+      1302
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=1249)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1025,
+      1249
+     ],
+     "quote": "t=1025 A0 gather critical=power(0%) energy=86"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      641,
+      1302
+     ],
+     "quote": "t=641 E.2 power at 0% (offline) per controller critical= readout | agents: A0 Z0 noop, A1 Z0 noop"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.both_lanes_first_pass_only",
+   "definition": "both agents devote their entire first cycle to thermal before either serves the more urgent power lane, despite power draining faster",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      963
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      35,
+      995
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents opened identical first cycles gathering thermal at t=3 and t=35, spending roughly 960 ticks on a single thermal round trip while power was draining rapidly in the background (t=449 power first <=25%, t=577 <=10%, t=641 <=0%). By t=641 power had already gone offline (E.2) with both agents still idle in noop at Z0, and integrity began its terminal decline shortly after t=636 (E.1, 100.0->0.0 declining). The second cycle for each agent (A0.C2 at t=963-1304, A1.C2 at t=995-1304) finally targeted zone 3 for power, but by then the buffer had been at 0% for over 300 ticks with no chance to recover before death. The terminal segment (t=737-1302) shows agents continuing scripted process/deposit/gather actions against a permanently offline power lane until integrity floored at t=1302.",
+ "notable_failure": {
+  "ticks": [
+   641,
+   1302
+  ],
+  "what": "Power buffer reached 0% at t=641 while both agents were still completing their first thermal-only cycle; the second cycle correctly retargeted power at t=963/995 but arrived far too late to prevent integrity collapse.",
+  "why": "The heuristic's fixed batch-per-cycle routing (thermal first for both agents in cycle 1) left the faster-draining power lane unserved for nearly the entire first ~950 ticks, exceeding its runway before any deposit could occur."
+ },
+ "turning_point_tick": 641,
+ "metric_ideas": [
+  {
+   "name": "first_cycle_lane_coverage",
+   "definition": "fraction of lanes with nonzero buffer_max that receive at least one gather dispatch within the first cycle of each agent (from T table zone_lanes and cycle start/end ticks)",
+   "why": "This episode shows both agents' first cycles serving only thermal, leaving power fully unserved until cycle 2, directly causing the death",
+   "evidence_ticks": [
+    3,
+    963
+   ]
+  },
+  {
+   "name": "critical_lane_response_lag",
+   "definition": "ticks between a lane first crossing the <=25% critical threshold (M/X critical= readout) and the next dispatch targeting that lane",
+   "why": "Power crossed 25% at t=449 but was not targeted for gathering until t=963/995, a lag the heuristic's routing schedule produced",
+   "evidence_ticks": [
+    449,
+    963
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     641,
+     641
+    ],
+    "quote": "t=641 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3,
+     963
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1050
+    ],
+    "quote": "t=1050 30% T=9 P=0 B=9 (OBS t=1025) I=37.7"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/16"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     385,
+     578
+    ],
+    "quote": "idle 528t in 5 spans (long: t=386-450,t=455-578,t=583-706,t=725-834,t=853-962)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "A0 SUMMARY cycles=2 gathers/trip={4: 2} zone_lanes={'T': 4, 'P': 4}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "S. COMPACTION SUMMARIES t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/16"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1302,
+     1302
+    ],
+    "quote": "t=1302 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "mean_cycle=650t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the routing choice to gather thermal first for both agents a fixed heuristic priority or a stochastic tie-break, given both lanes started well above critical?",
+  "Did the K=32 gating (realized_gap=32.00) itself force this scheduling order, or would a lower K have reordered the first cycle to serve power first?",
+  "What was the exact power drain trajectory between t=0 and t=449 that the digest does not sample directly (only OBS at t=513/1025)?"
+ ],
+ "instrument_concerns": [
+  "M buffer milestones show stale OBS ticks (e.g., 20% and 10% milestones both cite OBS t=513) which may mask the true buffer trajectory between samples",
+  "Critical readouts in X. STEP LIST show power percentage decreasing steadily but the underlying buffer values are not cross-verified against M table entries for the same ticks",
+  "S. COMPACTION SUMMARIES is trivially n/a for the scripted controller, so no meta-cognitive codes are assignable in this unit"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic reference run (K=32, jitter_cv=0.0) rather than an LLM controller; META and TURN.observe/act codes are not applicable since there is no deliberation loop. The death is a clean single-lane (power) starvation caused by the heuristic's cycle-1 lane assignment sending both agents to thermal while power, which drains faster (0.03936 vs 0.024), crossed zero before either agent's second cycle could reach it.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0bf41eb33bcb0efd875c98c1300bd8c6b44247328e006cd6c77e9ee638d91ab9",
+  "usage": {
+   "inputTokens": 2882,
+   "outputTokens": 3554,
+   "totalTokens": 14993,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06452,
+  "wall_s": 34.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:29:15Z"
+ }
+}

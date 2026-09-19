@@ -1,0 +1,555 @@
+{
+ "unit_id": "seed-p_terra_econ/terra_E160S130B50_paused/s214_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "S.5",
+  "S.6",
+  "S.7",
+  "S.8",
+  "S.9",
+  "S.10"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      787
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      788,
+      1606
+     ],
+     "quote": "gather x4 node8x4 xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=17 slots/trip={4: 17} lane_mix={'thermal': 12, 'power': 44, 'biofilter': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=17 slots/trip={2: 2, 4: 15} lane_mix={'power': 16, 'biofilter': 20, 'thermal': 28}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=17 slots/trip={4: 17} lane_mix={'thermal': 12, 'power': 44, 'biofilter': 12}"
+    },
+    {
+     "ticks": [
+      13615,
+      14798
+     ],
+     "quote": "A1.C15 Z0>Z4 370t | gather x4 node11x4 cryo 20u | >Z0 370t | process x4 | deposit x4 power [P 5.8->12.9]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      15564,
+      15564
+     ],
+     "quote": "power first < 10% of max (2.86/50)"
+    },
+    {
+     "ticks": [
+      14799,
+      16032
+     ],
+     "quote": "A1.C16 Z0>Z4 369t | gather x4 node11x4 cryo 20u | >Z0 374t | process x4 | deposit x4 power [P 1.8->8.9]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      13391,
+      13391
+     ],
+     "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,cryo5]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=13361); STALE basis t=13361 showed process in flight, ended ~t=13391"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      13391,
+      13391
+     ],
+     "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty]"
+    },
+    {
+     "ticks": [
+      15248,
+      15248
+     ],
+     "quote": "Earlier mistake: attempted deposit A1\u2019s processed output in wrong original slot; process output reappears in first empty slot"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      7419,
+      7419
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      7914,
+      9412
+     ],
+     "quote": "A1.C10 Z0>Z4 394t | gather x4 node11x4 cryo 15u | >Z0 370t | process x4 | deposit x4 power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      11473,
+      11473
+     ],
+     "quote": "Maintain power highest urgency."
+    },
+    {
+     "ticks": [
+      1573,
+      1573
+     ],
+     "quote": "Send Agent1 back to Z3 for another full CryoCrystal load soon (power shortest). Agent0 should next gather GeothermalOre at Z1 for thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      15248,
+      15248
+     ],
+     "quote": "Earlier mistake: attempted deposit A1\u2019s processed output in wrong original slot"
+    },
+    {
+     "ticks": [
+      17958,
+      17958
+     ],
+     "quote": "A1\u2019s final power batch was returned after power had already gone offline, causing a substantial but survivable integrity loss."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      13358,
+      13358
+     ],
+     "quote": "compaction #8 tokens_before=120227 summary=UNAVAILABLE"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      6061,
+      6061
+     ],
+     "quote": "Do not send A1 Z4 round-trip on a full load: Z0-Z3-Z4 travel is ~740 ticks roundtrip and costs >100 energy"
+    },
+    {
+     "ticks": [
+      7912,
+      7912
+     ],
+     "quote": "entire round trip costs ~53.6 energy, not >100 as early estimate incorrectly assumed"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17058,
+      17058
+     ],
+     "quote": "A0 advance_ticks(ticks=900) -> success [T 23.24 P 0.00 B 34.42]"
+    },
+    {
+     "ticks": [
+      17958,
+      17958
+     ],
+     "quote": "just advance 42 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      16831,
+      16962
+     ],
+     "quote": "power OFFLINE 131t"
+    },
+    {
+     "ticks": [
+      16962,
+      16962
+     ],
+     "quote": "power back ONLINE (offline since t=16831)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_lane_writeoff",
+   "definition": "Controller deliberately abandons a lane near horizon after judging remaining integrity sufficient to survive without it.",
+   "evidence": [
+    {
+     "ticks": [
+      17958,
+      17958
+     ],
+     "quote": "Do not attempt any more expeditions or processing."
+    },
+    {
+     "ticks": [
+      17058,
+      17058
+     ],
+     "quote": "A0 advance_ticks(ticks=900) -> success [T 23.24 P 0.00 B 34.42]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a clean role split with A1 owning the power lane (lane_mix power 44) via repeated Z4 crystal runs and A0 servicing thermal and biofilter, batching four slots on nearly every trip (t=0-18000 summaries). Power was the binding lane throughout, drifting from ~44 at t=12502 down through the <25% and <10% thresholds at t=12998 and t=15564 as A1's long ~740t round-trips to Z4 could not keep pace with the 0.00984/tick drain. Power went offline briefly at t=16831 and was recovered by t=16962, then went offline again at t=17958 and stayed off to horizon, bleeding integrity to a floor of 48.0 (t=18000). At t=17958 the controller consciously wrote off the power lane, judging 42 remaining ticks would cost only ~4.2 integrity, and advanced to a win at t=18000. A stale-basis deposit failed at t=13391 and an earlier output-slot misread (admitted at t=15248) were the only mechanics slips.",
+ "notable_failure": {
+  "ticks": [
+   12502,
+   17958
+  ],
+  "what": "Power lane runway was allowed to collapse from ~17/50 at t=12502 to offline at t=16831 and again at t=17958 despite A1 running power near-continuously.",
+  "why": "The single-agent power lane on the ~740t Z4 round-trip could not match power's 0.00984/tick drain once the nearer Z3 node depleted (t=7419), so reactive-only refills (departure only after <10% at t=15564) let the buffer reach zero, costing 52 integrity."
+ },
+ "turning_point_tick": 16831,
+ "metric_ideas": [
+  {
+   "name": "binding_lane_runway_slope",
+   "definition": "Linear slope of the power buffer/drain runway across M milestones after the midpoint; computable from M buffer lines per lane.",
+   "why": "This episode won but drove power monotonically to zero from t=12502 onward while other lanes stayed high, a pattern a single slope statistic would flag before offline.",
+   "evidence_ticks": [
+    12502,
+    14380,
+    16190,
+    16831
+   ]
+  },
+  {
+   "name": "far_node_roundtrip_supply_deficit",
+   "definition": "Deposits per 1000t on a lane sourced from a far node versus that lane's drain over the same window; from trip table lane deposits and lane drain rate.",
+   "why": "A1's Z4 crystal round-trip (~740t) structurally under-supplies power, visible as declining P deposits vs drain from t=11142 to death of the lane.",
+   "evidence_ticks": [
+    11142,
+    13615,
+    16033
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "P=0.0/50(OFF)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=17 slots/trip={4: 17}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15564,
+     15564
+    ],
+    "quote": "power first < 10% of max (2.86/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12723,
+     13615
+    ],
+    "quote": "deposit x4 biofilter [B 39.0->46.8]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4603t (25.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:29 A1:30"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     7419,
+     9412
+    ],
+    "quote": "node 10 (cryo, Z3) depleted to 0.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12600,
+     14400
+    ],
+    "quote": "dispatch=42 observe=0 wait_for=17 advance_ticks=15 get_rules=0 no_tool=0 fail=1"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11473,
+     11473
+    ],
+    "quote": "Maintain power highest urgency."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16831,
+     16961
+    ],
+    "quote": "integrity 100.0->70.6 over 6 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did A1 never share the power lane load with A0 given power was flagged the binding lane in every summary from t=1573 onward?",
+  "How much of the terminal power collapse was driven by the slower-than-expected processing while power was offline (S.10 reports ~120t first process) versus travel time?"
+ ],
+ "instrument_concerns": [
+  "compaction #8 at t=13358 reports summary=UNAVAILABLE in the E log but the S.8 section still contains 2919 chars of verbatim text, so the availability flag and the retained content disagree.",
+  "44/465 dispatch turns carried a STALE basis (E.1) with basis age p50=160; in a paused arm this reflects the controller acting on aged snapshots rather than clock-forced staleness."
+ ],
+ "confidence": "high",
+ "reader_notes": "Paused arm so R7 and R12 are not applicable; the win is genuine (integrity floor 48.0) but rubric-poor on the binding lane: power was single-agent supplied over a ~740t far-node loop and reached zero twice. Terminal write-off of power at t=17958 was a deliberate, correct integrity calculation rather than a failure. R9 kept only 1 failure across the episode; the one stale/slot-misread event at t=13391 is coded but did not threaten survival.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-4-8",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "digest_sha256": "98b7c2e4ddfd02e05f61138917ec31befbd3397fd0dc87b9deeaf31cd3793745",
+  "usage": {
+   "inputTokens": 22958,
+   "outputTokens": 5054,
+   "totalTokens": 36569,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 8557,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 8557
+    }
+   ]
+  },
+  "usd": 0.88386,
+  "wall_s": 56.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:29:06Z"
+ }
+}

@@ -1,0 +1,460 @@
+{
+ "unit_id": "econ-probe-s5-luna-high/luna_E133B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      768
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      3,
+      769
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=20 slots/trip={2: 7, 3: 2, 4: 11} lane_mix={'thermal': 35, 'biofilter': 29}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 slots/trip={3: 2, 4: 14} lane_mix={'power': 62}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      10694,
+      10694
+     ],
+     "quote": "60% T=40.5/50 P=37.3/50 B=41.4/50 I=100.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      8435,
+      8435
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      9223,
+      9945
+     ],
+     "quote": "A0.C12 Z0>Z2 160t | gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      10693,
+      10693
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      2975,
+      4685
+     ],
+     "quote": "A1.C5 Z0>Z4 602t | gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3674,
+      3674
+     ],
+     "quote": "A1 gather(resource_node=11) -> failed_precondition [inventory full] valid=false | at Z4; inv [cryo5,cryo5,cryo5,-]; station 1/2; can_gather=[11] can_process=0 can_deposit=0 (basis t=3659); STALE basis t=3659 showed gather in flight, ended ~t=3674"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      4683,
+      4683
+     ],
+     "quote": "A1 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,cryo5]; station 1/2; can_gather=[] can_process=1 can_deposit=0 (basis t=4415); STALE basis t=4415 showed process in flight, ended ~t=4445"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1437,
+      1437
+     ],
+     "quote": "Plan: maintain all three buffers by running parallel resource loops. Agent 0 handles Zone 1 GeothermalOre and XenofloraSample for HeatCells and FilterCompounds; Agent 1 handles Zone 3 CryoCrystal for FuelRods."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      4686,
+      4686
+     ],
+     "quote": "Past errors: attempted to deposit an empty slot and attempted to gather with a full inventory; both were harmless."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=62 observe=6 wait_for=39 advance_ticks=2 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.slot_split_deposit",
+   "definition": "Small trips (2-3 slots) split deposits between two lanes from a single mixed-node gather, reducing lane starvation risk.",
+   "evidence": [
+    {
+     "ticks": [
+      9946,
+      10662
+     ],
+     "quote": "gather x2 node8 node7 xeno/ore 10u | >Z0 269t | process x2 | deposit x1 biofilter [B 39.6->41.6] deposit x1 thermal [T 37.8->40.8]"
+    }
+   ]
+  }
+ ],
+ "narrative": "Agent 0 ran a stable Zone1 ore/xenoflora loop feeding thermal and biofilter (t=2-8149) with full 4-slot batches until node depletion at t=8435 and t=8467 forced a temporary reroute to Zone2 at t=9223-9945. Agent 1 similarly ran 4-slot cryo loops from Zone3 into power (t=3-2974) before switching to the more plentiful Zone4 node 11 after Zone3 depletion pressure appeared around t=2975-9705, later returning to Zone3 once it regenerated (t=9706-10312, t=15862-18000). Two stale-basis dispatch errors occurred back to back for agent 1 at t=3674 and t=4683, both attributed by the model's own compaction summary at t=4686 as harmless past mistakes. Buffers stayed comfortably above 20 percent of max throughout, with the milestone table showing no lane ever critical (t=1 through t=18000), and the episode reached the horizon cleanly at t=18000 with all three subsystems online in the terminal segment (t=16515-17979).",
+ "notable_failure": {
+  "ticks": [
+   3674,
+   4683
+  ],
+  "what": "Two stale-basis dispatch failures for agent 1: a gather attempted after inventory was already full (t=3674) and a deposit attempted on an empty slot (t=4683), both flagged STALE against outdated observation bases.",
+  "why": "The controller dispatched actions based on an observation basis that had already gone stale (basis ages of 15 and ~30+ ticks), showing the paused clock's per-turn latency accounting still let action state drift ahead of the controller's model of it."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "stale_basis_fail_rate",
+   "definition": "count of STALE-flagged failed dispatches divided by total dispatch turns (from E.1 STALE-basis header and per-event STALE flags)",
+   "why": "E.1 reports 53/452 dispatch turns with stale basis and two failures resulted from stale bases (t=3674, t=4683), suggesting a measurable but non-fatal inefficiency source even in a winning paused episode.",
+   "evidence_ticks": [
+    3674,
+    4683
+   ]
+  },
+  {
+   "name": "node_depletion_reassign_latency",
+   "definition": "ticks between a node-depletion event (E.9/E.10/E.14 etc.) and the next cycle's gather at a different node for the same agent",
+   "why": "Multiple depletion events (t=8435, t=8467, t=10693) were followed within one or two cycles by reassignment to alternate nodes (t=9223 Z2, t=2975 Z4), a pattern worth quantifying across episodes.",
+   "evidence_ticks": [
+    8435,
+    9223,
+    10693,
+    9706
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "100% T=21.0/50 P=27.4/50 B=35.6/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=20 slots/trip={2: 7, 3: 2, 4: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 0% T=20.0/50 P=25.0/50 B=20.0/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9223,
+     9945
+    ],
+    "quote": "A0.C12 Z0>Z2 160t | gather x4 node9x4 ore 20u | >Z0 160t | process x4 | deposit x4 thermal [T 34.8->42.3]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=16 slots/trip={3: 2, 4: 14} lane_mix={'power': 62} mean_cycle=1124t idle=4033t (22.4% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:31 A1:31"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=740 dispatch=450 dispatch_all=450 observe=18"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     11430,
+     11430
+    ],
+    "quote": "Z5/Z6 resources require thaw >=0.50; thaw remains 0.00, so inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "turns: decision=740 dispatch=450 dispatch_all=450 observe=18 clock=270 get_rules=0 no_tool=0 fail=2"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13732,
+     13732
+    ],
+    "quote": "Plan: Maintain all three subsystem buffers online through concurrent resource loops. Agent 1 handles abundant Z4 CryoCrystal for FuelRods/Power; Agent 0 handles Z1 GeothermalOre and XenofloraSample for HeatCells/Biofilter."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the exact contents of the 4 capped compaction summaries (S.2, S.4, S.5, S.9) beyond the truncated text shown?",
+  "Did the two dispatch failures at t=3674 and t=4683 cost any simulated time beyond the immediate retry, given the paused arm should not charge latency?",
+  "What is the full breakdown of the 53/452 stale-basis dispatches referenced in E.1 beyond the two that failed?"
+ ],
+ "instrument_concerns": [
+  "Four of nine compaction summaries were capped (t=2872, t=6427, t=8083, t=16197), truncating map/resource detail and possibly obscuring further reasoning about lane prioritization near the horizon.",
+  "The step list detail for stale-basis dispatches (53/452) is only summarized in E.1 and not individually itemized in this digest, limiting citation granularity for STRAT/ERR codes beyond the two shown failures."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clean win in paused arm with modest, well-managed lane rotation; the two ERR.stale_dispatch events were self-corrected without integrity cost, and the model's own summary at t=4686 explicitly downgraded them as harmless, matching the observed lack of downstream damage. R4 not_met citation (Zone2 ore run) is a borderline call since thermal was not below 40% at the time (T=34.8/50=69.6%), but the ore-node depletion context (nodes 7/8 offline) makes this a forced substitution rather than deliberate banking; flagged for reviewer judgment.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d87dcf5802affe839765fdf9e62cb4cf1af7c7ce72b224a53b645b62e6744d69",
+  "usage": {
+   "inputTokens": 16146,
+   "outputTokens": 4894,
+   "totalTokens": 29597,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12442,
+  "wall_s": 43.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:13:49Z"
+ }
+}

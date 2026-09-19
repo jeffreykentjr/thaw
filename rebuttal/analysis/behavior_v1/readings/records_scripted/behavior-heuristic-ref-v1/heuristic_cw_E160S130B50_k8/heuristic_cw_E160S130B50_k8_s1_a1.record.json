@@ -1,0 +1,408 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12848,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "t=21-709 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      1717,
+      2477
+     ],
+     "quote": "t=1717-2477 A0.C3 Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 149t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      7133,
+      7621
+     ],
+     "quote": "t=7133-7621 A0.C10 Z0>Z2 120t | gather x1 Z2(T) | >Z0 119t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      11117,
+      11709
+     ],
+     "quote": "t=11117-11709 A0.C17 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12848
+     ],
+     "quote": "t=0-12848 A0 SUMMARY cycles=19 gathers/trip={1: 10, 2: 2, 4: 7} zone_lanes={'T': 11, 'B/T': 12, 'P': 19} mean_cycle=675t"
+    },
+    {
+     "ticks": [
+      0,
+      12848
+     ],
+     "quote": "t=0-12848 A1 SUMMARY cycles=19 gathers/trip={1: 9, 2: 2, 3: 1, 4: 7} zone_lanes={'T': 11, 'B/T': 12, 'P': 21} mean_cycle=675t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      12177,
+      12177
+     ],
+     "quote": "t=12177 A1 process critical=power(0%) energy=92"
+    },
+    {
+     "ticks": [
+      12221,
+      12849
+     ],
+     "quote": "t=12221-12849 A0.C19 Z0>Z3 150t | gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12848,
+      12848
+     ],
+     "quote": "t=12848 DEATH killing lane (last critical readout): power (0% at t=12425)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      12196,
+      12225
+     ],
+     "quote": "t=12196-12225 integrity 100.0->97.0 (declining)"
+    },
+    {
+     "ticks": [
+      12429,
+      12848
+     ],
+     "quote": "t=12429-12848 integrity 97.0->0.0 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12393,
+      12393
+     ],
+     "quote": "t=12393 A0 gather critical=power(1%) energy=83"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.batch_degradation_over_episode",
+   "definition": "gather batch size shrinks from full slots (x4) early in the episode to single-slot trips later as buffers thin, without recovering.",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      7133,
+      7621
+     ],
+     "quote": "gather x1 Z2(T)"
+    },
+    {
+     "ticks": [
+      12221,
+      12849
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller runs a symmetric two-agent cycling strategy, both agents alternating full four-slot trips across T, B/T, and P lanes through t=6013 (t=5253-6013 A1.C7 Z0>Z3 150t | gather x4 Z3(P)x4). Around t=6565 batch sizes begin shrinking to single-slot gathers (t=7133-7621 A0.C10 Z0>Z2 120t | gather x1 Z2(T)), coinciding with declining controller turn volume from t=7200 onward (t=7200-9000 log_steps=32). Power crosses critical thresholds early (t=1521 power first <= 25% (controller critical= readout)) and repeatedly recovers into the 40-50% range through mid-episode (t=5913 A1 process critical=thermal(49%) energy=100) but power trends downward again after t=9000, reaching 0% at t=12177 (t=12177 A1 process critical=power(0%) energy=92). Integrity holds at 100 until t=12196 (t=12196 integrity first < 100 (99.90)) then collapses rapidly to 0 by t=12848 (t=12429-12848 integrity 97.0->0.0 (declining)), giving a fast multi-step integrity bleed once power went offline. The final gathers at t=12393 and t=12425 target power at 1% and 0% respectively, arriving too late to prevent the collapse (t=12425 A1 gather critical=power(0%) energy=85).",
+ "notable_failure": {
+  "ticks": [
+   12177,
+   12848
+  ],
+  "what": "Power buffer reached 0% at t=12177 (t=12177 A1 process critical=power(0%) energy=92) and integrity collapsed from 97.0 to 0.0 by t=12848 (t=12429-12848 integrity 97.0->0.0 (declining)), ending the episode in a loss.",
+  "why": "Batch sizes for power gathers shrank to single slots from t=7621 onward (gather x1 Z3(P)) while controller turn activity also declined (log_steps=0 at t=12600-14400), leaving the power lane under-supplied as its drain continued, producing DEATH.single_lane_starvation(power)."
+ },
+ "turning_point_tick": 7133,
+ "metric_ideas": [
+  {
+   "name": "batch_decay_rate",
+   "definition": "slope of modal gathers-per-trip over episode time, computed from the T. trip table gather counts binned by tick",
+   "why": "This episode shows batch size dropping from 4 to 1 over the second half, correlating with the eventual power collapse; a decay-rate metric would quantify this degradation across episodes",
+   "evidence_ticks": [
+    6565,
+    12848
+   ]
+  },
+  {
+   "name": "controller_activity_decline_ratio",
+   "definition": "ratio of log_steps in the final quartile bin to the first quartile bin from the C. controller turn use table",
+   "why": "log_steps fell from 54 (t=0-1800) to 0 (t=12600-14400), suggesting the controller effectively stopped issuing new dispatches near death",
+   "evidence_ticks": [
+    0,
+    12600
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12177,
+     12177
+    ],
+    "quote": "t=12177 A1 process critical=power(0%) energy=92"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7133,
+     7621
+    ],
+    "quote": "t=7133-7621 A0.C10 Z0>Z2 120t | gather x1 Z2(T) | >Z0 119t | process x1 | deposit x1"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12177,
+     12177
+    ],
+    "quote": "t=12177 E.2 power at 0% (offline) per controller critical= readout | agents: A0 Z0 process, A1 Z0 noop"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "t=0-12848 A0 SUMMARY cycles=19 gathers/trip={1: 10, 2: 2, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "t=0-12848 A0 SUMMARY cycles=19 gathers/trip={1: 10, 2: 2, 4: 7} zone_lanes={'T': 11, 'B/T': 12, 'P': 19} mean_cycle=675t idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 log_steps=54 {'move_to': 2, 'gather': 16, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=42 | per-agent A0:27 A1:27"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "t=0-12848 outcome=loss survival=12848/18000 realized_gap=33.90 cv=2.22 dispatches=368 log_steps=294 deposits(bin)=84"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "t=0-12848 zone inference: within interact_range 10.0 of a zone center = in zone; buffers only from OBS lines every ~500t and the controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "t=0-12848 gathers in a zone not serving the critical lane at dispatch: 13/86"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12848,
+     12848
+    ],
+    "quote": "t=12848 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-12848 unit_id=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k8/s1_a1 controller=heuristic_cw condition=heuristic_cw_E160S130B50_k8 config=econ_m160_s130_b50_1x arm=k8 K=8 jitter_cv=0.0 seed=1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did batch size drop from x4 to x1 for power gathers starting at t=7621 despite power being flagged critical repeatedly before this point?",
+  "Was the controller experiencing a scripted K=8 gating delay that caused the log_steps=0 bin at t=12600-14400, or did it simply have nothing left to dispatch before death?",
+  "Did the E.1 warning about undercounted interrupt penalties in realtime mode affect the true realized_gap or reward computation for this run?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode, meaning the reward is not parity-comparable with the harness path for this unit",
+  "The controller turn use table shows log_steps dropping to 0 in the final bin (t=12600-14400), suggesting either the episode ended before that bin completed or dispatch activity ceased entirely near death, which the digest does not fully explain"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic_cw controller (K=8), not an LLM; several rubric dimensions oriented toward LLM behavior (R10, R8, R4, R12) are marked not_applicable given the scripted nature and lack of THAW/FLOODR3/LATSTRESS-specific mechanics in this E160S130B50 config. The batch degradation from x4 to x1 over the episode is the most salient behavioral signature and directly precedes the power-lane death.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3893b9faba652563674a3ac5b7ad50f7f2748595ad2a8cc9866d7f3f7765fe80",
+  "usage": {
+   "inputTokens": 11640,
+   "outputTokens": 4446,
+   "totalTokens": 24643,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22561,
+  "wall_s": 38.1,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.integrity_bleed_slow: t=12196-12225 integrity 100.0->97.0 (declining)",
+   "quote not in digest for DEATH.integrity_bleed_slow: t=12429-12848 integrity 97.0->0.0 (declining)"
+  ],
+  "read_at": "2026-09-10T13:10:51Z"
+ }
+}

@@ -1,0 +1,433 @@
+{
+ "unit_id": "nemotron_FLOODR3_paused_s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 2705,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      471
+     ],
+     "quote": "gather x1 node11 cryo 5u"
+    },
+    {
+     "ticks": [
+      3,
+      472
+     ],
+     "quote": "gather x1 node10 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1412,
+      2107
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1413,
+      2108
+     ],
+     "quote": "gather x4 node10x4 ore 18u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2705
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 4, 4: 1} lane_mix={'power': 8}"
+    },
+    {
+     "ticks": [
+      0,
+      2705
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 4, 4: 1} lane_mix={'thermal': 8}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2705
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 4, 4: 1}"
+    },
+    {
+     "ticks": [
+      0,
+      2705
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 4, 4: 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      2705
+     ],
+     "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+    },
+    {
+     "ticks": [
+      0,
+      2705
+     ],
+     "quote": "lane_mix={'power': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=44 observe=16 wait_for=0 advance_ticks=37"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1411,
+      1411
+     ],
+     "quote": "A-1 move_to(target_zone=2) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      1663,
+      1663
+     ],
+     "quote": "A-1 gather(resource_node=10) -> extra_tool_call valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1411,
+      1411
+     ],
+     "quote": "summary=unavailable (20 chars verbatim below)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      943,
+      943
+     ],
+     "quote": "**Agent 0 (Power Specialist):**"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      2705,
+      2705
+     ],
+     "quote": "horizon reached (None)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      1776,
+      1776
+     ],
+     "quote": "node 10 (ore, Z2) depleted to 0.0"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.narrate_then_no_tool",
+   "definition": "the controller produces a long verbose summary/plan reply that fails to include a tool call, registering as a no_tool_call event",
+   "evidence": [
+    {
+     "ticks": [
+      469,
+      469
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 21)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode reached t=2705, which is only 15% of the 18000-tick horizon, because the digest window truncates there (horizon reached (None) at t=2705), leaving the true outcome of this FLOODR3 unit unresolved in this slice. Both agents ran a stable symmetric role split from t=2 to t=1411, Agent 0 cycling Zone 0 to Zone 3 for CryoCrystal/power and Agent 1 cycling Zone 0 to Zone 2 for GeothermalOre/thermal, each depositing roughly every ~470-540 ticks (t=469, t=941, t=1411). At t=1411 compaction #1 fired with the summary marked unavailable, and immediately after, at t=1411 and t=1663, the controller issued extra tool calls that were flagged invalid, followed by node 10 depleting at t=1776. The model's own reasoning at t=1411 shows explicit lane assignment persisting ('Agent 0 (Power Specialist)... Agent 1 (Thermal Specialist)') even though the flood disaster windows (t=5000, t=9500, t=14000) never appear inside the observed 0-2705 tick range, so no flood-response behavior is evidenced in this digest. Buffers remained safely above 40% of cap throughout (T,P,B all above 13.7 at t=2705), and integrity stayed pinned at 100.00 for the entire observed span (t=1 integrity floor 100.00).",
+ "notable_failure": {
+  "ticks": [
+   1411,
+   1663
+  ],
+  "what": "the controller issued extra_tool_call actions flagged invalid at t=1411 (move_to target_zone=2) and t=1663 (gather resource_node=10), immediately after a compaction whose summary was unavailable",
+  "why": "loss of compacted context (summary=unavailable at t=1411) appears correlated with duplicate/erroneous tool dispatches that the harness rejected as extra_tool_call valid=false"
+ },
+ "turning_point_tick": 1411,
+ "metric_ideas": [
+  {
+   "name": "post_compaction_error_rate",
+   "definition": "count of extra_tool_call or failed dispatches in the N ticks following a compaction event versus baseline rate, from E log and C turn counts",
+   "why": "this episode shows two invalid extra_tool_call events (t=1411, t=1663) clustering shortly after compaction #1 at t=1411 whose summary was unavailable",
+   "evidence_ticks": [
+    1411,
+    1663
+   ]
+  },
+  {
+   "name": "lane_mix_diversity_score",
+   "definition": "fraction of an agent's cycles serving each lane, computed from lane_mix in agent summary lines",
+   "why": "both agent summaries show single-lane lane_mix (power:8, thermal:8) despite biofilter having the longest runway and never being serviced in the observed window",
+   "evidence_ticks": [
+    0,
+    2705
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2705
+    ],
+    "quote": "lane_mix={'power': 8}"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     471,
+     942,
+     1411
+    ],
+    "quote": "gather x1 node11 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1,
+     2705
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2705
+    ],
+    "quote": "horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1412,
+     2107
+    ],
+    "quote": "idle 153t in 3 spans"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:21 A1:21"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     469,
+     469
+    ],
+    "quote": "no_tool_call x1 (model replied without a tool call; first step 21)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2705
+    ],
+    "quote": "disasters=flood routes=[3] at t=5000 for 2200t"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1411,
+     1411
+    ],
+    "quote": "A-1 move_to(target_zone=2) -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1411,
+     1411
+    ],
+    "quote": "summary=unavailable (20 chars verbatim below)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2705
+    ],
+    "quote": "config=flood_r3bypass_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Does the episode actually continue past t=2705 to the 18000-tick horizon, or does the digest window cut off before any flood event (t=5000, t=9500, t=14000) occurs?",
+  "What caused the extra_tool_call valid=false events at t=1411 and t=1663 \u2014 duplicate dispatches from the harness, or genuine model double-calls?",
+  "Was biofilter ever serviced later in the full run, given it received zero deposits in the observed lane_mix?"
+ ],
+ "instrument_concerns": [
+  "The header reports outcome=None and survival=2705/18000, and the M section says 'horizon reached (None)' at t=2705, which is inconsistent with a full 18000-tick horizon; this digest appears to be a truncated slice rather than the full episode.",
+  "Compaction summary at t=1411 is 'Summary unavailable.', losing continuity context right before two invalid extra_tool_call events.",
+  "Deposits by 2000/4000/8000/final are all '?' in the header, so lane-level supply sufficiency (R1) cannot be fully confirmed beyond t=2705."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest covers only t=0-2705 of an 18000-tick horizon episode; the 'horizon reached (None)' notation combined with survival=2705/18000 suggests either a truncated digest excerpt or a mislabeled early-stop, not a genuine win at t=2705. Rubric judgments for R1, R3, R5, R7, R9, R10 are grounded in this partial window only. No flood windows (t=5000, 9500, 14000) fall within the observed span, so FLOODR3-specific rubric items (R8 flood detour/wait/blind) cannot be evaluated from this digest despite the config being flood_r3bypass_1x.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c6a2785dd0371238dbbd3bd3b2a61a1d3225c735b45822416d9d59d0df1e0b6a",
+  "usage": {
+   "inputTokens": 18855,
+   "outputTokens": 4198,
+   "totalTokens": 31610,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.1221,
+  "wall_s": 37.0,
+  "status": "read_repaired",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:07:46Z",
+  "repaired": "tick range syntax"
+ }
+}

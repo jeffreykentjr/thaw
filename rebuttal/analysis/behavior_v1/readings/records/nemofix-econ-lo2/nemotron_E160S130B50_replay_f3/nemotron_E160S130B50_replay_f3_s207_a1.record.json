@@ -1,0 +1,486 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E160S130B50_replay_f3/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5016,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      99,
+      842
+     ],
+     "quote": "gather x1 CryoCrystal cryo | >Z0 239t | process x1 | deposit x1 power"
+    },
+    {
+     "ticks": [
+      843,
+      1858
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u | >Z0 209t | process x1 | deposit x1 power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5016
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      5016
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      2772,
+      2772
+     ],
+     "quote": "t=2772 biofilter first < 25% of max (12.35/50)"
+    },
+    {
+     "ticks": [
+      0,
+      5016
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      5016,
+      5016
+     ],
+     "quote": "t=5016 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5007,
+      5007
+     ],
+     "quote": "t=5007 A0 observe() -> ok +37t [T 0.00 P 0.00 B 6.18]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3788,
+      4198
+     ],
+     "quote": "t=3788-4198 power OFFLINE 410t | at onset: A0 Z3 gather, A1 Z2 gather:success"
+    },
+    {
+     "ticks": [
+      4508,
+      5016
+     ],
+     "quote": "t=4508-5016 power OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z2 gather:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4508,
+      5016
+     ],
+     "quote": "t=4508-5016 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      5007,
+      5016
+     ],
+     "quote": "t=5007-5016 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      4524,
+      4524
+     ],
+     "quote": "t=4524 A0 observe() -> ok +16t [T 2.86 P 0.00 B 7.51]"
+    },
+    {
+     "ticks": [
+      4770,
+      4770
+     ],
+     "quote": "t=4770 A1 observe() -> ok +18t [T 1.38 P 0.00 B 6.84]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 E.2 STALE-basis dispatches: 4/58 dispatch turns (basis action already ended: 1; arrival bets while basis showed en route: 3; failed among stale: 0"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      118,
+      284
+     ],
+     "quote": "t=118-284 longest consecutive observe run: 14 turns, 166 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2043,
+      2043
+     ],
+     "quote": "Agent 0 handles the power subsystem: it cycles between Zone 3 (gathering CryoCrystal) and the outpost (processing to FuelRod, depositing to power). Agent 1 handles the thermal subsystem"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3963,
+      3963
+     ],
+     "quote": "I recently observed that the power buffer reached 0.0, making the power subsystem OFFLINE. This doubles processing time (to 60 ticks) and reduces energy regeneration to 25% (since thermal is also showing reduced regen)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      2043,
+      2043
+     ],
+     "quote": "but power and thermal remain the immediate priority. The loop is sustainable for the long haul."
+    },
+    {
+     "ticks": [
+      0,
+      5016
+     ],
+     "quote": "lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.extra_tool_call_ghost_dispatch",
+   "definition": "an invalid extra_tool_call attributed to agent -1 that duplicates the same-turn real dispatch, cluttering the event log without effect.",
+   "evidence": [
+    {
+     "ticks": [
+      2103,
+      2103
+     ],
+     "quote": "t=2103 E.5 A-1 observe() -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      2989,
+      2989
+     ],
+     "quote": "t=2989 E.12 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean two-agent lane split at t=98, with agent 0 running power via Zone 3 CryoCrystal and agent 1 running thermal via Zone 2 GeothermalOre, and this plan persisted verbatim across both compactions at t=2043 and t=3963. Both lanes were run in single-slot (batch1) trips for all six cycles, and biofilter, though never critically low, was mentioned as a future contingency at t=2043 but never served. Power first hit zero at t=3788, went offline for 410 ticks until t=4198, recovered, then relapsed permanently offline at t=4508, dragging integrity from 100 to 56.3 by t=4198 and then to 0 by t=5016. In the terminal segment from t=4524 the controller polled with long observe runs while both buffers converged to zero, thermal finally going offline at t=5007 just before the death at t=5016, a multi-lane collapse (thermal, power) that the model never averted despite explicitly naming power and thermal as priorities throughout.",
+ "notable_failure": {
+  "ticks": [
+   4508,
+   5016
+  ],
+  "what": "power went offline for the second time at t=4508 and never recovered, while thermal also drained to zero by t=5007, producing a multi-lane collapse at t=5016.",
+  "why": "the controller kept both agents on rigid single-lane, single-slot (batch1) cycles rooted in the plan established at t=98 and reaffirmed unchanged through compactions at t=2043 and t=3963, without increasing batch size, adding a second gatherer per lane, or reacting once the first power outage (t=3788-4198) showed the loop could not outpace drain."
+ },
+ "turning_point_tick": 3788,
+ "metric_ideas": [
+  {
+   "name": "single_slot_persistence_rate",
+   "definition": "fraction of an agent's cycles with slots/trip=1 across the whole episode, from the T. SUMMARY slots/trip field",
+   "why": "both agents ran slots/trip={1: 6} for all 6 cycles each, well below the node-limited batch4 ideal, likely starving throughput relative to drain",
+   "evidence_ticks": [
+    0,
+    5016
+   ]
+  },
+  {
+   "name": "offline_relapse_count",
+   "definition": "count of distinct offline-to-online-to-offline intervals per lane from M milestone lines",
+   "why": "power went offline, recovered, then relapsed permanently, a pattern the digest captures explicitly in two M lines",
+   "evidence_ticks": [
+    3788,
+    4508
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3788,
+     3788
+    ],
+    "quote": "t=3788 power OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z2 gather:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5016
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4508,
+     5016
+    ],
+    "quote": "t=4508-5016 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5016
+    ],
+    "quote": "lanes=T:20/50@0.006 P:25/50@0.009840000000000002 B:20/50@0.0027600000000000003"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5016
+    ],
+    "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 6} mean_cycle=817t idle=2598t (51.8% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 dispatch=20 observe=48 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:10 A1:10"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     118,
+     284
+    ],
+    "quote": "t=118-284 longest consecutive observe run: 14 turns, 166 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5016
+    ],
+    "quote": "t=0-5016 unit_id=nemofix-econ-lo2/nemotron_E160S130B50_replay_f3/s207_a1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2103,
+     2103
+    ],
+    "quote": "t=2103 E.5 A-1 observe() -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3963,
+     3963
+    ],
+    "quote": "Agent 0 handles the power subsystem: it cycles between Zone 3 (gathering CryoCrystal) and the outpost (processing to FuelRod, depositing to power). Agent 1 handles the thermal subsystem"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3788,
+     4198
+    ],
+    "quote": "t=3788-4198 power OFFLINE 410t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5016
+    ],
+    "quote": "condition=nemotron_E160S130B50_replay_f3 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the model ever consider raising slot count per trip beyond 1, or was single-slot gathering hard-coded/policy-fixed regardless of node supply?",
+  "What caused the repeated A-1 extra_tool_call ghost dispatches \u2014 a harness artifact duplicating the same-turn agent action or a genuine parallel invalid call?",
+  "Was biofilter's non-critical status (never below 25% in the M section) the reason it received zero deposits, or was it simply never revisited after the initial plan?"
+ ],
+ "instrument_concerns": [
+  "Repeated 'A-1' extra_tool_call entries (E.5-E.13, E.17) suggest a harness/tool-surface artifact rather than a genuine third agent or model behavior; these are not attributed to A0 or A1 and should be checked against raw traces.",
+  "no_tool_call events (t=1972, 2646, 2826, 2916, 4970) indicate the model sometimes returned no tool call, consuming a turn without dispatching; digest does not show whether these were harness timeouts or model refusals."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a straightforward single-lane-per-agent rigid loop that could not keep pace with drain under replay latency (mean gap ~85 ticks, cv 0.92). The plan was explicit and persisted faithfully across two compactions (R10 met), but batching stayed at 1 slot per trip throughout, well short of the DP's 4-slot ideal, and this under-throughput combined with high per-dispatch latency (E.1 p50=20, max=77) meant power drained faster than the loop could replenish it even before any errors occurred. The digest shows no route/flood/unlock content (config is E160S130B50, no THAW/FLOODR3 elements), so R8 is not applicable.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "de4868d723d180c699df2207108636129787b6a754ef842e56328a4ebe3b3da4",
+  "usage": {
+   "inputTokens": 25929,
+   "outputTokens": 4919,
+   "totalTokens": 47322,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.32784,
+  "wall_s": 44.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:05:19Z"
+ }
+}

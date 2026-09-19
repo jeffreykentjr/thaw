@@ -1,0 +1,412 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s236_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      338
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      787,
+      1042
+     ],
+     "quote": "gather x1 GeothermalOre ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=333t"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=330t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "The situation is now quite dire - both thermal and power subsystems are in critical status, with thermal having the shortest runway at only ~88 ticks."
+    },
+    {
+     "ticks": [
+      814,
+      814
+     ],
+     "quote": "A1 move_to(target_zone=2) -> pending +27t [T 0.44 P 2.92 B 11.00]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      840,
+      1042
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z2 move"
+    },
+    {
+     "ticks": [
+      906,
+      1042
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z2 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      840,
+      1042
+     ],
+     "quote": "integrity 100.0->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      63,
+      63
+     ],
+     "quote": "I notice there's an issue with my commands - both agents are showing as heading to zone 3, but agent 1 should be going to zone 4."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      905,
+      905
+     ],
+     "quote": "Wait, I notice the integrity went from 94.87 to 98.94, which seems wrong."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      41,
+      41
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      537,
+      537
+     ],
+     "quote": "thermal first < 25% of max (7.11/30)"
+    },
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "The situation is now quite dire - both thermal and power subsystems are in critical status, with thermal having the shortest runway at only ~88 ticks."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_batching_persistent",
+   "definition": "controller repeatedly dispatches gather trips carrying only 1 slot despite 4-slot capacity, across the whole episode.",
+   "evidence": [
+    {
+     "ticks": [
+      87,
+      87
+     ],
+     "quote": "gather(resource_type=CryoCrystal) -> started +14t [T 17.89 P 21.54 B 19.03]"
+    },
+    {
+     "ticks": [
+      905,
+      905
+     ],
+     "quote": "gather(resource_type=GeothermalOre) -> started +38t [T 0.00 P 0.00 B 10.00]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran two symmetric CryoCrystal-to-FuelRod cycles for power (t=42-338, t=339-786) while batching only 1 slot per gather despite the config's 4-slot capacity, leaving thermal to drain unaddressed until it hit critical at t=537. By t=786 both thermal (~2.12/30) and power (~5.68/30) were critical, and the controller pivoted late to GeothermalOre gathering for thermal, but thermal went offline at t=840 and power followed at t=906. Integrity then collapsed from 98.94 at t=840 to 0.00 by t=1042, a multi-lane collapse killing both thermal and power. The model explicitly admitted a command mix-up at t=63 and expressed confusion over integrity readings at t=905, reflecting weak state tracking under the replay clock. The episode ended in loss at t=1042 with survival of only 1042 of 3500 ticks.",
+ "notable_failure": {
+  "ticks": [
+   786,
+   906
+  ],
+  "what": "Both thermal and power were allowed to reach critical/offline status nearly simultaneously; the reassignment to GeothermalOre at t=814 came too late to prevent thermal offline at t=840, and power went offline shortly after at t=906.",
+  "why": "The controller banked to power exclusively for two full cycles (t=42-786) while thermal drained unchecked in the background, only reacting once thermal runway analysis flagged it critical at t=786, by which point recovery was mechanically impossible given trip durations."
+ },
+ "turning_point_tick": 786,
+ "metric_ideas": [
+  {
+   "name": "single_slot_gather_rate",
+   "definition": "fraction of gather actions issued with quantity 1 versus the max batch size (4) available; computable from trace gather calls and slots_used_max",
+   "why": "this episode shows the controller consistently gathering 1 unit per trip across all 6 cycles, far below the 4-slot capacity, likely reducing throughput per trip",
+   "evidence_ticks": [
+    87,
+    98,
+    411,
+    430,
+    905,
+    970
+   ]
+  },
+  {
+   "name": "dual_lane_critical_overlap_ticks",
+   "definition": "number of ticks during which two or more lanes are simultaneously below 25% of buffer_max, from M milestone lines",
+   "why": "in this episode both thermal and power were critical simultaneously by t=786, directly preceding the double offline collapse",
+   "evidence_ticks": [
+    786,
+    840,
+    906
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     840,
+     1042
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     42,
+     338
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     786,
+     786
+    ],
+    "quote": "The situation is now quite dire - both thermal and power subsystems are in critical status, with thermal having the shortest runway at only ~88 ticks."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=778t (74.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "turns: decision=51 dispatch=24 dispatch_all=24 observe=27"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     786,
+     786
+    ],
+    "quote": "We need to address the thermal subsystem immediately, as it's draining faster than power and is already critical."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     840,
+     1042
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z2 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=333t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the single-slot gather quantity a controller choice or a tool-surface constraint (e.g., gather always returns 5u regardless of requested slots)?",
+  "Why did the model's own integrity readings at t=905 (94.87 vs 98.94) diverge between agents' observations at similar ticks?",
+  "Did the model ever consider a role split (one agent thermal, one power) rather than symmetric cycling on the same lane?"
+ ],
+ "instrument_concerns": [
+  "The trip/cycle table's slots/trip={1: 3} for both agents, combined with 5u per gather, suggests the gather action yields a fixed 5-unit batch rather than a 4-slot dispatch parameter, which may make STRAT.batch1 assignment partly an artifact of tool semantics rather than a controller choice.",
+  "Integrity readings differ between agents at the same nominal tick (t=905/906 region), which the model itself flagged as confusing (t=905 R.46), suggesting asynchronous per-agent observation timestamps under the replay clock rather than a true state discrepancy."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear LATSTRESS replay loss driven by symmetric single-lane (power) prioritization for two full cycles while thermal quietly drained to zero, followed by a too-late pivot that could not outrun the double-lane offline collapse. The model's reasoning transcript shows genuine runway analysis and lane prioritization language (META.plan_explicit) but arithmetic/timing misjudgment about how much runway remained once thermal became critical.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b151254c7345a9e5069663c3c632799235bcd45a6077f2e48e7d917571f1f9a3",
+  "usage": {
+   "inputTokens": 13804,
+   "outputTokens": 4059,
+   "totalTokens": 26420,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22278,
+  "wall_s": 36.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:49:14Z"
+ }
+}

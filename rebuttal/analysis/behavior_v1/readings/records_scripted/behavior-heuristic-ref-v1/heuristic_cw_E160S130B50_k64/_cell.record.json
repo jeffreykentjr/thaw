@@ -1,0 +1,229 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k64",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5980,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5980
+     ],
+     "quote": "t=0-5980 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_aggregate_loss",
+   "definition": "cell-level aggregate shows high median idle fraction coinciding with uniform loss across all seeds",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5980
+     ],
+     "quote": "t=0-5980 idle fraction median: 0.735"
+    }
+   ]
+  }
+ ],
+ "narrative": "This is a cell-aggregate digest rather than a single-episode trace, covering three seeds that all ended in loss at t=5980. All three seeds share an identical first-offline-lane outcome of power, cited at t=0-5980 in the histogram line. Deposit counts plateau after t=8000 (18 total through t=18000), suggesting the episode terminated well before the nominal horizon, consistent with the observed terminal_tick of t=5980. The median idle fraction of 0.735 at t=0-5980 indicates the heuristic agents were idle roughly three-quarters of the time leading into the power-lane collapse. No per-cycle or per-event detail is available to localize the moment of failure more precisely than t=5980.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   5980
+  ],
+  "what": "All three seeds lost with power as the first-offline lane, per t=0-5980 first-offline-lane histogram: power:3",
+  "why": "The digest provides only aggregate cell statistics; the specific mechanic causing power's depletion (batching, routing, or deposit cadence) is not resolvable from this level of detail."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "aggregate_idle_to_loss_correlation",
+   "definition": "correlation between median idle fraction and loss rate across cells at fixed config, computed from cell-aggregate idle fraction and win/loss counts",
+   "why": "This episode's cell shows idle=0.735 co-occurring with wins=0, losses=3, suggesting idle fraction may be predictive of failure at this config",
+   "evidence_ticks": [
+    0,
+    5980
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 idle fraction median: 0.735"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cycle-length median (median of per-seed medians): 2144t"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 deposits-by-tick median: 2000:6 4000:13 8000:18 18000:18"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k64"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k64"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k64"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "t=0-5980 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What are the individual cycle-level (T) and event-level (E) records for each of the three seeds, and at what tick did power first go offline within each?",
+  "Does deposits-by-tick '18000:18' reflect a padded/truncated series given terminal_tick=5980, or a data artifact in the digest?",
+  "What was the per-agent idle distribution and agent role split (COORD.role_split_lane vs symmetric) underlying the aggregate idle fraction of 0.735?",
+  "Was the loss caused by lane_neglect, reactive_refill, or a mechanics error, none of which can be distinguished from this aggregate view?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate (three seeds collapsed into summary statistics) rather than a per-episode trace with T/E/C/S/X sections, so no cycle-, event-, or turn-level codes can be cited beyond the aggregate lines.",
+  "The deposits-by-tick series lists a '18000' bucket despite terminal_tick=5980, which is inconsistent unless the field represents a fixed reporting schedule independent of actual episode length; this discrepancy could not be resolved from the digest alone.",
+  "No individual agent (A0/A1) cycle data or event log entries are present, preventing citation of any STRAT, COORD, TURN, ERR, ADAPT, LAT, or META codes beyond the DEATH code supported by the histogram line."
+ ],
+ "confidence": "low",
+ "reader_notes": "The digest provided is a cell aggregate summary (three identical seeds) rather than a full per-episode digest with T/E/C/S/X sections. Most codebook codes require cycle- or event-level citations that are absent here, so only the DEATH code and a subset of rubric dimensions directly supported by the aggregate lines could be judged; all other rubric dimensions are marked not_applicable due to lack of evidence rather than being genuinely inapplicable to the config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "dbdf3476937d2647838131a77f19e0d5078db7e62114039755aff1eb3119b281",
+  "usage": {
+   "inputTokens": 479,
+   "outputTokens": 2743,
+   "totalTokens": 11779,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04515,
+  "wall_s": 25.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:09:27Z"
+ }
+}

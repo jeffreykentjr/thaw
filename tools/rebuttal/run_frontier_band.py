@@ -47,6 +47,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 try:
+    from tools.baselines.llm_pricing import LEGACY_FLAT, call_cost_usd
+except ImportError:  # pragma: no cover - script invocation
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "baselines"))
+    from llm_pricing import LEGACY_FLAT, call_cost_usd  # type: ignore
+
+try:
     from tools.rebuttal import run_frontier_matrix as frontier
     from tools.rebuttal.common import (
         ROOT,
@@ -102,8 +108,10 @@ MANTLE_RESET_INTERVAL = 8
 REQUEST_TIMEOUT = 180
 CANONICAL_OUT_DIR = (ROOT / "rebuttal" / "runs" / "frontier_band_v1").resolve()
 
-DEFAULT_PRICE_IN_PER_MTOK = 2.5
-DEFAULT_PRICE_OUT_PER_MTOK = 10.0
+# The flat legacy basis every committed frontier-band spend figure was built
+# on; sourced from the single price table so the number is defined once.
+DEFAULT_PRICE_IN_PER_MTOK = LEGACY_FLAT.input_per_mtok
+DEFAULT_PRICE_OUT_PER_MTOK = LEGACY_FLAT.output_per_mtok
 # Conservative per-episode floor used before any episode cost has been observed
 # (the running max of observed episode costs overrides it once available).
 DEFAULT_EPISODE_COST_ESTIMATE_USD = 30.0
@@ -284,31 +292,51 @@ def band_command(spec: dict, paths: dict[str, Path]) -> list[str]:
 # Spend accounting (pure, unit-tested with synthetic trace rows)
 # --------------------------------------------------------------------------- #
 def row_cost_usd(
-    row: dict, price_in_per_mtok: float, price_out_per_mtok: float
+    row: dict, price_in_per_mtok: float, price_out_per_mtok: float,
+    *, model: str | None = None, basis: str = "legacy_flat",
 ) -> float:
-    """USD cost of one trace row from its prompt/completion token counts."""
+    """USD cost of one trace row from its token counts.
+
+    The default basis is legacy_flat with the given prices, so the committed
+    frontier-band spend figures stay reproducible. With basis="bedrock_list"
+    and a model id the row is priced from tools/baselines/llm_pricing.py,
+    using its cached-token fields when present.
+    """
     prompt = int(row.get("tokens_prompt") or 0)
     completion = int(row.get("tokens_completion") or 0)
-    return (
-        prompt / 1_000_000.0 * price_in_per_mtok
-        + completion / 1_000_000.0 * price_out_per_mtok
+    if basis == "legacy_flat":
+        return (
+            prompt / 1_000_000.0 * price_in_per_mtok
+            + completion / 1_000_000.0 * price_out_per_mtok
+        )
+    resolved_model = model or row.get("served_model") or row.get("api_model")
+    return call_cost_usd(
+        resolved_model, prompt, completion,
+        cached_tokens=int(row.get("tokens_cached") or 0),
+        cache_write_tokens=int(row.get("tokens_cache_write") or 0),
+        basis=basis,
     )
 
 
 def trace_rows_cost_usd(
-    rows, price_in_per_mtok: float, price_out_per_mtok: float
+    rows, price_in_per_mtok: float, price_out_per_mtok: float,
+    *, model: str | None = None, basis: str = "legacy_flat",
 ) -> float:
     return sum(
-        row_cost_usd(row, price_in_per_mtok, price_out_per_mtok)
+        row_cost_usd(
+            row, price_in_per_mtok, price_out_per_mtok, model=model, basis=basis,
+        )
         for row in rows
     )
 
 
 def trace_file_cost_usd(
-    path: Path, price_in_per_mtok: float, price_out_per_mtok: float
+    path: Path, price_in_per_mtok: float, price_out_per_mtok: float,
+    *, model: str | None = None, basis: str = "legacy_flat",
 ) -> float:
     return trace_rows_cost_usd(
-        frontier.load_jsonl(path), price_in_per_mtok, price_out_per_mtok
+        frontier.load_jsonl(path), price_in_per_mtok, price_out_per_mtok,
+        model=model, basis=basis,
     )
 
 

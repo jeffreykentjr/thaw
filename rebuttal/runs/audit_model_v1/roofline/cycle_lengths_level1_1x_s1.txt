@@ -1,0 +1,9 @@
+records=48269
+move [((270, 'success'), 22), ((191, 'success'), 14), ((371, 'success'), 14), ((161, 'success'), 4)]
+gather [((16, 'success'), 108)]
+process [((31, 'success'), 108)]
+move samples: [(161, 'success', '{"Move": {"target": {"x": -80.0, "y": 0.0}}}'), (191, 'success', '{"Move": {"target": {"x": 90.0, "y": 30.0}}}'), (161, 'success', '{"Move": {"target": {"x": 0.0, "y": 0.0}}}'), (191, 'success', '{"Move": {"target": {"x": 0.0, "y": 0.0}}}'), (270, 'success', '{"Move": {"target": {"x": -120.0, "y": 60.0}}}'), (270, 'success', '{"Move": {"target": {"x": -120.0, "y": 60.0}}}')]
+move_to -> [((270, 'gather'), 11), ((270, 'process'), 11), ((191, 'gather'), 7), ((191, 'process'), 7), ((371, 'gather'), 7), ((371, 'process'), 7), ((161, 'gather'), 2), ((161, 'process'), 2)]
+gather -> [((16, 'gather'), 81), ((16, 'move_to'), 27)]
+process -> [((31, 'deposit'), 100), ((32, 'deposit'), 8)]
+deposit -> [((1, 'process'), 81), ((170, 'move_to'), 2), ((143, 'move_to'), 1), ((83, 'move_to'), 1), ((167, 'move_to'), 1), ((166, 'move_to'), 1), ((829, 'move_to'), 1), ((673, 'move_to'), 1)]

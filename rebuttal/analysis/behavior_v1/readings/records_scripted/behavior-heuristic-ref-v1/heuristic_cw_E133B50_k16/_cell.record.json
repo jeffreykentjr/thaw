@@ -1,0 +1,226 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E133B50_k16",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 16181,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16181
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      16181
+     ],
+     "quote": "t=0-16181 wins=0 losses=3"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This cell aggregate covers three seeds of the heuristic controller on E133B50, all ending in loss by t=16181 with power as the first-offline lane in every seed. Deposit cadence appears steady across seeds, reaching a median of 91 deposits by t=18000 despite death occurring earlier at t=16181, which suggests the horizon-scaled deposit bins do not reflect a mid-run truncation from death. Idle fraction sits at a moderate 0.152 with a cycle-length median of 616t, both identical across all three seeds, indicating tight behavioral consistency in the heuristic's cycling between t=0 and t=16181. The uniform first-offline-lane histogram (power:3) at t=16181 is the only per-seed differentiator visible in this aggregate digest.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   16181
+  ],
+  "what": "All three seeds ended in loss with power as the first-offline lane at t=16181.",
+  "why": "The digest is a cell aggregate without per-tick trace, cycle table, or event log detail, so the mechanism of the power-lane failure (starvation, banking mistake, batching shortfall) cannot be established beyond the aggregate outcome."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_bin_vs_terminal_tick_consistency",
+   "definition": "cross-check deposits-by-tick bins (2000/4000/8000/18000) against terminal_tick per seed to detect bins reported past the death tick",
+   "why": "the aggregate reports a deposits value at tick 18000 despite terminal_tick 16181, implying stale or padded bin reporting",
+   "evidence_ticks": [
+    16181,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 idle fraction median: 0.152"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 idle fraction median: 0.152"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 cycle-length median (median of per-seed medians): 616t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k16 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 seeds=3 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 cell=behavior-heuristic-ref-v1/heuristic_cw_E133B50_k16"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     16181
+    ],
+    "quote": "t=0-16181 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-seed trace of power-lane buffer levels leading to offline at or before t=16181?",
+  "Why do deposit-by-tick bins report a value at tick 18000 when terminal_tick is 16181?",
+  "Were all three seeds truly identical in cycle_med, idle, and deposits, or is this an artifact of aggregation rounding?",
+  "What was the batching pattern (slots per trip) that this aggregate does not report?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only a cell-aggregate (section A) with no T/E/C/S/R/M/X sections, so no cycle-level, event-level, or milestone-level citations are possible.",
+  "Deposits-by-tick bin for 18000 is reported despite terminal_tick being 16181 for all seeds, suggesting the aggregate's bin schedule is fixed to nominal horizon rather than truncated to actual death tick.",
+  "Per-seed lines are byte-identical in deposits/cycle_med/idle, raising a question about whether per-seed granularity was actually computed or just copied from the aggregate."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it contains only the cell aggregate (section A) with three seed summary lines, no cycle table, event log, controller-turn, compaction-summary, or reasoning sections. Nearly all codebook codes and most rubric dimensions cannot be evidenced beyond the coarse outcome and lane-of-death; coverage_attestation is empty because no A<agent>.C<n> or E.<n> segment ids appear in this digest at all.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ed91b10c56da8f9ced6f53df6b24fbb6627f5923c6b6fedd3eaf1d2d17c099ba",
+  "usage": {
+   "inputTokens": 470,
+   "outputTokens": 2590,
+   "totalTokens": 11617,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04283,
+  "wall_s": 24.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:05:03Z"
+ }
+}

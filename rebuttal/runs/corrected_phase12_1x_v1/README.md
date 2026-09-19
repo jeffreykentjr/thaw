@@ -5,6 +5,11 @@ evidence affected by #228, #229, #232, #233, and #241. It uses canonical 1x
 physics, exhaustive max–min schedules, synchronous non-blocking LLM dispatch,
 and measured-inference-latency replay at three base ticks per wall second.
 
+Pricing note (2026-09-02): USD figures in this record are the old flat model
+(2.5/10.0 USD per Mtok) charged against the cap at the time; the
+invoice-reconciled figures are in docs/experiments/cost_floor_readout.md
+Section 5.
+
 The repository stores compact, reviewable evidence for each immutable stratum:
 manifest, raw summary rows, analysis, and the full-archive checksum index. The
 large logs, traces, and binary simulator metrics are preserved at:

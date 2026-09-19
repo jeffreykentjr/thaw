@@ -1,0 +1,352 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k64/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5980,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      2197
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      2197,
+      4309
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5980
+     ],
+     "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4} mean_cycle=1987t idle=2201t"
+    },
+    {
+     "ticks": [
+      0,
+      5980
+     ],
+     "quote": "A1 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4} mean_cycle=1966t idle=2195t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2049,
+      2049
+     ],
+     "quote": "power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      2197,
+      4309
+     ],
+     "quote": "Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5980,
+      5980
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=5953)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2541,
+      3457
+     ],
+     "quote": "integrity 100.0->8.3 (declining)"
+    },
+    {
+     "ticks": [
+      5897,
+      5980
+     ],
+     "quote": "integrity 8.3->0.0 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5953,
+      5953
+     ],
+     "quote": "A1 deposit critical=power(0%) energy=100"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5980
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 0/24"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_thrash_at_zero",
+   "definition": "the controller keeps gathering/processing/depositing while a lane sits pinned at 0 percent for an extended span without recovery",
+   "evidence": [
+    {
+     "ticks": [
+      2561,
+      3457
+     ],
+     "quote": "A1 gather critical=power(0%) energy=86"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode begins with both agents cycling symmetrically through thermal, power, and biofilter lanes with full four-slot batches, as seen at t=21-2197 and t=85-2261. Power dropped below 25% by t=1345 and hit 0% at t=2561, and despite continued gather/process/deposit cycling (t=2561-3457) the lane never meaningfully recovered before integrity began declining at t=2541. Biofilter followed a similar path, crossing below 25% at t=3969, and by the terminal segment starting t=4609 all three lanes were critical simultaneously, with thermal at 5% (t=5569) and power back at 0% (t=5953). Integrity fell from 100.0 to 8.3 by t=3457 and then to 0.0 by t=5980, ending the episode in a multi-lane collapse pattern even though the death code cites power as the last critical readout at t=5953.",
+ "notable_failure": {
+  "ticks": [
+   2561,
+   5980
+  ],
+  "what": "power lane hit 0% at t=2561 and never recovered above critical thresholds through death at t=5980, with thermal and biofilter also critical in the terminal segment (t=4609-5953)",
+  "why": "the heuristic continued cycling lanes in sequence (T then P then B/T) without accelerating deposit cadence once power went offline, letting integrity bleed from 100 to 0 over roughly 3400 ticks (t=2541 to t=5980)"
+ },
+ "turning_point_tick": 2561,
+ "metric_ideas": [
+  {
+   "name": "lane_recovery_lag",
+   "definition": "ticks between a lane crossing 0% and its next successful deposit that restores it above 10%, computed from OBS/M lines and deposit events in X/E",
+   "why": "power stayed at 0% from t=2561 through at least t=3457 despite deposits, showing recovery lag as a distinct failure mode",
+   "evidence_ticks": [
+    2561,
+    3457
+   ]
+  },
+  {
+   "name": "multi_critical_overlap_ticks",
+   "definition": "count of ticks where two or more lanes are simultaneously below 25%, from critical= readouts in X/E",
+   "why": "the terminal segment (t=4609-5953) shows biofilter, thermal, and power all critical in overlapping windows",
+   "evidence_ticks": [
+    4609,
+    5953
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2561,
+     2561
+    ],
+    "quote": "power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     2197
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     3600
+    ],
+    "quote": "20% T=15 P=2 B=10 (OBS t=3521) I=8.3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/24"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "A0 SUMMARY cycles=3 gathers/trip={4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4} mean_cycle=1987t idle=2201t (36.8%"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "A1 SUMMARY cycles=3 gathers/trip={4: 3}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/24"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "critical-lane priority flips per 1000 ticks: 1000:1 3000:1 4000:1 5000:1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "warn: 12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5980,
+     5980
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5980
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the heuristic have a mechanism to reprioritize toward power once it hit 0% at t=2561, or did it strictly cycle T->P->B regardless of lane state?",
+  "What were the exact deposit quantities per lane per cycle to confirm whether R1 supply sufficiency was structurally impossible given the batch size and drain rates?",
+  "Was integrity decline (t=2541-5980) continuous or did it pause during any brief lane recoveries visible in the OBS milestones?"
+ ],
+ "instrument_concerns": [
+  "E.1 flags that interrupt penalties may be undercounted in realtime mode, meaning R9 mechanics-error judgments here may be optimistic",
+  "M section integrity readout at t=3600 (I=8.3) conflicts with E.2 window (t=2541-3457, integrity 100.0->8.3), leaving ambiguity about exact integrity trajectory between t=3457 and t=5897"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic_cw controller (K=64), not an LLM; S section is n/a. The digest shows a clean symmetric two-agent cycling pattern that nonetheless failed to keep power above critical thresholds after t=2561, consistent with R1/R3/R5/R11 failures despite good batching (R2) and mechanics (R9).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4339071f7fc7c8faea9ab26e8c669b69fef4f88f17a217136b6f6d78865bd41d",
+  "usage": {
+   "inputTokens": 4184,
+   "outputTokens": 3522,
+   "totalTokens": 16263,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06795,
+  "wall_s": 31.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:09:38Z"
+ }
+}

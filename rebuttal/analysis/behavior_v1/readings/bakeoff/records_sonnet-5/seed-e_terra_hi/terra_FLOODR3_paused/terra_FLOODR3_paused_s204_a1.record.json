@@ -1,0 +1,515 @@
+{
+ "unit_id": "seed-e_terra_hi/terra_FLOODR3_paused/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 15145,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      733
+     ],
+     "quote": "gather x4 node8x2 node9x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      734,
+      1553
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      15145
+     ],
+     "quote": "A0 SUMMARY cycles=12 slots/trip={1: 1, 3: 2, 4: 9} lane_mix={'thermal': 13, 'biofilter': 14, 'power': 16}"
+    },
+    {
+     "ticks": [
+      0,
+      15145
+     ],
+     "quote": "A1 SUMMARY cycles=14 slots/trip={1: 3, 2: 2, 4: 9} lane_mix={'power': 19, 'thermal': 12, 'biofilter': 12}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      9636,
+      9636
+     ],
+     "quote": "power first < 25% of max (11.98/50)"
+    },
+    {
+     "ticks": [
+      10749,
+      12759
+     ],
+     "quote": "A0.C10 Z0>Z4>Z3>Z4 481t | RETARGET t=11150>Z3 | gather x4 node11 node12x3 cryo 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      5036,
+      7462
+     ],
+     "quote": "route R3 traversable True->False"
+    },
+    {
+     "ticks": [
+      6396,
+      6396
+     ],
+     "quote": "It cleared at tick 7462 and has stayed traversable through tick 8660."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      14900,
+      14900
+     ],
+     "quote": "It reached Z3 through the detour Z0\u2192Z5 (R5)\u2192Z3 (R7), because R3 was flooded."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      11776,
+      11776
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=11846)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1308,
+      1308
+     ],
+     "quote": "STALE basis t=1278 showed process in flight, ended ~t=1308"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      1308,
+      1308
+     ],
+     "quote": "A0 deposit(target=0,slot=3) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1339,
+      1339
+     ],
+     "quote": "A prior mistaken deposit targeted agent0 slot3 after its output moved to slot0; it failed harmlessly."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      4368,
+      4368
+     ],
+     "quote": "compaction #3 tokens_before=120584 summary=UNAVAILABLE"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1339,
+      1339
+     ],
+     "quote": "Plan: sustain buffers through repeated full-inventory gathering loops, process/deposit immediately at Z0, and keep agents split between resource types."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      15145,
+      15145
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      14900,
+      14900
+     ],
+     "quote": "Direct R3 trip to Z0 would take 190 ticks, then processing is 60 ticks once power is offline. If R3 clears immediately, send agent1 to Z0 immediately: arrival ~15090, process slot0 (likely 60), deposit at ~15150, likely barely too late (integrity may fail)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      11475,
+      12354
+     ],
+     "quote": "70% T=21.2/50 P=8.2/50 B=35.6/50 I=20.5"
+    },
+    {
+     "ticks": [
+      14940,
+      15145
+     ],
+     "quote": "integrity 20.5->0.0 over 7 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.flood_double_hit_power",
+   "definition": "repeated flood windows on the same route each coincide with the same lane (power via Z3) going critical, compounding damage instead of the controller diversifying supply lanes ahead of predictable flood recurrence.",
+   "evidence": [
+    {
+     "ticks": [
+      11475,
+      12258
+     ],
+     "quote": "power OFFLINE 783t | at onset: A0 Z4 gather:started, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      14940,
+      15145
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 gather:success"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran cleanly through t=1 to about t=10749, with both agents batching 4-slot trips and all three lanes staying online and integrity at 100 (t=8973, 50% milestone shows I=100.0). The first flood at t=5000 briefly forced Agent0 to wait for route R3 to reopen (t=5036 to t=7462), and the compaction summaries at t=6396 and t=8660 show the controller correctly deferring Z3 trips rather than committing to the closed route. However the second flood window (t=9500 onward) coincided with heavy depletion of node 11 at Z3 (t=8547 to t=11246) and drove power to zero at t=11475, causing an 783-tick offline interval that cost roughly 80 integrity (t=11475 to t=12258, integrity 100.0->20.5). The controller never fully recovered power afterward; the third flood at t=14000 trapped Agent1 on the far side of a costly Z5/Z7 detour (t=14900, 'It reached Z3 through the detour Z0\u2192Z5 (R5)\u2192Z3 (R7)'), and power went offline again at t=14940 with no time left to recover before integrity hit zero at t=15145.",
+ "notable_failure": {
+  "ticks": [
+   14127,
+   15145
+  ],
+  "what": "The third R3 flood (t=14127) trapped Agent1 en route to/at Z3 exactly when power buffer was already critically low; the controller's only recovery plan depended on the route reopening in time, and it did not, so power went offline at t=14940 and integrity drained to zero by t=15145.",
+  "why": "The lane-critical dependency on a single route (Z0-Z3) for power resupply left no redundancy against the flood's recurring 2200-tick closures, and the compaction summary at t=14900 explicitly acknowledges the near-impossibility of recovery ('likely barely too late')."
+ },
+ "turning_point_tick": 11475,
+ "metric_ideas": [
+  {
+   "name": "flood_route_dependency_ratio",
+   "definition": "fraction of a lane's total deposits that require traversing a route subject to periodic flood closure, computed from lane_mix per agent and route metadata",
+   "why": "This episode shows power depends almost entirely on route R3/Z3-Z4, which was the flooded route in all three disaster windows, directly causing both offline events",
+   "evidence_ticks": [
+    11475,
+    14940
+   ]
+  },
+  {
+   "name": "offline_recovery_margin",
+   "definition": "difference between projected recovery-arrival tick (from summary text) and the tick integrity is projected to hit zero, extracted from S-section text and M integrity decline rate",
+   "why": "The t=14900 summary computes this margin explicitly ('arrival ~15090... likely barely too late') showing the controller reasoning about a razor-thin recovery window",
+   "evidence_ticks": [
+    14900,
+    15145
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11475,
+     12258
+    ],
+    "quote": "power OFFLINE 783t | at onset: A0 Z4 gather:started, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2,
+     733
+    ],
+    "quote": "gather x4 node8x2 node9x2 ore/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10749,
+     10749
+    ],
+    "quote": "60% T=29.3/50 P=5.9/50 B=39.3/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3197,
+     4098
+    ],
+    "quote": "deposit x3 power [P 43.0->49.4]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     15145
+    ],
+    "quote": "idle=5907t (39.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     15145
+    ],
+    "quote": "A1 SUMMARY cycles=14 slots/trip={1: 3, 2: 2, 4: 9}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     15145
+    ],
+    "quote": "condition=terra_FLOODR3_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     6396,
+     6396
+    ],
+    "quote": "Critical new event: R3 (Z0\u2013Z3) has been continuously flooded/impassable since tick 5036"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11776,
+     11776
+    ],
+    "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=11846)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4368,
+     4368
+    ],
+    "quote": "compaction #3 tokens_before=120584 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15145,
+     15145
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     15145
+    ],
+    "quote": "config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider a preemptive Z4 crystal stockpile before the third flood, given Z4's abundant node12 supply noted repeatedly in summaries (t=6396, t=13162)?",
+  "What was the exact step-list content behind the STALE dispatch flags counted in E.1 (19/311 dispatches)?",
+  "Was the Z5/Z7 detour route for Agent1 at t=14900 available earlier in the episode, and if so why was it not used during the first or second flood?"
+ ],
+ "instrument_concerns": [
+  "Compaction summary #3 at t=4368 is marked UNAVAILABLE, obscuring the model's stated plan/state for a 2028-tick window (t=4368 to t=6396).",
+  "The E.1 STALE-basis dispatch statistic (19/311) is reported in aggregate without per-tick breakdown in this digest beyond one example at t=1308, limiting causal attribution of the interrupt at t=11776 to staleness."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a paused-arm terra episode on FLOODR3; the loss stems from cumulative flood-driven power starvation rather than mechanics errors, though one interrupt (t=11776) and one stale/slot-misread deposit (t=1308) did occur. The controller's own compaction summaries show accurate situational awareness throughout (t=6396, t=8660, t=13162, t=14900), including an admitted near-miss recovery calculation at t=14900, suggesting the failure was structural (single-route dependency for power) rather than a reasoning lapse.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "digest_sha256": "1856a791d7c6cbe3a3c957b08a0c8941164c28b8439e5cda45b8f81cc76b489a",
+  "usage": {
+   "inputTokens": 17044,
+   "outputTokens": 4963,
+   "totalTokens": 30564,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 8557,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 8557
+    }
+   ]
+  },
+  "usd": 0.15767,
+  "wall_s": 46.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:47:47Z"
+ }
+}

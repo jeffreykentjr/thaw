@@ -1,0 +1,357 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L0_k24/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1017
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1017,
+      2224
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=17 gathers/trip={2: 1, 4: 16} zone_lanes={'T': 14, 'B/T': 24, 'P': 28} mean_cycle=1058t"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=17 gathers/trip={2: 1, 4: 16} zone_lanes={'T': 14, 'B/T': 24, 'P': 28} mean_cycle=1055t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1271,
+      1271
+     ],
+     "quote": "t=1271 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      2224,
+      3291
+     ],
+     "quote": "Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=37 {'move_to': 2, 'gather': 16, 'noop': 3, 'process': 8, 'deposit': 8} bin_action_starts=32"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_flip_tracking",
+   "definition": "controller's readout of which lane is critical changes over the episode, used here to demonstrate reactive lane targeting rather than fixed schedule.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "critical-lane priority flips per 1000 ticks: 0:1 1000:1 3000:1 4000:1 5000:1 6000:1 7000:1 9000:2 10000:1 12000:5 13000:2 14000:3 15000:1 16000:1 17000:1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.off_critical_gather_share",
+   "definition": "fraction of gathers dispatched to a zone not serving the currently critical lane, indicating some slack/misallocation in scheduling.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 25/132"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran two symmetric agents cycling through zones Z1, Z2, and Z3 in near-identical four-slot batches for the entire horizon, as shown by A0.C1 at t=21-1017 and A1.C1 at t=60-1083 both gathering x4. Both power and biofilter dipped early, with power first hitting 25% at t=1271 and then 10% at t=2402, but the controller kept alternating dispatches to the shortest lane and integrity stayed pegged at 100.0 throughout, per the M milestones from t=0 to t=18000. Idle time was substantial but bounded, with A0 idle 4562t (25.3%) and A1 idle 4501t (25.0%) over the whole run, reflecting the loop-bound noop pattern documented at t=548 and repeated cyclically. The terminal segment at t=17477-17981 shows both agents still actively gathering, processing, and depositing against a power-critical (19-21%) and biofilter-critical (22%) readout, with no offline interval ever recorded. The episode ended in a clean win at t=18000 with all three lanes comfortably above zero (T=61, P=19, B=25).",
+ "notable_failure": {
+  "ticks": [
+   2402,
+   2402
+  ],
+  "what": "power buffer dropped to its lowest observed level, 10% at t=2402, following two consecutive Z3(power) trips already underway",
+  "why": "the reactive-refill cadence let the lane run down before the next batch of gathers landed, though it never crossed into offline"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "off_critical_dispatch_fraction",
+   "definition": "fraction of gather dispatches sent to a zone that does not serve the lane currently flagged critical, computed from the C section's 'gathers in a zone not serving the critical lane' counter",
+   "why": "this episode reports 25/132 such dispatches, letting us quantify heuristic slack versus a strictly reactive ideal",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "idle_noop_at_outpost_share",
+   "definition": "fraction of total agent time spent in noop spans at zone 0 while processing/deposit slots are occupied, from the A summary idle percentages and log_steps noop counts",
+   "why": "both agents show ~25% idle attributed to noop-at-Z0 runs, a recurring cost of the fixed loop length versus process/deposit timing",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=18000 100% T=61 P=19 B=25 (OBS t=18004) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={2: 1, 4: 16}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2402,
+     2402
+    ],
+    "quote": "t=2402 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16200,
+     16200
+    ],
+    "quote": "t=16200 90% T=60 P=21 B=24 (OBS t=16002) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4562t (25.3%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=17 gathers/trip={2: 1, 4: 16}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 warn: 12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "critical-lane priority flips per 1000 ticks: 0:1 1000:1 3000:1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=18000 end of metrics log outcome=win"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=level0_1x arm=k24 K=24"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the 25/132 off-critical gathers a deliberate pre-fetch strategy or an artifact of stale critical-lane readouts at dispatch time?",
+  "Does the 12-tick observation gap noted in E.1 materially undercount interrupt penalties in this run's reward, and would that change the win margin?",
+  "What drove the sharp critical-lane flip spike at t=12000 (5 flips) relative to the rest of the episode?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that 12 ticks elapsed between dispatch observations may cause interrupt penalties to be undercounted in realtime mode, meaning reward is not parity-comparable with the harness path.",
+  "S section is entirely n/a because this is a scripted controller, so no META codes can be assigned despite the schema expecting S/R evidence."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted heuristic (K=24) run on level0_1x, not an LLM controller, so several rubric dimensions tied to controller cognition (R7, R8, R10) and META codes are not applicable; only mechanics, batching, and lane-balance dimensions could be judged from the digest. The episode is a clean win with integrity pinned at 100 throughout, all M milestones showing positive buffers, and no offline interval ever recorded.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d3e8e2e47751daa6c6d6d564237e6179450967843832cb784fb46648cb1ad0b6",
+  "usage": {
+   "inputTokens": 15126,
+   "outputTokens": 3697,
+   "totalTokens": 27380,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.1034,
+  "wall_s": 33.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:36:21Z"
+ }
+}

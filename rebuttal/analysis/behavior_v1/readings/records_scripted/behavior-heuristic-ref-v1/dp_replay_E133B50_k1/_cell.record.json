@@ -1,0 +1,237 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_E133B50_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "cell_aggregate_t0-18000"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 cycle-length median (median of per-seed medians): 1195t"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell-level aggregate rather than a single-episode trace, so at t=0 through t=18000 all three seeds of the dp_replay_E133B50_k1 controller reached the horizon with no offline lane recorded at t=18000. Deposits accumulated steadily across the three seeds, reaching 16 by t=2000, 32 by t=4000, 60 by t=8000, and 108 by t=18000, identical across all seeds. The median cycle length of 1195 ticks at t=18000 matches the DP-certified round length range for E133B50, and the idle fraction of 0.658 at t=18000 suggests the controller idles safely rather than under duress. No individual event, cycle, or turn-level lines are present in this digest, so tick-specific behavioral codes cannot be cited beyond the aggregate figures given at t=0-18000.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No notable failure is present in the digest; all three seeds won with first_offline=None.",
+  "why": "The aggregate shows wins=3 losses=0 and first-offline-lane histogram none:3 across t=0-18000, indicating no failure occurred to cite."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_cadence_slope",
+   "definition": "rate of change of deposits-by-tick (deposits per 1000 ticks) computed from the median deposits-by-tick series",
+   "why": "The digest gives deposits at t=2000,4000,8000,18000 showing a decelerating cadence (16,32,60,108) that could be compared against DP-certified deposit totals for E133B50",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_survival",
+   "definition": "idle fraction per seed correlated with survival outcome, from the idle fraction field in the cell aggregate",
+   "why": "All three winning seeds share an identical idle fraction of 0.658, suggesting idle time is not predictive of failure in this cell",
+   "evidence_ticks": [
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.658"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 seed=1 outcome=win first_offline=None deposits={'2000': 16, '4000': 32, '8000': 60, '18000': 108} cycle_med=1195 idle=0.658"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 1195t"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/dp_replay_E133B50_k1 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What do the per-cycle trip tables (T) show for batch size and lane assignment across the three seeds?",
+  "What do the event logs (E) show for any near-miss offline intervals, if any occurred before recovery?",
+  "Is the idle fraction of 0.658 driven by DP-scheduled safe-round idling (per rubric R5 prediction) or by controller latency?",
+  "Are there per-seed differences hidden by the aggregate median cycle length of 1195t?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate summary only; it lacks the H, M, T, E, C, S, R, X sections needed to cite specific cycles, events, or turns, so most codebook codes and rubric dimensions cannot be evidenced at the tick level and are marked not_applicable or judged only from aggregate statistics.",
+  "No per-agent (A0/A1) cycle or event segment ids are present in the digest, so coverage_attestation cannot list any such ids."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest departs from the per-episode format assumed by the schema and codebook: it is a three-seed cell aggregate with only summary statistics (survival, deposits-by-tick, cycle-length median, idle fraction) and no cycle table, event log, controller-turn, compaction-summary, or reasoning sections. Consequently coverage_attestation has only one synthetic aggregate id, most codes and rubric judgments are inferred cautiously or marked not_applicable, and confidence is low because the granular evidence the codebook requires (T, E, M, C, S, R, X lines) is absent.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "be62cb3675d453213eb66f27bad49e1dd3cd64edcd1751ed87748a88e67403f8",
+  "usage": {
+   "inputTokens": 469,
+   "outputTokens": 2832,
+   "totalTokens": 11858,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04645,
+  "wall_s": 26.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:02:54Z"
+ }
+}

@@ -1,0 +1,232 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k8",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A.CELL_AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 cycle-length median (median of per-seed medians): 696t"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell-aggregate digest of 30 heuristic K=8 seeds on config econ_m133_b50_1x, and all 30 seeds won by t=18000 with first_offline=None throughout (t=0-18000). Deposit accumulation is highly consistent across seeds, with median deposits of 16 by t=2000, 40 by t=4000, 80 by t=8000, and 180.5 by t=18000. Idle fraction stays low across the run, with a cell median of 0.035 and individual seed idle fractions ranging from 0.017 (seed 21) to 0.063 (seed 28) over t=0-18000. Cycle-length medians cluster tightly around 696t (e.g. seed 1 cycle_med=696 at t=0-18000, seed 14 cycle_med=663), consistent with a stable batching loop sustained for the full horizon. No seed shows any offline interval or integrity loss between t=0 and t=18000.",
+ "notable_failure": null,
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "cross_seed_deposit_variance",
+   "definition": "variance or IQR of deposits-by-tick across seeds at fixed checkpoints (2000/4000/8000/18000), computed from the per-seed deposits dict",
+   "why": "the digest shows tight clustering of deposit counts across all 30 seeds at each checkpoint, suggesting the heuristic's behavior is highly deterministic modulo seed noise",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_distribution",
+   "definition": "per-seed idle fraction distribution (min/median/max) already reported per seed; could be formalized as a metric column",
+   "why": "idle fractions range from 0.017 to 0.063 across seeds despite identical config and outcome, indicating some behavioral variance worth tracking",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 696t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=30 losses=0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 deposits-by-tick median: 2000:16.0 4000:40.0 8000:80.0 18000:180.5"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.035"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=econ-screen-v1/heuristic_E133B50_k8 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=econ-screen-v1/heuristic_E133B50_k8 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 survival min/p25/median/p75/max=18000/18000/18000/18000/18000"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-lane (thermal/power/biofilter) deposit breakdown to check R1's power-binding prediction and R4 bank-to-cap behavior?",
+  "What is the trip-level batching (slots per gather) to confirm STRAT.batch4 versus partial batches?",
+  "Is there per-agent dispatch balance data to assess R6 (both agents productive) and COORD codes?",
+  "What are the actual per-seed E/C/T/M sections; this digest is a cell aggregate with no per-tick event, cycle, or controller-turn detail?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only cell-aggregate (A) summary statistics across 30 seeds; there are no E (event), T (cycle/trip), C (controller turn), M (milestone), S (compaction), R (reasoning), or X (step) sections, so most codebook codes and rubric dimensions cannot be evidenced beyond coarse aggregate inference.",
+  "No per-tick granularity is available beyond the four checkpoint bins (2000/4000/8000/18000), limiting citation precision for narrative and codes.",
+  "Absence of lane-level (thermal/power/biofilter) deposit breakdown prevents direct evaluation of R1, R3, and R4 at the lane level; only aggregate deposit totals and the offline histogram are given."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually coarse: it is a 30-seed cell aggregate for a scripted heuristic controller (K=8) rather than a single-episode trace with cycle/event/controller detail. Codes and rubric judgments here are necessarily inferred from aggregate statistics (survival, deposits-by-tick, idle fraction, cycle length) rather than from cited event or cycle lines, so confidence is low and most STRAT/COORD/TURN/ERR/ADAPT/LAT/META codes cannot be assigned due to lack of evidence at the required granularity.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "3dbd9087e2460c01eefd3584a5438a4da744976452a7b4671efe377b05f0193d",
+  "usage": {
+   "inputTokens": 2356,
+   "outputTokens": 2820,
+   "totalTokens": 13733,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05194,
+  "wall_s": 26.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:46:33Z"
+ }
+}

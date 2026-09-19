@@ -1,0 +1,425 @@
+{
+ "unit_id": "nemotron_E133B50_paused_s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5616,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      4980,
+      5170
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      4370,
+      4979
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      273,
+      1881
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      2,
+      1164,
+      0
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      1947,
+      2902
+     ],
+     "quote": "deposit x3 thermal [T 27.9->36.4]"
+    },
+    {
+     "ticks": [
+      3467,
+      4370
+     ],
+     "quote": "power first < 25% of max (11.44/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2677,
+      2677
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      3108,
+      3108
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      3714,
+      3714
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      3698,
+      3698
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started STALE(arrival_bet,age=231)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1881,
+      1881
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      3366,
+      3366
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "So power has shortest runway (~3048 ticks)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "wait_for=26 advance_ticks=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5616
+     ],
+     "quote": "idle=1960t (34.9% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_horizon_no_death_truncation",
+   "definition": "the episode digest ends at a tick far short of the config horizon with no lane offline and no integrity loss, implying an external truncation rather than a mechanics death.",
+   "evidence": [
+    {
+     "ticks": [
+      5616,
+      5616
+     ],
+     "quote": "horizon reached (None)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.route_mismatch_process_fail",
+   "definition": "repeated process attempts fail because the agent is not physically at the outpost station (zone 3 instead of zone 0), a recurring route/state mismatch rather than a single mistake.",
+   "evidence": [
+    {
+     "ticks": [
+      2677,
+      2677
+     ],
+     "quote": "at Z3; inv [cryo5,-,-,-]; station 0/2; can_gather=[10] can_process=0 can_deposit=0"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode digest truncates at t=5616 with integrity still at 100 and all three lanes online, so no mechanics-based death is recorded despite the config horizon being 18000 (t=5616, t=1). Both agents ran plausible batch-4 opening trips (t=2-1164, t=273-1881) but degraded into repeated single-unit cryo trips for A1 whose process attempts failed six times because it tried to process while still at zone 3 rather than the outpost (t=2677, t=3108, t=3714, t=4755). A stale arrival-bet dispatch occurred at t=3698 while the controller kept issuing wait_for-based clock control almost exclusively (t=0-1800). Both compaction summaries were unavailable (t=1881, t=3366), coinciding with a visible degradation in cycle efficiency and A1's idle share rising to 34.9% of survival by the end of the digest. Power buffer dipped under 25% by t=4947 while thermal and biofilter stayed comparatively higher, suggesting an emerging single-lane vulnerability (t=4947) that the digest does not resolve to a terminal event.",
+ "notable_failure": {
+  "ticks": [
+   2677,
+   4755
+  ],
+  "what": "Agent 1 repeatedly attempted process(input_slot=0,station=0) while physically located at zone 3 instead of the outpost station, generating five 'out of range' failed_precondition errors across the episode",
+  "why": "The controller's reasoning at t=2677-4755 shows it dispatching process commands without first confirming/moving the agent to zone 0, indicating a recurring mechanics misbelief about the process-location precondition rather than a single slip"
+ },
+ "turning_point_tick": 1881,
+ "metric_ideas": [
+  {
+   "name": "process_location_error_rate",
+   "definition": "count of process failed_precondition events with 'out of range' message divided by total process attempts, computed from E-log entries",
+   "why": "this episode shows five such errors (t=2677,3108,3714,4145,4755) that repeatedly cost travel-return cycles without gain",
+   "evidence_ticks": [
+    2677,
+    3108,
+    3714,
+    4145,
+    4755
+   ]
+  },
+  {
+   "name": "post_compaction_idle_delta",
+   "definition": "difference in idle-fraction between the 30 decisions before and after a compaction event, computed from C bins around compaction ticks",
+   "why": "both compactions returned unavailable summaries (t=1881, t=3366) and A1's idle share (34.9%) suggests continuity loss worth quantifying",
+   "evidence_ticks": [
+    1881,
+    3366
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5616
+    ],
+    "quote": "horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4980,
+     5410
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4947,
+     4947
+    ],
+    "quote": "power first < 25% of max (11.44/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1947,
+     2902
+    ],
+    "quote": "deposit x3 thermal [T 27.9->36.4]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5616
+    ],
+    "quote": "idle=1960t (34.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5616
+    ],
+    "quote": "idle=1421t (25.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5616
+    ],
+    "quote": "condition=nemotron_E133B50_paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5616
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2677,
+     2677
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1881,
+     1881
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5616,
+     5616
+    ],
+    "quote": "horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5616
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does the episode terminate at t=5616 rather than reaching the 18000 horizon or a recorded death, given outcome=None and no killing lane?",
+  "Was the digest truncated by an instrument/token cap rather than a true episode end, given digest_version notes about compression?",
+  "What was the full content of the two unavailable compaction summaries, and did the model's plan (lane assignments) actually persist across them despite the missing text?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries are 'Summary unavailable.' (t=1881, t=3366), removing any META-level insight into the model's stated plan at those checkpoints.",
+  "The header reports outcome=None and survival=5616/18000, but no M or E line records an integrity-zero or lane-offline death, suggesting the digest may be truncated rather than reflecting a genuine terminal event.",
+  "Fields such as deposits by 2000/4000/8000/final, realized_gap, and cv are all '?' in the header, limiting quantitative rubric scoring (e.g., R1, R7)."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode's ambiguous ending (outcome=None, no death cause, survival well short of horizon) makes several rubric judgments (R1, R11) provisional; codes were assigned conservatively based on what is directly cited. The repeated 'out of range: 94.9 > 10.0' failed_precondition pattern strongly suggests a location/state mismatch bug in agent 1's process attempts rather than model confusion, but the digest frames it as controller-driven since the R section shows the model issuing process commands without verifying zone.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4975325c284fd24ed58932ad05024373af3298de6ccdb55bc447484d220f8b0e",
+  "usage": {
+   "inputTokens": 28429,
+   "outputTokens": 4003,
+   "totalTokens": 40989,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.1479,
+  "wall_s": 37.8,
+  "status": "read_repaired",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:08:24Z",
+  "repaired": "tick range syntax"
+ }
+}

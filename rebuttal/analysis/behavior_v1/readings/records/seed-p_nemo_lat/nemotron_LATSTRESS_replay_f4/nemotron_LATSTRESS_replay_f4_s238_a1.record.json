@@ -1,0 +1,408 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s238_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1063,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      81,
+      673
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      101,
+      707
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=849t (79.9% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      673,
+      673
+     ],
+     "quote": "move_to(target_zone=1) -> pending +41t [T 6.82 P 1.47 B 12.56]"
+    },
+    {
+     "ticks": [
+      674,
+      674
+     ],
+     "quote": "power first < 10% of max (1.47/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=849t (79.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=725t (68.2% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      747,
+      1063
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      993,
+      1063
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z0@0.07 move:pending, A1 Z3 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1063,
+      1063
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      747,
+      1063
+     ],
+     "quote": "integrity 100.0->0.0 over 9 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      80,
+      80
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1052,
+      1052
+     ],
+     "quote": "Integrity has dropped significantly to 41.91 (from 100.00) due to 2 offline subsystems (0.60/tick drain - quadratic: 0.15 * 2\u00b2 = 0.60)"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_gather_repetition",
+   "definition": "controller repeatedly dispatches gather for exactly 1 slot per trip despite node supply and multi-slot capacity, never scaling up.",
+   "evidence": [
+    {
+     "ticks": [
+      146,
+      146
+     ],
+     "quote": "gather(resource_node=7) -> started +25t [T 16.47 P 19.21 B 18.38]"
+    },
+    {
+     "ticks": [
+      798,
+      798
+     ],
+     "quote": "gather(resource_node=7) -> started +51t [T 3.82 P 0.00 B 11.18]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the critical lane at t=80 and dispatched agent 1 to gather CryoCrystal, but both agents only ever gathered a single slot per trip (t=146, t=220), far short of the four-slot batching the config supports. Power went offline at t=747 while agents were still mid-transit, and the controller kept following the same slow one-cycle-at-a-time loop, sending agents back out at t=673 and t=707 instead of accelerating throughput. Thermal followed power offline at t=993, triggering the quadratic integrity drain the model itself narrated at t=1052, and integrity collapsed from 100 to 0 between t=747 and t=1063. Both agents spent the majority of the episode idle (idle=849t for A0, idle=725t for A1) while observing repeatedly between dispatches, contributing to the terminal multi-lane collapse at t=1063.",
+ "notable_failure": {
+  "ticks": [
+   673,
+   1063
+  ],
+  "what": "After the first deposit cycle completed at t=597-632, the controller sent both agents back out on identical single-slot gather trips (t=673, t=707) rather than increasing batch size or urgency as power buffer collapsed to 0.13 (t=747) and then thermal followed to 0 (t=993).",
+  "why": "The single-slot gather pattern combined with round-trip travel and process time meant the resupply cycle (roughly 480-490 ticks per agent) could not outpace the drain rates, so both thermal and power lanes ran out before the second cycle's goods could be deposited, producing the terminal multi-lane collapse."
+ },
+ "turning_point_tick": 747,
+ "metric_ideas": [
+  {
+   "name": "gather_slots_per_trip_vs_capacity",
+   "definition": "ratio of slots gathered per trip (from T table gather xN) to max slots_used_max/config batch size (4), averaged per agent",
+   "why": "This episode's agents gathered only 1 slot per trip against a 4-slot capacity, directly limiting resupply throughput relative to drain rate",
+   "evidence_ticks": [
+    146,
+    220,
+    798,
+    872
+   ]
+  },
+  {
+   "name": "cycle_time_vs_lane_runway",
+   "definition": "mean_cycle time (from T summary) compared against lane runway (buffer/drain_rate) at cycle start",
+   "why": "mean_cycle=490t for A0 and 480t for A1 exceeded the power lane's observed runway (buffer 25/30 at 0.03936/tick implies ~635t runway but was consumed faster due to slow single-slot cycles), explaining offline onset at t=747",
+   "evidence_ticks": [
+    0,
+    1063,
+    747
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     747,
+     1063
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 move:success, A1 Z3 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     81,
+     673
+    ],
+    "quote": "gather x1 node7 ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     993,
+     993
+    ],
+    "quote": "t=993 30% T=0.0/30(OFF) P=0.0/30(OFF) B=9.0/30 I=41.9"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "idle=849t (79.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "turns: decision=31 dispatch=15 dispatch_all=15 observe=16"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1063,
+     1063
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "mean_cycle=490t idle=849t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller never issue gather commands beyond one slot per node visit despite node capacity presumably supporting more units per stop?",
+  "Was the biofilter lane ever actively serviced, or was it simply drained slowly enough to survive by default?",
+  "What was the actual node supply level at t=146 and t=798 to confirm whether single-slot gathers were a policy choice or a node constraint?"
+ ],
+ "instrument_concerns": [
+  "The digest shows realized_gap=65.14 with latency_advanced_ticks p50=32 p90=47 max=59 (t=0), indicating heavy per-decision time cost typical of replay arm, which likely amplifies the effect of single-slot gathering and high observe counts on survival; this conflates controller behavior with clock-driven cost.",
+  "No compaction occurred (compactions=0) so R10 is not testable in this episode; the short survival window (1063 of 3500 ticks) limits how many cycles could be observed before death."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, single-cycle-and-a-half episode with clear causal chain: reactive lane split (thermal/power), single-slot gathering, and heavy latency cost per decision jointly produced a fast multi-lane collapse. The model's own reasoning (R.24, R.29, R.30) shows correct qualitative situational awareness (power critical, then power offline, then thermal offline) but no adaptive response such as increasing batch size, skipping observes, or reallocating agents to the more critical lane once both were failing.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "365400746810e702f4c65944b8498a187bc700188cfaa49340384b2c11c84f5c",
+  "usage": {
+   "inputTokens": 9955,
+   "outputTokens": 4064,
+   "totalTokens": 22576,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09339,
+  "wall_s": 38.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:50:29Z"
+ }
+}

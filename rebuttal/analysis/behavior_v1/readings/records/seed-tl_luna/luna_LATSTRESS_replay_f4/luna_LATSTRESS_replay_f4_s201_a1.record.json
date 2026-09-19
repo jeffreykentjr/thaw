@@ -1,0 +1,419 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_replay_f4/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1421,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      53,
+      801
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      67,
+      825
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1421
+     ],
+     "quote": "lane_mix={'thermal': 5, 'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1421
+     ],
+     "quote": "lane_mix={'power': 4, 'biofilter': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      259,
+      259
+     ],
+     "quote": "STALE basis t=212 showed gather in flight, ended ~t=215"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 36/55 dispatch turns (basis action already ended: 29; arrival bets while basis showed en route: 7; failed among stale: 5; basis age p50=49 max=111 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      259,
+      259
+     ],
+     "quote": "A0 gather(resource_node=7) -> failed_precondition [inventory full] valid=false"
+    },
+    {
+     "ticks": [
+      295,
+      295
+     ],
+     "quote": "A1 gather(resource_node=10) -> failed_precondition [inventory full] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      947,
+      1217
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z1 gather:started"
+    },
+    {
+     "ticks": [
+      1313,
+      1421
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 move, A1 Z0 process:started"
+    },
+    {
+     "ticks": [
+      1335,
+      1421
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z0 process"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1421,
+      1421
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      947,
+      1421
+     ],
+     "quote": "integrity 100.0->58.6 over 11 steps (declining)"
+    },
+    {
+     "ticks": [
+      1313,
+      1421
+     ],
+     "quote": "integrity 58.6->0.0 over 6 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1386,
+      1386
+     ],
+     "quote": "A0 gather(resource_node=7) -> failed_precondition valid=false +24t STALE(ended,age=51) [T 0.00 P 0.00 B 8.69]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      452,
+      452
+     ],
+     "quote": "power first < 25% of max (7.21/30)"
+    },
+    {
+     "ticks": [
+      802,
+      1263
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_between_dispatches",
+   "definition": "an agent's cycle shows repeated multi-hundred-tick idle spans between successive dispatches within the same trip, indicating slow controller cadence relative to loop length",
+   "evidence": [
+    {
+     "ticks": [
+      53,
+      801
+     ],
+     "quote": "idle 671t in 16 spans (long: t=88-115,t=119-175,t=179-211,t=215-259,t=260-318,t=334-382,t=388-432,t=452-477,t=483-534,t=560-616,t=654-801)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents running full 4-slot gather trips on separate lanes, A0 on thermal/power at t=53-801 and A1 on power/biofilter at t=67-825, but heavy STALE-basis dispatching (36/55 dispatch turns per E.2) means most commands are issued against outdated state. Power first drops below 25% at t=452 and goes offline at t=947 (E.8), triggering the first integrity decline that runs from t=947 to t=1217 (E.7) before power recovers briefly at t=1217 (E.10). The recovery is short-lived: power goes offline again at t=1313 (E.13) and thermal joins it at t=1335 (E.15), producing a two-lane collapse that drives integrity from 58.6 to 0.0 between t=1313 and t=1421 (E.12). In the terminal segment A0's last gather attempt fails at t=1386 with a stale basis and inventory full (E.17), and the episode ends at t=1421 with both thermal and power offline (DEATH killing lane(s): thermal, power).",
+ "notable_failure": {
+  "ticks": [
+   1313,
+   1421
+  ],
+  "what": "Power went offline a second time at t=1313 and thermal joined it at t=1335, producing a multi-lane collapse that integrity could not survive.",
+  "why": "The controller kept issuing stale-basis dispatches (STALE(ended,age=53) at t=1216, STALE(arrival_bet,age=70) at t=1334) rather than reacting to the critical buffer states, so neither lane was replenished before the second offline window began."
+ },
+ "turning_point_tick": 947,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_share",
+   "definition": "fraction of dispatch turns flagged STALE in E.2, computed per episode from the header/event STALE-basis count over total dispatch turns",
+   "why": "This episode shows 36/55 (65%) of dispatch turns were stale-basis, directly correlating with repeated failed_preconditions and late reactions to lane depletion",
+   "evidence_ticks": [
+    0,
+    259,
+    295,
+    1386
+   ]
+  },
+  {
+   "name": "idle_fraction_per_cycle",
+   "definition": "sum of idle spans per cycle divided by cycle duration, from the T trip/cycle table idle counts",
+   "why": "A0 idled 85.1% and A1 idled 80.8% of survival time despite the world running under replay latency, suggesting large gaps between dispatches drove much of the failure",
+   "evidence_ticks": [
+    0,
+    1421
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     947,
+     947
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 gather, A1 Z1 gather:started"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     53,
+     801
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1043,
+     1043
+    ],
+    "quote": "P=0.0/30(OFF)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "idle=1209t (85.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 36/55 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     259,
+     259
+    ],
+    "quote": "A0 gather(resource_node=7) -> failed_precondition [inventory full] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1421,
+     1421
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1421
+    ],
+    "quote": "mean_cycle=455t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the 671t and 689t idle spans within single cycles (A0.C1, A1.C1) - controller latency, tool-call queueing delay, or something else in the replay clock mechanics?",
+  "Why did power recover at t=1217 only to go offline again at t=1313 - was any deposit made into power between those ticks, or was the interval simply the buffer draining to zero again without service?"
+ ],
+ "instrument_concerns": [
+  "The replay arm advances simulated time per decision (p50=22, p90=36, max=42 per E.1), and 36/55 dispatches were issued against a stale basis, meaning many controller decisions were reacting to already-invalid world states rather than model error alone.",
+  "Idle spans reported per cycle (e.g. t=88-115,t=119-175...) appear to be an artifact of the replay clock forcing latency-driven gaps between dispatches rather than deliberate agent idling."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The digest shows a controller running full 4-slot batching and reasonable lane role split, but undone by systemic staleness under the replay clock (STALE flags on the majority of dispatches) and long idle spans that likely reflect latency accumulation rather than poor planning per se. The double power-offline event (t=947-1217, then t=1313-1421) combined with thermal joining offline at t=1335 produced the terminal multi-lane collapse. Confidence is medium because the underlying cause of the large idle spans (671t, 689t) is not fully resolved by the digest - it could be model latency, harness queuing, or actual deliberation gaps.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bfaa03f3c0131f2edaacd964c4db602827b70e751f3a7fc8e69621a0dde5e150",
+  "usage": {
+   "inputTokens": 8162,
+   "outputTokens": 4139,
+   "totalTokens": 20858,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08914,
+  "wall_s": 37.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:51:06Z"
+ }
+}

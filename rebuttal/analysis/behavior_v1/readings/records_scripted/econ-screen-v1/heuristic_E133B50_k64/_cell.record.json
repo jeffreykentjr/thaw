@@ -1,0 +1,246 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k64 (config=econ_m133_b50_1x)",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6844,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, t=0-8440)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8440
+     ],
+     "quote": "t=0-8440 first-offline-lane histogram: power:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6844
+     ],
+     "quote": "t=0-6844 seed=1 outcome=loss first_offline=power deposits={'2000': 7, '4000': 14, '8000': 24, '18000': 24} cycle_med=2122 idle=0.883"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8440
+     ],
+     "quote": "t=0-8440 idle fraction median: 0.841"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8440
+     ],
+     "quote": "t=0-8440 first-offline-lane histogram: power:30"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_cohort_power_failure",
+   "definition": "all 30 seeds in the cell fail on the same lane (power), suggesting a systemic policy defect rather than seed variance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8440
+     ],
+     "quote": "t=0-8440 first-offline-lane histogram: power:30"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across the full cell, all 30 seeds ended in loss with power as the first-offline lane, as summarized at t=0-8440 in the first-offline-lane histogram: power:30. Median survival was 6844 ticks, matching the terminal tick recorded for the largest cluster of seeds such as seed=1 at t=0-6844. Deposit accumulation flattened between t=8000 and t=18000 for most seeds (deposits={'2000': 7, '4000': 14, '8000': 24, '18000': 24} at t=0-6844 for seed=1), indicating the agents stopped depositing once power collapsed near t=6844. Idle fraction was very high across the cohort, with a median of 0.841 reported at t=0-8440, consistent with heavy stalling rather than active service. Only seed=29 survived longer, reaching t=0-8440 with deposits={'2000': 8, '4000': 15, '8000': 29, '18000': 30}, but still ended in a loss on the power lane.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   6844
+  ],
+  "what": "Every one of the 30 seeds in this heuristic cell died with power as the first-offline lane, per the histogram at t=0-8440 (power:30) and the representative seed=1 loss at t=0-6844.",
+  "why": "The deposit trajectory (deposits={'2000': 7, '4000': 14, '8000': 24, '18000': 24}) plateaus after t=8000, and idle fractions above 0.7-0.9 across nearly all seeds (idle fraction median: 0.841 at t=0-8440) indicate the heuristic policy failed to sustain power-lane throughput relative to its drain, producing a systematic single-lane starvation rather than random variance."
+ },
+ "turning_point_tick": 6844,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deposit_rate_slope",
+   "definition": "slope of deposits-by-tick for the power lane specifically (requires per-lane deposit breakdown, not just aggregate deposits) computed from bin deposit fields between successive tick checkpoints (2000,4000,8000,18000)",
+   "why": "The aggregate deposits-by-tick median (t=0-8440: 2000:6.5 4000:13.0 8000:24.0 18000:24.0) plateaus exactly where power lane failures cluster (median survival 6844), suggesting a lane-specific rate metric would directly expose the starvation onset.",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_survival_correlation",
+   "definition": "per-seed correlation between idle fraction (from seed lines) and terminal tick / survival duration",
+   "why": "Idle fractions ranging 0.710 to 0.926 across seeds with survival spread 6844 to 8440 suggest idle time may predict earlier power collapse; this cell shows enough variance to test the relationship.",
+   "evidence_ticks": [
+    6844,
+    8440
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 cell=econ-screen-v1/heuristic_E133B50_k64 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 cell=econ-screen-v1/heuristic_E133B50_k64 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 idle fraction median: 0.841"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 cell=econ-screen-v1/heuristic_E133B50_k64 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 cell=econ-screen-v1/heuristic_E133B50_k64 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 cell=econ-screen-v1/heuristic_E133B50_k64 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8440
+    ],
+    "quote": "t=0-8440 wins=0 losses=30"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-lane (thermal/power/biofilter) deposit breakdown at each checkpoint, rather than the aggregate deposit count, to confirm power specifically lagged demand?",
+  "What produced the very high idle fractions (0.710-0.926) across nearly all seeds -- was this scripted heuristic wait behavior, energy stalls, or dispatch gaps?",
+  "Is there a cycle-length or trip-table breakdown available to determine batching size and lane assignment per agent?",
+  "Why did seed=29 survive to t=8440 with markedly higher late-window deposits (deposits 8000:29, 18000:30) compared to the rest of the cohort capped near 22-24?"
+ ],
+ "instrument_concerns": [
+  "The digest provides only cell-aggregate and per-seed summary lines (A section); no cycle table (T), event log (E), controller turn use (C), or compaction summaries (S/R) are present, so many codebook codes (STRAT.*, COORD.*, TURN.*, ERR.*, ADAPT.*, META.*) cannot be evidenced from this digest.",
+  "Lane-specific deposit counts are not broken out per subsystem in the per-seed lines, limiting confirmation of R1/R3/R4 beyond the first-offline-lane histogram.",
+  "No terminal_tick precision beyond survival percentiles is given for the aggregate; individual seed terminal ticks (6844 or 6975 or 8440) are used as proxies for the cell-level outcome."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest is a cell-aggregate summary (30 seeds, scripted heuristic controller) rather than a single-episode trace; codebook codes that require cycle/event/controller-turn detail could not be applied with direct citations, so the record leans on DEATH/LAT/STRAT codes supportable from the aggregate and per-seed lines. All rubric dimensions requiring trace-level detail (R2, R4, R6, R7, R9, R10, R12) are marked not_applicable rather than met/not_met, since no supporting lines exist in this digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8e8d5ff952742509e5a96a0ee0935a94440dfddac2aea5737f67d5cabe1a3b99",
+  "usage": {
+   "inputTokens": 2417,
+   "outputTokens": 3451,
+   "totalTokens": 14425,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06158,
+  "wall_s": 31.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:46:07Z"
+ }
+}

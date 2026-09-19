@@ -1,0 +1,532 @@
+{
+ "unit_id": "converse-probe-nem-highv2/nemotron_E160S130B50_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8311,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      562
+     ],
+     "quote": "gather x4 node9x4 ore 20u"
+    },
+    {
+     "ticks": [
+      3,
+      2699
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      4645,
+      5233
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      5234,
+      5854
+     ],
+     "quote": "gather x1 node8 xeno 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8311
+     ],
+     "quote": "lane_mix={'thermal': 12, 'power': 12, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      8311
+     ],
+     "quote": "lane_mix={'power': 5, 'thermal': 2, 'biofilter': 2}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      2699
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      2970,
+      3497
+     ],
+     "quote": "gather x3 node10x3 cryo 15u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8311
+     ],
+     "quote": "turns: decision=283 dispatch=135 dispatch_all=135 observe=14 clock=125"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      6140,
+      6140
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    },
+    {
+     "ticks": [
+      7128,
+      7128
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    },
+    {
+     "ticks": [
+      8260,
+      8260
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      7430,
+      7430
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 process:pending"
+    },
+    {
+     "ticks": [
+      6683,
+      7440
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      8311,
+      8311
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      8260,
+      8260
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      7430,
+      7958
+     ],
+     "quote": "power OFFLINE 528t"
+    },
+    {
+     "ticks": [
+      8059,
+      8311
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1375,
+      1375
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      3433,
+      3433
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      5521,
+      5521
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      8229,
+      8229
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8311
+     ],
+     "quote": "idle=4318t (52.0% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 1/144 dispatch turns (basis action already ended: 0; arrival bets while basis showed en route: 1"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.process_range_confusion",
+   "definition": "Repeated failed process calls citing 'out of range' errors indicating a persistent misunderstanding of the process precondition (item quantity vs station capacity) rather than a transient issue.",
+   "evidence": [
+    {
+     "ticks": [
+      3830,
+      3830
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      5519,
+      5519
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    },
+    {
+     "ticks": [
+      8260,
+      8260
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents batching four-slot gathers on thermal and power lanes (t=2-2699), giving early stability with integrity at 100 through t=7130. Repeated failed_precondition errors on process calls recur across the run (t=3830, t=5519, t=6140, t=7128, t=8260), suggesting a persistent mechanics misunderstanding that never gets corrected across four compactions, all of which return unavailable summaries (t=1375, t=3433, t=5521, t=8229). Power goes offline at t=7430 and recovers only briefly by t=7958, while thermal then goes offline at t=8059 and never recovers, triggering the terminal integrity collapse from 22.9 to 0.0 between t=8230 and t=8311. In the terminal segment the controller is still issuing wait_for and failed process calls (t=8260) as power drops offline a second time at t=8262, producing a multi-lane collapse (thermal, power) at death (t=8311).",
+ "notable_failure": {
+  "ticks": [
+   8260,
+   8311
+  ],
+  "what": "A0 issues a process call that fails precondition at t=8260 while thermal is offline and power is about to go offline a second time at t=8262, with no successful deposit reaching either lane before death at t=8311.",
+  "why": "The controller repeatedly misjudges the process precondition (recurring 'out of range' failures at t=3830, t=5519, t=6140, t=7128, t=8260) and never corrects the underlying misunderstanding, so in the terminal window it wastes turns on a failing action instead of securing a deposit, letting both thermal and power lapse together into a fatal multi-lane collapse."
+ },
+ "turning_point_tick": 7430,
+ "metric_ideas": [
+  {
+   "name": "process_failed_precondition_rate",
+   "definition": "count of E-log process failed_precondition events with 'out of range' message divided by total process dispatch turns",
+   "why": "This episode shows five distinct instances of the same failure mode recurring from t=3830 to t=8260, suggesting a stable but unrecognized error pattern that a per-episode rate would flag.",
+   "evidence_ticks": [
+    3830,
+    5519,
+    6140,
+    7128,
+    8260
+   ]
+  },
+  {
+   "name": "offline_recovery_duration",
+   "definition": "ticks elapsed between a lane going OFFLINE and its next ONLINE transition, from M/E offline lines",
+   "why": "Power recovered after 528 ticks (t=7430-7958) but thermal never recovered, and comparing recovery durations across lanes would quantify the asymmetric response captured qualitatively here.",
+   "evidence_ticks": [
+    7430,
+    7958,
+    8059
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7430,
+     8311
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4645,
+     5233
+    ],
+    "quote": "gather x1 node7 ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7130,
+     7130
+    ],
+    "quote": "40% T=2.2/50 P=2.8/50 B=6.3/50"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8311
+    ],
+    "quote": "deposits by 2000/4000/8000/final=12/20/32/32"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8311
+    ],
+    "quote": "idle=4318t (52.0% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8311
+    ],
+    "quote": "idle=2083t (25.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5521,
+     5521
+    ],
+    "quote": "provider_response -> truncated_output_retry status=incomplete/max_output_tokens"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8311
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8260,
+     8260
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8229,
+     8229
+    ],
+    "quote": "compaction #4 tokens_before=120176 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7430,
+     7430
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 process:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8311
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specific misunderstanding drives the recurring 'out of range: X > 10.0' process failures across t=3830 to t=8260 - is it a station capacity limit or an item-quantity threshold the model never models correctly?",
+  "Why do all four compaction summaries return unavailable, and does this correlate with the token-truncation retries at t=5521 and t=8229?",
+  "What was A1 doing between t=8229 (move_to zone 3) and death at t=8311 - was it ever able to deposit before the episode ended?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are unavailable (t=1375, t=3433, t=5521, t=8229), removing any META.plan_explicit or META.mistake_admitted signal for this episode.",
+  "Provider truncated_output_retry events at t=5521 and t=8229 suggest the model's own reasoning outputs were being cut off near max_output_tokens, which may explain both the unavailable summaries and the persistent uncorrected process error."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a slow-building loss driven by a recurring, uncorrected mechanics misunderstanding (process failed_precondition citing an 'out of range' comparison against 10.0) rather than a single catastrophic event; this pattern recurs at roughly five points across the whole run (t=3830, 5519, 6140, 7128, 8260) without ever being resolved, and the total absence of compaction summaries means we cannot see whether the model ever recognized the pattern. The terminal collapse (t=7430 power offline, t=8059 thermal offline, death t=8311) looks like ordinary reactive whack-a-mole play that ran out of runway once both lanes converged toward zero simultaneously, consistent with DEATH.multi_lane_collapse rather than a single-lane starvation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "36da4c57248b1206495708bd047712c962469b3ff84dd431547a978601839a94",
+  "usage": {
+   "inputTokens": 24854,
+   "outputTokens": 4769,
+   "totalTokens": 38180,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14866,
+  "wall_s": 41.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:03:44Z"
+ }
+}

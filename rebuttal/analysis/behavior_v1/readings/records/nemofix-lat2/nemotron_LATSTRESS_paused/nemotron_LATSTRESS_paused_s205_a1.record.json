@@ -1,0 +1,598 @@
+{
+ "unit_id": "nemofix-lat2/nemotron_LATSTRESS_paused/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1782,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94"
+ ],
+ "codes": [
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      490,
+      490
+     ],
+     "quote": "A0 gather(resource_node=11) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1750,
+      1750
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      628,
+      628
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition valid=false"
+    },
+    {
+     "ticks": [
+      631,
+      631
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition valid=false"
+    },
+    {
+     "ticks": [
+      1178,
+      1178
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> failed_precondition valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      628,
+      628
+     ],
+     "quote": "STALE basis t=576 showed move in flight, ended ~t=582"
+    },
+    {
+     "ticks": [
+      677,
+      677
+     ],
+     "quote": "STALE basis t=635 showed move in flight, ended ~t=656"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1530,
+      1782
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z4 move:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      1662,
+      1782
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1782,
+      1782
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1530,
+      1782
+     ],
+     "quote": "integrity 100.0->0.0 over 19 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1750,
+      1751
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [T 0.00 P 0.00 B 8.67]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      830,
+      925
+     ],
+     "quote": "A0.C10 Z0>Z4 31t | gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      1070,
+      1782
+     ],
+     "quote": "A0.C12 Z0>Z4 21t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.second_agent_not_reassigned",
+   "evidence": [
+    {
+     "ticks": [
+      1662,
+      1662
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 move:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      831,
+      1782
+     ],
+     "quote": "A1.C10 Z0>Z4 30t | gather x4 CryoCrystalx4 cryo 20u | >Z0 28t | process x4 (1 stalls) | deposit x4 power [P 15.7->22.8]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      632,
+      632
+     ],
+     "quote": "At 0.0 energy, the agent is too exhausted to gather! The description said \"At 0 energy an agent is exhausted and can only move at half speed\" but it seems gathering is also blocked when completely exhausted."
+    },
+    {
+     "ticks": [
+      666,
+      666
+     ],
+     "quote": "Agent 1 is too exhausted to process! It has only 2.625 energy, and processing costs 0.5 energy"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      712,
+      712
+     ],
+     "quote": "I've been trying to process FuelRod, but processing only works on raw resources"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      350,
+      700
+     ],
+     "quote": "dispatch=65 observe=12 wait_for=15 advance_ticks=19 get_rules=1 no_tool=16 fail=27"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.instrument_garbled_reasoning",
+   "definition": "Model output devolves into repeated non-linguistic filler tokens across multiple decision turns, producing no actionable content.",
+   "evidence": [
+    {
+     "ticks": [
+      542,
+      542
+     ],
+     "quote": "Perfect!\u0421\u0443\u0434\u0438\u1ef1u\u2026\u2026.\""
+    },
+    {
+     "ticks": [
+      1041,
+      1041
+     ],
+     "quote": "\u2026\u2026.\""
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhaustion_death_march",
+   "definition": "Agent repeatedly attempts the same gather-process cycle at zero energy for many cycles, each attempt failing with 'exhausted', with no route corrected and no rest strategy adopted.",
+   "evidence": [
+    {
+     "ticks": [
+      1136,
+      1751
+     ],
+     "quote": "A0.C13 Z0>Z4 42t | ABORTED no gather | >Z0 42t | process x0 (1 stalls) | idle 42t in 2 spans"
+    },
+    {
+     "ticks": [
+      1750,
+      1750
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [T 0.00 P 0.00 B 8.67]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened well, running a parallel gather-process-deposit loop across power, thermal and biofilter and reaching each lane above 20/30 by t=270 (t=270-369 A0.C4). An energy crisis emerged around t=490 when A0 gathered at zero energy and could not recover (t=490 'A0 gather(resource_node=11) -> exhausted'), triggering a long confused diagnostic sequence including stale dispatches and a garbled reasoning stretch at t=1041 that produced no usable content. From t=925 onward A0 became stuck in a repeating gather-fail/process-fail loop at Zone 4/0 that never resolved, with ten consecutive aborted cycles (t=1070-1782) each ending in exhausted failures. Thermal went offline at t=1530 and power followed at t=1662, and with no recovery attempt integrity bled to zero by t=1782 (t=1530-1782 'integrity 100.0->0.0 over 19 steps'). The episode ends in a multi-lane collapse driven fundamentally by an unresolved energy-management failure that the model itself misdiagnosed as a mechanics bug rather than an energy-threshold problem.",
+ "notable_failure": {
+  "ticks": [
+   925,
+   1782
+  ],
+  "what": "Agent 0 becomes permanently stuck in a repeating gather-then-process failure loop at zero energy, running ten consecutive ABORTED cycles from t=1070 to t=1782, each failing with 'exhausted', while thermal and power drain to zero and death occurs.",
+  "why": "The controller never diagnosed the true energy threshold requirement for processing (discussed inconclusively at t=632-712) and never routed Agent 0 to rest sufficiently or reassigned Agent 1 to cover the abandoned lanes, so the agent kept dispatching into a dead end while both critical lanes went offline (t=1530, t=1662) and integrity collapsed by t=1782."
+ },
+ "turning_point_tick": 925,
+ "metric_ideas": [
+  {
+   "name": "consecutive_exhausted_failures",
+   "definition": "count of consecutive dispatch turns for one agent returning 'exhausted' with no intervening successful action",
+   "why": "This episode shows a long unresolved chain of exhausted failures (t=1178 through t=1750) that never triggers a corrective rest/reassign strategy",
+   "evidence_ticks": [
+    1178,
+    1222,
+    1266,
+    1310,
+    1354,
+    1398,
+    1442,
+    1486,
+    1530,
+    1574,
+    1618,
+    1662,
+    1706,
+    1750
+   ]
+  },
+  {
+   "name": "garbled_output_turn_count",
+   "definition": "count of reasoning steps whose text consists predominantly of repeated non-lexical filler tokens",
+   "why": "t=542 and t=1041 show multi-hundred-char stretches of repeated punctuation/garbage text that likely consumed turns without contributing to decisions",
+   "evidence_ticks": [
+    542,
+    1041
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1750,
+     1782
+    ],
+    "quote": "T 0.00 P 0.00 B 8.67"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1782
+    ],
+    "quote": "slots/trip={0: 12, 1: 3, 2: 1, 3: 3, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1530,
+     1782
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     195,
+     195
+    ],
+    "quote": "raising power buffer from ~24.96 to max 29.96/30.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1782
+    ],
+    "quote": "idle=765t (42.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1782
+    ],
+    "quote": "A0 SUMMARY cycles=20"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1782
+    ],
+    "quote": "no_tool=23 fail=37"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     576,
+     576
+    ],
+    "quote": "Zone 5/6: Resources thaw-gated (require thaw>=0.50), currently inaccessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1782,
+     1782
+    ],
+    "quote": "terminal_state -> terminal_loss"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     862,
+     1091
+    ],
+    "quote": "We have been focusing on boosting the power subsystem, which has the highest drain rate and shortest runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1530,
+     1782
+    ],
+    "quote": "n_offline 0->1"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1782
+    ],
+    "quote": "outcome=loss survival=1782/3500"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the exact energy threshold for processing ever surfaced to the controller via get_rules, and why did the model's t=668 get_rules call not resolve the confusion?",
+  "What caused the garbled non-lexical output at t=542 and t=1041 (model decoding artifact, provider truncation, or something else)?",
+  "Did Agent 1's cycle end at t=831-1782 with no further dispatches, and if so was Agent 1 truly idle for the last ~950 ticks?"
+ ],
+ "instrument_concerns": [
+  "Repeated garbled/non-lexical text blocks at t=542 and t=1041 suggest a model output corruption or decoding artifact affecting reasoning quality independent of the model's actual policy.",
+  "A-1 (invalid agent id) extra_tool_call entries recur many times (t=195-560), indicating a tool-surface issue where the model attempted actions on a nonexistent agent index rather than a genuine strategic choice.",
+  "The digest's compressed/elided R sections (middle-elided reasoning) limit visibility into exact decision logic between t=577 and t=1091."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The proximate death cause is a multi-lane offline collapse (thermal then power), but the deeper failure is an unresolved agent-energy crisis starting near t=490 that consumed the remainder of the episode: repeated exhausted failures, misdiagnosed mechanics, and eventual total idling of the productive loop while both lanes drained. The controller's early play (t=0-465) was competent and matches good-practice runway balancing before the energy stall derailed everything.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a6d3a51800dde0e77ac5346040482616ee8bd47589c79ba585fbaf7ff393bfc8",
+  "usage": {
+   "inputTokens": 33347,
+   "outputTokens": 5321,
+   "totalTokens": 55142,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.1848,
+  "wall_s": 47.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:06:04Z"
+ }
+}

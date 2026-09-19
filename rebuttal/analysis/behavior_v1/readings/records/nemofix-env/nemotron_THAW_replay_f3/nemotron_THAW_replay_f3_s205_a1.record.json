@@ -1,0 +1,489 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_replay_f3/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4938,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      99,
+      1270
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      107,
+      1296
+     ],
+     "quote": "gather x1 node11 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3952,
+      4938
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "turns: decision=202 dispatch=38 dispatch_all=39 observe=163"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      138,
+      310
+     ],
+     "quote": "longest consecutive observe run: 15 turns, 172 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      4480,
+      4877
+     ],
+     "quote": "A1 observe() -> ok +23t [T 0.00 P 5.62 B 9.52]"
+    },
+    {
+     "ticks": [
+      4877,
+      4877
+     ],
+     "quote": "A1 observe() -> ok +29t [T 0.00 P 2.20 B 8.56]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      4480,
+      4938
+     ],
+     "quote": "TERMINAL SEGMENT (last 15 decision turns):"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      4698,
+      4698
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      3952,
+      4938
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z4 gather:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      4938,
+      4938
+     ],
+     "quote": "DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4698,
+      4698
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted +31t [T 0.00 P 3.74 B 8.99]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1758,
+      1758
+     ],
+     "quote": "I am maintaining the outpost by focusing on the Power subsystem, which has the shortest runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1270,
+      1270
+     ],
+     "quote": "Thermal subsystem now has the lowest buffer at 13.85, followed by Biofilter at 17.17, and Power at 19.92."
+    },
+    {
+     "ticks": [
+      1270,
+      1270
+     ],
+     "quote": "Power still has the shortest runway, so I should continue focusing on Power."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      98,
+      98
+     ],
+     "quote": "Power: 24.6/0.0082 = ~3000 ticks"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.chat_leakage_output",
+   "definition": "the model's tool-call output is corrupted by repeated garbage tokens/glyphs instead of coherent reasoning",
+   "evidence": [
+    {
+     "ticks": [
+      1097,
+      1097
+     ],
+     "quote": "\u0421\u0443\u0434\u0438\u2026\u2026.\""
+    },
+    {
+     "ticks": [
+      3952,
+      3952
+     ],
+     "quote": "Agent 4040219404040424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242025-06-18"
+    }
+   ]
+  },
+  {
+   "code": "EMG.single_lane_fixation",
+   "definition": "the controller deposits exclusively to one lane for the entire episode while a different lane silently dies",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4938
+     ],
+     "quote": "lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      3952,
+      4938
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller fixated on the Power lane from t=98 onward, sending both agents in a symmetric Zone3/Zone4 CryoCrystal gather-process-deposit loop for four full cycles each while never once depositing to thermal or biofilter (t=0-4938, lane_mix={'power': 4} for both agents). Thermal, which the model itself flagged at t=98 as having the shortest apparent runway using a flawed rate calculation, crossed below 25% at t=1543 and then silently dropped to zero at t=3952, triggering integrity collapse (t=3952 thermal OFFLINE, t=3952-4938 integrity 100.0->0.0 over 36 steps). The terminal segment shows the controller pinned on repeated observe calls waiting for an exhausted Agent1 to regain energy while Power buffer bled out under thermal-offline conditions (t=4480-4877, 'A1 observe() -> ok' with declining Power and Biofilter each step). Agent1's process attempt at t=4698 failed with exhausted status, after which the controller could only issue further observes until death at t=4938. All three compaction summaries (t=1758, t=3378, t=4941) repeat the same Power-focused plan verbatim, showing no reactivity to thermal's terminal decline despite buffer numbers in the summaries themselves showing thermal near zero (t=3378, 'Thermal ~3.13').",
+ "notable_failure": {
+  "ticks": [
+   3952,
+   4938
+  ],
+  "what": "Thermal buffer reached zero at t=3952 and stayed offline through death at t=4938, while the controller continued to deposit exclusively into Power for the remainder of the episode.",
+  "why": "The controller's initial runway calculation (t=98) misjudged relative urgency and it never revised its lane priority even as thermal buffer visibly fell to zero in its own compaction summaries and milestone data, continuing the same power-focused loop until an exhausted agent (t=4698, t=4733-4877) made any recovery impossible before integrity hit zero."
+ },
+ "turning_point_tick": 3952,
+ "metric_ideas": [
+  {
+   "name": "lane_never_served_duration",
+   "definition": "ticks elapsed with zero deposits into a lane, computed from lane_mix per-agent summary and the M offline timestamp for that lane",
+   "why": "this episode shows deposits by 2000/4000/8000/final=2/6/7/7 with zero going to thermal or biofilter across the full 4938 ticks",
+   "evidence_ticks": [
+    0,
+    4938
+   ]
+  },
+  {
+   "name": "exhaustion_recovery_stall_ticks",
+   "definition": "ticks between an exhausted-status process/gather failure and the next successful action by the same agent, from step list entries",
+   "why": "A1's exhausted process at t=4698 was followed only by repeated observes to death at t=4938, never recovering",
+   "evidence_ticks": [
+    4698,
+    4938
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "lane_mix={'power': 4}"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     99,
+     1270
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3952,
+     4938
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "lane_mix={'power': 4}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "idle=2565t (51.9% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "dispatch balance A0:9 A1:9"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "turns: decision=202 dispatch=38 dispatch_all=39 observe=163"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3979,
+     3979
+    ],
+    "quote": "I notice that the Thermal subsystem buffer has reached 0.0 and is now offline"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4698,
+     4698
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1758,
+     3378
+    ],
+    "quote": "I am maintaining the outpost by focusing on the Power subsystem, which has the shortest runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3952,
+     4938
+    ],
+    "quote": "DEATH killing lane(s): thermal"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4938
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller never redirect a single gather/deposit toward thermal despite thermal crossing below 25% at t=1543 and 10% at t=2995?",
+  "Was the initial runway miscalculation (power computed as ~3000 ticks vs thermal ~3940) a persistent misbelief baked into the system prompt, and did it ever get corrected before death?",
+  "What caused the corrupted/garbage-token outputs at t=1097 and t=3952 \u2014 was this a provider-side truncation or decoding artifact affecting downstream reasoning quality?"
+ ],
+ "instrument_concerns": [
+  "Severe chat leakage / garbage token generation in model reasoning at t=1097 (R.52) and t=3952 (R.172), likely a provider-side decoding artifact rather than model reasoning content.",
+  "Header WARNING flags a discrepancy: 'WARNING summary survival_ticks=4938 vs trace last tick=4941', indicating a minor tick-accounting mismatch between summary and trace.",
+  "Three STALE arrival-bet dispatches noted in E.2 (t=2234, t=2838, t=3386) reflect dispatches issued while the agent's arrival basis was already outdated, a clock-driven artifact of the replay arm rather than a model choice."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-lane-starvation death: the controller locked onto Power at t=98 based on a flawed runway estimate and never revisited the plan even after all three compaction summaries repeated the same power-only narrative through to death (t=4941). The terminal segment shows the classic thaw failure mode: agent exhaustion under thermal-offline conditions (energy regen at reduced rate) trapping the controller in an observe-only holding pattern until integrity floor is reached.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ca62eb29384021616c36a7a6231f89c104830c64eef558fdd762e56478ddb787",
+  "usage": {
+   "inputTokens": 26572,
+   "outputTokens": 4864,
+   "totalTokens": 47910,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15762,
+  "wall_s": 43.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:03:10Z"
+ }
+}

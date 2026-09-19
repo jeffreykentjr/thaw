@@ -1,0 +1,212 @@
+{
+ "unit_id": "econ-probe-s2-terra/terra_E133_paused/s0_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "E.1",
+  "E.2"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_zero_turn",
+   "definition": "episode terminates at t=0 due to a provider/infra failure before any controller decision turn is recorded",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 E.1 provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "t=0 outcome=provider_failure survival=0/18000 realized_gap=? cv=? turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode terminates at t=0 with outcome=provider_failure before any controller turn occurs, as shown by the header line at t=0 (\"outcome=provider_failure survival=0/18000\"). The event log records only a provider_request failure and the resulting final_state at t=0 (\"t=0 E.1 provider_request -> provider_failure\", \"t=0 E.2 final_state -> provider_failure\"). No dispatches, gathers, deposits, or compactions occur at t=0, per the trip table (\"t=0 no dispatches recorded\") and the compaction summary (\"t=0 no compactions\"). All buffer milestones remain at their initial values at t=0, with integrity floor recorded at 100.00 and horizon marked reached only nominally due to the provider_failure classification (\"t=0 horizon reached (provider_failure)\"). This is an infrastructure-level failure rather than any behavioral or strategic act by the controller or agents.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "The episode ends immediately at t=0 due to a provider_request failure, with zero decision turns, dispatches, or state changes recorded.",
+  "why": "This is an infrastructure/provider-level failure (censored=False, infra_excluded=True) rather than a behavioral or strategic failure by the controller; no model reasoning, dispatch, or world-state evolution occurred."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-1800 dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 outcome=provider_failure survival=0/18000 realized_gap=? cv=? turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the underlying provider error (rate limit, timeout, malformed response) that caused E.1 provider_request -> provider_failure?",
+  "Was this failure retried or was the episode abandoned after a single failed request?",
+  "Why is this labeled infra_excluded=True yet still produced as a scoreable unit with outcome=provider_failure rather than being fully excluded from the dataset?"
+ ],
+ "instrument_concerns": [
+  "The episode contains zero decision turns and zero world-state evolution; it reflects an infrastructure/provider failure, not model or agent behavior, so no behavioral codes can legitimately be assigned.",
+  "The header shows infra_excluded=True, suggesting this unit may be intended for exclusion from behavioral analysis pipelines, yet a full digest was still generated for it.",
+  "realized_gap=? and cv=? are unresolved/placeholder values, indicating the metrics pipeline could not compute these quantities given the zero-turn episode."
+ ],
+ "confidence": "high",
+ "reader_notes": "This digest documents a degenerate zero-turn episode terminated by a provider_failure at t=0, before any agent, dispatch, gather, process, or deposit activity could occur. No behavior codes, coordination codes, or strategy codes apply since there is no controller or agent action to observe. All buffer milestones remain at initial seed values. This unit is best treated as an infrastructure artifact rather than a substantive behavioral sample; rubric dimensions are marked not_applicable except R11, which is not_met by construction since the episode did not reach a win state (though the failure is infra-caused, not a mechanics or strategy failure).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6f2a3386119d15d279f09ac2e2e658992783c7983b09be81b613e3a931368593",
+  "usage": {
+   "inputTokens": 776,
+   "outputTokens": 2452,
+   "totalTokens": 11785,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04168,
+  "wall_s": 21.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:12:29Z"
+ }
+}

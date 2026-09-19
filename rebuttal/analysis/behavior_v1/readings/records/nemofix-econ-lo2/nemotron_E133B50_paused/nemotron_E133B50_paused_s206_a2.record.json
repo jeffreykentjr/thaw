@@ -1,0 +1,557 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_paused/s206_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 7585,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83"
+ ],
+ "codes": [
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2569,
+      2639
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [xeno5,xeno5,xeno5,xeno5]; station 1/2"
+    },
+    {
+     "ticks": [
+      5601,
+      6610
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [ore5,-,-,-]; station 0/2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2606,
+      2606
+     ],
+     "quote": "This seems to be a display issue - the available_actions shows can_process as empty, but let me try to process anyway since they should have enough energy now"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.harness_blamed",
+   "evidence": [
+    {
+     "ticks": [
+      2610,
+      2610
+     ],
+     "quote": "This might be a bug in the simulation or a specific game mechanic I'm not understanding."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3715,
+      3715
+     ],
+     "quote": "Agent 1 still shows can_process as empty, likely because they have very low energy (0.29) and processing costs 0.5 en..."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      7585,
+      7585
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      7129,
+      7129
+     ],
+     "quote": "40% T=17.4/50 P=3.0/50 B=19.6/50 I=9.2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6585,
+      6610
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [ore5,ore5,ore5,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      6288,
+      7585
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0>Z0@0.45 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      6288,
+      7128
+     ],
+     "quote": "power OFFLINE 840t | at onset: A0 R0>Z0@0.45 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      7128,
+      7585
+     ],
+     "quote": "power back ONLINE (offline since t=6288)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      1140,
+      1944
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      3739,
+      4358
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      4359,
+      4964
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7585
+     ],
+     "quote": "A0 SUMMARY cycles=8 slots/trip={1: 4, 3: 1, 4: 3} lane_mix={'power': 4, 'thermal': 15}"
+    },
+    {
+     "ticks": [
+      0,
+      7585
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={0: 1, 1: 3, 4: 3} lane_mix={'power': 7, 'biofilter': 8}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      2783,
+      2783
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=2910)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1490,
+      1522
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition [gathered 5 units] valid=false"
+    },
+    {
+     "ticks": [
+      5637,
+      5672
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      4359,
+      4965
+     ],
+     "quote": "A1.C5 Z0>Z3 200t | gather x1 CryoCrystal cryo 20u | >Z0 200t | process x1 | deposit x1 power [P 4.3->7.3]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_exhaustion_cascade",
+   "definition": "An agent enters a repeated exhausted-state loop that blocks process/deposit for hundreds of ticks despite regenerating energy, driven by stale basis reads.",
+   "evidence": [
+    {
+     "ticks": [
+      2569,
+      3737
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [xeno5,xeno5,xeno5,xeno5]"
+    },
+    {
+     "ticks": [
+      5601,
+      6610
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted] | at Z0; inv [ore5,-,-,-]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear plan naming power as the shortest-runway lane at t=1 and split lanes between agents (A0 thermal/power, A1 power/biofilter), but by t=2569 agent 1 fell into a long exhausted-state loop that the model repeatedly misdiagnosed as a display bug rather than an energy mechanic (t=2606, t=2610). A second, longer exhaustion episode struck agent 0 from t=5601 to t=6610, during which power drained to zero and went offline at t=6288 for 840 ticks before a brief recovery at t=7128. The recovery was short-lived: power went offline again at the terminal tick and integrity collapsed from 9.2 to 0.0 in a single step at t=7585, ending the episode in DEATH.single_lane_starvation(power). Throughout the exhaustion episodes the model kept retrying the same failing action (t=6585-6610 exhausted then failed deposit loop) instead of reallocating the healthy agent, wasting the final service loop before death.",
+ "notable_failure": {
+  "ticks": [
+   5601,
+   6610
+  ],
+  "what": "Agent 0 becomes stuck in a repeated exhausted-state loop for over 1000 ticks while power drains to zero and offline, and the controller repeatedly misattributes this to a display bug rather than adjusting strategy (e.g. reallocating agent 1 fully to power).",
+  "why": "The model's misbelief about the mechanics (thinking energy display lagged reality) caused it to keep retrying process/deposit calls that failed with 'exhausted', burning turns and simulated time it did not have while the binding power lane crossed zero and integrity began bleeding."
+ },
+ "turning_point_tick": 5601,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_loop_duration",
+   "definition": "sum of consecutive ticks where an agent's dispatch returns 'exhausted' with energy above the process/gather cost threshold, computed from E-log entries",
+   "why": "This episode shows two multi-hundred-tick exhaustion episodes (t=2569-3737, t=5601-6610) that directly preceded the lethal power offline interval",
+   "evidence_ticks": [
+    2569,
+    3737,
+    5601,
+    6610
+   ]
+  },
+  {
+   "name": "misdiagnosis_persistence_turns",
+   "definition": "count of consecutive R-section reasoning steps that attribute a mechanics failure to a 'bug' or 'display issue' rather than adjusting the dispatch",
+   "why": "The model spent many turns (t=2606-2640, t=5634-5672) hypothesizing a UI bug instead of waiting longer or reallocating tasks, wasting decision economy",
+   "evidence_ticks": [
+    2606,
+    2610,
+    2640,
+    5634,
+    5672
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7129,
+     7129
+    ],
+    "quote": "40% T=17.4/50 P=3.0/50 B=19.6/50 I=9.2"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3739,
+     4358
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6288,
+     7128
+    ],
+    "quote": "power OFFLINE 840t | at onset: A0 R0>Z0@0.45 move:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7585
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7585
+    ],
+    "quote": "A0 SUMMARY cycles=8 slots/trip={1: 4, 3: 1, 4: 3} lane_mix={'power': 4, 'thermal': 15} mean_cycle=947t idle=2569t (33.9% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:20 A1:20"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7585
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7585
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5400,
+     7200
+    ],
+    "quote": "dispatch=55 observe=10 wait_for=37 advance_ticks=1 get_rules=0 no_tool=4 fail=36"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5670,
+     5670
+    ],
+    "quote": "Agent 0's exhausted state appears to be a persistent issue that may require specific action sequences to resolve."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6288,
+     7585
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.64 move:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7585
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 'exhausted' state genuinely a mechanics bug (energy not being credited to non-move actions) or a stale observation basis that the digest cannot fully resolve?",
+  "Why did agent 0's exhausted loop from t=5601-6610 not resolve with energy above the stated process cost of 0.5, per the model's own readings (e.g. 5.1, 10.35 energy)?",
+  "What was the exact energy regeneration rate at zone 0 versus in transit, to confirm whether the model's misbelief about a display bug was itself caused by a genuine mismatch between reported energy and actionability?"
+ ],
+ "instrument_concerns": [
+  "The repeated 'exhausted' failures with reported energy above apparent thresholds (e.g. t=5634 energy 5.1, t=6591 similar) suggest either a genuine mechanics quirk or a stale-basis display issue that the digest does not fully resolve, and the model's own narration repeatedly calls this a possible bug (t=2610, t=5637).",
+  "Two no_tool_call events (t=4965, t=5250) with malformed function-call text ('</parameter></function></tool_call>') indicate a tool-formatting glitch rather than a deliberate model choice."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode's dominant story is an apparent energy/exhaustion mechanics issue that consumed most of the middle third of the run (t=2569-3737 and t=5601-6610), which the model repeatedly misattributed to a UI/display bug rather than reallocating agent 1 to cover for the stuck agent 0. The digest does not make clear whether this was a genuine simulation bug or a stale-basis artifact; this should be checked against raw trace/energy fields before drawing firm conclusions about model competence versus harness artifact.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6c559279d6a6876ef147b2097b6b36ee3c70d719cdb19f09946005da0bfb888a",
+  "usage": {
+   "inputTokens": 24632,
+   "outputTokens": 5244,
+   "totalTokens": 46350,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 16474,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 16474
+    }
+   ]
+  },
+  "usd": 0.21433,
+  "wall_s": 48.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:00:25Z"
+ }
+}

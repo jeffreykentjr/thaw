@@ -1,0 +1,258 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6976,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A. CELL AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "t=0-6976 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "t=0-6976 idle fraction median: 0.528"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_seed_collapse",
+   "definition": "all seeds in a cell die at the identical terminal tick with identical deposit and idle statistics, indicating a deterministic scripted failure mode rather than stochastic variation.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "t=0-6976 seed=1 outcome=loss first_offline=power deposits={'2000': 8, '4000': 20, '8000': 32, '18000': 32} cycle_med=1344 idle=0.528"
+    },
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "t=0-6976 seed=3 outcome=loss first_offline=power deposits={'2000': 8, '4000': 20, '8000': 32, '18000': 32} cycle_med=1344 idle=0.528"
+    }
+   ]
+  }
+ ],
+ "narrative": "This cell aggregate reports three seeds of the heuristic controller on FLOODR3, all of which end in loss at t=6976 with power as the first-offline lane (t=0-6976). Deposit counts by tick bucket are identical across seeds, reaching 32 by t=8000 and staying flat through t=18000, meaning no further deposits occurred after roughly t=8000 despite the horizon extending further. The median cycle length is 1344t and idle fraction is 0.528 (t=0-6976), suggesting the agents spent over half of ticks idle, consistent with a stalled or flood-blocked route. The uniform outcome across all three seeds (t=0-6976) points to a deterministic failure triggered by the flood mechanic rather than seed-specific variance.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   6976
+  ],
+  "what": "All three seeds show power going offline first and the episode terminating at t=6976 with deposits flat after t=8000.",
+  "why": "The digest shows only aggregate statistics, but the identical first_offline=power across seeds and the plateaued deposit counts indicate the heuristic could not resupply the power lane, likely due to a flood-route obstruction preventing timely trips."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "post_bottleneck_deposit_rate",
+   "definition": "deposits per 1000 ticks after the first-offline event, computed from the deposits-by-tick field",
+   "why": "the deposit counts stall between t=8000 and t=18000 in this aggregate, showing zero further deposits after the lane went offline",
+   "evidence_ticks": [
+    8000,
+    18000
+   ]
+  },
+  {
+   "name": "idle_fraction_by_lane_status",
+   "definition": "idle fraction split into pre- and post-offline windows using the M offline tick and the cycle table",
+   "why": "the median idle fraction of 0.528 aggregates over the whole episode and could mask a sharp idle spike coincident with the flood or offline event",
+   "evidence_ticks": [
+    0,
+    6976
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 idle fraction median: 0.528"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8000,
+     18000
+    ],
+    "quote": "t=0-6976 deposits-by-tick median: 2000:8 4000:20 8000:32 18000:32"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 survival min/p25/median/p75/max=6976/6976/6976/6976/6976"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 cycle=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k32"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k32"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 idle fraction median: 0.528"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 errors=0 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 cell=behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k32"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "t=0-6976 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What tick did the flood window open and close relative to the power lane's offline event?",
+  "Were the agents physically stuck at zone 3 or waiting at the outpost during the idle fraction of 0.528?",
+  "Did the heuristic attempt the z0->z5->z3 bypass at all, or was it blind to the flood?",
+  "Why do deposits stop increasing after t=8000 even though the horizon nominally extends to t=18000, given that the episode terminated at t=6976?"
+ ],
+ "instrument_concerns": [
+  "The digest is a cell aggregate only; no per-tick trip table (T), event log (E), or controller turn (C) sections are present, so no cycle- or event-level codes can be cited.",
+  "Deposit bins extend to 2000/4000/8000/18000 even though terminal_tick is 6976, suggesting the deposits-by-tick field may be a fixed reporting schedule rather than truncated at actual episode length, which could misrepresent late-episode deposit activity.",
+  "All three seeds report byte-identical statistics, which may indicate a deterministic scripted controller with no seed-driven variance rather than a instrumentation artifact, but this cannot be distinguished from the aggregate alone."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest contains only the cell-aggregate (A) section with no cycle table, event log, controller-turn, compaction summary, or reasoning sections. Per-agent, per-cycle, and per-event codes cannot be cited because no A<agent>.C<n> or E.<n> segments appear in the digest; the coverage attestation reflects this. All codes and rubric verdicts are drawn strictly from the aggregate fields shown.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6b5f3752e8333a108d1414d62d19010188a1ab82fb84dc4e7e68a50efc411ce6",
+  "usage": {
+   "inputTokens": 476,
+   "outputTokens": 3075,
+   "totalTokens": 12108,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05012,
+  "wall_s": 27.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:11:44Z"
+ }
+}

@@ -1,0 +1,487 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_replay_f3/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5512,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      47,
+      1376
+     ],
+     "quote": "t=47-1376 A0.C1 Z0>Z3 200t | gather x1 node11 cryo 5u"
+    },
+    {
+     "ticks": [
+      56,
+      2205
+     ],
+     "quote": "t=56-2205 A1.C1 Z0>Z1 277t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5512
+     ],
+     "quote": "t=0-5512 A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      5512
+     ],
+     "quote": "t=0-5512 A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      1162,
+      1162
+     ],
+     "quote": "t=1162 E.5 A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      5191,
+      5191
+     ],
+     "quote": "t=5191 A1 process(input_slot=0,station=0) -> started +37t STALE(arrival_bet,age=37) [T 3.04 P 0.00 B 8.06]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_freeze_stranding",
+   "evidence": [
+    {
+     "ticks": [
+      5060,
+      5060
+     ],
+     "quote": "t=5060 A1 observe() -> ok +55t [T 3.70 P 0.00 B 8.36]"
+    },
+    {
+     "ticks": [
+      5005,
+      5005
+     ],
+     "quote": "t=5005 E.20 route R3 traversable True->False"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      5060,
+      5352
+     ],
+     "quote": "t=5060 R.199 | Agent 0 is currently at 58.5% progress on route 3 and is now stuck due to flooding."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5512
+     ],
+     "quote": "t=0-5512 unit_id=nemofix-env/nemotron_FLOODR3_replay_f3/s202_a1"
+    },
+    {
+     "ticks": [
+      0,
+      5512
+     ],
+     "quote": "t=0-5512 outcome=loss survival=5512/18000 realized_gap=117.35 cv=0.86 turns: decision=209 dispatch=43 dispatch_all=43 observe=162 clock=0 get_rules=0 no_tool=3 fail=4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      5060,
+      5312
+     ],
+     "quote": "t=5090 A1 observe() -> ok +30t [T 3.55 P 0.00 B 8.29]"
+    },
+    {
+     "ticks": [
+      5126,
+      5126
+     ],
+     "quote": "t=5126 A1 observe() -> ok +36t [T 3.37 P 0.00 B 8.21]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      5512,
+      5512
+     ],
+     "quote": "t=5512 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4592,
+      5512
+     ],
+     "quote": "t=4592-5512 E.17 integrity 93.3->0.0 over 31 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1748,
+      1748
+     ],
+     "quote": "t=1748 S.1 | Agent 0 handles power subsystem (CryoCrystal \u2192 FuelRod), Agent 1 handles thermal subsystem (GeothermalOre \u2192 HeatCell)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1376,
+      1376
+     ],
+     "quote": "t=1376 R.62 | This means agent 0's FuelRod from processing the CryoCrystal was lost or not properly deposited."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4156,
+      4214
+     ],
+     "quote": "t=4156-4214 power OFFLINE 58t | at onset: A0 Z0 process, A1 R0>Z0@0.95 move:pending"
+    },
+    {
+     "ticks": [
+      4592,
+      5512
+     ],
+     "quote": "t=4592-5512 power OFFLINE until death/horizon | at onset: A0 R3 move, A1 R0>Z1@0.52 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3555,
+      3555
+     ],
+     "quote": "t=3555 power first < 10% of max (4.85/50)"
+    },
+    {
+     "ticks": [
+      4429,
+      4592
+     ],
+     "quote": "t=4429 A0 move_to(target_zone=3) -> pending +33t [T 6.85 P 1.22 B 9.81]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_binding_carrier_stranded_by_flood",
+   "definition": "the sole carrier serving the binding (power) lane is caught mid-transit by a flood, leaving no other route to refill that lane while it drains to zero.",
+   "evidence": [
+    {
+     "ticks": [
+      5005,
+      5352
+     ],
+     "quote": "t=5352 R.208 | But first, let me check if the flood on route 3 has cleared yet, so Agent 0 can continue its journey"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean role split at t=46 with Agent 0 assigned to power via CryoCrystal in zone 3 and Agent 1 to thermal via GeothermalOre in zone 1, correctly reasoning at t=46 that power had the shortest runway. Early mechanics errors cost time: a slot misread caused a failed deposit at t=1162 that the model wrongly attributed to lost inventory (t=1376), and repeated out-of-range process failures occurred at t=352 and t=2549 from processing away from the outpost. Power first went offline at t=4156 for 58 ticks and recovered briefly at t=4214, but the second collapse beginning at t=4592 proved fatal when the flood closed route 3 at t=5005 while Agent 0, power's sole carrier, was mid-transit at 58.5% progress (t=5060), stranding the FuelRod delivery. From t=5060 to t=5352 the controller polled repeatedly with observes waiting for the flood to clear rather than reassigning Agent 1 to power or seeking an alternate route, and integrity bled out from 93.3 to 0.0 between t=4592 and t=5512, ending the episode in a loss at t=5512.",
+ "notable_failure": {
+  "ticks": [
+   5005,
+   5512
+  ],
+  "what": "Route 3 flooded at t=5005 while Agent 0 was mid-transit carrying the power-restoring FuelRod cargo, stranding it (t=5060: 'Agent 0 is currently at 58.5% progress on route 3 and is now stuck due to flooding') and leaving power offline until death.",
+  "why": "Power was the single carrier lane and the controller had no contingency (no reassignment of Agent 1 to power, no detour) once the flood closed the only route to the power resource node, so the lane never recovered and integrity drained to zero by t=5512."
+ },
+ "turning_point_tick": 5005,
+ "metric_ideas": [
+  {
+   "name": "single_carrier_flood_exposure",
+   "definition": "for lanes served by exactly one agent, the fraction of that lane's runway consumed while its carrier is stranded by a flood (computed from route traversable flags and agent in-transit state versus lane buffer decline)",
+   "why": "this episode shows power dying specifically because its sole carrier was frozen on the flooded route while the other agent kept servicing a healthy lane",
+   "evidence_ticks": [
+    5005,
+    5060,
+    5512
+   ]
+  },
+  {
+   "name": "post_recovery_relapse_gap",
+   "definition": "ticks between an offline interval's end and the next offline onset for the same lane",
+   "why": "power recovered at t=4214 only to relapse permanently at t=4592, a short 378-tick gap indicating the fix was not durable",
+   "evidence_ticks": [
+    4214,
+    4592
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5352,
+     5352
+    ],
+    "quote": "t=5352 30% T=2.2/50 P=0.0/50(OFF) B=7.7/50 I=15.9"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5512
+    ],
+    "quote": "t=0-5512 A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5352,
+     5352
+    ],
+    "quote": "t=5352 30% T=2.2/50 P=0.0/50(OFF) B=7.7/50 I=15.9"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5512
+    ],
+    "quote": "t=0-5512 deposits by 2000/4000/8000/final=2/5/8/8"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5512
+    ],
+    "quote": "t=0-5512 A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 5} mean_cycle=1092t idle=2825t (51.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "t=3600-5400 dispatch=15 observe=56 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:7 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5512
+    ],
+    "quote": "t=0-5512 outcome=loss survival=5512/18000 realized_gap=117.35 cv=0.86 turns: decision=209 dispatch=43 dispatch_all=43 observe=162 clock=0 get_rules=0 no_tool=3 fail=4"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5060,
+     5060
+    ],
+    "quote": "t=5060 R.199 | Agent 0 is currently at 58.5% progress on route 3 and is now stuck due to flooding."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     352,
+     352
+    ],
+    "quote": "t=352 E.3 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3789,
+     3789
+    ],
+    "quote": "t=3789 S.2 | I've established a stable loop: Agent 0 repeatedly gathers CryoCrystal in zone 3, processes it at the outpost into FuelRod, and deposits it to the power buffer."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4156,
+     4156
+    ],
+    "quote": "t=4156 integrity first < 100 (99.00)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5512
+    ],
+    "quote": "t=0-5512 unit_id=nemofix-env/nemotron_FLOODR3_replay_f3/s202_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there any alternate route (e.g., the FLOODR3 z0->z5->z3 bypass route 7) available for Agent 0 or Agent 1 to reach zone 3 or the power resource once route 3 flooded, and did the controller ever query it?",
+  "Did the harness display a can_process or can_deposit flag during the flood freeze that the model failed to act on, or was Agent 0 genuinely immobilized with no valid action?",
+  "What was the exact cause of the t=1162 slot-empty deposit failure \u2014 was FuelRod actually auto-lost, or misrouted to a different slot the digest does not show?"
+ ],
+ "instrument_concerns": [
+  "The digest's flood mechanic description at t=5060 (agent freezes and must be reissued a Move) is quoted from R.199 model reasoning, not confirmed independently in the E log with a matching move-reissue attempt before death, so it is unclear whether the controller ever tried the bypass route.",
+  "STALE flags occur at t=4138 and t=5191 but the digest header (E.2) reports only 2/47 stale dispatch turns with 0 failures among stale, suggesting these stale dispatches succeeded rather than failed, which weakens confidence in coding them as ERR.stale_dispatch_failed."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a FLOODR3 config loss where the proximate cause is not model incompetence in the standard sense (role split, lane prioritization, and plan continuity across three compactions were all sound) but a structural single-point-of-failure: only Agent 0 served the power lane, and when the flood froze it mid-transit at t=5005 there was no fallback since Agent 1 stayed committed to thermal. The model's own narration shows it understood the situation correctly (t=5060, t=5090, t=5252) but had no tool or plan to reassign Agent 1 or reroute Agent 0, consistent with ADAPT.flood_wait rather than ADAPT.flood_detour or flood_blind. Whether a bypass route (route 7 / zone 5) was even accessible from this position is not settled by the digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d91571ecad6fcf87b25c7f767db5e28945eaab9a150946576d63bbcdbaab1375",
+  "usage": {
+   "inputTokens": 23672,
+   "outputTokens": 5505,
+   "totalTokens": 45651,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.33999,
+  "wall_s": 49.0,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for META.plan_explicit: t=1748 S.1 | Agent 0 handles power subsystem (CryoCrystal \u2192 "
+  ],
+  "read_at": "2026-09-10T22:59:38Z"
+ }
+}

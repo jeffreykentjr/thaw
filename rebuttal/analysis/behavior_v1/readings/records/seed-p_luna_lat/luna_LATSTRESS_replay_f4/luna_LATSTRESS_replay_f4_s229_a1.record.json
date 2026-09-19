@@ -1,0 +1,422 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f4/s229_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1402,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      69,
+      133
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      81,
+      133
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      800,
+      1231
+     ],
+     "quote": "gather x1 node8 xeno"
+    },
+    {
+     "ticks": [
+      753,
+      1402
+     ],
+     "quote": "gather x2 node8x2 xeno 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1402
+     ],
+     "quote": "lane_mix={'thermal': 4, 'biofilter': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1402
+     ],
+     "quote": "lane_mix={'power': 6, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1402
+     ],
+     "quote": "idle=1071t (76.4% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1402
+     ],
+     "quote": "idle=1159t (82.7% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 27/44 dispatch turns (basis action already ended: 24; arrival bets while basis showed en route: 3; failed among stale: 0; basis age p50=39 max=191 ticks)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1257,
+      1257
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      943,
+      1402
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z1 gather"
+    },
+    {
+     "ticks": [
+      1354,
+      1402
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      943,
+      1402
+     ],
+     "quote": "n_offline 0->1"
+    },
+    {
+     "ticks": [
+      0,
+      1402
+     ],
+     "quote": "lane_mix={'power': 6, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1402,
+      1402
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      943,
+      1402
+     ],
+     "quote": "integrity 100.0->0.0 over 16 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1257,
+      1257
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition valid=false +25t"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_stale_dispatch_rate_under_replay",
+   "definition": "A large fraction (over half) of dispatch turns in a replay arm are flagged STALE due to the basis action already having ended before the controller acted on it.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 27/44 dispatch turns (basis action already ended: 24; arrival bets while basis showed en route: 3; failed among stale: 0; basis age p50=39 max=191 ticks)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran power-lane deposits through A1 while thermal and biofilter lagged, and by t=943 power went offline with both agents mid-gather at Z1, marking the first offline interval that never recovered. Idle spans dominate both agents' cycles: A0 idle 1071t (76.4%) and A1 idle 1159t (82.7%) of the 1402-tick survival, reflecting heavy latency cost per dispatch under the replay clock. Stale dispatches piled up throughout, with 27 of 44 dispatch turns flagged STALE (basis age up to 191 ticks at t=1231), showing the controller repeatedly acting on outdated state. Thermal followed power offline at t=1354, triggering the terminal integrity collapse to 0 by t=1402, with a failed process at t=1257 compounding the terminal segment's inefficiency. No compaction occurred (t=0 no compactions), so the loss cannot be attributed to memory failure but rather to command latency and lane imbalance across the episode.",
+ "notable_failure": {
+  "ticks": [
+   943,
+   1402
+  ],
+  "what": "Power buffer reached 0 at t=943 and never recovered; thermal followed at t=1354, producing a multi-lane collapse that killed the outpost by t=1402.",
+  "why": "Both agents were gathering at Z1 when power went offline (t=943 agents: A0 Z1 gather:started, A1 Z1 gather), indicating neither agent was dispatched to service the power lane in time; combined with high stale-dispatch rates (27/44) the controller's decisions were consistently based on outdated world state, delaying corrective deposits."
+ },
+ "turning_point_tick": 943,
+ "metric_ideas": [
+  {
+   "name": "stale_dispatch_fraction",
+   "definition": "STALE-flagged dispatch turns divided by total dispatch turns, from the E.2 summary line",
+   "why": "This episode shows 27/44 (61%) of dispatches were stale, a very high fraction plausibly explaining the missed power-lane refill at t=943",
+   "evidence_ticks": [
+    0,
+    943,
+    1231
+   ]
+  },
+  {
+   "name": "idle_fraction_by_agent",
+   "definition": "idle ticks / survival ticks per agent, from the T summary lines",
+   "why": "Both agents show idle fractions above 75%, suggesting the replay clock's latency cost dominated productive time and correlates with the lane collapse",
+   "evidence_ticks": [
+    0,
+    1402
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     943,
+     1402
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z1 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     69,
+     752
+    ],
+    "quote": "gather x4 node7x4 ore 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1040,
+     1040
+    ],
+    "quote": "t=1040 30% T=4.0/30 P=0.0/30(OFF) B=8.5/30 I=85.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "idle=1071t (76.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 27/44 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1257,
+     1257
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [input slot does not contain a raw resource] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1402,
+     1402
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1402
+    ],
+    "quote": "mean_cycle=666t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the specific dispatch delays that produced STALE ages up to 191 ticks (t=1231)?",
+  "Was the failed_precondition at t=1257 caused by a slot misread or a genuine empty input slot?",
+  "Why did A1 remain gathering at Z1 (power lane node) through the power offline event at t=943 rather than being redirected?"
+ ],
+ "instrument_concerns": [
+  "High STALE flag rate (27/44 dispatches, E.2) suggests the replay clock's latency mechanics may be substantially degrading decision quality independent of model competence, complicating attribution of the loss to controller strategy versus harness-induced staleness.",
+  "The 'A1.C2' idle span end tick for the trip is marked with '?t' (>Z0 ?t), indicating an incomplete or truncated field in the trip table."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, single-offline-interval-cascading-to-death episode under LATSTRESS replay conditions with high latency cost (realized_gap=30.44 vs ~8.8 certified holdable gap), making most rubric failures likely attributable to the clock/latency regime rather than purely to controller strategy. No compactions occurred, so R4 and R10 are not_applicable. R8 is not_applicable since this is not a THAW or FLOODR3 config.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "923014c6b647b7052b77fa8e2db04a77f7963ee61f60b83781b19253db60ec4f",
+  "usage": {
+   "inputTokens": 6787,
+   "outputTokens": 4023,
+   "totalTokens": 19367,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08327,
+  "wall_s": 35.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:30:49Z"
+ }
+}

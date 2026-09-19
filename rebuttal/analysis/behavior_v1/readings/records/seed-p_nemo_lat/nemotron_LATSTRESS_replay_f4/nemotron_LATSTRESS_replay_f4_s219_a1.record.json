@@ -1,0 +1,432 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s219_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1032,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      635
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      85,
+      667
+     ],
+     "quote": "gather x1 node9 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      635,
+      635
+     ],
+     "quote": "t=635 A0 move_to(target_zone=3) -> pending +48t [T 6.74 P 2.97 B 12.98]"
+    },
+    {
+     "ticks": [
+      636,
+      636
+     ],
+     "quote": "power first < 10% of max (2.97/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 1, 'power': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=825t (79.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=847t (82.1% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=825t (79.9% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      735,
+      1032
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z3 move, A1 Z4 move:success"
+    },
+    {
+     "ticks": [
+      943,
+      1032
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R3>Z0@0.09 move:pending, A1 Z4 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1032,
+      1032
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      735,
+      1032
+     ],
+     "quote": "integrity 100.0->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      942,
+      942
+     ],
+     "quote": "t=942 A0 move_to(target_zone=0) -> pending +54t [T 0.00 P 0.00 B 9.59]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "turns: decision=32 dispatch=16 dispatch_all=16 observe=16"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      66,
+      66
+     ],
+     "quote": "Power has the shortest runway (buffer/drain rate \u2248 23.86/0.03936 \u2248 606 ticks), followed by thermal (\u2248804 ticks), then biofilter (\u22481782 ticks)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      779,
+      779
+     ],
+     "quote": "This means processing will now take 10 ticks instead of 5."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.trip_overrun_into_offline",
+   "definition": "an agent commits to a full gather-return round trip while a lane is already at critical low buffer, arriving too late as that lane goes offline mid-trip.",
+   "evidence": [
+    {
+     "ticks": [
+      635,
+      735
+     ],
+     "quote": "t=635 A0 move_to(target_zone=3) -> pending +48t [T 6.74 P 2.97 B 12.98]"
+    },
+    {
+     "ticks": [
+      735,
+      735
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z3 move, A1 Z4 move:success"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a slow, alternating observe/dispatch loop that only completed two full gather-process-deposit cycles per agent by t=1032, with A0 idle 825t (79.9%) and A1 idle 847t (82.1%) of the episode's survival. Power dropped below 25% by t=448 and below 10% by t=636, yet the controller committed both agents to a fresh CryoCrystal gathering trip starting at t=635 rather than triaging the imminent power collapse, and power went OFFLINE at t=735 while both agents were still mid-transit. Thermal followed the same pattern, going OFFLINE at t=943 while A0 was still moving back to zone 0 (R3>Z0@0.09) and A1 was gathering at zone 4. With two lanes offline simultaneously by t=943, integrity drained from 100.0 at t=735 to 0.0 by t=1032, ending the episode in a multi-lane collapse (thermal, power) at t=1032, only 1032 of 3500 horizon ticks survived.",
+ "notable_failure": {
+  "ticks": [
+   635,
+   943
+  ],
+  "what": "At t=635 both agents were dispatched on a new outbound gather trip (A0 to zone 3, A1 to zone 4) while power buffer was already at 2.97/30 (under 10%), and the round trip did not complete before power hit 0 at t=735 and thermal hit 0 at t=943, leaving both agents in transit or gathering rather than depositing when the offlines occurred.",
+  "why": "The high realized decision gap (p50=30, p90=44, max=54 per E.1) combined with slow full-cycle turnaround meant the controller could not react to the critical power runway in time; it kept executing the planned gather-return-process-deposit sequence instead of expediting a deposit before departure, producing cascading dual-lane offline and integrity collapse."
+ },
+ "turning_point_tick": 635,
+ "metric_ideas": [
+  {
+   "name": "pre_departure_runway_ratio",
+   "definition": "buffer/drain_rate for the lane being served, sampled at the tick of the departing move_to dispatch, compared against expected round-trip duration",
+   "why": "at t=635 power runway was already under one round trip (about 75 ticks vs ~2.97/0.03936\u224875t) yet the controller still dispatched a full gather trip instead of a shortcut deposit",
+   "evidence_ticks": [
+    635,
+    735
+   ]
+  },
+  {
+   "name": "dual_offline_onset_gap",
+   "definition": "ticks between first lane offline and second lane offline (from M offline lines)",
+   "why": "episode shows only 208 ticks (735 to 943) between power and thermal going offline, a rapid cascade metric worth tracking across episodes",
+   "evidence_ticks": [
+    735,
+    943
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     735,
+     1032
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z3 move, A1 Z4 move:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     67,
+     635
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     636,
+     636
+    ],
+    "quote": "power first < 10% of max (2.97/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "idle=825t (79.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "latency_advanced_ticks p50=30 p90=44 max=54 over 32 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "config=latstress_1x arm=replay"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1032,
+     1032
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "mean_cycle=482t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there a faster deposit-only action available at t=635 that the controller could have chosen instead of a full gather round trip, given power's critical runway?",
+  "Did the controller's system prompt or tool surface expose runway/drain arithmetic directly, or did it have to compute it manually each turn (as shown in R.21, R.22)?",
+  "What was the exact per-turn latency distribution driving the 30-54 tick advances, and was this fixed by the harness (replay arm) independent of model choice?"
+ ],
+ "instrument_concerns": [
+  "The digest's A1.C2 line shows '>Z0 ?t' with a missing return-trip duration, suggesting a minor extraction gap in the trip table.",
+  "No compaction occurred in this short 1032-tick episode, so META.summary_unavailable and R10 could not be meaningfully evaluated.",
+  "Nemotron reasoning (R section) shows the model correctly computing runway estimates but the controller loop still failed to act on them in time, suggesting the bottleneck was latency/turn cost rather than reasoning quality."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear latency-driven death: the model's stated plan and runway reasoning (R.21, R.22, R.30) were mechanically correct, but the replay arm's per-turn tick cost (E.1 p50=30, p90=44) meant that by the time the controller recognized power was critical at t=635, it committed to a trip that could not close the gap before offline. Both lanes collapsed within ~208 ticks of each other (t=735 to t=943), and integrity bled from 100 to 0 in under 300 ticks, consistent with LAT.death_spiral. Idle fractions near 80% for both agents reflect time lost to observe/deliberation turns under the realized gap regime, not to voluntary idling.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "70c1af325c5187752189f7e665b078691e08e0a8e2ed6021b604027cee1c3581",
+  "usage": {
+   "inputTokens": 9193,
+   "outputTokens": 4384,
+   "totalTokens": 22134,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09591,
+  "wall_s": 39.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:41:17Z"
+ }
+}

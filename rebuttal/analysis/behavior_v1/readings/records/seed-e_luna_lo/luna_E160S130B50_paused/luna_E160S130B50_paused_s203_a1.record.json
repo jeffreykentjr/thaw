@@ -1,0 +1,682 @@
+{
+ "unit_id": "seed-e_luna_lo/luna_E160S130B50_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 15227,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "S.5",
+  "S.6",
+  "S.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3250,
+      4075
+     ],
+     "quote": "t=3250-4075 A0.C5 Z0>Z1 268t | gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      5576,
+      6149
+     ],
+     "quote": "t=5576-6149 A1.C7 Z0>Z3 190t | gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1368,
+      2486
+     ],
+     "quote": "t=1368-2486 A1.C2 Z0>Z3 191t | gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      2487,
+      3248
+     ],
+     "quote": "t=2487-3248 A1.C3 Z0>Z3 191t | gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      15227
+     ],
+     "quote": "t=0-15227 A1 SUMMARY cycles=17 slots/trip={1: 2, 2: 4, 4: 11} lane_mix={'power': 44, 'biofilter': 8, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      10161,
+      11466
+     ],
+     "quote": "t=10161-11466 A1.C12 Z0>Z3 190t | gather x4 node10x4 cryo 20u | >Z0 190t | process x4 | deposit x4 power"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      2488,
+      3249
+     ],
+     "quote": "t=2488-3249 A0.C4 Z0>Z1 268t | gather x4 node7x2 node8x2 ore/xeno 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      6021,
+      6021
+     ],
+     "quote": "t=6021 power first < 10% of max (4.75)"
+    },
+    {
+     "ticks": [
+      5576,
+      6149
+     ],
+     "quote": "t=5576-6149 A1.C7 Z0>Z3 190t | gather x4 node10x4 cryo 20u | >Z0 190t | process x4 | deposit x4 power [P 4.4->15.5]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      13501,
+      13501
+     ],
+     "quote": "t=13501 thermal first < 10% of max (4.99/50)"
+    },
+    {
+     "ticks": [
+      13342,
+      13955
+     ],
+     "quote": "t=13342-13955 A0.C11 Z0>Z2 159t | gather x3 node9x3 ore 15u | >Z0 159t | process x3 | deposit x3 thermal [T 2.7->8.3]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      15227
+     ],
+     "quote": "t=0-15227 A0 SUMMARY cycles=12 slots/trip={0: 1, 1: 2, 3: 1, 4: 8} lane_mix={'thermal': 25, 'biofilter': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      15227
+     ],
+     "quote": "t=0-15227 A1 SUMMARY cycles=17 slots/trip={1: 2, 2: 4, 4: 11} lane_mix={'power': 44, 'biofilter': 8, 'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      15227
+     ],
+     "quote": "mean_cycle=1268t idle=6798t (44.6% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      6151,
+      10702
+     ],
+     "quote": "idle 3802t in 3 spans (long: t=7073-10702)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      15227
+     ],
+     "quote": "turns: decision=568 dispatch=325 dispatch_all=326 observe=8 clock=234 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      5400,
+      7200
+     ],
+     "quote": "t=5400-7200 dispatch=51 observe=0 wait_for=13 advance_ticks=23"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 dispatch=39 observe=2 wait_for=0 advance_ticks=30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 11/326 dispatch turns (basis action already ended: 2; arrival bets while basis showed en route: 9; failed among stale: 0; basis age p50=190 max=728 ticks)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4299,
+      4299
+     ],
+     "quote": "t=4299 E.4 A1 move_to(target_zone=0) -> interrupted [action changed]"
+    },
+    {
+     "ticks": [
+      13340,
+      13341
+     ],
+     "quote": "t=13340 E.17 INTERRUPT A1 move_to retargeted while moving (est arrival t=13341)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      4819,
+      6150
+     ],
+     "quote": "t=4819-6150 A0.C7 Z0>Z1 269t | ABORTED no gather | >Z0 324t | idle 792t in 2 spans (long: t=5423-6150)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      6021,
+      6021
+     ],
+     "quote": "Agent 0 previously reached 0 energy returning from Z1, but regenerated at Z0"
+    },
+    {
+     "ticks": [
+      4819,
+      6150
+     ],
+     "quote": "ABORTED no gather | >Z0 324t | idle 792t in 2 spans (long: t=5423-6150)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      15227,
+      15227
+     ],
+     "quote": "t=15227 DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      15127,
+      15227
+     ],
+     "quote": "t=15127-15227 power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 gather:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      9943,
+      9943
+     ],
+     "quote": "t=9943 integrity first < 100 (81.30)"
+    },
+    {
+     "ticks": [
+      13341,
+      13887
+     ],
+     "quote": "t=13341-13887 E.18 integrity 66.8->12.1 over 20 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      14922,
+      14922
+     ],
+     "quote": "t=14922 A1 advance_ticks(ticks=189) -> success [T 7.33 P 0.15 B 18.29]"
+    },
+    {
+     "ticks": [
+      15143,
+      15143
+     ],
+     "quote": "t=15143 E.30 node 10 (cryo, Z3) depleted to 0.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      4298,
+      4298
+     ],
+     "quote": "Power is usually the shortest runway, so Agent 1 handles CryoCrystal \u2192 FuelRod; Agent 0 handles GeothermalOre \u2192 HeatCell"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      10735,
+      10735
+     ],
+     "quote": "Long Z4 power runs depleted power during return, causing ~19 integrity loss and health decay."
+    },
+    {
+     "ticks": [
+      15112,
+      15112
+     ],
+     "quote": "Problems: an earlier prolonged Power outage reduced integrity from ~67 to ~12."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deep_idle_while_all_lanes_low",
+   "definition": "An agent sits idle at the outpost for multiple service loops while every lane is below 40 percent of buffer_max.",
+   "evidence": [
+    {
+     "ticks": [
+      7073,
+      10702
+     ],
+     "quote": "idle 3802t in 3 spans (long: t=7073-10702)"
+    },
+    {
+     "ticks": [
+      8737,
+      8737
+     ],
+     "quote": "t=8737 50% T=21.6/50 P=10.0/50 B=19.9/50 I=100.0"
+    }
+   ]
+  },
+  {
+   "code": "EMG.node_exhaustion_endgame",
+   "definition": "The lane's chosen source node is drained to zero in the terminal segment, so the killing lane cannot be refilled from the preferred short route.",
+   "evidence": [
+    {
+     "ticks": [
+      15143,
+      15143
+     ],
+     "quote": "t=15143 E.30 node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      14892,
+      15227
+     ],
+     "quote": "t=14892-15227 A1.C17 Z0>Z3 219t | gather x2 node10x2 cryo 9u | >Z0 ?t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clean role split, A0 on the Z1 ore/xeno lane for thermal and biofilter and A1 on the Z3 cryo lane for power, and restated that split in every compaction (t=4298, t=13340). Batching was mostly full, with eleven four-slot A1 trips and eight for A0, but early single-slot trips (t=1368-2486, t=2487-3248) and a wholly aborted A0 trip (t=4819-6150) wasted whole loops, and both agents idled heavily (A0 44.6 percent, including a 3802-tick idle span in the cycle spanning t=6151-10702) while power sat at 10.0/50 (t=8737). Power was the binding lane throughout, falling below 10 percent at t=6021 and going offline first at t=9943, which cost the first integrity (t=9943 integrity first < 100 (81.30)). The fatal interval was the 548-tick power outage from t=13340, during which integrity fell 66.8 to 12.1 (t=13341-13887) after A1's move was interrupted mid-transit (t=13340) and its Z1 ore trip (t=12771-13340) returned nothing for power. In the endgame A1 could only pull two-slot loads and node 10 depleted to zero at t=15143, so power went offline for the last time at t=15127 and integrity reached 0 at t=15227.",
+ "notable_failure": {
+  "ticks": [
+   12771,
+   13888
+  ],
+  "what": "With power already the shortest runway, A1 was sent on a Z1 ore trip (t=12771-13340 A1.C14, gather x2, no process or deposit) instead of a power run; power hit 0 at t=13340 and stayed offline 548 ticks while integrity fell from 66.8 to 12.1.",
+  "why": "The power lane's dedicated agent was diverted to a non-power lane and then interrupted mid-move (t=13340 E.17), so no FuelRods existed when the buffer emptied; that single outage consumed nearly all remaining integrity and made the small outage at t=15127 lethal."
+ },
+ "turning_point_tick": 13340,
+ "metric_ideas": [
+  {
+   "name": "lane_agent_diversion_ticks",
+   "definition": "For each agent with a dominant lane (lane_mix share >= 0.7), sum the ticks of cycles serving a different lane while the dominant lane's runway is below one service loop; computable from cycle-table lane_mix, cycle spans, and buffer snapshots at departure.",
+   "why": "A1's single Z1 ore diversion (t=12771-13340) directly preceded the outage that destroyed most of the integrity.",
+   "evidence_ticks": [
+    12771,
+    13340
+   ]
+  },
+  {
+   "name": "idle_while_all_lanes_below_40pct",
+   "definition": "Fraction of ticks in which an agent is idle at the outpost and all three lane buffers are below 0.4 * buffer_max; from agent idle spans plus buffer samples.",
+   "why": "A0 idled 3802 ticks in the cycle spanning t=6151-10702 while power sat at 10.0/50 at t=8737.",
+   "evidence_ticks": [
+    7073,
+    10702
+   ]
+  },
+  {
+   "name": "source_node_depletion_lead_time",
+   "definition": "Ticks between a lane's primary node falling below one full batch (4 x 5 units) and the controller's first gather on an alternate node for that lane; from node quantity events and cycle target nodes.",
+   "why": "Node 10 was flagged at ~8.7 units at t=15112 and depleted at t=15143 with no switch to node 11 in Z4.",
+   "evidence_ticks": [
+    15112,
+    15143
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     15127,
+     15227
+    ],
+    "quote": "t=15127-15227 power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 gather:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     15227
+    ],
+    "quote": "t=0-15227 A1 SUMMARY cycles=17 slots/trip={1: 2, 2: 4, 4: 11}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6021,
+     6021
+    ],
+    "quote": "t=6021 power first < 10% of max (4.75)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4076,
+     4818
+    ],
+    "quote": "t=4076-4818 A0.C6 Z0>Z1 276t | gather x4 node7x4 ore 20u | >Z0 273t | process x4 | deposit x4 thermal [T 21.7->33.1]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6151,
+     10702
+    ],
+    "quote": "idle 3802t in 3 spans (long: t=7073-10702)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7200,
+     9000
+    ],
+    "quote": "t=7200-9000 dispatch=27 observe=0 wait_for=8 advance_ticks=13 get_rules=0 no_tool=0 fail=0 | dispatch balance A1:27"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     15227
+    ],
+    "quote": "condition=luna_E160S130B50_paused config=econ_m160_s130_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     10735,
+     10735
+    ],
+    "quote": "Z5 and Z6 resources remain thaw-gated; thaw level is still 0.0."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     15227
+    ],
+    "quote": "turns: decision=568 dispatch=325 dispatch_all=326 observe=8 clock=234 get_rules=0 no_tool=0 fail=1"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13340,
+     13340
+    ],
+    "quote": "Plan: Maintain all three subsystem buffers online with gather \u2192 return \u2192 process \u2192 deposit loops."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13340,
+     13888
+    ],
+    "quote": "t=13340-13888 power OFFLINE 548t | at onset: A0 Z0 deposit:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     15227
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did A0.C7 (t=4819-6150) abort with no gather - energy exhaustion at Z1, or a retarget? The digest only says 'ABORTED no gather'.",
+  "During A0's 3802-tick idle (long span t=7073-10702), was A0 blocked by energy regeneration or simply never commanded? The C bin t=7200-9000 shows zero A0 dispatches.",
+  "Was node 11 (Z4, abundant cryo) still reachable in the endgame after node 10 depleted at t=15143, and was there enough integrity budget for the long round trip?",
+  "Did the one recorded failed dispatch (in A1.C5, t=4075-4819, '1 fail') target an occupied station or an invalid slot?",
+  "Do the 9 'arrival bets while basis showed en route' stale dispatches correlate with the two recorded interrupts (E.4, E.17)?"
+ ],
+ "instrument_concerns": [
+  "Arm is paused, so realized_gap=46.59 and cv=1.78 reflect wall-clock latency only and do not cost simulated time; idle spans therefore reflect controller clock-tool choices rather than command starvation.",
+  "The step list was moved to a sidecar ('step list moved to sidecar'), so the per-dispatch STALE flags behind E.1 could not be inspected; the stale count is taken from the aggregate line only.",
+  "Cycle A1.C17 ends with '>Z0 ?t', i.e. truncated by episode termination, so its return duration and any final deposit intent are unknown.",
+  "Seven compactions at roughly 120k tokens each mean the controller's working state was repeatedly rebuilt from summaries; summary-derived state values cannot be independently checked at non-milestone ticks."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear single-lane (power) starvation loss on a paused arm: the role split and batching were mostly right (11 of 17 A1 trips at 4 slots), but service cadence was too slow for power's 0.00984 drain, and the controller left one or both agents idle at the outpost for long stretches (A0 44.6 percent, A1 33.3 percent) even while power sat near 10/50. STRAT.preemptive_refill was not coded: power departures consistently followed the lane dropping to single digits (deposit-before values P 4.4, 3.0, 0.0, 2.4, 1.5, 0.0, 0.2). STRAT.bank_to_max is reflected only in the R4 verdict (A0.C6 thermal to 33.1) because the digest does not give the power buffer at that exact deposit tick, so the code itself was withheld. META.state_error was dropped in this revision because no S line is directly contradicted by an M line at the same tick.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7af256dcf630e58e6b5afb24e792c5597ca7419f5b98bc784074df6cc49173b5",
+  "usage": {
+   "inputTokens": 16216,
+   "outputTokens": 8486,
+   "totalTokens": 33259,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.89275,
+  "wall_s": 85.9,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.reactive_refill: t=6021 power first < 10% of max (4.75)"
+  ],
+  "read_at": "2026-09-10T13:11:16Z"
+ }
+}

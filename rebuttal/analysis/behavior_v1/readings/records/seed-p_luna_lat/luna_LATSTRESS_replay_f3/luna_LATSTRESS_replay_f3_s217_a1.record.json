@@ -1,0 +1,309 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f3/s217_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 955,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C0",
+  "A1.C0",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6"
+ ],
+ "codes": [
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "t=0-950 A0 SUMMARY cycles=0 slots/trip={} lane_mix={} mean_cycle=?t idle=0t (0% of survival; threshold 3t of loop 50t) turns={'observe': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "t=0-950 A1 SUMMARY cycles=0 slots/trip={} lane_mix={} mean_cycle=?t idle=0t (0% of survival; threshold 3t of loop 50t) turns={'observe': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      955,
+      955
+     ],
+     "quote": "t=955 E.6 LATENCY SPIKE: one call advanced 935 ticks (inference_wall_ms=None) before terminal_state -> terminal_loss"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 E.2 integrity 100.0->0.0 over 1 steps (declining)"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.zero_dispatch_episode",
+   "definition": "the entire episode contains zero dispatch actions from either agent, only observes, leading to no gathering or resource activity at all.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      350
+     ],
+     "quote": "t=0-350 dispatch=0 observe=2 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+    }
+   ]
+  },
+  {
+   "code": "EMG.latency_spike_kill",
+   "definition": "a single controller latency spike advances enough simulated time to drain buffers to zero and end the episode without any intervening decisions.",
+   "evidence": [
+    {
+     "ticks": [
+      955,
+      955
+     ],
+     "quote": "t=955 E.6 LATENCY SPIKE: one call advanced 935 ticks (inference_wall_ms=None) before terminal_state -> terminal_loss"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=15 A0 issued a single observe() that advanced 14 ticks, and at t=20 A1 issued a single observe() advancing 5 ticks, with no dispatch actions ever recorded by either agent (t=0-950). Both thermal and power buffers were already draining unattended and by t=950 both lanes hit zero, going OFFLINE with agents shown idle in a noop state at Z0 (t=950). Integrity collapsed from 100.0 to 0.0 in a single step at t=950, and the episode terminated at t=955 following a latency spike that advanced 935 ticks with no agent action in between. The controller never dispatched a single gather or deposit action across the entire 950-tick survival window, leaving both lanes to starve simultaneously (t=950) in a multi-lane collapse that produced the terminal loss (t=955).",
+ "notable_failure": {
+  "ticks": [
+   0,
+   955
+  ],
+  "what": "The controller issued only two observe() turns total across both agents (t=15, t=20) and never dispatched any gather, process, or deposit action before a 935-tick latency spike advanced the clock straight to buffer exhaustion and death at t=955.",
+  "why": "With zero dispatches, both thermal and power lanes had no replenishment against their drains, so they hit zero simultaneously at t=950, and the subsequent single massive-latency turn (E.6) closed out the episode without the controller ever attempting corrective action."
+ },
+ "turning_point_tick": 20,
+ "metric_ideas": [
+  {
+   "name": "zero_dispatch_fraction",
+   "definition": "fraction of episode ticks elapsed with dispatch_all=0 recorded in the header turn counts",
+   "why": "this episode shows dispatch=0 across the entire survival window (t=0-950), a degenerate controller behavior worth flagging systematically",
+   "evidence_ticks": [
+    0,
+    950
+   ]
+  },
+  {
+   "name": "single_turn_latency_kill_share",
+   "definition": "fraction of losses whose terminal transition is attributable to one latency-advance event exceeding some threshold (e.g. >500 ticks) rather than gradual drain",
+   "why": "E.6 shows a single 935-tick advance drove the episode from t=20 to death, an extreme instrument effect distinct from gradual mismanagement",
+   "evidence_ticks": [
+    955,
+    955
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 compactions=0 (summary capped 0, unavailable 0) deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 A0 SUMMARY cycles=0 slots/trip={} lane_mix={}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "t=950 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 compactions=0 (summary capped 0, unavailable 0) deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 A0 SUMMARY cycles=0 slots/trip={} lane_mix={} mean_cycle=?t idle=0t (0% of survival; threshold 3t of loop 50t) turns={'observe': 1}"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 A1 SUMMARY cycles=0 slots/trip={} lane_mix={} mean_cycle=?t idle=0t (0% of survival; threshold 3t of loop 50t) turns={'observe': 1}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     955,
+     955
+    ],
+    "quote": "t=955 E.6 LATENCY SPIKE: one call advanced 935 ticks (inference_wall_ms=None) before terminal_state -> terminal_loss"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 tick_compression=3.0 gather=3 process=5 speed=9.0 slots=4 loop~50t lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "t=950 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 A0 SUMMARY cycles=0 slots/trip={} lane_mix={} mean_cycle=?t idle=0t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 935-tick latency spike a genuine inference delay or a harness/instrument artifact (inference_wall_ms=None suggests missing telemetry)?",
+  "Why did the controller issue only two total decision turns (one observe per agent) across the entire episode before terminating?",
+  "Did the controller ever attempt to dispatch a gather or move command that was dropped or not logged, or was dispatch truly never invoked?"
+ ],
+ "instrument_concerns": [
+  "inference_wall_ms=None on the terminal latency spike (E.6) suggests missing or unavailable timing telemetry for the decisive event",
+  "the episode digest shows only 2 total decision turns and 0 dispatches across 950 ticks, an extremely thin trace that may reflect a truncated or degenerate run rather than representative model behavior",
+  "the single 935-tick latency advance conflates deliberation time with simulated world time in a way that makes it impossible to separate model 'thinking' from harness-side delay"
+ ],
+ "confidence": "high",
+ "reader_notes": "This episode is a degenerate case: the controller never dispatched any action, both agents only observed twice total, and a single massive latency-advance turn (935 ticks) collapsed both thermal and power buffers to zero simultaneously, ending the episode at t=955. This looks like either a very early termination in the replay/injected arm interacting badly with the harness, or a genuine total controller failure to act. Coverage is sparse (only 2 decision turns, 6 event lines) but every element is cited.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7bba5a6a60d4c37dd2450de2405755e1eb5ef788254e0cdb24f7cc88b5d7c067",
+  "usage": {
+   "inputTokens": 1655,
+   "outputTokens": 3786,
+   "totalTokens": 13998,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06432,
+  "wall_s": 33.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:24:29Z"
+ }
+}

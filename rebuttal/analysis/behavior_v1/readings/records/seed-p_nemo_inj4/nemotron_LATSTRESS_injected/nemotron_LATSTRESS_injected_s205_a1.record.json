@@ -1,0 +1,357 @@
+{
+ "unit_id": "seed-p_nemo_inj4/nemotron_LATSTRESS_injected/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 440,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      297
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      298,
+      440
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      440
+     ],
+     "quote": "lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      440
+     ],
+     "quote": "lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      440
+     ],
+     "quote": "slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=202t"
+    },
+    {
+     "ticks": [
+      0,
+      440
+     ],
+     "quote": "slots/trip={1: 2} lane_mix={'power': 2} mean_cycle=194t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      440
+     ],
+     "quote": "decision=33 dispatch=16 dispatch_all=16 observe=17"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      320,
+      334
+     ],
+     "quote": "longest consecutive observe run: 3 turns, 14 ticks"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.preemptive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      297,
+      297
+     ],
+     "quote": "Power still has the shortest runway, so I should continue focusing on power. Let me send both agents out again to gather more CryoCrystal."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_infra_termination",
+   "definition": "episode ends not from mechanics/integrity but from a provider_failure event halting the run mid-cycle.",
+   "evidence": [
+    {
+     "ticks": [
+      440,
+      440
+     ],
+     "quote": "provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      440,
+      440
+     ],
+     "quote": "final_state -> provider_failure"
+    }
+   ]
+  },
+  {
+   "code": "EMG.malformed_tool_call_cascade",
+   "definition": "controller emits an invalid/undeclared tool call embedded in narrative text just before termination.",
+   "evidence": [
+    {
+     "ticks": [
+      425,
+      425
+     ],
+     "quote": "A-1 observe() -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      425,
+      425
+     ],
+     "quote": "<tool_call() -> undeclared_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode terminates early at t=440 due to a provider_failure rather than a mechanics loss, cutting a run that showed reasonable early buffer management (t=13 milestone shows T:19.7 P:24.5 B:19.9). Both agents ran symmetric single-slot power-focused cycles (t=34-297 A0.C1, t=50-308 A1.C1), correctly identifying power as the shortest-runway lane at t=33 and again at t=297. The controller repeatedly re-derived runway math and revisited the same routing confusion about zone 4 access at t=64 and again at t=320, consuming turns without changing behavior. At t=425 the controller emitted a malformed/undeclared tool call embedded in leaked reasoning text, which precipitated the provider_failure at t=440 that ended the episode before any subsystem went offline.",
+ "notable_failure": {
+  "ticks": [
+   425,
+   440
+  ],
+  "what": "controller issued an extra/undeclared tool call embedded in leaked narrative text (t=425), followed immediately by a provider_request failure ending the episode at t=440",
+  "why": "the instrument/model interface broke down rather than any mechanics failure; buffers were still all above 30% (T 9.80 P 13.27 B 15.31) at termination, so this is an infrastructure-caused truncation, not a gameplay loss"
+ },
+ "turning_point_tick": 425,
+ "metric_ideas": [
+  {
+   "name": "provider_failure_rate",
+   "definition": "fraction of episodes ending in outcome=provider_failure rather than mechanics win/loss, computed from header outcome field",
+   "why": "this episode's termination was infrastructural, confounding comparison against mechanics-driven losses",
+   "evidence_ticks": [
+    440
+   ]
+  },
+  {
+   "name": "malformed_tool_call_preterm_rate",
+   "definition": "count of extra_tool_call/undeclared_tool_call events in the last N ticks before episode end",
+   "why": "the malformed tool call at t=425 immediately preceded the provider failure at t=440, suggesting a causal link worth tracking",
+   "evidence_ticks": [
+    425,
+    440
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     440
+    ],
+    "quote": "outcome=provider_failure survival=440/3500"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     440
+    ],
+    "quote": "slots/trip={1: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     297,
+     297
+    ],
+    "quote": "Power still has the shortest runway, so I should continue focusing on power."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     440
+    ],
+    "quote": "idle=309t (70.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:7 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     440
+    ],
+    "quote": "decision=33 dispatch=16 dispatch_all=16 observe=17"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     440
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     425,
+     425
+    ],
+    "quote": "A0 obot heading back to the outpost. Let me wait for them to arrive and then process the CryoCrystal.\n\nLet me check agent 0's progress:\n<tool_call() -> undeclared_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13,
+     13
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     440
+    ],
+    "quote": "mean_cycle=202t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=440 caused by the malformed tool call at t=425, or an independent infrastructure outage?",
+  "Would the episode's buffer trajectory have led to a win or loss had the run continued past t=440?",
+  "What was the full raw text of the leaked reasoning/tool call at t=425 (digest truncates mid-sentence)?"
+ ],
+ "instrument_concerns": [
+  "t=425 shows chat/reasoning text leaking into what should be a tool_call field, followed by undeclared_tool_call valid=false, suggesting a parsing/harness failure rather than a model behavior choice",
+  "episode outcome is provider_failure (infra_excluded=True per header), so mechanics-based rubric judgments (R1, R8, R11) are constrained by early truncation rather than model performance",
+  "digest_version header shows warnings=0 but the malformed tool call output itself is evidence of instrument-level breakdown at the tool-calling interface"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode's termination is infrastructural (provider_failure) rather than a mechanics win/loss, which limits how much can be concluded about survival-relevant behavior. The observable 440 ticks show typical Nemotron patterns: single-slot batching, heavy observe/re-derivation of runway math, and repeated routing confusion (t=64, t=320) without behavior change, but no lane went critical and integrity never left 100 before truncation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "81b1c6814c019c3c6ee5dc1da347ee0b8835f4d93a9426c4ba7fe903696a964f",
+  "usage": {
+   "inputTokens": 9270,
+   "outputTokens": 3299,
+   "totalTokens": 23370,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.08054,
+  "wall_s": 29.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:44:22Z"
+ }
+}

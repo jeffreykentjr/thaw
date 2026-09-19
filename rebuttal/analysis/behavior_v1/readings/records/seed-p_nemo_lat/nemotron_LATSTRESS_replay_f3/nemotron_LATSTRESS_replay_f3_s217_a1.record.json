@@ -1,0 +1,420 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s217_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      31,
+      332
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      833,
+      1042
+     ],
+     "quote": "gather x1 GeothermalOre ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      831,
+      831
+     ],
+     "quote": "Thermal now has the shortest runway and is in imminent danger of going offline. I need to shift focus to gathering GeothermalOre"
+    },
+    {
+     "ticks": [
+      857,
+      857
+     ],
+     "quote": "t=857 E.3 thermal OFFLINE (buffer 0.00)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "t=1042 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      857,
+      1042
+     ],
+     "quote": "t=857-1042 thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      857,
+      857
+     ],
+     "quote": "t=857 integrity first < 100 (96.38)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      831,
+      831
+     ],
+     "quote": "Let me send both agents to gather GeothermalOre. I'll send agent 0 to zone 1 and agent 1 to zone 2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      857,
+      1042
+     ],
+     "quote": "t=857-1042 thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      914,
+      1042
+     ],
+     "quote": "t=914-1042 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      247,
+      247
+     ],
+     "quote": "deposit x1 power [P 16.1->18.2]"
+    },
+    {
+     "ticks": [
+      332,
+      332
+     ],
+     "quote": "Thermal: 12.80 / 0.024 = ~533 ticks"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "turns: decision=50 dispatch=24 dispatch_all=24 observe=26 clock=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      30,
+      30
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      888,
+      888
+     ],
+     "quote": "This is exactly what I was trying to prevent!"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_focus_myopia",
+   "definition": "Controller repeatedly targets whichever lane currently has the shortest runway while ignoring the near-term trajectory of the other lane, causing sequential rather than parallel lane rescue.",
+   "evidence": [
+    {
+     "ticks": [
+      831,
+      831
+     ],
+     "quote": "Thermal now has the shortest runway and is in imminent danger of going offline. I need to shift focus to gathering GeothermalOre"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a runway calculation at t=30 correctly identifying power as the most urgent lane and sent both agents to gather CryoCrystal in zones 3 and 4. Two full power-focused cycles (t=31-332 and t=333-831) kept power above zero but thermal drained unchecked in the background, reaching thermal-critical status by t=720 and going offline at t=857. By t=831 the model recognized the thermal emergency and pivoted both agents to gather GeothermalOre, but this switch came too late: power itself went offline at t=914, and with both thermal and power offline integrity collapsed from 96.38 at t=857 to 0.00 by t=1042. The episode ended in a multi-lane collapse death at t=1042, with agents still holding freshly gathered GeothermalOre that never reached processing or deposit.",
+ "notable_failure": {
+  "ticks": [
+   332,
+   857
+  ],
+  "what": "The controller ran two consecutive full power-focused cycles (t=31-332, t=333-831) while thermal buffer silently drained from 12.0/30 at t=333 down to 0 by t=857, going offline before any GeothermalOre-gathering trip was dispatched.",
+  "why": "The model tracked only the single currently-shortest-runway lane at each decision point rather than projecting both lanes' trajectories, so it committed both agents to the same lane for two full cycles and only reacted to thermal's crisis at t=831, one cycle too late to prevent offline status at t=857."
+ },
+ "turning_point_tick": 720,
+ "metric_ideas": [
+  {
+   "name": "single_lane_commitment_run_length",
+   "definition": "number of consecutive agent cycles (both agents) serving the same lane before switching, computed from A0/A1 SUMMARY lane_mix and cycle sequence",
+   "why": "This episode shows two consecutive power cycles (t=31-332, t=333-831) before any thermal-directed gather, directly preceding thermal's offline at t=857",
+   "evidence_ticks": [
+    31,
+    333,
+    831
+   ]
+  },
+  {
+   "name": "dual_lane_runway_gap_at_dispatch",
+   "definition": "difference in runway (buffer/drain) between the served lane and the most critical unserved lane at each dispatch decision, from R reasoning lines",
+   "why": "At t=332 the model computed thermal runway 533t vs power 462t and still chose power exclusively, while thermal actually had less absolute buffer",
+   "evidence_ticks": [
+    332
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1042,
+     1042
+    ],
+    "quote": "t=1042 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     857,
+     1042
+    ],
+    "quote": "t=857-1042 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     247,
+     247
+    ],
+    "quote": "deposit x1 power [P 16.1->18.2]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=837t (80.3% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "turns: decision=50 dispatch=24 dispatch_all=24 observe=26 clock=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     831,
+     831
+    ],
+    "quote": "Thermal now has the shortest runway and is in imminent danger of going offline"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     857,
+     1042
+    ],
+    "quote": "t=857 integrity first < 100 (96.38)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=336t idle=837t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the model ever consider splitting agents across two different lanes (e.g., one to thermal, one to power) rather than always sending both to the same lane simultaneously?",
+  "What was the exact realized dispatch latency distribution that made the reactive pivot at t=831 arrive too late?",
+  "Was the GeothermalOre gathered at t=953/981 ever processed or deposited before horizon truncation at t=1042, or lost entirely?"
+ ],
+ "instrument_concerns": [
+  "Episode truncates at t=1042 of a 3500 horizon due to death, so no compaction or later-stage behavior (drain ramp, zone unlock) could be observed.",
+  "High idle fractions (80.3% and 79.0%) are partly an artifact of the replay clock advancing simulated time per decision (realized_gap=41.35), conflating model deliberation cost with genuine idleness."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear single-lane-focus failure mode: the model's own runway math at t=30 and t=332 was numerically correct but its policy served only the single most-critical lane per cycle, leaving the second-most-critical lane (thermal) to drain unattended for two full cycles until it also became critical, producing a sequential rather than parallel double-lane failure. The reasoning trace is unusually rich (explicit runway arithmetic every cycle) but this reasoning never translated into splitting the two agents across two different lanes simultaneously.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c0374c6d4563b772afefe5d4386c6e2e9e1c844e45227d965df357f165a765e5",
+  "usage": {
+   "inputTokens": 12477,
+   "outputTokens": 3986,
+   "totalTokens": 25020,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09979,
+  "wall_s": 34.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:40:11Z"
+ }
+}

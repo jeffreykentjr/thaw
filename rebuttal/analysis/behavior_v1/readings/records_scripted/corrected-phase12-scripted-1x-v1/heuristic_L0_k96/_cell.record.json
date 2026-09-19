@@ -1,0 +1,227 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L0_k96",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8968,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate",
+  "seed=1",
+  "seed=2",
+  "seed=3",
+  "seed=4",
+  "seed=5",
+  "seed=6",
+  "seed=7",
+  "seed=8",
+  "seed=9",
+  "seed=10",
+  "seed=11",
+  "seed=12",
+  "seed=13",
+  "seed=14",
+  "seed=15",
+  "seed=16",
+  "seed=17",
+  "seed=18",
+  "seed=19",
+  "seed=20",
+  "seed=21",
+  "seed=22",
+  "seed=23",
+  "seed=24",
+  "seed=25",
+  "seed=26",
+  "seed=27",
+  "seed=28",
+  "seed=29",
+  "seed=30"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 first-offline-lane histogram: power:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 idle fraction median: 0.919"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.uniform_power_death_across_seeds",
+   "definition": "every seed in the cell dies via the same lane offline (power), indicating a structural rather than stochastic failure mode.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 first-offline-lane histogram: power:30"
+    }
+   ]
+  },
+  {
+   "code": "EMG.high_idle_fraction_loss_pattern",
+   "definition": "the heuristic controller records very high idle fractions (near or above 0.9) across nearly all losing seeds, suggesting the scripted policy is not the bottleneck for time-use but for lane prioritization.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8968
+     ],
+     "quote": "t=0-8968 idle fraction median: 0.919"
+    }
+   ]
+  }
+ ],
+ "narrative": "Across all 30 seeds in this cell, the heuristic controller lost every episode with power as the first-offline lane at t=0-8968, per the histogram 't=0-8968 first-offline-lane histogram: power:30'. Early deposit counts at t=2000 were consistently low, for example seed=8 shows 'deposits={'2000': 0, '4000': 8, '8000': 8, '18000': 8}' at t=0-5066, indicating power was underserved from the start of the episode. Median survival collapsed well short of the 18000-tick horizon, with the cell aggregate showing 't=0-8968 survival min/p25/median/p75/max=5066/8968/8968/8968/8968' at t=0-8968. Idle fraction remained extremely high throughout, with seed=14 reaching 'idle=1.040' at t=0-8968, consistent with the cell median 't=0-8968 idle fraction median: 0.919', showing the agents spent most simulated time not gathering while power drained toward zero. The uniformity of the power-lane failure across all 30 seeds at t=0-8968 points to a systematic mis-prioritization in the scripted heuristic on this config rather than seed-specific bad luck.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   8968
+  ],
+  "what": "All 30 seeds experienced power going offline first, and none of the 30 episodes reached the 18000-tick horizon; the best outcome was survival to t=8968.",
+  "why": "The digest shows the heuristic's deposit cadence for power was persistently low at early ticks (e.g. seed=8 '2000': 0 deposits) while idle fraction was near or above 0.9 for most seeds, per 't=0-8968 idle fraction median: 0.919', indicating the controller failed to prioritize the power lane despite having ample idle capacity to intervene."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_first_deposit_lag",
+   "definition": "ticks elapsed before the first non-zero deposit into the power lane, computed from per-seed deposits-by-tick dictionaries in the M/T aggregate.",
+   "why": "Several seeds show zero power deposits at t=2000 (e.g. seed=8, seed=24), suggesting the lag before the first power deposit predicts time-to-death.",
+   "evidence_ticks": [
+    2000,
+    4000
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_survival_correlation",
+   "definition": "correlation across seeds between idle fraction (agent summary) and terminal survival tick.",
+   "why": "The cell shows uniformly high idle fractions (0.77 to 1.04) alongside uniform power-lane death, suggesting idle time is not spent addressing the binding constraint.",
+   "evidence_ticks": [
+    0,
+    8968
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 idle fraction median: 0.919"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 idle fraction median: 0.919"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 wins=0 losses=30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8968
+    ],
+    "quote": "t=0-8968 cycle-length median (median of per-seed medians): 2899t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What does the heuristic's dispatch policy prioritize when power is critical but idle fraction is near 0.9 to 1.0 -- is it waiting on a gate/K boundary or genuinely inactive?",
+  "Do the per-seed cycle tables (T) show gather batch sizes of 4 as assumed by the rubric, or smaller batches that would explain slow power replenishment?",
+  "Is the near-1.0 idle fraction in some seeds (e.g. seed=14 idle=1.040) an artifact of measurement (idle time exceeding total time) or a real harness quirk?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell aggregate over 30 seeds with only summary statistics (M/T level), not per-tick event logs (E) or controller turn (C) data, so codes relying on E/C evidence (ERR.*, TURN.*, COORD.station_contention) cannot be cited.",
+  "Idle fraction values exceeding 1.0 (e.g. seed=7 idle=1.007, seed=14 idle=1.040, seed=18 idle=1.039) suggest a possible measurement or normalization issue in the idle-fraction computation for this scripted heuristic cell.",
+  "No S (compaction summary) or R (reasoning) sections are present since this is a scripted heuristic cell, so META codes cannot be assessed."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This digest is an aggregate cell summary for a scripted heuristic (not an LLM controller) across 30 seeds on config level0_1x. All codes and rubric judgments are necessarily drawn from cell/seed-level M/T summary statistics rather than tick-level E or C logs, since none are present in the digest. The uniform power-lane failure across all seeds is the dominant, well-evidenced finding; finer-grained behavioral codes (STRAT, TURN, ERR, ADAPT, META) mostly cannot be supported by direct citations given the digest's aggregate nature, so STRAT.batch4 was dropped for lack of a verbatim per-cycle gather-count line.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e092574ea7fd3dd1ede5ef2bdd70ad15c751fe27022300693242ad48b601b840",
+  "usage": {
+   "inputTokens": 2418,
+   "outputTokens": 3051,
+   "totalTokens": 14026,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11994,
+  "wall_s": 29.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:36:51Z"
+ }
+}

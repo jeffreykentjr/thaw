@@ -1,0 +1,451 @@
+{
+ "unit_id": "seed-p_terra_inj8b/terra_LATSTRESS_injected/s210_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2250,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      517
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      1327,
+      1500
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      1030,
+      1326
+     ],
+     "quote": "gather x2 node10x2 cryo 5u"
+    },
+    {
+     "ticks": [
+      1327,
+      1500
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2250
+     ],
+     "quote": "lane_mix={'power': 14, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      2250
+     ],
+     "quote": "lane_mix={'thermal': 9, 'biofilter': 5, 'power': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.per_slot_serialization",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      517
+     ],
+     "quote": "turns: 14 dispatch, 6 observe, 0 clock, 0 fail"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      2040,
+      2040
+     ],
+     "quote": "A0 move_to(target_zone=0) -> pending +7t STALE(ended,age=17)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1255,
+      2250
+     ],
+     "quote": "t=2246-2250 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1255,
+      1269
+     ],
+     "quote": "t=1255-1269 power OFFLINE 14t"
+    },
+    {
+     "ticks": [
+      1436,
+      1465
+     ],
+     "quote": "t=1436-1465 power OFFLINE 29t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      2250,
+      2250
+     ],
+     "quote": "t=2250 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1255,
+      2250
+     ],
+     "quote": "t=1255 integrity first < 100 (98.35)"
+    },
+    {
+     "ticks": [
+      2250,
+      2250
+     ],
+     "quote": "t=2250 integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      2221,
+      2221
+     ],
+     "quote": "t=2221 A0 move_to(target_zone=0) -> pending +17t STALE(ended,age=35)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.pending_move_at_offline_onset",
+   "definition": "A lane goes offline while the responsible agent's move dispatch is still in the pending state (not yet resolved), delaying corrective action.",
+   "evidence": [
+    {
+     "ticks": [
+      1855,
+      1855
+     ],
+     "quote": "t=1855 thermal OFFLINE 133t | at onset: A0 R0>Z1@0.07 move:pending, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      1999,
+      1999
+     ],
+     "quote": "t=1999-2141 power OFFLINE 142t | at onset: A0 R3>Z3@0.09 move:pending, A1 Z1 gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller split lanes cleanly with A0 running the power lane (Z0-Z3 cryo) and A1 running thermal/biofilter (Z0-Z1) from t=34 to t=2250, and both agents maintained near-full-slot batching in the first two cycles (t=34-1029 gather x4 node10x4). As power's runway shrank the batch size collapsed to single-slot trips from t=1327 onward, and power first went offline at t=1255, recovering repeatedly (t=1269, t=1465, t=1652, t=1845, t=2141) before staying offline from t=2222 to death. Integrity held at 100 until t=1255 then eroded steadily, crashing from 73.1 to 10.7 over t=1721-2141, and thermal joined power offline at t=2246, producing the multi-lane collapse at t=2250. The terminal segment (t=2040-2250) shows heavy STALE-flagged dispatches (e.g. t=2085 process STALE arrival_bet age=44, t=2221 move STALE ended age=35) as both agents chased depleted lanes with stale observation bases while integrity bled to zero. The compaction summary at t=1146 correctly identified power as critical and biofilter as becoming lowest, matching the eventual multi-lane failure trajectory.",
+ "notable_failure": {
+  "ticks": [
+   1999,
+   2250
+  ],
+  "what": "Power went offline again at t=1999 for 142 ticks while both agents were mid-transit (A0 move pending, A1 gathering), and thermal then also went offline at t=2246, producing a multi-lane collapse that killed integrity by t=2250.",
+  "why": "The single-slot batching adopted under time pressure (t=1327 onward) increased trip overhead per unit delivered, so deposits could not keep pace with drain once both lanes were near zero simultaneously, and stale dispatches (e.g. t=2085, t=2148, t=2185, t=2203, t=2221 all STALE) meant commands were issued against outdated state, wasting cycles in the terminal segment."
+ },
+ "turning_point_tick": 1255,
+ "metric_ideas": [
+  {
+   "name": "batch_shrink_ratio",
+   "definition": "ratio of slots-per-trip in first third of episode vs last third, computed from the T table gather x<n> fields per agent",
+   "why": "This episode shows an explicit collapse from gather x4 to gather x1 as power's runway shrank (t=34 vs t=1327), directly linked to the eventual death",
+   "evidence_ticks": [
+    34,
+    1327
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate_terminal",
+   "definition": "fraction of dispatch turns flagged STALE within the last N ticks before death, from E.2 and the terminal segment step list",
+   "why": "The terminal segment (t=2040-2250) shows 8 of 11 dispatches STALE-flagged, suggesting clock-driven staleness accelerated in the death spiral",
+   "evidence_ticks": [
+    2085,
+    2148,
+    2185,
+    2203,
+    2221
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1255,
+     2250
+    ],
+    "quote": "t=2250 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1327,
+     1500
+    ],
+    "quote": "gather x1 node10 cryo"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1855,
+     1988
+    ],
+    "quote": "t=1855-1988 thermal OFFLINE 133t"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2250
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2250
+    ],
+    "quote": "idle=1783t (79.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:9 A1:9"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2250
+    ],
+    "quote": "STALE-basis dispatches: 57/124 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1146,
+     1146
+    ],
+    "quote": "No fauna, leviathans, flooding, or corruption observed."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2085,
+     2085
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> started +13t STALE(arrival_bet,age=44)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1146,
+     1146
+    ],
+    "quote": "Agent 0 is the dedicated Power lane: Z0 \u2194 Z3, harvesting CryoCrystal node 10"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2250,
+     2250
+    ],
+    "quote": "t=2250 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2250
+    ],
+    "quote": "mean_cycle=245t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did power's node (node10) yield only 1 slot per trip after t=1327 - was this node depletion or an agent-side energy/time constraint?",
+  "Did the STALE arrival_bet dispatches at t=2085, t=2148, t=2185, t=2203 actually cause wasted ticks beyond their nominal duration, or did they resolve correctly despite the flag?",
+  "Was the controller aware (via reasoning not captured in the digest) that batch size had shrunk to 1, or was this purely a mechanical consequence of low buffers forcing early departure?"
+ ],
+ "instrument_concerns": [
+  "Many terminal-segment dispatches are STALE-flagged (e.g. t=2040, t=2085, t=2148, t=2173, t=2185, t=2203, t=2221), reflecting the injected-latency clock advancing state between dispatch and basis; this is a harness/clock artifact rather than a model planning failure per se.",
+  "Only one compaction occurred (t=1146) and its summary appears complete and accurate, so no summary_unavailable or truncation concerns apply to this unit."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear role-split (power vs thermal/biofilter) maintained throughout without evidence of role collapse. Death driven by injected-latency clock advancing the world during long dispatch chains and STALE bases, compounding a batch-size collapse under pressure; the compaction summary at t=1146 correctly diagnosed the risk (power critical, biofilter softening) but the world outpaced the correction. Multi-lane collapse (power repeatedly recovering then relapsing, thermal finally failing at t=2246) fits DEATH.multi_lane_collapse rather than a single-lane starvation pattern.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "be3c7e0409605f7054ac7db283670ad544ea7dd4984a2d928e96997c1feaeb09",
+  "usage": {
+   "inputTokens": 16318,
+   "outputTokens": 4375,
+   "totalTokens": 31494,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.11782,
+  "wall_s": 39.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:52:57Z"
+ }
+}

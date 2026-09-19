@@ -1,0 +1,450 @@
+{
+ "unit_id": "seed-p_nemo_inj4t/nemotron_LATSTRESS_injected/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1234,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      31,
+      280
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      573,
+      795
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1234
+     ],
+     "quote": "lane_mix={'power': 3, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1234
+     ],
+     "quote": "lane_mix={'power': 3, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1234
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 3, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1234
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 3, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1139,
+      1139
+     ],
+     "quote": "t=1139 biofilter first < 25% of max (7.43/30)"
+    },
+    {
+     "ticks": [
+      573,
+      795
+     ],
+     "quote": "t=573-795 A0.C3 Z0>Z1 25t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      86,
+      86
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started +29t STALE(arrival_bet,age=51) [T 17.91 P 21.58 B 19.04]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1066,
+      1232
+     ],
+     "quote": "t=1066-1232 longest consecutive observe run: 18 turns, 166 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      1050,
+      1400
+     ],
+     "quote": "t=1050-1400 dispatch=0 observe=18 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      961,
+      961
+     ],
+     "quote": "t=961 S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      795,
+      795
+     ],
+     "quote": "Power has now become the most critical subsystem again with only ~102 ticks remaining. We need to shift our focus back to producing FuelRod from CryoCrystal"
+    },
+    {
+     "ticks": [
+      1049,
+      1049
+     ],
+     "quote": "t=1049 E.13 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 deposit:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1234,
+      1234
+     ],
+     "quote": "t=1234 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1049,
+      1234
+     ],
+     "quote": "t=1049-1234 E.12 integrity 86.6->0.0 over 20 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1049,
+      1234
+     ],
+     "quote": "t=1049-1234 thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1116,
+      1234
+     ],
+     "quote": "t=1116-1234 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      900,
+      979
+     ],
+     "quote": "t=900-979 power OFFLINE 79t | at onset: A0 R3>Z0@0.09 move:pending, A1 Z4 gather"
+    },
+    {
+     "ticks": [
+      1116,
+      1234
+     ],
+     "quote": "t=1116-1234 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The controller ran a symmetric two-agent single-slot gather loop, sending A0 and A1 to CryoCrystal or GeothermalOre nodes and back, with roughly 65 percent idle time per agent (t=0-1234, e.g. t=31-280 A0.C1 idle 215t). Power briefly went offline at t=900 and recovered at t=979 after a deposit, but the controller kept alternating priorities between power and thermal (t=572, t=795) rather than sustaining both, leaving thermal to hit zero at t=1049 and power to relapse offline at t=1116. From t=1050 onward the controller stopped dispatching entirely, issuing eighteen consecutive observes over 166 ticks (t=1066-1232) while integrity declined from 86.6 to 0.0 over that span. The compaction at t=961 produced an unavailable summary, coinciding with the terminal collapse phase. The episode ended in a multi-lane collapse (thermal and power) at t=1234, well short of the 3500-tick horizon.",
+ "notable_failure": {
+  "ticks": [
+   1050,
+   1234
+  ],
+  "what": "After the last dispatch at t=1048 (A1 deposit), the controller issued zero further dispatches, only eighteen consecutive observes (t=1066-1232), while thermal and power stayed offline and integrity declined toward 0.0.",
+  "why": "The controller failed to reassign either agent to gather more CryoCrystal or GeothermalOre once both critical lanes crashed near t=1049-1116, effectively abandoning recovery and burning the remaining horizon on passive observation."
+ },
+ "turning_point_tick": 1049,
+ "metric_ideas": [
+  {
+   "name": "terminal_dispatch_gap",
+   "definition": "ticks between the last successful dispatch and the terminal_loss tick, computed from the X step list and E.17 terminal_state event",
+   "why": "This episode shows a 186-tick span (t=1048 to t=1234) with zero dispatches while both lanes stayed offline, directly preceding death",
+   "evidence_ticks": [
+    1048,
+    1234
+   ]
+  },
+  {
+   "name": "lane_priority_oscillation_count",
+   "definition": "count of R-section reasoning lines that reverse the stated most-critical lane within N ticks, cross-referenced with subsequent dispatch targets",
+   "why": "The model explicitly reversed priority from power to thermal (t=572) and back to power (t=795) without ever stabilizing either lane above 25 percent",
+   "evidence_ticks": [
+    572,
+    795
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1049,
+     1234
+    ],
+    "quote": "t=1049-1234 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1234
+    ],
+    "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1049,
+     1049
+    ],
+    "quote": "t=1049 E.13 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 deposit:success"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1234
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1234
+    ],
+    "quote": "idle=796t (64.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1066,
+     1232
+    ],
+    "quote": "longest consecutive observe run: 18 turns, 166 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1234
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     86,
+     86
+    ],
+    "quote": "A1 gather(resource_type=CryoCrystal) -> started +29t STALE(arrival_bet,age=51)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     961,
+     961
+    ],
+    "quote": "t=961 S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1234,
+     1234
+    ],
+    "quote": "t=1234 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1234
+    ],
+    "quote": "mean_cycle=300t idle=796t (64.5% of survival"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the compaction at t=961 with an unavailable summary directly cause the total dispatch stoppage from t=1050 onward, or was that a separate model failure?",
+  "Was the terminal observe run (t=1066-1232) driven by repeated no_tool_call fallbacks or by deliberate but non-dispatching tool calls?"
+ ],
+ "instrument_concerns": [
+  "Compaction summary at t=961 was unavailable, removing any mid-episode plan-state check for R10 continuity assessment.",
+  "Three no_tool_call events (t=361, t=464, t=760) indicate the model sometimes replied without invoking a tool, contributing to lost decision turns."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a coherent early loop (t=0-900) with balanced role split and reasonable runway tracking in the R section, but the controller never stabilized a lane-priority policy and stopped dispatching entirely after t=1048, despite both agents remaining available. This looks like an instrument-adjacent failure (post-compaction dispatch collapse) as much as a strategic one, but the digest does not show what happened between t=978 and t=1066 to explain the halt.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f61d63e51a81461ab4cba78e4f1e78989ab960fb5063fd947bae960520fb0e53",
+  "usage": {
+   "inputTokens": 17904,
+   "outputTokens": 4266,
+   "totalTokens": 32971,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.25511,
+  "wall_s": 36.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:46:53Z"
+ }
+}

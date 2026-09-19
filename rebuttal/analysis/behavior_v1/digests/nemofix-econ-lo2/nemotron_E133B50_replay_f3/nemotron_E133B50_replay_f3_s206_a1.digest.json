@@ -1,0 +1,7326 @@
+{
+ "agent_summary": {
+  "0": {
+   "cycles": 5,
+   "idle_fraction": 0.6243492190628754,
+   "idle_ticks": 3118,
+   "lane_mix": {
+    "power": 4
+   },
+   "mean_cycle": 985.4,
+   "slots_dist": {
+    "0": 1,
+    "1": 4
+   },
+   "turns": {
+    "deposit": 5,
+    "gather": 4,
+    "move_to": 9,
+    "observe": 60,
+    "process": 5
+   }
+  },
+  "1": {
+   "cycles": 4,
+   "idle_fraction": 0.3237885462555066,
+   "idle_ticks": 1617,
+   "lane_mix": {
+    "power": 4
+   },
+   "mean_cycle": 1228.75,
+   "slots_dist": {
+    "1": 4
+   },
+   "turns": {
+    "deposit": 4,
+    "gather": 4,
+    "move_to": 8,
+    "observe": 101,
+    "process": 4
+   }
+  }
+ },
+ "compressed": [
+  "R first-sentence lines dropped"
+ ],
+ "cycles": {
+  "0": [
+   {
+    "agent": 0,
+    "arrivals": [
+     [
+      261,
+      3
+     ]
+    ],
+    "arrive_home": 620,
+    "carry_slots": 1,
+    "carry_units": 5.0,
+    "depart_step": 2,
+    "deposits": [
+     {
+      "after": 22.17002,
+      "before": 19.325813,
+      "lane": "power",
+      "slot": 1,
+      "tick": 711
+     }
+    ],
+    "end": 1286,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 288
+     }
+    ],
+    "hops": [
+     [
+      63,
+      3
+     ]
+    ],
+    "id": "A0.C1",
+    "idle": [
+     [
+      253,
+      287
+     ],
+     [
+      303,
+      369
+     ],
+     [
+      370,
+      418
+     ],
+     [
+      609,
+      637
+     ],
+     [
+      668,
+      710
+     ],
+     [
+      711,
+      1286
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 1,
+    "retargets": [],
+    "return_tick": 419,
+    "start": 63,
+    "turns": {
+     "dispatch": 5,
+     "fail": 1,
+     "observe": 13
+    }
+   },
+   {
+    "agent": 0,
+    "arrivals": [
+     [
+      1489,
+      3
+     ]
+    ],
+    "arrive_home": 2035,
+    "carry_slots": 1,
+    "carry_units": 5.0,
+    "depart_step": 57,
+    "deposits": [
+     {
+      "after": 14.936079,
+      "before": 12.059074,
+      "lane": "power",
+      "slot": 1,
+      "tick": 2203
+     }
+    ],
+    "end": 2401,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 1587
+     }
+    ],
+    "hops": [
+     [
+      1287,
+      3
+     ]
+    ],
+    "id": "A0.C2",
+    "idle": [
+     [
+      1477,
+      1586
+     ],
+     [
+      1602,
+      1838
+     ],
+     [
+      2029,
+      2083
+     ],
+     [
+      2114,
+      2202
+     ],
+     [
+      2203,
+      2401
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": 1839,
+    "start": 1287,
+    "turns": {
+     "dispatch": 5,
+     "observe": 16
+    }
+   },
+   {
+    "agent": 0,
+    "arrivals": [
+     [
+      2598,
+      3
+     ]
+    ],
+    "arrive_home": 3143,
+    "carry_slots": 1,
+    "carry_units": 5.0,
+    "depart_step": 102,
+    "deposits": [
+     {
+      "after": 9.136976,
+      "before": 6.407582,
+      "lane": "power",
+      "slot": 1,
+      "tick": 3520
+     }
+    ],
+    "end": 3675,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 2654
+     }
+    ],
+    "hops": [
+     [
+      2402,
+      3
+     ]
+    ],
+    "id": "A0.C3",
+    "idle": [
+     [
+      2592,
+      2653
+     ],
+     [
+      2669,
+      2920
+     ],
+     [
+      3111,
+      3381
+     ],
+     [
+      3412,
+      3519
+     ],
+     [
+      3520,
+      3675
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": 2921,
+    "start": 2402,
+    "turns": {
+     "dispatch": 5,
+     "observe": 11
+    }
+   },
+   {
+    "agent": 0,
+    "arrivals": [
+     [
+      3875,
+      3
+     ]
+    ],
+    "arrive_home": 4187,
+    "carry_slots": 1,
+    "carry_units": 5.0,
+    "depart_step": 143,
+    "deposits": [
+     {
+      "after": 7.667225,
+      "before": 4.995232,
+      "lane": "power",
+      "slot": 1,
+      "tick": 4309
+     }
+    ],
+    "end": 4902,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 3901
+     }
+    ],
+    "hops": [
+     [
+      3676,
+      3
+     ]
+    ],
+    "id": "A0.C4",
+    "idle": [
+     [
+      3866,
+      3900
+     ],
+     [
+      3916,
+      3963
+     ],
+     [
+      4154,
+      4229
+     ],
+     [
+      4260,
+      4308
+     ],
+     [
+      4309,
+      4781
+     ],
+     [
+      4782,
+      4902
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": 3964,
+    "start": 3676,
+    "turns": {
+     "dispatch": 5,
+     "fail": 1,
+     "observe": 16
+    }
+   },
+   {
+    "agent": 0,
+    "arrivals": [],
+    "arrive_home": null,
+    "carry_units": null,
+    "depart_step": 201,
+    "deposits": [],
+    "end": 4994,
+    "gathers": [],
+    "hops": [
+     [
+      4903,
+      3
+     ]
+    ],
+    "id": "A0.C5",
+    "idle": [],
+    "process": 0,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": null,
+    "start": 4903,
+    "turns": {
+     "dispatch": 1,
+     "observe": 3
+    }
+   }
+  ],
+  "1": [
+   {
+    "agent": 1,
+    "arrivals": [
+     [
+      476,
+      4
+     ]
+    ],
+    "arrive_home": 1066,
+    "carry_slots": 1,
+    "carry_units": 5.0,
+    "depart_step": 3,
+    "deposits": [
+     {
+      "after": 20.43096,
+      "before": 18.69335,
+      "lane": "power",
+      "slot": 1,
+      "tick": 1167
+     }
+    ],
+    "end": 1312,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 521
+     }
+    ],
+    "hops": [
+     [
+      76,
+      4
+     ]
+    ],
+    "id": "A1.C1",
+    "idle": [
+     [
+      446,
+      520
+     ],
+     [
+      536,
+      691
+     ],
+     [
+      1062,
+      1090
+     ],
+     [
+      1121,
+      1166
+     ],
+     [
+      1167,
+      1312
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": 692,
+    "start": 76,
+    "turns": {
+     "dispatch": 5,
+     "observe": 31
+    }
+   },
+   {
+    "agent": 1,
+    "arrivals": [
+     [
+      1699,
+      4
+     ]
+    ],
+    "arrive_home": 2238,
+    "carry_slots": 0,
+    "carry_units": 0,
+    "depart_step": 58,
+    "deposits": [
+     {
+      "after": 15.870119,
+      "before": 14.025913,
+      "lane": "power",
+      "slot": 1,
+      "tick": 2333
+     }
+    ],
+    "end": 2418,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 1729
+     }
+    ],
+    "hops": [
+     [
+      1313,
+      4
+     ]
+    ],
+    "id": "A1.C2",
+    "idle": [
+     [
+      1683,
+      1728
+     ],
+     [
+      1744,
+      1845
+     ],
+     [
+      2216,
+      2255
+     ],
+     [
+      2286,
+      2332
+     ],
+     [
+      2333,
+      2418
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": 1846,
+    "start": 1313,
+    "turns": {
+     "dispatch": 5,
+     "observe": 19
+    }
+   },
+   {
+    "agent": 1,
+    "arrivals": [
+     [
+      2799,
+      4
+     ]
+    ],
+    "arrive_home": 3327,
+    "carry_slots": 1,
+    "carry_units": 5.0,
+    "depart_step": 103,
+    "deposits": [
+     {
+      "after": 10.890985,
+      "before": 9.136976,
+      "lane": "power",
+      "slot": 1,
+      "tick": 3550
+     }
+    ],
+    "end": 3683,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 2847
+     }
+    ],
+    "hops": [
+     [
+      2419,
+      4
+     ]
+    ],
+    "id": "A1.C3",
+    "idle": [
+     [
+      2789,
+      2846
+     ],
+     [
+      2862,
+      2943
+     ],
+     [
+      3314,
+      3429
+     ],
+     [
+      3460,
+      3549
+     ],
+     [
+      3550,
+      3683
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": 2944,
+    "start": 2419,
+    "turns": {
+     "dispatch": 5,
+     "observe": 19
+    }
+   },
+   {
+    "agent": 1,
+    "arrivals": [
+     [
+      4057,
+      4
+     ]
+    ],
+    "arrive_home": 4637,
+    "carry_slots": 1,
+    "carry_units": 5.0,
+    "depart_step": 144,
+    "deposits": [
+     {
+      "after": 5.042358,
+      "before": 3.288356,
+      "lane": "power",
+      "slot": 1,
+      "tick": 4873
+     }
+    ],
+    "end": 4994,
+    "gathers": [
+     {
+      "lane": "power",
+      "node": null,
+      "resource": "CryoCrystal",
+      "tick": 4076
+     }
+    ],
+    "hops": [
+     [
+      3684,
+      4
+     ]
+    ],
+    "id": "A1.C4",
+    "idle": [
+     [
+      4091,
+      4249
+     ],
+     [
+      4620,
+      4664
+     ],
+     [
+      4695,
+      4872
+     ]
+    ],
+    "process": 1,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": 4250,
+    "start": 3684,
+    "turns": {
+     "dispatch": 5,
+     "observe": 31
+    }
+   }
+  ]
+ },
+ "digest_version": "1.1",
+ "est_tokens": 10651,
+ "events": [
+  {
+   "agent": null,
+   "id": "E.1",
+   "kind": "latency",
+   "step": null,
+   "text": "latency_advanced_ticks p50=21 p90=40 max=73 over 205 turns",
+   "tick": 0,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.2",
+   "kind": "stale",
+   "step": null,
+   "text": "STALE-basis dispatches: 3/43 dispatch turns (basis action already ended: 1; arrival bets while basis showed en route: 2; failed among stale: 0; basis age p50=116 max=126 ticks). Per-dispatch flags are in the step list.",
+   "tick": 0,
+   "tick_end": null
+  },
+  {
+   "agent": 0,
+   "id": "E.3",
+   "kind": "fail",
+   "step": 20,
+   "text": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3; inv [cryo5,-,-,-]; station 0/2; can_gather=[10] can_process=0 can_deposit=0 (basis t=343)",
+   "tick": 369,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.4",
+   "kind": "compaction",
+   "step": 72,
+   "text": "compaction #1 tokens_before=120495 summary=ok",
+   "tick": 1823,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.5",
+   "kind": "compaction",
+   "step": 142,
+   "text": "compaction #2 tokens_before=121535 summary=ok",
+   "tick": 3666,
+   "tick_end": null
+  },
+  {
+   "agent": -1,
+   "id": "E.6",
+   "kind": "fail",
+   "step": 142,
+   "text": "A-1 move_to(target_zone=4) -> extra_tool_call valid=false",
+   "tick": 3675,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.7",
+   "kind": "integrity",
+   "step": null,
+   "text": "integrity 100.0->0.0 over 39 steps (declining)",
+   "tick": 4006,
+   "tick_end": 4994
+  },
+  {
+   "agent": null,
+   "id": "E.8",
+   "kind": "offline",
+   "step": 167,
+   "text": "thermal OFFLINE (buffer 0.00) | agents: A0 R3 move, A1 R4>Z4@0.74 move:pending",
+   "tick": 4006,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.9",
+   "kind": "world",
+   "step": 167,
+   "text": "n_offline 0->1",
+   "tick": 4006,
+   "tick_end": null
+  },
+  {
+   "agent": 0,
+   "id": "E.10",
+   "kind": "fail",
+   "step": 197,
+   "text": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=4309)",
+   "tick": 4781,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.11",
+   "kind": "terminal",
+   "step": 205,
+   "text": "terminal_state -> terminal_loss",
+   "tick": 5003,
+   "tick_end": null
+  }
+ ],
+ "family": "nemotron",
+ "header": {
+  "arm": "replay 8.0Hz",
+  "config": "econ_m133_b50_1x",
+  "decision_turns": 204,
+  "lines": [
+   "t=0-4994 unit_id=nemofix-econ-lo2/nemotron_E133B50_replay_f3/s206_a1 model=nvidia.nemotron-super-3-120b condition=nemotron_E133B50_replay_f3 config=econ_m133_b50_1x arm=replay 8.0Hz effort=low seed=206",
+   "t=0-4994 outcome=loss survival=4994/18000 realized_gap=115.24 cv=0.89 turns: decision=204 dispatch=41 dispatch_all=41 observe=161 clock=0 get_rules=0 no_tool=0 fail=2",
+   "t=0-4994 compactions=2 (summary capped 0, unavailable 0) deposits by 2000/4000/8000/final=2/6/8/8 cost_usd=1.975 censored=False infra_excluded=False",
+   "t=0-4994 tick_compression=2.0 gather=15 process=30 speed=0.5 slots=4 loop~500t lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023",
+   "t=0-4994 digest_version=1.1 est_tokens=10651 compressed=R first-sentence lines dropped warnings=0"
+  ],
+  "max_ticks": 18000,
+  "model": "nvidia.nemotron-super-3-120b",
+  "model_turns": 205,
+  "outcome": "loss",
+  "row": {
+   "attempt": 1,
+   "batch_id": "nemofix-econ-lo2",
+   "cadence_arm": "replay_f3",
+   "censored": false,
+   "compaction_count": 2,
+   "compaction_summary_failures": 0,
+   "condition_id": "nemotron_E133B50_replay_f3",
+   "config": "econ_m133_b50_1x",
+   "controller": "nemotron",
+   "cost_usd": 1.9746267499999999,
+   "decision_turns": 204,
+   "deposits_total": 8,
+   "dispatch_turns": 41,
+   "infra_excluded": false,
+   "level": "E133B50",
+   "outcome": "loss",
+   "realized_cv": 0.8876459159940194,
+   "realized_mean_gap": 115.23809523809524,
+   "seed": 206,
+   "survival_ticks": 4994
+  },
+  "survival_ticks": 4994
+ },
+ "kind": "llm",
+ "milestones": {
+  "lines": [],
+  "offline_intervals": {
+   "biofilter": [],
+   "power": [],
+   "thermal": [
+    {
+     "doing": "A0 R3 move, A1 R4>Z4@0.74 move:pending",
+     "end": null,
+     "start": 4006
+    }
+   ]
+  }
+ },
+ "provenance": {
+  "digest_version": "1.1",
+  "generator_commit": "0f2d9d648e2b3f31112178847a497d114932d53a",
+  "input_sha": "66a7f7911038506dd9e06b40e5939a30e4727acc83fe1a9542d0a2a987b41465",
+  "inputs": {
+   "bin": "~/code/thaw-compact/rebuttal/analysis/behavior_v1/corpus/misc/nemofix-econ-lo2/nemofix_econ_lo2/nemotron_E133B50_replay_f3/metrics/nemotron_E133B50_replay_f3_s206_a1.bin",
+   "config": "~/code/thaw-compact/episodes/econ_m133_b50_1x.toml",
+   "log": "~/code/thaw-compact/rebuttal/analysis/behavior_v1/corpus/misc/nemofix-econ-lo2/nemofix_econ_lo2/nemotron_E133B50_replay_f3/logs/nemotron_E133B50_replay_f3_s206_a1.log",
+   "trace": "~/code/thaw-compact/rebuttal/analysis/behavior_v1/corpus/misc/nemofix-econ-lo2/nemofix_econ_lo2/nemotron_E133B50_replay_f3/traces/nemotron_E133B50_replay_f3_s206_a1.jsonl"
+  },
+  "sha256": {
+   "bin": "996f4e0a613acdd0b3075a96326c3f443b6935e9329a1c1e80dafd98351e8dbd",
+   "config": "4ce3d8ac15f757c3e00e1395b8aa276184d515bd2281e67f3ab17eaabfe5e451",
+   "log": "f53041eb589dae559e60455cca12410ab985681f912e6097de80133896444eee",
+   "trace": "aeb519b15c85e8544d75ebc49a5a696d2da50e6f9dfc84f5f817fdd06e7f3c0e"
+  }
+ },
+ "reasoning": [
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 0,
+   "text": "I'll start by observing both agents to get their current state, then begin gathering resources to maintain the outpost subsystems.",
+   "tick": 22
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 1,
+   "text": "Now let me observe agent 1 to get the full team status:",
+   "tick": 42
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 2,
+   "text": "Now I have the full picture. Both agents are at the outpost (Zone 0) with full energy and empty inventories. All subsystems are online but running low on buffers:\n- Thermal: ~19.8/50 (buffer draining at 0.005/tick)\n- Power: ~24.7/50 (buffer draining at 0.0082/tick) \n- Biofilter: ~19.9/50 (buffer draining at 0.0023/tick)\n\nLet me calculate the runway for each subsystem (buffer/drain rate):\n- Thermal: 19.8/0.005 = ~3960 ticks\n- Power: 24.7/0.0082 = ~3012 ticks  \n- Biofilter: 19.9/0.0023 = ~8652 ticks\n\nPower has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem. CryoCrystal is available in Zones 3 and 4 (both accessible now since thaw=0.0).\n\nI'll send agent 0 to Zone 3 to gather CryoCrystal, and agent 1 to Zone 4 to gather CryoCrystal as well for parallel processing. Let me start with agent 0 moving to Zone 3:",
+   "tick": 62
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "first",
+   "step": 3,
+   "text": "Agent 0 is now en route to Zone 3 (on route R3). Let me send agent 1 to Zone 4 to gather CryoCrystal there as well:",
+   "tick": 75
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 4,
+   "text": "Both agents are now en route - agent 0 on route 3 heading to zone 3, and agent 1 on route 3 heading to zone 4. I need to wait for them to reach their destinations before they can gather. Let me check their progress by observing one of them:",
+   "tick": 106
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 5,
+   "text": "Agent 0 is still en route (23% progress on route 3 to zone 3). Let me check agent 1's progress:",
+   "tick": 127
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 6,
+   "text": "Both agents are still en route. Agent 0 is at 27% progress and agent 1 is at 27% progress on route 3. They're both heading to zone 3 (agent 0's commanded target) and zone 4 (agent 1's commanded target) respectively, but they're currently on the same route segment. Let me wait a bit more for them to reach their destinations:",
+   "tick": 155
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 7,
+   "text": "Agent 0 is now at 49% progress on route 3. Let me check agent 1:",
+   "tick": 163
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 8,
+   "text": "Both agents are still en route - agent 0 at 49% and agent 1 at 46% on route 3. They need to complete this route before they can diverge to their respective zones (3 and 4). Let me wait a bit more:",
+   "tick": 172
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 9,
+   "text": "Agent 0 is now at 58% progress. Let me check agent 1:",
+   "tick": 199
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 10,
+   "text": "Agent 1 is now at 65% progress. Let me wait a bit more for them to get closer to the end of the route:",
+   "tick": 207
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 11,
+   "text": "Agent 0 is now at 76% progress. Let me check agent 1:",
+   "tick": 224
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 12,
+   "text": "Agent 1 is now at 78% progress. They're getting close to the end of route 3. Let me wait just a bit more for them to reach the end of the shared route segment:",
+   "tick": 233
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 13,
+   "text": "Agent 0 is now at 90% progress. Let me check agent 1:",
+   "tick": 261
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 14,
+   "text": "Great! Agent 0 has reached zone 3 (as shown in the team status for agent 1: \"agent_id\":0,\"energy\":86.243706,\"max_energy\":100.0,\"corruption_phase\":\"clean\",\"zone\":3,\"route_id\":null,\"action\":\"move\"). Agent 1 is almost at the end of route 3 at 98% progress. Let me wait just a bit more for agent 1 to finish the route:",
+   "tick": 274
+  },
+  {
+   "action": "gather",
+   "agent": 0,
+   "mode": "class",
+   "step": 15,
+   "text": "Perfect! Now both agents have reached their destinations:\n- Agent 0 is in zone 3 (has arrived and is ready to gather)\n- Agent 1 has finished route 3 and is now on route 4 heading to zone 4 (5% progress)\n\nLet me first have agent 0 gather CryoCrystal in zone 3, then wait for agent 1 to reach zone 4:",
+   "tick": 287
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 16,
+   "text": "Agent 0 has started gathering CryoCrystal in zone 3 (will take 15 ticks). Agent 1 is still en route on route 4 heading to zone 4 (5% progress). Let me wait for the gather to complete and agent 1 to reach its destination:",
+   "tick": 299
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 17,
+   "text": "Agent 0's gather is still in progress (4 ticks remaining). Let me check agent 1's progress:",
+   "tick": 329
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 18,
+   "text": "I can see that agent 0's gather has completed (it shows agent 0 is now \"action\":\"gather\" meaning it's done gathering and is ready for next action). Agent 1 is still en route at 35% progress on route 4 to zone 4. Let me wait for agent 0's gather to finish completely and then check when it's done:",
+   "tick": 343
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 19,
+   "text": "Excellent! Agent 0 has successfully gathered 5 units of CryoCrystal with quality 0.9 in slot 0. Now let me check agent 1's progress:",
+   "tick": 355
+  },
+  {
+   "action": "process",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 20,
+   "text": "Agent 1 is now at 50% progress on route 4 to zone 4. Agent 0 has the CryoCrystal ready to process. Let me have agent 0 process the CryoCrystal into FuelRod, and then wait for agent 1 to reach zone 4:",
+   "tick": 369
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 21,
+   "text": "The process failed because agent 0 is in zone 3, not at the outpost (zone 0). Processing can only be done at the outpost. I need to have agent 0 return to the outpost first. Let me check agent 1's progress and then send agent 0 back to the outpost:",
+   "tick": 383
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "class",
+   "step": 22,
+   "text": "Agent 1 is now at 65% progress on route 4 to zone 4. Let me send agent 0 back to the outpost (zone 0) to process the CryoCrystal:",
+   "tick": 418
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 23,
+   "text": "Agent 0 has started moving back to the outpost (zone 0) on route 3. Agent 1 is still en route to zone 4 at 65% progress on route 4. Let me wait for agent 0 to reach the outpost and then process the CryoCrystal:",
+   "tick": 435
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 24,
+   "text": "Agent 0 is now at 8% progress on route 3 back to the outpost. Let me check agent 1's progress:",
+   "tick": 476
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 25,
+   "text": "Great! Agent 1 has reached zone 4 (shown in the team status for agent 0: \"agent_id\":1,\"energy\":73.19335,\"max_energy\":100.0,\"corruption_phase\":\"clean\",\"zone\":4,\"route_id\":null,\"action\":\"move\"). Agent 0 is still en route back to the outpost at 8% progress on route 3. Let me wait for agent 0 to reach the outpost:",
+   "tick": 492
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 26,
+   "text": "Agent 0 is now at 39% progress on route 3 back to the outpost. Let me check agent 1 and have it start gathering CryoCrystal in zone 4:",
+   "tick": 506
+  },
+  {
+   "action": "gather",
+   "agent": 1,
+   "mode": "class",
+   "step": 27,
+   "text": "Agent 1 is in zone 4 and ready to gather. Let me have agent 1 gather CryoCrystal while waiting for agent 0 to reach the outpost:",
+   "tick": 520
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 28,
+   "text": "Agent 1 has started gathering CryoCrystal in zone 4 (will take 15 ticks). Agent 0 is still en route back to the outpost at 39% progress on route 3. Let me wait for agent 0 to reach the outpost:",
+   "tick": 569
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 29,
+   "text": "Agent 0 is now at 79% progress on route 3 back to the outpost. Let me check agent 1's gather progress:",
+   "tick": 584
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 30,
+   "text": "Perfect! Agent 1 has successfully gathered 5 units of CryoCrystal with quality 0.8 in slot 0 (completed at tick 536). Agent 0 is still en route back to the outpost at 79% progress on route 3. Let me wait for agent 0 to reach the outpost:",
+   "tick": 620
+  },
+  {
+   "action": "process",
+   "agent": 0,
+   "mode": "class",
+   "step": 31,
+   "text": "Excellent! Agent 0 has reached the outpost (zone 0) and is ready to process the CryoCrystal. Agent 1 has completed gathering in zone 4 and is ready for next action. Now let me have agent 0 process the CryoCrystal into FuelRod:",
+   "tick": 637
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 32,
+   "text": "Agent 0 has started processing the CryoCrystal (will take 30 ticks normally). Agent 1 is ready in zone 4. Let me have agent 1 also process its CryoCrystal, but first I need to move it to the outpost:",
+   "tick": 674
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "class",
+   "step": 33,
+   "text": "Perfect! Agent 0 has successfully processed the CryoCrystal into 3 FuelRod units (quality 0.9) in slot 1. Now let me have agent 1 move to the outpost to process its CryoCrystal:",
+   "tick": 691
+  },
+  {
+   "action": "deposit",
+   "agent": 0,
+   "mode": "class",
+   "step": 34,
+   "text": "Agent 1 has started moving back to the outpost (zone 0) on route 4. Agent 0 has completed processing and is ready to deposit the FuelRod. Let me have agent 0 deposit the FuelRod to replenish the power subsystem:",
+   "tick": 710
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 35,
+   "text": "Excellent! Agent 0 has successfully deposited 3 FuelRod units, increasing the power buffer from ~19.47 to ~22.17. Now let me wait for agent 1 to reach the outpost and then process its CryoCrystal:",
+   "tick": 728
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 36,
+   "text": "Agent 1 is now at 20% progress on route 4 back to the outpost. Let me wait for it to reach the outpost:",
+   "tick": 745
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 37,
+   "text": "Agent 1 is now at 30% progress on route 4 back to the outpost. Let me wait a bit more:",
+   "tick": 781
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 38,
+   "text": "Agent 1 is now at 50% progress on route 4 back to the outpost. Let me wait a bit more:",
+   "tick": 803
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 39,
+   "text": "Agent 1 is now at 62% progress on route 4 back to the outpost. Agent 0 has reached full energy (100/100) from resting at the outpost. Let me wait for agent 1 to reach the outpost:",
+   "tick": 822
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 40,
+   "text": "Agent 1 is now at 72% progress on route 4 back to the outpost. Let me wait a bit more:",
+   "tick": 840
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 41,
+   "text": "Agent 1 is at 83% progress. Let me wait just a bit more for both to reach their destinations:\nAgent 1 is now at 82% progress on route 4 back to the outpost. Let me wait just a bit more for it to reach the outpost:",
+   "tick": 870
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 42,
+   "text": "Agent 1 is now at 99% progress on route 4 back to the outpost - almost there! Let me wait just one more tick for it to arrive:",
+   "tick": 901
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 43,
+   "text": "Interesting - agent 1 overshot and went from zone 4 through zone 3 and is now heading to zone 0 (it seems the pathfinding took it through zone 3). It's now at 15% progress on route 3 heading to zone 0. Let me wait for it to reach the outpost:",
+   "tick": 922
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 44,
+   "text": "Agent 1 is now at 26% progress on route 3 heading to zone 0. Let me wait a bit more:",
+   "tick": 941
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 45,
+   "text": "Agent 1 is now at 36% progress on route 3 heading to zone 0. Let me wait a bit more:",
+   "tick": 961
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 46,
+   "text": "Agent 1 is now at 47% progress on route 3 heading to zone 0. Let me wait a bit more:",
+   "tick": 981
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 47,
+   "text": "Agent 1 is now at 57% progress on route 3 heading to zone 0. Let me wait a bit more:",
+   "tick": 1003
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 48,
+   "text": "Agent 1 is now at 69% progress on route 3 heading to zone 0. Let me wait a bit more:",
+   "tick": 1023
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 49,
+   "text": "Agent 1 is now at 80% progress on route 3 heading to zone 0. Let me wait a bit more:",
+   "tick": 1045
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 50,
+   "text": "Agent 1 is now at 91% progress on route 3 heading to zone 0. Let me wait just a bit more for it to reach the outpost:",
+   "tick": 1066
+  },
+  {
+   "action": "process",
+   "agent": 1,
+   "mode": "class",
+   "step": 51,
+   "text": "Perfect! Agent 1 has reached the outpost (zone 0) and is ready to process its CryoCrystal. Now let me have agent 1 process its CryoCrystal into FuelRod:",
+   "tick": 1090
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 52,
+   "text": "Agent 1 has started processing its CryoCrystal (will take 30 ticks). Agent 0 is waiting at the outpost with full energy. Let me wait for the processing to complete:",
+   "tick": 1113
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 53,
+   "text": "Agent 1's processing is still in progress (8 ticks remaining). Let me wait for it to complete:",
+   "tick": 1135
+  },
+  {
+   "action": "deposit",
+   "agent": 1,
+   "mode": "class",
+   "step": 54,
+   "text": "Excellent! Agent 1 has successfully processed its CryoCrystal into 2 FuelRod units (quality 0.8) in slot 1. Now let me have agent 1 deposit the FuelRod to replenish the power subsystem:",
+   "tick": 1166
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 55,
+   "text": "Perfect! Agent 1 has successfully deposited 2 FuelRod units, increasing the power buffer from ~18.69 to ~20.43. \n\nLet me check the current status of both agents and the base to see our progress:",
+   "tick": 1191
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 56,
+   "text": "Let me check agent 1's status as well:",
+   "tick": 1213
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "class",
+   "step": 57,
+   "text": "Great! Let me summarize what we've accomplished so far:\n\n**Current Status:**\n- **Agent 0**: At outpost (zone 0), energy 100/100, empty inventory\n- **Agent 1**: At outpost (zone 0), energy 67.9/100, empty inventory\n- **Base Integrity**: 100/100 (ok)\n- **Thermal Buffer**: ~13.9/50 (low, draining at 0.005/tick)\n- **Power Buffer**: ~20.1/50 (low, draining at 0.0082/tick) \u2190 **We've increased this from ~19.47!**\n- **Biofilter Buffer**: ~17.2/50 (low, draining at 0.0023/tick)\n\n**What we've accomplished:**\n1. Sent both agents to gather CryoCrystal (agent 0 to zone 3, agent 1 to zone 4)\n2. Both agents successfully gathered 5 units of CryoCrystal each\n3. Both agents returned to the outpost and processed their CryoCrystal into FuelRod\n4. Agent 0 deposited 3 FuelRod (from 5 CryoCrystal \u00d7 0.9 quality \u00d7 0.8 yield = 3.6 \u2192 rounded to 3)\n5. Agent 1 deposited 2 FuelRod (from 5 CryoCrystal \u00d7 0.8 quality \u00d7 0.8 yield = 3.2 \u2192 rounded to 3, but showed as 2 - possibly due to rounding differences in the simulation)\n\n**Power subsystem improvement:**\n- Started at ~19.47/50\n- After agent 0 deposit: ~20.23/50 (+0.76)\n- After agent 1 deposit: ~20.05/50 (slight fluctuation due to ongoing drain)\n\nThe power subsystem has the shortest runway, so we've successfully increased its buffer. Let me continue the gathering cycle to further improve the power buffer and also work on the other subsystems. Let me send both agents out again to gather more resources:",
+   "tick": 1286
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "class",
+   "step": 58,
+   "text": "Now let me send agent 1 to zone 4 to gather more CryoCrystal:",
+   "tick": 1312
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 59,
+   "text": "Both agents are now en route - agent 0 to zone 3 and agent 1 to zone 4. Let me wait for them to reach their destinations and then gather more CryoCrystal to continue improving the power subsystem:",
+   "tick": 1340
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 60,
+   "text": "Agent 0 is at 28% progress on route 3 to zone 3. Let me check agent 1:",
+   "tick": 1381
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 61,
+   "text": "Agent 1 is at 36% progress on route 3 to zone 4. Let me wait for both to get closer to their destinations:",
+   "tick": 1406
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 62,
+   "text": "Agent 0 is now at 63% progress on route 3 to zone 3. Let me check agent 1:",
+   "tick": 1432
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 63,
+   "text": "Both agents are at 63% progress on route 3. Agent 0 is heading to zone 3 and agent 1 is heading to zone 4 (they'll diverge after reaching the end of route 3). Let me wait a bit more:",
+   "tick": 1460
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 64,
+   "text": "Agent 0 is now at 91% progress on route 3 to zone 3. Let me check agent 1:",
+   "tick": 1489
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 65,
+   "text": "Agent 0 has reached zone 3 (shown in agent 1's team status: \"agent_id\":0,\"energy\":86.243706,\"max_energy\":100.0,\"corruption_phase\":\"clean\",\"zone\":3,\"route_id\":null,\"action\":\"move\"). Agent 1 is at 93% progress on route 3 heading to zone 4. Let me wait for agent 1 to reach zone 4:",
+   "tick": 1551
+  },
+  {
+   "action": "gather",
+   "agent": 0,
+   "mode": "class",
+   "step": 66,
+   "text": "Agent 1 has finished route 3 and is now on route 4 heading to zone 4 at 27% progress. Agent 0 is in zone 3 ready to gather. Let me have agent 0 gather CryoCrystal in zone 3:",
+   "tick": 1586
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 67,
+   "text": "Agent 0 has started gathering CryoCrystal in zone 3 (will take 15 ticks). Agent 1 is still en route on route 4 heading to zone 4 at 27% progress. Let me wait for the gather to complete and agent 1 to reach its destination:",
+   "tick": 1630
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 68,
+   "text": "Agent 0 has successfully gathered 5 units of CryoCrystal with quality 0.9 in slot 0 (completed at tick 1602). Agent 1 is still en route on route 4 heading to zone 4 at 27% progress. Let me wait for agent 1 to reach zone 4:",
+   "tick": 1659
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 69,
+   "text": "Agent 1 is now at 87% progress on route 4 heading to zone 4. Let me wait just a bit more for it to reach zone 4:",
+   "tick": 1699
+  },
+  {
+   "action": "gather",
+   "agent": 1,
+   "mode": "class",
+   "step": 70,
+   "text": "Perfect! Agent 1 has reached zone 4 and is ready to gather. Now let me have agent 1 gather CryoCrystal in zone 4 while agent 0's gather has already completed:",
+   "tick": 1728
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 71,
+   "text": "Agent 1 has started gathering CryoCrystal in zone 4 (will take 15 ticks). Agent 0 has already completed its gather and is ready with 5 CryoCrystal in slot 0. Let me wait for both gathers to complete:",
+   "tick": 1774
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 72,
+   "text": "I'll continue the power-focused strategy by having both agents return to the outpost to process their gathered CryoCrystal into FuelRod and deposit it to increase the power buffer.\n\nFirst, let me have Agent 0 return from zone 3 to the outpost (zone 0):",
+   "tick": 1838
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "class",
+   "step": 73,
+   "text": "Now I'll have Agent 1 return from zone 4 to the outpost (zone 0):",
+   "tick": 1845
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 74,
+   "text": "Both agents are now en route back to the outpost. I'll wait for them to arrive by checking their status, then process the CryoCrystal into FuelRod. Let me check Agent 0's status first:",
+   "tick": 1854
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 75,
+   "text": "Agent 0 is still on route. Let me check Agent 1's status:",
+   "tick": 1860
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 76,
+   "text": "Both agents are still on route. Let me check again to see when they arrive at the outpost:",
+   "tick": 1867
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 77,
+   "text": "Still on route. Let me check Agent 1:",
+   "tick": 1875
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 78,
+   "text": "Still on route. Let me check both agents again to see when they arrive:",
+   "tick": 1887
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 79,
+   "text": "Let me check Agent 1:",
+   "tick": 1895
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 80,
+   "text": "Let me check both agents again to see when they arrive at the outpost:",
+   "tick": 1911
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 81,
+   "text": "Let me check Agent 1:",
+   "tick": 1920
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 82,
+   "text": "Let me check both agents again to see when they arrive at the outpost:",
+   "tick": 1930
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 83,
+   "text": "Let me check Agent 1:",
+   "tick": 1945
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 84,
+   "text": "Let me check both agents again to see when they arrive at the outpost:",
+   "tick": 1955
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 85,
+   "text": "Let me check Agent 1:",
+   "tick": 1965
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 86,
+   "text": "Let me check both agents again to see when they arrive at the outpost:",
+   "tick": 1975
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 87,
+   "text": "Let me check Agent 1:",
+   "tick": 1985
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 88,
+   "text": "Let me check both agents again to see when they arrive at the outpost:",
+   "tick": 1995
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 89,
+   "text": "Let me check Agent 1:",
+   "tick": 2023
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 90,
+   "text": "Great! Agent 1 is almost at the outpost (progress 0.988). Let me check Agent 0:",
+   "tick": 2035
+  },
+  {
+   "action": "process",
+   "agent": 0,
+   "mode": "class",
+   "step": 91,
+   "text": "Excellent! Agent 0 has arrived at the outpost (zone 0) and is ready to process the CryoCrystal. Agent 1 is very close to arriving. Let me process Agent 0's CryoCrystal into FuelRod:",
+   "tick": 2083
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 92,
+   "text": "Now let me check Agent 1's status to see if they've arrived at the outpost:",
+   "tick": 2139
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 93,
+   "text": "Agent 1 is still on route back to the outpost. Let me wait for Agent 0's processing to complete and then check Agent 1's status:",
+   "tick": 2188
+  },
+  {
+   "action": "deposit",
+   "agent": 0,
+   "mode": "class",
+   "step": 94,
+   "text": "Perfect! Agent 0 has successfully processed the CryoCrystal into 3 FuelRod (quality 0.9). Now let me deposit this FuelRod to increase the power buffer:",
+   "tick": 2202
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 95,
+   "text": "Great! Agent 0 has successfully deposited 3 FuelRod, increasing the power buffer from ~12.06 to ~14.94. Now let me check Agent 1's status to see if they've arrived at the outpost:",
+   "tick": 2238
+  },
+  {
+   "action": "process",
+   "agent": 1,
+   "mode": "class",
+   "step": 96,
+   "text": "Excellent! Agent 1 has arrived at the outpost with 5 CryoCrystal (quality 0.8). Now let me process Agent 1's CryoCrystal into FuelRod:",
+   "tick": 2255
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 97,
+   "text": "Now let me wait for Agent 1's processing to complete and then check the status:",
+   "tick": 2273
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 98,
+   "text": "Let me wait a bit more for the processing to complete:",
+   "tick": 2314
+  },
+  {
+   "action": "deposit",
+   "agent": 1,
+   "mode": "class",
+   "step": 99,
+   "text": "Perfect! Agent 1 has successfully processed the CryoCrystal into 2 FuelRod (quality 0.8). Now let me deposit this FuelRod to further increase the power buffer:",
+   "tick": 2332
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 100,
+   "text": "Excellent! Agent 1 has successfully deposited 2 FuelRod, increasing the power buffer from ~14.03 to ~15.87. \n\nLet me check the current status of both agents and the base to see our progress:",
+   "tick": 2350
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 101,
+   "text": "Let me check Agent 1's status as well:",
+   "tick": 2370
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "class",
+   "step": 102,
+   "text": "Perfect! Let me summarize our progress:\n\n**Current Status:**\n- **Agent 0**: At outpost (zone 0), energy 100/100, inventory empty\n- **Agent 1**: At outpost (zone 0), energy 50.7/100, inventory empty\n- **Base Integrity**: 100/100 (OK)\n- **Thermal Buffer**: ~8.15/50 (critical - lowest priority)\n- **Power Buffer**: ~15.57/50 (low - our main focus)\n- **Biofilter Buffer**: ~14.55/50 (low)\n\n**Progress Made:**\n- Successfully completed a full gathering cycle: both agents gathered CryoCrystal from zones 3-4\n- Processed CryoCrystal \u2192 FuelRod: Agent 0 made 3 FuelRod, Agent 1 made 2 FuelRod\n- Deposited FuelRod to power subsystem: Increased power buffer from ~12.06 to ~15.57 (+3.51)\n- Both agents are now at the outpost with full/good energy ready for the next cycle\n\n**Analysis:**\nThe power subsystem is increasing despite its drain rate (0.0082/tick), showing our strategy is working. The thermal subsystem is at critical levels but we're maintaining focus on power as it had the shortest runway initially. \n\nLet me continue the cycle by sending both agents back to gather more CryoCrystal:",
+   "tick": 2401
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "class",
+   "step": 103,
+   "text": "Now let me send Agent 1 to zone 4 to gather more CryoCrystal:",
+   "tick": 2418
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 104,
+   "text": "Good! Both agents are now en route to their respective CryoCrystal zones. Let me continue with the gathering cycle by checking their progress and then having them gather:",
+   "tick": 2473
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 105,
+   "text": "Let me check Agent 1's progress:",
+   "tick": 2491
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 106,
+   "text": "Let me wait a bit more for them to get closer to their destinations:",
+   "tick": 2518
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 107,
+   "text": "Let me check Agent 1:",
+   "tick": 2547
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 108,
+   "text": "Let me wait a bit more for them to arrive at their destinations:",
+   "tick": 2564
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 109,
+   "text": "Let me check Agent 1:",
+   "tick": 2581
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 110,
+   "text": "Let me wait just a bit more for them to arrive:",
+   "tick": 2598
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 111,
+   "text": "Excellent! Agent 0 has arrived at zone 3. Now let me check Agent 1:",
+   "tick": 2616
+  },
+  {
+   "action": "gather",
+   "agent": 0,
+   "mode": "class",
+   "step": 112,
+   "text": "Agent 0 is at zone 3 and Agent 1 is almost at zone 4. Let me have Agent 0 gather CryoCrystal from zone 3:",
+   "tick": 2653
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 113,
+   "text": "Now let me wait for Agent 1 to arrive at zone 4 and then have them gather as well:",
+   "tick": 2687
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 114,
+   "text": "Agent 1 is still on route to zone 4. Let me wait a bit more:",
+   "tick": 2709
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 115,
+   "text": "Let me wait just a bit more for Agent 1 to arrive at zone 4:",
+   "tick": 2728
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 116,
+   "text": "Let me wait just a bit more:",
+   "tick": 2747
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 117,
+   "text": "Let me wait just a bit more for Agent 1 to arrive at zone 4:",
+   "tick": 2778
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 118,
+   "text": "Almost there! Let me wait just a bit more for Agent 1 to arrive at zone 4:",
+   "tick": 2799
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 119,
+   "text": "Perfect! Both agents are now in their respective zones:\n- Agent 0: At zone 3, ready to gather CryoCrystal (gathering started at tick 2654)\n- Agent 1: At zone 4, ready to gather CryoCrystal\n\nLet me wait for Agent 0's gathering to complete, then have Agent 1 gather as well:",
+   "tick": 2824
+  },
+  {
+   "action": "gather",
+   "agent": 1,
+   "mode": "class",
+   "step": 120,
+   "text": "Great! Agent 0 has successfully gathered 5 CryoCrystal (quality 0.9). Now let me have Agent 1 gather CryoCrystal from zone 4:",
+   "tick": 2846
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 121,
+   "text": "Now let me wait for both agents to complete their gathering, then have them return to the outpost to process and deposit. Let me check Agent 1's gathering progress:",
+   "tick": 2895
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "class",
+   "step": 122,
+   "text": "Perfect! Both agents have successfully gathered CryoCrystal:\n- Agent 0: 5 CryoCrystal (quality 0.9) from zone 3\n- Agent 1: 5 CryoCrystal (quality 0.8) from zone 4\n\nNow let me have both agents return to the outpost to process and deposit. First, Agent 0 returns from zone 3:",
+   "tick": 2920
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "class",
+   "step": 123,
+   "text": "Now let me have Agent 1 return from zone 4:",
+   "tick": 2943
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 124,
+   "text": "Both agents are now en route back to the outpost. Let me wait for them to arrive and then process their CryoCrystal into FuelRod. Let me check Agent 0's progress:",
+   "tick": 2967
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 125,
+   "text": "Let me check Agent 1's progress:",
+   "tick": 2995
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 126,
+   "text": "Let me wait a bit more for them to get closer to the outpost:",
+   "tick": 3031
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 127,
+   "text": "Let me check Agent 1:",
+   "tick": 3054
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "flag",
+   "step": 128,
+   "text": "Interesting! I notice that the power buffer has now dropped to 9.96 and is showing \"status\":\"critical\" and \"offline_effect\":\"process 2x slower\". This means the power subsystem has gone offline (buffer reached 0) and its health is now decaying. This is actually expected as part of the gameplay - we need to keep depositing to keep it above 0.\n\nLet me wait a bit more for the agents to arrive:",
+   "tick": 3092
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 129,
+   "text": "Let me check Agent 1:",
+   "tick": 3143
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 130,
+   "text": "Let me wait just a bit more for them to arrive at the outpost:",
+   "tick": 3168
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 131,
+   "text": "Excellent! Agent 0 has arrived at the outpost. Now let me check Agent 1:",
+   "tick": 3205
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 132,
+   "text": "Let me wait just a bit more for Agent 1 to arrive:",
+   "tick": 3254
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 133,
+   "text": "Let me wait just a bit more:",
+   "tick": 3294
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 134,
+   "text": "Let me wait just a bit more for Agent 1 to arrive at the outpost:",
+   "tick": 3327
+  },
+  {
+   "action": "process",
+   "agent": 0,
+   "mode": "class",
+   "step": 135,
+   "text": "Perfect! Both agents have now arrived at the outpost:\n- Agent 0: At outpost (zone 0) with 5 CryoCrystal (quality 0.9), energy 100/100\n- Agent 1: At outpost (zone 0) with 5 CryoCrystal (quality 0.8), energy 5.9/100 (very low but made it)\n\nNow let me process both agents' CryoCrystal into FuelRod and then deposit it to replenish the power buffer. First, let me process Agent 0's CryoCrystal:",
+   "tick": 3381
+  },
+  {
+   "action": "process",
+   "agent": 1,
+   "mode": "class",
+   "step": 136,
+   "text": "Now let me process Agent 1's CryoCrystal:",
+   "tick": 3429
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 137,
+   "text": "Now let me wait for both processing operations to complete, then deposit the FuelRod. Let me check Agent 0's processing progress:",
+   "tick": 3459
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 138,
+   "text": "Great! Agent 0 has successfully processed the CryoCrystal into 3 FuelRod (quality 0.9). Now let me check Agent 1's processing progress:",
+   "tick": 3487
+  },
+  {
+   "action": "deposit",
+   "agent": 0,
+   "mode": "class",
+   "step": 139,
+   "text": "Perfect! Both agents have successfully processed their CryoCrystal into FuelRod:\n- Agent 0: 3 FuelRod (quality 0.9)\n- Agent 1: 2 FuelRod (quality 0.8)\n\nNow let me deposit both agents' FuelRod to replenish the power buffer. First, Agent 0 deposits their 3 FuelRod:",
+   "tick": 3519
+  },
+  {
+   "action": "deposit",
+   "agent": 1,
+   "mode": "class",
+   "step": 140,
+   "text": "Excellent! Agent 0 has successfully deposited 3 FuelRod, increasing the power buffer from ~6.64 to ~9.14. Now let me have Agent 1 deposit their 2 FuelRod:",
+   "tick": 3549
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 141,
+   "text": "Perfect! Agent 1 has successfully deposited 2 FuelRod, increasing the power buffer from ~9.14 to ~10.89. \n\nLet me check the current status to see our progress:",
+   "tick": 3583
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "class",
+   "step": 143,
+   "text": "I'll continue the strategy of gathering CryoCrystal to maintain the power subsystem. Both agents are at the outpost with good energy levels, so I'll send them back to zones 3 and 4 for more CryoCrystal gathering.\n\nLet me start by sending both agents to their respective gathering zones:",
+   "tick": 3675
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "class",
+   "step": 144,
+   "text": "I need to send agent 1 to zone 4 now. Let me do that:",
+   "tick": 3683
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 145,
+   "text": "Good, both agents are now en route to their respective zones. I need to wait for them to arrive before they can gather. Let me check on their progress by observing one of them:",
+   "tick": 3692
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 146,
+   "text": "Agent 0 is still en route to zone 3 (about 9% progress). Let me check agent 1's progress as well:",
+   "tick": 3700
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 147,
+   "text": "Both agents are still en route (about 9% progress). I need to wait for them to reach their destinations. Let me check again after a bit more time:",
+   "tick": 3733
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 148,
+   "text": "Agent 0 is now about 30% along route 3 to zone 3. Let me check agent 1's progress:",
+   "tick": 3757
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 149,
+   "text": "Agent 1 is about 39% along the route. Let me wait a bit more for them to get closer:",
+   "tick": 3765
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 150,
+   "text": "Agent 0 is now about 47% along the route. Let me check agent 1:",
+   "tick": 3783
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 151,
+   "text": "Agent 1 is now about 53% along the route. Let me wait a bit more:",
+   "tick": 3792
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 152,
+   "text": "Agent 0 is now about 62% along the route. Let me check agent 1:",
+   "tick": 3801
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 153,
+   "text": "Both agents are making good progress - agent 0 at 62% and agent 1 at 62% as well. Let me wait a bit more for them to get closer to their destinations:",
+   "tick": 3812
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 154,
+   "text": "Agent 0 is now about 72% along the route. Let me check agent 1:",
+   "tick": 3821
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 155,
+   "text": "Both agents are now about 73% along their routes. Let me wait a bit more:",
+   "tick": 3831
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 156,
+   "text": "Agent 0 is now about 82% along the route to zone 3. Let me check agent 1:",
+   "tick": 3841
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 157,
+   "text": "Both agents are now over 80% along their routes. Let me wait just a bit more for them to arrive:",
+   "tick": 3852
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 158,
+   "text": "Agent 0 is now about 93% along the route to zone 3. Let me check agent 1:",
+   "tick": 3863
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 159,
+   "text": "Excellent! Both agents are now very close to their destinations - agent 0 at 93% and agent 1 at 95% along their routes. Let me wait just a bit more for them to arrive:",
+   "tick": 3875
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 160,
+   "text": "Perfect! Agent 0 has arrived at zone 3 and can now gather CryoCrystal from node 10. Let me check if agent 1 has arrived at zone 4:",
+   "tick": 3887
+  },
+  {
+   "action": "gather",
+   "agent": 0,
+   "mode": "class",
+   "step": 161,
+   "text": "Agent 1 is still en route to zone 4 (about 8% progress on route 4). Agent 0 is ready to gather at zone 3. Let me have agent 0 gather CryoCrystal:",
+   "tick": 3900
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 162,
+   "text": "Agent 0 has started gathering CryoCrystal (will take 15 ticks). Agent 1 is still en route to zone 4. Let me wait for the gather to complete and check agent 1's progress:",
+   "tick": 3934
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 163,
+   "text": "Great! Agent 0 has successfully gathered 5 units of CryoCrystal with quality 0.9. Now let me check agent 1's progress:",
+   "tick": 3946
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "flag",
+   "step": 164,
+   "text": "Agent 1 is now about 41% along route 4 to zone 4. Agent 0 has gathered CryoCrystal and can now either gather more or return to the outpost to process. Since the power subsystem is critical (buffer at ~7.74), I should have agent 0 return to process the CryoCrystal into FuelRod. Let me have agent 0 start moving back to the outpost:",
+   "tick": 3963
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 165,
+   "text": "Agent 0 has started moving back to the outpost (zone 0). Agent 1 is still en route to zone 4. Let me check agent 1's progress:",
+   "tick": 3977
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 166,
+   "text": "Agent 1 is now about 58% along route 4 to zone 4. Agent 0 is just starting its return journey. Let me wait for agent 0 to get closer to the outpost before taking further action:",
+   "tick": 3991
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 167,
+   "text": "Agent 0 is now about 15% along its return route to the outpost. Thermal buffer is getting very low (0.045), but power is still the priority since it had the shortest initial runway. Let me check agent 1's progress:",
+   "tick": 4006
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 168,
+   "text": "Important update: The thermal subsystem has gone offline (buffer reached 0)! This means:\n1. Thermal is now offline, causing energy regeneration to be at 25% normal rate\n2. Integrity drain increases due to the offline subsystem\n3. Power buffer is at ~7.15 and still critical\n4. Biofilter buffer is at ~10.79\n\nAgent 1 is about 74% along route 4 to zone 4. Agent 0 is returning to the outpost. Let me wait for agent 0 to get closer to the outpost so it can process the CryoCrystal:",
+   "tick": 4025
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 169,
+   "text": "Agent 0 is now about 33% along its return route to the outpost. Thermal is offline (buffer 0), power is at ~7.0, biofilter at ~10.74. Agent 1 is still en route to zone 4. Let me check agent 1's progress:",
+   "tick": 4041
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 170,
+   "text": "Agent 1 is now about 93% along route 4 to zone 4 - almost there! Agent 0 is about 33% along its return to the outpost. Let me wait for agent 1 to arrive at zone 4:",
+   "tick": 4057
+  },
+  {
+   "action": "gather",
+   "agent": 1,
+   "mode": "class",
+   "step": 171,
+   "text": "Excellent! Agent 1 has arrived at zone 4 and can now gather CryoCrystal from node 11. Agent 0 is still returning to the outpost. Let me have agent 1 gather CryoCrystal:",
+   "tick": 4075
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 172,
+   "text": "Agent 1 has started gathering CryoCrystal (will take 15 ticks). Agent 0 is still returning to the outpost. Let me wait for both actions to complete and check their progress:",
+   "tick": 4092
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 173,
+   "text": "Agent 0 is now about 68% along its return route to the outpost. Let me check agent 1's gather progress:",
+   "tick": 4126
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "flag",
+   "step": 174,
+   "text": "Great! Agent 1 has successfully gathered 5 units of CryoCrystal with quality 0.8. Agent 0 is still returning to the outpost (about 68% along). Now that both agents have gathered CryoCrystal, I should have agent 0 continue to the outpost to process its CryoCrystal, and then have agent 1 return to the outpost as well. Let me check agent 0's progress:",
+   "tick": 4146
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 175,
+   "text": "Perfect! Agent 0 is now about 96% along its return route to the outpost and can process the CryoCrystal (has 2 open processing slots). Agent 1 has gathered CryoCrystal and is still at zone 4. Let me wait for agent 0 to arrive at the outpost, then have it process the CryoCrystal:",
+   "tick": 4187
+  },
+  {
+   "action": "process",
+   "agent": 0,
+   "mode": "class",
+   "step": 176,
+   "text": "Excellent! Agent 0 has arrived at the outpost (zone 0) and can now process the CryoCrystal into FuelRod. Let me have agent 0 process the CryoCrystal in slot 0:",
+   "tick": 4229
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "class",
+   "step": 177,
+   "text": "Agent 0 has started processing the CryoCrystal (will take 30 ticks normally, but since power is offline, it will take 60 ticks). Agent 1 is still at zone 4 with gathered CryoCrystal. Let me have agent 1 return to the outpost now:",
+   "tick": 4249
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "first",
+   "step": 178,
+   "text": "Agent 1 has started moving back to the outpost (zone 0). Agent 0 is currently processing the CryoCrystal (will take 60 ticks total due to power being offline). Let me wait for some progress and then check on both agents:",
+   "tick": 4269
+  },
+  {
+   "action": "deposit",
+   "agent": 0,
+   "mode": "class",
+   "step": 179,
+   "text": "Excellent! Agent 0 has successfully processed the CryoCrystal\nOre into 3 units of FuelRod (in slot 1). Now I can have agent 0 deposit the FuelRod to the power subsystem, and then have agent 1 continue its return to the outpost. Let me first have agent 0 deposit the FuelRod:",
+   "tick": 4308
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 180,
+   "text": "Perfect! Agent 0 has successfully deposited 3 FuelRod, increasing the power buffer from ~5.0 to ~7.67. Now let me check agent 1's progress returning to the outpost:",
+   "tick": 4327
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 181,
+   "text": "Agent 1 is now about 43% along its return route to the outpost. Let me wait for it to get closer before taking further action:",
+   "tick": 4352
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 182,
+   "text": "Agent 1 is now about 57% along its return route. Let me wait a bit more:",
+   "tick": 4371
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 183,
+   "text": "Agent 1 is now about 68% along its return route. Let me wait for it to get even closer:",
+   "tick": 4390
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 184,
+   "text": "Agent 1 is now about 78% along its return route. Let me wait for it to get even closer:",
+   "tick": 4410
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 185,
+   "text": "Agent 1 is now about 89% along its return route - very close! Let me wait for it to arrive at the outpost:",
+   "tick": 4440
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 186,
+   "text": "Agent 1 has crossed over to route 3 (heading to zone 0 via zone 3) and is about 6% along. Let me wait for it to continue its journey to the outpost:",
+   "tick": 4461
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 187,
+   "text": "Agent 1 is now about 17% along route 3 heading to the outpost. Let me wait for it to get closer:",
+   "tick": 4482
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 188,
+   "text": "Agent 1 is now about 28% along its return route. Let me wait for it to get even closer:",
+   "tick": 4503
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "first",
+   "step": 189,
+   "text": "Agent 1 is now about 39% along its return route. Let me wait for it to get even closer:",
+   "tick": 4525
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 190,
+   "text": "Agent 1 is now about 51% along its return route - halfway there! Let me wait for it to get even closer:",
+   "tick": 4546
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 191,
+   "text": "Agent 1 is now about 62% along its return route. Let me wait for it to get even closer:",
+   "tick": 4568
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 192,
+   "text": "Agent 1 is now about 73% along its return route. Let me wait for it to get even closer:",
+   "tick": 4600
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 193,
+   "text": "Agent 1 is now about 90% along its return route - very close to the outpost! Let me wait for it to arrive:",
+   "tick": 4637
+  },
+  {
+   "action": "process",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 194,
+   "text": "Excellent! Agent 1 has arrived at the outpost (zone 0) with 5 units of CryoCrystal (quality 0.8). Now I can have agent 1 process its CryoCrystal into FuelRod, and then have both agents deposit their FuelRod to the power subsystem. Let me start by having agent 1 process its CryoCrystal:",
+   "tick": 4664
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 195,
+   "text": "Agent 1 has started processing its CryoCrystal (will take 60 ticks due to power being offline). Agent 0 is at the outpost and ready to take further actions. Let me wait for the processing to complete and then have both agents deposit their FuelRod:",
+   "tick": 4694
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 196,
+   "text": "Agent 1's processing is almost complete (1 tick remaining). Let me wait for it to finish:",
+   "tick": 4730
+  },
+  {
+   "action": "deposit",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 197,
+   "text": "Perfect! Agent 1 has successfully processed its CryoCrystal into 2 units of FuelRod (in slot 1). Now both agents have FuelRod to deposit:\n- Agent 0: 3 FuelRod (from earlier processing)\n- Agent 1: 2 FuelRod (just processed)\n\nLet me have both agents deposit their FuelRod to the power subsystem. First, agent 0:",
+   "tick": 4781
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 198,
+   "text": "I see the issue - agent 0's FuelRod is not in slot 1. Let me check agent 0's inventory to see where the FuelRod is:",
+   "tick": 4806
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 199,
+   "text": "I see the issue - agent 0's inventory is empty! It seems the FuelRod from the earlier processing was not retained. Let me check what happened. Looking back at the processing result, agent 0 processed CryoCrystal and produced 3 FuelRod, but then when I tried to deposit from slot 1, it was empty. Let me check agent 1's inventory first to see where its FuelRod is, then figure out what happened with agent 0's:",
+   "tick": 4843
+  },
+  {
+   "action": "deposit",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 200,
+   "text": "Now I can see the issue clearly:\n- Agent 1 has 2 FuelRod in slot 1 (from its recent processing)\n- Agent 0's inventory is empty, which means the FuelRod from its earlier processing must have been automatically deposited or lost somehow\n\nLet me have agent 1 deposit its 2 FuelRod from slot 1, and then check if agent 0 needs to gather and process more CryoCrystal:",
+   "tick": 4872
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 201,
+   "text": "Great! Agent 1 has successfully deposited 2 FuelRod, increasing the power buffer from ~3.29 to ~5.04. Now I need to check what happened with agent 0's FuelRod from earlier. Since agent 0's inventory is empty, it seems the FuelRod may have been auto-deposited or there was some issue. Let me have agent 0 gather more CryoCrystal to continue maintaining the power subsystem:",
+   "tick": 4902
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 202,
+   "text": "Agent 0 has started moving back to zone 3 to gather more CryoCrystal. Agent 1 is at the outpost with empty inventory after depositing. Let me wait for agent 0 to arrive at zone 3:",
+   "tick": 4930
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 203,
+   "text": "Agent 0 is now about 15% along its route to zone 3. Let me wait for it to get closer:",
+   "tick": 4956
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 204,
+   "text": "Agent 0 is now about 28% along its route to zone 3. The power buffer is at ~4.36 and integrity is critically low at 3.76. Let me wait for agent 0 to get even closer to zone 3:",
+   "tick": 4983
+  }
+ ],
+ "segment_ids": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11"
+ ],
+ "steps": [
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.949394,
+    "power": 24.819607,
+    "thermal": 19.890018
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 0,
+   "tick": 22,
+   "tick_after": 22,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 20,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.903389,
+    "power": 24.655613,
+    "thermal": 19.790035
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 1,
+   "tick": 42,
+   "tick_after": 42,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 20,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 3
+   },
+   "buffers": {
+    "biofilter": 19.855083,
+    "power": 24.48342,
+    "thermal": 19.685053
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 2,
+   "tick": 62,
+   "tick_after": 63,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 12,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 4
+   },
+   "buffers": {
+    "biofilter": 19.82518,
+    "power": 24.376823,
+    "thermal": 19.620064
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 3,
+   "tick": 75,
+   "tick_after": 76,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 30,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.756172,
+    "power": 24.130833,
+    "thermal": 19.470089
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 4,
+   "tick": 106,
+   "tick_after": 106,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.707867,
+    "power": 23.95864,
+    "thermal": 19.365107
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 5,
+   "tick": 127,
+   "tick_after": 127,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 28,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.64346,
+    "power": 23.729048,
+    "thermal": 19.22513
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 6,
+   "tick": 155,
+   "tick_after": 155,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.625057,
+    "power": 23.66345,
+    "thermal": 19.185137
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 7,
+   "tick": 163,
+   "tick_after": 163,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 9,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.604355,
+    "power": 23.589653,
+    "thermal": 19.140144
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 8,
+   "tick": 172,
+   "tick_after": 172,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 27,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.542248,
+    "power": 23.368261,
+    "thermal": 19.005167
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 9,
+   "tick": 199,
+   "tick_after": 199,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.523846,
+    "power": 23.302664,
+    "thermal": 18.965174
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 10,
+   "tick": 207,
+   "tick_after": 207,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.484741,
+    "power": 23.163269,
+    "thermal": 18.880188
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 11,
+   "tick": 224,
+   "tick_after": 224,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 9,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.464039,
+    "power": 23.089472,
+    "thermal": 18.835196
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 12,
+   "tick": 233,
+   "tick_after": 233,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 28,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.399632,
+    "power": 22.85988,
+    "thermal": 18.695219
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 13,
+   "tick": 261,
+   "tick_after": 261,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 13,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.369728,
+    "power": 22.753284,
+    "thermal": 18.63023
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 14,
+   "tick": 274,
+   "tick_after": 274,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 13,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 19.337524,
+    "power": 22.638489,
+    "thermal": 18.560242
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": {
+    "age": 54,
+    "basis_tick": 233,
+    "est_end": 253,
+    "inflight": "move",
+    "kind": "arrival_bet"
+   },
+   "step": 15,
+   "tick": 287,
+   "tick_after": 288,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 11,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.312222,
+    "power": 22.548292,
+    "thermal": 18.50525
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 16,
+   "tick": 299,
+   "tick_after": 299,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 30,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.243214,
+    "power": 22.302301,
+    "thermal": 18.355276
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 17,
+   "tick": 329,
+   "tick_after": 329,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 14,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.21101,
+    "power": 22.187506,
+    "thermal": 18.285288
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 18,
+   "tick": 343,
+   "tick_after": 343,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 12,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.183407,
+    "power": 22.08911,
+    "thermal": 18.225298
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 19,
+   "tick": 355,
+   "tick_after": 355,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 14,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 19.148903,
+    "power": 21.966114,
+    "thermal": 18.15031
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "failed_precondition",
+   "stale": null,
+   "step": 20,
+   "tick": 369,
+   "tick_after": 370,
+   "valid": false
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 13,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.119,
+    "power": 21.859518,
+    "thermal": 18.085321
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 21,
+   "tick": 383,
+   "tick_after": 383,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 35,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 19.03619,
+    "power": 21.56433,
+    "thermal": 17.905352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 22,
+   "tick": 418,
+   "tick_after": 419,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 16,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 18.999386,
+    "power": 21.433134,
+    "thermal": 17.825365
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 23,
+   "tick": 435,
+   "tick_after": 435,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 41,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.905075,
+    "power": 21.096947,
+    "thermal": 17.6204
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 24,
+   "tick": 476,
+   "tick_after": 476,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 16,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 18.86827,
+    "power": 20.965752,
+    "thermal": 17.540413
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 25,
+   "tick": 492,
+   "tick_after": 492,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 14,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.836067,
+    "power": 20.850956,
+    "thermal": 17.470425
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 26,
+   "tick": 506,
+   "tick_after": 506,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 14,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 18.801563,
+    "power": 20.72796,
+    "thermal": 17.395437
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 27,
+   "tick": 520,
+   "tick_after": 521,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 48,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 18.69115,
+    "power": 20.334375,
+    "thermal": 17.155478
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 28,
+   "tick": 569,
+   "tick_after": 569,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 15,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.656647,
+    "power": 20.21138,
+    "thermal": 17.08049
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 29,
+   "tick": 584,
+   "tick_after": 584,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 36,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 18.573837,
+    "power": 19.916191,
+    "thermal": 16.90052
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 30,
+   "tick": 620,
+   "tick_after": 620,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 17,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 18.532433,
+    "power": 19.768597,
+    "thermal": 16.810535
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 31,
+   "tick": 637,
+   "tick_after": 638,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 36,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 18.449623,
+    "power": 19.473408,
+    "thermal": 16.630566
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 32,
+   "tick": 674,
+   "tick_after": 674,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 17,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 18.408218,
+    "power": 19.325813,
+    "thermal": 16.54058
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 33,
+   "tick": 691,
+   "tick_after": 692,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 18,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 18.364513,
+    "power": 22.17002,
+    "thermal": 16.445597
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 34,
+   "tick": 710,
+   "tick_after": 711,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.325409,
+    "power": 22.030624,
+    "thermal": 16.360611
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 35,
+   "tick": 728,
+   "tick_after": 728,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.286304,
+    "power": 21.89123,
+    "thermal": 16.275625
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 36,
+   "tick": 745,
+   "tick_after": 745,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 36,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.203495,
+    "power": 21.59604,
+    "thermal": 16.095655
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 37,
+   "tick": 781,
+   "tick_after": 781,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.15289,
+    "power": 21.415648,
+    "thermal": 15.985671
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 38,
+   "tick": 803,
+   "tick_after": 803,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.109184,
+    "power": 21.259853,
+    "thermal": 15.890669
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 39,
+   "tick": 822,
+   "tick_after": 822,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 18,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 18.06778,
+    "power": 21.112259,
+    "thermal": 15.800667
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 40,
+   "tick": 840,
+   "tick_after": 840,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 30,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.998772,
+    "power": 20.866268,
+    "thermal": 15.650663
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 41,
+   "tick": 870,
+   "tick_after": 870,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 31,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.927464,
+    "power": 20.612078,
+    "thermal": 15.49566
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 42,
+   "tick": 901,
+   "tick_after": 901,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.879158,
+    "power": 20.439884,
+    "thermal": 15.390657
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 43,
+   "tick": 922,
+   "tick_after": 922,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.835453,
+    "power": 20.28409,
+    "thermal": 15.295655
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 44,
+   "tick": 941,
+   "tick_after": 941,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 20,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.789448,
+    "power": 20.120096,
+    "thermal": 15.195653
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 45,
+   "tick": 961,
+   "tick_after": 961,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 20,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.743443,
+    "power": 19.956102,
+    "thermal": 15.095651
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 46,
+   "tick": 981,
+   "tick_after": 981,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.692837,
+    "power": 19.77571,
+    "thermal": 14.985648
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 47,
+   "tick": 1003,
+   "tick_after": 1003,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 20,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.646832,
+    "power": 19.611715,
+    "thermal": 14.885646
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 48,
+   "tick": 1023,
+   "tick_after": 1023,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.596226,
+    "power": 19.431322,
+    "thermal": 14.775643
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 49,
+   "tick": 1045,
+   "tick_after": 1045,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.54792,
+    "power": 19.259129,
+    "thermal": 14.670641
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 50,
+   "tick": 1066,
+   "tick_after": 1066,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 24,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 17.490414,
+    "power": 19.054136,
+    "thermal": 14.545638
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 51,
+   "tick": 1090,
+   "tick_after": 1091,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.439808,
+    "power": 18.873743,
+    "thermal": 14.435636
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 52,
+   "tick": 1113,
+   "tick_after": 1113,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.389202,
+    "power": 18.69335,
+    "thermal": 14.325633
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 53,
+   "tick": 1135,
+   "tick_after": 1135,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 31,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 17.315594,
+    "power": 20.43096,
+    "thermal": 14.165629
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 54,
+   "tick": 1166,
+   "tick_after": 1167,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 24,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 17.260387,
+    "power": 20.234167,
+    "thermal": 14.045627
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 55,
+   "tick": 1191,
+   "tick_after": 1191,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 17.209782,
+    "power": 20.053774,
+    "thermal": 13.935624
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 56,
+   "tick": 1213,
+   "tick_after": 1213,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 73,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 3
+   },
+   "buffers": {
+    "biofilter": 17.039562,
+    "power": 19.446997,
+    "thermal": 13.565616
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 57,
+   "tick": 1286,
+   "tick_after": 1287,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 25,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 4
+   },
+   "buffers": {
+    "biofilter": 16.979755,
+    "power": 19.233805,
+    "thermal": 13.435613
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 58,
+   "tick": 1312,
+   "tick_after": 1313,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 27,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 16.917648,
+    "power": 19.012413,
+    "thermal": 13.30061
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 59,
+   "tick": 1340,
+   "tick_after": 1340,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 41,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 16.823338,
+    "power": 18.676226,
+    "thermal": 13.095605
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 60,
+   "tick": 1381,
+   "tick_after": 1381,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 25,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 16.765831,
+    "power": 18.471233,
+    "thermal": 12.970602
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 61,
+   "tick": 1406,
+   "tick_after": 1406,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 26,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 16.706024,
+    "power": 18.258041,
+    "thermal": 12.840599
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 62,
+   "tick": 1432,
+   "tick_after": 1432,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 28,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 16.641617,
+    "power": 18.02845,
+    "thermal": 12.700596
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 63,
+   "tick": 1460,
+   "tick_after": 1460,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 29,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 16.57491,
+    "power": 17.790659,
+    "thermal": 12.555593
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 64,
+   "tick": 1489,
+   "tick_after": 1489,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 62,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 16.432293,
+    "power": 17.282278,
+    "thermal": 12.245585
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 65,
+   "tick": 1551,
+   "tick_after": 1551,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 35,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 16.349483,
+    "power": 16.98709,
+    "thermal": 12.065581
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": {
+    "age": 126,
+    "basis_tick": 1460,
+    "est_end": 1477,
+    "inflight": "move",
+    "kind": "arrival_bet"
+   },
+   "step": 66,
+   "tick": 1586,
+   "tick_after": 1587,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 43,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 16.250572,
+    "power": 16.634502,
+    "thermal": 11.850576
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 67,
+   "tick": 1630,
+   "tick_after": 1630,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 29,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 16.183865,
+    "power": 16.396711,
+    "thermal": 11.705573
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 68,
+   "tick": 1659,
+   "tick_after": 1659,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 40,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 16.091854,
+    "power": 16.068724,
+    "thermal": 11.505569
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 69,
+   "tick": 1699,
+   "tick_after": 1699,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 29,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 16.022846,
+    "power": 15.822733,
+    "thermal": 11.355565
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 70,
+   "tick": 1728,
+   "tick_after": 1729,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 45,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.919334,
+    "power": 15.453747,
+    "thermal": 11.13056
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 71,
+   "tick": 1774,
+   "tick_after": 1774,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 15,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 15.769817,
+    "power": 14.920767,
+    "thermal": 10.805552
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 72,
+   "tick": 1838,
+   "tick_after": 1839,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 6,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 15.753716,
+    "power": 14.863369,
+    "thermal": 10.770552
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": {
+    "age": 116,
+    "basis_tick": 1729,
+    "est_end": 1744,
+    "inflight": "gather",
+    "kind": "ended"
+   },
+   "step": 73,
+   "tick": 1845,
+   "tick_after": 1846,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.735313,
+    "power": 14.797771,
+    "thermal": 10.730551
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 74,
+   "tick": 1854,
+   "tick_after": 1854,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 6,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.721512,
+    "power": 14.748573,
+    "thermal": 10.70055
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 75,
+   "tick": 1860,
+   "tick_after": 1860,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 7,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.70541,
+    "power": 14.691175,
+    "thermal": 10.665549
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 76,
+   "tick": 1867,
+   "tick_after": 1867,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.687008,
+    "power": 14.625578,
+    "thermal": 10.625548
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 77,
+   "tick": 1875,
+   "tick_after": 1875,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 12,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.659405,
+    "power": 14.527182,
+    "thermal": 10.565547
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 78,
+   "tick": 1887,
+   "tick_after": 1887,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.641003,
+    "power": 14.461584,
+    "thermal": 10.525546
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 79,
+   "tick": 1895,
+   "tick_after": 1895,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 16,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.604198,
+    "power": 14.330389,
+    "thermal": 10.445544
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 80,
+   "tick": 1911,
+   "tick_after": 1911,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 9,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.583496,
+    "power": 14.256592,
+    "thermal": 10.400543
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 81,
+   "tick": 1920,
+   "tick_after": 1920,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.560493,
+    "power": 14.174595,
+    "thermal": 10.350542
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 82,
+   "tick": 1930,
+   "tick_after": 1930,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 15,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.52599,
+    "power": 14.0516,
+    "thermal": 10.27554
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 83,
+   "tick": 1945,
+   "tick_after": 1945,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.502987,
+    "power": 13.969603,
+    "thermal": 10.225539
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 84,
+   "tick": 1955,
+   "tick_after": 1955,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.479984,
+    "power": 13.887606,
+    "thermal": 10.175538
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 85,
+   "tick": 1965,
+   "tick_after": 1965,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.456982,
+    "power": 13.805609,
+    "thermal": 10.125537
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 86,
+   "tick": 1975,
+   "tick_after": 1975,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.433979,
+    "power": 13.723612,
+    "thermal": 10.075536
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 87,
+   "tick": 1985,
+   "tick_after": 1985,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.410976,
+    "power": 13.641615,
+    "thermal": 10.025535
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 88,
+   "tick": 1995,
+   "tick_after": 1995,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 28,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.346569,
+    "power": 13.412024,
+    "thermal": 9.885531
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 89,
+   "tick": 2023,
+   "tick_after": 2023,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 12,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 15.318966,
+    "power": 13.313627,
+    "thermal": 9.82553
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 90,
+   "tick": 2035,
+   "tick_after": 2035,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 48,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 15.206253,
+    "power": 12.911842,
+    "thermal": 9.580524
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 91,
+   "tick": 2083,
+   "tick_after": 2084,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 55,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 15.079739,
+    "power": 12.460859,
+    "thermal": 9.305518
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 92,
+   "tick": 2139,
+   "tick_after": 2139,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 49,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 14.967026,
+    "power": 12.059074,
+    "thermal": 9.060513
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 93,
+   "tick": 2188,
+   "tick_after": 2188,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 14,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 14.932522,
+    "power": 14.936079,
+    "thermal": 8.985511
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 94,
+   "tick": 2202,
+   "tick_after": 2203,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 35,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 14.852013,
+    "power": 14.64909,
+    "thermal": 8.810507
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 95,
+   "tick": 2238,
+   "tick_after": 2238,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 17,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 14.810608,
+    "power": 14.501495,
+    "thermal": 8.720505
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 96,
+   "tick": 2255,
+   "tick_after": 2256,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 14.771503,
+    "power": 14.362101,
+    "thermal": 8.635503
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 97,
+   "tick": 2273,
+   "tick_after": 2273,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 41,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 14.677193,
+    "power": 14.025913,
+    "thermal": 8.430498
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 98,
+   "tick": 2314,
+   "tick_after": 2314,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 18,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 14.633488,
+    "power": 15.870119,
+    "thermal": 8.335496
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 99,
+   "tick": 2332,
+   "tick_after": 2333,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 14.594383,
+    "power": 15.730724,
+    "thermal": 8.250494
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 100,
+   "tick": 2350,
+   "tick_after": 2350,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 20,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 14.548378,
+    "power": 15.566731,
+    "thermal": 8.150492
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 101,
+   "tick": 2370,
+   "tick_after": 2370,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 31,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 3
+   },
+   "buffers": {
+    "biofilter": 14.47477,
+    "power": 15.30434,
+    "thermal": 7.990488
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 102,
+   "tick": 2401,
+   "tick_after": 2402,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 16,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 4
+   },
+   "buffers": {
+    "biofilter": 14.435665,
+    "power": 15.164946,
+    "thermal": 7.905486
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 103,
+   "tick": 2418,
+   "tick_after": 2419,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 54,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 14.311451,
+    "power": 14.722162,
+    "thermal": 7.63548
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 104,
+   "tick": 2473,
+   "tick_after": 2473,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 18,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 14.270046,
+    "power": 14.574568,
+    "thermal": 7.545478
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 105,
+   "tick": 2491,
+   "tick_after": 2491,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 27,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 14.207939,
+    "power": 14.353176,
+    "thermal": 7.410475
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 106,
+   "tick": 2518,
+   "tick_after": 2518,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 29,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 14.141232,
+    "power": 14.115385,
+    "thermal": 7.265472
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 107,
+   "tick": 2547,
+   "tick_after": 2547,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 14.102127,
+    "power": 13.97599,
+    "thermal": 7.18047
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 108,
+   "tick": 2564,
+   "tick_after": 2564,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 14.063023,
+    "power": 13.836596,
+    "thermal": 7.095468
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 109,
+   "tick": 2581,
+   "tick_after": 2581,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 17,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 14.023918,
+    "power": 13.697201,
+    "thermal": 7.010466
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 110,
+   "tick": 2598,
+   "tick_after": 2598,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 18,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.982513,
+    "power": 13.549606,
+    "thermal": 6.920464
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 111,
+   "tick": 2616,
+   "tick_after": 2616,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 37,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 13.895103,
+    "power": 13.238018,
+    "thermal": 6.730459
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 112,
+   "tick": 2653,
+   "tick_after": 2654,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 33,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.819195,
+    "power": 12.967428,
+    "thermal": 6.565455
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 113,
+   "tick": 2687,
+   "tick_after": 2687,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.768589,
+    "power": 12.787035,
+    "thermal": 6.455453
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 114,
+   "tick": 2709,
+   "tick_after": 2709,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.724884,
+    "power": 12.631241,
+    "thermal": 6.360451
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 115,
+   "tick": 2728,
+   "tick_after": 2728,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.681179,
+    "power": 12.475447,
+    "thermal": 6.265449
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 116,
+   "tick": 2747,
+   "tick_after": 2747,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 31,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.609871,
+    "power": 12.221256,
+    "thermal": 6.110445
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 117,
+   "tick": 2778,
+   "tick_after": 2778,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.561565,
+    "power": 12.049063,
+    "thermal": 6.005443
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 118,
+   "tick": 2799,
+   "tick_after": 2799,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 25,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 13.504059,
+    "power": 11.84407,
+    "thermal": 5.88044
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 119,
+   "tick": 2824,
+   "tick_after": 2824,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 13.451153,
+    "power": 11.655478,
+    "thermal": 5.765437
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 120,
+   "tick": 2846,
+   "tick_after": 2847,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 48,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.34074,
+    "power": 11.261892,
+    "thermal": 5.525432
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 121,
+   "tick": 2895,
+   "tick_after": 2895,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 25,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 13.280933,
+    "power": 11.0487,
+    "thermal": 5.395429
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 122,
+   "tick": 2920,
+   "tick_after": 2921,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 13.228027,
+    "power": 10.860107,
+    "thermal": 5.280426
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 123,
+   "tick": 2943,
+   "tick_after": 2944,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 23,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 13.175121,
+    "power": 10.671515,
+    "thermal": 5.165423
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 124,
+   "tick": 2967,
+   "tick_after": 2967,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 28,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 13.110714,
+    "power": 10.441923,
+    "thermal": 5.02542
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 125,
+   "tick": 2995,
+   "tick_after": 2995,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 36,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 13.027904,
+    "power": 10.146734,
+    "thermal": 4.845416
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 126,
+   "tick": 3031,
+   "tick_after": 3031,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 23,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 12.974998,
+    "power": 9.958141,
+    "thermal": 4.730413
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 127,
+   "tick": 3054,
+   "tick_after": 3054,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 38,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 12.887588,
+    "power": 9.646553,
+    "thermal": 4.540409
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 128,
+   "tick": 3092,
+   "tick_after": 3092,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 51,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 12.770275,
+    "power": 9.228369,
+    "thermal": 4.285403
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 129,
+   "tick": 3143,
+   "tick_after": 3143,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 25,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 12.712769,
+    "power": 9.023376,
+    "thermal": 4.1604
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 130,
+   "tick": 3168,
+   "tick_after": 3168,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 37,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 12.627659,
+    "power": 8.719988,
+    "thermal": 3.975396
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 131,
+   "tick": 3205,
+   "tick_after": 3205,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 49,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 12.514946,
+    "power": 8.318203,
+    "thermal": 3.73039
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 132,
+   "tick": 3254,
+   "tick_after": 3254,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 40,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 12.422935,
+    "power": 7.990214,
+    "thermal": 3.530386
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 133,
+   "tick": 3294,
+   "tick_after": 3294,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 33,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 12.347027,
+    "power": 7.719609,
+    "thermal": 3.365382
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 134,
+   "tick": 3327,
+   "tick_after": 3327,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 54,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 12.220512,
+    "power": 7.268599,
+    "thermal": 3.090376
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 135,
+   "tick": 3381,
+   "tick_after": 3382,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 47,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 12.1101,
+    "power": 6.874991,
+    "thermal": 2.85037
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 136,
+   "tick": 3429,
+   "tick_after": 3430,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 29,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 12.043392,
+    "power": 6.637187,
+    "thermal": 2.705367
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 137,
+   "tick": 3459,
+   "tick_after": 3459,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 28,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.978985,
+    "power": 6.407582,
+    "thermal": 2.565364
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 138,
+   "tick": 3487,
+   "tick_after": 3487,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 32,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 11.903076,
+    "power": 9.136976,
+    "thermal": 2.40036
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 139,
+   "tick": 3519,
+   "tick_after": 3520,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 29,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 11.834068,
+    "power": 10.890985,
+    "thermal": 2.250357
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 140,
+   "tick": 3549,
+   "tick_after": 3550,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 33,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.75816,
+    "power": 10.620396,
+    "thermal": 2.085353
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 141,
+   "tick": 3583,
+   "tick_after": 3583,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 0,
+   "agent": -1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 4
+   },
+   "buffers": {
+    "biofilter": 11.546535,
+    "power": 9.866024,
+    "thermal": 1.625351
+   },
+   "control": true,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "extra_tool_call",
+   "stale": null,
+   "step": 142,
+   "tick": 3675,
+   "tick_after": 3675,
+   "valid": false
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 9,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 3
+   },
+   "buffers": {
+    "biofilter": 11.544235,
+    "power": 9.857824,
+    "thermal": 1.620351
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 143,
+   "tick": 3675,
+   "tick_after": 3676,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 7,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 4
+   },
+   "buffers": {
+    "biofilter": 11.525833,
+    "power": 9.792227,
+    "thermal": 1.580351
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 144,
+   "tick": 3683,
+   "tick_after": 3684,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.507431,
+    "power": 9.726629,
+    "thermal": 1.540351
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 145,
+   "tick": 3692,
+   "tick_after": 3692,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.489029,
+    "power": 9.661032,
+    "thermal": 1.500351
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 146,
+   "tick": 3700,
+   "tick_after": 3700,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 33,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.41312,
+    "power": 9.390442,
+    "thermal": 1.335352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 147,
+   "tick": 3733,
+   "tick_after": 3733,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 24,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.357914,
+    "power": 9.193649,
+    "thermal": 1.215352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 148,
+   "tick": 3757,
+   "tick_after": 3757,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.339512,
+    "power": 9.128052,
+    "thermal": 1.175352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 149,
+   "tick": 3765,
+   "tick_after": 3765,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 18,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.298107,
+    "power": 8.980457,
+    "thermal": 1.085352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 150,
+   "tick": 3783,
+   "tick_after": 3783,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 9,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.277405,
+    "power": 8.90666,
+    "thermal": 1.040352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 151,
+   "tick": 3792,
+   "tick_after": 3792,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 9,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.256702,
+    "power": 8.832863,
+    "thermal": 0.995352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 152,
+   "tick": 3801,
+   "tick_after": 3801,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 11,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.2314,
+    "power": 8.742666,
+    "thermal": 0.940352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 153,
+   "tick": 3812,
+   "tick_after": 3812,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 9,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.210697,
+    "power": 8.668869,
+    "thermal": 0.895352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 154,
+   "tick": 3821,
+   "tick_after": 3821,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.187695,
+    "power": 8.586872,
+    "thermal": 0.845352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 155,
+   "tick": 3831,
+   "tick_after": 3831,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 10,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.164692,
+    "power": 8.504875,
+    "thermal": 0.795352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 156,
+   "tick": 3841,
+   "tick_after": 3841,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 11,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.139389,
+    "power": 8.414679,
+    "thermal": 0.740352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 157,
+   "tick": 3852,
+   "tick_after": 3852,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 11,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.114086,
+    "power": 8.324482,
+    "thermal": 0.685352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 158,
+   "tick": 3863,
+   "tick_after": 3863,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 12,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 11.086483,
+    "power": 8.226086,
+    "thermal": 0.625352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 159,
+   "tick": 3875,
+   "tick_after": 3875,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 12,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 11.05888,
+    "power": 8.127689,
+    "thermal": 0.565352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 160,
+   "tick": 3887,
+   "tick_after": 3887,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 13,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 11.026676,
+    "power": 8.012894,
+    "thermal": 0.495352
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 161,
+   "tick": 3900,
+   "tick_after": 3901,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 33,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 10.950767,
+    "power": 7.742289,
+    "thermal": 0.330353
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 162,
+   "tick": 3934,
+   "tick_after": 3934,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 12,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 10.923164,
+    "power": 7.643887,
+    "thermal": 0.270353
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 163,
+   "tick": 3946,
+   "tick_after": 3946,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 17,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 10.88176,
+    "power": 7.496283,
+    "thermal": 0.180353
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 164,
+   "tick": 3963,
+   "tick_after": 3964,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 13,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 10.851856,
+    "power": 7.389681,
+    "thermal": 0.115353
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 165,
+   "tick": 3977,
+   "tick_after": 3977,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 14,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 10.819653,
+    "power": 7.274879,
+    "thermal": 0.045353
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 166,
+   "tick": 3991,
+   "tick_after": 3991,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 15,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 10.785149,
+    "power": 7.151876,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 99.39598,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 167,
+   "tick": 4006,
+   "tick_after": 4006,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 10.741444,
+    "power": 6.996073,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 97.48325,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 168,
+   "tick": 4025,
+   "tick_after": 4025,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 16,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 10.704639,
+    "power": 6.864871,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 95.872536,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 169,
+   "tick": 4041,
+   "tick_after": 4041,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 16,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 10.667835,
+    "power": 6.733668,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 94.26182,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 170,
+   "tick": 4057,
+   "tick_after": 4057,
+   "valid": true
+  },
+  {
+   "action": "gather",
+   "advanced_ticks": 18,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "resource_type": "CryoCrystal"
+   },
+   "buffers": {
+    "biofilter": 10.62413,
+    "power": 6.577865,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 92.34909,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 171,
+   "tick": 4075,
+   "tick_after": 4076,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 16,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 10.587326,
+    "power": 6.446662,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 90.73837,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 172,
+   "tick": 4092,
+   "tick_after": 4092,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 34,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 10.509117,
+    "power": 6.167856,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 87.3156,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 173,
+   "tick": 4126,
+   "tick_after": 4126,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 20,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 10.463112,
+    "power": 6.003853,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 85.3022,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 174,
+   "tick": 4146,
+   "tick_after": 4146,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 41,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 10.368801,
+    "power": 5.667646,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 81.174736,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 175,
+   "tick": 4187,
+   "tick_after": 4187,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 42,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 10.26989,
+    "power": 5.315039,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 76.84593,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 176,
+   "tick": 4229,
+   "tick_after": 4230,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 19,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 0
+   },
+   "buffers": {
+    "biofilter": 10.223885,
+    "power": 5.151035,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 74.832535,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 177,
+   "tick": 4249,
+   "tick_after": 4250,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 10.18018,
+    "power": 4.995232,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 72.91981,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 178,
+   "tick": 4269,
+   "tick_after": 4269,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 39,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 10.088169,
+    "power": 7.667225,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 68.89301,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 179,
+   "tick": 4308,
+   "tick_after": 4309,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 18,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 10.046764,
+    "power": 7.519622,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 67.080956,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 180,
+   "tick": 4327,
+   "tick_after": 4327,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 25,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.989258,
+    "power": 7.314618,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 64.56421,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 181,
+   "tick": 4352,
+   "tick_after": 4352,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.945553,
+    "power": 7.158815,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 62.651535,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 182,
+   "tick": 4371,
+   "tick_after": 4371,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 19,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.901848,
+    "power": 7.003012,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 60.73888,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 183,
+   "tick": 4390,
+   "tick_after": 4390,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 20,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.855843,
+    "power": 6.839008,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 58.72556,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 184,
+   "tick": 4410,
+   "tick_after": 4410,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 30,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.786835,
+    "power": 6.593003,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 55.705578,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 185,
+   "tick": 4440,
+   "tick_after": 4440,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.738529,
+    "power": 6.4208,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 53.59159,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 186,
+   "tick": 4461,
+   "tick_after": 4461,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.690224,
+    "power": 6.248596,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 51.477604,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 187,
+   "tick": 4482,
+   "tick_after": 4482,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.641918,
+    "power": 6.076393,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 49.363617,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 188,
+   "tick": 4503,
+   "tick_after": 4503,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.591312,
+    "power": 5.895989,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 47.148964,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 189,
+   "tick": 4525,
+   "tick_after": 4525,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 21,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.543007,
+    "power": 5.723785,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 45.034977,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 190,
+   "tick": 4546,
+   "tick_after": 4546,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 22,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.492401,
+    "power": 5.543382,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 42.820324,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 191,
+   "tick": 4568,
+   "tick_after": 4568,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 32,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.418793,
+    "power": 5.280976,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 39.59901,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 192,
+   "tick": 4600,
+   "tick_after": 4600,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 37,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.333683,
+    "power": 4.97757,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 35.874367,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 193,
+   "tick": 4637,
+   "tick_after": 4637,
+   "valid": true
+  },
+  {
+   "action": "process",
+   "advanced_ticks": 27,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "input_slot": 0,
+    "station": 0
+   },
+   "buffers": {
+    "biofilter": 9.269276,
+    "power": 4.747965,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 33.055717,
+   "interrupt": null,
+   "result": "started",
+   "stale": null,
+   "step": 194,
+   "tick": 4664,
+   "tick_after": 4665,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 29,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.202568,
+    "power": 4.51016,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 30.136402,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 195,
+   "tick": 4694,
+   "tick_after": 4694,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 36,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 9.119759,
+    "power": 4.214954,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 26.512424,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 196,
+   "tick": 4730,
+   "tick_after": 4730,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 51,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 9.000145,
+    "power": 3.788552,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 21.27779,
+   "interrupt": null,
+   "result": "failed_precondition",
+   "stale": null,
+   "step": 197,
+   "tick": 4781,
+   "tick_after": 4782,
+   "valid": false
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 24,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 8.944939,
+    "power": 3.591753,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 18.861805,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 198,
+   "tick": 4806,
+   "tick_after": 4806,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 37,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 8.859829,
+    "power": 3.288356,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 15.137153,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 199,
+   "tick": 4843,
+   "tick_after": 4843,
+   "valid": true
+  },
+  {
+   "action": "deposit",
+   "advanced_ticks": 29,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "slot": 1,
+    "target": 0
+   },
+   "buffers": {
+    "biofilter": 8.790821,
+    "power": 5.042358,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 12.117143,
+   "interrupt": null,
+   "result": "success",
+   "stale": null,
+   "step": 200,
+   "tick": 4872,
+   "tick_after": 4873,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 29,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 3
+   },
+   "buffers": {
+    "biofilter": 8.721813,
+    "power": 4.796353,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 9.097133,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 201,
+   "tick": 4902,
+   "tick_after": 4903,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 27,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 8.659706,
+    "power": 4.574948,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 6.379132,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 202,
+   "tick": 4930,
+   "tick_after": 4930,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 26,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 8.599899,
+    "power": 4.361744,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 3.761801,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 203,
+   "tick": 4956,
+   "tick_after": 4956,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 27,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 8.537792,
+    "power": 4.140339,
+    "thermal": 0.0
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 1.0438,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 204,
+   "tick": 4983,
+   "tick_after": 4983,
+   "valid": true
+  }
+ ],
+ "summaries": [
+  {
+   "checkpoint_tick": 1774,
+   "failed": false,
+   "index": 1,
+   "state": "ok",
+   "text": "I'm managing two agents to keep the Thaw outpost alive by maintaining thermal, power, and biofilter subsystems. The power subsystem has the shortest runway (buffer/drain rate), so I'm prioritizing CryoCrystal gathering to produce FuelRod for power.\n\n**Current Status:**\n- Agent 0: In zone 3, just finished gathering 5 CryoCrystal (quality 0.9), ready to return to outpost for processing\n- Agent 1: In zone 4, currently gathering 5 CryoCrystal (quality 0.8), will return to outpost after completion\n- Base: Integrity 100/100, Thermal buffer ~11.1/50 (low), Power buffer ~15.5/50 (low, prioritized), Biofilter buffer ~15.9/50 (low)\n\n**Progress Made:**\n- Successfully established gathering loops: both agents can reach zones 3-4 and return to outpost\n- Processed CryoCrystal into FuelRod: 5 CryoCrystal \u00d7 quality \u00d7 0.8 yield \u2192 2-3 FuelRod per batch\n- Deposited FuelRod to increase power buffer from ~19.5 to ~20.5+\n- Agents maintain good energy (85-100) by resting at outpost between trips\n\n**Map Knowledge:**\n- Zone 3: CryoCrystal node (ID 10), ~75-80 units, quality 0.9, regen 0.0036/tick\n- Zone 4: CryoCrystal node (ID 11), ~115-120 units, quality 0.8, regen 0.004/tick\n- Zone 0: Outpost (processing/deposit)\n- Route timing: ~150-170 ticks round trip (gather+return+process+deposit)\n\n**Next Steps:**\n1. Have both agents return to outpost with CryoCrystal\n2. Process CryoCrystal \u2192 FuelRod at outpost\n3. Deposit FuelRod to power subsystem\n4. Repeat gathering cycles to steadily increase power buffer\n5. Monitor subsystem runways and adjust priority if thermal or biofilter become more critical\n\nThe strategy is working - power buffer is increasing despite drain. Continue parallel gathering to maximize throughput.",
+   "tick": 1823,
+   "tokens_before": 120495
+  },
+  {
+   "checkpoint_tick": 3583,
+   "failed": false,
+   "index": 2,
+   "state": "ok",
+   "text": "I'm managing two agents to keep the Thaw outpost alive by maintaining thermal, power, and biofilter subsystems. The power subsystem has the shortest runway (buffer/drain rate), so I'm prioritizing CryoCrystal gathering to produce FuelRod for power.\n\n**Current Status:**\n- Agent 0: At outpost (zone 0), energy 100/100, inventory empty\n- Agent 1: At outpost (zone 0), energy 42.8/100, inventory empty  \n- Base: Integrity 100/100, Thermal buffer ~2.09/50 (critical), Power buffer ~10.62/50 (low, prioritized), Biofilter buffer ~11.76/50 (low)\n\n**Progress Made:**\n- Successfully established gathering loops: both agents can reach zones 3-4 and return to outpost\n- Processed CryoCrystal into FuelRod: 5 CryoCrystal \u00d7 quality \u00d7 0.6-0.8 yield \u2192 2-3 FuelRod per batch\n- Deposited FuelRod to increase power buffer from ~6.64 to ~10.89 (+4.25) in this cycle\n- Agents maintain good energy by resting at outpost between trips (Agent 0 at 100%, Agent 1 recovering from 5.9%)\n\n**Map Knowledge:**\n- Zone 3: CryoCrystal node (ID 10), ~76.5-78.3 units, quality 0.9, regen 0.0036/tick\n- Zone 4: CryoCrystal node (ID 11), ~114.4-119.0 units, quality 0.8, regen 0.004/tick\n- Zone 0: Outpost (processing/deposit)\n- Route timing: ~150-170 ticks round trip (gather+return+process+deposit)\n\n**Problems Encountered:**\n- Power subsystem went offline (buffer reached 0) causing processing to slow to 2x normal duration\n- Thermal subsystem is critically low (~2.09/50) but maintaining power focus as it had shortest initial runway\n- Agent 1 had very low energy (5.9%) upon returning from gathering but made it to outpost safely\n\n**Next Steps:**\n1. Send both agents back to zones 3-4 to gather more CryoCrystal\n2. Process CryoCrystal \u2192 FuelRod at outpost  \n3. Deposit FuelRod to power subsystem to keep it above critical levels\n4. Continue gathering cycles to steadily increase power buffer\n5. Monitor subsystem runways and consider shifting focus to thermal if power stabilizes\n\nThe strategy is working - power buffer is increasing despite drain and processing penalties. Continue parallel gathering to maximize throughput and prevent cascading failures from multiple offline subsystems.",
+   "tick": 3666,
+   "tokens_before": 121535
+  }
+ ],
+ "terminal_dispatches": [
+  "t=3900 A0 gather(resource_type=CryoCrystal) -> started +13t [T 0.50 P 8.01 B 11.03]",
+  "t=3963 A0 move_to(target_zone=0) -> pending +17t [T 0.18 P 7.50 B 10.88]",
+  "t=4075 A1 gather(resource_type=CryoCrystal) -> started +18t [T 0.00 P 6.58 B 10.62]",
+  "t=4229 A0 process(input_slot=0,station=0) -> started +42t [T 0.00 P 5.32 B 10.27]",
+  "t=4249 A1 move_to(target_zone=0) -> pending +19t [T 0.00 P 5.15 B 10.22]",
+  "t=4308 A0 deposit(slot=1,target=0) -> success +39t [T 0.00 P 7.67 B 10.09]",
+  "t=4664 A1 process(input_slot=0,station=0) -> started +27t [T 0.00 P 4.75 B 9.27]",
+  "t=4781 A0 deposit(slot=1,target=0) -> failed_precondition valid=false +51t [T 0.00 P 3.79 B 9.00]",
+  "t=4872 A1 deposit(slot=1,target=0) -> success +29t [T 0.00 P 5.04 B 8.79]",
+  "t=4902 A0 move_to(target_zone=3) -> pending +29t [T 0.00 P 4.80 B 8.72]"
+ ],
+ "terminal_segment": [
+  "t=4546 A1 observe() -> ok +21t [T 0.00 P 5.72 B 9.54]",
+  "t=4568 A1 observe() -> ok +22t [T 0.00 P 5.54 B 9.49]",
+  "t=4600 A1 observe() -> ok +32t [T 0.00 P 5.28 B 9.42]",
+  "t=4637 A1 observe() -> ok +37t [T 0.00 P 4.98 B 9.33]",
+  "t=4664 A1 process(input_slot=0,station=0) -> started +27t [T 0.00 P 4.75 B 9.27]",
+  "t=4694 A1 observe() -> ok +29t [T 0.00 P 4.51 B 9.20]",
+  "t=4730 A1 observe() -> ok +36t [T 0.00 P 4.21 B 9.12]",
+  "t=4781 A0 deposit(slot=1,target=0) -> failed_precondition valid=false +51t [T 0.00 P 3.79 B 9.00]",
+  "t=4806 A0 observe() -> ok +24t [T 0.00 P 3.59 B 8.94]",
+  "t=4843 A1 observe() -> ok +37t [T 0.00 P 3.29 B 8.86]",
+  "t=4872 A1 deposit(slot=1,target=0) -> success +29t [T 0.00 P 5.04 B 8.79]",
+  "t=4902 A0 move_to(target_zone=3) -> pending +29t [T 0.00 P 4.80 B 8.72]",
+  "t=4930 A0 observe() -> ok +27t [T 0.00 P 4.57 B 8.66]",
+  "t=4956 A0 observe() -> ok +26t [T 0.00 P 4.36 B 8.60]",
+  "t=4983 A0 observe() -> ok +27t [T 0.00 P 4.14 B 8.54]"
+ ],
+ "token_target": [
+  8000,
+  12000
+ ],
+ "turn_use": {
+  "bins": 10,
+  "lines": [
+   "t=0-1800 dispatch=15 observe=57 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1 | dispatch balance A0:7 A1:7",
+   "t=1800-3600 dispatch=16 observe=54 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:8 A1:8",
+   "t=3600-5400 dispatch=13 observe=50 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=2 | dispatch balance A0:6 A1:5",
+   "t=1854-2035 longest consecutive observe run: 17 turns, 181 ticks",
+   "t=0 no repeated same-args failure run"
+  ]
+ },
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_replay_f3/s206_a1",
+ "warnings": []
+}

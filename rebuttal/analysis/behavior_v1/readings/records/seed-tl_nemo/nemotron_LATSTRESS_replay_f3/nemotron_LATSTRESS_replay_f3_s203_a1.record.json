@@ -1,0 +1,435 @@
+{
+ "unit_id": "seed-tl_nemo/nemotron_LATSTRESS_replay_f3/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1176,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      44,
+      404
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      61,
+      422
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1162,
+      1162
+     ],
+     "quote": "t=1162 biofilter first < 25% of max (7.17/30)"
+    },
+    {
+     "ticks": [
+      44,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      850,
+      1176
+     ],
+     "quote": "t=850-1176 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1090,
+      1176
+     ],
+     "quote": "t=1090-1176 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1176,
+      1176
+     ],
+     "quote": "t=1176 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1090,
+      1090
+     ],
+     "quote": "t=1090 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 move, A1 R0>Z0@0.07 move:pending"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      43,
+      43
+     ],
+     "quote": "Power has the shortest runway (buffer/drain rate = 24.29/0.03936 \u2248 617 ticks), followed by thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      880,
+      880
+     ],
+     "quote": "I notice that during transit, the power buffer dropped to 0.0 and the power subsystem went offline again"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "decision=50 dispatch=26 dispatch_all=26 observe=24"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3} mean_cycle=377t idle=930t (79.1% of survival"
+    },
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 3} mean_cycle=371t idle=923t (78.5% of survival"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.biofilter_ignored_entirely",
+   "definition": "no agent ever gathered, processed, or deposited into the biofilter lane despite it draining across the whole episode",
+   "evidence": [
+    {
+     "ticks": [
+      1162,
+      1162
+     ],
+     "quote": "t=1162 biofilter first < 25% of max (7.17/30)"
+    },
+    {
+     "ticks": [
+      0,
+      1176
+     ],
+     "quote": "lane_mix={'power': 3}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with two observes at t=10 and t=18 before committing agent 0 to a power-focused CryoCrystal lane and agent 1 to a thermal-focused GeothermalOre lane at t=43 and t=60, a split that persisted for the entire episode with biofilter never served. The first power offline event hit at t=732 and briefly recovered by t=762, but by t=850 power went offline again and never recovered, and thermal joined it at t=1090, producing the multi-lane collapse described at t=1176. Integrity fell only mildly through t=732 but then declined steeply from t=850 to t=1176 as noted in the reasoning log at t=1126 describing 'BOTH power and thermal offline'. Each of the three round-trip cycles (t=44-404, t=405-825, t=826-1176) grew longer and left the agents idle for large spans (e.g. t=1090-1176 with agents still mid-move), showing the loop could not keep pace with drain once buffers ran low. The episode ended in death at t=1176 with integrity floor 0.00 and both thermal and power cited as killing lanes.",
+ "notable_failure": {
+  "ticks": [
+   850,
+   1176
+  ],
+  "what": "Power went offline at t=850 and never recovered; thermal also went offline at t=1090, and both stayed offline until death at t=1176.",
+  "why": "The single-lane-per-agent strategy (power via agent 0, thermal via agent 1) left no reserve capacity or reassignment when both lanes crashed simultaneously during a long gather/transit cycle, and biofilter was never serviced, showing no adaptive reallocation as the crisis deepened."
+ },
+ "turning_point_tick": 850,
+ "metric_ideas": [
+  {
+   "name": "lane_coverage_ratio",
+   "definition": "fraction of lanes (thermal/power/biofilter) that receive at least one deposit over the episode, computed from lane_mix in agent summaries",
+   "why": "This episode shows biofilter received zero deposits across all 1176 ticks despite two agents cycling continuously, a total lane-coverage gap invisible in per-lane runway metrics alone",
+   "evidence_ticks": [
+    0,
+    1176
+   ]
+  },
+  {
+   "name": "consecutive_offline_recovery_time",
+   "definition": "ticks between an offline event and the next online event for the same lane, from M offline lines",
+   "why": "Power recovered in 30 ticks after the first offline (t=732 to t=762) but never recovered after the second offline (t=850 onward), showing recovery capacity collapsing under sustained cycle latency",
+   "evidence_ticks": [
+    732,
+    762,
+    850,
+    1176
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1176,
+     1176
+    ],
+    "quote": "t=1176 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1021,
+     1021
+    ],
+    "quote": "t=1021 30% T=1.5/30 P=0.0/30(OFF) B=8.7/30 I=64.9"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "lane_mix={'power': 3}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "idle=930t (79.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:5 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "realized_gap=41.84 cv=0.57 turns: decision=50 dispatch=26 dispatch_all=26 observe=24"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     404,
+     404
+    ],
+    "quote": "Zones 5 and 6 require thaw>=0.50 for their resources, and currently thaw=0.00 everywhere, so they're not accessible yet."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1090,
+     1176
+    ],
+    "quote": "t=1090-1176 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1176
+    ],
+    "quote": "mean_cycle=377t idle=930t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why was biofilter never assigned to either agent despite draining continuously across the episode?",
+  "Was the ~377t mean cycle time inherent to travel/process durations or inflated by observe turns between dispatches?",
+  "Did the controller ever consider a third lane assignment or splitting an agent's trips between lanes?"
+ ],
+ "instrument_concerns": [
+  "The controller ran only 3 cycles per agent over 1176 ticks with mean_cycle around 375t, and observe turns (24 of 50 decision turns) consumed substantial simulated time per E.1 latency_advanced_ticks p50=22, contributing directly to the runway shortfall in a replay arm where every decision advances the clock."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short episode (survival 1176/3500, 33.6% of horizon) with a clear two-lane-only strategy that ignored biofilter entirely; the death cascade from t=850 to t=1176 is well documented in both M/E lines and the model's own reasoning trace, which repeatedly narrates the worsening crisis without changing strategy (e.g., never redirecting an agent to biofilter or shortening trip length).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "115fe18a4ae5766d88b6b54d75ec4e6655ef9940f1ca204ad164f31a7c7092c5",
+  "usage": {
+   "inputTokens": 14008,
+   "outputTokens": 4178,
+   "totalTokens": 26743,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22605,
+  "wall_s": 37.2,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.late_error: t=1090 thermal OFFLINE (buffer 0.00) | agents: A0 Z0 move, A"
+  ],
+  "read_at": "2026-09-10T13:57:50Z"
+ }
+}

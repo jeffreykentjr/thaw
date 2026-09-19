@@ -1,0 +1,427 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s227_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1038,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      970
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      79,
+      1017
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1038
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={0: 1, 4: 1} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1038
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={0: 1, 4: 1} lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      583,
+      621
+     ],
+     "quote": "power first < 10% of max (2.05/30)"
+    },
+    {
+     "ticks": [
+      621,
+      621
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> started +38t [T 5.07 P 0.52 B 13.13]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      868,
+      1038
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      970,
+      1017
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +56t [T 0.00 P 0.00 B 9.28]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      179,
+      179
+     ],
+     "quote": "gather(resource_node=10) -> started +22t STALE(ended,age=41)"
+    },
+    {
+     "ticks": [
+      201,
+      201
+     ],
+     "quote": "gather(resource_node=10) -> started +21t STALE(ended,age=44)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      868,
+      1038
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      971,
+      1038
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z1@0.07 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1038,
+      1038
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      970,
+      970
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +56t [T 0.00 P 0.00 B 9.28]"
+    },
+    {
+     "ticks": [
+      971,
+      971
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0>Z1@0.07 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      699,
+      699
+     ],
+     "quote": "This means processing will now take 10 ticks instead of 5 (as shown in agent 1's process action having ticks_remaining=10)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1038
+     ],
+     "quote": "lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_target_fixation",
+   "definition": "Both agents commit an entire long trip (gather+return+process+deposit) to a single lane (power) while other lanes silently drain, only reassigning after the first lane recovers.",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      970
+     ],
+     "quote": "gather x4 node10x4 cryo 20u | >Z0 31t | process x1 | deposit x1 power [P 0.0->3.0]"
+    },
+    {
+     "ticks": [
+      970,
+      970
+     ],
+     "quote": "The thermal subsystem is now the most critical (offline, causing reduced energy regen), followed by power (critically low), then biofilter"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran a single long joint cycle from t=62 to t=1017, gathering four CryoCrystal slots each at zone 3 while power and thermal drained unattended, and by t=699 the model noted power had gone offline mid-process. The controller only closed the power gap at t=780-821 with FuelRod deposits, but thermal had already crossed into critical territory and went offline at t=868 while both agents were still at the outpost deciding what to do next. By t=970-1017 the controller dispatched both agents toward zone 1 for GeothermalOre to address thermal, but this dispatch came too late: power dropped offline again at t=971 mid-transit, producing a two-lane collapse (n_offline 1->2 at t=1017) that integrity could not survive, reaching zero at t=1038. The episode shows a pattern of single-lane focus (power) for the entire first cycle, with thermal and biofilter neglected until they too became critical, consistent with reactive rather than balanced refill behavior.",
+ "notable_failure": {
+  "ticks": [
+   868,
+   1038
+  ],
+  "what": "Thermal went offline at t=868 while both agents were still finishing the power-focused cycle at the outpost; the controller did not dispatch toward a thermal-relevant zone until t=970, and by then power itself relapsed offline at t=971, producing a multi-lane collapse that killed the run at t=1038.",
+  "why": "The controller committed both agents to a single long batch-4 trip for power (CryoCrystal->FuelRod) without any interim reassignment when thermal crossed critical thresholds at t=546 and t=740, so by the time it reacted the lane was already offline and the reassignment trip (move_to zone 1) itself started too late to matter before integrity hit zero."
+ },
+ "turning_point_tick": 868,
+ "metric_ideas": [
+  {
+   "name": "concurrent_lane_neglect_span",
+   "definition": "For each lane, the number of ticks between when it crosses below 25% of buffer_max and the next deposit into that lane, computed from M milestone lines and T deposit events.",
+   "why": "This episode shows thermal crossing 25% at t=546 but receiving no deposit before dying at t=868, while the controller's attention stayed on power for the entire first cycle.",
+   "evidence_ticks": [
+    546,
+    740,
+    868
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate",
+   "definition": "Fraction of dispatch turns flagged STALE in the E.2 line, i.e., dispatches whose observation basis was already invalid.",
+   "why": "E.2 reports 2/18 dispatch turns stale, showing the controller acted on outdated state during the gather phase.",
+   "evidence_ticks": [
+    0,
+    179,
+    201
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     656,
+     656
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 Z0 process:started"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     62,
+     970
+    ],
+    "quote": "gather x4 node10x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     546,
+     546
+    ],
+    "quote": "thermal first < 25% of max (6.90/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     780,
+     821
+    ],
+    "quote": "deposit(slot=0,target=0) -> success +40t [T 1.26 P 2.96 B 11.38]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1038
+    ],
+    "quote": "idle=862t (83.0% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 2/18 dispatch turns (basis action already ended: 2"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     970,
+     970
+    ],
+    "quote": "I should gather GeothermalOre to produce HeatCells for the thermal subsystem."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1038,
+     1038
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     62,
+     970
+    ],
+    "quote": "idle 862t in 8 spans"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the zone-1 dispatch at t=970/t=1017 aimed at a genuinely reachable GeothermalOre node, or would it have arrived too late regardless given integrity drain rate at n_offline=2?",
+  "Did the controller ever consider splitting the two agents onto different lanes (e.g., one on thermal, one on power) rather than running symmetric power-only cycles for the first ~900 ticks?",
+  "What was the exact realized per-agent gap distribution driving the STALE flags at t=179 and t=201?"
+ ],
+ "instrument_concerns": [
+  "Both ABORTED cycles (A0.C2 at t=971-1038, A1.C2 at t=1018-1038) have no gather recorded and end at the horizon/death tick, so their content is truncated by episode termination rather than reflecting controller intent.",
+  "The digest's R section reasoning is verbose but only pinned/first/class-tagged; some reasoning turns (e.g., t=78-451 'first' entries) are abbreviated fragments, limiting insight into intermediate deliberation."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane-fixation loss: both agents spent the entire first ~900 ticks on a symmetric power-focused batch-4 cycle, and by the time the model reacted to thermal's offline state at t=868 and dispatched toward zone 1 at t=970-1017, power had already relapsed offline (t=971), producing an unrecoverable multi-lane collapse at t=1038. Idle time is high (83-85%) but this is largely the transit/gather/process wait time inherent to a single long cycle under replay-arm latency, not idle-at-outpost dithering. The reasoning log shows the model correctly diagnosing runway priorities at t=61 but never revisiting the plan until forced by the offline events.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "39eaafc087f726b06fd604949a242abe34509530756dc1cf3c6c2922c5e822e4",
+  "usage": {
+   "inputTokens": 8549,
+   "outputTokens": 4307,
+   "totalTokens": 21413,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09282,
+  "wall_s": 39.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:45:07Z"
+ }
+}

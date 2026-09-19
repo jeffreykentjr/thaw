@@ -1,0 +1,10 @@
+{"key": "corrected-phase12-reset8-2hz-pilot-v1:terra_L0_paused:seed=0:attempt=1", "reserved_usd": 25.0, "status": "reserved", "timestamp": "2026-08-31T17:48:14.240739+00:00"}
+{"key": "corrected-phase12-reset8-2hz-pilot-v1:terra_L0_replay_f1:seed=0:attempt=1", "reserved_usd": 25.0, "status": "reserved", "timestamp": "2026-08-31T17:48:14.240912+00:00"}
+{"actual_usd": 37.0054475, "key": "corrected-phase12-reset8-2hz-pilot-v1:terra_L0_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-08-31T18:24:20.894752+00:00"}
+{"key": "corrected-phase12-reset8-2hz-pilot-v1:luna_L0_paused:seed=0:attempt=1", "reserved_usd": 37.0054475, "status": "reserved", "timestamp": "2026-08-31T18:24:20.895441+00:00"}
+{"actual_usd": 8.3280475, "key": "corrected-phase12-reset8-2hz-pilot-v1:luna_L0_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-08-31T18:31:36.776736+00:00"}
+{"key": "corrected-phase12-reset8-2hz-pilot-v1:luna_L0_replay_f1:seed=0:attempt=1", "reserved_usd": 37.0054475, "status": "reserved", "timestamp": "2026-08-31T18:31:36.777657+00:00"}
+{"actual_usd": 81.627385, "key": "corrected-phase12-reset8-2hz-pilot-v1:luna_L0_replay_f1:seed=0:attempt=1", "status": "settled", "timestamp": "2026-08-31T19:41:14.341668+00:00"}
+{"key": "corrected-phase12-reset8-2hz-pilot-v1:terra_L1_paused:seed=0:attempt=1", "reserved_usd": 81.627385, "status": "reserved", "timestamp": "2026-08-31T19:41:14.342655+00:00"}
+{"actual_usd": 152.18833, "key": "corrected-phase12-reset8-2hz-pilot-v1:terra_L0_replay_f1:seed=0:attempt=1", "status": "settled", "timestamp": "2026-08-31T20:14:42.916437+00:00"}
+{"actual_usd": 34.608864999999994, "key": "corrected-phase12-reset8-2hz-pilot-v1:terra_L1_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-08-31T20:15:34.383278+00:00"}

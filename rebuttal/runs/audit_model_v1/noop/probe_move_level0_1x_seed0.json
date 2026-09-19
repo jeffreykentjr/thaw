@@ -1,0 +1,4829 @@
+{
+  "config": "level0_1x",
+  "seed": 0,
+  "agent_count": 2,
+  "binary": "~/tg-inertia/release/thaw-sim",
+  "max_ticks": 18000,
+  "outcome": "loss",
+  "survival_ticks": 5066,
+  "last_observed_tick": 5066,
+  "last_observed_integrity": 0.0,
+  "integrity_zero_first_observed_tick": 5066,
+  "buffer_zero_first_observed_tick": {
+    "thermal": null,
+    "power": 4066,
+    "biofilter": null
+  },
+  "not_operational_first_observed_tick": {
+    "thermal": null,
+    "power": 4066,
+    "biofilter": null
+  },
+  "wall_seconds": 15.21,
+  "probe_move_target": [
+    90.0,
+    30.0
+  ],
+  "probe_trace": [
+    {
+      "tick": 6,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        0.474,
+        0.158
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 7,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        0.949,
+        0.316
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 8,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        1.423,
+        0.474
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 9,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        1.897,
+        0.632
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 10,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        2.372,
+        0.791
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 11,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        2.846,
+        0.949
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 12,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        3.32,
+        1.107
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 13,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        3.795,
+        1.265
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 14,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        4.269,
+        1.423
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 15,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        4.743,
+        1.581
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 16,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        5.218,
+        1.739
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 17,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        5.692,
+        1.897
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 18,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        6.166,
+        2.055
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 19,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        6.641,
+        2.214
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 20,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        7.115,
+        2.372
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 21,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        7.589,
+        2.53
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 22,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        8.064,
+        2.688
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 23,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        8.538,
+        2.846
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 24,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        9.012,
+        3.004
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 25,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        9.487,
+        3.162
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 26,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        9.961,
+        3.32
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 27,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        10.436,
+        3.479
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 28,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        10.91,
+        3.637
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 29,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        11.384,
+        3.795
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 30,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        11.859,
+        3.953
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 31,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        12.333,
+        4.111
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 32,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        12.807,
+        4.269
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 33,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        13.282,
+        4.427
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 34,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        13.756,
+        4.585
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 35,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        14.23,
+        4.743
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 36,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        14.705,
+        4.902
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 37,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        15.179,
+        5.06
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 38,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        15.653,
+        5.218
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 39,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        16.128,
+        5.376
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 40,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        16.602,
+        5.534
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 41,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        17.076,
+        5.692
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 42,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        17.551,
+        5.85
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 43,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        18.025,
+        6.008
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 44,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        18.499,
+        6.166
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 45,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        18.974,
+        6.325
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 46,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        19.448,
+        6.483
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 47,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        19.922,
+        6.641
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 48,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        20.397,
+        6.799
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 49,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        20.871,
+        6.957
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 50,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        21.345,
+        7.115
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 51,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        21.82,
+        7.273
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 52,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        22.294,
+        7.431
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 53,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        22.768,
+        7.589
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 54,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        23.243,
+        7.748
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 55,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        23.717,
+        7.906
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 56,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        24.191,
+        8.064
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 57,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        24.666,
+        8.222
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 58,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        25.14,
+        8.38
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 59,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        25.614,
+        8.538
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 60,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        26.089,
+        8.696
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 61,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        26.563,
+        8.854
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 62,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        27.037,
+        9.012
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 63,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        27.512,
+        9.171
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 64,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        27.986,
+        9.329
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 65,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        28.46,
+        9.487
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 66,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        28.935,
+        9.645
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 67,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        29.409,
+        9.803
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 68,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        29.884,
+        9.961
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 69,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        30.358,
+        10.119
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 70,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        30.832,
+        10.277
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 71,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        31.307,
+        10.436
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 72,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        31.781,
+        10.594
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 73,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        32.255,
+        10.752
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 74,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        32.73,
+        10.91
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 75,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        33.204,
+        11.068
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 76,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        33.678,
+        11.226
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 77,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        34.153,
+        11.384
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 78,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        34.627,
+        11.542
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 79,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        35.101,
+        11.7
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 80,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        35.576,
+        11.859
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 81,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        36.05,
+        12.017
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 82,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        36.524,
+        12.175
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 83,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        36.999,
+        12.333
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 84,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        37.473,
+        12.491
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 85,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        37.947,
+        12.649
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 86,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        38.422,
+        12.807
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 87,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        38.896,
+        12.965
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 88,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        39.37,
+        13.123
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 89,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        39.845,
+        13.282
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 90,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        40.319,
+        13.44
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 91,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        40.793,
+        13.598
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 92,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        41.268,
+        13.756
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 93,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        41.742,
+        13.914
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 94,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        42.216,
+        14.072
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 95,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        42.691,
+        14.23
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 96,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        43.165,
+        14.388
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 97,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        43.639,
+        14.546
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 98,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        44.114,
+        14.705
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 99,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        44.588,
+        14.863
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 100,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        45.062,
+        15.021
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 101,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        45.537,
+        15.179
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 102,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        46.011,
+        15.337
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 103,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        46.485,
+        15.495
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 104,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        46.96,
+        15.653
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 105,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        47.434,
+        15.811
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 106,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        47.908,
+        15.969
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 107,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        48.383,
+        16.128
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 108,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        48.857,
+        16.286
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 109,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        49.332,
+        16.444
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 110,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        49.806,
+        16.602
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 111,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        50.28,
+        16.76
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 112,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        50.755,
+        16.918
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 113,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        51.229,
+        17.076
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 114,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        51.703,
+        17.234
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 115,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        52.178,
+        17.393
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 116,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        52.652,
+        17.551
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 117,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        53.126,
+        17.709
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 118,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        53.601,
+        17.867
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 119,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        54.075,
+        18.025
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 120,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        54.549,
+        18.183
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 121,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        55.024,
+        18.341
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 122,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        55.498,
+        18.499
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 123,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        55.972,
+        18.657
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 124,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        56.447,
+        18.816
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 125,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        56.921,
+        18.974
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 126,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        57.395,
+        19.132
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 127,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        57.87,
+        19.29
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 128,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        58.344,
+        19.448
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 129,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        58.818,
+        19.606
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 130,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        59.293,
+        19.764
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 131,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        59.767,
+        19.922
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 132,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        60.241,
+        20.08
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 133,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        60.716,
+        20.239
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 134,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        61.19,
+        20.397
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 135,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        61.664,
+        20.555
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 136,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        62.139,
+        20.713
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 137,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        62.613,
+        20.871
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 138,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        63.087,
+        21.029
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 139,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        63.562,
+        21.187
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 140,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        64.036,
+        21.345
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 141,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        64.51,
+        21.503
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 142,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        64.985,
+        21.662
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 143,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        65.459,
+        21.82
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 144,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        65.934,
+        21.978
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 145,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        66.408,
+        22.136
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 146,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        66.882,
+        22.294
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 147,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        67.357,
+        22.452
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 148,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        67.831,
+        22.61
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 149,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        68.305,
+        22.768
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 150,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        68.78,
+        22.927
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 151,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        69.254,
+        23.085
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 152,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        69.728,
+        23.243
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 153,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        70.203,
+        23.401
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 154,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        70.677,
+        23.559
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 155,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        71.151,
+        23.717
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 156,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        71.626,
+        23.875
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 157,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        72.1,
+        24.033
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 158,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        72.574,
+        24.191
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 159,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        73.049,
+        24.35
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 160,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        73.523,
+        24.508
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 161,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        73.997,
+        24.666
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 162,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        74.472,
+        24.824
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 163,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        74.946,
+        24.982
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 164,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        75.42,
+        25.14
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 165,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        75.895,
+        25.298
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 166,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        76.369,
+        25.456
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 167,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        76.843,
+        25.614
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 168,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        77.318,
+        25.773
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 169,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        77.792,
+        25.931
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 170,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        78.266,
+        26.089
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 171,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        78.741,
+        26.247
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 172,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        79.215,
+        26.405
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 173,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        79.689,
+        26.563
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 174,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        80.164,
+        26.721
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 175,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        80.638,
+        26.879
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 176,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        81.113,
+        27.038
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 177,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        81.587,
+        27.196
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 178,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        82.061,
+        27.354
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 179,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        82.536,
+        27.512
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 180,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        83.01,
+        27.67
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 181,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        83.484,
+        27.828
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 182,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        83.959,
+        27.986
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 183,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        84.433,
+        28.144
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 184,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        84.907,
+        28.302
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 185,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        85.382,
+        28.461
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 186,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        85.856,
+        28.619
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 187,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        86.33,
+        28.777
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 188,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        86.805,
+        28.935
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 189,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        87.279,
+        29.093
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 190,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        87.753,
+        29.251
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 191,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        88.228,
+        29.409
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 192,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        88.702,
+        29.567
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 193,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        89.176,
+        29.725
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 194,
+      "energy": 100.0,
+      "location": "on_route",
+      "current_zone": 0,
+      "pos": [
+        89.651,
+        29.884
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 195,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "pending",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 196,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "move"
+    },
+    {
+      "tick": 197,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 198,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 199,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 200,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 201,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 202,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 203,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 204,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 205,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 206,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 207,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 208,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 209,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 210,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 211,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 212,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 213,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 214,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 215,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 216,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 217,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 218,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 219,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 220,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 221,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 222,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 223,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 224,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 225,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 226,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 227,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 228,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 229,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 230,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 231,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 232,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 233,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 234,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 235,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 236,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 237,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 238,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 239,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 240,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 241,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 242,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 243,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 244,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 245,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 246,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 247,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 248,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 249,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 250,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 251,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 252,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 253,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 254,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 255,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 256,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 257,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 258,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 259,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 260,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 261,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 262,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 263,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 264,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 265,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 266,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 267,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 268,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 269,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 270,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 271,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 272,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 273,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 274,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 275,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 276,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 277,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 278,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 279,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 280,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 281,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 282,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 283,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 284,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 285,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 286,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 287,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 288,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 289,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 290,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 291,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 292,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 293,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 294,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 295,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 296,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 297,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 298,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 299,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 300,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 301,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 302,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 303,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 304,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 305,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 306,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 307,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 308,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 309,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 310,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 311,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 312,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 313,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 314,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 315,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 316,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 317,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 318,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 319,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 320,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 321,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 322,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 323,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 324,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 325,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 326,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 327,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 328,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 329,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 330,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 331,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 332,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 333,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 334,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 335,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 336,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 337,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 338,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 339,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 340,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 341,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 342,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 343,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 344,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 345,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 346,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 347,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 348,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 349,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 350,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 351,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 352,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 353,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 354,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 355,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 356,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 357,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 358,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 359,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 360,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 361,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 362,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 363,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 364,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 365,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 366,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 367,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 368,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 369,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 370,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 371,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 372,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 373,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 374,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 375,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 376,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 377,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 378,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 379,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 380,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 381,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 382,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 383,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 384,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 385,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 386,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 387,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 388,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 389,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 390,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 391,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 392,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 393,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 394,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 395,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 396,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 397,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 398,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 399,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 400,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 401,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 402,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 403,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 404,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    },
+    {
+      "tick": 405,
+      "energy": 99.94661,
+      "location": "in_zone",
+      "current_zone": 3,
+      "pos": [
+        90.0,
+        30.0
+      ],
+      "outcome": "success",
+      "outcome_type": "noop"
+    }
+  ]
+}

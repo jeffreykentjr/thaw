@@ -1,0 +1,396 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s222_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1063,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      336
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      43,
+      354
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      789,
+      814
+     ],
+     "quote": "t=789 A0 move_to(target_zone=2) -> pending +40t [T 3.04 P 1.91 B 11.28]"
+    },
+    {
+     "ticks": [
+      538,
+      651
+     ],
+     "quote": "t=538 power first < 25% of max (6.82/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 2, 'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "decision=52 dispatch=26 dispatch_all=26 observe=26"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      840,
+      1063
+     ],
+     "quote": "t=840-1063 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      929,
+      1063
+     ],
+     "quote": "t=929-1063 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1063,
+      1063
+     ],
+     "quote": "t=1063 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      789,
+      814
+     ],
+     "quote": "t=789 A0 move_to(target_zone=2) -> pending +40t [T 3.04 P 1.91 B 11.28]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      33,
+      33
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRods."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      789,
+      789
+     ],
+     "quote": "This suggests I need to maintain a better balance between the subsystems."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      867,
+      867
+     ],
+     "quote": "when power is offline, processing duration doubles from 5 ticks to 10 ticks"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_lane_switch_after_single_focus",
+   "definition": "controller banks nearly all deposits into one lane for most of the episode, then reactively switches allocation only after the neglected lane is already critical, too late to avert offline.",
+   "evidence": [
+    {
+     "ticks": [
+      789,
+      814
+     ],
+     "quote": "I'll send agent 0 to Zone 2 for GeothermalOre and agent 1 to Zone 3 for CryoCrystal"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran only three round-trip cycles each across 1063 ticks, with heavy idle spans (t=70-336, t=436-814) filling most of the loop while decisions and travel consumed simulated time. The controller fixated on power as the shortest-runway lane through t=336-789, depositing FuelRods and thermal goods in small single-unit batches, and only recognized thermal's parallel decline at t=789 when it tried to split lanes again. By t=840 power buffer hit zero and the subsystem went offline, and by t=929 thermal also hit zero, triggering the two-lane collapse described at t=966 ('Power: OFFLINE... Thermal: OFFLINE'). Integrity then bled from 100 to 0 between t=840 and t=1063 with no recovery, and the episode ended in death at t=1063 with both thermal and power offline.",
+ "notable_failure": {
+  "ticks": [
+   789,
+   1063
+  ],
+  "what": "At t=789 the controller finally attempted a two-lane split (thermal via Zone 2, power via Zone 3) but the round trip could not complete before power hit zero at t=840 and thermal followed at t=929, cascading into total collapse.",
+  "why": "The single-slot batching (STRAT.batch1) and long idle/observe-heavy decision cadence meant each cycle took ~340 ticks against ~800-tick thermal runway and ~600-tick power runway, so by the time the controller reacted to biofilter-tier neglect of thermal, there was no time left to close the gap under the replay clock's per-decision latency cost."
+ },
+ "turning_point_tick": 789,
+ "metric_ideas": [
+  {
+   "name": "cycle_to_runway_ratio",
+   "definition": "mean_cycle_time (from A summary) divided by lane runway at cycle start (buffer/drain_rate), computed per lane per cycle",
+   "why": "This episode shows mean_cycle=342t against thermal runway ~625-817t and power runway ~423-619t early on, explaining why a single-lane focus strategy structurally cannot serve both lanes before one goes critical",
+   "evidence_ticks": [
+    33,
+    336,
+    789
+   ]
+  },
+  {
+   "name": "single_slot_batch_penalty",
+   "definition": "actual gathers_per_trip (1) versus optimal batch_size (4) times per-dispatch overhead ratio",
+   "why": "All six cycles in this episode used slots/trip={1: 3} per agent, i.e., no batching at all despite node supply, multiplying trip count and total latency cost fourfold relative to DP ideal",
+   "evidence_ticks": [
+    34,
+    336,
+    815,
+    1063
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     840,
+     929
+    ],
+    "quote": "t=840-1063 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "slots/trip={1: 3} lane_mix={'thermal': 2, 'power': 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1025,
+     1025
+    ],
+    "quote": "t=1025 30% T=0.0/30(OFF) P=0.0/30(OFF) B=8.7/30 I=22.8"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "idle=911t (85.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "decision=52 dispatch=26 dispatch_all=26 observe=26"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1063,
+     1063
+    ],
+    "quote": "t=1063 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "mean_cycle=342t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did each cycle contain only a single gather (x1) rather than filling to the batch size of 4 despite nodes having supply?",
+  "Was there a tool-surface constraint limiting slots per gather call, or was this a model choice?",
+  "Did the controller ever consider a combo trip serving two lanes from one zone as the DP does?"
+ ],
+ "instrument_concerns": [
+  "The replay arm's per-decision latency (p50=18, p90=27, max=40 ticks per turn, t=0) directly consumes simulated time; with only 52 decision turns over 1063 ticks the clock cost dominates and cannot be separated from model reasoning slowness in this digest.",
+  "A1.C3 trip end tick is missing ('>Z0 ?t') in the cycle table at t=815-1063, indicating a possible truncation or unavailable field for the terminal cycle."
+ ],
+ "confidence": "high",
+ "reader_notes": "Classic LATSTRESS replay failure: heavy observe/idle overhead per cycle (mean_cycle=342t against ~50t nominal loop) meant the controller could not serve both lanes fast enough under the realized gap (40.72), leading to a genuine multi-lane collapse rather than a single misjudged deposit. The model's own reasoning trace shows correct runway-based prioritization logic but the execution latency made the plan unexecutable in time.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5d1c25f93a248f8269376f181b9c5f70aeb989f658d4ad30a7b8f7a73676b087",
+  "usage": {
+   "inputTokens": 14035,
+   "outputTokens": 3860,
+   "totalTokens": 26452,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10257,
+  "wall_s": 36.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:42:30Z"
+ }
+}

@@ -1,0 +1,436 @@
+{
+ "unit_id": "seed-p_nemo_inj8/nemotron_LATSTRESS_injected/s210_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1138,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      92,
+      532
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      533,
+      960
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1138
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 1, 'power': 2} mean_cycle=348t"
+    },
+    {
+     "ticks": [
+      0,
+      1138
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 2, 'power': 1} mean_cycle=340t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1136,
+      1136
+     ],
+     "quote": "t=1136 biofilter first < 25% of max (7.46/30)"
+    },
+    {
+     "ticks": [
+      92,
+      1138
+     ],
+     "quote": "lane_mix={'thermal': 1, 'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1138,
+      1138
+     ],
+     "quote": "t=1138 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1033,
+      1033
+     ],
+     "quote": "t=1033 E.8 A-1 observe() -> tool_error valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1033,
+      1138
+     ],
+     "quote": "t=1033-1138 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1052,
+      1138
+     ],
+     "quote": "t=1052-1138 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      644,
+      903
+     ],
+     "quote": "t=644-903 power OFFLINE 259t"
+    },
+    {
+     "ticks": [
+      1033,
+      1138
+     ],
+     "quote": "t=1033-1138 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      960,
+      960
+     ],
+     "quote": "t=960 A0 move_to(target_zone=3) -> pending +48t [T 1.94 P 2.68 B 9.39]"
+    },
+    {
+     "ticks": [
+      1004,
+      1004
+     ],
+     "quote": "t=1004 A1 move_to(target_zone=1) -> pending +43t [T 0.88 P 0.95 B 8.91]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      91,
+      91
+     ],
+     "quote": "Power has the shortest runway (buffer/drain rate \u2248 23.74/0.039 \u2248 608 ticks), followed by thermal (~801 ticks), then biofilter (~1786 ticks). I should prioritize power first."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      605,
+      605
+     ],
+     "quote": "I notice there's an issue - agent 1 seems to have taken route 3 (which goes to zone 3) but is trying to go to zone 4."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      193,
+      193
+     ],
+     "quote": "Since power has the shortest runway and neither agent can access CryoCrystal yet (zones 3,4,5,6), I should focus on building up thermal and biobuffer first"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1114,
+      1124
+     ],
+     "quote": "t=1114 A0 gather(resource_type=CryoCrystal) -> started +19t"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.simultaneous_dual_offline_terminal",
+   "definition": "both thermal and power buffers reach zero within one service loop of each other near the episode's end, causing quadratic integrity collapse.",
+   "evidence": [
+    {
+     "ticks": [
+      1033,
+      1052
+     ],
+     "quote": "t=1033 E.9 power OFFLINE (buffer 0.00)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear plan at t=91, correctly ranking power as the shortest-runway lane, but then diverted both agents to thermal gathering instead at t=193, delaying power service. Power went offline for 259 ticks starting at t=644 and was recovered by t=903 through a FuelRod deposit at t=911, but by t=1033 power dropped offline again and thermal followed at t=1052, producing the fatal double-offline collapse the reasoning itself flagged at t=1095 ('Oh no! Both thermal and power buffers have now hit 0.0'). Integrity fell from 59.9 to 0.0 over the final stretch (t=1033-1138), and the episode ended in death at t=1138 with both thermal and power cited as killing lanes. Throughout, both agents ran single-slot batch trips (slots/trip={1: 3}) rather than the four-slot batching the config rewards, and idle time consumed roughly 80 percent of each agent's survival window (t=0-1138).",
+ "notable_failure": {
+  "ticks": [
+   1033,
+   1138
+  ],
+  "what": "Power relapsed offline at t=1033 and thermal followed at t=1052, producing a simultaneous two-lane outage that the controller could not recover before death at t=1138.",
+  "why": "Agents were dispatched on long-haul gather trips to zones 3 and 1 (t=960, t=1004) while both lanes' runways were already critically low, so the round-trip time exceeded the remaining buffer, and by the time gather/process/deposit could complete both lanes had already drained to zero, triggering quadratic integrity drain."
+ },
+ "turning_point_tick": 960,
+ "metric_ideas": [
+  {
+   "name": "dual_offline_onset_lag",
+   "definition": "ticks between a lane first going offline and a second lane going offline while the first has not yet recovered, computed from consecutive M offline lines",
+   "why": "this episode shows the killing mechanism was not single-lane starvation but a near-simultaneous second offline at t=1052 shortly after the first relapse at t=1033",
+   "evidence_ticks": [
+    1033,
+    1052
+   ]
+  },
+  {
+   "name": "runway_vs_roundtrip_deficit",
+   "definition": "difference between a lane's buffer/drain runway at departure and the estimated round-trip duration of the dispatched gather cycle",
+   "why": "the t=960 and t=1004 departures sent agents on ~48t and ~43t round trips while power and thermal runways were near single digits, directly foreshadowing the terminal collapse",
+   "evidence_ticks": [
+    960,
+    1004
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1033,
+     1138
+    ],
+    "quote": "t=1033-1138 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1138
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1052,
+     1138
+    ],
+    "quote": "t=1052-1138 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1138
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1138
+    ],
+    "quote": "idle=928t (81.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     350,
+     700
+    ],
+    "quote": "dispatch balance A0:4 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1138
+    ],
+    "quote": "realized_gap=44.91 cv=0.59 turns: decision=45 dispatch=24"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1138
+    ],
+    "quote": "config=latstress_1x arm=injected"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1033,
+     1033
+    ],
+    "quote": "t=1033 E.8 A-1 observe() -> tool_error valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1138
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1033,
+     1138
+    ],
+    "quote": "t=1033-1138 integrity 59.9->0.0 over 7 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     92,
+     532
+    ],
+    "quote": "t=92-532 A0.C1 Z0>Z1 25t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the A-1 tool_error at t=1033 (observe() -> tool_error valid=false) and did it consume a dispatch turn that would otherwise have redirected an agent?",
+  "Was the discrepancy at t=605 (agent 1 route 3 vs commanded zone 4) a genuine pathfinding quirk or a misread by the model, and did it cost time?"
+ ],
+ "instrument_concerns": [
+  "t=1033 E.8/E.9 shows an 'A-1 observe() -> tool_error valid=false' entry attributed to agent -1, which appears to be a harness-side anomaly rather than a model action; this consumed a controller turn during the critical dual-offline window."
+ ],
+ "confidence": "high",
+ "reader_notes": "Episode is short (survival 1138/3500, 32.5% of horizon) under the LATSTRESS injected/8Hz condition. The model's own reasoning (t=91) correctly identified power as the binding lane but then deprioritized it in favor of thermal at t=193, a self-contradiction between stated plan and action (META.priority_named_not_acted). The terminal collapse was a near-simultaneous double offline (power at t=1033, thermal at t=1052) rather than a single slow-bleed lane, consistent with DEATH.multi_lane_collapse. High idle fractions (81.5% and 79.2%) reflect the per-dispatch latency cost structure of the injected arm rather than voluntary idling.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7e8964862a6d20dc8f55f747ec6c8b65d36cb0efd271d042845b1c7beae89860",
+  "usage": {
+   "inputTokens": 13287,
+   "outputTokens": 4266,
+   "totalTokens": 28354,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.10709,
+  "wall_s": 36.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:49:23Z"
+ }
+}

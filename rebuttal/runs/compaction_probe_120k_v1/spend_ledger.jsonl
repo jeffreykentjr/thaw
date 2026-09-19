@@ -1,0 +1,8 @@
+{"key": "compaction-probe-120k-v1:terra_L1_paused:seed=0:attempt=1", "reserved_usd": 4.85, "status": "reserved", "timestamp": "2026-09-03T19:04:30.576332+00:00"}
+{"actual_usd": 12.230779329999999, "key": "compaction-probe-120k-v1:terra_L1_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-03T19:21:00.924259+00:00"}
+{"key": "compaction-probe-120k-v1:terra_L1_replay_f1:seed=0:attempt=1", "reserved_usd": 23.6, "status": "reserved", "timestamp": "2026-09-03T19:21:00.925762+00:00"}
+{"actual_usd": 107.28725183, "key": "compaction-probe-120k-v1:terra_L1_replay_f1:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-03T21:48:18.054380+00:00"}
+{"key": "compaction-probe-120k-v1:luna_L1_paused:seed=0:attempt=1", "reserved_usd": 0.08, "status": "reserved", "timestamp": "2026-09-03T21:48:18.056060+00:00"}
+{"actual_usd": 1.300601621, "key": "compaction-probe-120k-v1:luna_L1_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-03T22:06:44.030030+00:00"}
+{"key": "compaction-probe-120k-v1:luna_L1_replay_f1:seed=0:attempt=1", "reserved_usd": 0.98, "status": "reserved", "timestamp": "2026-09-03T22:06:44.031834+00:00"}
+{"actual_usd": 11.080860626, "key": "compaction-probe-120k-v1:luna_L1_replay_f1:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-04T00:31:56.764081+00:00"}

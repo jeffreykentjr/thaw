@@ -1,0 +1,352 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_E160S130B50_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      677
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      677,
+      1576
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=17 gathers/trip={4: 17} zone_lanes={'T': 8, 'B/T': 32, 'P': 28}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=16 gathers/trip={4: 16} zone_lanes={'P': 40, 'T': 4, 'B/T': 20}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      677,
+      1576
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "no critical-lane priority flips"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 0/0"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.long_return_idle",
+   "definition": "an agent's trip cycle contains an unusually long idle span (relative to the modal ~150-260t) at the outpost after processing, before the next dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2233,
+      3636
+     ],
+     "quote": "idle 672t in 1 spans (long: t=2945-3617)"
+    },
+    {
+     "ticks": [
+      6593,
+      8153
+     ],
+     "quote": "idle 830t in 1 spans (long: t=7304-8134)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The dp_replay controller ran a clean win, holding integrity at 100.0 throughout from t=0 to t=18000, with buffer milestones never dropping below 16 percent of cap (e.g. t=18000 P=16 B=16). Both agents ran full four-slot batched cycles across the episode, as seen at t=21-677 (A0.C1 gather x4 Z2(T)x4) and t=22-678 (A1.C1 gather x4 Z3(P)x4), with agent 0 skewing toward zones 1/2 (T, B/T) and agent 1 skewing toward zone 3/4 (P), a loose lane division rather than a strict split. Idle time was substantial for both agents, with A0 idle 4528t (25.2%) and A1 idle 4958t (27.5%) over the episode, including notably long idle spans such as t=7304-8134 for A1.C8 and t=4347-5015 for A0.C5. No critical-lane priority flips or off-target gathers occurred at any point (t=0-18000), and the episode terminated at t=18003 with outcome=win logged in the event log.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   18000
+  ],
+  "what": "No notable failure occurred; this is a clean win with integrity at 100.0 throughout.",
+  "why": "The dp_replay ideal controller with K=1 gating avoided all lane starvation and mechanical errors across the horizon."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "idle_span_long_fraction",
+   "definition": "fraction of an agent's cycles whose idle span is flagged 'long' relative to the median cycle idle, computed from the T table idle annotations",
+   "why": "Even in a clean win, both agents show recurring long idle spans (e.g. t=2945-3617, t=7304-8134) that could indicate slack in the DP schedule worth quantifying against R5/R6",
+   "evidence_ticks": [
+    2945,
+    3617,
+    7304,
+    8134
+   ]
+  },
+  {
+   "name": "lane_service_overlap_ratio",
+   "definition": "fraction of trips where an agent's zone_lanes tally overlaps with the other agent's tally in the same window, from A0/A1 SUMMARY zone_lanes fields",
+   "why": "A0 and A1 both serve B/T and P lanes to varying degrees (A0: T=8,B/T=32,P=28; A1: P=40,T=4,B/T=20), suggesting partial rather than strict lane division worth measuring precisely",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=18000 100% T=23 P=16 B=16 (OBS t=18010) I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     677
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     3600
+    ],
+    "quote": "t=3600 20% T=39 P=27 B=18 (OBS t=3500) I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=4528t (25.2%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A0 SUMMARY cycles=17 gathers/trip={4: 17}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 dispatches=0 log_steps=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 no critical-lane priority flips"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "unit_id=behavior-heuristic-ref-v1/dp_replay_E160S130B50_k1/s1_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exactly triggers the long idle spans (e.g. t=2945-3617, t=7304-8134): waiting for buffer floor thresholds, station contention, or schedule slack?",
+  "Is the B/T lane label indicating a genuine multi-lane gather at zone 1, and how are those slots split between B and T outputs?",
+  "Why does bin_action_starts vary (16 to 50) across the ten 1800-tick bins despite dispatches=0 log_steps=0 being reported at the header level?"
+ ],
+ "instrument_concerns": [
+  "log_steps=0 and dispatches=0 throughout the C and T sections suggest the digest could not capture per-decision controller turn data for this scripted dp_replay controller, limiting R7 evaluation.",
+  "S section explicitly states 'n/a (scripted controller)', so no compaction-summary based rubric dimensions (R10) are assessable.",
+  "The E section contains only a single terminal event line, so no mechanics-error or adaptation events could be verified even though none were expected."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is the dp_replay (DP-ideal) reference episode for econ_m160_s130_b50_1x at K=1; it serves as the ceiling case in the rubric's comparative framework. Idle fractions around 25-27% for both agents are notable and worth flagging as expected DP behavior (idling when all lanes are momentarily safe) rather than an inefficiency, consistent with rubric R5's prediction that dp_replay idles only in safe rounds.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bbea7e2d9b0c666a8df42f97cf4f855a3e751468c2947f51c9f9ba089c9f47e9",
+  "usage": {
+   "inputTokens": 3964,
+   "outputTokens": 3509,
+   "totalTokens": 16030,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06709,
+  "wall_s": 31.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:03:30Z"
+ }
+}

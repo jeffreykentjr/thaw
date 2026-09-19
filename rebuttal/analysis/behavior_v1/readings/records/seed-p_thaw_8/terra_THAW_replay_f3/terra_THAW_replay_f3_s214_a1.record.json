@@ -1,0 +1,546 @@
+{
+ "unit_id": "seed-p_thaw_8/terra_THAW_replay_f3/s214_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2819,
+      4070
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+    },
+    {
+     "ticks": [
+      4071,
+      5137
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 5, 'thermal': 33, 'biofilter': 23}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 3, 'biofilter': 3, 'power': 59}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=1137 dispatch=433 dispatch_all=433 observe=697"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      16968,
+      17997
+     ],
+     "quote": "longest consecutive observe run: 72 turns, 1029 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17927,
+      17927
+     ],
+     "quote": "just Observe repeatedly until tick 18000, alternating agents if desired"
+    },
+    {
+     "ticks": [
+      16200,
+      18000
+     ],
+     "quote": "dispatch=18 observe=97"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      13272,
+      14483
+     ],
+     "quote": "A0.C14 Z0>Z6 179t | gather x4 node14x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      16728,
+      16728
+     ],
+     "quote": "Approx drain at this late stage: thermal ~.0073/tick, power ~.012/tick, bio ~.0034/tick"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      11748,
+      11748
+     ],
+     "quote": "node 7 (ore, Z1) depleted to 0.1"
+    },
+    {
+     "ticks": [
+      12481,
+      13271
+     ],
+     "quote": "gather x2 node7 node8 ore/xeno 4u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      10285,
+      10285
+     ],
+     "quote": "STALE basis t=10253 showed process in flight, ended ~t=10265"
+    },
+    {
+     "ticks": [
+      13573,
+      13573
+     ],
+     "quote": "STALE basis t=13560 showed process in flight, ended ~t=13563"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      296,
+      296
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight (est end t=300)"
+    },
+    {
+     "ticks": [
+      401,
+      429
+     ],
+     "quote": "INTERRUPT A1 gather dispatched while gather in flight x2 (consecutive; first step 27)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1066,
+      1082
+     ],
+     "quote": "longest same-args repeated-failure run: A0 gather(resource_node=7) x2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.energy_gated_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      8983,
+      8983
+     ],
+     "quote": "Ensure Agent 1 is at least ~55 before departing"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1415,
+      1415
+     ],
+     "quote": "Plan: keep all three subsystem buffers comfortably above zero through repeated full-haul resource loops."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      14024,
+      14024
+     ],
+     "quote": "One mistaken deposit slot failed harmlessly."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      17,
+      17
+     ],
+     "quote": "integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_power_drawdown_accepted",
+   "definition": "controller explicitly accepts a low but positive lane buffer near horizon rather than dispatching another haul",
+   "evidence": [
+    {
+     "ticks": [
+      17927,
+      17927
+     ],
+     "quote": "Power 9.2194 online (critical status only, but safely positive)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran two clean parallel lanes for most of the horizon, with A0 covering thermal/biofilter via Z1 (t=799-12480) and A1 covering power via Z3/Z4/Z5 (t=1001-13885), holding integrity at 100 throughout (t=17 to t=18000). Node depletion at Z1 (t=11748, t=12814) and Z3 (t=4146, t=15152) forced lane reassignments, most notably A0's switch to the newly-unlocked Z6 ore lane after thaw crossed 0.5 (t=13011, first Z6 trip t=13272-14483). Repeated stale-basis deposit failures recurred late in the episode (t=10285, t=13573, t=16804, t=16843) as the controller misjudged process completion timing, though none proved fatal. In the terminal stretch the controller explicitly decided to stop dispatching and coast on existing buffers, producing a 72-turn observe run (t=16968-17997) and a deliberate terminal-coast plan (t=17927) that let power drift down to 7.6/50 by the end (t=18000) without ever going critical enough to matter for the win.",
+ "notable_failure": {
+  "ticks": [
+   16804,
+   16843
+  ],
+  "what": "two stale-basis deposit failures occurred back-to-back for both agents near the end of the episode (A1 at t=16804, A0 at t=16843), each targeting a slot the controller believed still held processed output when the process had already completed and been cleared",
+  "why": "the controller's observation basis lagged behind actual process completion by tens of ticks under the replay clock, causing repeated 'slot is empty' failed_precondition errors that wasted dispatch turns without threatening the win"
+ },
+ "turning_point_tick": 13011,
+ "metric_ideas": [
+  {
+   "name": "stale_deposit_failure_rate",
+   "definition": "count of failed_precondition deposit/process calls flagged STALE divided by total dispatch turns, from the E log STALE annotations",
+   "why": "this episode shows a recurring pattern of stale-basis deposit failures (t=10285, t=13573, t=16804, t=16843) that cost turns but did not cause death; a rate would let comparison across units of how much latency-induced staleness degrades efficiency versus survival",
+   "evidence_ticks": [
+    10285,
+    13573,
+    16804,
+    16843
+   ]
+  },
+  {
+   "name": "terminal_coast_margin",
+   "definition": "for the terminal segment after the last dispatch, the minimum lane buffer projected versus actual at horizon, from the S compaction summary drain estimate and M milestone at 18000",
+   "why": "the controller explicitly computed remaining drain and chose to stop dispatching (t=17927), and the actual power buffer at t=18000 (7.6/50) came close to the projected floor, showing calculated risk-taking near the end",
+   "evidence_ticks": [
+    17927,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 100% T=22.8/50 P=7.6/50 B=20.2/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2819,
+     4070
+    ],
+    "quote": "gather x4 node7x2 node8x2 ore/xeno 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17607,
+     17607
+    ],
+    "quote": "power first < 25% of max (12.46/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     17927,
+     17927
+    ],
+    "quote": "Thermal 23.8167 online, Power 9.2194 online (critical status only, but safely positive), Biofilter 20.6958 online"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=2978t (16.5% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatch balance A0:29 A1:28"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 111/440 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13272,
+     14483
+    ],
+    "quote": "A0.C14 Z0>Z6 179t | gather x4 node14x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1066,
+     1082
+    ],
+    "quote": "longest same-args repeated-failure run: A0 gather(resource_node=7) x2"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17927,
+     17927
+    ],
+    "quote": "Agent 1 had hauled 4 stacks CryoCrystal q.8 from Z4 and processed/deposited all: +8 FuelRods."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17,
+     17
+    ],
+    "quote": "integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the deliberate terminal coast (t=17927) actually rely on accurate drain projections, or was the margin narrower than the model believed given power fell to 7.6/50 (t=18000)?",
+  "Were the STALE dispatches (111/440, E.2) concentrated in particular cycles, and did they correlate with the observed idle spans in the cycle table?",
+  "What was the exact cause of the 92-tick latency spike noted in E.1 and did it coincide with any of the interrupt or stale-deposit events?"
+ ],
+ "instrument_concerns": [
+  "The digest reports 'process output shifts to lowest empty slot' repeatedly in S summaries as a learned lesson, suggesting the tool surface's slot semantics were non-obvious and contributed to the stale-deposit failures (t=14024, t=16804, t=16843).",
+  "latency_advanced_ticks max=92 (E.1) indicates a single very large latency spike that could dominate idle/stale statistics disproportionately."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clean win with no offline intervals; the episode is notable mainly for the model's explicit end-game risk acceptance (S.14, t=17927) and for a persistent low-grade stale-dispatch failure mode that never became fatal. Division of labor between A0 (thermal/biofilter) and A1 (power) was stable and reaffirmed across every compaction summary (R10 met).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "456ceac51aa075bd8f7a164e60a99602f2326138c4a85d4dbba07a841c3d7e39",
+  "usage": {
+   "inputTokens": 27332,
+   "outputTokens": 4837,
+   "totalTokens": 48643,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15949,
+  "wall_s": 43.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:45:45Z"
+ }
+}

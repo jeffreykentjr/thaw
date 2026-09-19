@@ -1,0 +1,692 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_paused/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 7105,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119",
+  "E.120",
+  "E.121",
+  "E.122",
+  "E.123",
+  "E.124",
+  "E.125",
+  "E.126",
+  "E.127"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      639
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      2082,
+      2875
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7105
+     ],
+     "quote": "lane_mix={'thermal': 3, 'power': 7}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2453,
+      2453
+     ],
+     "quote": "power first < 10% of max (4.89/50)"
+    },
+    {
+     "ticks": [
+      2082,
+      2875
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4502,
+      4502
+     ],
+     "quote": "thermal first < 25% of max (12.49/50)"
+    },
+    {
+     "ticks": [
+      6105,
+      6105
+     ],
+     "quote": "thermal first < 10% of max (4.48/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7105
+     ],
+     "quote": "lane_mix={'thermal': 3, 'power': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      7105
+     ],
+     "quote": "lane_mix={'thermal': 3, 'power': 5}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1866,
+      1866
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3680,
+      3680
+     ],
+     "quote": "A1 wait_for() -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3680,
+      3680
+     ],
+     "quote": "A1 wait_for() -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3680,
+      3680
+     ],
+     "quote": "longest same-args repeated-failure run: A1 wait_for() x38"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      4602,
+      4602
+     ],
+     "quote": "I notice Agent 1 seems to be going to the wrong zone - it shows it's heading to zone 4 but is on route_id 3"
+    },
+    {
+     "ticks": [
+      4603,
+      6718
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving x3 (consecutive; first step 259)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4603,
+      6718
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving x3 (consecutive; first step 259)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4280,
+      4400
+     ],
+     "quote": "power OFFLINE 120t | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      7105,
+      7105
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4280,
+      4400
+     ],
+     "quote": "power OFFLINE 120t | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      4809,
+      4930
+     ],
+     "quote": "power OFFLINE 121t | at onset: A0 Z0 move:success, A1 Z4 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      7105,
+      7105
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4280,
+      4400
+     ],
+     "quote": "integrity first < 100 (98.80)"
+    },
+    {
+     "ticks": [
+      7105,
+      7105
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6121,
+      6494
+     ],
+     "quote": "power OFFLINE 373t | at onset: A0 Z3 gather, A1 Z4 gather:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1210,
+      1210
+     ],
+     "quote": "I'm maintaining the outpost by focusing on the thermal subsystem first, as it has the lowest buffer."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3680,
+      3680
+     ],
+     "quote": "Agent 1\u2019s exhaustion is a recurring issue due to low energy regeneration while moving or waiting."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      6526,
+      6526
+     ],
+     "quote": "Thermal actually has the shortest runway now at 474 ticks, followed by power at 577 ticks."
+    },
+    {
+     "ticks": [
+      6527,
+      6527
+     ],
+     "quote": "Now let me send Agent 1 to zone 4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      5702,
+      5702
+     ],
+     "quote": "The process has started and shows \"ticks_remaining=30\", but since the power subsystem is offline (buffer is very low), the actual processing time should be 60 ticks."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.repeated_wait_for_while_exhausted",
+   "definition": "controller issues dozens of consecutive wait_for calls against an exhausted agent instead of a different dispatch or advance_ticks, wasting decision turns without advancing simulated time meaningfully.",
+   "evidence": [
+    {
+     "ticks": [
+      3680,
+      3680
+     ],
+     "quote": "A1 wait_for() -> exhausted [agent is exhausted] | at Z0; inv [cryo5,-,-,-]"
+    }
+   ]
+  },
+  {
+   "code": "EMG.phantom_agent_extra_tool_calls",
+   "definition": "a nonexistent agent id (A-1) repeatedly issues invalid tool calls that are rejected, consuming turns without effect.",
+   "evidence": [
+    {
+     "ticks": [
+      1210,
+      1210
+     ],
+     "quote": "A-1 process(input_slot=0,station=0) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear thermal-first plan at t=1 and t=1210, correctly identifying thermal as the lowest buffer and dividing GeothermalOre gathering across zones 1 and 2, but by t=3656 it had pivoted fully to power as CryoCrystal single-slot trips (batch1) dominated the remainder of the run. A severe energy-management failure emerged at t=3680, where agent 1's exhaustion produced 38 consecutive failed wait_for calls in one turn-use bin, burning decision turns while the world was effectively frozen for that agent. Power went offline five separate times between t=4280 and t=6494, each interval recovering briefly before relapsing, and integrity bled steadily downward from t=4280 (98.80) to t=6493 (11.4) as the controller kept chasing power while thermal silently crossed below 25% at t=4502 and below 10% at t=6105. At t=6526 the model explicitly recomputed runway and found thermal's runway (474 ticks) shorter than power's (577 ticks), yet immediately redirected both agents back to CryoCrystal zones for power rather than switching to thermal, and both lanes collapsed together at t=7105 for a multi-lane death.",
+ "notable_failure": {
+  "ticks": [
+   6526,
+   7105
+  ],
+  "what": "At t=6526 the model computed that thermal's runway (474 ticks) was shorter than power's (577 ticks) but chose to continue prioritizing power, sending both agents to gather CryoCrystal (zones 3/4) instead of GeothermalOre; both thermal and power went offline simultaneously at t=7105, killing the episode.",
+  "why": "The controller had locked into a 'momentum' framing of power-priority established since t=3656 and did not re-balance despite explicitly naming thermal as more critical, illustrating a named-but-not-acted priority failure just before death."
+ },
+ "turning_point_tick": 3680,
+ "metric_ideas": [
+  {
+   "name": "exhausted_retry_turns_wasted",
+   "definition": "count of consecutive same-agent wait_for/process calls returning 'exhausted' within one controller turn-use bin, divided by total decision turns in that bin",
+   "why": "this episode shows 38 consecutive exhausted wait_for calls in a single bin (t=3680), consuming a large share of the 313 total decision turns without advancing simulated time",
+   "evidence_ticks": [
+    3680
+   ]
+  },
+  {
+   "name": "named_priority_reversal_lag",
+   "definition": "ticks between a reasoning line naming a lane as most critical (lowest runway) and the next dispatch that actually serves that lane, versus dispatches serving a different lane",
+   "why": "at t=6526 the model named thermal as shortest-runway but the next four dispatches (t=6527-6915) all targeted power/CryoCrystal zones, directly preceding the t=7105 death",
+   "evidence_ticks": [
+    6526,
+    6527,
+    7105
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7105,
+     7105
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7105
+    ],
+    "quote": "slots/trip={1: 10}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4502,
+     4502
+    ],
+    "quote": "thermal first < 25% of max (12.49/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7105
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7105
+    ],
+    "quote": "idle=2220t (31.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     7105
+    ],
+    "quote": "dispatch balance A0:13 A1:13"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7105
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7105
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3680,
+     3680
+    ],
+    "quote": "longest same-args repeated-failure run: A1 wait_for() x38"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3656,
+     3656
+    ],
+    "quote": "I'm maintaining the outpost by focusing on the power subsystem, which has reached critical levels"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7105,
+     7105
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7105
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the phantom A-1 agent's repeated extra_tool_call dispatches (t=1210 onward) - is this a harness artifact or a controller error?",
+  "Did the 38 consecutive exhausted wait_for calls at t=3680 count fully against the decision-turn budget, and did that materially shorten survival?",
+  "Was the route_id confusion at t=4602-4603 (agent 1 shown on wrong route) a genuine sim state inconsistency or a stale observation basis?"
+ ],
+ "instrument_concerns": [
+  "Repeated A-1 (nonexistent agent id -1) extra_tool_call dispatches from t=1210 through t=3264 suggest a harness or tool-surface artifact rather than model behavior, since A-1 is not a valid agent.",
+  "The E.70 no_tool_call line at t=3680 amid the 38x exhausted wait_for run suggests the model may have been confused by the harness's repeated exhausted-state observations rather than making an independent decision each time.",
+  "digest header notes 'R first-sentence lines dropped; R class-change steps abridged to one sentence' which truncates visibility into intermediate reasoning."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a paused-arm episode so LAT/TURN clock-cost codes are not applicable; the loss is driven primarily by an energy-management failure (exhaustion loop at t=3680) and a fixation on power over thermal even after the model itself recomputed thermal as more critical at t=6526. The multi-lane simultaneous death at t=7105 is unusual and directly follows the missed reprioritization.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "d0fee371700928608d056b819391b77d3b382c04a7766bae5a225b193e89a0c5",
+  "usage": {
+   "inputTokens": 27249,
+   "outputTokens": 5808,
+   "totalTokens": 49531,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.17381,
+  "wall_s": 48.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:01:04Z"
+ }
+}

@@ -1,0 +1,420 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s211_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 982,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      67,
+      655
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      88,
+      694
+     ],
+     "quote": "gather x1 node11 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      849,
+      982
+     ],
+     "quote": "t=849-982 thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z4 gather:started"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      763,
+      982
+     ],
+     "quote": "integrity 100.0->0.0 over 7 steps (declining)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      849,
+      982
+     ],
+     "quote": "t=849-982 thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z4 gather:started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      763,
+      982
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      849,
+      982
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      66,
+      66
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      810,
+      810
+     ],
+     "quote": "Critical situation! The power subsystem has gone offline (buffer depleted to 0.0, health at 99.95, operational: false). This is exactly what we were trying to prevent."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "turns: decision=31 dispatch=15 dispatch_all=15 observe=16"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "idle=860t (87.6% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_pass_myopia",
+   "definition": "controller repeatedly commits both agents to the same single lane despite a second lane's runway being comparably short, only reacting once it also fails.",
+   "evidence": [
+    {
+     "ticks": [
+      655,
+      655
+     ],
+     "quote": "Power still has the shortest runway, so I should continue focusing on CryoCrystal gathering for FuelRods. However, thermal is getting dangerously low and might need attention soon."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified at t=66 that power had the shortest runway and sent both agents to gather CryoCrystal for FuelRods, running one small batch-of-1 cycle each (A0.C1 t=67-655, A1.C1 t=88-694). Despite completing a deposit cycle by t=531 that raised power from 6.89 to 9.06, the controller at t=655 explicitly recognized thermal was 'getting dangerously low' yet chose to continue the power-focused cycle rather than splitting lanes. Power went offline at t=763 while both agents were still mid-move to zones 3/4, and thermal followed at t=849 while agents were only starting to gather again, producing a two-lane collapse (E.4, E.6). Integrity then bled from 100 to 0 over t=763-982 with no time left to recover either lane, ending in DEATH at t=982 with both thermal and power offline. The episode shows heavy idle time (A0 idle=860t, 87.6% of survival) and small batch sizes (slots/trip={1:2}) that left too little throughput margin against the LATSTRESS drain rates.",
+ "notable_failure": {
+  "ticks": [
+   655,
+   849
+  ],
+  "what": "Controller noticed at t=655 that thermal was critically low (5.55/30, runway ~231 ticks) but chose to keep both agents on the power-focused CryoCrystal cycle instead of splitting a lane to thermal; both power (t=763) and thermal (t=849) went offline within the same cycle.",
+  "why": "Single-lane prioritization heuristic (serve the shortest-runway lane) was applied without re-checking whether a second lane would cross critical threshold before the current cycle completed, given only batch-of-1 gathers and long idle-heavy cycles (~450t mean cycle) versus the loop scale of ~50t."
+ },
+ "turning_point_tick": 655,
+ "metric_ideas": [
+  {
+   "name": "lane_switch_lag_ticks",
+   "definition": "ticks between the model verbally flagging a second lane as critical (R line mentioning runway) and the next dispatch actually targeting that lane",
+   "why": "at t=655 the model flagged thermal as critical but did not redirect agents until after both lanes failed at t=763/849",
+   "evidence_ticks": [
+    655,
+    763,
+    849
+   ]
+  },
+  {
+   "name": "idle_fraction_per_cycle",
+   "definition": "idle ticks / cycle duration per A#.C# row from the T table",
+   "why": "cycles show idle spans of 554t and 552t out of ~600-700t total cycle length, dominating agent time",
+   "evidence_ticks": [
+    67,
+    655,
+    88,
+    694
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     982,
+     982
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "slots/trip={1: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     655,
+     655
+    ],
+    "quote": "The thermal subsystem is now in critical status and has the shortest runway."
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     498,
+     531
+    ],
+    "quote": "deposit(slot=1,target=0) -> success +38t [T 8.02 P 8.36 B 14.49]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "idle=860t (87.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "turns: decision=31 dispatch=15 dispatch_all=15 observe=16"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     763,
+     982
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "mean_cycle=457t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the second batch (A0.C2, A1.C2) ever completed with a process/deposit, or did death occur before any return trip finished?",
+  "What was the exact realized per-agent dispatch gap distribution relative to the 8.8 LATSTRESS holdable threshold?",
+  "Did the controller have any explicit reasoning about splitting agents across lanes that was never acted upon?"
+ ],
+ "instrument_concerns": [
+  "A0.C2 cycle line has an incomplete field ('>Z0 ?t') suggesting a truncated or missing duration value in the digest.",
+  "Only 2 cycles per agent are recorded despite 31 decision turns and 15 dispatches, suggesting many turns were observes with no cycle-table entry, which may undercount effective throughput in the T table."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane myopia failure: the controller correctly ranked lanes by runway early (t=66) but stuck to one recovery cycle for power even after explicitly flagging thermal's danger at t=655, and both lanes collapsed nearly simultaneously (t=763, t=849) before the model could react, entering a fast integrity death spiral by t=982.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "952844d155ee672c305b3f2eb165a586cb55a2338db4bd1cae58c8ce23149b86",
+  "usage": {
+   "inputTokens": 9067,
+   "outputTokens": 3899,
+   "totalTokens": 21523,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.18915,
+  "wall_s": 34.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:37:42Z"
+ }
+}

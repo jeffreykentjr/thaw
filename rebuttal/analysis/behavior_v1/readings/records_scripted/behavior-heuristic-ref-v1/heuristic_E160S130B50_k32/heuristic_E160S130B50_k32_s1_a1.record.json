@@ -1,0 +1,371 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k32/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6755,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      22,
+      1334
+     ],
+     "quote": "t=22-1334 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1334,
+      2678
+     ],
+     "quote": "t=1334-2678 A0.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6755
+     ],
+     "quote": "t=0-6755 A0 SUMMARY cycles=5 gathers/trip={4: 5} zone_lanes={'T': 8, 'P': 8, 'B/T': 4} mean_cycle=1347t"
+    },
+    {
+     "ticks": [
+      0,
+      6755
+     ],
+     "quote": "t=0-6755 A1 SUMMARY cycles=5 gathers/trip={4: 5} zone_lanes={'T': 8, 'P': 8, 'B/T': 4} mean_cycle=1340t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      2678,
+      4278
+     ],
+     "quote": "t=2678-4278 A0.C3 Z0>Z1 229t | gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      6755,
+      6755
+     ],
+     "quote": "t=6755 DEATH killing lane (last critical readout): thermal (0% at t=6754)"
+    },
+    {
+     "ticks": [
+      5026,
+      5026
+     ],
+     "quote": "t=5026 power first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4980,
+      5218
+     ],
+     "quote": "t=4980-5218 E.2 integrity 100.0->76.1 (declining)"
+    },
+    {
+     "ticks": [
+      6000,
+      6755
+     ],
+     "quote": "t=6000-6755 E.5 integrity 76.1->0.0 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5986,
+      5986
+     ],
+     "quote": "t=5986 E.4 thermal at 0% (offline) per controller critical= readout | agents: A0 Z2 noop, A1 Z2 noop"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      5026,
+      5026
+     ],
+     "quote": "t=5026 E.3 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      5282,
+      5282
+     ],
+     "quote": "t=5282 A0 process critical=thermal(9%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_chase",
+   "definition": "Controller repeatedly redirects gathering to whichever lane is currently flagged critical, causing thermal to be starved while power is chased down and vice versa, producing sequential single-lane emergencies rather than balanced coverage.",
+   "evidence": [
+    {
+     "ticks": [
+      1250,
+      1250
+     ],
+     "quote": "t=1250 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      5282,
+      5282
+     ],
+     "quote": "t=5282 thermal first <= 25% (controller critical= readout)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran two symmetric agents cycling zones 2 (thermal), 3 (power), and 1 (biofilter/thermal) with full 4-slot batches at t=22-6756. Power buffer collapsed to 0% at t=5026 while agents were still returning to Z0 (E.3), and integrity began dropping at t=4980 (E.2, 100.0->76.1). Rather than being resolved, the crisis compounded: thermal itself crossed 25% critical at t=5282 and then hit 0% at t=5986 while both agents were noop at Z2 (E.4), triggering the final integrity collapse from t=6000 to t=6755 (E.5, 76.1->0.0). The episode ended in loss at t=6755 with thermal as the last critical lane at 0% (t=6754), following power's earlier full depletion at t=5026, indicating a multi-lane collapse rather than a single starved lane.",
+ "notable_failure": {
+  "ticks": [
+   5026,
+   5986
+  ],
+  "what": "Power buffer reached 0% at t=5026 while both agents were moving toward Z0, and thermal subsequently also reached 0% at t=5986 while both agents sat idle (noop) at Z2 rather than gathering.",
+  "why": "The heuristic's critical-lane targeting reacted to lanes sequentially, letting power fully deplete before shifting priority, and then failed to keep thermal above zero even as it became critical, producing back-to-back lane failures within roughly 1000 ticks that integrity could not absorb."
+ },
+ "turning_point_tick": 5026,
+ "metric_ideas": [
+  {
+   "name": "sequential_lane_crisis_count",
+   "definition": "count of distinct lanes reaching 0% buffer within the episode, derived from M buffer milestone '<=0%' lines",
+   "why": "This episode shows two separate lanes (power at t=5026, thermal at t=5986) hitting zero in quick succession, suggesting the controller trades one crisis for another rather than balancing",
+   "evidence_ticks": [
+    5026,
+    5986
+   ]
+  },
+  {
+   "name": "idle_at_outpost_fraction",
+   "definition": "fraction of agent-ticks spent in noop state at zone 0 relative to total episode ticks, from T trip table idle spans",
+   "why": "Both agents show ~26-27% idle time in noop spans despite lanes going critical, suggesting the heuristic schedule does not compress idle time under pressure",
+   "evidence_ticks": [
+    0,
+    6755
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5026,
+     5026
+    ],
+    "quote": "t=5026 power first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     6755
+    ],
+    "quote": "t=0-6755 A0 SUMMARY cycles=5 gathers/trip={4: 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5026,
+     5986
+    ],
+    "quote": "t=5026 E.3 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6755
+    ],
+    "quote": "t=0-6755 gathers in a zone not serving the critical lane at dispatch: 0/40"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6755
+    ],
+    "quote": "t=0-6755 A0 SUMMARY cycles=5 gathers/trip={4: 5} zone_lanes={'T': 8, 'P': 8, 'B/T': 4} mean_cycle=1347t idle=1800t (26.6%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     6755
+    ],
+    "quote": "t=0-6755 A1 SUMMARY cycles=5 gathers/trip={4: 5}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6755
+    ],
+    "quote": "t=0-6755 unit_id=behavior-heuristic-ref-v1/heuristic_E160S130B50_k32/s1_a1 controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5282,
+     5986
+    ],
+    "quote": "t=5282 thermal first <= 25% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     6755
+    ],
+    "quote": "t=0-6755 critical-lane priority flips per 1000 ticks: 0:1 2000:1 3000:1 5000:1"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6755,
+     6755
+    ],
+    "quote": "t=6755 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6755
+    ],
+    "quote": "t=0-6755 unit_id=behavior-heuristic-ref-v1/heuristic_E160S130B50_k32/s1_a1 controller=heuristic condition=heuristic_E160S130B50_k32 config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the actual buffer level of thermal and power in the interval t=5218-5986 beyond the readout percentages, to confirm whether both lanes were simultaneously near-critical rather than sequentially so?",
+  "Did the controller's critical-lane selection logic have visibility into both lanes' true remaining runway, or only the single most-critical readout, explaining the sequential rather than parallel crisis response?",
+  "Was zone 1 gather (B/T combo) contributing meaningfully to thermal buffer, or was it effectively serving biofilter only, leaving thermal solely dependent on Z2 trips?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode: 't=0 E.1 warn: 12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode (reward not parity-comparable with the harness path)'",
+  "Buffer levels are only sampled every ~500t via OBS lines, so exact buffer trajectories between milestones (e.g., the precise moment thermal crossed each threshold) are inferred from critical= readouts rather than directly observed buffer values"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller, so TURN/LAT/META codes tied to LLM deliberation (observe turns, compaction) are largely not_applicable; the episode is useful chiefly for R1/R3/R8/R11 evidence of sequential lane failure under the heuristic's critical-lane-chasing policy at K=32.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "9b4b34883af7a5324adb7ad146b772eccfb402351571a5574b25a0d216f5f86d",
+  "usage": {
+   "inputTokens": 5609,
+   "outputTokens": 4173,
+   "totalTokens": 18339,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08199,
+  "wall_s": 35.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:20:12Z"
+ }
+}

@@ -11,10 +11,14 @@ re-running anything.
 
 Readouts (per episode, then aggregated per condition):
 
-- decision_efficiency: fraction of steps that dispatch a productive action
-  (move/gather/process/deposit/repel) rather than observe. Low efficiency means
-  calls are spent watching in-flight actions instead of servicing lanes -- the
-  upstream cause of under-throughput under a serial one-call-per-decision API.
+- decision_efficiency: fraction of decision turns (provider calls that chose
+  a tool for a scientist) that dispatch a productive action
+  (move/gather/process/deposit/repel) rather than observe or pass time. Clock
+  turns (wait_for/advance_ticks) are counted separately as n_clock so the
+  paused arm's deliberate time-passing is visible rather than folded into the
+  denominator silently. Low efficiency means calls are spent watching
+  in-flight actions instead of servicing lanes -- the upstream cause of
+  under-throughput under a serial one-call-per-decision API.
 - agent_balance: share of productive dispatches going to the less-used
   scientist (0.5 = perfectly split, 0 = one scientist idle). Separates "keeps
   both units busy" from "drives one and idles the other".
@@ -24,6 +28,10 @@ Readouts (per episode, then aggregated per condition):
 - integrity_floor: the lowest base integrity reached. A floor well above 0 means
   the controller rode the edge and recovered; a floor of 0 is death.
 - min_buffer per lane and terminal_tick round out the picture.
+- deposits_by_tick: cumulative goods delivered by tick T (2000, 4000, 8000,
+  final) from the sim's per-tick metrics file when one sits next to the trace
+  (<condition>/metrics/<slug>.bin); the instrument-independent throughput
+  signal. None when the file is absent.
 
 This module reads only committed trace files and is pure/deterministic. The
 DP-reference readouts (lane-assignment error vs the DP schedule's assignment,
@@ -36,14 +44,47 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+if str(_HERE.parent) not in sys.path:
+    sys.path.insert(0, str(_HERE.parent))
+
+DEPOSIT_TICKS = (2000, 4000, 8000)
+
+
+from episode_metrics import deposits_by_tick as _episode_deposits_by_tick
+from episode_metrics import open_text, resolve_trace
+
+
+def _deposits_by_tick(metrics_path, ticks=(2000, 4000, 8000)):
+    """Deposits by tick from the sim metrics log, or None when the log is
+    missing or unusable (episode_metrics reports that as an all-None dict)."""
+    result = _episode_deposits_by_tick(metrics_path, ticks)
+    if not result or all(v is None for v in result.values()):
+        return None
+    return result
 
 LANE_KEYS = ("thermal", "power", "biofilter")
 DISPATCH_ACTIONS = frozenset(
     {"move_to", "gather", "process", "deposit", "repel"}
 )
 OBSERVE_ACTIONS = frozenset({"observe", "noop"})
+# Paused-arm clock tools: the controller deliberately lets sim time pass
+# without dispatching. Neither a productive dispatch nor an observe.
+CLOCK_ACTIONS = frozenset({"wait_for", "advance_ticks"})
+# Runner control events share the step schema with agent_id -1 and one of
+# these action names; they are not decisions the model made.
+CONTROL_ACTION_NAMES = frozenset({
+    "provider_request", "provider_failure", "infrastructure_error",
+    "truncated_output_retry", "truncated_output_failure",
+    "wall_budget_exhausted", "response_after_wall_budget",
+    "observation_sections_dropped", "terminal_state", "final_state",
+})
 
 # Raw resource -> the subsystem lane it feeds (thaw-protocol resource chain).
 # Used to attribute gather actions to lanes; gather is the one action whose
@@ -59,19 +100,25 @@ RAW_TO_LANE = {
 # in realtime mode it is dispatched asynchronously and reports "started"
 # (or "pending"/"ok") because completion happens on a later tick and is not a
 # separate gather step. Both mean the controller committed a gather to that
-# lane, which is the supply signal. Note: ~5% of gathers specify the target by
-# node id (resource_node) rather than resource_type; those are not
-# lane-attributed here (a small, roughly model-uniform undercount).
+# lane, which is the supply signal. Gathers may target a node id
+# (resource_node) instead of a resource_type; on the JSON-observation
+# instrument that is the common case (over 90 percent of gathers in the
+# reset-8 pilot), so node ids are resolved to resource types through the
+# node map built from the trace's own observations (available_actions
+# .can_gather carries node_id and resource_type). Only a gather whose node
+# never appeared in any observation stays unattributed.
 ACCEPTED_GATHER_RESULTS = frozenset({"success", "started", "pending", "ok"})
 
 
 def load_trace(path: Path) -> list[dict]:
-    """Load a step-trace JSONL into a list of step records (in order)."""
-    return [
-        json.loads(line)
-        for line in Path(path).read_text().splitlines()
-        if line.strip()
-    ]
+    """Read a JSONL trace (plain or gzipped) into a list of dicts."""
+    rows = []
+    with open_text(resolve_trace(path)) as handle:
+        for line in handle:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
 
 
 def _lane_state(step: dict, lane: str) -> dict:
@@ -89,12 +136,52 @@ def episode_reached_terminal(steps: list[dict]) -> bool:
     return any(bool(s.get("terminal")) for s in steps)
 
 
-def _gather_lane(step: dict) -> str | None:
-    """Lane an accepted, valid gather serviced, from its resource_type arg.
+def _observation_json(step: dict) -> dict | None:
+    content = step.get("tool_result_content")
+    if not isinstance(content, str) or not content.startswith("{"):
+        return None
+    try:
+        obs = json.loads(content)
+    except ValueError:
+        return None
+    return obs if isinstance(obs, dict) else None
 
-    Accepts both paused ("success") and realtime ("started"/"pending") gathers
-    (see ACCEPTED_GATHER_RESULTS). Returns None for non-gathers, invalid
-    gathers, rejected results, or gathers targeted by node id.
+
+def node_resource_map(steps: list[dict]) -> dict[int, str]:
+    """node_id -> resource_type, from every JSON observation in the trace.
+
+    The JSON observation's available_actions.can_gather entries carry both
+    the node id and the resource type; scanning the whole trace gives the map
+    for every node any agent could ever gather. The episode header's NODE
+    DIRECTORY is not a source: it lists resource types per zone, not node
+    ids.
+    """
+    out: dict[int, str] = {}
+    for s in steps:
+        obs = _observation_json(s)
+        if not obs:
+            continue
+        aa = obs.get("available_actions")
+        if not isinstance(aa, dict):
+            continue
+        for entry in aa.get("can_gather") or []:
+            if not isinstance(entry, dict):
+                continue
+            nid = entry.get("node_id")
+            rt = entry.get("resource_type")
+            if isinstance(nid, int) and isinstance(rt, str):
+                out.setdefault(nid, rt)
+    return out
+
+
+def _gather_lane(step: dict, node_map: dict[int, str] | None = None) -> str | None:
+    """Lane an accepted, valid gather serviced.
+
+    Resolves resource_type directly, or resource_node through node_map (see
+    node_resource_map). Accepts both paused ("success") and realtime
+    ("started"/"pending") gathers (see ACCEPTED_GATHER_RESULTS). Returns None
+    for non-gathers, invalid gathers, rejected results, or gathers whose
+    node id is not in the map.
     """
     if step.get("action_name") != "gather":
         return None
@@ -106,10 +193,28 @@ def _gather_lane(step: dict) -> str | None:
     if not isinstance(args_raw, str):
         return None
     try:
-        rt = json.loads(args_raw).get("resource_type")
+        args = json.loads(args_raw)
     except (ValueError, TypeError):
         return None
+    if not isinstance(args, dict):
+        return None
+    rt = args.get("resource_type")
+    if rt is None and node_map:
+        nid = args.get("resource_node")
+        if isinstance(nid, int):
+            rt = node_map.get(nid)
     return RAW_TO_LANE.get(rt)
+
+
+def _is_decision_turn(step: dict) -> bool:
+    """A provider call that chose a tool for a scientist: a step record with a
+    non-negative agent id whose action is not a runner control event."""
+    if step.get("record_type") not in (None, "step"):
+        return False
+    aid = step.get("agent_id")
+    if not (isinstance(aid, int) and aid >= 0):
+        return False
+    return step.get("action_name") not in CONTROL_ACTION_NAMES
 
 
 def division_of_labor(steps: list[dict]) -> dict:
@@ -129,8 +234,9 @@ def division_of_labor(steps: list[dict]) -> dict:
     specialization test reads.
     """
     per_agent: dict[int, Counter] = {}
+    node_map = node_resource_map(steps)
     for s in steps:
-        lane = _gather_lane(s)
+        lane = _gather_lane(s, node_map)
         if lane is None:
             continue
         aid = s.get("agent_id")
@@ -164,28 +270,47 @@ def division_of_labor(steps: list[dict]) -> dict:
     }
 
 
-def episode_readout(steps: list[dict]) -> dict | None:
+def episode_readout(
+    steps: list[dict], metrics_path: Path | None = None
+) -> dict | None:
     """Compute per-episode behavioral readouts from a trace's step records.
 
     Returns None for an empty trace. Robust to steps missing a
     buffer_snapshot (they contribute to action counts but not buffer metrics).
+    An episode_header row, if present, is ignored. metrics_path, when given
+    and readable, supplies deposits_by_tick from the sim's per-tick log.
     """
+    steps = [s for s in steps if s.get("record_type") in (None, "step")]
     if not steps:
         return None
 
+    # n_steps is every step record (including runner control rows), kept for
+    # backward compatibility with earlier readouts; the behavioral
+    # denominators below use n_decision.
     n_steps = len(steps)
     action_counts: Counter = Counter(s.get("action_name") for s in steps)
     # A "productive dispatch" is a VALID dispatch action; an invalid dispatch
     # (malformed args, sentinel agent) did no servicing work and must not count
-    # as productive. decision_efficiency is valid-dispatch / total steps.
+    # as productive. decision_efficiency is valid-dispatch / decision turns.
     n_dispatch = sum(
         1 for s in steps
         if s.get("action_name") in DISPATCH_ACTIONS
         and s.get("action_valid") is not False
     )
+    # Observe and clock counts are over decision turns only: a control row
+    # (agent_id -1, e.g. an extra_tool_call rejection) may reuse the tool's
+    # name and is not a turn the model chose.
     n_observe = sum(
-        v for k, v in action_counts.items() if k in OBSERVE_ACTIONS
+        1 for s in steps
+        if s.get("action_name") in OBSERVE_ACTIONS and _is_decision_turn(s)
     )
+    n_clock = sum(
+        1 for s in steps
+        if s.get("action_name") in CLOCK_ACTIONS and _is_decision_turn(s)
+    )
+    n_decision = sum(1 for s in steps if _is_decision_turn(s))
+    # Context compactions: control rows written for the summary call.
+    n_compactions = sum(1 for s in steps if s.get("action_name") == "compaction")
 
     # Count productive dispatches per SCIENTIST. agent_id can carry a sentinel
     # (-1) for non-scientist/system dispatches; those must not be treated as a
@@ -251,10 +376,25 @@ def episode_readout(steps: list[dict]) -> dict | None:
     # controller that under-gathers the binding lane's raw starves it),
     # distinct from decision_efficiency (the upstream call-budget signal).
     gather_by_lane = {lane: 0 for lane in LANE_KEYS}
+    node_map = node_resource_map(steps)
+    n_gather_unattributed = 0
     for s in steps:
-        lane = _gather_lane(s)
+        lane = _gather_lane(s, node_map)
         if lane is not None:
             gather_by_lane[lane] += 1
+        elif (
+            s.get("action_name") == "gather"
+            and s.get("action_valid") is not False
+            and s.get("action_result") in ACCEPTED_GATHER_RESULTS
+        ):
+            n_gather_unattributed += 1
+
+    deposits_by_tick = None
+    if metrics_path is not None and _deposits_by_tick is not None:
+        try:
+            deposits_by_tick = _deposits_by_tick(metrics_path, DEPOSIT_TICKS)
+        except Exception:  # missing or undecodable file: readout stays None
+            deposits_by_tick = None
     if isinstance(terminal_tick, (int, float)) and terminal_tick > 0:
         gather_rate_per_ktick = {
             lane: 1000.0 * gather_by_lane[lane] / terminal_tick
@@ -265,10 +405,13 @@ def episode_readout(steps: list[dict]) -> dict | None:
 
     return {
         "n_steps": n_steps,
+        "n_decision": n_decision,
         "n_dispatch": n_dispatch,
         "n_observe": n_observe,
+        "n_clock": n_clock,
+        "n_compactions": n_compactions,
         "decision_efficiency": (
-            n_dispatch / n_steps if n_steps else None
+            n_dispatch / n_decision if n_decision else None
         ),
         "dispatch_by_action": {
             k: v for k, v in action_counts.items()
@@ -279,7 +422,12 @@ def episode_readout(steps: list[dict]) -> dict | None:
         "min_buffer": min_buffer,
         "integrity_floor": integrity_floor,
         "gather_by_lane": gather_by_lane,
+        "n_gather_unattributed": n_gather_unattributed,
         "gather_rate_per_ktick": gather_rate_per_ktick,
+        "deposits_by_tick": (
+            {str(k): v for k, v in deposits_by_tick.items()}
+            if isinstance(deposits_by_tick, dict) else None
+        ),
         "division_of_labor": division_of_labor(steps),
         "terminal_tick": terminal_tick,
         "model": model,
@@ -297,8 +445,12 @@ def _latest_attempt_traces(condition_dir: Path) -> dict[int, Path]:
     best: dict[int, tuple[int, Path]] = {}
     if not traces_dir.is_dir():
         return {}
-    for path in traces_dir.glob("*.jsonl"):
-        stem = path.stem
+    for path in list(traces_dir.glob("*.jsonl")) + list(traces_dir.glob("*.jsonl.gz")):
+        stem = path.name
+        for suffix in (".jsonl.gz", ".jsonl"):
+            if stem.endswith(suffix):
+                stem = stem[: -len(suffix)]
+                break
         try:
             seed = int(stem.rsplit("_s", 1)[1].split("_a")[0])
             attempt = int(stem.rsplit("_a", 1)[1])
@@ -327,7 +479,10 @@ def condition_readouts(
         if not episode_reached_terminal(steps):
             excluded += 1
             continue
-        r = episode_readout(steps)
+        metrics_path = condition_dir / "metrics" / (path.stem + ".bin")
+        r = episode_readout(
+            steps, metrics_path if metrics_path.is_file() else None
+        )
         if r is None:
             excluded += 1
             continue
@@ -373,6 +528,11 @@ def aggregate(readouts: list[dict]) -> dict:
         ),
         "integrity_floor": _median([r["integrity_floor"] for r in readouts]),
         "terminal_tick": _median([r["terminal_tick"] for r in readouts]),
+        "n_clock": _median([r.get("n_clock") for r in readouts]),
+        "n_compactions": _median([r.get("n_compactions") for r in readouts]),
+        "deposits_final": _median([
+            (r.get("deposits_by_tick") or {}).get("final") for r in readouts
+        ]),
     }
 
 
@@ -382,7 +542,7 @@ def discover_llm_conditions(run_dir: Path) -> list[str]:
     conditions = []
     for child in sorted(run_dir.iterdir()):
         if child.is_dir() and (child / "traces").is_dir():
-            if any((child / "traces").glob("*.jsonl")):
+            if any((child / "traces").glob("*.jsonl*")):
                 conditions.append(child.name)
     return conditions
 

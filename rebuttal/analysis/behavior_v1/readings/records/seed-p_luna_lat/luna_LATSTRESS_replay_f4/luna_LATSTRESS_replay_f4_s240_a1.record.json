@@ -1,0 +1,322 @@
+{
+ "unit_id": "seed-p_luna_lat/luna_LATSTRESS_replay_f4/s240_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 953,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      59,
+      950
+     ],
+     "quote": "gather x1 node7 ore"
+    },
+    {
+     "ticks": [
+      71,
+      950
+     ],
+     "quote": "gather x1 node10 cryo"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "A0 SUMMARY cycles=1 slots/trip={1: 1} lane_mix={'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={1: 1} lane_mix={'power': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      125,
+      125
+     ],
+     "quote": "gather(resource_node=10) -> started +17t STALE(arrival_bet,age=54)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      953
+     ],
+     "quote": "LATENCY SPIKE: one call advanced 827 ticks (inference_wall_ms=None) before terminal_state -> terminal_loss"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      125,
+      125
+     ],
+     "quote": "gather(resource_node=10) -> started +17t STALE(arrival_bet,age=54)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.latency_spike_terminal",
+   "definition": "a single very large latency-advanced-ticks jump (far above the p50/p90/max reported for other turns) that itself carries the episode past the death tick with no intervening decision.",
+   "evidence": [
+    {
+     "ticks": [
+      953,
+      953
+     ],
+     "quote": "LATENCY SPIKE: one call advanced 827 ticks (inference_wall_ms=None) before terminal_state -> terminal_loss"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents departed on their first and only cycles at t=59 (A0 to Z1) and t=71 (A1 to Z3), each gathering only a single slot (t=107 gather x1 node7, t=125 gather x1 node10) rather than the four-slot batches the config's economy requires. Buffers were already draining through the milestone at t=126 (T=17.0/30 P=20.0/30 B=18.6/30) with no deposits ever recorded (deposits by 2000/4000/8000/final=0/0/0/0). A1's t=125 gather dispatch carried a STALE(arrival_bet,age=54) flag, showing the controller committed to a basis that was 54 ticks stale by the time it acted. Both thermal and power buffers hit zero simultaneously at t=950, driving integrity from 100.0 to 0.0 in a single step and killing the episode at t=953 with a huge 827-tick latency spike that pushed the run straight to terminal_loss with no chance to recover.",
+ "notable_failure": {
+  "ticks": [
+   950,
+   953
+  ],
+  "what": "Thermal and power buffers both hit 0.00 at t=950 while agents were still mid-gather (A0 Z1 gather, A1 Z3 gather:started), and a subsequent 827-tick latency spike advanced the sim directly to terminal_loss at t=953 with no intervening deposit ever made.",
+  "why": "The single-slot gather trips (t=107, t=125) never returned goods to the outpost before the buffers ran out, and the STALE arrival-bet dispatch at t=125 shows the controller was already acting on outdated state; combined with the huge realized latency gap (p50=16, p90=28, and a terminal spike of 827 ticks), the world advanced faster than the controller could close the loop."
+ },
+ "turning_point_tick": 125,
+ "metric_ideas": [
+  {
+   "name": "zero_deposit_episode_flag",
+   "definition": "boolean from header deposits_by_bin fields (2000/4000/8000/final) all equal to zero",
+   "why": "This episode shows total failure to ever deposit before death, a distinct and severe failure mode from partial supply shortfall",
+   "evidence_ticks": [
+    0,
+    950
+   ]
+  },
+  {
+   "name": "terminal_latency_spike_ticks",
+   "definition": "the single largest latency_advanced_ticks value in the terminal segment, from E.7-style LATENCY SPIKE lines",
+   "why": "The 827-tick spike at t=953 dwarfs the p90=28 reported for the rest of the episode and directly determined the death tick",
+   "evidence_ticks": [
+    953
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     59,
+     950
+    ],
+    "quote": "gather x1 node7 ore"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "idle=33t (3.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:2 A1:2"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 1/4 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "t=0-950 unit_id=seed-p_luna_lat/luna_LATSTRESS_replay_f4/s240_a1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     125,
+     125
+    ],
+    "quote": "gather(resource_node=10) -> started +17t STALE(arrival_bet,age=54)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "mean_cycle=891t idle=33t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the 827-tick latency spike at t=953 \u2014 was it an inference stall, a tool timeout, or a harness artifact?",
+  "Why did the controller issue only 7 decision turns total before death, with a 350-700 and 700-1050 window showing zero dispatches?",
+  "Was the STALE arrival_bet flag at t=125 a direct cause of the gather never completing in time to deposit?"
+ ],
+ "instrument_concerns": [
+  "The 827-tick LATENCY SPIKE at t=953 appears to be a single controller turn advancing far beyond the episode's own p90=28 and max=28 realized gaps reported in E.1, suggesting a possible harness/inference-timing anomaly rather than a modeled decision.",
+  "Only 7 decision turns and 4 dispatches occurred across the entire 950-tick survival window, with long silent spans (t=350-700, t=700-1050) showing zero controller activity in the C section, raising the question of whether turns were being logged or the controller was starved by the harness."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a very short, sparse episode (950 ticks survived of 3500 horizon) with only two cycles total (one per agent) and zero deposits ever recorded. The death is essentially immediate and total: both thermal and power lanes hit zero at the same tick (t=950), and the terminal segment shows the agents still mid-gather when the world ended. The single largest driver of the loss appears to be the combination of single-slot batching, one stale dispatch, and a massive terminal latency spike that erased any chance of recovery.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bb830ef6d290914920b08990760628a5db77ced61c2373e2e9ce035e6dc2fcca",
+  "usage": {
+   "inputTokens": 2685,
+   "outputTokens": 3404,
+   "totalTokens": 14646,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06168,
+  "wall_s": 31.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:36:36Z"
+ }
+}

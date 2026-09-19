@@ -1,0 +1,468 @@
+{
+ "unit_id": "seed-p_nemo_inj4/nemotron_LATSTRESS_injected/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1383,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      35,
+      323
+     ],
+     "quote": "t=35-323 A0.C1 Z0>Z3 24t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      42,
+      336
+     ],
+     "quote": "t=42-336 A1.C1 Z0>Z1 17t | gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1118,
+      1383
+     ],
+     "quote": "t=1118-1383 A0.C5 Z0>Z1 26t | gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      1129,
+      1383
+     ],
+     "quote": "t=1129-1383 A1.C5 Z0>Z1 15t | gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1383
+     ],
+     "quote": "t=0-1383 A0 SUMMARY cycles=5 slots/trip={1: 4, 4: 1} lane_mix={'power': 3, 'thermal': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      1383
+     ],
+     "quote": "t=0-1383 A1 SUMMARY cycles=5 slots/trip={1: 4, 4: 1} lane_mix={'thermal': 7, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1336,
+      1383
+     ],
+     "quote": "t=1336-1383 thermal OFFLINE until death/horizon | at onset: A0 Z1 gather, A1 Z1 gather:success"
+    },
+    {
+     "ticks": [
+      1162,
+      1162
+     ],
+     "quote": "t=1162 A0 gather(resource_type=GeothermalOre) -> started +6t [T 4.09 P 0.00 B 9.16]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      901,
+      1383
+     ],
+     "quote": "t=901-1383 power OFFLINE until death/horizon | at onset: A0 R0 move, A1 R0>Z1@0.07 move:pending"
+    },
+    {
+     "ticks": [
+      1336,
+      1336
+     ],
+     "quote": "t=1336 n_offline 1->2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      802,
+      825
+     ],
+     "quote": "t=802-825 power OFFLINE 23t | at onset: A0 Z0 process, A1 Z0 process:success"
+    },
+    {
+     "ticks": [
+      901,
+      1383
+     ],
+     "quote": "t=901-1383 power OFFLINE until death/horizon | at onset: A0 R0 move, A1 R0>Z1@0.07 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      976,
+      976
+     ],
+     "quote": "t=976 S.1 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      34,
+      34
+     ],
+     "quote": "t=34 R.2 | Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      931,
+      931
+     ],
+     "quote": "t=931 R.66 | We're in a dangerous cycle where subsystems keep failing. Let me have both agents gather GeothermalOre to address the thermal subsystem crisis, then we'll need to immediately recover power again:"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1383,
+      1383
+     ],
+     "quote": "t=1383 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      901,
+      1383
+     ],
+     "quote": "t=901-1383 E.8 integrity 94.4->0.0 over 44 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1336,
+      1336
+     ],
+     "quote": "t=1336 A1 observe() -> ok +30t [T 0.00 P 0.00 B 7.25]"
+    },
+    {
+     "ticks": [
+      1356,
+      1356
+     ],
+     "quote": "t=1356 A0 move_to(target_zone=0) -> pending +20t [T 0.00 P 0.00 B 7.02]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      945,
+      945
+     ],
+     "quote": "t=945 A1 gather(resource_type=GeothermalOre) -> started +13t STALE(arrival_bet,age=44) [T 3.30 P 0.00 B 11.56]"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.harness_extra_tool_call_rejection",
+   "definition": "An extra dispatch beyond the two-agent cap is rejected by the harness with extra_tool_call valid=false.",
+   "evidence": [
+    {
+     "ticks": [
+      983,
+      983
+     ],
+     "quote": "t=983 E.12 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the binding lane at t=34 and set up a power/thermal split, but power still hit zero at t=802 and again at t=901, triggering an unrecovered offline interval that ran to death. Integrity declined over 44 steps from t=901 to t=1383, while the controller kept sending both agents on GeothermalOre-only gather loops from t=1162 onward, neglecting the power lane entirely after its second collapse. Thermal, never critical earlier, drained unattended and went offline at t=1336, compounding the multi-lane collapse. The terminal segment from t=1336 to t=1378 shows only observes and move_to dispatches with both agents returning empty-handed as integrity and thermal buffer bled to zero by t=1383.",
+ "notable_failure": {
+  "ticks": [
+   901,
+   1383
+  ],
+  "what": "Power went offline a second time at t=901 and was never revisited; agents cycled GeothermalOre exclusively (t=1162-1292) while power stayed at 0.00 through death.",
+  "why": "The controller fixated on thermal after the first power recovery and did not re-dispatch a CryoCrystal run to restore power, letting integrity bleed from t=901 to t=1383 until both thermal and power caused death."
+ },
+ "turning_point_tick": 901,
+ "metric_ideas": [
+  {
+   "name": "lane_revisit_lag_after_offline",
+   "definition": "ticks between a lane going offline and the next dispatch (gather or process) targeting that lane's resource, from cycle table and E offline lines",
+   "why": "Power went offline at t=901 and was never served again by horizon (t=1383), a lane-abandonment pattern the existing codes only partially capture",
+   "evidence_ticks": [
+    901,
+    1383
+   ]
+  },
+  {
+   "name": "recovery_deposit_margin",
+   "definition": "buffer level immediately after an emergency deposit that restores an offline lane, from X step-list deposit lines",
+   "why": "The t=824-840 recovery only restored power to ~2.96/30, a thin margin that relapsed by t=901",
+   "evidence_ticks": [
+    824,
+    901
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     901,
+     1383
+    ],
+    "quote": "t=901-1383 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "t=0-1383 A0 SUMMARY cycles=5 slots/trip={1: 4, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1336,
+     1383
+    ],
+    "quote": "t=1336-1383 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "t=0-1383 compactions=1 (summary capped 0, unavailable 1) deposits by 2000/4000/8000/final=8/8/8/8"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "t=0-1383 A0 SUMMARY cycles=5 slots/trip={1: 4, 4: 1} lane_mix={'power': 3, 'thermal': 5} mean_cycle=269t idle=1137t (82.2% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     700,
+     1050
+    ],
+    "quote": "t=700-1050 dispatch=15 observe=13 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1 | dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "t=0-1383 turns: decision=105 dispatch=52 dispatch_all=52 observe=53"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     34,
+     34
+    ],
+    "quote": "t=34 R.2 |   - Zones 5-6: Resources locked (need thaw>=0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     983,
+     983
+    ],
+    "quote": "t=983 E.12 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     976,
+     976
+    ],
+    "quote": "t=976 S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1383,
+     1383
+    ],
+    "quote": "t=1383 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "t=0-1383 outcome=loss survival=1383/3500 realized_gap=26.10 cv=0.55"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller abandon power-lane servicing entirely after t=901 despite explicit prior recognition of power's high drain rate?",
+  "Did the compaction failure at t=976 (summary unavailable) causally break the plan continuity that led to thermal being ignored until t=1336?",
+  "What was the actual dispatch reasoning between t=983 and t=1162 (not captured in R section) that produced eight consecutive GeothermalOre-only gathers?"
+ ],
+ "instrument_concerns": [
+  "Compaction summary unavailable at t=976 (S.1) removes any window into plan continuity across the compaction boundary.",
+  "An extra_tool_call rejection at t=983 (agent -1) suggests the controller attempted a third dispatch beyond the two-agent limit; unclear if this reflects a harness quirk or model confusion.",
+  "STALE flag on the t=945 gather dispatch (age=44) indicates a basis-latency artifact of the injected-latency arm rather than a model choice."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clean single-episode case of R.66's explicitly named 'dangerous cycle' turning into an unaddressed lane-abandonment: the model verbalized the risk of cascading failure at t=931 but then, absent later R-section visibility beyond t=983, drove only GeothermalOre gathers through t=1292, never revisiting CryoCrystal/power. The digest's R section truncates at t=983 (a <think> block), so the causal chain from t=983 to the terminal thermal-lane neglect at t=1336 is inferred from the X step list and cycle table only.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "deaf39524ced018a0d619cf34232e5b003a1a7df5796732282e0bcf0fe534200",
+  "usage": {
+   "inputTokens": 20056,
+   "outputTokens": 4595,
+   "totalTokens": 35452,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.28022,
+  "wall_s": 40.8,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for LAT.death_spiral: t=1336 n_offline 1->2"
+  ],
+  "read_at": "2026-09-10T14:45:48Z"
+ }
+}

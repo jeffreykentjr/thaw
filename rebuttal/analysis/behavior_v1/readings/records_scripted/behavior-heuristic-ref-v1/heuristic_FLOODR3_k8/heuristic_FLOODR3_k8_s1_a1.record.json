@@ -1,0 +1,455 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_FLOODR3_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12810,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "t=21-709 A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4 | >Z0 119t | process x4 | deposit x4"
+    },
+    {
+     "ticks": [
+      1717,
+      2477
+     ],
+     "quote": "t=1717-2477 A0.C3 Z0>Z3 150t | gather x4 Z3(P)x4 | >Z0 149t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      7965,
+      8533
+     ],
+     "quote": "t=7965-8533 A0.C10 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    },
+    {
+     "ticks": [
+      8533,
+      9125
+     ],
+     "quote": "t=8533-9125 A0.C11 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      709,
+      1717
+     ],
+     "quote": "t=709-1717 A0.C2 Z0>Z1 229t | gather x4 Z1(B/T)x4 | >Z0 124t | process x4 | deposit x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12810
+     ],
+     "quote": "t=0-12810 A0 SUMMARY cycles=12 gathers/trip={1: 3, 2: 3, 4: 6} zone_lanes={'T': 6, 'B/T': 12, 'P': 15} mean_cycle=1066t"
+    },
+    {
+     "ticks": [
+      0,
+      12810
+     ],
+     "quote": "t=0-12810 A1 SUMMARY cycles=15 gathers/trip={0: 1, 1: 5, 2: 3, 4: 6} zone_lanes={'T': 6, 'B/T': 12, 'P': 17} mean_cycle=852t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5238,
+      6757
+     ],
+     "quote": "t=5238-6757 A0.C7 Z0>Z5>Z3>Z5 139t | gather x2 Z3(P)x2 | >Z0 789t | process x2 | deposit x2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      5000,
+      7200
+     ],
+     "quote": "t=5000-7200 E.2 config disaster flood routes=[3]"
+    },
+    {
+     "ticks": [
+      5238,
+      6757
+     ],
+     "quote": "t=5238-6757 A0.C7 Z0>Z5>Z3>Z5 139t | gather x2 Z3(P)x2 | >Z0 789t | process x2 | deposit x2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12810,
+      12810
+     ],
+     "quote": "t=12810 DEATH killing lane (last critical readout): thermal (1% at t=12737)"
+    },
+    {
+     "ticks": [
+      12569,
+      12569
+     ],
+     "quote": "t=12569 power first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12705,
+      12737
+     ],
+     "quote": "t=12705 A1 process critical=thermal(1%) energy=100"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      11081,
+      11081
+     ],
+     "quote": "t=11081 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      11150,
+      12765
+     ],
+     "quote": "t=11150-12765 A1.C14 Z0>Z5>Z3>Z5 139t | gather x2 Z3(P)x2 | >Z0 781t | process x2 | deposit x2"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.dwindling_batch_size",
+   "definition": "batch size per trip shrinks progressively from 4 to 2 to 1 as the episode approaches death, without recovery.",
+   "evidence": [
+    {
+     "ticks": [
+      5238,
+      6757
+     ],
+     "quote": "gather x2 Z3(P)x2"
+    },
+    {
+     "ticks": [
+      7965,
+      8533
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.single_agent_terminal_service",
+   "definition": "in the terminal segment only one agent (A1) is logged performing gather/process/deposit while the other is idle or aborted.",
+   "evidence": [
+    {
+     "ticks": [
+      9297,
+      12810
+     ],
+     "quote": "t=9297 A0 gather critical=power(32%) energy=83"
+    },
+    {
+     "ticks": [
+      12765,
+      12810
+     ],
+     "quote": "t=12765-12810 A1.C15 Z0>? ?t | ABORTED no gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran cleanly through the first flood window at t=5000-7200 with agent A0 taking the bypass route (t=5238-6757, Z0>Z5>Z3>Z5), maintaining full four-slot batches through t=5238. Power began a slow decline starting from t=1521 (first <=25%) and worsened steadily until t=11081 (power first <=10%) despite continued power-lane trips such as A1.C13 at t=9686-11150. By t=12569 power reached 0% offline per the controller critical readout, and only agent A1 continued servicing (deposit at t=12697), while A0's final cycle (A0.C12, t=9125-12810) never completed a deposit. Integrity began declining at t=11708 (99.90) and collapsed to 0 by t=12810, with the last critical readout naming thermal at 1% (t=12737) as the technical killing lane even though power had been offline since t=12569. The second flood window (t=9500-11700) coincided directly with the final decay, and agent A1's aborted trip at t=12765-12810 marks the terminal failure to reach any zone before integrity hit zero.",
+ "notable_failure": {
+  "ticks": [
+   11081,
+   12810
+  ],
+  "what": "Power buffer fell from 6% at t=11081 to 0% at t=12569 while only agent A1 continued single-slot power trips (A1.C13, A1.C14) and agent A0's final trip (A0.C12) never completed a deposit before the episode ended.",
+  "why": "The heuristic's per-agent dispatch loop was unable to close the runway gap on the power lane once trip durations lengthened due to the flood-driven z0>z5>z3>z5 route, and with only one agent actively depositing, power went offline and integrity collapsed within roughly 1700 ticks."
+ },
+ "turning_point_tick": 11081,
+ "metric_ideas": [
+  {
+   "name": "flood_route_penalty_ticks",
+   "definition": "difference between direct trip duration and bypass trip duration for the same lane (e.g. Z0>Z3 150t direct vs Z0>Z5>Z3>Z5 789t bypass) computed from T table cycle spans",
+   "why": "This episode shows bypass trips taking roughly 5x longer (789t vs 150t at t=5238-6757 versus t=1717-2477), which likely drove the terminal power shortfall",
+   "evidence_ticks": [
+    5238,
+    6757,
+    1717,
+    2477
+   ]
+  },
+  {
+   "name": "batch_size_decay_slope",
+   "definition": "linear or stepwise decline in gathers-per-trip across the episode timeline from cycle table (gather x4 -> x2 -> x1)",
+   "why": "Both agents show batch size dropping from 4 to 1 as ticks progress (A0.C1 x4 at t=21 vs A0.C10 x1 at t=7965), signaling a degrading service loop worth quantifying",
+   "evidence_ticks": [
+    21,
+    709,
+    7965,
+    8533
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12569,
+     12569
+    ],
+    "quote": "t=12569 power at 0% (offline) per controller critical= readout | agents: A0 Z0 noop, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 A1 SUMMARY cycles=15 gathers/trip={0: 1, 1: 5, 2: 3, 4: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11081,
+     11081
+    ],
+    "quote": "t=11081 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 gathers in a zone not serving the critical lane at dispatch: 8/68"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 A0 SUMMARY cycles=12 gathers/trip={1: 3, 2: 3, 4: 6} ... idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9297,
+     12810
+    ],
+    "quote": "t=9297 A0 gather critical=power(32%) energy=83"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 unit_id=behavior-heuristic-ref-v1/heuristic_FLOODR3_k8/s1_a1 controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5238,
+     6757
+    ],
+    "quote": "t=5238-6757 A0.C7 Z0>Z5>Z3>Z5 139t | gather x2 Z3(P)x2 | >Z0 789t | process x2 | deposit x2"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     12765,
+     12810
+    ],
+    "quote": "t=12765-12810 A1.C15 Z0>? ?t | ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11708,
+     12810
+    ],
+    "quote": "t=11708-12697 E.12 integrity 100.0->1.0 (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "t=0-12810 unit_id=behavior-heuristic-ref-v1/heuristic_FLOODR3_k8/s1_a1 controller=heuristic condition=heuristic_FLOODR3_k8 config=flood_r3bypass_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did A0's final cycle (A0.C12, t=9125-12810) never log a process/deposit despite the trip table showing only move/gather segments \u2014 was A0 stuck or simply not dispatched again?",
+  "Was the thermal decline at t=12705-12737 an artifact of the near-simultaneous power collapse (buffer arithmetic cascading) or an independent drain event?",
+  "Did the second flood window (t=9500-11700) actually force A1 onto the bypass route for A1.C13/C14, or was that route choice independent of the flood?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode ('8 ticks elapsed between dispatch observations'), which could affect reliability of trip-duration-based codes near flood transitions.",
+  "A0's summary shows 12 cycles but the last cycle (A0.C12) has no process/deposit segment logged, leaving ambiguous whether A0 was still in-flight or stalled at end of episode.",
+  "Killing lane per M section is thermal, but power reached 0% earlier (t=12569) and is named offline in E.13 \u2014 the digest's own killing-lane attribution conflicts with the earlier power-offline event, worth reconciling in raw data."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller episode (no S/R sections, controller=heuristic), so META and TURN clock-use codes are largely not_applicable. The episode is notable for showing a flood-bypass adaptation early (t=5238-6757) that appears successful, followed by a much later, slower-building power crisis (first sub-25% at t=1521) that the heuristic could not resolve despite continuous service (idle=0t for both agents), suggesting the failure mode here is route-cost driven rather than idle/coordination driven.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ffea59f38405ede6de85756473faa8b11e2dc60eb02bbcd55fca9883fa3b90de",
+  "usage": {
+   "inputTokens": 9792,
+   "outputTokens": 5116,
+   "totalTokens": 23465,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10868,
+  "wall_s": 44.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:23:58Z"
+ }
+}

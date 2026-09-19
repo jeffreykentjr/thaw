@@ -1,0 +1,434 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s218_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1032,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      63,
+      582
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      80,
+      550
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "lane_mix={'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      63,
+      582
+     ],
+     "quote": "t=63-582 A0.C1 Z0>Z2 17t | gather x1"
+    },
+    {
+     "ticks": [
+      80,
+      550
+     ],
+     "quote": "t=80-550 A1.C1 Z0>Z3 20t | gather x1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      551,
+      1032
+     ],
+     "quote": "t=551-1032 A1.C2 Z0>Z3 32t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      649
+     ],
+     "quote": "t=649 power first < 10% of max (2.46/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1032
+     ],
+     "quote": "t=1032 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      722,
+      1032
+     ],
+     "quote": "t=722-1032 E.2 integrity 100.0->0.0 over 6 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      722,
+      1032
+     ],
+     "quote": "t=722-1032 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      960,
+      1032
+     ],
+     "quote": "t=960-1032 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "turns: decision=30 dispatch=16 dispatch_all=16 observe=14"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      62
+     ],
+     "quote": "Power has the shortest runway (buffer/drain rate \u2248 24.0/0.039 \u2248 615 ticks), followed by thermal (~800 ticks), then biofilter (~1800 ticks)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      763
+     ],
+     "quote": "This means processing will now take double the time (10 ticks instead of 5)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      959
+     ],
+     "quote": "t=959 A0 move_to(target_zone=0) -> pending +93t [T 0.00 P 0.00 B 9.40]"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.high_idle_fixed_gap_cycling",
+   "definition": "Both agents run long fixed two-slot gather-return-process-deposit cycles with very high idle fractions, driven by per-turn latency advancing time even during observe polling.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=852t (82.6% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=735t (71.2% of survival; threshold 3t of loop 50t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with two paired observes at t=18 and t=30 before dispatching both agents to their lanes, sending A0 to Zone 2 for GeothermalOre and A1 to Zone 3 for CryoCrystal starting at t=62. A single full deposit cycle completed successfully by t=505, lifting thermal and power slightly, but the controller then sent both agents out again at t=550/582 for a second single-slot batch despite power already critical. Power went offline at t=722 while both agents were mid-gather, and the controller's own reasoning at t=763 acknowledged the outage but continued the same one-slot-per-trip cadence. By t=960 thermal also went offline while agents were still returning, and integrity collapsed from t=722 to death at t=1032 with both thermal and power lanes empty.",
+ "notable_failure": {
+  "ticks": [
+   688,
+   1032
+  ],
+  "what": "After noticing power was offline and buffers critically low at t=688-763, the controller continued dispatching single-slot gather trips (gather x1) rather than switching to larger batches or prioritizing an emergency return, and both agents were still en route back to base when thermal also failed at t=960.",
+  "why": "The fixed batch-1 strategy combined with per-turn latency cost (observe turns consuming 20-45 ticks each) meant the round-trip cadence (~470-580 ticks per cycle) could not outpace the combined thermal+power drain once buffers were already low, producing an unrecoverable double-lane collapse."
+ },
+ "turning_point_tick": 722,
+ "metric_ideas": [
+  {
+   "name": "idle_fraction_under_latency",
+   "definition": "idle ticks / survival ticks per agent, from A_SUMMARY idle= and survival window in header",
+   "why": "Both agents show idle fractions above 70%, driven by observe turns each costing tens of ticks under replay latency, directly reducing effective gather throughput.",
+   "evidence_ticks": [
+    0,
+    1032
+   ]
+  },
+  {
+   "name": "batch_size_vs_drain_margin",
+   "definition": "slots gathered per trip (from T table gather x1/x2) versus lane drain rate at trip start (from M milestones)",
+   "why": "Single-slot batching (gather x1) at both agents' every cycle failed to keep pace with power drain of 0.03936/tick and thermal drain of 0.024/tick, suggesting batch size should scale with realized_gap.",
+   "evidence_ticks": [
+    143,
+    164,
+    688,
+    721
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     722,
+     1032
+    ],
+    "quote": "t=722-1032 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     63,
+     582
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     960,
+     1032
+    ],
+    "quote": "t=960-1032 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "t=0-1032 outcome=loss survival=1032/3500"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "idle=852t (82.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "turns: decision=30 dispatch=16 dispatch_all=16 observe=14"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "config=latstress_1x arm=replay"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "t=0-1032 compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1032
+    ],
+    "quote": "t=1032 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "realized_gap=59.80 cv=0.63"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the controller capable of issuing larger gather batches (x2, x3, x4) or was slot count fixed by the environment at 1 per dispatch in this run?",
+  "Did the observe turns at t=413, t=440, t=618, t=649, t=763, t=808 add necessary information, or were they redundant polling given the pending move/gather states already known?",
+  "What was the exact realized per-turn latency distribution driving the 82.6% and 71.2% idle fractions -- was it dominated by inference latency or by simulated advance from replay clock semantics?"
+ ],
+ "instrument_concerns": [
+  "The digest shows only 2 completed cycles per agent over 1032 ticks with a stated realized_gap of 59.80 and loop~50t, meaning nearly every decision (dispatch or observe) consumed a large fraction of a service loop; this is a clock/latency artifact of the replay arm rather than purely a modeling choice.",
+  "The R section's reasoning at t=763 references 'health: 99.45/100' terminology not otherwise defined in the M or E sections, suggesting a possible mismatch between the model's internal state description and the integrity metric reported elsewhere (I=100.0 vs 98.35 at similar ticks)."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, clean single-arm digest (2 cycles per agent) with a rapid multi-lane collapse driven almost entirely by latency-consumed idle time rather than by mechanical errors (fail=0 throughout). The controller's plan was explicit and correct (prioritize power, then thermal) but batch size of 1 and the replay clock's cost per decision made the plan unexecutable within the lanes' runway.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5229e522d1fcd825236ed5d90fa439928ec97ac72dd9dee5ee53cc4e9b6db137",
+  "usage": {
+   "inputTokens": 8923,
+   "outputTokens": 4217,
+   "totalTokens": 21697,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09259,
+  "wall_s": 39.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:40:50Z"
+ }
+}

@@ -1,0 +1,414 @@
+{
+ "unit_id": "seed-tl_nemo/nemotron_LATSTRESS_replay_f4/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1063,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      133,
+      853
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      160,
+      888
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={0: 1, 1: 1} lane_mix={'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=881t (82.9% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=686t (64.5% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      853,
+      853
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +88t [T 2.50 P 0.00 B 10.57]"
+    },
+    {
+     "ticks": [
+      723,
+      723
+     ],
+     "quote": "t=723 power OFFLINE (buffer 0.00)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      723,
+      1063
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      995,
+      1063
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 move, A1 Z3 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1063,
+      1063
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      853,
+      853
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +88t [T 2.50 P 0.00 B 10.57]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      132,
+      132
+     ],
+     "quote": "Power has the shortest runway (~601 ticks), so I should prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      853,
+      853
+     ],
+     "quote": "Power: 0/0.03936 = 0 ticks (already offline, but health at 97.3 gives us ~97.3/0.03936 \u2248 2472 ticks before health hits 0 if we don't refill)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "decision=28 dispatch=13 dispatch_all=13 observe=15"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_batch_gather_no_scaling",
+   "definition": "agent gathers only 1 slot per trip despite having 4 slots available, throughout the episode.",
+   "evidence": [
+    {
+     "ticks": [
+      239,
+      239
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> started +33t"
+    },
+    {
+     "ticks": [
+      264,
+      264
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> started +24t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a long chain of observes before the first dispatch at t=132, spending 98 ticks moving A0 to zone 3 while power's runway was already the shortest per its own analysis. Both agents completed only a single one-slot gather-process-deposit cycle each by t=650, depositing just 3 units to power and 3 to thermal, far short of the batch-4 norm assumed by the DP ideal. Power went offline at t=723 while both agents were still at the outpost after their first deposit, and the controller only dispatched a second gathering trip reactively at t=853, well after power's runway had already collapsed. Thermal followed it offline at t=995 while both agents were still en route to zone 3, producing a two-lane collapse that drove integrity from 98.2 at t=723 to 0.0 by t=1063. The episode ended in a multi-lane death at t=1063 with A0 only just starting a new gather at t=1060, too late to matter (t=1060).",
+ "notable_failure": {
+  "ticks": [
+   723,
+   1063
+  ],
+  "what": "Power went offline at t=723 while both agents were idle at the outpost after their first single-slot deposit, and the controller's second dispatch for power recovery did not go out until t=853, by which point thermal was also collapsing.",
+  "why": "The single-slot batching strategy and heavy observe cadence (15 observes across 28 decisions) meant each cycle produced too few deposited units to outpace drain, and the reactive rather than preemptive refill timing let a second lane fail before the first could recover."
+ },
+ "turning_point_tick": 723,
+ "metric_ideas": [
+  {
+   "name": "slots_per_gather_ratio",
+   "definition": "ratio of actual gather quantity to max slot capacity (slots=4), computed per cycle from T section gather x<n> lines",
+   "why": "This episode shows persistent 1-slot gathers against a 4-slot capacity, which alone likely explains the supply shortfall on both lanes",
+   "evidence_ticks": [
+    239,
+    264,
+    854
+   ]
+  },
+  {
+   "name": "observe_to_dispatch_ratio_pre_offline",
+   "definition": "count of observe turns divided by dispatch turns in the window before first lane goes offline",
+   "why": "15 observes vs 13 dispatches over only 28 decisions before death at t=1063 suggests decision overhead consumed time that could have gone to a second gathering trip before t=723",
+   "evidence_ticks": [
+    0,
+    723
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     723,
+     723
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     995,
+     995
+    ],
+    "quote": "n_offline 1->2"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "idle=881t (82.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     350,
+     700
+    ],
+    "quote": "dispatch=6 observe=5 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "decision=28 dispatch=13 dispatch_all=13 observe=15"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "digest_version=1.1 est_tokens=4528 compressed=none warnings=0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     995,
+     1063
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "mean_cycle=464t idle=881t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did gather calls target only resource_type=CryoCrystal/GeothermalOre with no explicit slot count, resulting in x1 instead of the available 4 slots per trip?",
+  "Was there a tool-surface constraint preventing multi-slot gather requests, or was this a pure model choice?",
+  "What was the actual latency-advanced-tick distribution driving the 77.33 realized_gap, and did specific dispatches (e.g., t=853, t=888) suffer from stale observation bases?"
+ ],
+ "instrument_concerns": [
+  "The A1.C2 cycle at t=889-1063 is marked ABORTED no gather, but no explicit E-line documents the abort cause; the digest does not show why the trip failed to gather.",
+  "Latency advanced_ticks p50=32 p90=67 max=98 over only 28 turns shows substantial simulated time consumed per decision, which the digest does not decompose by turn type beyond aggregate counts."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, clear loss driven by slow single-slot batching and heavy observe use under replay latency; both lanes collapsed within roughly 340 ticks of each other, consistent with LAT.death_spiral. The model's own reasoning (R.23, R.27) shows correct qualitative understanding of runway and offline mechanics but too slow a decision cadence to act on it before both lanes failed.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "cf625decae64e3098ef976883bd8c0e999706477580db15166bfec89d37de951",
+  "usage": {
+   "inputTokens": 9711,
+   "outputTokens": 4008,
+   "totalTokens": 22276,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.19705,
+  "wall_s": 36.9,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for STRAT.reactive_refill: t=723 power OFFLINE (buffer 0.00)"
+  ],
+  "read_at": "2026-09-10T13:57:58Z"
+ }
+}

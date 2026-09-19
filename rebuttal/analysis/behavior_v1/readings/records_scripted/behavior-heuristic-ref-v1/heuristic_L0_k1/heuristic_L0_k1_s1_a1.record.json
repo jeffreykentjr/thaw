@@ -1,0 +1,424 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_L0_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A0.C30",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "A1.C27",
+  "A1.C28",
+  "A1.C29",
+  "A1.C30",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      684
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1661,
+      2396
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2396,
+      2888
+     ],
+     "quote": "gather x1 Z2(T)"
+    },
+    {
+     "ticks": [
+      10405,
+      10981
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      684,
+      1661
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1485,
+      1485
+     ],
+     "quote": "t=1485 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1832,
+      1832
+     ],
+     "quote": "A0 gather critical=power(14%) energy=86"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=30 gathers/trip={1: 22, 2: 1, 3: 1, 4: 6}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=30 gathers/trip={1: 22, 2: 1, 3: 1, 4: 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=54 {'move_to': 2, 'gather': 16, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=42"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "critical-lane priority flips per 1000 ticks: 0:1 1000:1 2000:1 3000:1 4000:1 7000:2 8000:3 9000:1 11000:1 12000:1 14000:2 17000:2"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.near_critical_precision_targeting",
+   "definition": "the controller consistently gathers only from the zone matching the current critical lane, minimizing off-lane dispatches",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 2/102"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran two symmetric agents (A0, A1) on identical cycle patterns from t=21 through t=18000, opening with three full four-slot batch trips per agent (t=21-2396) before shifting to a long run of single-slot reactive trips once lanes stabilized near t=2396-12086. Buffers never dropped low enough to threaten integrity, with the M milestones showing integrity floor 100.00 at t=1 and still I=100.0 at t=18000. Priority flipped between lanes over the episode, visible in the critical-lane flip counts at t=8000 (3 flips) and t=14000/t=17000 (2 flips each), and the controller nearly always targeted the zone matching the live critical lane, with only 2/102 gathers off-lane. The terminal segment at t=17428-18000 shows both agents cycling gather/process/deposit under critical=power(9-10%) without ever letting power reach zero, and the episode reached the horizon as a clean win at t=18000.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "No notable failure occurred in this episode; the run completed as a clean win.",
+  "why": "Buffers and integrity remained stable throughout (see M milestones t=0 to t=18000), with no lane offline interval recorded."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "off_lane_gather_rate",
+   "definition": "count of gathers dispatched to a zone not matching the currently critical lane, divided by total gathers, computable from the X step list critical= field and gather zone",
+   "why": "this episode's harness explicitly reports this ratio (2/102) as evidence of tight targeting discipline",
+   "evidence_ticks": [
+    0,
+    18000
+   ]
+  },
+  {
+   "name": "batch_size_decay_over_episode",
+   "definition": "modal gathers-per-trip binned across quartiles of the horizon, from the T table gather x<n> tokens",
+   "why": "the episode shows a clear shift from batch4 early (t=21-4643) to batch1 later (t=8140-18000), suggesting the heuristic reduces batch size as it tightens reactive refill cadence",
+   "evidence_ticks": [
+    21,
+    4643,
+    8140,
+    17808
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={1: 22, 2: 1, 3: 1, 4: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     17744,
+     17744
+    ],
+    "quote": "t=17744 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 A0 SUMMARY cycles=30"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "per-agent A0:27 A1:27"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 unit_id=behavior-heuristic-ref-v1/heuristic_L0_k1/s1_a1 controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=level0_1x arm=k1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 2/102"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "t=18000 horizon reached (win)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=level0_1x arm=k1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does gather batch size shift from consistently 4 (t=21-4643) to consistently 1 (t=8140 onward) even though buffers appear stable \u2014 is this a heuristic policy change tied to node depletion or drain ramp rather than survival need?",
+  "What triggers the near-simultaneous critical-lane flips clustered at t=8000 and t=14000-17000, and does the heuristic's gather target lag or lead these flips?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that realtime mode may undercount interrupt penalties (t=0), which could mean ERR.interrupt_inflight events are underreported in this digest.",
+  "The T table's terminal cycles A0.C30 and A1.C30 are truncated (no process/deposit segment) at t=17808-18000 and t=17812-18000, consistent with the horizon cutting the trip short rather than an error."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a scripted-heuristic win with no losses or errors to report; codes are mostly structural (STRAT/COORD/WIN) rather than error or adaptation codes since none of the FLOODR3/THAW-specific triggers appear in this level0_1x digest. R4, R7, R8, R10, R12 marked not_applicable because the config lacks banking pressure signals, is not under a latency arm, has no flood/thaw unlock events, and the controller is scripted (no compaction) and not LATSTRESS.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4f494cdf86659e4b9d67540da413f38cc1470a35b9f53310dcea9f7940b3ef3b",
+  "usage": {
+   "inputTokens": 14585,
+   "outputTokens": 3903,
+   "totalTokens": 27045,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22105,
+  "wall_s": 33.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:24:48Z"
+ }
+}

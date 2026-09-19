@@ -1,0 +1,159 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1302,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A. CELL AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "idle fraction median: 0.836"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell-level aggregate rather than a single-episode trace, reporting three seeds that all end in loss at t=1302 with power as the first-offline lane in every seed. Deposits by tick are identical across the aggregate window, with deposits-by-tick median showing 8 deposits at t=2000, t=3500, t=4000, and t=8000, suggesting a stable but insufficient deposit cadence relative to power's drain. The idle fraction median of 0.836 at t=0-1302 indicates the agents (or the aggregate policy) were idle for the vast majority of the horizon before failure. Cycle-length median of 650t at t=0-1302 is far longer than the LATSTRESS certified round length of about 98 ticks, implying a very slow service loop relative to the config's demands. All three seeds (seed=1, seed=2, seed=3) converge on the same first_offline=power and near-identical idle and deposit statistics, pointing to a systematic rather than stochastic failure mode.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   1302
+  ],
+  "what": "All three seeds lose with power as the first-offline lane at t=1302, following a median idle fraction of 0.836.",
+  "why": "The aggregate shows deposits-by-tick counts stayed flat (8 per checkpoint) while idle fraction was extremely high (0.836), consistent with the heuristic under-servicing the power lane relative to its drain despite completing cycles of median length 650t."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_runway_at_first_offline",
+   "definition": "buffer/drain ratio for the power lane computed from per-seed M milestone lines at the tick each seed's first_offline=power is recorded",
+   "why": "The aggregate reports first_offline=power for all three seeds but the digest lacks per-tick buffer trajectories, so this metric would let us confirm whether power decayed gradually or collapsed sharply",
+   "evidence_ticks": [
+    1302
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_cycle_length_ratio",
+   "definition": "idle_fraction divided by (cycle_length_median / horizon) computed per seed from the T table",
+   "why": "The unusually high idle fraction (0.836) alongside a long cycle_med (650) suggests idle time dominates even within active cycles, which this ratio would quantify",
+   "evidence_ticks": [
+    0,
+    1302
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "first_offline=power"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "idle fraction median: 0.836"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 650t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the per-tick buffer levels for the power lane leading up to t=1302 in each seed?",
+  "What caused the idle fraction of 0.836 - controller decision latency, energy stalls, or scripted policy gating (K=32)?",
+  "Why is cycle-length median (650t) so much longer than the LATSTRESS certified round length (~98t)?",
+  "Are there per-cycle (T) or per-event (E) records underlying this aggregate that would show the actual dispatch pattern?"
+ ],
+ "instrument_concerns": [
+  "This digest contains only a cell-level aggregate (A section) with no per-cycle T table, E event log, C controller turn use, S summaries, or X step list, so most codebook evidence rules requiring cycle-line or event-line citations cannot be satisfied.",
+  "The k32 designation in the unit_id suggests a scripted heuristic gating parameter (K=32) far above the FLOODR3/LATSTRESS certified K<=2 or K=1 windows referenced in the rubric, but no explicit gap or K value is given in the digest text itself.",
+  "Idle fraction of 0.836 is reported without corresponding cycle-level evidence, making it impossible to distinguish idle-while-deliberating from scripted policy wait states."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate-only summary across three seeds with no cycle table, event log, or controller turn data, so most codes and rubric judgments here are inferred from the aggregate statistics alone rather than from cited cycle/event lines. Confidence is kept low given the coarse granularity of the available evidence.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "066b30a196eef632e77ae2c1bc732685d242aebf947c86e48308e5ac0682d14d",
+  "usage": {
+   "inputTokens": 465,
+   "outputTokens": 2122,
+   "totalTokens": 11144,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.03579,
+  "wall_s": 21.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:28:40Z"
+ }
+}

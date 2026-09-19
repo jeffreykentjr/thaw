@@ -1,0 +1,466 @@
+{
+ "unit_id": "seed-t1_nemo_econ/nemotron_E160S130B50_replay_f3/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 3541,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      1656,
+      3487
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch2",
+   "evidence": [
+    {
+     "ticks": [
+      31,
+      1655
+     ],
+     "quote": "gather x3 node7x3 ore 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3541
+     ],
+     "quote": "lane_mix={'thermal': 7}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      2553,
+      3541
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      445,
+      445
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0]"
+    },
+    {
+     "ticks": [
+      1824,
+      1824
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0]"
+    },
+    {
+     "ticks": [
+      2215,
+      2215
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2507,
+      2507
+     ],
+     "quote": "process(input_slot=0,station=0) -> started +22t STALE(arrival_bet,age=22)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3541
+     ],
+     "quote": "decision=149 dispatch=42 dispatch_all=42 observe=103"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      56,
+      211
+     ],
+     "quote": "longest consecutive observe run: 14 turns, 155 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1748,
+      1748
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      3376,
+      3376
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3446,
+      3446
+     ],
+     "quote": "So maybe the health decay only started when buffer hit zero, which happened later. Let's not overthink."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      3541,
+      3541
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2553,
+      3541
+     ],
+     "quote": "integrity 100.0->0.0 over 40 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      2507,
+      2507
+     ],
+     "quote": "process(input_slot=0,station=0) -> started +22t STALE(arrival_bet,age=22)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3541
+     ],
+     "quote": "idle=1928t (54.4% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      1817,
+      1817
+     ],
+     "quote": "The power subsystem is in critical state with only 7.85 buffer"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.lane_fixation",
+   "definition": "Controller repeatedly reasons about a critical lane (power) as needing action but continues dispatching gathers/processing for a different lane (thermal) instead of redirecting agents.",
+   "evidence": [
+    {
+     "ticks": [
+      1817,
+      1817
+     ],
+     "quote": "The power subsystem is in critical state with only 7.85 buffer. Let me calculate the runway"
+    },
+    {
+     "ticks": [
+      1977,
+      1977
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> started"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=1275 power first crossed below 25% of max and by t=2042 it was under 10%, yet both agents continued gathering and processing GeothermalOre for thermal (t=1977, t=2041, t=2120, t=2165) rather than fetching CryoCrystal for FuelRods. The model explicitly recognized the power crisis in its reasoning at t=1817, computing a runway of about 798 ticks, but did not redirect either agent to zones 3 or 4 for CryoCrystal before power went offline at t=2553. A stale process dispatch occurred at t=2507, flagged STALE(arrival_bet,age=22), just before the lane died. From t=2553 to t=3541 the power subsystem stayed offline while integrity drained steadily from 100 to 0 (t=2553-3541), and the controller kept issuing long observe runs (e.g. t=3212-3522) instead of committing to a power-recovery plan, ending in death at t=3541 with power as the killing lane.",
+ "notable_failure": {
+  "ticks": [
+   1817,
+   2553
+  ],
+  "what": "Controller identified power as critical (7.85/50, ~798-tick runway) at t=1817 in its reasoning but continued dispatching both agents to gather/process/deposit thermal (GeothermalOre) resources through t=2165, never sending an agent to zones 3/4 for CryoCrystal before power hit zero at t=2553.",
+  "why": "This is the decisive strategic mistake: explicit awareness of the critical lane did not translate into reassignment, so the lane it identified as most urgent was the one that died, triggering the integrity bleed that ended the episode at t=3541."
+ },
+ "turning_point_tick": 2553,
+ "metric_ideas": [
+  {
+   "name": "reasoning_action_gap",
+   "definition": "ticks between a model reasoning trace identifying a critical lane and the first dispatch that actually serves that lane (from R and X logs)",
+   "why": "the model verbalized the power crisis at t=1817 but no CryoCrystal-directed dispatch followed before power died at t=2553, showing plan-to-action divergence",
+   "evidence_ticks": [
+    1817,
+    2553
+   ]
+  },
+  {
+   "name": "observe_run_cost_ticks",
+   "definition": "sum of latency_advanced_ticks consumed during consecutive-observe runs (from C longest-observe-run and X step list +Nt fields)",
+   "why": "the 14-turn, 155-tick observe run at t=56-211 and later long runs (e.g. t=3212-3522) consumed simulated time under the replay clock while producing no state change",
+   "evidence_ticks": [
+    56,
+    211,
+    3212,
+    3522
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2553,
+     3541
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1656,
+     3487
+    ],
+    "quote": "gather x4 GeothermalOrex4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1275,
+     1275
+    ],
+    "quote": "power first < 25% of max (12.45/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3541
+    ],
+    "quote": "deposits by 2000/4000/8000/final=6/11/11/11"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3541
+    ],
+    "quote": "idle=1928t (54.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1800,
+     3600
+    ],
+    "quote": "dispatch balance A0:14 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3541
+    ],
+    "quote": "decision=149 dispatch=42 dispatch_all=42 observe=103"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1817,
+     1817
+    ],
+    "quote": "The power subsystem is in critical state with only 7.85 buffer"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2215,
+     2215
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1748,
+     1748
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2553,
+     3541
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever explicitly consider CryoCrystal gathering after t=1817, or did the plan get lost due to compaction at t=1748?",
+  "What was agent1's activity between t=2065 (last deposit) and t=3541 (death) \u2014 the digest shows almost entirely observe turns for A1, but was any command queued that failed silently?",
+  "Was the 'out of range: 80.0 > 10.0' error (t=445, t=1824) a station capacity or input-quantity mechanics issue, and did the model ever correctly diagnose it?"
+ ],
+ "instrument_concerns": [
+  "Both compaction summaries (t=1748, t=3376) are 'Summary unavailable', removing any persisted plan/lane-assignment record across compactions.",
+  "no_tool_call event at t=2291 indicates a harness/model interaction issue where a decision turn produced no action, consuming 24 ticks with zero effect.",
+  "STALE dispatch flags (t=2507, t=2006) indicate the replay clock's advancing-time-per-turn model caused dispatches based on outdated observation baselines."
+ ],
+ "confidence": "high",
+ "reader_notes": "The episode is a clear case of stated-but-unexecuted crisis awareness: the model's own reasoning at t=1817 correctly diagnosed the power runway problem but the subsequent dispatch stream (visible in the X step list through t=2553) kept both agents on thermal gathering/processing/depositing, never routing toward zones 3/4 for CryoCrystal. This matches rubric predictions for Nemotron on R1/R3/R8 (multi-lane and reactivity failures) though the death here is single-lane (power) rather than the predicted multi_lane_collapse. High observe-turn share (103/149) and idle fraction (54.4% A0, 32.1% A1) support the R5/R7 not_met calls.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "c2ff7264cdb201ba3fe7d05dd44b6529fbc2bc1a73187c2ef9da886ef5c8e66b",
+  "usage": {
+   "inputTokens": 19861,
+   "outputTokens": 4353,
+   "totalTokens": 32771,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12745,
+  "wall_s": 39.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:12:57Z"
+ }
+}

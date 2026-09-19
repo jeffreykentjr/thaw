@@ -1,0 +1,523 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_FLOODR3_k8/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12810,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1717,
+      2477
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      7965,
+      8533
+     ],
+     "quote": "gather x1 Z3(P)"
+    },
+    {
+     "ticks": [
+      8533,
+      9125
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      709,
+      1717
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      11081,
+      11081
+     ],
+     "quote": "t=11081 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      10153,
+      10153
+     ],
+     "quote": "t=10153 A1 gather critical=power(21%) energy=62"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      709
+     ],
+     "quote": "A0.C1 Z0>Z2 120t | gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      29,
+      725
+     ],
+     "quote": "A1.C1 Z0>Z2 120t | gather x4 Z2(T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5238,
+      6757
+     ],
+     "quote": "A0.C7 Z0>Z5>Z3>Z5 139t | gather x2 Z3(P)x2 | >Z0 789t"
+    },
+    {
+     "ticks": [
+      5000,
+      7200
+     ],
+     "quote": "E.2 config disaster flood routes=[3]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      9686,
+      11150
+     ],
+     "quote": "A1.C13 Z0>Z5>Z3>Z5 139t | gather x1 Z3(P)"
+    },
+    {
+     "ticks": [
+      9500,
+      11700
+     ],
+     "quote": "E.7 config disaster flood routes=[3]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      11081,
+      11081
+     ],
+     "quote": "t=11081 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      12569,
+      12569
+     ],
+     "quote": "t=12569 power first <= 0% (controller critical= readout)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      12810,
+      12810
+     ],
+     "quote": "DEATH killing lane (last critical readout): thermal (1% at t=12737)"
+    },
+    {
+     "ticks": [
+      12569,
+      12569
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      12569,
+      12569
+     ],
+     "quote": "power at 0% (offline) per controller critical= readout | agents: A0 Z0 noop, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      12705,
+      12705
+     ],
+     "quote": "t=12705 thermal first <= 25% (controller critical= readout)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      12765,
+      12810
+     ],
+     "quote": "A1.C15 Z0>? ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      9125,
+      12810
+     ],
+     "quote": "A0.C12 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.batch_degradation_under_pressure",
+   "definition": "gathers-per-trip shrinks from 4 to 1 over the episode as critical-lane pressure and flood detours accumulate, without recovering.",
+   "evidence": [
+    {
+     "ticks": [
+      1717,
+      2477
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    },
+    {
+     "ticks": [
+      9125,
+      9686
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.terminal_agent_dropout",
+   "definition": "one agent (A0) stops logging gathers/deposits well before death while the other (A1) continues alone, without an explicit reassignment event.",
+   "evidence": [
+    {
+     "ticks": [
+      9125,
+      12810
+     ],
+     "quote": "A0.C12 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t"
+    },
+    {
+     "ticks": [
+      12569,
+      12737
+     ],
+     "quote": "t=12569 A1 noop critical=power(0%) energy=90"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric 4-slot batching cycles on both agents through t=5238, servicing thermal, biofilter, and power lanes in rotation (e.g. t=1717-2477 A0.C3 gather x4 Z3(P)x4). When the first flood hit at t=5000-7200 (E.2), both agents detoured via z0->z5->z3 (t=5238-6757 A0.C7, t=5254-6773 A1.C7), but trip batch sizes collapsed from 4 to 2 and later to 1 slot per trip as the episode progressed (t=7965-8533 gather x1 Z3(P)). A second flood window at t=9500-11700 (E.7) forced more detours (t=9686-11150 A1.C13), during which power kept draining, crossing 10% at t=11081 and 0% at t=12569 (power at 0% (offline)). A0 effectively stopped completing full cycles after t=9125 (A0.C12 stalls without process/deposit through t=12810), leaving A1 alone to service power while thermal quietly crossed into critical territory at t=12705, and integrity collapsed from 100 to 0 between t=11708 and t=12810 (integrity 100.0->1.0 (declining)). The episode ended in a loss at t=12810 with thermal listed as the final killing lane despite power having gone offline first at t=12569.",
+ "notable_failure": {
+  "ticks": [
+   9125,
+   12810
+  ],
+  "what": "Agent A0's trip cycle (A0.C12) never completes a process/deposit step after departing at t=9125, effectively dropping out of production while A1 alone tries to hold power and thermal from collapse.",
+  "why": "With both lanes (power and thermal) becoming critical simultaneously and only one agent actively cycling, the controller could not close the gap between drain and deposits, leading to power offline at t=12569 and integrity collapse to 0 by t=12810."
+ },
+ "turning_point_tick": 9125,
+ "metric_ideas": [
+  {
+   "name": "trip_batch_decay_slope",
+   "definition": "linear or stepwise decrease in gathers-per-trip over episode ticks, computed from the T table gather x<n> counts per cycle",
+   "why": "This episode shows batch size falling from 4 to 1 across the flood windows, suggesting flood-induced route lengthening reduces effective throughput even without explicit failures",
+   "evidence_ticks": [
+    1717,
+    7965,
+    9125
+   ]
+  },
+  {
+   "name": "agent_dropout_gap",
+   "definition": "ticks between an agent's last completed deposit and either death or episode end, per agent, from T and E logs",
+   "why": "A0 has no deposit after roughly t=9125 while A1 continues; this metric would flag single-agent terminal collapse distinctly from full team collapse",
+   "evidence_ticks": [
+    9125,
+    12810
+   ]
+  },
+  {
+   "name": "flood_detour_cost_ticks",
+   "definition": "extra return-trip ticks incurred by z0->z5->z3 bypass vs direct z0->z3 route, from cycle table return-leg durations",
+   "why": "return legs balloon from ~149t direct to ~765-789t via bypass, a roughly 5x cost that this episode's batch collapse may partly track",
+   "evidence_ticks": [
+    5238,
+    6757,
+    9686,
+    11150
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12569,
+     12569
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9125,
+     9686
+    ],
+    "quote": "gather x1 Z3(P)"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11081,
+     11081
+    ],
+    "quote": "power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 8/68"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     9125,
+     12810
+    ],
+    "quote": "A0.C12 Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12810
+    ],
+    "quote": "S. COMPACTION SUMMARIES t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5238,
+     6757
+    ],
+    "quote": "A0.C7 Z0>Z5>Z3>Z5 139t | gather x2 Z3(P)x2 | >Z0 789t"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12765,
+     12810
+    ],
+    "quote": "A1.C15 Z0>? ?t | ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12810,
+     12810
+    ],
+    "quote": "DEATH killing lane (last critical readout): thermal (1% at t=12737)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=flood_r3bypass_1x arm=k8"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why does A0's C12 cycle never log a process/deposit step after t=9125 - is this a real agent stall, a digest truncation, or does it complete just after the digest window closes near death?",
+  "Was the ABORTED A1.C15 cycle at t=12765-12810 caused by death interrupting an in-flight move, or by a dispatch to an invalid target?",
+  "Does the killing_lane field (thermal) reflect a true final-tick readout discrepancy with power going offline earlier at t=12569, or is this an artifact of the 'last critical readout' logic?"
+ ],
+ "instrument_concerns": [
+  "E.1 explicitly warns that interrupt penalties may be undercounted in realtime mode, meaning ERR.interrupt_inflight codes cannot be reliably assigned from this digest.",
+  "The killing_lane readout (thermal at 1% at t=12737) postdates power's earlier offline event (t=12569), suggesting the DEATH designation is based on last critical-lane label rather than first lane to zero, which could bias DEATH.single_lane_starvation labeling.",
+  "A0's cycle table shows no completed deposit/process after t=9125 with no explicit ABORTED marker (unlike A1.C15), making it ambiguous whether this is agent dropout or a digest truncation artifact."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller (no S/R sections, META codes not applicable). The episode is a loss under flood conditions (FLOODR3) with K=8. Batch size degraded over time and one agent (A0) appears to stop completing cycles well before the terminal segment, concentrating late-game load on A1 alone, which likely contributed to the power/thermal collapse at the end.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5f2e82b889d9f05385bc5e53f7531912dec198c3e828c3f3b8a9e644f912f77b",
+  "usage": {
+   "inputTokens": 9801,
+   "outputTokens": 4961,
+   "totalTokens": 23319,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10639,
+  "wall_s": 42.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:12:52Z"
+ }
+}

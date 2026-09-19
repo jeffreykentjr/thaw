@@ -1,0 +1,464 @@
+{
+ "unit_id": "seed-p_nemo_inj4/nemotron_LATSTRESS_injected/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1319,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      48,
+      339
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      584,
+      834
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1319
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 4, 'thermal': 1} mean_cycle=253t"
+    },
+    {
+     "ticks": [
+      0,
+      1319
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 4, 'thermal': 1} mean_cycle=251t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1141,
+      1141
+     ],
+     "quote": "t=1141 biofilter first < 25% of max (7.40/30)"
+    },
+    {
+     "ticks": [
+      0,
+      1319
+     ],
+     "quote": "lane_mix={'power': 4, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1319,
+      1319
+     ],
+     "quote": "t=1319 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1097,
+      1319
+     ],
+     "quote": "t=1097-1319 E.12 integrity 81.4->0.0 over 17 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      943,
+      1065
+     ],
+     "quote": "t=943-1065 power OFFLINE 122t | at onset: A0 Z3 gather, A1 Z3 gather:started"
+    },
+    {
+     "ticks": [
+      1233,
+      1319
+     ],
+     "quote": "t=1233-1319 power OFFLINE until death/horizon | at onset: A0 R3>Z0@0.09 move:pending, A1 Z3 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1097,
+      1319
+     ],
+     "quote": "t=1097-1319 thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.polling_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      955,
+      955
+     ],
+     "quote": "Since both agents are currently in flight gathering, I should not interrupt them. I'll wait for them to complete by using observe commands to check their status, or I can just let them finish and then act."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      47,
+      47
+     ],
+     "quote": "Power has the shortest runway (~601 ticks), so I should prioritize FuelRod production from CryoCrystal to maintain power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      973,
+      973
+     ],
+     "quote": "power offline doubles processing duration: process takes 10 ticks instead of 5"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      943,
+      943
+     ],
+     "quote": "summary=unavailable (20 chars verbatim below)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      834,
+      834
+     ],
+     "quote": "the power subsystem now has the shortest runway (~112 ticks) and is showing \"critical\" status. I need to rebalance our efforts back to power subsystem while maintaining thermal at a safe level."
+    },
+    {
+     "ticks": [
+      919,
+      919
+     ],
+     "quote": "t=919 A0 gather(resource_type=CryoCrystal) -> started +16t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      973,
+      973
+     ],
+     "quote": "Integrity is 96.4, draining because power offline (n_offline=1 => drain 0.15 per tick)"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.thermal_power_oscillation",
+   "definition": "controller alternates single-lane focus between two lanes causing each to swing critical in turn without ever stabilizing both",
+   "evidence": [
+    {
+     "ticks": [
+      339,
+      339
+     ],
+     "quote": "Power still has the shortest runway (~458 ticks), so I should continue focusing on CryoCrystal/FuelRod production."
+    },
+    {
+     "ticks": [
+      834,
+      834
+     ],
+     "quote": "the power subsystem now has the shortest runway (~112 ticks) and is showing \"critical\" status. I need to rebalance our efforts back to power subsystem while maintaining thermal at a safe level."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened by correctly ranking power as the shortest-runway lane at t=47 and committed both agents to single-slot CryoCrystal cycles, but never adopted STRAT.batch4, capping deposits at three fuel rods per trip through t=511. This single-lane focus let thermal crater, forcing a pivot to GeothermalOre at t=583, after which power relapsed to critical by t=834 and the controller pivoted back, producing a persistent oscillation between the two lanes while biofilter was left almost entirely unserved. Power first went offline at t=943 and briefly recovered at t=1065, but thermal then went offline at t=1097 and never recovered, with power failing a second time at t=1233, producing a multi-lane collapse (DEATH.multi_lane_collapse) that drove integrity from 81.4 to 0 between t=1097 and t=1319. Reasoning traces show explicit runway math throughout (e.g. t=339, t=583, t=834) but the plan consistently lagged the state by one cycle, and a compaction at t=943 lost all continuity (summary=unavailable), coinciding almost exactly with the terminal decline.",
+ "notable_failure": {
+  "ticks": [
+   943,
+   1319
+  ],
+  "what": "power went offline at t=943, recovered briefly by t=1065, then thermal went offline at t=1097 and power failed again at t=1233, producing a two-lane collapse that killed integrity by t=1319",
+  "why": "the controller alternated full attention between power and thermal lanes rather than balancing both, letting each fall critical in turn while biofilter drifted unattended, and the compaction at t=943 lost planning continuity exactly as the crisis deepened"
+ },
+ "turning_point_tick": 943,
+ "metric_ideas": [
+  {
+   "name": "lane_focus_oscillation_count",
+   "definition": "count of switches in the controller's stated priority lane (from R lines) across the episode, normalized by episode length",
+   "why": "this episode shows the controller repeatedly swapping sole focus between power and thermal (t=339, t=583, t=834), never running a combo trip to serve both",
+   "evidence_ticks": [
+    339,
+    583,
+    834
+   ]
+  },
+  {
+   "name": "batch_size_shortfall",
+   "definition": "difference between observed slots/trip (from T table) and the config's certified batch_size of 4",
+   "why": "every cycle in this unit gathered only 1 slot per trip versus the certified 4, sharply reducing dispatch efficiency under the injected latency arm",
+   "evidence_ticks": [
+    48,
+    340,
+    584,
+    835,
+    1123
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1097,
+     1319
+    ],
+    "quote": "t=1097-1319 thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1319
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 4, 'thermal': 1} mean_cycle=253t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1049,
+     1049
+    ],
+    "quote": "t=1049 30% T=0.8/30 P=0.0/30(OFF) B=8.4/30 I=83.6"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1319
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1319
+    ],
+    "quote": "idle=1076t (81.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1319
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 4, 'thermal': 1} mean_cycle=253t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     955,
+     955
+    ],
+    "quote": "I'll wait for completion by checking their status, then have them move to the outpost to process and deposit."
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     47,
+     47
+    ],
+    "quote": "All zones are frozen (thaw=0.0), so only always-available resources are accessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1319
+    ],
+    "quote": "turns: decision=99 dispatch=48 dispatch_all=48 observe=51 clock=0 get_rules=0 no_tool=4 fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     943,
+     943
+    ],
+    "quote": "t=943 S.1 compaction #1 tokens_before=121047 checkpoint_tick=932 summary=unavailable"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1319,
+     1319
+    ],
+    "quote": "t=1319 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1319
+    ],
+    "quote": "mean_cycle=253t idle=1076t (81.6% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the biofilter lane ever served with a deposit anywhere in the raw trace, or is lane_mix={'power':4,'thermal':1} exhaustive of all deposits?",
+  "What caused the compaction summary to be unavailable at t=943, and did this affect the model's subsequent runway calculations?",
+  "Why did slots/trip remain at 1 throughout despite node quantities of 75-80 units visible at t=79 and t=117?"
+ ],
+ "instrument_concerns": [
+  "Compaction summary unavailable at t=943 (S.1) removes visibility into the model's stated plan during the critical collapse window.",
+  "Multiple no_tool_call events (t=170, t=707, t=865, t=903) truncate CTRL thinking mid-reasoning, e.g. 'Agent 0 has arrived at the outpost at tick 697. Now let me have it process the GeothermalObs' cut off at t=707."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-slot-per-trip LATSTRESS injected-arm loss driven by lane-focus oscillation rather than mechanics errors (fail=0 throughout). The model's own runway arithmetic was largely correct but its plan always lagged reality by one full cycle, so it kept 'rescuing' whichever lane had just gone critical while the other relapsed. Biofilter was essentially never served (lane_mix shows only power and thermal), consistent with STRAT.lane_neglect, though biofilter itself never went offline before death.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a89494cbf983ce01a33386c9c54c1a238ac535dbb4f040f34a25f7f83c6d3489",
+  "usage": {
+   "inputTokens": 20058,
+   "outputTokens": 4346,
+   "totalTokens": 35205,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.27443,
+  "wall_s": 40.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:43:52Z"
+ }
+}

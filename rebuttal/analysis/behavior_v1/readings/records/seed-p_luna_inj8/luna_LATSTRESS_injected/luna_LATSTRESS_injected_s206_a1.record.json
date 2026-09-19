@@ -1,0 +1,405 @@
+{
+ "unit_id": "seed-p_luna_inj8/luna_LATSTRESS_injected/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1746,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch2",
+   "evidence": [
+    {
+     "ticks": [
+      1592,
+      1746
+     ],
+     "quote": "gather x2 node7x2 ore 10u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1746
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={2: 1, 3: 3} lane_mix={'thermal': 8, 'biofilter': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1746
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={3: 3} lane_mix={'power': 9}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1602,
+      1746
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z1@0.74 move:pending, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1746,
+      1746
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      872,
+      1746
+     ],
+     "quote": "integrity 89.6->30.2 over 28 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      872,
+      933
+     ],
+     "quote": "power OFFLINE 61t | at onset: A0 Z0 deposit, A1 R3>Z0@0.09 move:pending"
+    },
+    {
+     "ticks": [
+      1172,
+      1500
+     ],
+     "quote": "power OFFLINE 328t | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1602,
+      1746
+     ],
+     "quote": "A0.C4 Z0>Z1 18t | gather x2 node7x2 ore 10u | >Z0 19t | process x1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      73,
+      73
+     ],
+     "quote": "A1 gather(resource_node=10) -> started +11t STALE(arrival_bet,age=32)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1101,
+      1101
+     ],
+     "quote": "Plan: Maintain all three outpost buffers by parallel resource loops. Agent 0 handles GeothermalOre \u2192 HeatCell (thermal), then XenofloraSample \u2192 FilterCompound (biofilter). Agent 1 handles CryoCrystal \u2192 FuelRod (power)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1101,
+      1101
+     ],
+     "quote": "Thermal is now the most urgent buffer."
+    },
+    {
+     "ticks": [
+      1332,
+      1332
+     ],
+     "quote": "A1 move_to(target_zone=3) -> pending +11t [T 6.46 P 0.00 B 11.28]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.idle_dominated_cycle",
+   "definition": "an agent's cycle spends the large majority of its duration idle (>80%) despite active dispatching",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1746
+     ],
+     "quote": "idle=1444t (82.7% of survival; threshold 3t of loop 50t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran fixed single-lane loops from t=29 (A0 to Z1/thermal-biofilter) and t=41 (A1 to Z3/power), but power first went offline at t=872 and briefly recovered by t=933, only to collapse again for a long 328-tick outage from t=1172 to t=1500 that drove integrity from 89.6 to 30.2. Thermal joined the collapse at t=1216 for 12 ticks and then went permanently offline at t=1602 while A0 was mid-transit (R0>Z1@0.74 move:pending), sealing the terminal decline of integrity from 30.2 to 0.0 by t=1746. The compaction summary at t=1101 explicitly named thermal as the most urgent buffer, yet the subsequent dispatches at t=1332 sent A1 back to the power lane rather than reinforcing thermal, and A0's final cycle (t=1592-1746) only mustered a partial 2-slot gather and a single process before death. The episode ends in DEATH.multi_lane_collapse with both thermal and power offline at t=1746, following two separate multi-hundred-tick offline intervals that were never durably resolved.",
+ "notable_failure": {
+  "ticks": [
+   1602,
+   1746
+  ],
+  "what": "thermal buffer hit zero at t=1602 while A0 was still mid-transit to Z1 (R0>Z1@0.74 move:pending) and remained offline until death at t=1746, while power also relapsed offline at t=1742",
+  "why": "the controller committed A0 to a long gather-and-return cycle for thermal without buffering enough runway margin, and the round-trip length exceeded the lane's remaining runway, leaving thermal exposed for the entire final segment"
+ },
+ "turning_point_tick": 1172,
+ "metric_ideas": [
+  {
+   "name": "offline_recurrence_count",
+   "definition": "count of times a single lane transitions offline->online->offline within an episode, from M offline interval lines",
+   "why": "this episode shows power going offline, recovering, then relapsing into a much longer outage, a pattern the digest's single offline-duration stat would mask",
+   "evidence_ticks": [
+    872,
+    933,
+    1172,
+    1500
+   ]
+  },
+  {
+   "name": "idle_share_per_cycle",
+   "definition": "idle ticks / cycle duration from the T table per-cycle idle spans",
+   "why": "both agents show idle fractions above 77-82% of survival time despite continuous dispatching, suggesting large latency costs per decision dominate cycle time",
+   "evidence_ticks": [
+    0,
+    1746
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1172,
+     1500
+    ],
+    "quote": "power OFFLINE 328t | at onset: A0 Z0 move:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1592,
+     1746
+    ],
+    "quote": "gather x2 node7x2 ore 10u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1602,
+     1746
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0>Z1@0.74 move:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1746
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1746
+    ],
+    "quote": "idle=1444t (82.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:8 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1746
+    ],
+    "quote": "turns: decision=136 dispatch=71 dispatch_all=71 observe=65"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1746
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     73,
+     73
+    ],
+    "quote": "A1 gather(resource_node=10) -> started +11t STALE(arrival_bet,age=32)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1101,
+     1101
+    ],
+    "quote": "Plan: Maintain all three outpost buffers by parallel resource loops."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1746,
+     1746
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1746
+    ],
+    "quote": "realized_gap=24.20"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever explicitly reason about reallocating A1 to thermal after t=1101's summary named it most urgent, or was the t=1332 dispatch to Z3 an unexamined default continuation of the prior plan?",
+  "What was the exact per-turn latency distribution driving the 82.7%/77.8% idle shares \u2014 was it dominated by move/gather/process durations or by observe-turn overhead?",
+  "Was the single STALE arrival-bet dispatch at t=73 consequential to any later failure, or was it benign given 'failed among stale: 0'?"
+ ],
+ "instrument_concerns": [
+  "The digest's per-cycle idle-span breakdowns (e.g. A0.C1 11 spans) combined with 82.7% idle summary suggest the latency-injected clock is charging large blocks of simulated time per decision turn, which may understate true agent 'productive' behavior relative to a paused arm baseline.",
+  "STALE dispatch flag at t=73 is noted but the digest states 'failed among stale: 0', so its behavioral impact is unclear without raw trace."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-lane-per-agent LATSTRESS injected loss: power and thermal both suffer multi-hundred-tick offline intervals, with power recovering once (t=872-933) before a longer relapse (t=1172-1500), and thermal's final offline at t=1602 coinciding with an in-flight move that never lands before death. The compaction summary at t=1101 shows explicit plan and lane-priority language naming thermal urgent, but subsequent dispatch behavior does not clearly reprioritize it, consistent with META.priority_named_not_acted, though the causal link is only medium-confidence given the single-cycle-late reassignment interpretation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a3e507436b3cfc3e40550e78ec7735c5c0b25acc47bc9d002d1568fe3cc70e22",
+  "usage": {
+   "inputTokens": 11658,
+   "outputTokens": 3989,
+   "totalTokens": 26448,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.09805,
+  "wall_s": 37.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:39:04Z"
+ }
+}

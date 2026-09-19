@@ -1,0 +1,4 @@
+{"key": "seed-w1_luna_econ:luna_E133B50_paused:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T15:37:10.372502+00:00"}
+{"actual_usd": 1.248555462, "key": "seed-w1_luna_econ:luna_E133B50_paused:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T15:53:41.145085+00:00"}
+{"key": "seed-w1_luna_econ:luna_E133B50_replay_f3:seed=0:attempt=1", "reserved_usd": 2.0, "status": "reserved", "timestamp": "2026-09-05T15:53:41.146664+00:00"}
+{"actual_usd": 2.9449295149999997, "key": "seed-w1_luna_econ:luna_E133B50_replay_f3:seed=0:attempt=1", "status": "settled", "timestamp": "2026-09-05T16:30:57.142594+00:00"}

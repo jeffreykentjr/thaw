@@ -1,0 +1,365 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_FLOODR3_k32/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6976,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      1333
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1333,
+      2677
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "A0 SUMMARY cycles=5 gathers/trip={4: 5} zone_lanes={'T': 8, 'P': 8, 'B/T': 4} mean_cycle=1391t"
+    },
+    {
+     "ticks": [
+      0,
+      6976
+     ],
+     "quote": "A1 SUMMARY cycles=5 gathers/trip={4: 5} zone_lanes={'T': 8, 'P': 8, 'B/T': 4} mean_cycle=1385t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1505,
+      1505
+     ],
+     "quote": "t=1505 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1505,
+      1505
+     ],
+     "quote": "A0 gather critical=power(25%) energy=86"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_detour",
+   "evidence": [
+    {
+     "ticks": [
+      5590,
+      6977
+     ],
+     "quote": "A0.C5 Z0>Z5>Z3>Z5 139t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      6976,
+      6976
+     ],
+     "quote": "DEATH killing lane (last critical readout): power (0% at t=6305)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5976,
+      6976
+     ],
+     "quote": "integrity 100.0->0.0 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6081,
+      6081
+     ],
+     "quote": "A0 gather critical=power(0%) energy=65"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "warn: 12 ticks elapsed between dispatch observations; interrupt penalties may be undercounted in realtime mode"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_gather_stall",
+   "definition": "agents repeatedly issue gather actions on the dead lane after it hits 0% instead of switching lanes or aborting, in the terminal segment before death",
+   "evidence": [
+    {
+     "ticks": [
+      6081,
+      6305
+     ],
+     "quote": "A0 gather critical=power(0%) energy=65"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic ran two symmetric agents cycling thermal, power, and biofilter lanes with full 4-slot batches through t=21 to t=5622, alternating critical lanes roughly every 1000 ticks. Power first dropped below 25% at t=1505 and was revisited by both agents but the buffer kept eroding, reaching 10% at t=5345 and 0% at t=6081. The flood event at t=5000-7200 forced agent C5 cycles onto the z0->z5->z3 bypass route (t=5590-6977), lengthening the return trip to 1029 ticks and stranding both agents mid-gather when power went offline at t=6081. Integrity held at 100.0 until t=5976 then declined continuously to 0.00 by t=6976, killing the episode with power as the terminal lane (last critical readout 0% at t=6305). No lane other than power showed comparable distress at death, consistent with a single-lane starvation failure compounded by the flood-lengthened final trip.",
+ "notable_failure": {
+  "ticks": [
+   5590,
+   6976
+  ],
+  "what": "The final cycle (A0.C5/A1.C5) was routed through the flood bypass z0->z5>z3>z5, extending the return trip to 1029 ticks; power went offline at t=6081 while both agents were still stuck gathering on the far side of the bypass and could not deposit before integrity hit zero at t=6976.",
+  "why": "The flood-forced detour lengthened the service loop past the point where power's runway (already at 0% since t=6081) could be replenished, and the controller kept both agents gathering (t=6081-6305) rather than aborting to rush a deposit, producing multi-tick idle drain with no recovery."
+ },
+ "turning_point_tick": 5590,
+ "metric_ideas": [
+  {
+   "name": "flood_bypass_round_trip_inflation",
+   "definition": "ratio of trip duration during an active flood window (cycle table travel+return ticks) to the same lane's non-flood trip duration, computed from T table entries",
+   "why": "cycle A0.C5/A1.C5 (t=5590-6977) shows the return leg alone taking 1029t versus ~120-150t for non-flood cycles on the same lanes, directly implicated in the terminal starvation",
+   "evidence_ticks": [
+    5590,
+    6977
+   ]
+  },
+  {
+   "name": "critical_lane_dwell_before_offline",
+   "definition": "ticks a lane spends below 10% (from OBS/critical readouts) before hitting 0%, computed from X step list critical= annotations",
+   "why": "power sat between 10% (t=5345) and 0% (t=6081) for 736 ticks without a successful deposit reaching it, quantifying the failed recovery window",
+   "evidence_ticks": [
+    5345,
+    6081
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6081,
+     6081
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "gathers/trip={4: 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6081,
+     6081
+    ],
+    "quote": "DEATH killing lane (last critical readout): power (0% at t=6305)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 0/40"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "idle=1824t (26.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "per-agent A0:18 A1:18"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "S. COMPACTION SUMMARIES t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5590,
+     6977
+    ],
+    "quote": "Z0>Z5>Z3>Z5 139t | gather x4 Z3(P)x4"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "critical-lane priority flips per 1000 ticks: 0:1 2000:1 3000:1 4000:1"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5976,
+     6976
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6976
+    ],
+    "quote": "config=flood_r3bypass_1x arm=k32 K=32"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did power's buffer continue declining from t=1505 through t=6081 despite four deposit events per cycle including biofilter and thermal-serving trips that should have freed capacity to prioritize power sooner?",
+  "Did the flood at t=5000-7200 block the direct z0-z3 route entirely, forcing the 1029t detour, or was the detour a controller routing choice independent of a hard block?",
+  "What was the raw deposit quantity per lane (thermal/power/biofilter) across the 5 cycles to verify whether power's drain (0.0082) simply outpaced the achievable deposit cadence given trip lengths?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode, so mechanics error counts (ERR.*) may be understated for this unit.",
+  "M buffer milestones only sample every ~1800 ticks (OBS lines), so the exact trajectory of power's decline between t=5505 (8%) and t=6081 (0%) is not directly observable, only inferable from the X step list.",
+  "The terminal segment shows repeated gather actions at power(0%) from t=6081 to t=6305 with no deposit or process entries, but the digest does not explain why the controller did not redirect to a non-flood lane during this span."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller (not an LLM), so META and most TURN/LAT codes are not_applicable; R7, R10, R12 marked not_applicable accordingly since paused/replay clock-use codes and compaction-continuity codes don't apply to a scripted K=32 gating arm outside LATSTRESS. The core failure is a single-lane (power) starvation death compounded by a flood-forced detour on the final cycle; the controller's per-lane critical prioritization worked (0/40 mis-targeted gathers) but was not fast enough to outpace power's drain rate once the flood extended the loop.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b73f8f12a5e3364d858cc9d6ef9dcf429bc9c12895cbc81733dcd4e461226d63",
+  "usage": {
+   "inputTokens": 5508,
+   "outputTokens": 3925,
+   "totalTokens": 17990,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07797,
+  "wall_s": 37.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:23:22Z"
+ }
+}

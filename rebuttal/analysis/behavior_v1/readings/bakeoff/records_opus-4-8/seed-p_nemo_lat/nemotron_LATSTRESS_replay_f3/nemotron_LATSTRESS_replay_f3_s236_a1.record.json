@@ -1,0 +1,460 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s236_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      338
+     ],
+     "quote": "A0.C1 Z0>Z3 21t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      339,
+      786
+     ],
+     "quote": "A0.C2 Z0>Z3 17t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      840,
+      1042
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +41t [T 1.11 P 4.02 B 11.31]"
+    },
+    {
+     "ticks": [
+      724,
+      724
+     ],
+     "quote": "thermal first < 10% of max (2.62/30)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "turns: decision=51 dispatch=24 observe=27 clock=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=778t (74.7% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "idle=800t (76.8% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      840,
+      1042
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      906,
+      1042
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_late",
+   "evidence": [
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "A0 move_to(target_zone=1) -> pending +41t [T 1.11 P 4.02 B 11.31]"
+    },
+    {
+     "ticks": [
+      786,
+      786
+     ],
+     "quote": "Let me start gathering GeothermalOre to make HeatCells for the thermal subsystem"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      41,
+      41
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      905,
+      905
+     ],
+     "quote": "Base integrity is dropping** due to thermal being offline: 94.87 \u2192 98.94 (it's actually increasing? Let me check this...)"
+    },
+    {
+     "ticks": [
+      840,
+      1042
+     ],
+     "quote": "integrity 100.0->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_undersupply",
+   "definition": "Every trip gathers only 1 slot when the node supports 4, structurally halving deposit throughput below lane drain.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "tick_compression=3.0 gather=3 process=5 speed=9.0 slots=4"
+    }
+   ]
+  },
+  {
+   "code": "EMG.observe_then_pending_never_confirmed",
+   "definition": "Controller issues a move_to then observes but the terminal segment shows agents never gather/process the intended thermal lane before death.",
+   "evidence": [
+    {
+     "ticks": [
+      905,
+      905
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> started +38t [T 0.00 P 0.00 B 10.00]"
+    },
+    {
+     "ticks": [
+      1022,
+      1022
+     ],
+     "quote": "A1 observe() -> ok +24t [T 0.00 P 0.00 B 8.72]"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran symmetric single-slot CryoCrystal trips into the power lane through t=786, depositing only 1-3 FuelRods per return while power drained at 0.03936/tick (A0.C1, A0.C2). Thermal was neglected the entire run despite dropping below 25% at t=537 and below 10% at t=724, and the controller only pivoted to GeothermalOre at t=786 when thermal had 1.11 buffer, far too late. Thermal went offline at t=840 and power at t=906, and integrity bled from 100 to 0 over t=840-1042 while agents were still en route or gathering ore that was never processed. Under the realized gap of 40.39 (E.1 max=41t) the controller spent 27 of 51 turns observing (H), leaving both agents idle roughly 75% of the episode and unable to keep either binding lane alive. The loss at t=1042 is a multi-lane collapse driven by chronic under-batching and thermal neglect.",
+ "notable_failure": {
+  "ticks": [
+   724,
+   840
+  ],
+  "what": "Controller kept feeding power with single-slot trips and did not dispatch for thermal until t=786 when thermal buffer was 1.11, so thermal hit 0 at t=840 with no processed HeatCells in transit.",
+  "why": "One-slot gathers plus 75% idle under a ~40t realized gap made deposit throughput fall below drain on both binding lanes; the reactive thermal pivot came less than one service loop before offline."
+ },
+ "turning_point_tick": 786,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_vs_cap_ratio",
+   "definition": "mean slots gathered per trip divided by config slots cap (from T slots/trip and header slots=4)",
+   "why": "Every trip used 1 of 4 slots, structurally undersupplying both lanes despite ample node supply.",
+   "evidence_ticks": [
+    42,
+    339,
+    51,
+    356
+   ]
+  },
+  {
+   "name": "lane_first_service_lag",
+   "definition": "ticks between a lane first dropping below 25% (M line) and the first dispatch targeting that lane (T/X move_to)",
+   "why": "Thermal fell below 25% at t=537 but received its first dispatch at t=786, ~249 ticks late.",
+   "evidence_ticks": [
+    537,
+    724,
+    786
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     840,
+     1042
+    ],
+    "quote": "thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     724,
+     724
+    ],
+    "quote": "thermal first < 10% of max (2.62/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     678,
+     678
+    ],
+    "quote": "A0 deposit(slot=1,target=0) -> success +29t [T 3.70 P 6.27 B 12.50]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=778t (74.7% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "turns: decision=51 dispatch=24 observe=27 clock=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     41,
+     41
+    ],
+    "quote": "All zones are frozen (thaw=0.0), so only always-available resources are accessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary failures 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1042,
+     1042
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "mean_cycle=333t idle=778t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did the controller consistently gather only 1 slot per trip when slots=4 and nodes had supply?",
+  "Were the discrepant integrity readings at t=905 (94.87 vs 98.94) a genuine replay-latency observation artifact or a controller misread?"
+ ],
+ "instrument_concerns": [
+  "Replay arm with realized_gap=40.39 (E.1 max=41t) means each observe consumed ~20-40 ticks of sim time, so the 27 observe turns directly starved the agents; part of the ~75% idle is harness-clock driven, not purely a planning choice.",
+  "The controller noted 'the replayed latency causing different observation times' at t=905, indicating stale/lagging observations under the clock."
+ ],
+ "confidence": "high",
+ "reader_notes": "LATSTRESS replay, low effort Nemotron. Core failure is structural: single-slot batching (1 of 4) plus power-only lane focus while thermal was untouched until t=786. No compaction, no failed preconditions. Loss at t=1042 (~0.30 H), below the do-nothing loss tick reference (~949 on LATSTRESS), so play was worse than trivial in survival terms.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-4-8",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "digest_sha256": "10e7ce77a0ce0cc4df41336230460418dd6104950af17c2a16e8947e65a4eeb0",
+  "usage": {
+   "inputTokens": 13291,
+   "outputTokens": 4241,
+   "totalTokens": 26089,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.12645,
+  "wall_s": 46.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T12:31:23Z"
+ }
+}

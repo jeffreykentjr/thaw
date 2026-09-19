@@ -1,0 +1,409 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E133B50_paused/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4571,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      794
+     ],
+     "quote": "t=2-794 A0.C1 Z0>Z3 190t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      795,
+      1862
+     ],
+     "quote": "t=795-1862 A0.C2 Z0>Z3 190t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4571
+     ],
+     "quote": "t=0-4571 A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 3, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      4571
+     ],
+     "quote": "t=0-4571 A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      192,
+      192
+     ],
+     "quote": "t=192 R.5 | Great! Agent 0 has reached Zone 3 and can now gather CryoCrystal from node_id 10. I can see that agent 1 is also in Zone 3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1599,
+      1599
+     ],
+     "quote": "t=1599 E.1 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      1730,
+      1730
+     ],
+     "quote": "t=1730 E.4 A1 advance_ticks(ticks=100) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1630,
+      1730
+     ],
+     "quote": "t=1630-1730 longest same-args repeated-failure run: A1 advance_ticks(ticks=100) x2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1574,
+      1574
+     ],
+     "quote": "t=1574 thermal first < 25% of max (12.13/50)"
+    },
+    {
+     "ticks": [
+      3268,
+      3268
+     ],
+     "quote": "t=3268 thermal first < 10% of max (3.66/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2837,
+      2837
+     ],
+     "quote": "t=2837 S.1 | I have established a resource gathering cycle focused on CryoCrystal for the power subsystem, which initially had the shortest runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4569,
+      4569
+     ],
+     "quote": "t=4569 A0 deposit(slot=1,target=0) -> success [T 3.15 P 2.53 B 9.49]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_termination",
+   "definition": "episode ends not from mechanics/integrity loss but from an infrastructure/provider request failure",
+   "evidence": [
+    {
+     "ticks": [
+      4571,
+      4571
+     ],
+     "quote": "t=4571 E.12 provider_request -> provider_failure"
+    }
+   ]
+  },
+  {
+   "code": "EMG.ghost_agent_calls",
+   "definition": "extra tool calls attributed to an unknown agent id -1, rejected as extra_tool_call",
+   "evidence": [
+    {
+     "ticks": [
+      3927,
+      3927
+     ],
+     "quote": "t=3927 E.6 A-1 gather(resource_type=CryoCrystal) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clear power-first plan stated at t=1 and both agents sent to gather CryoCrystal, but a pathfinding mixup at t=192 puts both agents in the same zone rather than splitting lanes as intended. Agent 1's energy management fails around t=1599-1830, producing a string of exhausted-state failures that stall the power cycle for roughly 200 ticks. The compaction summary at t=2837 explicitly restates the power-priority plan and flags thermal as newly critical, but thermal deposits remain sparse and the lane drops below 10% by t=3268. By t=4484 all three subsystems are simultaneously critical (thermal 0.58, power 3.23, biofilter 9.69), and the episode terminates at t=4571 not from a lane hitting zero but from a provider_failure on the request itself, cutting the run short at 4571/18000 ticks.",
+ "notable_failure": {
+  "ticks": [
+   1599,
+   1830
+  ],
+  "what": "Agent 1 repeatedly fails process/wait_for/advance_ticks calls while exhausted (t=1599 through t=1830), stalling the power deposit cycle for over 200 ticks",
+  "why": "The controller did not recognize the exhaustion state would block actions and issued redundant wait_for/advance_ticks calls with identical arguments rather than a different remedy, wasting decision turns while all three lanes continued draining"
+ },
+ "turning_point_tick": 3268,
+ "metric_ideas": [
+  {
+   "name": "simultaneous_critical_lane_count",
+   "definition": "count of lanes below 25% of buffer_max at the same tick, sampled from M/X buffer snapshots",
+   "why": "By t=4484 all three subsystems were reported critical simultaneously, a state the rubric's single-lane framing (R3) does not directly capture",
+   "evidence_ticks": [
+    4484,
+    4569
+   ]
+  },
+  {
+   "name": "provider_failure_survival_fraction",
+   "definition": "survival_ticks / horizon at episodes ending in outcome=provider_failure, to separate infra-caused truncation from mechanics-caused loss",
+   "why": "This episode's termination (t=4571) was an infrastructure event, not a gameplay death, and should be excluded from rubric-based survival comparisons",
+   "evidence_ticks": [
+    4571
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4484,
+     4484
+    ],
+    "quote": "t=4484 R.116 | - Thermal buffer: 0.580/50 (CRITICAL)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4571
+    ],
+    "quote": "t=0-4571 A0 SUMMARY cycles=5 slots/trip={1: 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3539,
+     3539
+    ],
+    "quote": "t=3539 R.82 | - Thermal buffer: 2.305/50 (CRITICAL and getting worse)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4571
+    ],
+    "quote": "t=0-4571 deposits by 2000/4000/8000/final=4/7/8/8"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4571
+    ],
+    "quote": "t=0-4571 A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'power': 3, 'thermal': 2} mean_cycle=913t idle=2100t (45.9% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 dispatch=19 observe=3 wait_for=24 advance_ticks=2 get_rules=0 no_tool=0 fail=4 | dispatch balance A0:10 A1:8"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4571
+    ],
+    "quote": "t=0-4571 condition=nemotron_E133B50_paused config=econ_m133_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 R.2 | Currently all zones are at thaw=0.00, so only Zones 1-4 are accessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3927,
+     3927
+    ],
+    "quote": "t=3927 E.7 A0 gather(resource_type=GeothermalOre) -> failed_precondition [deposited 3 HeatCell] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2837,
+     2837
+    ],
+    "quote": "t=2837 S.1 | I have established a resource gathering cycle focused on CryoCrystal for the power subsystem"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4569,
+     4569
+    ],
+    "quote": "t=4569 R.122 | - Thermal buffer: 0.155/50 (CRITICAL - almost empty)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0-4571 unit_id=nemofix-econ-lo2/nemotron_E133B50_paused/s206_a1"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the provider_failure at t=4571 a harness/API outage unrelated to model behavior, or triggered by the malformed extra_tool_call sequences (A-1) seen at t=3927-4569?",
+  "What caused the A-1 (agent -1) extra_tool_call entries \u2014 a parsing artifact of the controller's multi-call turns?",
+  "Did agent 1's exhaustion at t=1599-1830 stem from an energy-regeneration bug or from a genuine over-extended route, given the model's own confusion about it in R.48?"
+ ],
+ "instrument_concerns": [
+  "Episode outcome is provider_failure, an infrastructure truncation at t=4571, not a natural mechanics win/loss, which limits how DEATH/WIN codes and rubric R11 can be interpreted",
+  "Repeated A-1 extra_tool_call entries (t=3927, t=3927, t=4197, t=4569) suggest a tool-call parsing or multi-call artifact rather than a modeled agent action",
+  "R section reasoning shows the model itself was confused about automatic gathering during advance_ticks at t=3268, suggesting a possible mismatch between stated mechanics and actual simulation behavior worth checking against raw trace"
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode truncated early (4571/18000 ticks) by provider_failure rather than in-game death, so DEATH codes and full-horizon rubric judgments (R5, R11) are constrained; codes reflect only the observed partial trajectory, which was already trending toward multi-lane critical failure at truncation.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "afb09afca633c047cd2521161660d82060edd87af933d78a2ce1883cbfb4bd30",
+  "usage": {
+   "inputTokens": 18168,
+   "outputTokens": 4238,
+   "totalTokens": 38880,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 16474,
+   "cacheDetails": [
+    {
+     "ttl": "5m",
+     "inputTokens": 16474
+    }
+   ]
+  },
+  "usd": 0.17985,
+  "wall_s": 40.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:00:16Z"
+ }
+}

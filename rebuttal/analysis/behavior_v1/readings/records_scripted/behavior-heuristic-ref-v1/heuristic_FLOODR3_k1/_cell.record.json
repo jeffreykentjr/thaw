@@ -1,0 +1,214 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_FLOODR3_k1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12463,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12463
+     ],
+     "quote": "t=0-12463 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This digest is a cell aggregate across three seeds rather than a per-tick trace, and all three seeds ended in loss at t=12463 with power as the first-offline lane. Deposits climbed from a median of 16 by t=2000 to 34 by t=4000 and 55 by t=8000, but the trajectory then flattens to 64 by t=18000, consistent with the episode ending near t=12463 before further deposits accrued. Idle fraction is reported as 0.000 across all seeds, and cycle-length median is 735t, but no cycle-level or event-level detail is present to support finer-grained codes such as STRAT or TURN behaviors. The uniform failure mode (power offline, loss at 12463) across all three seeds at k=1 suggests a systematic weakness in the heuristic's handling of the FLOODR3 route or power-lane servicing rather than a seed-specific anomaly.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12463
+  ],
+  "what": "All three seeds lost with power as the first-offline lane at t=12463.",
+  "why": "The digest shows deposits leveling off (55 at t=8000, 64 at t=18000 nominal) with the episode terminating before reaching the horizon, and power consistently listed as first-offline lane across all seeds, but the aggregate format provides no cycle or event detail to identify the specific mechanical cause."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_lane_runway_at_flood_onset",
+   "definition": "power buffer level (from M milestones) at the tick the flood window opens, compared to buffer_max",
+   "why": "All three seeds show power as the uniform first-offline lane in a flood-routing config, suggesting the flood detour cost may disproportionately starve power servicing",
+   "evidence_ticks": [
+    0,
+    12463
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 cell=behavior-heuristic-ref-v1/heuristic_FLOODR3_k1"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 cycle-length median (median of per-seed medians): 735t"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 seed=1 outcome=loss first_offline=power"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 seed=2 outcome=loss first_offline=power"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 seed=3 outcome=loss first_offline=power"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 config=flood_r3bypass_1x"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12463
+    ],
+    "quote": "t=0-12463 survival min/p25/median/p75/max=12463/12463/12463/12463/12463"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-cycle and per-event detail underlying the aggregate: which agent was routed through the flood bypass or blocked at zone 3?",
+  "Was the power lane offline interval ever closed before death, or did it run straight to zero without recovery?",
+  "What were the actual per-seed integrity trajectories leading to t=12463?",
+  "Does the deposits-by-tick median column (2000/4000/8000/18000) actually apply given the episode terminated at t=12463, or is this a nominal bin schedule not reached?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate with no A<agent>.C<n> cycle lines, T trip table, E event log, C controller turn counts, S summaries, or R reasoning; nearly all codebook codes requiring cycle/event citations cannot be assigned.",
+  "The deposits-by-tick median row lists a bin for t=18000 even though survival max is 12463, indicating the bin schedule includes ticks past the actual episode end, which may reflect padding/fill-forward in the aggregation rather than real data at those ticks."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is exclusively a cell-aggregate (section A) summarizing three seeds of a scripted heuristic (k=1) on FLOODR3; it contains no per-cycle, per-event, or per-turn detail. Consequently, most codebook codes (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be cited and are omitted per the cite-or-omit rule. Only the DEATH code and a subset of rubric dimensions directly supported by the aggregate rows (deposits, idle fraction, outcome, first-offline lane) could be judged; all others are marked not_applicable due to absence of evidence in this digest.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "faf5e3ca3c9c81054a70796bee8c5b9ca208962129f2820b272bba6e563aa738",
+  "usage": {
+   "inputTokens": 469,
+   "outputTokens": 2565,
+   "totalTokens": 11591,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04245,
+  "wall_s": 25.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:21:06Z"
+ }
+}

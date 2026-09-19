@@ -1,0 +1,504 @@
+{
+ "unit_id": "env-terra-thaw/terra_THAW_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      1309
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      3,
+      576
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'thermal': 28, 'biofilter': 18, 'power': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "lane_mix={'power': 46, 'biofilter': 12, 'thermal': 11}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      10056,
+      10056
+     ],
+     "quote": "t=10056 power first < 25% of max (12.43/50)"
+    },
+    {
+     "ticks": [
+      12463,
+      13018
+     ],
+     "quote": "A0.C12 Z0>Z5 180t | gather x4 node13x4 cryo 20u | >Z0 182t | process x4 | deposit x4 power [P 6.6->17.6]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      14475,
+      14475
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      14528,
+      14528
+     ],
+     "quote": "A1 advance_ticks(ticks=70) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      14475,
+      14475
+     ],
+     "quote": "t=14475 E.21 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      14497,
+      14497
+     ],
+     "quote": "t=14497 E.23 A1 advance_ticks(ticks=30) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      14527,
+      14527
+     ],
+     "quote": "t=14527 E.24 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      10544,
+      11489
+     ],
+     "quote": "A0.C10 Z0>Z5 180t | gather x4 node12x4 xeno 20u"
+    },
+    {
+     "ticks": [
+      13019,
+      13920
+     ],
+     "quote": "A0.C13 Z0>Z6 353t | gather x4 node14x4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      10292,
+      10292
+     ],
+     "quote": "Power remains lowest runway, so next long Z4 trip should be Agent 1 once it reaches ~100 energy."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      14696,
+      14696
+     ],
+     "quote": "Important learned mechanic: after returning exhausted (energy 0), Process commands failed with \u201cexhausted\u201d even at 10 energy; it finally succeeded at ~20.5 energy."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      10292,
+      10292
+     ],
+     "quote": "Z5/Z6 thaw gates have still not reached 0.5 at tick 10292 (Z5 thaw ~0.432, Z6 ~0.320)."
+    },
+    {
+     "ticks": [
+      11114,
+      11114
+     ],
+     "quote": "t=11114 E.12 zone Z5 thaw_level crossed 0.5 (0.50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "t=18000 horizon reached (win)"
+    },
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "decision=776 dispatch=448 dispatch_all=450 observe=4 clock=321"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.power_near_depletion_recovery",
+   "definition": "power buffer repeatedly driven near zero and recovered without going fully offline in the second half of the episode.",
+   "evidence": [
+    {
+     "ticks": [
+      12460,
+      12460
+     ],
+     "quote": "t=12460 power first < 10% of max (3.60/50)"
+    },
+    {
+     "ticks": [
+      17984,
+      18000
+     ],
+     "quote": "t=17984 A0 advance_ticks(ticks=16) -> finished [T 28.88 P 0.69 B 38.27]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode is a clean win with integrity holding at 100 for the entire run through t=18000, driven by two agents running strict role-split lanes (A0 mostly thermal/biofilter, A1 mostly power) as shown in the summary lane_mix at t=0-18000. Power was the persistently critical lane, dropping below 25% at t=10056 and below 10% at t=12460, and the controller's own compaction summary at t=12074 flags 'Power 7.71 (critical, most urgent)'. Zones 5 and 6 were unlocked mid-episode and used productively from t=10544 (A0.C10 to Z5) and t=13019 (A0.C13 to Z6) for high-quality resources. An energy-exhaustion error cascade occurred around t=14475-14528 where A1 repeatedly failed process and advance_ticks calls while exhausted, costing several wasted turns before recovery. Despite the terminal segment showing power falling to 0.69/50 at t=17984, the episode reached the horizon at t=18000 without any subsystem going fully offline, closing as WIN.clean.",
+ "notable_failure": {
+  "ticks": [
+   14475,
+   14528
+  ],
+  "what": "Agent 1 repeatedly issued process and advance_ticks commands while exhausted (energy 0), failing five consecutive times from t=14475 to t=14528.",
+  "why": "The controller did not recognize the agent's exhausted state after the return trip and kept re-issuing commands that failed on the same precondition, wasting decision turns instead of waiting for energy regeneration."
+ },
+ "turning_point_tick": 12460,
+ "metric_ideas": [
+  {
+   "name": "power_runway_min_fraction",
+   "definition": "minimum power buffer as a fraction of buffer_max observed across the episode, computed from M milestone lines and deposit buffer_before/after snapshots.",
+   "why": "Power dropped to 0.69/50 (1.4%) at t=17984 despite the episode being a clean win, showing the margin for the binding lane was extremely thin at the end.",
+   "evidence_ticks": [
+    12460,
+    17984,
+    18000
+   ]
+  },
+  {
+   "name": "exhausted_retry_count",
+   "definition": "count of consecutive failed dispatches with the exhausted error string per agent, from E-log lines.",
+   "why": "Five failed dispatches in a row at t=14475-14528 show wasted controller turns from not tracking agent energy state.",
+   "evidence_ticks": [
+    14475,
+    14497,
+    14527,
+    14528
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "deposits by 2000/4000/8000/final=18/35/63/127"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "slots/trip={3: 2, 4: 13}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12460,
+     12460
+    ],
+    "quote": "t=12460 power first < 10% of max (3.60/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13921,
+     14662
+    ],
+    "quote": "deposit x4 biofilter [B 38.3->50.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=6966t (38.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:18 A1:37"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "observe=4 clock=321"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     10544,
+     11489
+    ],
+    "quote": "A0.C10 Z0>Z5 180t | gather x4 node12x4 xeno 20u"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14475,
+     14475
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     13613,
+     13613
+    ],
+    "quote": "summary=capped (2819 chars kept)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exact energy threshold triggers the exhausted-precondition failure, and why did the controller retry five times at t=14475-14528 instead of waiting?",
+  "Was the near-zero power buffer at t=17984 (0.69/50) a deliberate end-of-horizon risk acceptance or an unnoticed drift?",
+  "Did the STALE-basis dispatch flags noted at t=0 (E.1, 12/451 dispatch turns) contribute to any of the observed failures?"
+ ],
+ "instrument_concerns": [
+  "Two compaction summaries (S.8 at t=13613, S.9 at t=14696) were capped, truncating map/resource notes and possibly hiding planning detail relevant to R10.",
+  "The tool_error at t=16283 (A0 advance_ticks ticks=1600) is unexplained in the digest and may reflect a harness-level constraint rather than a model decision."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a strong paused-arm win with clear role-split coordination and effective use of unlocked zones 5/6, but power management is the weak point throughout, repeatedly approaching offline (t=10056, t=12460, and ending near zero at t=17984-18000). The exhausted-agent error loop at t=14475-14528 is the most concrete mechanics failure though it did not threaten the win.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ccfd5899528b2d90d2958fa37d03c9bb64fd577153b266075493cb977fa96073",
+  "usage": {
+   "inputTokens": 21448,
+   "outputTokens": 4413,
+   "totalTokens": 34418,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.28101,
+  "wall_s": 39.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:19:15Z"
+ }
+}

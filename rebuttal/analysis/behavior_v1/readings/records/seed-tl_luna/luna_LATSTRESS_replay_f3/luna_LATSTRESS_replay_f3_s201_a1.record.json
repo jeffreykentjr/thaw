@@ -1,0 +1,458 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_replay_f3/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1357,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      27,
+      174
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      175,
+      379
+     ],
+     "quote": "gather x1 node8 xeno 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1357
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 4, 'biofilter': 1, 'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1357
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={1: 7} lane_mix={'power': 5, 'biofilter': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      824,
+      824
+     ],
+     "quote": "power first < 10% of max (2.57/30)"
+    },
+    {
+     "ticks": [
+      897,
+      897
+     ],
+     "quote": "A1 gather(resource_node=10) -> started +38t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1175,
+      1175
+     ],
+     "quote": "A1 gather(resource_node=10) -> started +10t STALE(arrival_bet,age=82)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1112,
+      1112
+     ],
+     "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=1113)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1112,
+      1112
+     ],
+     "quote": "A0 deposit(target=0,slot=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1357,
+      1357
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      898,
+      1357
+     ],
+     "quote": "integrity 100.0->80.9 over 8 steps (declining)"
+    },
+    {
+     "ticks": [
+      1293,
+      1357
+     ],
+     "quote": "integrity 23.1->0.0 over 7 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      898,
+      1357
+     ],
+     "quote": "power OFFLINE (buffer 0.00)"
+    },
+    {
+     "ticks": [
+      1340,
+      1357
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1081,
+      1081
+     ],
+     "quote": "Prioritize the shortest runway, especially Power, then Thermal, while keeping Biofilter above zero."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1081,
+      1081
+     ],
+     "quote": "Latency replay advances many ticks; excessive observes caused large time loss."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1357
+     ],
+     "quote": "decision=109 dispatch=62 dispatch_all=62 observe=46"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_batching",
+   "definition": "Agent consistently gathers only one slot per trip despite a batch size of 4 configured for the run.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1357
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6}"
+    },
+    {
+     "ticks": [
+      0,
+      1357
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={1: 7}"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode begins with both agents cycling single-slot gathers between zones 1, 3, and 4, keeping thermal, power, and biofilter roughly balanced through t=343 (10%). Power crosses below 10% at t=824 and goes fully offline at t=898, triggering the first integrity decline from 100.0 to 80.9 by t=1017 when power briefly recovers. A cascading failure follows: at t=1093 both thermal and power go offline simultaneously while agents are mid-transit (A1 R3>Z3@0.09 move:pending), driving integrity from 80.9 to 23.1 by t=1253, compounded by a failed deposit and an in-flight interrupt at t=1112. In the terminal segment thermal reoffline at t=1293 and power at t=1340 seal the loss, with integrity falling from 23.1 to 0.0 by t=1357 amid multiple STALE-flagged dispatches (e.g. t=1175 age=82, t=1311 age=30). The compaction summary at t=1081 explicitly names the excessive-observe problem and the fragile power/thermal state just before the fatal second cascade.",
+ "notable_failure": {
+  "ticks": [
+   1093,
+   1253
+  ],
+  "what": "Both thermal and power subsystems went offline simultaneously at t=1093 while both agents were mid-transit (A0 Z0 move, A1 R3>Z3@0.09 move:pending), and a subsequent deposit attempt at t=1112 failed precondition and interrupted an in-flight process.",
+  "why": "Single-slot batching and heavy observe usage left both lanes under-served concurrently; the controller had no buffer margin to absorb the simultaneous drain, and a misdirected deposit at the wrong slot compounded the delay during the critical window."
+ },
+ "turning_point_tick": 1093,
+ "metric_ideas": [
+  {
+   "name": "simultaneous_offline_onset_rate",
+   "definition": "count of ticks where n_offline transitions from 0 to 2 or more directly (skipping 1), from E.n_offline lines",
+   "why": "This episode shows a direct 0->2 transition at t=1093 (E.12), which is a sharper failure mode than sequential single-lane offlining",
+   "evidence_ticks": [
+    1093
+   ]
+  },
+  {
+   "name": "stale_dispatch_share_terminal",
+   "definition": "fraction of dispatches flagged STALE within the last N ticks before death, from step list STALE flags",
+   "why": "5 of the last ~10 dispatches carry STALE flags in the terminal segment (t=1175 to t=1339), suggesting compounding staleness near death",
+   "evidence_ticks": [
+    1175,
+    1206,
+    1292,
+    1311
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     898,
+     1357
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1357
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1043,
+     1043
+    ],
+    "quote": "30% T=1.0/30 P=1.9/30 B=12.5/30 I=80.9"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1357
+    ],
+    "quote": "deposits by 2000/4000/8000/final=11/11/11/11"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1357
+    ],
+    "quote": "idle=1056t (77.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:10 A1:9"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1357
+    ],
+    "quote": "STALE-basis dispatches: 8/63 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1357
+    ],
+    "quote": "Z5/Z6 resources are thaw-gated at thaw 0.5 and currently inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1112,
+     1112
+    ],
+    "quote": "INTERRUPT A0 deposit dispatched while process in flight (est end t=1113)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1081,
+     1081
+    ],
+    "quote": "compaction #1 tokens_before=120770 checkpoint_tick=1043 summary=ok"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1357,
+     1357
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1357
+    ],
+    "quote": "mean_cycle=221t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the model ever attempt to gather more than 1 slot per trip, or was slot count capped by node availability rather than choice?",
+  "What was the exact cause of the failed_precondition deposit at t=1112 (was it a slot-target mismatch)?",
+  "Was the simultaneous double-offline at t=1093 avoidable given the realized gap of 21.18, or structurally inevitable at this gap?"
+ ],
+ "instrument_concerns": [
+  "8/63 dispatch turns flagged STALE with basis age up to 82 ticks, indicating the replay clock's advancement made several dispatches act on outdated state (E.2)",
+  "The failed deposit at t=1112 interrupted an in-flight process, a harness-level interaction between dispatch timing and mechanics rather than a pure planning error"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-slot-batching, observe-heavy LATSTRESS loss where the fatal event is the simultaneous double-offline at t=1093 during agent transit, following an already-fragile single power-offline recovery at t=898-1017. The compaction summary at t=1081 shows the model was aware of the fragility and the observe-cost problem but could not act quickly enough given realized_gap=21.18 versus the ~8.8 holdable threshold for LATSTRESS.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1747cce608a8e063992cff3b9f27c185fcee373ae0bd72b81ae96c451aecbf32",
+  "usage": {
+   "inputTokens": 11438,
+   "outputTokens": 4210,
+   "totalTokens": 24205,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.10003,
+  "wall_s": 36.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:50:36Z"
+ }
+}

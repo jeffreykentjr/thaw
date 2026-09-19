@@ -1,0 +1,451 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_THAW_k16/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 13398,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      869
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      2789,
+      3589
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      8277,
+      8885
+     ],
+     "quote": "gather x1 Z3(P)"
+    },
+    {
+     "ticks": [
+      9493,
+      10101
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13398
+     ],
+     "quote": "zone_lanes={'T': 12, 'P': 20, 'B/T': 8, 'B/P': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      13398
+     ],
+     "quote": "zone_lanes={'T': 11, 'B/T': 16, 'P': 16}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      11217,
+      11217
+     ],
+     "quote": "t=11217 power first <= 10% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      11489,
+      11489
+     ],
+     "quote": "t=11489 A0 gather critical=power(8%) energy=87"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      1749,
+      2789
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.unlock_used",
+   "evidence": [
+    {
+     "ticks": [
+      11318,
+      12341
+     ],
+     "quote": "Z0>Z5 139t | gather x4 Z5(B/P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      13398,
+      13398
+     ],
+     "quote": "DEATH killing lane (last critical readout): thermal (2% at t=13025)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      11921,
+      11921
+     ],
+     "quote": "t=11921 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      12113,
+      12113
+     ],
+     "quote": "t=12113 thermal first <= 25% (controller critical= readout)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      11857,
+      12097
+     ],
+     "quote": "t=11857-12097 E.3 integrity 100.0->75.9 (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      13025,
+      13025
+     ],
+     "quote": "t=13025 A0 gather critical=thermal(2%) energy=88"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      13398
+     ],
+     "quote": "gathers in a zone not serving the critical lane at dispatch: 16/87"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.power_exhaustion_precedes_thermal_death",
+   "definition": "power lane depletes fully and stays near zero while attention shifts, allowing thermal to collapse unattended and cause death.",
+   "evidence": [
+    {
+     "ticks": [
+      11921,
+      11921
+     ],
+     "quote": "t=11921 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      12113,
+      13025
+     ],
+     "quote": "t=12113 thermal first <= 10% (controller critical= readout)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric role assignment on both agents, batching four-slot gathers early such as at t=21 and t=2789 while thermal, power, and biofilter cycled through healthy milestones through t=9000. Power crossed 25% critical as early as t=1505 and steadily declined, going fully offline at t=11921, at which point both agents were shown moving rather than acting. After power's collapse the controller pivoted attention but thermal, previously stable, crashed rapidly from 25% at t=12113 to 2% by t=13025, triggering integrity decline from t=11857 through t=13398. The zone-5/6 unlock was used late in the episode (t=11318-12341, gather x4 Z5(B/P)x4) but this reactive shift came too late to prevent the multi-lane collapse that killed the episode by t=13398.",
+ "notable_failure": {
+  "ticks": [
+   11921,
+   13398
+  ],
+  "what": "Power lane went fully offline at t=11921 and thermal, which had been stable near 40-50% earlier in the episode, collapsed to near-zero by t=13025-13398, causing integrity to bleed from 100 to 0 in roughly 1500 ticks.",
+  "why": "The heuristic prioritized power reactively only after it dropped below 10% at t=11217, leaving thermal unattended during the same window; once both lanes were critical simultaneously, the two-agent controller could not recover both before integrity hit zero."
+ },
+ "turning_point_tick": 11921,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_transition_lag",
+   "definition": "ticks between one lane going offline (critical=0%) and the next lane crossing its own critical threshold, computed from controller critical= readouts in the X step list and M milestones",
+   "why": "This episode shows power going offline at t=11921 immediately followed by thermal crossing 25% at t=12113, a lag of under 200 ticks, suggesting cascading lane failures under this heuristic's reactive-only refill policy.",
+   "evidence_ticks": [
+    11921,
+    12113
+   ]
+  },
+  {
+   "name": "batch_size_degradation_over_horizon",
+   "definition": "modal gathers-per-trip in early vs late thirds of the episode, from the T trip table gather x<n> fields",
+   "why": "Both agents shift from x4 batches early (t=21-4421 for A0) to frequent x1 batches later (t=8277-11318), showing batching discipline eroding as the episode nears its end.",
+   "evidence_ticks": [
+    21,
+    11318
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11921,
+     11921
+    ],
+    "quote": "t=11921 power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "gathers/trip={1: 9, 3: 1, 4: 8}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11217,
+     11217
+    ],
+    "quote": "t=11217 power first <= 10% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "S. COMPACTION SUMMARIES t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "idle=1091t (8.1%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "cycles=18 gathers/trip={1: 9, 3: 1, 4: 8}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "controller=heuristic condition=heuristic_THAW_k16"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     11318,
+     12341
+    ],
+    "quote": "Z0>Z5 139t | gather x4 Z5(B/P)x4"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 16/87"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13398,
+     13398
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     13398
+    ],
+    "quote": "mean_cycle=743t idle=1091t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the thermal collapse near t=12000-13025 caused by both agents committing to power recovery gathers/deposits at the expense of thermal, or by a coincidental drain ramp?",
+  "What were the exact deposit quantities per lane in the last 2000 ticks to confirm whether thermal deposits actually stopped or merely lagged drain?",
+  "Did the zone 5/6 unlock at t=11113 (accessible_resource_nodes 5->7) cause a reallocation of agent effort that indirectly starved thermal?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode, meaning ERR.interrupt_inflight codes could be underreported for this unit.",
+  "Buffer milestones (M) are only sampled roughly every 1800 ticks via OBS, so exact lane trajectories between t=10800 and t=11857 are inferred rather than directly observed."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller (K=16), so many LLM-specific codes (TURN.observe_heavy in the controller-deliberation sense, META.*, LAT.command_starvation) are not applicable; R4, R7, R10 marked not_applicable accordingly. The death sequence shows a classic cascading double-lane failure: power exhausts fully by t=11921 while thermal, previously healthy, was seemingly deprioritized and crashed within about 1000 ticks to zero by t=13025, consistent with DEATH.multi_lane_collapse rather than a clean single-lane starvation, though the final M line credits thermal alone as the last critical reading at death.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0587b657ec38ac8091d39f8d8f42fac444b6297fee0cf14ec4ec68fb33351e4c",
+  "usage": {
+   "inputTokens": 11993,
+   "outputTokens": 4225,
+   "totalTokens": 24775,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.21658,
+  "wall_s": 37.6,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for DEATH.multi_lane_collapse: t=11921 power at 0% (offline) per controller critical= reado"
+  ],
+  "read_at": "2026-09-10T13:32:52Z"
+ }
+}

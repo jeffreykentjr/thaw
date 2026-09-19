@@ -1,0 +1,591 @@
+{
+ "unit_id": "seed-w2_nemo_eff/nemotron_E133B50_paused/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 10389,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch2",
+   "evidence": [
+    {
+     "ticks": [
+      4431,
+      5641
+     ],
+     "quote": "gather x3 GeothermalOrex3 ore 15u | >Z0 160t | process x3 | deposit x3 thermal"
+    },
+    {
+     "ticks": [
+      3346,
+      4430
+     ],
+     "quote": "gather x2 GeothermalOrex2 ore 10u | >Z0 269t | process x2 (2 stalls)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      6112,
+      6558
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u | >Z0 190t | process x1 | deposit x1 power"
+    },
+    {
+     "ticks": [
+      6559,
+      7021
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u | >Z0 190t | process x1 (1 stalls) | deposit x1 power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10389
+     ],
+     "quote": "A0 SUMMARY cycles=13 slots/trip={0: 1, 1: 5, 2: 1, 3: 6} lane_mix={'power': 8, 'thermal': 14, 'biofilter': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      10389
+     ],
+     "quote": "A1 SUMMARY cycles=9 slots/trip={1: 7, 2: 1, 3: 1} lane_mix={'power': 12}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      4190,
+      4190
+     ],
+     "quote": "t=4190 power first < 25% of max (11.64/50)"
+    },
+    {
+     "ticks": [
+      6112,
+      6558
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u | >Z0 190t | process x1 | deposit x1 power [P 2.4->5.4]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4190,
+      4190
+     ],
+     "quote": "t=4190 power first < 25% of max (11.64/50)"
+    },
+    {
+     "ticks": [
+      8918,
+      8918
+     ],
+     "quote": "t=8918 50% T=11.4/50 P=0.0/50(OFF) B=5.5/50 I=98.4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1450,
+      1450
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      6765,
+      6765
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      7228,
+      7228
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      8916,
+      8916
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      8917,
+      8917
+     ],
+     "quote": "A1 wait_for(max_ticks=5) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      10389,
+      10389
+     ],
+     "quote": "t=10389 DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      8911,
+      8911
+     ],
+     "quote": "t=8911 integrity first < 100 (99.10)"
+    },
+    {
+     "ticks": [
+      10389,
+      10389
+     ],
+     "quote": "t=10389 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      10151,
+      10389
+     ],
+     "quote": "t=10151-10389 power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z4 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      2326,
+      2326
+     ],
+     "quote": "t=2326 S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      4430,
+      4430
+     ],
+     "quote": "t=4430 S.2 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      6319,
+      6319
+     ],
+     "quote": "t=6319 S.3 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      8918,
+      8918
+     ],
+     "quote": "t=8918 S.4 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "So power has shortest runway. Need FuelRod from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=35 observe=4 wait_for=25 advance_ticks=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      10389
+     ],
+     "quote": "idle=3868t (37.2% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.confused_resource_scale",
+   "definition": "Model reasoning repeatedly misinterprets process/gather magnitude, causing 'out of range' failed precondition errors from wrong quantity assumptions",
+   "evidence": [
+    {
+     "ticks": [
+      1450,
+      1450
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      5268,
+      5268
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 182.5 > 10.0] valid=false"
+    }
+   ]
+  },
+  {
+   "code": "EMG.late_recovery_thrash",
+   "definition": "Late-game repeated short deposit-drain-offline oscillation as controller barely refills a lane just above zero before it drains again",
+   "evidence": [
+    {
+     "ticks": [
+      8911,
+      9408
+     ],
+     "quote": "t=8911-9408 power OFFLINE 497t | at onset: A0 Z0 deposit, A1 R3>Z0@0.99 move:pending"
+    },
+    {
+     "ticks": [
+      9779,
+      9900
+     ],
+     "quote": "t=9779-9900 power OFFLINE 121t | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=1 but repeated failed_precondition errors (t=1450, t=6765, t=7228) from mis-specified process arguments stalled fuel-rod production throughout the run. Power crossed below 25% at t=4190 and below 10% at t=5802, yet the agents kept splitting time across thermal and biofilter cycles (A0.C2-C7), leaving power under-served until it first went offline at t=8911. All four compaction summaries were unavailable (t=2326, t=4430, t=6319, t=8918), removing any persistent plan memory across the episode's second half. Power oscillated online/offline three times (t=8911-9408, t=9779-9900, t=10151-10389) while integrity bled from 99.1 at t=8911 to 0.0 at t=10389, and the episode ended in a power-only DEATH at t=10389.",
+ "notable_failure": {
+  "ticks": [
+   8911,
+   10389
+  ],
+  "what": "Power buffer repeatedly drained to zero and briefly recovered three times (t=8911-9408, t=9779-9900, t=10151-10389) without ever stabilizing, while thermal and biofilter stayed comparatively healthy.",
+  "why": "The controller under-prioritized power relative to its drain rate for most of the episode (power dropped below 25% at t=4190, but agents continued thermal/biofilter cycles at t=4431-6111), and repeated process-argument failures (t=1450, t=6765, t=7228, t=8499) wasted turns that could have refilled power sooner, so by the time power first failed at t=8911 there was no reserve margin left to absorb further drain."
+ },
+ "turning_point_tick": 8911,
+ "metric_ideas": [
+  {
+   "name": "failed_precondition_rate_by_lane",
+   "definition": "count of failed_precondition events with 'out of range' argument errors per lane, from E log, normalized by total process attempts on that lane",
+   "why": "This episode shows repeated identical-shape failures (t=1450, t=6765, t=7228, t=8499) that wasted controller turns without advancing state, directly delaying power resupply",
+   "evidence_ticks": [
+    1450,
+    6765,
+    7228,
+    8499
+   ]
+  },
+  {
+   "name": "summary_unavailable_run_length",
+   "definition": "count of consecutive compactions with summary=unavailable, from S section",
+   "why": "All 4 compactions in this episode (t=2326, t=4430, t=6319, t=8918) had unavailable summaries, suggesting no plan carried across compaction boundaries",
+   "evidence_ticks": [
+    2326,
+    4430,
+    6319,
+    8918
+   ]
+  },
+  {
+   "name": "lane_offline_recovery_margin",
+   "definition": "buffer level immediately after a lane comes back online, from M offline interval end lines",
+   "why": "Power recovered to only ~2.0/50 after each offline interval (t=9408, t=9900), a margin too thin to survive even a short delay before the next drain cycle",
+   "evidence_ticks": [
+    8918,
+    9408,
+    9900
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8918,
+     8918
+    ],
+    "quote": "50% T=11.4/50 P=0.0/50(OFF) B=5.5/50 I=98.4"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6112,
+     6558
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u | >Z0 190t | process x1 | deposit x1 power"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8918,
+     8918
+    ],
+    "quote": "t=8918 50% T=11.4/50 P=0.0/50(OFF) B=5.5/50 I=98.4"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10389
+    ],
+    "quote": "A0 SUMMARY cycles=13 slots/trip={0: 1, 1: 5, 2: 1, 3: 6} lane_mix={'power': 8, 'thermal': 14, 'biofilter': 3}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10389
+    ],
+    "quote": "idle=3868t (37.2% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     10389
+    ],
+    "quote": "A1 SUMMARY cycles=9 slots/trip={1: 7, 2: 1, 3: 1} lane_mix={'power': 12} mean_cycle=1019t idle=3868t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2741,
+     2741
+    ],
+    "quote": "t=2741 E.3 provider_response -> truncated_output_retry status=incomplete/max_output_tokens"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10389
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1450,
+     1450
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8918,
+     8918
+    ],
+    "quote": "t=8918 S.4 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8911,
+     8911
+    ],
+    "quote": "t=8911 power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 R3>Z0@0.99 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     10389
+    ],
+    "quote": "config=econ_m133_b50_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exactly caused the repeated 'out of range' failed_precondition errors on process calls (t=1450, t=6765, t=7228, t=8499) - was this an argument unit mismatch the model never diagnosed?",
+  "Why did A1 gather only CryoCrystal for all 9 cycles (lane_mix={'power': 12}) while A0 covered all three lanes - was this an explicit division or an artifact of dispatch order?",
+  "What was in the elided/full reasoning text at t=8918 (compaction #4) that might explain the final unrecovered power collapse?"
+ ],
+ "instrument_concerns": [
+  "All 4 compaction summaries are 'Summary unavailable', removing any narrative continuity check across roughly 40% of the episode's turns (t=2326, t=4430, t=6319, t=8918)",
+  "Multiple provider_response truncated_output_retry events (t=2741, t=6319, t=8918, t=9609, t=10168) suggest the model's reasoning was being cut off near context/output limits, potentially affecting decision quality independent of task difficulty",
+  "R section reasoning is heavily middle-elided for long pinned steps (e.g. t=8918 R.279, 9708 chars elided), limiting visibility into the model's actual state-tracking errors near the death spiral"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm episode so clock-related LAT/TURN codes mostly do not apply; the loss is driven by mechanical errors (repeated failed_precondition process calls) and persistent power neglect rather than latency effects. The model's own reasoning (t=1) correctly computed power as shortest-runway lane, but execution repeatedly failed on the same process-slot argument error, and by the time compactions began losing summaries (t=2326 onward), there was no visible recovery plan; the power lane thrashed online/offline three times before final collapse at t=10389.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8be8e9da9d975c5f4b89938a02aff3297512deb79f19c86d6e82e772b7a38fc7",
+  "usage": {
+   "inputTokens": 28069,
+   "outputTokens": 5758,
+   "totalTokens": 42384,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.36361,
+  "wall_s": 48.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:20:13Z"
+ }
+}

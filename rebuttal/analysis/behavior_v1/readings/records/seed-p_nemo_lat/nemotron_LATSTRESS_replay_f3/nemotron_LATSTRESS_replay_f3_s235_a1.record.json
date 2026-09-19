@@ -1,0 +1,476 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s235_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1101,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      386
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      873,
+      1101
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      872,
+      872
+     ],
+     "quote": "Thermal: 3.20/30 (was 19.74 initially, now draining at 0.024/tick) - **CRITICAL**"
+    },
+    {
+     "ticks": [
+      652,
+      652
+     ],
+     "quote": "I can see that the Power subsystem is now in critical state (buffer: 3.36/30), so producing FuelRod is urgent."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1101
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      1101
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'thermal': 2, 'power': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1101
+     ],
+     "quote": "idle=957t (86.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1101
+     ],
+     "quote": "idle=857t (77.8% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1101
+     ],
+     "quote": "decision=50 dispatch=25 dispatch_all=25 observe=25 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      719,
+      1101
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 Z0 process:success"
+    },
+    {
+     "ticks": [
+      976,
+      1101
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z1 move, A1 Z1 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1101
+     ],
+     "quote": "latency_advanced_ticks p50=15 p90=28 max=47 over 76 turns"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1101,
+      1101
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      719,
+      1101
+     ],
+     "quote": "integrity first < 100 (98.80)"
+    },
+    {
+     "ticks": [
+      1101,
+      1101
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      976,
+      976
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z1 move, A1 Z1 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      41,
+      41
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      386,
+      386
+     ],
+     "quote": "I notice the thermal buffer dropped more than expected (from 19.74 to 14.82, a 4.92 drop) while we only added 3 HeatCell."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.controller_dispatch_extra_tool_call",
+   "definition": "every controller dispatch (CTRL line) is logged as extra_tool_call valid=false while the actual agent action still succeeds, suggesting a harness/tool-surface artifact rather than a model mechanics error",
+   "evidence": [
+    {
+     "ticks": [
+      11,
+      11
+     ],
+     "quote": "CTRL observe() -> extra_tool_call valid=false [T 19.74 P 24.57 B 19.88]"
+    },
+    {
+     "ticks": [
+      1088,
+      1088
+     ],
+     "quote": "CTRL move_to(target_zone=0) -> extra_tool_call valid=false [T 0.00 P 0.00 B 7.99]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear plan at t=41, correctly identifying power as the critical lane and splitting agents between CryoCrystal (power) and GeothermalOre (thermal), but each cycle carried heavy idle time, with A0 idle 310t in its first cycle (t=42-386). Power first went offline at t=719 and briefly recovered by t=755, but the recovery batch of only 3 FuelRod per agent was insufficient against the ramp, and by t=921 power went offline a second time while thermal followed at t=976, producing a multi-lane collapse. Integrity held at 100 until t=719 then bled steadily, collapsing from 91.3 to 41.3 between t=946 and t=1032, and from 41.3 to 0.0 by t=1101. The model's own reasoning at t=872 admitted both thermal and power were critical simultaneously, but by then the single-batch (x1) gathering strategy left no reserve to absorb the ~44-tick realized dispatch gap, and the episode ended in death at t=1101 with both thermal and power offline.",
+ "notable_failure": {
+  "ticks": [
+   872,
+   1101
+  ],
+  "what": "After power's first recovery at t=755, the controller switched focus fully to thermal at t=872, but this abandoned power just as it drained back toward zero (offline again by t=921), and thermal itself went offline shortly after at t=976, producing simultaneous double-lane failure that integrity could not survive.",
+  "why": "Single-slot batching (STRAT.batch1) combined with long idle spans and a large realized latency gap meant each gather-process-deposit cycle recovered only 3 units per agent per ~350-450 tick cycle, far too slow to outpace drains of 0.024-0.03936 per tick once both lanes were simultaneously critical."
+ },
+ "turning_point_tick": 872,
+ "metric_ideas": [
+  {
+   "name": "batch_size_vs_realized_gap",
+   "definition": "ratio of gathers_per_trip to the realized_gap (E.1 latency_advanced_ticks) per episode",
+   "why": "this episode shows batch1 trips combined with a ~44-tick average realized gap producing insufficient throughput to counter dual-lane drains",
+   "evidence_ticks": [
+    0,
+    42,
+    386,
+    872
+   ]
+  },
+  {
+   "name": "dual_lane_critical_duration",
+   "definition": "ticks during which two or more lanes are simultaneously below 10 percent of buffer_max, from M milestone lines",
+   "why": "the episode shows both thermal and power critical together starting around t=872-946, immediately preceding collapse",
+   "evidence_ticks": [
+    872,
+    921,
+    976
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1101,
+     1101
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1101
+    ],
+    "quote": "slots/trip={1: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1032,
+     1032
+    ],
+    "quote": "30% T=0.0/30(OFF) P=0.0/30(OFF) B=8.6/30 I=41.3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1101
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1101
+    ],
+    "quote": "idle=957t (86.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1101
+    ],
+    "quote": "dispatch balance A0:5 A1:5"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1101
+    ],
+    "quote": "latency_advanced_ticks p50=15 p90=28 max=47 over 76 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=latstress_1x arm=replay 8.0Hz"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11,
+     11
+    ],
+    "quote": "A-1 observe() -> extra_tool_call valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     719,
+     1101
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 Z0 process:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1101
+    ],
+    "quote": "mean_cycle=352t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Are the repeated 'extra_tool_call valid=false' CTRL log lines a harness artifact that duplicates every agent action as a separate controller-level tool call, or do they represent genuine controller-side failed calls that happened not to block the paired agent action?",
+  "What was A1's exact idle span breakdown relative to A0's, given both summaries show near-identical cycle counts but different idle percentages (86.9% vs 77.8%)?",
+  "Was the gather batch size of 1 a model choice or a node supply constraint (nodes may have only offered 5u regardless of request)?"
+ ],
+ "instrument_concerns": [
+  "Every CTRL dispatch line in the X step list is logged as 'extra_tool_call valid=false' even when the paired agent action succeeds (e.g. t=754 CTRL deposit -> extra_tool_call valid=false immediately followed by A0 deposit -> success), suggesting a duplicate or mislabeled logging artifact rather than 25 real failed dispatches, since H reports fail=0.",
+  "The digest header reports turns: fail=0 while the X step list and E log show 25+ 'extra_tool_call valid=false' lines, an apparent inconsistency between the summary counts and the per-step log that should be reconciled against raw trace data."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a controller with an explicit, textbook-correct runway-based plan (t=41, t=386, t=872) that nonetheless lost because of small batch sizes (STRAT.batch1) and heavy per-cycle idle time (86.9% and 77.8% of survival), compounded by a large realized latency gap (mean ~44 ticks per turn) that ate into the buffer margins DP would have preserved. The extra_tool_call logging pattern is suspicious and likely an instrument/harness artifact rather than a genuine model failure mode, flagged above; if genuine, it would substantially raise the ERR.failed_precondition_loop assignment, but the paired agent actions succeeding argues against that reading.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a2fea5807b4c3106582cf008534286d9adb9c5a3ba8cf6c8846e111b0bde88ba",
+  "usage": {
+   "inputTokens": 16151,
+   "outputTokens": 4680,
+   "totalTokens": 29388,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.12122,
+  "wall_s": 42.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:48:45Z"
+ }
+}

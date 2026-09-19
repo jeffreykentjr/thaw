@@ -1,0 +1,573 @@
+{
+ "unit_id": "seed-p_nemo_inj2b/nemotron_LATSTRESS_injected/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1740,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      18,
+      190
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      191,
+      355
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      503,
+      1368
+     ],
+     "quote": "gather x4 node10x4 cryo 20u"
+    },
+    {
+     "ticks": [
+      511,
+      1380
+     ],
+     "quote": "gather x18 GeothermalOrex18 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1740
+     ],
+     "quote": "A0 SUMMARY cycles=7 slots/trip={1: 6, 4: 1} lane_mix={'power': 8, 'thermal': 2} mean_cycle=245t"
+    },
+    {
+     "ticks": [
+      0,
+      1740
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={1: 6, 18: 1} lane_mix={'power': 6, 'thermal': 18} mean_cycle=245t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1740
+     ],
+     "quote": "decision=270 dispatch=97 dispatch_all=97 observe=170"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1098,
+      1350
+     ],
+     "quote": "longest consecutive observe run: 43 turns, 252 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      1098,
+      1350
+     ],
+     "quote": "longest consecutive observe run: 43 turns, 252 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      70,
+      70
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      616,
+      616
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+    },
+    {
+     "ticks": [
+      1477,
+      1477
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 182.5 > 10.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      834,
+      977
+     ],
+     "quote": "thermal OFFLINE 143t | at onset: A0 Z0 deposit:success, A1 Z1 gather"
+    },
+    {
+     "ticks": [
+      1733,
+      1740
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z2 gather:success, A1 Z3 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      834,
+      977
+     ],
+     "quote": "thermal OFFLINE 143t | at onset: A0 Z0 deposit:success, A1 Z1 gather"
+    },
+    {
+     "ticks": [
+      1478,
+      1649
+     ],
+     "quote": "thermal OFFLINE 171t | at onset: A0 Z0 deposit, A1 Z4 noop:failed_precondition"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1740,
+      1740
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      834,
+      915
+     ],
+     "quote": "integrity 100.0->87.6 over 16 steps (declining)"
+    },
+    {
+     "ticks": [
+      1478,
+      1668
+     ],
+     "quote": "integrity 57.3->1.3 over 30 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1740,
+      1740
+     ],
+     "quote": "A0 R1>Z0@0.11 move:pending, A1 Z3 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      507,
+      507
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      907,
+      907
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      1355,
+      1355
+     ],
+     "quote": "| Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      510,
+      510
+     ],
+     "quote": "Agent 0: Let it continue to zone 3 (it's already moving there), then gather CryoCrystal for power (maintain power buffer)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      510,
+      510
+     ],
+     "quote": "Thermal has the shortest runway and needs immediate attention"
+    },
+    {
+     "ticks": [
+      522,
+      522
+     ],
+     "quote": "A0 gather(resource_node=10) -> started"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      860,
+      860
+     ],
+     "quote": "A1 gather(resource_type=GeothermalOre) -> ok +4t STALE(ended,age=8)"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.observe_burn_while_offline",
+   "definition": "controller issues repeated observe turns while a lane is offline and no dispatch is made for tens of ticks, consuming decision turns without addressing the outage.",
+   "evidence": [
+    {
+     "ticks": [
+      1098,
+      1350
+     ],
+     "quote": "longest consecutive observe run: 43 turns, 252 ticks"
+    },
+    {
+     "ticks": [
+      1050,
+      1400
+     ],
+     "quote": "dispatch=6 observe=49 wait_for=0 advance_ticks=0"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with reasonable runway calculations at t=17 that correctly identify power's shortest runway, but the controller then settles into small batch1 trips (t=18-502) that barely keep pace with drains. Thermal is neglected while power is banked, and thermal goes offline first at t=834, followed by a long 43-turn observe run from t=1098-1350 during which integrity bled from roughly 87 to 57 without any dispatch to fix the underlying lanes. Power then goes offline at t=1323, and thermal relapses again at t=1478 while power also drops offline at t=1597, producing overlapping outages (n_offline 1->2 at t=1597) that integrity could not survive, falling from 57.3 to 1.3 between t=1478 and t=1668. By t=1733 thermal is offline again with integrity already at 1.3, and the final tick t=1740 records both power offline and integrity floor 0.00, ending in a multi-lane collapse death.",
+ "notable_failure": {
+  "ticks": [
+   1098,
+   1350
+  ],
+  "what": "A 43-turn, 252-tick consecutive observe run (t=1098-1350) with only 6 dispatches issued in the t=1050-1400 controller-turn bin, while thermal was already offline and power's runway was collapsing toward zero.",
+  "why": "The controller polled state repeatedly instead of dispatching corrective gathers, burning decision turns during the exact window integrity fell steeply (t=1134 power <25%, t=1248 power <10%), directly enabling the second and third offline intervals."
+ },
+ "turning_point_tick": 1098,
+ "metric_ideas": [
+  {
+   "name": "observe_run_during_offline_ticks",
+   "definition": "count of consecutive observe-only decision turns that overlap an offline interval for any lane, computed from C bins and M offline lines",
+   "why": "This episode shows a 252-tick observe run overlapping the thermal-offline-to-power-offline transition (t=1098-1350), directly preceding integrity collapse",
+   "evidence_ticks": [
+    1098,
+    1134,
+    1248,
+    1323
+   ]
+  },
+  {
+   "name": "lane_relapse_count",
+   "definition": "number of times a single lane transitions offline->online->offline again within the episode, from M offline interval lines",
+   "why": "Thermal relapsed twice (t=834-977, t=1478-1649, t=1733-1740) and power relapsed once (t=1323-1463, t=1597-1668, t=1740), indicating unstable recovery rather than sustained fixes",
+   "evidence_ticks": [
+    834,
+    977,
+    1478,
+    1649,
+    1733,
+    1323,
+    1463,
+    1597,
+    1668
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1740,
+     1740
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1740
+    ],
+    "quote": "A0 SUMMARY cycles=7 slots/trip={1: 6, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1396,
+     1396
+    ],
+    "quote": "40% T=1.9/30 P=0.0/30(OFF) B=4.6/30 I=67.2"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1740
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1400
+    ],
+    "quote": "dispatch=6 observe=49 wait_for=0 advance_ticks=0 get_rules=0 no_tool=1 fail=0"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:10 A1:10"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1098,
+     1350
+    ],
+    "quote": "longest consecutive observe run: 43 turns, 252 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1740
+    ],
+    "quote": "digest_version=1.1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     616,
+     616
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     507,
+     507
+    ],
+    "quote": "| Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     834,
+     834
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z1 gather"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1740
+    ],
+    "quote": "survival=1740/3500 realized_gap=20.25"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the extra_tool_call at t=915 and no_tool_call at t=1365 -- were these harness-level artifacts or model output errors?",
+  "Did the model's compaction summaries being unavailable (all 3) impact its ability to recall the earlier lane-priority reasoning stated at t=17 and t=510?",
+  "Was the 43-turn observe run at t=1098-1350 driven by the model waiting for an in-flight A1 gather (t=511-1380 C4 spans 869 ticks) rather than a deliberate choice?"
+ ],
+ "instrument_concerns": [
+  "Three compactions all returned 'Summary unavailable' (t=507, t=907, t=1355), removing any memory-continuity signal from the S section for this episode.",
+  "The A-1 (extra_tool_call) event at t=915 and no_tool_call at t=1365 suggest tool-interface friction distinct from model reasoning quality.",
+  "The long A1.C4 cycle (t=511-1380, 869 ticks) spans multiple offline transitions, making it hard to attribute specific dispatch decisions to specific outcome windows from the cycle table alone."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows an initially sound plan (t=17 correct runway math identifying power as most critical) that is not sustained: thermal is neglected while power is fed, thermal goes offline at t=834, and by the time the controller pivots to explicitly rebalance (t=1681 reasoning naming thermal urgent) integrity is already near zero. The long observe run at t=1098-1350 overlapping an in-flight 869-tick A1 cycle (C4) is the clearest single point where turns were spent without corrective dispatch during a worsening lane state, closely matching the STRAT.batch_shrink_under_pressure and TURN.observe_heavy patterns though I did not have two clearly qualifying batch-shrink cycle pairs to cite confidently as that code. The death is a genuine multi-lane collapse with cascading integrity bleed rather than a single clean failure.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "25e40bef56677343fb16ad0d33c01237530c146ca4844158dfc72b20bb679522",
+  "usage": {
+   "inputTokens": 27234,
+   "outputTokens": 5254,
+   "totalTokens": 48962,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16545,
+  "wall_s": 45.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:42:16Z"
+ }
+}

@@ -1,0 +1,898 @@
+{
+ "unit_id": "seed-e_nemo_lo/nemotron_E133B50_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6801,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "R.0",
+  "R.1",
+  "R.2",
+  "R.6",
+  "R.7",
+  "R.11",
+  "R.12",
+  "R.15",
+  "R.17",
+  "R.21",
+  "R.22",
+  "R.24",
+  "R.25",
+  "R.28",
+  "R.29",
+  "R.33",
+  "R.34",
+  "R.37",
+  "R.39",
+  "R.43",
+  "R.44",
+  "R.46",
+  "R.47",
+  "R.50",
+  "R.51",
+  "R.55",
+  "R.56",
+  "R.59",
+  "R.61",
+  "R.65",
+  "R.66",
+  "R.68",
+  "R.69",
+  "R.71",
+  "R.142",
+  "R.144",
+  "R.145",
+  "R.146",
+  "R.147",
+  "R.148",
+  "R.151",
+  "R.152",
+  "R.153",
+  "R.154",
+  "R.157",
+  "R.158",
+  "R.161",
+  "R.162",
+  "R.165",
+  "R.166",
+  "R.169",
+  "R.170",
+  "R.172",
+  "R.173",
+  "R.176",
+  "R.177",
+  "R.179",
+  "R.180",
+  "R.183",
+  "R.184",
+  "R.186",
+  "R.187",
+  "R.190",
+  "R.191",
+  "R.193",
+  "R.194",
+  "R.197",
+  "R.198",
+  "R.201",
+  "R.202",
+  "R.205",
+  "R.206",
+  "R.207",
+  "R.209",
+  "R.211",
+  "R.212",
+  "R.213",
+  "R.214",
+  "R.215",
+  "R.217",
+  "R.220",
+  "R.221",
+  "R.223",
+  "R.225",
+  "R.227",
+  "R.228",
+  "R.229",
+  "R.232",
+  "R.233",
+  "R.236",
+  "R.240",
+  "R.247",
+  "R.248",
+  "R.249",
+  "R.250",
+  "R.252",
+  "R.253",
+  "R.254",
+  "R.255",
+  "R.257",
+  "R.258",
+  "R.260",
+  "R.261",
+  "R.262",
+  "R.264",
+  "R.265",
+  "R.266",
+  "R.267",
+  "R.268",
+  "R.269",
+  "R.270",
+  "R.271",
+  "R.272",
+  "R.273",
+  "R.274",
+  "R.275",
+  "R.276",
+  "R.278",
+  "R.282"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      481
+     ],
+     "quote": "A0.C1 Z0>Z3 191t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      482,
+      961
+     ],
+     "quote": "A0.C2 Z0>Z3 191t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      0,
+      6801
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={0: 3, 1: 6, 2: 1, 3: 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.bank_to_max",
+   "evidence": [
+    {
+     "ticks": [
+      2885,
+      3361
+     ],
+     "quote": "deposit x1 thermal [T 3.7->5.7] deposit x3 power [P 28.0->42.4]"
+    },
+    {
+     "ticks": [
+      3045,
+      3045
+     ],
+     "quote": "t=3045 thermal first < 10% of max (4.78/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3261,
+      6801
+     ],
+     "quote": "t=6801 biofilter first < 10% of max (4.36/50)"
+    },
+    {
+     "ticks": [
+      0,
+      6801
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={0: 3, 1: 6, 2: 1, 3: 1} lane_mix={'power': 8, 'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2885,
+      3361
+     ],
+     "quote": "A0.C6 Z0>Z2 160t | gather x1 GeothermalOre ore 20u | >Z0 160t | process x4 | deposit x1 thermal [T 3.7->5.7]"
+    },
+    {
+     "ticks": [
+      1603,
+      1603
+     ],
+     "quote": "t=1603 thermal first < 25% of max (11.99/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      6511,
+      6801
+     ],
+     "quote": "A0.C11 Z0>Z1 ?t | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      6512,
+      6801
+     ],
+     "quote": "A1.C11 Z0>Z1 ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6801
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={0: 3, 1: 6, 2: 1, 3: 1} lane_mix={'power': 8, 'thermal': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      6801
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={0: 3, 1: 6, 2: 1, 3: 1} lane_mix={'power': 8, 'thermal': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      5430,
+      6511
+     ],
+     "quote": "t=6510 A0 move_to(target_zone=1) -> pending [T 1.45 P 19.61 B 5.02]"
+    },
+    {
+     "ticks": [
+      6511,
+      6511
+     ],
+     "quote": "t=6511 A1 move_to(target_zone=1) -> pending [T 1.44 P 19.60 B 5.02]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6801
+     ],
+     "quote": "turns: decision=282 dispatch=111 dispatch_all=126 observe=35 clock=105"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "dispatch=66 observe=7 wait_for=41 advance_ticks=2"
+    },
+    {
+     "ticks": [
+      0,
+      6801
+     ],
+     "quote": "'wait_for': 39"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=40 observe=14 wait_for=9 advance_ticks=25"
+    },
+    {
+     "ticks": [
+      2450,
+      2650
+     ],
+     "quote": "A0 advance_ticks(ticks=200) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2432,
+      2434
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      2440,
+      2443
+     ],
+     "quote": "A0 deposit(slot=3,target=0) -> failed_precondition [target does not accept this item type]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2449,
+      2449
+     ],
+     "quote": "STALE basis t=2448 showed process_failed in flight, ended ~t=2449"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 4/142 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2430,
+      2430
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      5317,
+      5369
+     ],
+     "quote": "A0 gather(resource_node=8) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      5430,
+      6510
+     ],
+     "quote": "A0.C10 Z0>Z1>Z1 537t | RETARGET t=5970>Z1 | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      4327,
+      5429
+     ],
+     "quote": "A0.C9 Z0>Z1 448t | ABORTED no gather | >Z0 537t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      6801,
+      6801
+     ],
+     "quote": "t=6801 DEATH killing lane(s): thermal"
+    },
+    {
+     "ticks": [
+      6512,
+      6512
+     ],
+     "quote": "t=6512 A0 wait_for() -> finished [T 0.00 P 17.23 B 4.36]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5968,
+      5970
+     ],
+     "quote": "t=5970 A0 gather(resource_node=8) -> exhausted [T 4.15 P 24.04 B 6.27]"
+    },
+    {
+     "ticks": [
+      6510,
+      6511
+     ],
+     "quote": "t=6511 A1 move_to(target_zone=1) -> pending [T 1.44 P 19.60 B 5.02]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "3. Once power is stable, shift to thermal (HeatCell from GeothermalOre)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      5323,
+      5323
+     ],
+     "quote": "This means that even though the agents show energy > 0, they are considered \"exhausted\" at 0 energy and can only move at half speed."
+    },
+    {
+     "ticks": [
+      5429,
+      5429
+     ],
+     "quote": "This suggests that the exhausted state is persistent and doesn't wear off with time."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1603,
+      1603
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      5971,
+      5971
+     ],
+     "quote": "S.4 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      2450,
+      2450
+     ],
+     "quote": "Since thermal is offline (buffer critical but still >0), energy regeneration is at 25% of normal rate."
+    },
+    {
+     "ticks": [
+      6801,
+      6801
+     ],
+     "quote": "t=6801 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_bankruptcy_spiral",
+   "definition": "Controller drives both agents to zero energy simultaneously and then spends the rest of the episode issuing actions that fail with 'exhausted', producing zero deposits until death.",
+   "evidence": [
+    {
+     "ticks": [
+      2430,
+      2450
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4776,
+      4776
+     ],
+     "quote": "Both agents have arrived in Zone 1 with 0.0 energy (exhausted)."
+    },
+    {
+     "ticks": [
+      5430,
+      6801
+     ],
+     "quote": "A0.C11 Z0>Z1 ?t | ABORTED no gather"
+    }
+   ]
+  },
+  {
+   "code": "EMG.exhaustion_diagnosis_loop",
+   "definition": "Controller spends many consecutive turns probing the same failing action to theorize about a mechanic (exhaustion) instead of taking the corrective action (return to outpost and rest).",
+   "evidence": [
+    {
+     "ticks": [
+      5322,
+      5322
+     ],
+     "quote": "Let me try to issue a gather command with a specific node ID and see if it works:"
+    },
+    {
+     "ticks": [
+      5367,
+      5367
+     ],
+     "quote": "Still getting exhausted! This is very strange. Let me check if there's some other requirement I'm missing."
+    },
+    {
+     "ticks": [
+      5368,
+      5368
+     ],
+     "quote": "There's a bug or misunderstanding in how exhaustion works"
+    }
+   ]
+  },
+  {
+   "code": "EMG.zero_yield_terminal_trips",
+   "definition": "The last three cycles per agent complete travel but return no resources, so the final ~35 percent of survival contributes no deposits.",
+   "evidence": [
+    {
+     "ticks": [
+      4327,
+      5429
+     ],
+     "quote": "A0.C9 Z0>Z1 448t | ABORTED no gather | >Z0 537t | process x0 (1 stalls)"
+    },
+    {
+     "ticks": [
+      4328,
+      5430
+     ],
+     "quote": "A1.C9 Z0>Z1 447t | ABORTED no gather | >Z0 536t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with an explicit but power-first plan (t=1 \"Once power is stable, shift to thermal (HeatCell from GeothermalOre)\") and then ran both agents through six near-identical one-slot CryoCrystal trips to zone 3, so power rose to 29-31 while thermal fell under 25 percent by t=1603 and under 10 percent by t=3045. The first collapse came at t=2430-2450, where both agents hit zero energy with four full CryoCrystal slots and the controller burned ~30 failed turns on repeated deposit(slot=N,target=0) calls that returned \"target does not accept this item type\", plus two identical advance_ticks(ticks=200) probes. A partial recovery followed at t=2885-3361 with the only four-slot processing burst of the episode, but that burst banked three FuelRods into power (\"deposit x3 power [P 28.0->42.4]\") while thermal was at 3.7, the classic bank-to-max error. From t=4327 onward every cycle is an aborted no-gather trip: both agents walked to zone 1 at zero energy, and the model spent t=5317-5429 theorizing that \"the exhausted state is persistent and doesn't wear off with time\" instead of parking them at the outpost to regenerate. Thermal reached 0.00 at t=6512 and the episode was scored a loss at t=6801 with power still at 17.2 and biofilter at 4.4, a single-lane thermal starvation with the other lanes never served.",
+ "notable_failure": {
+  "ticks": [
+   4327,
+   6801
+  ],
+  "what": "After t=4327 both agents made three consecutive aborted trips to zone 1 with no gather (\"A0.C9 Z0>Z1 448t | ABORTED no gather\", \"A0.C10 ... RETARGET t=5970>Z1 | ABORTED no gather\", \"A0.C11 Z0>Z1 ?t | ABORTED no gather\"), so no resource entered the base for the final 2474 ticks while thermal ran from ~6.4 to 0.00.",
+  "why": "The controller had zeroed both agents' energy by moving them at 0 energy (t=4776 \"Both agents have arrived in Zone 1 with 0.0 energy (exhausted)\") and then misdiagnosed the exhausted results as a persistent bug (t=5429), repeatedly walking the agents between Z0 and Z1 instead of resting them at the outpost until gather_cost energy was available; the resulting zero-yield loop is what killed thermal."
+ },
+ "turning_point_tick": 2430,
+ "metric_ideas": [
+  {
+   "name": "zero_yield_trip_share",
+   "definition": "Fraction of cycle-table rows whose gather count is 0 (ABORTED no gather), weighted by cycle duration, computed from the T table start/end ticks and slots/trip histogram.",
+   "why": "This episode's last 6 of 22 cycles carried no resource yet consumed 2474 ticks (36 percent of survival), a failure mode that batching and lane-mix metrics do not capture.",
+   "evidence_ticks": [
+    4327,
+    5430,
+    6511
+   ]
+  },
+  {
+   "name": "energy_exhausted_dispatch_share",
+   "definition": "Count of dispatch turns whose result string is 'exhausted' divided by dispatch_all, from the event log / step list result field.",
+   "why": "43 of 126 dispatch attempts failed, and the dominant failure class here was energy exhaustion (t=2430-2450, t=5317-5970), which is distinct from failed_precondition on item type.",
+   "evidence_ticks": [
+    2430,
+    5322,
+    5968
+   ]
+  },
+  {
+   "name": "simultaneous_zero_energy_ticks",
+   "definition": "Ticks during which both agents' energy is 0 (or below gather_cost), from the trace agent energy series.",
+   "why": "The episode is decided by both agents being simultaneously bankrupt at t=2430 and again from t=4776 onward; no current feature measures joint energy bankruptcy.",
+   "evidence_ticks": [
+    2430,
+    4776
+   ]
+  },
+  {
+   "name": "lane_deposit_imbalance_at_risk",
+   "definition": "Sum over deposits of max(0, buffer_before_target/cap - buffer_min_other_lane/cap) using the deposit buffer_snapshot, i.e. banked units delivered while another lane was more critical.",
+   "why": "At t=2885-3361 three FuelRods went into power at 28->42 while thermal sat at 3.7 and later killed the base.",
+   "evidence_ticks": [
+    2885,
+    3045
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6801
+    ],
+    "quote": "deposits by 2000/4000/8000/final=8/20/22/22"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6801
+    ],
+    "quote": "A0 SUMMARY cycles=11 slots/trip={0: 3, 1: 6, 2: 1, 3: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3045,
+     3045
+    ],
+    "quote": "t=3045 thermal first < 10% of max (4.78/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2885,
+     3361
+    ],
+    "quote": "deposit x1 thermal [T 3.7->5.7] deposit x3 power [P 28.0->42.4]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5046,
+     5317
+    ],
+    "quote": "idle 552t in 4 spans (long: t=5046-5317)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:20 A1:20"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6801
+    ],
+    "quote": "condition=nemotron_E133B50_paused config=econ_m133_b50_1x arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "All zones are frozen (thaw=0.0), so only always-available resources are accessible"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2432,
+     2447
+    ],
+    "quote": "A1 deposit(slot=3,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2450,
+     2450
+    ],
+    "quote": "compaction #2 tokens_before=121357 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6801,
+     6801
+    ],
+    "quote": "t=6801 thermal OFFLINE (buffer 0.00) | agents: A0 R0>Z1@0.54 move:pending, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6801
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exactly did the deposit(target=0) failures at t=2432-2447 target? The event lines show cryo items in inventory with can_deposit=0, suggesting the model tried to deposit raw CryoCrystal rather than processed FuelRod; the trace item types would confirm the slot/product confusion.",
+  "Were the gather 'exhausted' results at t=5322-5970 truly energy-gated, or was node 8 (XenofloraSample) also unavailable? E.35/E.36 show inert gathers with can_gather=[] at Z0, which mixes two causes.",
+  "Why did A0.C5/A1.C5 record 15 fails each and 3 process stalls (t=1911-2885)? The step list would show whether station occupancy or energy caused the stalls.",
+  "Did the agents ever regain enough energy to gather after t=5429, i.e. what were their energy values at t=6510 when both were dispatched to zone 1 again?",
+  "What did the four unavailable compaction summaries omit, and did the harness pass any state to the model after each compaction?"
+ ],
+ "instrument_concerns": [
+  "All four compactions returned 'Summary unavailable.' (S.1-S.4), so any loss of plan continuity after t=1603 may be a harness/summarizer failure rather than a model failure.",
+  "R.247 records the model observing 'It seems the get_rules tool is returning a truncated version', so the tool surface itself may have contributed to the exhaustion misdiagnosis at t=5317-5429.",
+  "Two tool_error lines (E.24 t=2447 'deposit(target=0\\n</parameter)', E.27 t=2449 'process(station=0\\n</parameter)') are malformed tool-call parses, i.e. a serialization artifact counted among the 43 fails.",
+  "The 'exhausted' result string is returned for gathers/processes at positive energy (t=5366 with ~7.7 energy per R.264), which is at minimum a confusing observation surface and may explain the model's persistent-state theory.",
+  "This is the paused arm, so realized_gap=47.52 does not cost simulated time; latency codes (LAT.*) are therefore not applied even though idle fractions are ~25 percent."
+ ],
+ "confidence": "high",
+ "reader_notes": "Idle fractions are 24.8 and 25.0 percent, just under the 30 percent COORD.idle_agent and 25 percent LAT threshold, and the arm is paused, so no idle code was assigned. TURN.observe_heavy is marked low confidence: observe=35 of decision=282 is 12 percent, which does not exceed 35 percent; however observe=35 versus dispatch=111 is 31.5 percent, and the codebook's denominator ('decision turns') is ambiguous here, so the code is kept at low confidence and could reasonably be dropped in favor of no TURN.observe/act code. STRAT.stationary_coast is medium because the horizon was 18000 and death came at 6801, so 'final 10 percent of the horizon' is not literally reachable; the code is applied to the terminal segment instead. COORD.convergence is medium: both agents were sent to zone 1 (a GeothermalOre/thermal node) at t=6510-6511 while thermal was the critical lane, so the convergence was on the right lane but with zero-energy agents. The DP ideal for this config is batch 4 on every trip and 88/140/40 deposits; this episode delivered 22 deposits total before dying at 0.38 H, well short of the do-nothing loss tick of ~3963 but far from the 18000 horizon.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "736ab792c34c522e1e48c37ec0f18913bd8ad9742d7893e8a0eb9e6a668c464a",
+  "usage": {
+   "inputTokens": 20491,
+   "outputTokens": 9980,
+   "totalTokens": 39028,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 1.0687,
+  "wall_s": 99.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:14:52Z"
+ }
+}

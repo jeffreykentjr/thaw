@@ -1,0 +1,520 @@
+{
+ "unit_id": "seed-p_nemo_inj2/nemotron_LATSTRESS_injected/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1691,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      25,
+      170
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      296,
+      412
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1691
+     ],
+     "quote": "A0 SUMMARY cycles=10 slots/trip={1: 10} lane_mix={'power': 3, 'thermal': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      1691
+     ],
+     "quote": "A1 SUMMARY cycles=10 slots/trip={1: 10} lane_mix={'power': 9, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1247,
+      1247
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +8t [T 7.05 P 3.88 B 6.22]"
+    },
+    {
+     "ticks": [
+      1159,
+      1159
+     ],
+     "quote": "power first < 25% of max (7.38/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      1247,
+      1247
+     ],
+     "quote": "t=1247 A0 move_to(target_zone=3) -> pending +8t [T 7.05 P 3.88 B 6.22]"
+    },
+    {
+     "ticks": [
+      1350,
+      1406
+     ],
+     "quote": "power OFFLINE 56t | at onset: A0 Z0 move, A1 R3>Z0@0.95 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1424,
+      1688
+     ],
+     "quote": "longest consecutive observe run: 48 turns, 264 ticks"
+    },
+    {
+     "ticks": [
+      1400,
+      1750
+     ],
+     "quote": "dispatch=2 observe=48 wait_for=0 advance_ticks=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      1400,
+      1750
+     ],
+     "quote": "dispatch=2 observe=48 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      1542,
+      1691
+     ],
+     "quote": "t=1612 A1 observe() -> ok +6t [T 0.00 P 0.00 B 2.20]"
+    },
+    {
+     "ticks": [
+      1688,
+      1688
+     ],
+     "quote": "t=1688 A1 observe() -> ok +7t [T 0.00 P 0.00 B 1.36]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      963,
+      963
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1012,
+      1012
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.process_off_station",
+   "evidence": [
+    {
+     "ticks": [
+      963,
+      963
+     ],
+     "quote": "at Z2; inv [ore5,-,-,-]; station 0/2; can_gather=[9] can_process=0 can_deposit=0"
+    },
+    {
+     "ticks": [
+      1012,
+      1012
+     ],
+     "quote": "at Z3; inv [cryo5,-,-,-]; station 0/2; can_gather=[10] can_process=0 can_deposit=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1542,
+      1691
+     ],
+     "quote": "t=1542-1691 thermal OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1542,
+      1691
+     ],
+     "quote": "t=1542-1691 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1350,
+      1406
+     ],
+     "quote": "t=1350-1406 power OFFLINE 56t"
+    },
+    {
+     "ticks": [
+      1542,
+      1691
+     ],
+     "quote": "t=1542-1691 power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      463,
+      463
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      1428,
+      1428
+     ],
+     "quote": "S.3 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1691,
+      1691
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1542,
+      1691
+     ],
+     "quote": "integrity 91.1->0.0 over 31 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.dual_lane_bank_race",
+   "definition": "both agents each deposit into a different lane at the same tick, causing the other lane to keep draining while attention alternates strictly.",
+   "evidence": [
+    {
+     "ticks": [
+      1405,
+      1416
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> success +6t [T 3.26 P 2.96 B 4.48]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller established a clean two-agent lane split early (t=24 to t=170), sending A0 to zone 3 for CryoCrystal/power and A1 to zone 4, but by t=170 the reasoning already noted power's runway had not improved despite deposits. Thermal and power both crossed the 25% threshold around t=857-1159, and a stale-basis process failure hit both agents near t=963-1012 when they tried to process away from the outpost. Power went offline for 56 ticks at t=1350-1406 and recovered, but the controller then committed A0 on a long cryo haul to zone 3 at t=1247 while power's runway was already collapsing, and both thermal and power went offline together at t=1542, triggering an unrecoverable integrity bleed from 91.1 to 0.0 over t=1542-1691. In the terminal segment the controller issued zero dispatches and instead observed 48 consecutive turns from t=1424 to t=1688 while integrity burned to zero at t=1691.",
+ "notable_failure": {
+  "ticks": [
+   1247,
+   1691
+  ],
+  "what": "A0 was dispatched on a long CryoCrystal haul to zone 3 at t=1247 while power's runway was already near zero (P 3.88 at departure), and the controller subsequently stopped dispatching entirely, running 48 consecutive observe turns from t=1424 to t=1688 as both thermal and power stayed offline into death.",
+  "why": "The long-haul commitment ignored the binding lane's short runway (STRAT.long_haul_beyond_runway), and once both lanes went offline at t=1542 the controller never re-dispatched (TERMINAL_OBSERVE_ONLY), letting integrity drain unchecked to zero by t=1691."
+ },
+ "turning_point_tick": 1542,
+ "metric_ideas": [
+  {
+   "name": "terminal_dispatch_gap",
+   "definition": "ticks between the last successful dispatch (E.16/E.17 offline onset context) and terminal_state, computed from the controller turn use C bins",
+   "why": "The episode shows dispatch=2 in the final 350-tick bin versus observe=48, directly correlating with the death at t=1691",
+   "evidence_ticks": [
+    1416,
+    1691
+   ]
+  },
+  {
+   "name": "dual_offline_recovery_window",
+   "definition": "time between n_offline transitioning to 2 (E.18) and death or recovery, compared against mean deposit cycle length",
+   "why": "Once thermal and power both went offline simultaneously at t=1542 there was no recovery attempt, unlike the earlier single-lane power outage at t=1350 that recovered by t=1406",
+   "evidence_ticks": [
+    1542,
+    1691
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1691,
+     1691
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1691
+    ],
+    "quote": "A0 SUMMARY cycles=10 slots/trip={1: 10}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1350,
+     1406
+    ],
+    "quote": "power OFFLINE 56t | at onset: A0 Z0 move, A1 R3>Z0@0.95 move:pending"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1691
+    ],
+    "quote": "lane_mix={'power': 3, 'thermal': 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1400,
+     1750
+    ],
+    "quote": "dispatch=2 observe=48 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=1"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:13 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1424,
+     1688
+    ],
+    "quote": "longest consecutive observe run: 48 turns, 264 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1691
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     963,
+     963
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     463,
+     463
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1350,
+     1691
+    ],
+    "quote": "power OFFLINE 56t"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1691
+    ],
+    "quote": "mean_cycle=166t idle=1057t (62.5% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the t=1247 long-haul dispatch to zone 3 a deliberate choice given the model's own runway calculations, or did the model lose track of power's critical state after the t=1350 recovery?",
+  "Why did the controller stop dispatching entirely after t=1416, issuing only observes through death \u2014 was this a tool-call failure state or a deliberate but unexplained choice?",
+  "What caused the two failed_precondition errors at t=963 and t=1012 in terms of the model's basis staleness (both agents processed away from zone 0)?"
+ ],
+ "instrument_concerns": [
+  "All three compaction summaries (t=463, t=941, t=1428) were unavailable, removing visibility into the model's stated plan after each compaction and forcing reliance on raw R reasoning lines only",
+  "The terminal segment (t=1424-1688) shows 48 consecutive observe calls with no dispatches, but the digest does not explain why the controller failed to issue any move/gather/process/deposit commands during this span despite tool access apparently still functioning (E.14 extra_tool_call at t=1431)"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear terminal_coast / observe-storm death: the controller's own reasoning (R.140, R.161) correctly tracked runway math early on, but the model committed to a long CryoCrystal haul at t=1247 while power was near zero, then after both lanes went offline together at t=1542 it stopped dispatching entirely and simply watched integrity drain to zero over 264 ticks of pure observation. The single power recovery at t=1350-1406 shows the model could react when only one lane was critical, but the simultaneous dual-lane failure at t=1542 appears to have induced paralysis rather than any corrective action.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "2d5bf742473627c79f3a16a93d9bfbaf5e9b53f0d1c75cdab7991149d096d834",
+  "usage": {
+   "inputTokens": 24736,
+   "outputTokens": 4970,
+   "totalTokens": 40507,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.152,
+  "wall_s": 42.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:41:08Z"
+ }
+}

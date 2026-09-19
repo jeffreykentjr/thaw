@@ -1,0 +1,533 @@
+{
+ "unit_id": "seed-p_luna_inj4/luna_LATSTRESS_injected/s202_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      606,
+      863
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    },
+    {
+     "ticks": [
+      864,
+      1172
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=10 slots/trip={2: 1, 3: 1, 4: 8} lane_mix={'thermal': 25, 'biofilter': 12}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=12 slots/trip={2: 2, 4: 10} lane_mix={'power': 40, 'biofilter': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      753,
+      753
+     ],
+     "quote": "t=753 power first < 25% of max (7.36/30)"
+    },
+    {
+     "ticks": [
+      874,
+      1178
+     ],
+     "quote": "A1.C5 Z0>Z3 12t | gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1861,
+      1861
+     ],
+     "quote": "t=1861 biofilter first < 25% of max (7.46/30)"
+    },
+    {
+     "ticks": [
+      1879,
+      2166
+     ],
+     "quote": "A0.C7 Z0>Z1 17t | gather x4 node8x4 xeno 20u | >Z0 14t | process x4 | deposit x4 biofilter"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1452,
+      1452
+     ],
+     "quote": "A0 process(input_slot=3,station=0) -> interrupted [target changed]"
+    },
+    {
+     "ticks": [
+      757,
+      757
+     ],
+     "quote": "INTERRUPT A1 deposit dispatched while process in flight (est end t=758)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      2900,
+      2900
+     ],
+     "quote": "STALE basis t=2894 showed gather in flight, ended ~t=2897"
+    },
+    {
+     "ticks": [
+      3083,
+      3083
+     ],
+     "quote": "STALE basis t=3079 showed gather in flight, ended ~t=3082"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      3192,
+      3343
+     ],
+     "quote": "power OFFLINE 151t | at onset: A0 Z0 process:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 100% T=3.1/30 P=1.7/30 B=13.3/30 I=42.5"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      2798,
+      3148
+     ],
+     "quote": "t=2798 80% T=7.8/30 P=1.1/30 B=13.1/30 I=91.4"
+    },
+    {
+     "ticks": [
+      3148,
+      3148
+     ],
+     "quote": "t=3148 90% T=2.6/30 P=1.2/30 B=17.2/30 I=67.0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      2572,
+      2623
+     ],
+     "quote": "power OFFLINE 51t | at onset: A0 Z0 deposit, A1 R3>Z0@0.09 move:pending"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      3416,
+      3488
+     ],
+     "quote": "A0 observe() -> ok +12t [T 4.10 P 3.28 B 13.78]"
+    },
+    {
+     "ticks": [
+      3467,
+      3467
+     ],
+     "quote": "Plan: Survive the remaining 38 ticks to the 3500-tick horizon by avoiding unnecessary actions and letting the outpost buffers drain naturally."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      593,
+      593
+     ],
+     "quote": "Keep agents parallelized, with Agent 0 handling GeothermalOre/HeatCells and Agent 1 handling CryoCrystal/FuelRods or Xenoflora/FilterCompound as needed."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1767,
+      1767
+     ],
+     "quote": "Redispatching another process before completion interrupts the prior process; this happened several times."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      2337,
+      2337
+     ],
+     "quote": "Z5/Z6 remain thaw-gated at thaw 0, inaccessible."
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      3424,
+      3488
+     ],
+     "quote": "longest consecutive observe run: 9 turns, 64 ticks"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.deliberate_horizon_coast",
+   "definition": "controller explicitly decides to stop gathering/processing near horizon and only observe to let buffers drain safely to the end.",
+   "evidence": [
+    {
+     "ticks": [
+      3467,
+      3467
+     ],
+     "quote": "Use `observe` calls only to advance simulation time without interrupting anything. Do not gather, process, move, or otherwise risk another offline cascade."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a clean role split with A0 servicing thermal/biofilter from Z1 and A1 servicing power from Z3/Z4, sustaining full-slot batching from t=606 through t=3205. Power repeatedly ran the tightest runway, going offline three times (t=2572-2623, t=2826-2977, t=3192-3343), and thermal briefly offlined at t=3122-3134, driving integrity down from 100 at t=2368 to a floor of 42.54 at t=3343. Compaction summaries at t=1767 and t=2879 admit repeated interruption mistakes and integrity decay from the offline cascades, and by t=3467 the controller explicitly switches to a terminal coast strategy, issuing only observe calls to survive the final 38 ticks. The episode reached the horizon at t=3500 as a win, with power recovering each time (WIN.recovered) but integrity never returning to 100 after t=2368.",
+ "notable_failure": {
+  "ticks": [
+   2826,
+   2977
+  ],
+  "what": "Power buffer hit zero for 151 ticks while A0 was mid-process and A1 was gathering at Z4, causing integrity to fall from 91.4 to 68.8.",
+  "why": "The controller's lane prioritization (power as shortest runway) was stated repeatedly in compaction summaries but the round-trip travel time to Z4 (the preferred abundant cryo source) exceeded power's drain runway, producing recurring offline intervals despite explicit awareness."
+ },
+ "turning_point_tick": 2826,
+ "metric_ideas": [
+  {
+   "name": "offline_interval_recurrence_count",
+   "definition": "count of distinct offline intervals per lane per episode, from M offline lines",
+   "why": "power went offline three separate times (t=2572, t=2826, t=3192) despite recovery each time, showing recurring rather than single-event risk",
+   "evidence_ticks": [
+    2572,
+    2826,
+    3192
+   ]
+  },
+  {
+   "name": "terminal_coast_onset_tick",
+   "definition": "tick at which the last dispatch (gather/process/deposit) occurs before horizon, from cycle table and terminal segment",
+   "why": "the controller stopped all gathering after t=3416 and coasted with pure observes to the horizon, a distinct terminal-phase strategy",
+   "evidence_ticks": [
+    3416,
+    3500
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2826,
+     2977
+    ],
+    "quote": "power OFFLINE 151t | at onset: A0 Z0 process:started, A1 Z4 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     606,
+     863
+    ],
+    "quote": "gather x4 node7x4 ore 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2289,
+     2289
+    ],
+    "quote": "t=2289 power first < 10% of max (2.90/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     864,
+     1172
+    ],
+    "quote": "deposit x4 thermal [T 23.5->30.0]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "idle=2434t (69.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "dispatch balance A0:18 A1:18"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "STALE-basis dispatches: 58/295 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     2337,
+     2337
+    ],
+    "quote": "Z5/Z6 remain thaw-gated at thaw 0, inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1452,
+     1452
+    ],
+    "quote": "A0 process(input_slot=3,station=0) -> interrupted [target changed]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2337,
+     2337
+    ],
+    "quote": "Roles/current tasks at tick ~2330: - Agent 0 returned from Z1 carrying four XenofloraSample stacks"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3343,
+     3343
+    ],
+    "quote": "t=3343 integrity floor 42.54"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     23,
+     366
+    ],
+    "quote": "A0.C1 Z0>Z1 18t | gather x2 node7x2 ore 5u"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the terminal coast decision at t=3467 a genuinely safe calculation, or did it rely on optimistic runway estimates given power's history of repeated zero events?",
+  "Did the STALE dispatch rate (58/295) materially cause any of the three power offline events, or were those purely travel-time driven?"
+ ],
+ "instrument_concerns": [
+  "E.22, E.25, E.34 show STALE-flagged failed_precondition dispatches (inventory full / gather in flight) suggesting basis staleness under the injected latency arm may misreport agent state to the controller."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a win with substantial integrity damage (floor 42.54) driven by recurring, not single, power offline events; the controller's own summaries repeatedly self-diagnose the interrupt and cascade problems (t=1767, t=2879, t=3467) but the same pattern of long Z4 hauls persists until near the end, when it pivots to an explicit terminal-coast strategy.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "7223fa07bb1e1b7c67a3242e8e91c6f640b039a2cfb3376d4c37b6c167b3b222",
+  "usage": {
+   "inputTokens": 14841,
+   "outputTokens": 4713,
+   "totalTokens": 30355,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.11846,
+  "wall_s": 40.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:36:49Z"
+ }
+}

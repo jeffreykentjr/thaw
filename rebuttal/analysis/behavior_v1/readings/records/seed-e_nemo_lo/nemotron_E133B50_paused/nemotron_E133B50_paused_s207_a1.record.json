@@ -1,0 +1,786 @@
+{
+ "unit_id": "seed-e_nemo_lo/nemotron_E133B50_paused/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 8621,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "S.1",
+  "S.2",
+  "S.3",
+  "S.4",
+  "S.5",
+  "S.6"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2397,
+      3396
+     ],
+     "quote": "A0.C3 Z0>Z3 338t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      3397,
+      4172
+     ],
+     "quote": "A0.C4 Z0>Z3 321t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 9, 2: 1, 4: 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      5798,
+      6504
+     ],
+     "quote": "A0.C7 Z0>Z2 160t | gather x1 GeothermalOre ore 5u | >Z0 160t | process x1 | deposit x1 thermal [T 3.7->5.6]"
+    },
+    {
+     "ticks": [
+      6005,
+      6005
+     ],
+     "quote": "t=6005 thermal first < 10% of max (4.98/50)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      3296,
+      7459
+     ],
+     "quote": "t=7459 biofilter first < 10% of max (4.84/50)"
+    },
+    {
+     "ticks": [
+      5158,
+      5798
+     ],
+     "quote": "A1.C8 Z0>Z1 269t | gather x1 XenofloraSample xeno 5u | >Z0 269t | process x1 | deposit x1 biofilter [B 6.8->8.8]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 9, 2: 1, 4: 1} lane_mix={'power': 8, 'thermal': 7}"
+    },
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "A1 SUMMARY cycles=13 slots/trip={0: 6, 1: 5, 2: 1, 4: 1} lane_mix={'power': 6, 'thermal': 4, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 9, 2: 1, 4: 1} lane_mix={'power': 8, 'thermal': 7} mean_cycle=783t idle=3554t (41.2% of survival; threshold 25t of loop 500t)"
+    },
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "A1 SUMMARY cycles=13 slots/trip={0: 6, 1: 5, 2: 1, 4: 1} lane_mix={'power': 6, 'thermal': 4, 'biofilter': 1} mean_cycle=663t idle=3104t (36.0% of survival"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "turns: decision=442 dispatch=126 dispatch_all=154 observe=38 clock=246"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "turns={'observe': 21, 'move_to': 25, 'gather': 34, 'wait_for': 157, 'advance_ticks': 9, 'process': 13, 'deposit': 12}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      7200,
+      9000
+     ],
+     "quote": "t=7200-9000 dispatch=21 observe=18 wait_for=51 advance_ticks=10"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2974,
+      2974
+     ],
+     "quote": "longest same-args repeated-failure run: A1 gather(resource_type=GeothermalOre) x5"
+    },
+    {
+     "ticks": [
+      2974,
+      2974
+     ],
+     "quote": "E.21 inert gather (rejected) x5 A1 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1740,
+      1807
+     ],
+     "quote": "E.8 INTERRUPT A0 process dispatched while process in flight x2 (consecutive; first step 84)"
+    },
+    {
+     "ticks": [
+      1740,
+      1740
+     ],
+     "quote": "E.7 A0 process(input_slot=1,station=0) -> interrupted [target changed]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "E.1 STALE-basis dispatches: 2/158 dispatch turns (basis action already ended: 0; arrival bets while basis showed en route: 2"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2974,
+      2974
+     ],
+     "quote": "E.22 A1 gather(resource_node=9) -> exhausted [agent is exhausted] | at Z2; inv [-,-,-,-]"
+    },
+    {
+     "ticks": [
+      6269,
+      6372
+     ],
+     "quote": "E.36 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      2768,
+      3397
+     ],
+     "quote": "A1.C5 Z0>Z2 206t | ABORTED no gather | >Z0 320t"
+    },
+    {
+     "ticks": [
+      8318,
+      8335
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition valid=false [T 1.33 P 0.00 B 2.83]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.slot_misread",
+   "evidence": [
+    {
+     "ticks": [
+      1802,
+      1802
+     ],
+     "quote": "E.14 A0 deposit(slot=0,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,ore5,heat3,-]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      8621
+     ],
+     "quote": "idle=3554t (41.2% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      7748,
+      8621
+     ],
+     "quote": "t=7748-8621 power OFFLINE until death/horizon | at onset: A0 Z2 move, A1 R1>Z2@0.63 move:pending"
+    },
+    {
+     "ticks": [
+      8606,
+      8621
+     ],
+     "quote": "t=8606-8621 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      8621,
+      8621
+     ],
+     "quote": "t=8621 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      8334,
+      8334
+     ],
+     "quote": "E.60 A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false | at Z1"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1437,
+      1437
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      8046,
+      8046
+     ],
+     "quote": "S.6 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "1. Send Agent 0 to Zone 3 to gather CryoCrystal (nearest CryoCrystal source)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1741,
+      1741
+     ],
+     "quote": "I see the issue - when I tried to have Agent 0 process slot 1, it interrupted their ongoing process on slot 0."
+    },
+    {
+     "ticks": [
+      8335,
+      8335
+     ],
+     "quote": "Ah, I see the issue! Agent 0 is in Zone 1, but processing can only be done at the outpost (Zone 0)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      6271,
+      6271
+     ],
+     "quote": "Since thermal is offline (buffer < 50 but still online since buffer > 0), energy regen is at 25% rate."
+    },
+    {
+     "ticks": [
+      2974,
+      2974
+     ],
+     "quote": "Even though exhausted, they can still gather (just at reduced effectiveness due to low energy)."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.inert_gather_spam",
+   "definition": "Repeated gather calls that return ok with zero ticks elapsed and no gather started, because the agent is not at a node with matching supply.",
+   "evidence": [
+    {
+     "ticks": [
+      7165,
+      7165
+     ],
+     "quote": "E.41 inert gather (rejected) x3 A1 gather(resource_type=CryoCrystal) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 302; at Z3"
+    },
+    {
+     "ticks": [
+      8046,
+      8046
+     ],
+     "quote": "E.51 inert gather (rejected) x4 A1 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ]
+  },
+  {
+   "code": "EMG.energy_ignored_dispatch",
+   "definition": "Controller repeatedly dispatches travel/gather to an agent whose energy is near zero, producing aborted trips with no gather.",
+   "evidence": [
+    {
+     "ticks": [
+      2768,
+      5157
+     ],
+     "quote": "A1.C7 Z0>Z2 320t | ABORTED no gather | >Z0 320t | idle 661t in 2 spans"
+    },
+    {
+     "ticks": [
+      4494,
+      4494
+     ],
+     "quote": "Agent 1 has arrived at Zone 2 with low energy (8.09/100) but can still gather."
+    }
+   ]
+  },
+  {
+   "code": "EMG.phantom_agent_id_calls",
+   "definition": "Tool calls emitted without a valid agent id (logged as A-1 ... extra_tool_call valid=false), wasting turns.",
+   "evidence": [
+    {
+     "ticks": [
+      1468,
+      1468
+     ],
+     "quote": "E.4 A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      4948,
+      4948
+     ],
+     "quote": "E.30 A-1 move_to(target_zone=2) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a competent read of the state and an explicit lane plan (t=1: \"Power subsystem has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for power.\"), and both agents run a genuine four-slot trip (t=2-1149 A0.C1 gather x4 CryoCrystalx4, t=3-1150 A1.C1 gather x4), which is the only time batching happens. From t=2397 onward every trip degenerates to a single 5-unit gather (A0 SUMMARY slots/trip={1: 9, 2: 1, 4: 1}), so throughput falls below drain and all three lanes slide together (t=5348 30% T=8.3/50 P=10.1/50 B=7.7/50). Agent 1 is then repeatedly sent to Zone 2 with no energy, producing three fully aborted trips (t=2768-3397, t=3398-4173, t=4174-5157 \"ABORTED no gather\") and a five-call inert gather loop at t=2974, while the controller states the wrong mechanic (\"Even though exhausted, they can still gather\"). Power hits zero at t=7748 and integrity begins to bleed (E.47 integrity 100.0->93.5), after which the controller spends the terminal 300 turns on observes and advance_ticks while agent 0 wastes a service loop travelling to Zone 1 and mis-processing there (t=8334 failed_precondition [out of range: 134.2 > 10.0]); thermal goes offline at t=8606 and integrity reaches 0 at t=8621. All six compactions returned \"Summary unavailable.\" (t=1437 through t=8046), so no plan survived in writing across the episode.",
+ "notable_failure": {
+  "ticks": [
+   2768,
+   5157
+  ],
+  "what": "Agent 1 was dispatched to Zone 2 three times in a row while exhausted, returning with nothing each time (A1.C5, A1.C6, A1.C7 all 'ABORTED no gather'), including a five-call same-args inert gather loop at t=2974.",
+  "why": "The controller believed exhausted agents could still gather ('Even though exhausted, they can still gather (just at reduced effectiveness due to low energy)'), so instead of resting the agent at the outpost it burned ~2400 ticks of one agent's capacity during the window when all three buffers were still recoverable."
+ },
+ "turning_point_tick": 2768,
+ "metric_ideas": [
+  {
+   "name": "aborted_trip_share",
+   "definition": "count of cycle rows with 'ABORTED no gather' divided by total cycles, from the trip/cycle table (slots/trip key 0 in the agent summary).",
+   "why": "Agent 1 wasted 6 of 13 cycles on trips that returned no resource while all lanes were draining.",
+   "evidence_ticks": [
+    2768,
+    3398,
+    4174,
+    6941,
+    7548,
+    8608
+   ]
+  },
+  {
+   "name": "energy_blind_dispatch_count",
+   "definition": "number of gather/process dispatches issued when the target agent's energy in the dispatch-basis observation was below the action's energy cost, from trace dispatch records plus agent energy snapshot.",
+   "why": "Every exhausted-agent failure here (t=2974, 3718, 4494, 6269, 6371) was predictable from the observation the controller had just read.",
+   "evidence_ticks": [
+    2974,
+    3718,
+    4494,
+    6269,
+    6371
+   ]
+  },
+  {
+   "name": "batch_decay_slope",
+   "definition": "regression slope of slots gathered per trip against trip index, per agent, from cycle table gather counts.",
+   "why": "Both agents started at 4 slots and decayed to 1 within three trips, a decay a single modal batch code cannot express.",
+   "evidence_ticks": [
+    2,
+    2397,
+    4173
+   ]
+  },
+  {
+   "name": "inert_call_turns",
+   "definition": "count of tool calls returning ok with 0 ticks elapsed and no state change (INERT flag) plus A-1 extra_tool_call rows, over decision turns.",
+   "why": "Large numbers of zero-effect calls (E.21, E.25, E.28, E.40-E.44, E.51, E.54, E.67 and 12 A-1 rows) inflate the decision count without moving the world.",
+   "evidence_ticks": [
+    1468,
+    2974,
+    7165,
+    8046,
+    8607
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7748,
+     8621
+    ],
+    "quote": "t=7748-8621 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8621
+    ],
+    "quote": "A0 SUMMARY cycles=11 slots/trip={1: 9, 2: 1, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7167,
+     7167
+    ],
+    "quote": "t=7167 40% T=3.2/50 P=4.2/50 B=5.5/50 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3,
+     1150
+    ],
+    "quote": "A1.C1 Z0>Z4 415t | gather x4 CryoCrystalx4 cryo 20u | >Z0 370t | process x4 | deposit x4 power [P 28.4->35.6]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4174,
+     5157
+    ],
+    "quote": "A1.C7 Z0>Z2 320t | ABORTED no gather | >Z0 320t | idle 661t in 2 spans (long: t=4656-5157)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "t=3600-5400 dispatch=26 observe=2 wait_for=17 advance_ticks=2 get_rules=0 no_tool=0 fail=9 | dispatch balance A0:13 A1:4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8621
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "Zones 5-6 resources are frozen/thaw-gated (need thaw>=0.5)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     8621
+    ],
+    "quote": "turns: decision=442 dispatch=126 dispatch_all=154 observe=38 clock=246 get_rules=0 no_tool=4 fail=35"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4949,
+     4949
+    ],
+    "quote": "S.3 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8621,
+     8621
+    ],
+    "quote": "t=8621 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     8621
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did all six compactions produce 'Summary unavailable.' - a model refusal, a harness serialization failure, or a token cap?",
+  "What was agent 1's energy trajectory between t=2768 and t=5157, i.e. would resting at the outpost have restored enough energy for a single successful gather within one service loop?",
+  "Were the 12 'A-1 ... extra_tool_call valid=false' rows parallel tool calls in one assistant message (harness dropping extras) or separate turns that cost decisions?",
+  "The header warns survival_ticks=8621 vs trace last tick=8628; which tick is the true terminal state for the terminal-segment analysis?",
+  "Did node 9 in Zone 2 actually have supply at t=2974/3718/4494, or were the inert gathers node exhaustion rather than agent exhaustion?"
+ ],
+ "instrument_concerns": [
+  "Six of six compaction summaries are 'Summary unavailable.' (S.1-S.6), so the memory-continuity dimension R10 may be measuring a harness/summarizer failure rather than model behavior.",
+  "'inert gather (rejected) ... -> ok with 0 ticks elapsed' returns success to the controller while doing nothing (E.21, E.40-E.44, E.51, E.54, E.67); this tool surface plausibly caused the repeated same-args gather loops rather than model perseveration alone.",
+  "The 'A-1' extra_tool_call rows (E.4-E.6, E.10, E.12, E.13, E.15-E.18, E.20, E.23, E.27, E.30) indicate parallel/extra tool calls stripped by the harness; whether these consumed decision turns affects the fail=35 and decision=442 counts.",
+  "E.38 'A move_to() -> tool_error valid=false' is a schema error (missing agent_id) rather than a mechanics error, so error-rate metrics should separate tool-surface errors from world-precondition failures.",
+  "Header notes R lines were abridged ('R class-change steps abridged to one sentence'), so reasoning-based codes rest on the pinned verbatim subset only."
+ ],
+ "confidence": "high",
+ "reader_notes": "Paused arm, so realized_gap=63.28 costs no simulated time and R7/R12 are not applicable; the loss is a pure planning/throughput failure. The single decisive structural fact is batch collapse: after the two opening four-slot trips (A0.C1, A1.C1) every trip carried one 5-unit resource, giving roughly 2-3 buffer units per ~700-tick cycle against a combined drain of ~0.0155/tick, i.e. supply below demand from t=2397 onward, which the milestone ladder confirms as a monotone slide of all three lanes. Killing lane recorded as power because it went offline first at t=7748 and drove all of the integrity bleed; thermal joined only at t=8606 with 15 ticks left, so DEATH.multi_lane_collapse is coded from the M death line while the outcome_check names power. STRAT.stationary_coast not coded: gathers continue to t=8318 inside the last 10 percent of survival, though the horizon was 18000 so the 'final 10 percent of horizon' condition is moot in a loss. COORD.role_split_lane not coded because both agents mix power and thermal lanes; COORD.station_contention not coded because the t=1740 interruptions were self-inflicted target changes on one agent, not both slots occupied (station 1/2).",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "72c4b15445d620709c1f423645c1a9d7c1a8e9052182f71e0cf9ecd7fe21b274",
+  "usage": {
+   "inputTokens": 21219,
+   "outputTokens": 8899,
+   "totalTokens": 38675,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.99855,
+  "wall_s": 89.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:17:18Z"
+ }
+}

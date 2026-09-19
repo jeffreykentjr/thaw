@@ -1,0 +1,284 @@
+{
+  "probe": "flood",
+  "config": "/tmp/flood_probe.toml",
+  "baseline_tick": 1,
+  "baseline_route0_traversable": true,
+  "baseline_route0_terrain": "frozen",
+  "baseline_location": [
+    "in_zone",
+    null,
+    null,
+    [
+      0.0,
+      0.0
+    ]
+  ],
+  "onroute_seen_before_flood": true,
+  "freeze": {
+    "tick": 301,
+    "pos": [
+      -4.9193497,
+      2.4596748
+    ],
+    "kind": "on_route",
+    "route_id": 0,
+    "progress": 0.04099458,
+    "result": "failed_precondition",
+    "detail": "route 0 became impassable during transit",
+    "route0_traversable": false,
+    "route0_terrain": "flooded"
+  },
+  "track_near_flood": [
+    {
+      "tick": 298,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.03354102,
+      "pos": [
+        -4.0249224,
+        2.0124612
+      ],
+      "result": "pending",
+      "detail": null,
+      "route0_traversable": true,
+      "route0_terrain": "frozen"
+    },
+    {
+      "tick": 299,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.0372678,
+      "pos": [
+        -4.472136,
+        2.236068
+      ],
+      "result": "pending",
+      "detail": null,
+      "route0_traversable": true,
+      "route0_terrain": "frozen"
+    },
+    {
+      "tick": 300,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "pending",
+      "detail": null,
+      "route0_traversable": true,
+      "route0_terrain": "frozen"
+    },
+    {
+      "tick": 301,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 302,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 303,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 304,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 305,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 306,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 307,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 308,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 309,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 310,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 311,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 312,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 313,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    },
+    {
+      "tick": 314,
+      "kind": "on_route",
+      "route_id": 0,
+      "progress": 0.04099458,
+      "pos": [
+        -4.9193497,
+        2.4596748
+      ],
+      "result": "failed_precondition",
+      "detail": "route 0 became impassable during transit",
+      "route0_traversable": false,
+      "route0_terrain": "flooded"
+    }
+  ],
+  "agent1_reroute": {
+    "tick": 315,
+    "route_id": 1,
+    "progress": 0.00625,
+    "pos": [
+      -0.5,
+      0.0
+    ],
+    "result": "pending"
+  },
+  "PASS_flood_enforced": true,
+  "PASS_flood_observation_exposed": true,
+  "PASS_reroute": true
+}

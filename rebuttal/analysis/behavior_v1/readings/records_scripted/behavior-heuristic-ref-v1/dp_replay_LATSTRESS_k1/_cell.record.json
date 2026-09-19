@@ -1,0 +1,243 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds 1-3)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "the digest supplied is a cell-level aggregate across seeds with no per-tick trace, event log, controller-turn, or summary sections available for behavioral coding.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 seed=1 outcome=win first_offline=None deposits={'2000': 72, '4000': 121, '8000': 121, '3500': 121} cycle_med=223 idle=1.247"
+    }
+   ]
+  }
+ ],
+ "narrative": "This digest reports only a cell-level aggregate for the dp_replay_LATSTRESS_k1 configuration, with all three seeds reaching the horizon at t=3500 with no offline lanes recorded across the run. Deposit counts plateau by t=3500 at 121 and stay flat through t=8000 (a value beyond the stated horizon, suggesting a reporting artifact), which cannot be reconciled without the underlying trace. The median cycle length of 223t and idle fraction of 1.247 are identical across all three seeds, indicating either perfectly deterministic replay behavior or an aggregation that collapsed seed-level variance. No event log, controller-turn table, or narrative summary is present, so no tick-level behavior (gathers, deposits, dispatch decisions) can be cited beyond t=0 and t=3500 as reported in the aggregate lines.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   3500
+  ],
+  "what": "no notable failure is evidenced in this digest",
+  "why": "the aggregate reports zero errors and all three seeds winning with no offline lane, and no event log is present to identify any mechanics failure"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_plateau_consistency",
+   "definition": "check whether deposits-by-tick values beyond the stated horizon (e.g. t=4000, t=8000 in a horizon=3500 config) reflect a reporting bug versus genuine post-horizon continuation",
+   "why": "the digest shows deposits reported at t=4000 and t=8000 identical to t=3500 despite horizon=3500, an inconsistency worth flagging computationally",
+   "evidence_ticks": [
+    3500,
+    4000,
+    8000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 idle fraction median: 1.247"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cycle-length median (median of per-seed medians): 223t"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cell=behavior-heuristic-ref-v1/dp_replay_LATSTRESS_k1 seeds=3 errors=0 config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 cycle-length median (median of per-seed medians): 223t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why do deposits-by-tick include values at t=4000 and t=8000 when the stated horizon is 3500?",
+  "What are the per-agent cycle tables, event logs, and controller-turn counts underlying this aggregate?",
+  "Is the idle fraction of 1.247 a per-agent or combined value, and how was it computed given it exceeds 1.0?",
+  "Are all three seeds truly identical in cycle_med and idle, or is this a display rounding/aggregation artifact?"
+ ],
+ "instrument_concerns": [
+  "The digest is a cell-level aggregate only; no per-tick trace, event log (E.*), controller-turn (C) counts, compaction summaries (S), or reasoning (R) sections were provided, preventing citation-level coding of most codebook items and rubric dimensions.",
+  "Deposits-by-tick reporting values at t=4000 and t=8000 despite a stated horizon of t=3500 suggests a possible instrumentation or aggregation bug in the digest generation.",
+  "Idle fraction median of 1.247 (a value above 1.0) is not clearly interpretable without knowing the normalization basis, raising a possible metric definition or scaling issue in the harness."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest contains only the cell aggregate (section A) with no T, E, C, S, R, or X sections. Coding is therefore extremely limited: almost every rubric dimension and most codebook codes cannot be evidenced from tick-level behavior and are marked not_applicable. The three per-seed lines are identical in every reported field, which itself may indicate that the digest generator collapsed seed variance or that this reflects genuine determinism in dp_replay at k1. No agent-level (A0/A1) cycle segments or event ids appear in this digest, so coverage_attestation lists only the aggregate block.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5a5c6ec50e805e0dd15948ad207eb1f6fbabb31da3f36ea7f6cd878deba97399",
+  "usage": {
+   "inputTokens": 463,
+   "outputTokens": 3086,
+   "totalTokens": 12106,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05025,
+  "wall_s": 27.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:03:46Z"
+ }
+}

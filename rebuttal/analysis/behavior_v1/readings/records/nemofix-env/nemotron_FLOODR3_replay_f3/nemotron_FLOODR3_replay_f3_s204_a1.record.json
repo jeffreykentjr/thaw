@@ -1,0 +1,538 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_replay_f3/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5593,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      1887,
+      2627
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      3239,
+      4150
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      48,
+      1886
+     ],
+     "quote": "gather x3 CryoCrystalx3 cryo 15u"
+    },
+    {
+     "ticks": [
+      1887,
+      2627
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      2628,
+      3404
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      5593,
+      5593
+     ],
+     "quote": "t=5593 DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5465,
+      5465
+     ],
+     "quote": "A0 gather(resource_type=GeothermalOre) -> failed_precondition [deposited 3 FuelRod] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4014,
+      4991
+     ],
+     "quote": "thermal OFFLINE 977t | at onset: A0 Z0 process, A1 R3>Z0@0.55 move:pending"
+    },
+    {
+     "ticks": [
+      5599,
+      5593
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 R0 move, A1 R1>Z2@0.01 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      4014,
+      4991
+     ],
+     "quote": "thermal OFFLINE 977t | at onset: A0 Z0 process, A1 R3>Z0@0.55 move:pending"
+    },
+    {
+     "ticks": [
+      5599,
+      5593
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      5050,
+      5050
+     ],
+     "quote": "route R3 traversable True->False"
+    },
+    {
+     "ticks": [
+      5599,
+      5599
+     ],
+     "quote": "Route 3 (Z0<->Z3) is FLOODED and impassable, blocking direct access to zones 3 and 4 (CryoCrystal-rich areas)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      4697,
+      4697
+     ],
+     "quote": "A1 observe() -> ok +23t [T 0.00 P 12.49 B 9.20]"
+    },
+    {
+     "ticks": [
+      3743,
+      3929
+     ],
+     "quote": "t=3743-3929 longest consecutive observe run: 16 turns, 186 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      3743,
+      3929
+     ],
+     "quote": "t=3743-3929 longest consecutive observe run: 16 turns, 186 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3547,
+      3547
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition valid=false | at R4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      77,
+      77
+     ],
+     "quote": "I notice there's an issue - agent 1 seems to have incorrectly joined agent 0 on route 3 instead of going to zone 4 via route R4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1839,
+      1839
+     ],
+     "quote": "The core strategy of prioritizing the shortest-run subsystem (power) is working."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      3637,
+      3637
+     ],
+     "quote": "Agent 1: Currently en route to zone 4 (0.661 progress on route 4) to gather CryoCrystal. Recently attempted to gather prematurely while still in transit, learning that agents must be IN a zone to gather resources."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1839,
+      1839
+     ],
+     "quote": "Monitor thermal subsystem next (buffer ~11.13, drain 0.005/tick) as it may become limiting"
+    },
+    {
+     "ticks": [
+      3671,
+      3671
+     ],
+     "quote": "A0 gather(resource_type=CryoCrystal) -> started +24t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1527,
+      1527
+     ],
+     "quote": "t=1527 thermal first < 25% of max (12.37/50)"
+    },
+    {
+     "ticks": [
+      4014,
+      4014
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 R3>Z0@0.55 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5593
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={0: 1, 1: 3, 3: 1} lane_mix={'power': 6}"
+    },
+    {
+     "ticks": [
+      0,
+      5593
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 3, 3: 1} lane_mix={'power': 5, 'thermal': 1}"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.cascade_near_death_recovery",
+   "definition": "all three subsystem buffers approach zero nearly simultaneously, integrity collapses to near zero, then one lane is barely recovered while integrity stays critically low.",
+   "evidence": [
+    {
+     "ticks": [
+      5599,
+      5599
+     ],
+     "quote": "We suffered a near-catastrophic cascade failure where all three subsystems approached zero simultaneously, driving integrity down to 0.34/100."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a correct runway calculation prioritizing power at t=47, and both agents ran full 3-slot CryoCrystal batches through t=1886, but from t=1887 onward trips shrank to single-slot gathers as thermal quietly starved unattended. Thermal crossed below 25% at t=1527 and below 10% at t=3031 while all attention stayed on power, going fully offline at t=4014 and triggering a 977-tick outage that only ended at t=4991 after an emergency GeothermalOre detour. Just as thermal recovered, route 3 flooded at t=5050, stranding both agents' only supply lane and leaving integrity at 0.34/100 per the S.3 summary at t=5599. The final dispatches show a scramble to zones 1/2 for GeothermalOre (t=5508, t=5558) that arrived too late: thermal went offline again at t=5599 with integrity at 0.00, killing the episode at t=5593/5599.",
+ "notable_failure": {
+  "ticks": [
+   1527,
+   4014
+  ],
+  "what": "Thermal buffer was never served despite crossing 25% at t=1527 and 10% at t=3031, while both agents continued the power-focused CryoCrystal loop until thermal hit zero and went offline at t=4014.",
+  "why": "The compaction summaries at t=1839 and t=3637 explicitly flagged thermal as an emerging concern ('may become limiting', 'may become critical soon') but next-step dispatches kept both agents on the power lane, and no gather for GeothermalOre was issued until after the thermal outage had already begun."
+ },
+ "turning_point_tick": 4014,
+ "metric_ideas": [
+  {
+   "name": "lane_warning_to_action_lag",
+   "definition": "ticks between a compaction summary naming a lane as at-risk and the first dispatch actually serving that lane, computed from S-section text and the T/X dispatch logs",
+   "why": "S.1 (t=1839) and S.2 (t=3637) both flagged thermal risk but the first thermal-serving dispatch didn't occur until t=4130 (after offline), showing a large warning-to-action gap that predicted the cascade",
+   "evidence_ticks": [
+    1839,
+    3637,
+    4130
+   ]
+  },
+  {
+   "name": "cascade_recovery_margin",
+   "definition": "minimum integrity value reached during a recovery from single-lane offline, from M integrity lines",
+   "why": "integrity fell to 0.3 at t=5097 during the first recovery, leaving essentially no buffer before the second thermal offline killed the run at t=5599",
+   "evidence_ticks": [
+    5097,
+    5599
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4014,
+     4014
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 process, A1 R3>Z0@0.55 move:pending"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1887,
+     2627
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1527,
+     1527
+    ],
+    "quote": "t=1527 thermal first < 25% of max (12.37/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5593
+    ],
+    "quote": "deposits by 2000/4000/8000/final=6/9/11/11"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5593
+    ],
+    "quote": "idle=3562t (63.7% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     5593
+    ],
+    "quote": "A1 SUMMARY cycles=5 slots/trip={0: 1, 1: 3, 3: 1} lane_mix={'power': 5, 'thermal': 1}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3743,
+     3929
+    ],
+    "quote": "t=3743-3929 longest consecutive observe run: 16 turns, 186 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5097,
+     5097
+    ],
+    "quote": "I can see from the visible_routes that **route 3 is now flooded** (traversable: false, terrain: flooded)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2176,
+     2176
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3637,
+     3637
+    ],
+    "quote": "I have established a stable resource loop to maintain the outpost's power subsystem, which had the shortest runway."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5593,
+     5593
+    ],
+    "quote": "t=5593 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5593
+    ],
+    "quote": "config=flood_r3bypass_1x arm=replay 8.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the flood at t=5000-7200 (per header) the same event as the R3 traversable False flag at t=5050, and did the controller ever attempt the z0->z5->z3 bypass route (route 7)?",
+  "Why did the controller never dispatch a GeothermalOre gather before thermal actually went offline at t=4014, despite two prior summaries flagging thermal risk?",
+  "Was the second thermal offline at t=5599 truly instantaneous with death, or did the trace show any further recovery attempt beyond horizon truncation (survival_ticks=5593 vs trace last tick=5599 per WARNING)?"
+ ],
+ "instrument_concerns": [
+  "Header WARNING notes a mismatch: 'WARNING summary survival_ticks=5593 vs trace last tick=5599', so terminal tick reporting is slightly inconsistent between summary and trace.",
+  "Multiple extra_tool_call entries attributed to agent -1 (A-1) at t=3647, t=3720, t=5465, t=5508 suggest harness-side duplicate or phantom dispatches rather than model-issued actions.",
+  "A provider truncation event occurs at t=5097 ('provider_response -> truncated_output_retry status=incomplete/max_output_tokens') during the critical recovery window, which may have degraded the model's situational awareness right before the fatal second thermal offline."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane-neglect death: power was correctly identified and served from t=47 onward, but thermal was left unserved despite two compaction summaries naming it as an emerging risk, leading to a first offline at t=4014-4991, a narrow recovery to integrity 0.3, and then a fatal second thermal offline at t=5599 compounded by the route-3 flood cutting off the established CryoCrystal supply chain just as the agents needed to rebuild all three buffers.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "02ef4316746a118c0638d420197f777bf3bdefcc4e82fd4f3d61a1e05e5afc35",
+  "usage": {
+   "inputTokens": 24170,
+   "outputTokens": 5585,
+   "totalTokens": 46229,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.33436,
+  "wall_s": 47.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:00:06Z"
+ }
+}

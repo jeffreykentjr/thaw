@@ -1,0 +1,686 @@
+{
+  "arms": [
+    {
+      "episodes": [
+        {
+          "attempt": 1,
+          "cache_mode": "off",
+          "cached_fraction": 0.7900527941449628,
+          "cadence_arm": "replay_f1",
+          "calls": 2406,
+          "censored": false,
+          "clock_turns": 0,
+          "condition_id": "terra_L1_replay_f1",
+          "conversation_mode": "chained",
+          "cost_usd": 37.56251312,
+          "cost_usd_legacy_flat": 118.20310250000001,
+          "decision_efficiency": 0.12307692307692308,
+          "decision_turns": 2405,
+          "deposits_by_2000": 4,
+          "deposits_by_4000": 11,
+          "deposits_by_8000": 24,
+          "deposits_final": 26,
+          "deposits_trace_total": 26,
+          "dispatch_turns": 296,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1352.9,
+          "latency_p95_ms": 3473.4,
+          "latency_replay_total_ticks": 8651,
+          "mechanics_in_system_prompt": false,
+          "metrics_path": "rebuttal/runs/instrument_equivalence_v1/A_replay/terra_L1_replay_f1/metrics/terra_L1_replay_f1_s101_a1.bin",
+          "observe_turns": 2051,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 300,
+          "seed": 101,
+          "survival_fraction": 0.5002777777777778,
+          "survival_ticks": 9005,
+          "ticks_per_call": 3.5955943474646714,
+          "tokens_cache_write": 9752970,
+          "tokens_cached": 36719531,
+          "tokens_completion": 200982,
+          "tokens_prompt": 46477313,
+          "trace_path": "rebuttal/runs/instrument_equivalence_v1/A_replay/terra_L1_replay_f1/traces/terra_L1_replay_f1_s101_a1.jsonl"
+        }
+      ],
+      "infra_excluded": [],
+      "label": "A",
+      "run_dir": "rebuttal/runs/instrument_equivalence_v1/A_replay"
+    },
+    {
+      "episodes": [
+        {
+          "attempt": 1,
+          "cache_mode": "explicit",
+          "cached_fraction": 0.8595696115845185,
+          "cadence_arm": "replay_f1",
+          "calls": 3295,
+          "censored": false,
+          "clock_turns": 0,
+          "condition_id": "terra_L1_replay_f1",
+          "conversation_mode": "stateless",
+          "cost_usd": 23.60398018,
+          "cost_usd_legacy_flat": 91.00838499999999,
+          "decision_efficiency": 0.106318347509113,
+          "decision_turns": 3292,
+          "deposits_by_2000": 4,
+          "deposits_by_4000": 9,
+          "deposits_by_8000": 25,
+          "deposits_final": 33,
+          "deposits_trace_total": 33,
+          "dispatch_turns": 350,
+          "infra_excluded": false,
+          "is_replay": true,
+          "latency_p50_ms": 1186.9,
+          "latency_p95_ms": 3110.2,
+          "latency_replay_total_ticks": 10477,
+          "mechanics_in_system_prompt": true,
+          "metrics_path": "rebuttal/runs/instrument_equivalence_v1/C_replay/terra_L1_replay_f1/metrics/terra_L1_replay_f1_s101_a1.bin",
+          "observe_turns": 2884,
+          "outcome": "loss",
+          "output_cap_retries": 0,
+          "resets": 411,
+          "seed": 101,
+          "survival_fraction": 0.6044444444444445,
+          "survival_ticks": 10880,
+          "ticks_per_call": 3.1796661608497723,
+          "tokens_cache_write": 4968186,
+          "tokens_cached": 30450434,
+          "tokens_completion": 244536,
+          "tokens_prompt": 35425210,
+          "trace_path": "rebuttal/runs/instrument_equivalence_v1/C_replay/terra_L1_replay_f1/traces/terra_L1_replay_f1_s101_a1.jsonl"
+        }
+      ],
+      "infra_excluded": [],
+      "label": "C",
+      "run_dir": "rebuttal/runs/instrument_equivalence_v1/C_replay"
+    }
+  ],
+  "comparisons": {
+    "C": {
+      "behavior": {
+        "metrics": {
+          "clock_turns": {
+            "max_diff": 0,
+            "mean_diff": 0,
+            "min_diff": 0,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 0,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 0,
+            "sign_flip_p": "n/a"
+          },
+          "decision_efficiency": {
+            "max_diff": -0.01675857556781009,
+            "mean_diff": -0.01675857556781009,
+            "min_diff": -0.01675857556781009,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 0.106318347509113,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -0.01675857556781009,
+                "reference": 0.12307692307692308,
+                "rel_diff": -0.13616342648845697,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "decision_turns": {
+            "max_diff": 887,
+            "mean_diff": 887,
+            "min_diff": 887,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 3292,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 887,
+                "reference": 2405,
+                "rel_diff": 0.36881496881496884,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_by_2000": {
+            "max_diff": 0,
+            "mean_diff": 0,
+            "min_diff": 0,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 4,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0,
+                "reference": 4,
+                "rel_diff": 0.0,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 0,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_by_4000": {
+            "max_diff": -2,
+            "mean_diff": -2,
+            "min_diff": -2,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 9,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -2,
+                "reference": 11,
+                "rel_diff": -0.18181818181818182,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_by_8000": {
+            "max_diff": 1,
+            "mean_diff": 1,
+            "min_diff": 1,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 25,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 1,
+                "reference": 24,
+                "rel_diff": 0.041666666666666664,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "deposits_final": {
+            "max_diff": 7,
+            "mean_diff": 7,
+            "min_diff": 7,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 33,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 7,
+                "reference": 26,
+                "rel_diff": 0.2692307692307692,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "dispatch_turns": {
+            "max_diff": 54,
+            "mean_diff": 54,
+            "min_diff": 54,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 350,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 54,
+                "reference": 296,
+                "rel_diff": 0.18243243243243243,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "observe_turns": {
+            "max_diff": 833,
+            "mean_diff": 833,
+            "min_diff": 833,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 2884,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 833,
+                "reference": 2051,
+                "rel_diff": 0.4061433447098976,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "survival_fraction": {
+            "max_diff": 0.10416666666666663,
+            "mean_diff": 0.10416666666666663,
+            "min_diff": 0.10416666666666663,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 0.6044444444444445,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0.10416666666666663,
+                "reference": 0.5002777777777778,
+                "rel_diff": 0.2082176568573014,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "survival_ticks": {
+            "max_diff": 1875,
+            "mean_diff": 1875,
+            "min_diff": 1875,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 10880,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 1875,
+                "reference": 9005,
+                "rel_diff": 0.2082176568573015,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          }
+        },
+        "missing_in_arm": [],
+        "missing_in_reference": [],
+        "pairs": [
+          [
+            "terra_L1_replay_f1",
+            101
+          ]
+        ],
+        "unpaired_infra": []
+      },
+      "instrument": {
+        "metrics": {
+          "cached_fraction": {
+            "max_diff": 0.06951681743955573,
+            "mean_diff": 0.06951681743955573,
+            "min_diff": 0.06951681743955573,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 0.8595696115845185,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0.06951681743955573,
+                "reference": 0.7900527941449628,
+                "rel_diff": 0.08799009123787802,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "calls": {
+            "max_diff": 889,
+            "mean_diff": 889,
+            "min_diff": 889,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 3295,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 889,
+                "reference": 2406,
+                "rel_diff": 0.3694929343308396,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "cost_usd": {
+            "max_diff": -13.958532939999998,
+            "mean_diff": -13.958532939999998,
+            "min_diff": -13.958532939999998,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 23.60398018,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -13.958532939999998,
+                "reference": 37.56251312,
+                "rel_diff": -0.3716080682729356,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "cost_usd_legacy_flat": {
+            "max_diff": -27.194717500000024,
+            "mean_diff": -27.194717500000024,
+            "min_diff": -27.194717500000024,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 91.00838499999999,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -27.194717500000024,
+                "reference": 118.20310250000001,
+                "rel_diff": -0.2300677133241915,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "latency_p50_ms": {
+            "max_diff": -166.0,
+            "mean_diff": -166.0,
+            "min_diff": -166.0,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 1186.9,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -166.0,
+                "reference": 1352.9,
+                "rel_diff": -0.12269938650306747,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "latency_p95_ms": {
+            "max_diff": -363.2000000000003,
+            "mean_diff": -363.2000000000003,
+            "min_diff": -363.2000000000003,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 3110.2,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -363.2000000000003,
+                "reference": 3473.4,
+                "rel_diff": -0.10456613116830779,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "output_cap_retries": {
+            "max_diff": 0,
+            "mean_diff": 0,
+            "min_diff": 0,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 0,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 0,
+                "reference": 0,
+                "rel_diff": null,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 0,
+            "sign_flip_p": "n/a"
+          },
+          "resets": {
+            "max_diff": 111,
+            "mean_diff": 111,
+            "min_diff": 111,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 411,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 111,
+                "reference": 300,
+                "rel_diff": 0.37,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_cache_write": {
+            "max_diff": -4784784,
+            "mean_diff": -4784784,
+            "min_diff": -4784784,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 4968186,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -4784784,
+                "reference": 9752970,
+                "rel_diff": -0.4905976333363068,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_cached": {
+            "max_diff": -6269097,
+            "mean_diff": -6269097,
+            "min_diff": -6269097,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 30450434,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -6269097,
+                "reference": 36719531,
+                "rel_diff": -0.17072922309383526,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_completion": {
+            "max_diff": 43554,
+            "mean_diff": 43554,
+            "min_diff": 43554,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 244536,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 43554,
+                "reference": 200982,
+                "rel_diff": 0.21670597366928382,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "tokens_prompt": {
+            "max_diff": -11052103,
+            "mean_diff": -11052103,
+            "min_diff": -11052103,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 35425210,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -11052103,
+                "reference": 46477313,
+                "rel_diff": -0.23779565311789863,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          }
+        },
+        "missing_in_arm": [],
+        "missing_in_reference": [],
+        "pairs": [
+          [
+            "terra_L1_replay_f1",
+            101
+          ]
+        ],
+        "unpaired_infra": []
+      },
+      "replay": {
+        "metrics": {
+          "latency_p50_ms": {
+            "max_diff": -166.0,
+            "mean_diff": -166.0,
+            "min_diff": -166.0,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 1186.9,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -166.0,
+                "reference": 1352.9,
+                "rel_diff": -0.12269938650306747,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "latency_replay_total_ticks": {
+            "max_diff": 1826,
+            "mean_diff": 1826,
+            "min_diff": 1826,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 10477,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": 1826,
+                "reference": 8651,
+                "rel_diff": 0.2110738642931453,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          },
+          "ticks_per_call": {
+            "max_diff": -0.41592818661489916,
+            "mean_diff": -0.41592818661489916,
+            "min_diff": -0.41592818661489916,
+            "n": 1,
+            "per_pair": [
+              {
+                "arm": 3.1796661608497723,
+                "condition_id": "terra_L1_replay_f1",
+                "diff": -0.41592818661489916,
+                "reference": 3.5955943474646714,
+                "rel_diff": -0.11567717223389752,
+                "seed": 101
+              }
+            ],
+            "same_sign_count": 1,
+            "sign_flip_p": "n/a"
+          }
+        },
+        "missing_in_arm": [],
+        "missing_in_reference": [],
+        "pairs": [
+          [
+            "terra_L1_replay_f1",
+            101
+          ]
+        ],
+        "unpaired_infra": []
+      },
+      "replay_latency": {
+        "arm_p50_ms": 1186.9,
+        "n_pairs": 1,
+        "reference_p50_ms": 1352.9,
+        "shift_fraction": -0.12269938650306747,
+        "threshold": 0.15,
+        "verdict": "PASS"
+      },
+      "verdict": {
+        "checks": {
+          "decision_efficiency": {
+            "all_exceed_threshold": false,
+            "all_same_sign": true,
+            "kind": "abs",
+            "magnitudes": [
+              0.01675857556781009
+            ],
+            "min_pairs": 3,
+            "n": 1,
+            "notes": [],
+            "threshold": 0.1,
+            "verdict": "INSUFFICIENT_PAIRS (n=1)"
+          },
+          "deposits_by_4000": {
+            "all_exceed_threshold": false,
+            "all_same_sign": true,
+            "kind": "rel",
+            "magnitudes": [
+              0.18181818181818182
+            ],
+            "min_pairs": 3,
+            "n": 1,
+            "notes": [],
+            "threshold": 0.25,
+            "verdict": "INSUFFICIENT_PAIRS (n=1)"
+          },
+          "deposits_by_8000": {
+            "all_exceed_threshold": false,
+            "all_same_sign": true,
+            "kind": "rel",
+            "magnitudes": [
+              0.041666666666666664
+            ],
+            "min_pairs": 3,
+            "n": 1,
+            "notes": [],
+            "threshold": 0.25,
+            "verdict": "INSUFFICIENT_PAIRS (n=1)"
+          },
+          "survival_fraction": {
+            "all_exceed_threshold": true,
+            "all_same_sign": true,
+            "kind": "abs",
+            "magnitudes": [
+              0.10416666666666663
+            ],
+            "min_pairs": 3,
+            "n": 1,
+            "notes": [],
+            "threshold": 0.1,
+            "verdict": "INSUFFICIENT_PAIRS (n=1)"
+          }
+        },
+        "min_pairs": 3,
+        "verdict": "INSUFFICIENT_PAIRS (n=1)"
+      }
+    }
+  },
+  "min_pairs": 3,
+  "reference": "A",
+  "reference_is_replay": true,
+  "rules": "default",
+  "ticks": [
+    2000,
+    4000,
+    8000
+  ]
+}

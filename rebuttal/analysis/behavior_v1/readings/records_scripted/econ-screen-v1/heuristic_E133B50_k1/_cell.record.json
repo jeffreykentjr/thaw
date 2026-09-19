@@ -1,0 +1,230 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 14032,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A.cell_aggregate"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14032
+     ],
+     "quote": "t=0-14032 first-offline-lane histogram: power:30"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      14032
+     ],
+     "quote": "t=0-14032 cycle-length median (median of per-seed medians): 492t"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "This is a cell aggregate over 30 seeds of the K1 heuristic on E133B50, all of which ended in loss at t=14032 with power as the first-offline lane in every seed (t=0-14032). Deposit accumulation followed an identical median trajectory across seeds, reaching 20 by t=2000, 40 by t=4000, 65 by t=8000, and 89 by t=18000, though the episode terminated at t=14032 before the horizon of 18000. Idle fraction stayed at 0.000 throughout (t=0-14032), indicating the heuristic kept both agents continuously active with no observed slack. The uniform outcome and identical per-seed statistics across all 30 seeds suggest a deterministic or near-deterministic policy driving every seed to the same power-lane failure at the same tick.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   14032
+  ],
+  "what": "All 30 seeds lost with power as the first-offline lane at t=14032, despite zero idle time and identical deposit cadence across runs.",
+  "why": "The digest shows the heuristic policy consistently under-servicing the power lane relative to its drain rate, driving it offline before the 18000-tick horizon in every seed with no variance, per the first-offline-lane histogram showing power:30 of 30."
+ },
+ "turning_point_tick": 14032,
+ "metric_ideas": [
+  {
+   "name": "power_lane_deficit_rate",
+   "definition": "difference between power drain rate and cumulative power deposits over time, computed from the deposits-by-tick median series and known drain_rate constants",
+   "why": "the cell aggregate shows uniform power-lane failure across all 30 seeds at the same tick, suggesting a systematic deposit-to-drain mismatch on this lane that a rate metric would quantify directly",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 first-offline-lane histogram: power:30"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 wins=0 losses=30"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 cycle-length median (median of per-seed medians): 492t"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 cell=econ-screen-v1/heuristic_E133B50_k1 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 cell=econ-screen-v1/heuristic_E133B50_k1 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 cell=econ-screen-v1/heuristic_E133B50_k1 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 errors=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 cell=econ-screen-v1/heuristic_E133B50_k1 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     14032
+    ],
+    "quote": "t=0-14032 cell=econ-screen-v1/heuristic_E133B50_k1 seeds=30 errors=0 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the actual power drain rate versus deposit rate per tick that produced identical failure at t=14032 across all 30 seeds?",
+  "Were there per-agent cycle tables (T) or event logs (E) available for any individual seed to confirm batch size, idle spans, or specific deposit timing?",
+  "Is the deposits-by-tick median at t=18000 (89) consistent with the terminal tick of 14032, or does it reflect a different aggregation window than the survival table?",
+  "Why is errors=0 reported despite a 100% loss rate -- does 'errors' refer only to harness/tooling errors rather than gameplay failures?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate summary (A section only) with no per-seed cycle tables (T), event logs (E), controller turn use (C), or compaction summaries (S); most codebook evidence requirements (STRAT, COORD, TURN, ERR, ADAPT, LAT, META) cannot be assessed at this granularity.",
+  "The deposits-by-tick median column includes a '18000' bucket even though the reported terminal_tick/survival max is 14032, suggesting the deposit table may be computed against a different or padded time axis than the survival table.",
+  "Identical per-seed statistics (cycle_med=492, idle=0.000, same deposit dict) across all 30 seeds raise the possibility that this is a scripted/deterministic policy with no seed-driven variance, or that the digest itself is truncated/replicated rather than showing genuine per-seed distinctness."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is a highly aggregated cell-level summary rather than a single-episode trace; it lacks the A<agent>.C<n> cycle rows, E.<n> events, C controller-turn counts, S summaries, or R reasoning that most codebook codes and several rubric dimensions require. Coverage attestation reflects only the one 'A. CELL AGGREGATE' segment type present. Codes and rubric verdicts above are necessarily coarse, drawn only from the aggregate outcome, first-offline histogram, deposit medians, cycle-length median, and idle-fraction median.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e41e258c216ea74d4ee1c6f8015e59579c8ea84730c4c6cccdfd7d9bc982ed68",
+  "usage": {
+   "inputTokens": 2386,
+   "outputTokens": 2924,
+   "totalTokens": 13867,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05359,
+  "wall_s": 26.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:40Z"
+ }
+}

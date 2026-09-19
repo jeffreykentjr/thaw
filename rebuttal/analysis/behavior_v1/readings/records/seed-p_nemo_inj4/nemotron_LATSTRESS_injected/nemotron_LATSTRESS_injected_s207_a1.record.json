@@ -1,0 +1,492 @@
+{
+ "unit_id": "seed-p_nemo_inj4/nemotron_LATSTRESS_injected/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1222,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      63,
+      271
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      272,
+      502
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1222
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 2, 'power': 3} mean_cycle=231t"
+    },
+    {
+     "ticks": [
+      0,
+      1222
+     ],
+     "quote": "A1 SUMMARY cycles=5 slots/trip={1: 5} lane_mix={'thermal': 1, 'power': 4} mean_cycle=227t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      751,
+      1139
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    },
+    {
+     "ticks": [
+      1043,
+      1043
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z3 noop:failed_precondition"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1035,
+      1035
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition valid=false +16t STALE(arrival_bet,age=80) [T 0.14 P 1.78 B 8.56]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.process_off_station",
+   "evidence": [
+    {
+     "ticks": [
+      1035,
+      1035
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3; inv [cryo5,-,-,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=955); STALE basis t=955 showed move in flight, ended ~t=966"
+    },
+    {
+     "ticks": [
+      1043,
+      1043
+     ],
+     "quote": "The process failed because Agent 1 tried to process at Zone 3, but processing can only be done at the outpost (Zone 0). I need to move Agent 1 back to the outpost to process, or have it gather more CryoCrystal first."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1043,
+      1222
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 noop:failed_precondition"
+    },
+    {
+     "ticks": [
+      1093,
+      1222
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 gather:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      955,
+      1006
+     ],
+     "quote": "power OFFLINE 51t | at onset: A0 Z0 process, A1 R3>Z3@0.09 move:pending"
+    },
+    {
+     "ticks": [
+      1093,
+      1222
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 gather:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1222,
+      1222
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1035,
+      1035
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition valid=false +16t STALE(arrival_bet,age=80) [T 0.14 P 1.78 B 8.56]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      1093,
+      1093
+     ],
+     "quote": "A1 observe() -> ok +12t [T 0.00 P 0.00 B 7.93]"
+    },
+    {
+     "ticks": [
+      1216,
+      1216
+     ],
+     "quote": "A1 observe() -> ok +9t [T 0.00 P 0.00 B 6.58]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      922,
+      922
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      62,
+      62
+     ],
+     "quote": "I should start by gathering GeothermalOre for thermal and CryoCrystal for power. Since Zone 1 has both GeothermalOre and XenofloraSample, and Zone 2 has GeothermalOre, I'll send one agent to Zone 1 and another to Zone 2 to gather in parallel."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1043,
+      1043
+     ],
+     "quote": "The process failed because Agent 1 tried to process at Zone 3, but processing can only be done at the outpost (Zone 0). I need to move Agent 1 back to the outpost to process, or have it gather more CryoCrystal first."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_call_stall",
+   "definition": "the controller repeatedly replies with no tool call while integrity/lanes collapse, advancing time without dispatching",
+   "evidence": [
+    {
+     "ticks": [
+      932,
+      932
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 71)"
+    },
+    {
+     "ticks": [
+      1207,
+      1207
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 89)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clear split-lane plan stated at t=62, with A0 assigned thermal via Zone1/2 GeothermalOre and both agents rotating through power via Zone3 CryoCrystal (t=272-1139). Power first drops below 25% at t=608 and below 10% at t=869, going briefly offline at t=955-1006 before a rescue deposit at t=1005 restores it. But thermal, neglected while attention chased power, crosses below 25% at t=740 and below 10% at t=922, then goes offline permanently at t=1043 after A1's process attempt fails on a stale basis at t=1035, where the dispatch carried a STALE(arrival_bet,age=80) flag. Power then relapses offline at t=1093 and both lanes stay offline until death, with integrity collapsing from 90.2 to 0.0 between t=1043 and t=1222 as the controller repeatedly returns no_tool_call responses (t=932, t=975, t=994, t=1019, t=1043, t=1081, t=1115, t=1156, t=1189, t=1207) instead of dispatching corrective actions. The episode ends in a multi-lane collapse at t=1222 with both thermal and power dead.",
+ "notable_failure": {
+  "ticks": [
+   1035,
+   1043
+  ],
+  "what": "A1 attempted to process CryoCrystal using a stale basis (age=80) that assumed it had already reached the outpost; the dispatch failed with failed_precondition and the model only diagnosed the station-location mistake after the fact at t=1043, by which point thermal had already gone offline.",
+  "why": "The controller's decision was based on an observation basis from t=955 showing a move in flight; by the time the process command was issued at t=1035 the actual state (still at Zone 3) had already diverged, producing a wasted 16-tick dispatch during the exact window when thermal's buffer hit zero (t=1043), directly costing the tick margin needed to avert the second offline event."
+ },
+ "turning_point_tick": 1035,
+ "metric_ideas": [
+  {
+   "name": "no_tool_call_burn_ticks",
+   "definition": "sum of tick advances attributable to no_tool_call turns during the terminal segment, from the X step list entries flagged no_tool_call",
+   "why": "this episode shows repeated no_tool_call turns (t=932 through t=1207) each consuming 7-24 ticks without any dispatch while integrity collapsed from 90.2 to 0",
+   "evidence_ticks": [
+    932,
+    975,
+    994,
+    1019,
+    1043,
+    1081,
+    1115,
+    1156,
+    1189,
+    1207
+   ]
+  },
+  {
+   "name": "lane_attention_asymmetry",
+   "definition": "ratio of dispatches serving the currently-most-critical lane versus the other lane in the 200 ticks preceding an offline event",
+   "why": "power received sustained rescue attention (t=751-1139 with deposits) while thermal, whose runway the model estimated shorter at t=62, was left unaddressed until it hit zero at t=1043",
+   "evidence_ticks": [
+    608,
+    740,
+    922,
+    1043
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1043,
+     1222
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z3 noop:failed_precondition"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1222
+    ],
+    "quote": "slots/trip={1: 5}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1043,
+     1043
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z3 noop:failed_precondition"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1222
+    ],
+    "quote": "lane_mix={'thermal': 2, 'power': 3}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1222
+    ],
+    "quote": "idle=976t (79.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1400
+    ],
+    "quote": "dispatch=3 observe=3 wait_for=0 advance_ticks=0 get_rules=0 no_tool=5 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1222
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1035,
+     1035
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> failed_precondition valid=false +16t STALE(arrival_bet,age=80) [T 0.14 P 1.78 B 8.56]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     922,
+     922
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1043,
+     1222
+    ],
+    "quote": "integrity 90.2->0.0 over 13 steps (declining)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1222
+    ],
+    "quote": "mean_cycle=231t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the t=1035 process failure actually issued against A1 while at Zone 3, or did the controller believe A1 had already arrived at Zone 0 based on the STALE basis - what exact tool call arguments were sent?",
+  "What caused the sequence of no_tool_call responses from t=932 onward - was this a model output format failure, context exhaustion after the failed compaction at t=922, or a genuine reasoning stall?",
+  "Did the compaction at t=922 (summary unavailable) coincide with or cause the onset of the no_tool_call streak beginning at t=932?"
+ ],
+ "instrument_concerns": [
+  "Compaction #1 at t=922 produced an unavailable summary (tokens_before=120383), immediately followed by a run of no_tool_call turns starting at t=932, suggesting the compaction event itself may have degraded the model's subsequent tool-calling ability rather than purely be a strategic lapse.",
+  "The STALE basis flag on the t=1035 process dispatch (age=80 ticks) indicates the harness allowed a dispatch computed from a stale world snapshot to be sent and to fail, rather than blocking or refreshing it, which contributed directly to the thermal offline event."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-model, single-seed digest with full X step list and R reasoning trace, so citations are well-supported. The critical causal chain is: power rescued at t=1005-1006, immediate pivot of attention to thermal at t=1019, but a stale-basis process dispatch at t=1035 wastes the margin, thermal goes offline at t=1043, and then a cascade of no_tool_call turns from t=932 onward (overlapping and continuing past the thermal offline) prevents any further effective dispatch, producing multi_lane_collapse by t=1222.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "50be49c9303cb40d5e5f8f8be3d1d3c0f800daa5bb71c48f48b4714b5268bb3f",
+  "usage": {
+   "inputTokens": 19692,
+   "outputTokens": 4824,
+   "totalTokens": 35317,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.28785,
+  "wall_s": 42.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:45:43Z"
+ }
+}

@@ -1,0 +1,487 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4733,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1808,
+      1808
+     ],
+     "quote": "The agents are low on energy (0.0) and still en route to Zone 3."
+    },
+    {
+     "ticks": [
+      3312,
+      3312
+     ],
+     "quote": "The agents are about halfway to Zone 3 (48% progress) but have exhausted their energy (0.0)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      4733,
+      4733
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      3864,
+      4733
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R3>Z0@0.93 move:pending, A1 R3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4719,
+      4720
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending [T 7.95 P 0.00 B 8.94]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      3864,
+      4733
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      3925,
+      3925
+     ],
+     "quote": "A1 move_to(target_zone=3) -> pending STALE(ended,age=611) [T 12.10 P 0.00 B 10.84]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1808,
+      1909
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving x2 (consecutive; first step 84)"
+    },
+    {
+     "ticks": [
+      2629,
+      2629
+     ],
+     "quote": "INTERRUPT A1 move_to retargeted while moving (est arrival t=2727)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      596
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      1192,
+      1626
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4733
+     ],
+     "quote": "A0 SUMMARY cycles=8 slots/trip={0: 5, 1: 3} lane_mix={'thermal': 2, 'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      4733
+     ],
+     "quote": "A1 SUMMARY cycles=8 slots/trip={0: 5, 1: 3} lane_mix={'thermal': 2, 'power': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3312,
+      3312
+     ],
+     "quote": "power first < 10% of max (3.56/50)"
+    },
+    {
+     "ticks": [
+      3924,
+      3924
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending [T 12.10 P 0.00 B 10.85]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1909,
+      1909
+     ],
+     "quote": "Since they're not in the outpost zone, energy regeneration will be very slow (if it happens at all outside the outpost)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1400,
+      1400
+     ],
+     "quote": "**Current Plan:** Shift focus to power subsystem (lowest buffer/highest drain)."
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.energy_death_march_loop",
+   "definition": "The controller repeatedly sends both agents on a full round trip that exhausts energy mid-route, forcing a return to regenerate, without shortening the trip or resting first, repeating the failed pattern several times before death.",
+   "evidence": [
+    {
+     "ticks": [
+      1808,
+      1908
+     ],
+     "quote": "Let me have them reverse course and head back to the outpost to regenerate energy before continuing with the gathering mission."
+    },
+    {
+     "ticks": [
+      3312,
+      3312
+     ],
+     "quote": "Let me turn them around and head back to the outpost immediately to regenerate energy, then try a different strategy."
+    },
+    {
+     "ticks": [
+      4106,
+      4106
+     ],
+     "quote": "Let me turn them around and head back to the outpost to regenerate energy, then try a shorter gathering trip or consider an alternative approach."
+    }
+   ]
+  },
+  {
+   "code": "EMG.instrument_extra_tool_call_noise",
+   "definition": "Repeated harness-level entries labeled as agent -1 extra_tool_call valid=false appearing alongside legitimate dispatches, cluttering the event log without an in-fiction agent.",
+   "evidence": [
+    {
+     "ticks": [
+      1400,
+      1400
+     ],
+     "quote": "A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      4719,
+      4719
+     ],
+     "quote": "A-1 move_to(target_zone=3) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode began with a disciplined single-slot thermal loop at t=2-1191 that raised thermal from 20 to 26, followed by a first power delivery at t=1192-1626 that lifted power from 11.6 to 14.6. From t=1808 onward the controller repeatedly discovered both agents stranded mid-route at zero energy and reversed them to the outpost to regenerate, a pattern that recurred at t=2629, t=3312, and t=4106, each iteration consuming a full ~500-700 tick round trip without any deposit. Power crossed below 10% at t=3312 and went fully offline at t=3864, after which integrity collapsed continuously from 86.8 at t=3864 to 0.0 at t=4733 with no successful power deposit ever landing again. The terminal segment (t=3894-4733) shows the controller still dispatching agents toward Zone 3 for CryoCrystal even as integrity fell from 7.30 to 0.00, ending in death at t=4733 with power as the sole killing lane while thermal (7.83) and biofilter (8.88) remained comparatively higher.",
+ "notable_failure": {
+  "ticks": [
+   1808,
+   4733
+  ],
+  "what": "The controller repeatedly sent both agents on long round trips to Zone 3 that exceeded their energy budget, causing them to strand mid-route, reverse to regenerate, and repeat the cycle at least three more times (t=1808, t=2629, t=3312, t=4106) while power buffer drained to zero and stayed offline until death.",
+  "why": "The controller never shortened the trip, staged an energy reserve before departure, or diversified the lane strategy; each failed attempt cost hundreds of ticks of pure idle/transit time that the power lane's runway (~1645 ticks at t=1400 per the summary) could not absorb, and integrity then bled from 100 to 0 over roughly 869 ticks after the offline transition at t=3864."
+ },
+ "turning_point_tick": 1808,
+ "metric_ideas": [
+  {
+   "name": "energy_gated_trip_abort_count",
+   "definition": "count of cycles where an agent reverses direction mid-transit due to energy exhaustion, derived from cycle table 'ABORTED no gather' entries paired with reasoning mentioning energy 0.0",
+   "why": "This episode shows five aborted round trips (A0.C4-C8, A1.C4-C8) all driven by the same energy exhaustion pattern, directly causing the lane starvation death",
+   "evidence_ticks": [
+    1627,
+    2347,
+    3131,
+    3925,
+    4720
+   ]
+  },
+  {
+   "name": "offline_to_death_integrity_slope",
+   "definition": "rate of integrity decline (points per tick) computed from M integrity lines between first offline tick and death tick",
+   "why": "Integrity fell from 86.8 at t=3864 to 0.0 at t=4733, a steady bleed that could be compared across units to test DEATH.integrity_bleed_slow thresholds",
+   "evidence_ticks": [
+    3864,
+    4733
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3864,
+     4733
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2,
+     596
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3312,
+     3312
+    ],
+    "quote": "power first < 10% of max (3.56/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1624,
+     1625
+    ],
+    "quote": "A0 deposit(slot=1,target=0) -> success [T 23.85 P 14.63 B 16.25]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4733
+    ],
+    "quote": "idle=1251t (26.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:16 A1:16"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4733
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1400,
+     1400
+    ],
+    "quote": "Zones 5 and 6 have resources but they're not accessible yet (thaw level too low)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1808,
+     1909
+    ],
+    "quote": "INTERRUPT A0 move_to retargeted while moving x2 (consecutive; first step 84)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1400,
+     1400
+    ],
+    "quote": "**Current Plan:** Shift focus to power subsystem (lowest buffer/highest drain)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3864,
+     4733
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4733
+    ],
+    "quote": "config=thaw_econ133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Does the raw trace confirm energy regeneration is truly zero outside the outpost, or was the model's stated belief (t=1909) a misreading of the actual regen rule?",
+  "What triggered the repeated A-1 extra_tool_call valid=false entries paired with legitimate agent dispatches at the same tick \u2014 is this a harness duplication artifact?",
+  "Why did the controller not reduce trip length (e.g., target Zone 1's closer GeothermalOre) once energy exhaustion on the longer Zone 3 route became a repeated pattern?"
+ ],
+ "instrument_concerns": [
+  "WARNING summary survival_ticks=4733 vs trace last tick=4742 indicates a small discrepancy between summary and trace horizon.",
+  "Repeated A-1 extra_tool_call valid=false lines throughout the event log appear to be harness-side noise duplicating legitimate CTRL dispatches rather than agent actions.",
+  "R.69 shows garbled/corrupted text output at t=1401 ('\u2026\u2026.\" \u2026\u2026.\" ...') suggesting a possible generation or rendering truncation artifact."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear case of energy mismanagement causing single-lane (power) starvation death in a THAW paused low-effort Nemotron run. The controller correctly diagnosed the power lane as the priority early (t=1400 summary) but repeatedly failed to account for energy budget on the Zone 0-Zone 3 round trip, leading to a cascading pattern of aborted trips (5 for each agent) that consumed the majority of the episode's 4733-tick survival without any further power deposits after t=1624. The zone 5/6 thaw-unlock (R8) was never engaged despite being named early in reasoning.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b71c4e2c5413513301f02996f601653a9275cc8acf35a338bcef1c2b7f4b3d83",
+  "usage": {
+   "inputTokens": 20627,
+   "outputTokens": 4747,
+   "totalTokens": 41848,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.13803,
+  "wall_s": 44.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:00:28Z"
+ }
+}

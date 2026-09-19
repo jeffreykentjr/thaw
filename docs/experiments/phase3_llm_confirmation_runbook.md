@@ -6,6 +6,10 @@ Status: DONE 2026-08-29. All four LLM confirmations ran and merged (R1 #254, R2
 merge. This runbook is retained as the procedure for re-runs and follow-ups (the
 clean R4 agent-count sweep, a like-for-like scripted division_score for R2, a
 per-gather node-id trace field for a true R3 reassignment-lag readout).
+
+Pricing note (2026-09-02): USD figures here are the old flat model charged
+against the caps at the time; invoice-reconciled figures are in
+docs/experiments/cost_floor_readout.md Section 5.
 Operational lessons learned this session are folded in below.
 
 Note on credentials: the "blocked on SSO" that stalled these runs was softer than
@@ -15,19 +19,24 @@ redirect), and `aws configure export-credentials` then minted ~8h role creds
 written to a static profile the runner used with no per-episode SSO round-trip.
 Try that before declaring an SSO hard block.
 
-## 0. Unblock (the one manual step)
+## 0. Credentials (2026-09-03)
 
-The SSO login token expired mid-session; Bedrock bearer-token minting needs a
-live SSO login, which is interactive (browser) and cannot be automated:
+Long-running paid runs use the long-lived IAM user profile
+`bedrock` (policies bedrock-mantle, -invoke,
+-s3-artifacts). Its access key is installed locally in ~/.aws/credentials
+(a second key created 2026-09-03; the July key remains active). Bearer
+tokens minted from it are refreshable indefinitely, so no episode can cross
+a credential expiry.
 
-    aws sso login --profile AdminAccess-ACCOUNT_ID
-
-Verify: `aws sts get-caller-identity --profile AdminAccess-ACCOUNT_ID` and
-that a token mints (the runner does this per episode). Then set:
-
-    export THAW_AWS_PROFILE=AdminAccess-ACCOUNT_ID
+    export THAW_AWS_PROFILE=bedrock
     export THAW_AWS_REGION=us-east-2
-    export THAW_S3_BUCKET=thaw-experiment-logs-ACCOUNT_ID   # auto-preserve
+    command aws sts get-caller-identity --profile bedrock
+
+Use `command aws` for this profile: the shell wrapper in ~/.aws/sso-auto.zsh
+assumes every profile is SSO-backed and tries to log in. The SSO profile
+AdminAccess-ACCOUNT_ID remains the console and Cost Explorer identity;
+its role credentials expire after 8 h and are a fallback for short probes
+only.
 
 ## 1. Operational notes (learned this session)
 

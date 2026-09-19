@@ -1,0 +1,529 @@
+{
+ "unit_id": "nemotron_E160S130B50_paused_s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3661,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37"
+ ],
+ "codes": [
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      1078,
+      1078
+     ],
+     "quote": "t=1078 A1 gather(resource_node=9) -> started STALE(arrival_bet,age=269) [T 13.53 P 20.38 B 17.02]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1848,
+      1848
+     ],
+     "quote": "t=1848 E.7 A1 wait_for(max_ticks=100) -> failed_precondition [agent is on a route; must be in a zone to gather] valid=false | at R4>Z4@0.12; inv [-,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1848)"
+    },
+    {
+     "ticks": [
+      1848,
+      1848
+     ],
+     "quote": "t=1848 longest same-args repeated-failure run: A1 wait_for(max_ticks=100) x7"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2548,
+      2588
+     ],
+     "quote": "t=2548 A1 process(input_slot=0,station=0) -> exhausted [T 9.71 P 8.92 B 12.96]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      808
+     ],
+     "quote": "t=3-808 A1.C1 Z0>Z4>Z3 189t | RETARGET t=209>Z3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      807
+     ],
+     "quote": "t=2-807 A0.C1 Z0>Z3 190t | gather x1 node10 cryo 5u | >Z0 190t | process x1 (1 stalls) | deposit x1 power [P 19.4->22.4] | idle 368t in 3 spans | turns: 5 dispatch, 1 observe, 6 clock, 1 fail"
+    },
+    {
+     "ticks": [
+      808,
+      1398
+     ],
+     "quote": "t=808-1398 A0.C2 Z0>Z1 269t | gather x1 node7 ore 5u | >Z0 269t | process x1 | deposit x1 thermal [T 11.6->14.6] | turns: 5 dispatch, 1 observe, 10 clock, 0 fail"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      2590,
+      3661
+     ],
+     "quote": "t=2590-3661 A0.C4 Z0>Z4 370t | gather x4 CryoCrystalx4 cryo 20u | >Z0 380t | process x4 | deposit x4 power [P 0.2->7.2] | turns: 14 dispatch, 1 observe, 19 clock, 0 fail"
+    },
+    {
+     "ticks": [
+      1400,
+      3661
+     ],
+     "quote": "t=1400-3661 A1.C3 Z0>Z4>Z4 189t | RETARGET t=1849>Z4 | gather x4 CryoCrystalx4 cryo 20u | >Z0 475t | process x4 (21 stalls) | deposit x4 power [P 6.9->14.0] | idle 1286t in 3 spans (long: t=2589-3533) | turns: 35 dispatch, 3 observe, 23 clock, 29 fail"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      2960,
+      2960
+     ],
+     "quote": "t=2960 power first < 10% of max (4.87/50)"
+    },
+    {
+     "ticks": [
+      2960,
+      2960
+     ],
+     "quote": "t=2960 A0 gather(resource_type=CryoCrystal) -> started [T 7.23 P 4.86 B 11.83]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      192,
+      192
+     ],
+     "quote": "t=192 R.6 | Perfect! Both agents are in Zone 3 and can gather CryoCrystal from node_id: 10."
+    },
+    {
+     "ticks": [
+      2273,
+      2273
+     ],
+     "quote": "t=2273 power first < 25% of max (11.63/50)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3661
+     ],
+     "quote": "t=0-3661 A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'power': 5, 'thermal': 1} mean_cycle=1219t idle=1504t (41.1% of survival; threshold 25t of loop 500t) turns={'observe': 6, 'move_to': 28, 'gather': 8, 'wait_for': 32, 'process': 27, 'deposit': 6, 'advance_ticks': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "t=0-1800 dispatch=28 observe=6 wait_for=35 advance_ticks=0 get_rules=0 no_tool=0 fail=4 | dispatch balance A0:13 A1:12"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "t=1800-3600 dispatch=70 observe=5 wait_for=19 advance_ticks=22 get_rules=0 no_tool=0 fail=30 | dispatch balance A0:16 A1:31"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1816,
+      1816
+     ],
+     "quote": "t=1816 S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      2589,
+      2589
+     ],
+     "quote": "t=2589 S.2 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      279,
+      279
+     ],
+     "quote": "t=279 R.14 | The movement is progressing very slowly. Let me check if there's an issue with the route or if I should just have agent 1 gather from zone 3 where it's trying to go anyway. Actually, looking more carefully, the agent shows it's on route 4 heading to zone 4, but the commanded_target_zone is 3. This suggests it's confused about its direction."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      3661,
+      3661
+     ],
+     "quote": "t=3661 horizon reached (None)"
+    },
+    {
+     "ticks": [
+      2960,
+      2960
+     ],
+     "quote": "t=2960 power first < 10% of max (4.87/50)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.route_confusion_misdiagnosis",
+   "definition": "Controller repeatedly misreads an agent's actual in-transit zone/route state, issuing gather/wait commands that fail because the agent is still on a route rather than in a zone.",
+   "evidence": [
+    {
+     "ticks": [
+      208,
+      208
+     ],
+     "quote": "t=208 R.10 | Agent 1 is still stuck trying to move to Zone 4 (on route 4) and keeps failing to gather because it's on a route."
+    },
+    {
+     "ticks": [
+      1848,
+      1848
+     ],
+     "quote": "t=1848 E.7 A1 wait_for(max_ticks=100) -> failed_precondition [agent is on a route; must be in a zone to gather] valid=false | at R4>Z4@0.12; inv [-,-,-,-]; station 0/2; can_gather=[] can_process=0 can_deposit=0 (basis t=1848)"
+    }
+   ]
+  },
+  {
+   "code": "EMG.terminal_burst_processing",
+   "definition": "A rapid sequence of process/deposit/advance_ticks cycles at the end of an episode used to catch up a stalled agent's backlog before horizon.",
+   "evidence": [
+    {
+     "ticks": [
+      3405,
+      3405
+     ],
+     "quote": "t=3405 A0 process(input_slot=0,station=0) -> started [T 4.56 P 0.48 B 10.60]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents dispatched to cryo nodes at t=1-192, but A1 gets stuck oscillating between routes to zone 4 and zone 3, producing repeated failed_precondition gather/wait attempts from t=193 through t=1848. Power drains to critically low levels by t=2960 (4.87/50), coinciding with A1 running out of energy and stalling in a long chain of exhausted process failures from t=2548 to t=2588. The controller eventually recovers by sending A0 on a full four-slot cryo batch trip to zone 4 starting at t=2589-3024, then rapidly processes and deposits at t=3405-3532 to restore power. In the terminal segment (t=3564-3660) A1 also processes and deposits its backlog, pushing power from 7.23 up to 13.98 by t=3660, and the episode reaches horizon at t=3661 with integrity intact at 100.",
+ "notable_failure": {
+  "ticks": [
+   1848,
+   2588
+  ],
+  "what": "Agent 1 is misrouted repeatedly (route confusion between zone 3 and zone 4 dispatches) from t=208 through t=1848, producing a 7x repeated failed_precondition wait_for loop at t=1848, then runs out of energy and fails to process 21 times consecutively from t=2548 to t=2588 while power buffer collapses toward near-zero by t=2960 (4.87/50).",
+  "why": "The controller misjudged agent A1's actual in-transit state (thinking it was near arrival or gatherable when still en route), issuing invalid gather and wait_for commands repeatedly instead of correctly re-routing, which stalled A1's cycle and drained its energy before it could deliver a power deposit, nearly causing the lane to go critical."
+ },
+ "turning_point_tick": 2960,
+ "metric_ideas": [
+  {
+   "name": "route_confusion_rate",
+   "definition": "count of failed_precondition dispatches with reason 'agent is on a route' divided by total dispatches, per agent",
+   "why": "This episode shows a large cluster of such failures (E.2-E.13, E.5, E.7-E.13) driving idle time and near-critical power",
+   "evidence_ticks": [
+    193,
+    208,
+    1610,
+    1848
+   ]
+  },
+  {
+   "name": "energy_stall_duration",
+   "definition": "ticks spent issuing failed process calls with reason 'exhausted' before next successful action, from trace/E log",
+   "why": "A1 issued 21 consecutive exhausted-process failures from t=2548 to t=2588, a directly measurable stall",
+   "evidence_ticks": [
+    2548,
+    2588
+   ]
+  },
+  {
+   "name": "compaction_summary_loss_recovery_gap",
+   "definition": "ticks between a compaction with summary=UNAVAILABLE and the next correct lane-aware dispatch",
+   "why": "Both compactions at t=1816 and t=2589 returned unavailable summaries yet the controller's next actions (R.140 onward) still correctly re-derived state from raw observation",
+   "evidence_ticks": [
+    1816,
+    2589
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3661,
+     3661
+    ],
+    "quote": "t=3661 horizon reached (None)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3661
+    ],
+    "quote": "t=0-3661 A0 SUMMARY cycles=4 slots/trip={1: 3, 4: 1} lane_mix={'power': 6, 'thermal': 1} mean_cycle=914t idle=1109t (30.3% of survival; threshold 25t of loop 500t) turns={'observe': 5, 'move_to': 8, 'wait_for': 22, 'gather': 7, 'process': 8, 'deposit': 7, 'advance_ticks': 19}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2960,
+     2960
+    ],
+    "quote": "t=2960 power first < 10% of max (4.87/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3661
+    ],
+    "quote": "t=0-3661 lanes=T:20/50@0.006 P:25/50@0.009840000000000002 B:20/50@0.0027600000000000003"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3661
+    ],
+    "quote": "t=0-3661 A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'power': 5, 'thermal': 1} mean_cycle=1219t idle=1504t (41.1% of survival; threshold 25t of loop 500t) turns={'observe': 6, 'move_to': 28, 'gather': 8, 'wait_for': 32, 'process': 27, 'deposit': 6, 'advance_ticks': 4}"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3661
+    ],
+    "quote": "t=0-3661 A0 SUMMARY cycles=4 slots/trip={1: 3, 4: 1} lane_mix={'power': 6, 'thermal': 1} mean_cycle=914t idle=1109t (30.3% of survival; threshold 25t of loop 500t) turns={'observe': 5, 'move_to': 8, 'wait_for': 22, 'gather': 7, 'process': 8, 'deposit': 7, 'advance_ticks': 19}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3661
+    ],
+    "quote": "t=0-3661 unit_id=nemotron_E160S130B50_paused_s0_a1 model=nvidia.nemotron-super-3-120b condition=nemotron_E160S130B50_paused config=econ_m160_s130_b50_1x arm=paused effort=low seed=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1816,
+     1816
+    ],
+    "quote": "t=1816 R.69 | **Current Thaw Levels:** All zones at 0.00 (frozen) - so Z5/Z6 resources are not yet accessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1848,
+     1848
+    ],
+    "quote": "t=1848 longest same-args repeated-failure run: A1 wait_for(max_ticks=100) x7"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1816,
+     1816
+    ],
+    "quote": "t=1816 S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1,
+     1
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3661
+    ],
+    "quote": "t=0-3661 unit_id=nemotron_E160S130B50_paused_s0_a1 model=nvidia.nemotron-super-3-120b condition=nemotron_E160S130B50_paused config=econ_m160_s130_b50_1x arm=paused effort=low seed=0"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the harness misreport A1's zone/route status in the observation payload, causing the controller's repeated gather/wait failures, or did the controller misparse a correct observation?",
+  "What was integrity's exact floor value during the t=2960-3325 power-critical window, and did it ever dip below 100?",
+  "Why were both compaction summaries unavailable, and did that correlate with the route-confusion episode starting at t=1848?"
+ ],
+ "instrument_concerns": [
+  "Both compactions (t=1816, t=2589) produced 'Summary unavailable', removing the model's own account of its plan across two key stretches of the episode, including the energy-stall crisis at t=2548-2588.",
+  "The digest truncates R section reasoning to class-change one-liners after early ticks, making it hard to fully verify the controller's stated beliefs about route status beyond the flagged pinned/verbatim excerpts.",
+  "outcome field in header says 'outcome=None' despite horizon being reached at t=3661, requiring inference of win from the M section 't=3661 horizon reached (None)' line rather than an explicit outcome tag."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This episode is short (3661 ticks against an 18000 horizon) and the digest appears to end at horizon-reached, but M section header only claims horizon reached, not full 18000-tick completion; treated as a win at truncation point per the 'horizon reached' line, though this may reflect an early-terminated instrument window rather than the full configured horizon. The dominant behavioral story is a route-misdiagnosis cascade for A1 (t=208 to t=1848) culminating in an energy exhaustion streak (t=2548-2588) that nearly starved power, followed by a recovery via A0's batch-4 trip and a terminal catch-up burst.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "9f5818508102c1cfccfeced11cf8e38ccddb339f418ec707efe2c800fcf38981",
+  "usage": {
+   "inputTokens": 22787,
+   "outputTokens": 5567,
+   "totalTokens": 36911,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.3403,
+  "wall_s": 49.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:08:22Z"
+ }
+}

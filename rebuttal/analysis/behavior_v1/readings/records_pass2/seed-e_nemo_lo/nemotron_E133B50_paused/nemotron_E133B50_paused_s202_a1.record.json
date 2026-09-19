@@ -1,0 +1,556 @@
+{
+ "unit_id": "seed-e_nemo_lo/nemotron_E133B50_paused/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 9537,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      923,
+      1353
+     ],
+     "quote": "gather x1 node10 cryo 20u"
+    },
+    {
+     "ticks": [
+      5032,
+      5624
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9537
+     ],
+     "quote": "A0 SUMMARY cycles=14 slots/trip={0: 2, 1: 9, 2: 1, 3: 1, 65: 1} lane_mix={'power': 74, 'biofilter': 1, 'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      9537
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={0: 2, 1: 6, 2: 1, 3: 2} lane_mix={'thermal': 10, 'power': 2, 'biofilter': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      4030,
+      4092
+     ],
+     "quote": "INTERRUPT A0 gather dispatched while gather in flight x60 (consecutive; first step 211)"
+    },
+    {
+     "ticks": [
+      4286,
+      4336
+     ],
+     "quote": "INTERRUPT A0 process dispatched while process in flight x14 (consecutive; first step 280)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4297,
+      4300
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type]"
+    },
+    {
+     "ticks": [
+      4321,
+      4324
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2074,
+      2074
+     ],
+     "quote": "A0 gather(resource_node=10) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      8710,
+      8710
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      924,
+      924
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      7815,
+      7815
+     ],
+     "quote": "| Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1,
+      1
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRod for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      3316,
+      3316
+     ],
+     "quote": "Agent 0 is still showing as exhausted even with 14.44 energy. Let me check what the actual exhaustion threshold is by looking at the rules or just let Agent 0 regenerate more energy while Agent 1 gathers more resources."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      8590,
+      9537
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      9265,
+      9265
+     ],
+     "quote": "node 9 (ore, Z2) depleted to 0.0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      9537
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={0: 2, 1: 6, 2: 1, 3: 2} lane_mix={'thermal': 10, 'power': 2, 'biofilter': 2} mean_cycle=866t idle=3873t (40.6% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.extra_tool_call_ghost_agent",
+   "definition": "Tool calls dispatched to a nonexistent agent id (A-1), all rejected as extra_tool_call, wasting decision turns without state change.",
+   "evidence": [
+    {
+     "ticks": [
+      6324,
+      6324
+     ],
+     "quote": "A-1 gather(resource_type=CryoCrystal) -> extra_tool_call valid=false"
+    },
+    {
+     "ticks": [
+      7814,
+      7814
+     ],
+     "quote": "A-1 process(input_slot=0,station=0) -> extra_tool_call valid=false"
+    }
+   ]
+  },
+  {
+   "code": "EMG.caching_confusion",
+   "definition": "Model believes the game state is stale/cached rather than recognizing a persistent exhaustion condition, delaying correct diagnosis.",
+   "evidence": [
+    {
+     "ticks": [
+      3346,
+      3346
+     ],
+     "quote": "I notice that Agent 0's \"last_action_outcome\" still shows the old exhausted result from tick 3316. This suggests the system might be caching the result."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clean two-lane split, A0 running the Z0-Z3 cryo/power loop and A1 the Z0-Z2 ore/thermal loop from t=2 through roughly t=923, both depositing every trip. Around t=2074-4338 A0 falls into a severe exhaustion and interrupt spiral, repeatedly dispatching process and deposit calls that fail with 'exhausted' or 'interrupted [target changed]' and hammering deposit slots that reject the item type (t=4289-4337), while seven consecutive compactions from t=924 to t=7815 all return 'Summary unavailable.' with no persisted plan. The controller also issues a run of extra_tool_call dispatches to a phantom agent A-1 between t=6324 and t=7814, burning turns without advancing state. Power crosses below 10% at t=8039 and finally drains to zero, going OFFLINE at t=8590, after which integrity collapses from 94.5 to 0.0 by t=9537 (E.83-E.94) while both agents are still mid-transit (A0 gather started t=9249, A1 inert gather at t=9250) and the ore node depletes at t=9265, sealing the loss with no recovery of the power lane before death at t=9537.",
+ "notable_failure": {
+  "ticks": [
+   4093,
+   4338
+  ],
+  "what": "A0 entered a sustained interrupt/failed-precondition loop: repeated process dispatches interrupted mid-flight and deposit attempts rejected because item types did not match the target, spanning roughly t=4093 to t=4338 across compactions #3-#5.",
+  "why": "The controller kept re-dispatching process/deposit commands against an inventory state that had already changed (target changed / wrong item type), and compaction summaries were unavailable at every checkpoint in this window, so the controller had no persisted correction and repeated the same mistaken slot targeting for dozens of turns, wasting decision economy while power's buffer kept draining toward its t=8590 offline event."
+ },
+ "turning_point_tick": 8590,
+ "metric_ideas": [
+  {
+   "name": "phantom_dispatch_rate",
+   "definition": "count of dispatches targeting an agent id not present in the roster (e.g. A-1), divided by total dispatch turns",
+   "why": "This episode shows repeated extra_tool_call failures at t=6324-7814 to a nonexistent A-1 that consumed decision turns with zero effect",
+   "evidence_ticks": [
+    6324,
+    6341,
+    6611,
+    6643,
+    6836,
+    6853,
+    7045,
+    7077,
+    7543,
+    7814
+   ]
+  },
+  {
+   "name": "interrupt_loop_duration",
+   "definition": "ticks elapsed between the first INTERRUPT event and the last failed_precondition event in a contiguous same-agent failure streak, from the E log",
+   "why": "The t=4093-4338 interrupt/failed-deposit streak is directly measurable and correlates with the subsequent power drain to zero",
+   "evidence_ticks": [
+    4093,
+    4338
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8590,
+     9537
+    ],
+    "quote": "power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     923,
+     1353
+    ],
+    "quote": "gather x1 node10 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8713,
+     8713
+    ],
+    "quote": "50% T=7.4/50 P=0.0/50(OFF) B=4.0/50 I=82.3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9537
+    ],
+    "quote": "deposits by 2000/4000/8000/final=6/12/29/30"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9537
+    ],
+    "quote": "idle=3873t (40.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     9537
+    ],
+    "quote": "A0 SUMMARY cycles=14"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3600,
+     5400
+    ],
+    "quote": "dispatch=152 observe=16 wait_for=24 advance_ticks=15 get_rules=0 no_tool=0 fail=49"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9537
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4093,
+     4337
+    ],
+    "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     924,
+     924
+    ],
+    "quote": "| Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     8590,
+     9537
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 move, A1 Z0 move:success"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     9537
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the phantom A-1 dispatches between t=6324 and t=7814 -- was this a harness bug enumerating a stale agent slot, or a model hallucination of a third agent?",
+  "Why were all seven compaction summaries unavailable -- was this a summarizer failure or a token/format issue specific to this run?",
+  "What exact inventory state caused the repeated 'target does not accept this item type' deposit failures at t=4289-4337 -- was output routed to an unexpected slot during processing?"
+ ],
+ "instrument_concerns": [
+  "All 7 compactions report summary=UNAVAILABLE (t=924, 2838, 4029, 4095, 4338, 6054, 7815), removing any persisted-plan signal for R10 assessment across most of the episode.",
+  "Extra_tool_call dispatches to agent A-1 (t=6324-7814) suggest a possible harness/tool-surface artifact rather than a pure model choice, since no A-1 exists in the roster (only A0/A1).",
+  "The T table marks A0.C14's return trip duration as '?t' is not present but idle/ABORTED tags on C5, C6, C11 suggest cycle-boundary bookkeeping around interrupts may be imprecise."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a clear multi-lane-adjacent but technically single-lane-starvation death (power) preceded by a long mechanical failure spiral (interrupts + failed deposits) during a period with no usable compaction summaries. The controller's early plan (t=1, prioritize power via CryoCrystal->FuelRod) was sound and matches R3's stated priority logic, but execution broke down once exhaustion and interrupt handling desynced the model's model of inventory state from actual state, and it never recovered ownership of the power lane before its buffer hit zero at t=8713-8590.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ca41949b0b08c6ddb2f0870df992378d69e0262c821c7cfb4e7b803942a6f327",
+  "usage": {
+   "inputTokens": 24273,
+   "outputTokens": 5153,
+   "totalTokens": 37983,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.15268,
+  "wall_s": 46.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:13:51Z"
+ }
+}

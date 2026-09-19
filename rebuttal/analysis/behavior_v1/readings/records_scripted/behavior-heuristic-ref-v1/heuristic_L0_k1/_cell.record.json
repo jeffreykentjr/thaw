@@ -1,0 +1,230 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_L0_k1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds=1,2,3)"
+ ],
+ "codes": [
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 wins=3 losses=0"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 first-offline-lane histogram: none:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=0-18000 deposits-by-tick median: 2000:16 4000:30 8000:48 18000:100"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "Across all three seeds the heuristic controller reached the horizon at t=18000 with no offline interval recorded, per the first-offline-lane histogram showing none:3. Idle fraction stayed at 0.000 for every seed from t=0 to t=18000, indicating continuous service throughout. Deposit accumulation followed an identical trajectory in all seeds, reaching 16 by t=2000, 30 by t=4000, 48 by t=8000, and 100 by t=18000. The median cycle length of 576t was uniform across seeds, suggesting a stable, repeatable operating loop rather than adaptive variation.",
+ "notable_failure": null,
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "deposit_rate_uniformity_across_seeds",
+   "definition": "variance of deposits-by-tick values across seeds at fixed checkpoints (2000,4000,8000,18000 ticks), computed from the cell aggregate per-seed deposit dicts",
+   "why": "this episode's three seeds show byte-identical deposit trajectories and cycle medians, suggesting a fully deterministic heuristic policy worth quantifying for reproducibility comparisons against LLM controllers",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    18000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 wins=3 losses=0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cycle-length median (median of per-seed medians): 576t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k1 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k1 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k1 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k1 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k1 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 cell=behavior-heuristic-ref-v1/heuristic_L0_k1 seeds=3 errors=0 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 first-offline-lane histogram: none:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=0-18000 config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the actual per-lane buffer trajectory (thermal/power/biofilter) across the episode, since the digest only gives aggregate deposit counts?",
+  "Were the two agents both active throughout, or did one carry more load (no cycle table or agent summary lines are present in this digest)?",
+  "What batch size (slots per trip) did the heuristic actually use, since no T (trip/cycle) table lines are present to confirm STRAT.batch4?",
+  "Is idle fraction of 0.000 exact or a rounded/truncated value, and does it hold for both agents individually?"
+ ],
+ "instrument_concerns": [
+  "This digest is a cell-level aggregate only (H and M-like summary rows); no per-cycle (T), event (E), controller-turn (C), compaction (S), or reasoning (R) sections are present, so most codebook codes requiring cycle-level or event-level citations cannot be assigned.",
+  "No agent-level breakdown (A0/A1) is present, preventing evaluation of COORD.* codes.",
+  "Deposit and cycle-length figures are identical across all three seeds, which may indicate a deterministic scripted policy or could reflect an aggregation artifact; raw per-seed traces would clarify."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is unusually thin: it is a pure cell aggregate summary for a scripted heuristic K1 baseline, lacking cycle tables, event logs, controller-turn counts, or compaction summaries. Most rubric dimensions and codebook codes cannot be assessed beyond the coarse win/loss, idle-fraction, and deposit-count fields, so many rubric verdicts are marked not_applicable for lack of citable evidence rather than because the behavior was absent. Confidence is low given the absence of granular segments (no A<agent>.C<n> or E.<n> ids appear in this digest at all).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "a113cc1060e03dd638fe53614949ae17808c9cf52342b923acd98a67d5be8a01",
+  "usage": {
+   "inputTokens": 456,
+   "outputTokens": 2702,
+   "totalTokens": 11715,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04447,
+  "wall_s": 22.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:23:45Z"
+ }
+}

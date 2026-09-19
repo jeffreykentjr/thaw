@@ -1,0 +1,465 @@
+{
+ "unit_id": "corrected-phase12-scripted-1x-v1/heuristic_L0_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A0.C30",
+  "A0.C31",
+  "A0.C32",
+  "A0.C33",
+  "A0.C34",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "A1.C27",
+  "A1.C28",
+  "A1.C29",
+  "A1.C30",
+  "A1.C31",
+  "A1.C32",
+  "A1.C33",
+  "A1.C34",
+  "E.1",
+  "E.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      600
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      1445,
+      2084
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      8325,
+      8805
+     ],
+     "quote": "gather x1 Z3(P)"
+    },
+    {
+     "ticks": [
+      8805,
+      9297
+     ],
+     "quote": "gather x1 Z3(P)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.multi_lane_trip",
+   "evidence": [
+    {
+     "ticks": [
+      600,
+      1445
+     ],
+     "quote": "gather x4 Z1(B/T)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1269,
+      1269
+     ],
+     "quote": "power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1445,
+      2084
+     ],
+     "quote": "Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "cycles=34 gathers/trip={1: 26, 3: 1, 4: 7} zone_lanes={'T': 10, 'B/T': 16, 'P': 31}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "cycles=34 gathers/trip={1: 26, 2: 1, 4: 7} zone_lanes={'T': 10, 'B/T': 16, 'P': 30}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "zone_lanes={'T': 10, 'B/T': 16, 'P': 31}"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "log_steps=62 {'move_to': 2, 'gather': 24, 'noop': 4, 'process': 16, 'deposit': 16} bin_action_starts=52"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "WIN.clean",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "t=1 integrity floor 100.00"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.drain_ramp_noticed",
+   "evidence": [
+    {
+     "ticks": [
+      8325,
+      17660
+     ],
+     "quote": "Z0>Z3 150t | gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.sustained_single_lane_endgame",
+   "definition": "after mid-episode, both agents shift to single-slot single-lane trips repeatedly to hold the binding lane just above the critical threshold rather than banking or batching.",
+   "evidence": [
+    {
+     "ticks": [
+      9789,
+      17660
+     ],
+     "quote": "gather x1 Z3(P) | >Z0 149t | process x1 | deposit x1"
+    }
+   ]
+  },
+  {
+   "code": "EMG.critical_lane_rotation",
+   "definition": "the controller's critical-lane readout rotates among thermal, power, and biofilter as each dips below threshold, driving lane switches without banking.",
+   "evidence": [
+    {
+     "ticks": [
+      480,
+      480
+     ],
+     "quote": "biofilter first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      1269,
+      1269
+     ],
+     "quote": "power first <= 25% (controller critical= readout)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller opened with full four-slot batches across all three lanes (t=21-600 gather x4 Z2(T)x4; t=1445-2084 gather x4 Z3(P)x4), maintaining full integrity from the start (t=1 integrity floor 100.00). Around t=1269 power first dipped below 25% (power first <= 25% (controller critical= readout)), prompting a shift toward power-lane trips, and by the middle of the episode both agents settled into a long run of single-slot power trips (t=9789-17660 gather x1 Z3(P)) that kept the lane oscillating in the 15-35% band rather than banking it. The controller turn-use bins show declining log_steps over time (t=9000-10800 log_steps=30) as the episode entered its steady-state single-lane servicing pattern. The terminal segment (t=17339-18000) shows power still critical at 16-17% but stable, and the episode reached the horizon cleanly at t=18000 with no lane ever offline (horizon reached (win)).",
+ "notable_failure": {
+  "ticks": [
+   8325,
+   17660
+  ],
+  "what": "Both agents abandoned four-slot batching for repeated single-slot (gather x1) trips to the power node for roughly 9000+ ticks",
+  "why": "This produced far lower per-dispatch efficiency than the DP-ideal batch-4 policy, though it sufficed to hold power above zero given the loose L0 economy"
+ },
+ "turning_point_tick": 1269,
+ "metric_ideas": [
+  {
+   "name": "batch_size_decay_rate",
+   "definition": "modal gathers-per-trip computed in rolling windows across the episode, from the T table gather x<n> fields",
+   "why": "this episode shows batch size dropping from 4 to 1 as the episode progresses (t=21-600 vs t=9789-17660), which a windowed metric would quantify",
+   "evidence_ticks": [
+    600,
+    9789
+   ]
+  },
+  {
+   "name": "critical_lane_flip_rate",
+   "definition": "count of distinct critical-lane values per 1000-tick bin from the controller readout line",
+   "why": "the digest reports critical-lane priority flips per 1000 ticks explicitly (0:1 1000:1 2000:1...), which quantifies lane-switching cadence",
+   "evidence_ticks": [
+    0,
+    6000
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "deposits(bin)=111"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={1: 26, 3: 1, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     18000,
+     18000
+    ],
+    "quote": "T=28 P=15 B=21"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers/trip={1: 26, 3: 1, 4: 7}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "idle=0t (0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "per-agent A0:31 A1:31"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatches=0 log_steps=404"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "condition=heuristic_L0_k1 config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 10/113"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "t=1 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What determines the switch from four-slot batching to single-slot trips after ~t=8300 - is it a heuristic threshold on node supply or on critical-lane margin?",
+  "Why does the digest report dispatches=0 despite 404 log_steps and per-agent action counts in the C section?",
+  "Is the realized_gap=? and cv=? placeholder indicating missing instrumentation for this heuristic run?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that interrupt penalties may be undercounted in realtime mode, so ERR.interrupt_inflight codes cannot be reliably assigned from this digest",
+  "realized_gap and cv fields in the header are unresolved ('?'), leaving LAT-family codes unassessable",
+  "S section states 'n/a (scripted controller)', so no META codes are assignable for this unit"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic run (K=None/k1) on level0_1x, not an LLM controller, so TURN/META/LAT codes tied to controller deliberation are largely not_applicable. The episode is a clean win with integrity floor 100 throughout; the notable behavior is the batch-size collapse from 4 to 1 as the episode progresses, worth flagging against rubric R2's full-slot-batching prediction even though the heuristic still won comfortably given the loose L0 economy.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ab199e9f151c5635b3d2ecb79b90e6d54d14b10a8ac9337e67e5dca3f0ea48a4",
+  "usage": {
+   "inputTokens": 15857,
+   "outputTokens": 4152,
+   "totalTokens": 28566,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.11242,
+  "wall_s": 36.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:35:11Z"
+ }
+}

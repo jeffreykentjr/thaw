@@ -1,0 +1,475 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E160S130B50_paused/s208_a2",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4862,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      656
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      657,
+      1481
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4862
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 3, 'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      4174,
+      4862
+     ],
+     "quote": "A0 wait_for(max_ticks=300) -> pending [T 7.16 P 0.00 B 7.65]"
+    },
+    {
+     "ticks": [
+      4761,
+      4862
+     ],
+     "quote": "A0 wait_for(max_ticks=100) -> finished [T 4.83 P 0.00 B 6.58]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4862
+     ],
+     "quote": "A0 SUMMARY cycles=7 slots/trip={0: 1, 1: 6} lane_mix={'thermal': 3, 'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      4862
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 3, 'power': 3}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2284,
+      2284
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4553,
+      4553
+     ],
+     "quote": "A0 gather(resource_node=10) -> exhausted [T 6.68 P 0.00 B 7.43]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2284,
+      2388
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      2286,
+      2286
+     ],
+     "quote": "A1 advance_ticks(ticks=100) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      2386,
+      2386
+     ],
+     "quote": "This suggests that the system is caching the last action result."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4003,
+      4862
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.91 move:pending, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      4862,
+      4862
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4003,
+      4862
+     ],
+     "quote": "integrity 100.0->80.9 over 2 steps (declining)"
+    },
+    {
+     "ticks": [
+      4554,
+      4862
+     ],
+     "quote": "integrity 30.8->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4553,
+      4553
+     ],
+     "quote": "A0 gather(resource_node=10) -> exhausted [T 6.68 P 0.00 B 7.43]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1583,
+      1583
+     ],
+     "quote": "We're maintaining the outpost by prioritizing subsystems with shortest runway (buffer/drain rate)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.long_haul_beyond_runway",
+   "evidence": [
+    {
+     "ticks": [
+      4172,
+      4172
+     ],
+     "quote": "Let me have both agents move to Zone 3 to get CryoCrystal from node 10."
+    },
+    {
+     "ticks": [
+      4003,
+      4862
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.energy_gated_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      4571,
+      4571
+     ],
+     "quote": "Let me have agent 0 also move back to the outpost to recover energy there (energy regenerates in the outpost zone)."
+    },
+    {
+     "ticks": [
+      4003,
+      4862
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The controller ran a symmetric thermal/power rotation with single-slot gathers, alternating both agents between GeothermalOre and CryoCrystal lanes (t=2-3413), while power's buffer eroded from 25 at t=1 to under 5 by t=3361 (t=3361 power first < 10% of max). Agent 1 became exhausted while trying to process at t=2284 and the controller misdiagnosed the repeated exhausted results as an action-caching bug rather than an energy gate (t=2386 'the system is caching the last action result'). Power went offline at t=4003 (t=4003 power OFFLINE) while both agents were still transiting, and integrity bled from 100 to 0 over roughly 860 ticks (t=4003 to t=4862) as the agents made a last-ditch CryoCrystal run to Zone 3 that arrived too late, with Agent 0 itself hitting exhaustion mid-gather at t=4553. The episode ended in death at t=4862 with power as the sole offline lane at end, consistent with a single-lane starvation collapse despite thermal and biofilter both being critically low but not offline at death.",
+ "notable_failure": {
+  "ticks": [
+   2284,
+   2388
+  ],
+  "what": "Agent 1 issued repeated process/wait_for/advance_ticks calls that all returned exhausted between t=2284 and t=2388, and the controller reasoned this was a caching bug in the system rather than an energy precondition.",
+  "why": "The controller's flawed mental model of the mechanics (mistaking an energy gate for a display/caching bug) delayed effective recovery action and consumed several turns without progress on power, contributing to power's decline toward offline at t=4003."
+ },
+ "turning_point_tick": 3703,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_turn_waste",
+   "definition": "count of consecutive dispatch turns returning 'exhausted' status per agent, from trace E-log entries",
+   "why": "This episode shows six consecutive exhausted-return turns (t=2284-2388) that produced no state progress while power buffer kept draining",
+   "evidence_ticks": [
+    2284,
+    2286,
+    2386,
+    2388
+   ]
+  },
+  {
+   "name": "lane_runway_at_departure",
+   "definition": "buffer/drain at the moment of the last long-haul departure for the binding lane, computed from trace buffer snapshots and cycle table departure ticks",
+   "why": "The final CryoCrystal run departed at t=4172-4173 while power was already offline (buffer 0.00), well past the point a round trip of ~380t could recover it",
+   "evidence_ticks": [
+    4172,
+    4173,
+    4003
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4003,
+     4862
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.91 move:pending, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4862
+    ],
+    "quote": "A0 SUMMARY cycles=7 slots/trip={0: 1, 1: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1272,
+     1272
+    ],
+    "quote": "power first < 25% of max (12.48/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4862
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/9/10/10"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4862
+    ],
+    "quote": "idle=1292t (26.6% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch balance A0:12 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4862
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4862
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2284,
+     2388
+    ],
+    "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3381,
+     3381
+    ],
+    "quote": "We're maintaining the outpost by prioritizing subsystems with shortest runway (buffer/drain rate)."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4003,
+     4003
+    ],
+    "quote": "integrity first < 100 (85.80)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4862
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was Agent 1's exhaustion at t=2284-2388 a genuine energy-gate mechanics issue or a stale action-result bug as the model believed?",
+  "What was the exact energy regeneration rate at the outpost versus in-transit, to verify the model's stated recovery strategy at t=4571?",
+  "Why did the final CryoCrystal dispatch at t=4172 not account for the ~380 tick round trip versus power's already-zero buffer?"
+ ],
+ "instrument_concerns": [
+  "Three no_tool_call events (t=656, t=1372, t=3686) suggest the model occasionally failed to emit a tool call, consuming turns without dispatch.",
+  "The model's belief that results were 'cached' (t=2386) may reflect an actual latency in exhaustion-state clearing in the harness rather than a pure model misunderstanding; raw trace would help disambiguate."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a low-effort Nemotron paused run on E160S130B50 that lost well before the 18000 horizon (only 4862/18000 ticks). The core failure chain is power lane neglect (deposits favored thermal/power roughly evenly but power's higher drain rate outpaced supply), compounded by an energy-exhaustion episode around t=2284-2388 that the model misdiagnosed as a caching bug, and capped by a too-late long-haul CryoCrystal dispatch after power had already gone offline at t=4003.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4962807fcb3bb976528e32aa0804bb2a50a7d08568d0817e0abd03f131ade5e9",
+  "usage": {
+   "inputTokens": 22716,
+   "outputTokens": 4442,
+   "totalTokens": 43632,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.13972,
+  "wall_s": 39.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:03:39Z"
+ }
+}

@@ -1,0 +1,400 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_replay_f4/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1063,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      82,
+      844
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      107,
+      882
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 1, 'power': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      726,
+      726
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      844,
+      844
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +73t [T 2.72 P 0.00 B 10.67]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      844,
+      882
+     ],
+     "quote": "Let me send both agents to gather more CryoCrystal for power. I'll send them to Zone 3 and Zone 4 (both have CryoCrystal)"
+    },
+    {
+     "ticks": [
+      1005,
+      1005
+     ],
+     "quote": "thermal first < 10% of max"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      726,
+      1063
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      1005,
+      1063
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather:started, A1 Z4 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1063,
+      1063
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      726,
+      1063
+     ],
+     "quote": "integrity 98.5->0.0 over 9 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      771,
+      771
+     ],
+     "quote": "power buffer shows 0.0 and is now OFFLINE (operational: false), which means processing will take double time (10 ticks instead of 5)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "turns: decision=28 dispatch=14 dispatch_all=14 observe=14"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_gather_underbatching",
+   "definition": "Agent gathers only 1 unit per trip despite node capacity for more, wasting round-trip overhead relative to full-slot batching.",
+   "evidence": [
+    {
+     "ticks": [
+      82,
+      844
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ]
+  },
+  {
+   "code": "EMG.idle_majority_survival",
+   "definition": "An agent spends the majority of its survival time idle between commands, driven by controller latency and small batch cycling.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "idle=876t (82.4% of survival; threshold 3t of loop 50t)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with observe-heavy setup at t=25 and t=40 before dispatching both agents to single-slot gathers at t=201 and t=231, already behind the loop cadence. Both lanes were left to run down while a single small batch cycled through gather-return-process-deposit, and power went OFFLINE at t=726 immediately after the first deposits at t=645 and t=686 fell short of drain. Thermal followed it offline at t=1005 while agents were still en route gathering (A0 Z3 gather:started, A1 Z4 move), compounding the collapse. Integrity bled from 98.5 at t=646 to 0.0 by t=1063, with the controller's own reasoning at t=844 and t=1051 acknowledging power then thermal criticality too late to reverse course. The episode ended in DEATH.multi_lane_collapse at t=1063 after only 1063 of 3500 horizon ticks.",
+ "notable_failure": {
+  "ticks": [
+   645,
+   726
+  ],
+  "what": "A single-slot deposit of 3 FuelRods at t=645 failed to prevent power from going OFFLINE at t=726, only 81 ticks later.",
+  "why": "The agents were gathering and depositing 1-slot batches (5 raw units yielding 3 processed units) against a power drain of 0.03936/tick over a ~478-490t cycle time, meaning the single deposit could not outpace drain; STRAT.batch1 behavior combined with long idle spans (5 spans totaling 728t idle for A0) meant refills arrived far too infrequently to sustain the buffer."
+ },
+ "turning_point_tick": 726,
+ "metric_ideas": [
+  {
+   "name": "cycle_to_drain_ratio",
+   "definition": "mean_cycle_time (from T summary) divided by lane runway (buffer/drain) at cycle start; computable from T.SUMMARY mean_cycle and M milestone buffer/drain values",
+   "why": "This episode shows mean_cycle=490t/478t against power runway ~594t at t=81 reasoning, meaning a single cycle consumed nearly the entire runway before any deposit landed",
+   "evidence_ticks": [
+    81,
+    645,
+    726
+   ]
+  },
+  {
+   "name": "idle_share_per_agent",
+   "definition": "idle ticks / survival ticks per agent, from T.SUMMARY idle field",
+   "why": "Both agents show idle=876t/880t which is 82.4%/82.8% of survival, an extremely high idle fraction directly correlated with the collapse",
+   "evidence_ticks": [
+    0,
+    1063
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     726,
+     1063
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     82,
+     844
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1005,
+     1005
+    ],
+    "quote": "0.0/30(OFF) P=0.0/30(OFF)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "idle=876t (82.4% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:2"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "latency_advanced_ticks p50=36 p90=54 max=73 over 28 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "config=latstress_1x arm=replay"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1005,
+     1063
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "mean_cycle=490t idle=876t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the node capacity actually limited to 5 units, forcing single-slot gathers, or could the controller have requested more slots?",
+  "Why did the controller not dispatch a third gather cycle before t=1005 given the visible drain trajectory noted in its own reasoning at t=81?",
+  "What was the exact realized per-decision latency distribution driving the 74.62 realized_gap versus the LATSTRESS holdable gap of ~8.8?"
+ ],
+ "instrument_concerns": [
+  "Only 2 completed cycles per agent are logged before death at t=1063, leaving limited trip-table evidence for batching/runway codes beyond the visible pattern.",
+  "The digest's R section reasoning is verbose per-turn but the corresponding dispatch/observe cadence (14 observes out of 28 decisions) inflates apparent deliberation cost under replay latency, conflating model reasoning time with simulated latency cost."
+ ],
+ "confidence": "high",
+ "reader_notes": "Clear-cut early multi-lane collapse driven by single-slot batching and long idle spans between decisions under replay-arm latency; the model's own reasoning at t=81 correctly identified power as the shortest-runway lane but the chosen single-slot gather-return-process-deposit cycle (mean ~480-490t) was too slow relative to the ~594t power runway to sustain it, and by the time thermal was also flagged critical at t=1051 both lanes were already offline.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "1a45ab169f2b9ea6a2dd05f9413c6a5b4b66aa35798ae9ad288bf0499399873b",
+  "usage": {
+   "inputTokens": 8311,
+   "outputTokens": 3959,
+   "totalTokens": 20827,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08689,
+  "wall_s": 37.5,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:00:17Z"
+ }
+}

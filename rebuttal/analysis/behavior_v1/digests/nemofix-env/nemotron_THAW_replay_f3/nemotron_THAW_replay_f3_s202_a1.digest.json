@@ -1,0 +1,481 @@
+{
+ "agent_summary": {
+  "0": {
+   "cycles": 1,
+   "idle_fraction": 0.0,
+   "idle_ticks": 0,
+   "lane_mix": {},
+   "mean_cycle": 89,
+   "slots_dist": {
+    "0": 1
+   },
+   "turns": {
+    "move_to": 1,
+    "observe": 3
+   }
+  },
+  "1": {
+   "cycles": 1,
+   "idle_fraction": 0.0,
+   "idle_ticks": 0,
+   "lane_mix": {},
+   "mean_cycle": 80,
+   "slots_dist": {
+    "0": 1
+   },
+   "turns": {
+    "move_to": 1,
+    "observe": 3
+   }
+  }
+ },
+ "compressed": [],
+ "cycles": {
+  "0": [
+   {
+    "agent": 0,
+    "arrivals": [],
+    "arrive_home": null,
+    "carry_units": null,
+    "depart_step": 2,
+    "deposits": [],
+    "end": 143,
+    "gathers": [],
+    "hops": [
+     [
+      54,
+      3
+     ]
+    ],
+    "id": "A0.C1",
+    "idle": [],
+    "process": 0,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": null,
+    "start": 54,
+    "turns": {
+     "dispatch": 1,
+     "observe": 2
+    }
+   }
+  ],
+  "1": [
+   {
+    "agent": 1,
+    "arrivals": [],
+    "arrive_home": null,
+    "carry_units": null,
+    "depart_step": 3,
+    "deposits": [],
+    "end": 143,
+    "gathers": [],
+    "hops": [
+     [
+      63,
+      1
+     ]
+    ],
+    "id": "A1.C1",
+    "idle": [],
+    "process": 0,
+    "process_stalls": 0,
+    "retargets": [],
+    "return_tick": null,
+    "start": 63,
+    "turns": {
+     "dispatch": 1,
+     "observe": 2
+    }
+   }
+  ]
+ },
+ "digest_version": "1.1",
+ "est_tokens": 1433,
+ "events": [
+  {
+   "agent": null,
+   "id": "E.1",
+   "kind": "latency",
+   "step": null,
+   "text": "latency_advanced_ticks p50=8 p90=55 max=55 over 8 turns",
+   "tick": 0,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.2",
+   "kind": "control",
+   "step": 8,
+   "text": "provider_request -> provider_failure",
+   "tick": 143,
+   "tick_end": null
+  },
+  {
+   "agent": null,
+   "id": "E.3",
+   "kind": "terminal",
+   "step": 9,
+   "text": "final_state -> provider_failure",
+   "tick": 143,
+   "tick_end": null
+  }
+ ],
+ "family": "nemotron",
+ "header": {
+  "arm": "replay 8.0Hz",
+  "config": "thaw_econ133_1x",
+  "decision_turns": 8,
+  "lines": [
+   "t=0-143 unit_id=nemofix-env/nemotron_THAW_replay_f3/s202_a1 model=nvidia.nemotron-super-3-120b condition=nemotron_THAW_replay_f3 config=thaw_econ133_1x arm=replay 8.0Hz effort=low seed=202",
+   "t=0-143 outcome=provider_failure survival=143/18000 realized_gap=9.00 cv=? turns: decision=8 dispatch=2 dispatch_all=2 observe=6 clock=0 get_rules=0 no_tool=0 fail=0",
+   "t=0-143 compactions=0 (summary capped 0, unavailable 0) deposits by 2000/4000/8000/final=0/0/0/0 cost_usd=0.014 censored=False infra_excluded=True",
+   "t=0-143 tick_compression=2.0 gather=15 process=30 speed=0.5 slots=4 loop~500t lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023",
+   "t=0-143 thaw_rate=8.33e-06 (zones requiring thaw>=0.5: Z5,Z6)",
+   "t=0-143 digest_version=1.1 est_tokens=1433 compressed=none warnings=0"
+  ],
+  "max_ticks": 18000,
+  "model": "nvidia.nemotron-super-3-120b",
+  "model_turns": 8,
+  "outcome": "provider_failure",
+  "row": {
+   "attempt": 1,
+   "batch_id": "nemofix-env",
+   "cadence_arm": "replay_f3",
+   "censored": false,
+   "compaction_count": 0,
+   "compaction_summary_failures": 0,
+   "condition_id": "nemotron_THAW_replay_f3",
+   "config": "thaw_econ133_1x",
+   "controller": "nemotron",
+   "cost_usd": 0.0138058,
+   "decision_turns": 8,
+   "deposits_total": 0,
+   "dispatch_turns": 2,
+   "infra_excluded": true,
+   "level": "THAW",
+   "outcome": "provider_failure",
+   "realized_cv": null,
+   "realized_mean_gap": 9.0,
+   "seed": 202,
+   "survival_ticks": 143
+  },
+  "survival_ticks": 143
+ },
+ "kind": "llm",
+ "milestones": {
+  "lines": [],
+  "offline_intervals": {
+   "biofilter": [],
+   "power": [],
+   "thermal": []
+  }
+ },
+ "provenance": {
+  "digest_version": "1.1",
+  "generator_commit": "2b7f17869c8baaeebb569af6f104a9ba6148857c",
+  "input_sha": "fa7cd3a057e73ade5767b9a69bd50c97be08e0e081eee689dc379d641ec6e055",
+  "inputs": {
+   "bin": "~/code/thaw-compact/rebuttal/analysis/behavior_v1/corpus/misc/nemofix-env/nemofix_env/nemotron_THAW_replay_f3/metrics/nemotron_THAW_replay_f3_s202_a1.bin",
+   "config": "~/code/thaw-compact/episodes/thaw_econ133_1x.toml",
+   "log": "~/code/thaw-compact/rebuttal/analysis/behavior_v1/corpus/misc/nemofix-env/nemofix_env/nemotron_THAW_replay_f3/logs/nemotron_THAW_replay_f3_s202_a1.log",
+   "trace": "~/code/thaw-compact/rebuttal/analysis/behavior_v1/corpus/misc/nemofix-env/nemofix_env/nemotron_THAW_replay_f3/traces/nemotron_THAW_replay_f3_s202_a1.jsonl"
+  },
+  "sha256": {
+   "bin": "66d95235369008675f2ce5c32c4a40c785ebd0b3ea8473e5a6a27f0a6581387f",
+   "config": "b74f13b530d94d5e6341c6ac8bb76934fc7d218f78f99140ee79284437224918",
+   "log": "c8c52b0ed41209b2f8daac1be37d63d08588f6142b2eb0ae4e9393a07d29f43d",
+   "trace": "3a4f7ba506613084d82639f5a6c58bdcd80dbd98c780960330895358ad422ee2"
+  }
+ },
+ "reasoning": [
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 0,
+   "text": "I'll start by observing both agents to get their current state, then begin gathering resources to maintain the outpost subsystems.",
+   "tick": 16
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 1,
+   "text": "Now let me observe agent 1 to get the full team status:",
+   "tick": 23
+  },
+  {
+   "action": "move_to",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 2,
+   "text": "Now I have the status of both agents. Both are in zone 0 (outpost) with full energy and empty inventories. Looking at the base status:\n\n- Thermal buffer: ~19.9/50 (lowest runway)\n- Power buffer: ~24.8/50 \n- Biofilter buffer: ~19.9/50\n\nThermal and biofilter have similar low buffers, but thermal has slightly lower buffer. Let me calculate the runway for each subsystem to prioritize:\n\nThermal: 19.92 / 0.005 = ~3984 ticks\nPower: 24.87 / 0.0082 = ~3033 ticks  \nBiofilter: 19.96 / 0.0023 = ~8678 ticks\n\nPower actually has the shortest runway despite having higher buffer, due to its higher drain rate. I should prioritize power (FuelRod from CryoCrystal).\n\nLooking at the map, CryoCrystal is available in zones 3 and 4 (both accessible now since thaw > 0). Zone 3 is closer (route R3: Z0<->Z3 len=94.9) vs zone 4 (would need to go through Z3).\n\nLet me send agent 0 to zone 3 to gather CryoCrystal for FuelRod production:",
+   "tick": 53
+  },
+  {
+   "action": "move_to",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 3,
+   "text": "Agent 0 is now on route R3 heading to zone 3. Let me send agent 1 to zone 1 to gather GeothermalOre for HeatCell production (thermal subsystem):",
+   "tick": 62
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 4,
+   "text": "Both agents are now en route to their destinations. Agent 0 is on route 3 to zone 3 (CryoCrystal), and agent 1 is on route 0 to zone 1 (GeothermalOre). I should wait for them to reach their destinations before gathering. Let me continue with the next observation to see their progress.",
+   "tick": 71
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 5,
+   "text": "Agent 0 is still en route to zone 3 (about 9.5% progress on route 3). Let me check agent 1's progress:",
+   "tick": 126
+  },
+  {
+   "action": "observe",
+   "agent": 0,
+   "mode": "pinned",
+   "step": 6,
+   "text": "Both agents are still en route. Agent 0 is on route 3 to zone 3 (about 23.9% progress), and agent 1 is on route 0 to zone 1 (also about 23.9% progress). They should reach their destinations soon. Let me wait a bit more and check again:",
+   "tick": 135
+  },
+  {
+   "action": "observe",
+   "agent": 1,
+   "mode": "pinned",
+   "step": 7,
+   "text": "Agent 0 is now about 43.2% through route 3 to zone 3. Let me check agent 1:",
+   "tick": 143
+  }
+ ],
+ "segment_ids": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3"
+ ],
+ "steps": [
+  {
+   "action": "observe",
+   "advanced_ticks": 15,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.963196,
+    "power": 24.868805,
+    "thermal": 19.920002
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 0,
+   "tick": 16,
+   "tick_after": 16,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 7,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.947094,
+    "power": 24.811407,
+    "thermal": 19.884995
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 1,
+   "tick": 23,
+   "tick_after": 23,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 30,
+   "agent": 0,
+   "args": {
+    "agent_id": 0,
+    "target_zone": 3
+   },
+   "buffers": {
+    "biofilter": 19.875786,
+    "power": 24.557178,
+    "thermal": 19.729961
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 2,
+   "tick": 53,
+   "tick_after": 54,
+   "valid": true
+  },
+  {
+   "action": "move_to",
+   "advanced_ticks": 8,
+   "agent": 1,
+   "args": {
+    "agent_id": 1,
+    "target_zone": 1
+   },
+   "buffers": {
+    "biofilter": 19.855083,
+    "power": 24.483364,
+    "thermal": 19.684952
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "pending",
+   "stale": null,
+   "step": 3,
+   "tick": 62,
+   "tick_after": 63,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.836681,
+    "power": 24.417751,
+    "thermal": 19.644943
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 4,
+   "tick": 71,
+   "tick_after": 71,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 55,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.710167,
+    "power": 23.966661,
+    "thermal": 19.369884
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 5,
+   "tick": 126,
+   "tick_after": 126,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 9,
+   "agent": 0,
+   "args": {
+    "agent_id": 0
+   },
+   "buffers": {
+    "biofilter": 19.689465,
+    "power": 23.89283,
+    "thermal": 19.324875
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 6,
+   "tick": 135,
+   "tick_after": 135,
+   "valid": true
+  },
+  {
+   "action": "observe",
+   "advanced_ticks": 8,
+   "agent": 1,
+   "args": {
+    "agent_id": 1
+   },
+   "buffers": {
+    "biofilter": 19.671062,
+    "power": 23.827202,
+    "thermal": 19.284866
+   },
+   "control": false,
+   "inert_gather": false,
+   "integrity": 100.0,
+   "interrupt": null,
+   "result": "ok",
+   "stale": null,
+   "step": 7,
+   "tick": 143,
+   "tick_after": 143,
+   "valid": true
+  }
+ ],
+ "summaries": [],
+ "terminal_dispatches": [
+  "t=53 A0 move_to(target_zone=3) -> pending +30t [T 19.73 P 24.56 B 19.88]",
+  "t=62 A1 move_to(target_zone=1) -> pending +8t [T 19.68 P 24.48 B 19.86]"
+ ],
+ "terminal_segment": [
+  "t=16 A0 observe() -> ok +15t [T 19.92 P 24.87 B 19.96]",
+  "t=23 A1 observe() -> ok +7t [T 19.88 P 24.81 B 19.95]",
+  "t=53 A0 move_to(target_zone=3) -> pending +30t [T 19.73 P 24.56 B 19.88]",
+  "t=62 A1 move_to(target_zone=1) -> pending +8t [T 19.68 P 24.48 B 19.86]",
+  "t=71 A0 observe() -> ok +8t [T 19.64 P 24.42 B 19.84]",
+  "t=126 A1 observe() -> ok +55t [T 19.37 P 23.97 B 19.71]",
+  "t=135 A0 observe() -> ok +9t [T 19.32 P 23.89 B 19.69]",
+  "t=143 A1 observe() -> ok +8t [T 19.28 P 23.83 B 19.67]"
+ ],
+ "token_target": [
+  8000,
+  12000
+ ],
+ "turn_use": {
+  "bins": 10,
+  "lines": [
+   "t=0-1800 dispatch=2 observe=6 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance A0:1 A1:1",
+   "t=71-143 longest consecutive observe run: 4 turns, 72 ticks",
+   "t=0 no repeated same-args failure run"
+  ]
+ },
+ "unit_id": "nemofix-env/nemotron_THAW_replay_f3/s202_a1",
+ "warnings": []
+}

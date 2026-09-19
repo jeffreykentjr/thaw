@@ -1,0 +1,4 @@
+{"key": "seed-w2_terra_thawR:terra_THAW_replay_f3:seed=201:attempt=1", "reserved_usd": 16.0, "status": "reserved", "timestamp": "2026-09-05T16:59:43.969858+00:00"}
+{"actual_usd": 23.08662862, "key": "seed-w2_terra_thawR:terra_THAW_replay_f3:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-05T17:32:38.536730+00:00"}
+{"key": "seed-w2_terra_thawR:terra_THAW_replay_f3:seed=202:attempt=1", "reserved_usd": 23.08662862, "status": "reserved", "timestamp": "2026-09-05T17:32:38.539167+00:00"}
+{"actual_usd": 26.308158690000003, "key": "seed-w2_terra_thawR:terra_THAW_replay_f3:seed=202:attempt=1", "status": "settled", "timestamp": "2026-09-05T18:09:57.194425+00:00"}

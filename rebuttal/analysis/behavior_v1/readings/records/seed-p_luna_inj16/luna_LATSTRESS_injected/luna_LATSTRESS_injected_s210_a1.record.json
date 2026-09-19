@@ -1,0 +1,427 @@
+{
+ "unit_id": "seed-p_luna_inj16/luna_LATSTRESS_injected/s210_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1383,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      761,
+      1136
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      1137,
+      1383
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1383
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 2, 3: 1} lane_mix={'thermal': 5}"
+    },
+    {
+     "ticks": [
+      0,
+      1383
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 2: 1} lane_mix={'power': 3, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1383
+     ],
+     "quote": "idle=1147t (82.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1383
+     ],
+     "quote": "idle=1121t (81.1% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1202,
+      1383
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z1 move"
+    },
+    {
+     "ticks": [
+      1344,
+      1383
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      712,
+      726
+     ],
+     "quote": "power OFFLINE 14t | at onset: A0 Z0 deposit, A1 Z0 process:success"
+    },
+    {
+     "ticks": [
+      807,
+      1119
+     ],
+     "quote": "power OFFLINE 312t | at onset: A0 Z1 gather:started, A1 Z3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1383,
+      1383
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      807,
+      1119
+     ],
+     "quote": "integrity 97.9->50.3 over 13 steps (declining)"
+    },
+    {
+     "ticks": [
+      1202,
+      1383
+     ],
+     "quote": "integrity 50.3->0.0 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1201,
+      1201
+     ],
+     "quote": "gather(resource_node=7) -> started +19t STALE(arrival_bet,age=64)"
+    },
+    {
+     "ticks": [
+      1316,
+      1316
+     ],
+     "quote": "move_to(target_zone=0) -> pending +19t STALE(ended,age=88)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      69,
+      760
+     ],
+     "quote": "gather x3 node7x3 ore 15u"
+    },
+    {
+     "ticks": [
+      761,
+      1136
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_at_outpost_while_lane_critical",
+   "evidence": [
+    {
+     "ticks": [
+      807,
+      1119
+     ],
+     "quote": "power OFFLINE 312t | at onset: A0 Z1 gather:started, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      761,
+      1136
+     ],
+     "quote": "idle 328t in 5 spans (long: t=776-806,t=810-859,t=875-939,t=950-1007,t=1008-1136)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The episode opens with both agents establishing lane ownership at t=69 and t=90, with A0 on thermal (node7) and A1 on power (node10), and an initial full-batch trip (gather x3) at t=69-760. Power first drains below 25% at t=460 and offline briefly at t=712-726, recovering only 14 ticks later, then relapses into a long 312-tick offline span from t=807 to t=1119 while both agents are away from the outpost. Integrity begins bleeding at t=712 and falls steadily through t=1202-1383, when power goes offline permanently and thermal joins it at t=1344, producing the multi-lane collapse that kills the run at t=1383. Both agents show extremely high idle fractions (82.9% and 81.1% of survival), and multiple stale dispatches (e.g. t=1201, t=1227, t=1316) reflect commands issued against outdated state near the terminal segment.",
+ "notable_failure": {
+  "ticks": [
+   807,
+   1119
+  ],
+  "what": "Power buffer sits offline for 312 ticks (t=807 to t=1119) while A0 is gathering at zone 1 and A1 is moving to zone 3, neither agent returning to service the lane promptly.",
+  "why": "Both agents were mid-trip on their respective lanes (thermal, power-gathering) rather than prioritizing an immediate return/deposit to power, and the long idle spans in each cycle (e.g. A1.C2 idle 357t) show no reactive urgency once the lane crossed into offline territory."
+ },
+ "turning_point_tick": 807,
+ "metric_ideas": [
+  {
+   "name": "offline_recovery_gap",
+   "definition": "ticks between an offline event (M line) and the next successful deposit into that lane (X step list deposit success)",
+   "why": "The power lane recovered briefly (t=712-726) then relapsed for 312 ticks (t=807-1119); a metric quantifying recovery gaps would separate transient dips from sustained collapse.",
+   "evidence_ticks": [
+    712,
+    726,
+    807,
+    1119
+   ]
+  },
+  {
+   "name": "idle_share_per_cycle",
+   "definition": "idle ticks / cycle duration from the T trip table, aggregated per agent",
+   "why": "Both agents show idle fractions above 80% of survival time despite only 3 cycles each, suggesting the controller's dispatch cadence, not travel time, drove the losses.",
+   "evidence_ticks": [
+    0,
+    1383
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1202,
+     1383
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather:started, A1 Z1 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "A0 SUMMARY cycles=3 slots/trip={1: 2, 3: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1028,
+     1028
+    ],
+    "quote": "30% T=7.3/30 P=0.0/30(OFF) B=8.7/30 I=63.8"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     761,
+     1136
+    ],
+    "quote": "idle 328t in 5 spans (long: t=776-806,t=810-859,t=875-939,t=950-1007,t=1008-1136)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:5 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 11/36 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1201,
+     1201
+    ],
+    "quote": "gather(resource_node=7) -> started +19t STALE(arrival_bet,age=64)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1383,
+     1383
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1383
+    ],
+    "quote": "mean_cycle=437t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller consider re-batching to x2/x3 gathers after the first depleting trip on node7, or was the drop to x1 forced by node exhaustion?",
+  "What decision content (if any) explains the 312-tick gap in servicing power between t=807 and t=1119 despite the lane being visibly offline?",
+  "Were the STALE(arrival_bet) dispatches at t=1201 and t=1227 the product of the controller re-issuing gathers without checking updated position, or a harness artifact of the injected-latency arm?"
+ ],
+ "instrument_concerns": [
+  "11/36 dispatch turns flagged STALE-basis (E.2), indicating the injected latency arm frequently invalidated the controller's observation basis before dispatch, which may inflate apparent mechanical error rather than reflecting poor planning.",
+  "No compactions occurred (S section empty), so META codes about summary continuity are not testable in this unit."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, clean multi-lane collapse under injected latency: power relapses twice (t=712-726, t=807-1119) before permanent offline at t=1202, and thermal joins at t=1344, producing DEATH.multi_lane_collapse well before the 3500-tick horizon (survival 1383/3500). Both agents show very high idle shares despite low cycle counts (3 each), consistent with per-dispatch latency costs dominating cycle time under the injected 16Hz condition rather than any observable batching or routing failure the digest could isolate to controller reasoning content.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f6564eec6fef498abb289c07702472155730431da3865de2850954864ea8bae7",
+  "usage": {
+   "inputTokens": 6836,
+   "outputTokens": 4087,
+   "totalTokens": 21724,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.08505,
+  "wall_s": 36.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:36:14Z"
+ }
+}

@@ -1,0 +1,386 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s227_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1042,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      31,
+      308
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      309,
+      699
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A0 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=336t"
+    },
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 3} lane_mix={'power': 2, 'thermal': 1} mean_cycle=333t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      699,
+      699
+     ],
+     "quote": "Thermal is now the most critical subsystem at only 3.92 buffer remaining. I need to shift focus to gathering GeothermalOre"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      851,
+      1042
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z2 gather"
+    },
+    {
+     "ticks": [
+      912,
+      1042
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R0>Z0@0.07 move:pending, A1 Z2 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1042,
+      1042
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      699,
+      699
+     ],
+     "quote": "Thermal buffer: 3.92/30 (critical - dropping fast)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      31,
+      699
+     ],
+     "quote": "deposit x1 power [P 15.8->18.0]"
+    },
+    {
+     "ticks": [
+      533,
+      533
+     ],
+     "quote": "thermal first < 25% of max (7.21/30)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      30,
+      30
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1042
+     ],
+     "quote": "turns: decision=54 dispatch=27 dispatch_all=27 observe=27"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_pivot_too_late",
+   "definition": "Controller correctly identifies the new most-critical lane but the switch happens after that lane has already crossed the 10% buffer threshold, leaving insufficient runway to recover before offline.",
+   "evidence": [
+    {
+     "ticks": [
+      699,
+      699
+     ],
+     "quote": "Thermal is now the most critical subsystem at only 3.92 buffer remaining."
+    },
+    {
+     "ticks": [
+      851,
+      851
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z1 gather:success, A1 Z2 gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran near-identical two-cycle CryoCrystal->FuelRod loops feeding the power lane from t=31 to t=699, while thermal quietly drained from 19.8 at t=9 to 3.92 by t=699 (t=699). The controller's own reasoning at t=699 explicitly recognized thermal as critical only after power had already been serviced twice, and redirected both agents to gather GeothermalOre at t=699-722. That gather-and-return trip was too slow relative to thermal's remaining runway: thermal went offline at t=851 (t=851) followed by power at t=912 (t=912), producing a double-lane collapse. Integrity then bled from 100 at t=851 to 0 by t=1042 (t=1042), and the agents were still mid-transit or mid-process on the corrective HeatCell trip when the episode ended in a loss at t=1042.",
+ "notable_failure": {
+  "ticks": [
+   699,
+   1042
+  ],
+  "what": "Controller switched focus to thermal (GeothermalOre) only at t=699 when thermal buffer was already at 3.92/30, and both agents were still en route or processing when thermal went offline at t=851 and power at t=912.",
+  "why": "The two prior cycles (t=31-699) exclusively served the power lane via CryoCrystal, letting thermal's runway erode below the time needed for a full gather-return-process-deposit cycle (roughly 250-350 ticks per prior cycle), so the reactive pivot arrived too late to prevent a multi-lane collapse."
+ },
+ "turning_point_tick": 699,
+ "metric_ideas": [
+  {
+   "name": "lane_switch_lag",
+   "definition": "ticks between a lane crossing the 25%-of-max threshold (M milestone) and the first subsequent gather dispatch targeting that lane's resource",
+   "why": "thermal crossed 25% at t=533 but the controller's redirection to GeothermalOre only occurred at t=699, a lag of 166 ticks that this episode shows directly costs survival",
+   "evidence_ticks": [
+    533,
+    699
+   ]
+  },
+  {
+   "name": "single_lane_cycle_share",
+   "definition": "fraction of an agent's cycles in a rolling window that serve only one lane, from the T table lane_mix field",
+   "why": "both agents' lane_mix shows power:2, thermal:1 across only 3 cycles each, quantifying the power-first bias that left thermal exposed",
+   "evidence_ticks": [
+    0,
+    1042
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1042,
+     1042
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     31,
+     308
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     533,
+     533
+    ],
+    "quote": "thermal first < 25% of max (7.21/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/4/4/4"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "idle=894t (85.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "turns: decision=54 dispatch=27 dispatch_all=27 observe=27"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     699,
+     699
+    ],
+    "quote": "Thermal is now the most critical subsystem at only 3.92 buffer remaining."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     851,
+     1042
+    ],
+    "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z1 gather:success, A1 Z2 gather"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1042
+    ],
+    "quote": "realized_gap=38.46"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there any earlier opportunity (before t=699) where a split-lane dispatch could have covered thermal without abandoning power, given the observed drain rates?",
+  "Did the harness's fixed observe-after-dispatch pattern (visible throughout the X step list) inflate realized_gap beyond what a leaner dispatch policy would have produced?"
+ ],
+ "instrument_concerns": [
+  "Every dispatch turn is paired with an observe turn in the X step list (e.g. t=9 observe, t=30 dispatch, t=49 observe...), suggesting the controller's habitual observe-before-and-after pattern consumed simulated time under the replay clock (E.1: latency_advanced_ticks p50=17 p90=28 max=35 over 54 turns), amplifying the lane-switch lag beyond what pure decision latency would explain.",
+  "No compaction occurred in this short 1042-tick episode, so R10 memory-continuity claims cannot be tested here."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, single-collapse episode (survival 1042/3500) with clean, fully-cited event and reasoning traces. The model's own reasoning (R.41, R.49) explicitly narrates the mechanics of its failure (recognizing thermal criticality too late, then watching both thermal and power go offline in sequence), which makes the causal chain unusually well-supported for a digest-only reading. No compactions, no failed preconditions, and clean two-agent symmetric role play were observed; the loss is attributable to lane-prioritization timing (R3/R8) rather than mechanics errors (R9) or coordination breakdown (R6).",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "52438a5256b8d31092bb945a504ad74be88cd9b5c6c30430047ed1820d714ace",
+  "usage": {
+   "inputTokens": 12326,
+   "outputTokens": 3897,
+   "totalTokens": 24780,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.098,
+  "wall_s": 35.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:44:55Z"
+ }
+}

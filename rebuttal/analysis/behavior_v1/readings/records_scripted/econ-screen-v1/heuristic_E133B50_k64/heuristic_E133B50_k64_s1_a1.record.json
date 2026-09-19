@@ -1,0 +1,383 @@
+{
+ "unit_id": "econ-screen-v1/heuristic_E133B50_k64/s1_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6844,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      2118
+     ],
+     "quote": "gather x4 Z2(T)x4"
+    },
+    {
+     "ticks": [
+      2118,
+      4266
+     ],
+     "quote": "gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6844
+     ],
+     "quote": "A0 SUMMARY cycles=4 gathers/trip={2: 1, 4: 3} zone_lanes={'T': 4, 'P': 6, 'B/T': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      6844
+     ],
+     "quote": "A1 SUMMARY cycles=4 gathers/trip={0: 1, 4: 3} zone_lanes={'T': 4, 'P': 4, 'B/T': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3057,
+      3057
+     ],
+     "quote": "t=3057 power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      2118,
+      4266
+     ],
+     "quote": "A0.C2 Z0>Z3 150t | gather x4 Z3(P)x4"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      6844,
+      6844
+     ],
+     "quote": "DEATH killing lane (last critical readout): thermal (0% at t=6829)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3049,
+      6844
+     ],
+     "quote": "t=3049 integrity first < 100 (99.90)"
+    },
+    {
+     "ticks": [
+      6844,
+      6844
+     ],
+     "quote": "t=6844 integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6695,
+      6858
+     ],
+     "quote": "A1.C4 Z0>Z3 150t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.no_reassign",
+   "evidence": [
+    {
+     "ticks": [
+      6808,
+      6829
+     ],
+     "quote": "t=6808 A0 gather critical=thermal(0%) energy=100"
+    },
+    {
+     "ticks": [
+      6695,
+      6858
+     ],
+     "quote": "A1.C4 Z0>Z3 150t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      4266,
+      6605
+     ],
+     "quote": "A0.C3 Z0>Z1 229t | gather x4 Z1(B/T)x4"
+    },
+    {
+     "ticks": [
+      6808,
+      6808
+     ],
+     "quote": "t=6808 thermal first <= 25% (controller critical= readout)"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aborted_terminal_trip",
+   "definition": "A commanded trip is aborted with no gather performed as the episode approaches death, contributing to lane neglect.",
+   "evidence": [
+    {
+     "ticks": [
+      6695,
+      6858
+     ],
+     "quote": "A1.C4 Z0>Z3 150t | ABORTED no gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric four-slot batching on both agents through t=126-4284, cycling thermal, power, and biofilter/thermal combo nodes with full gather x4 trips (t=21-2118, t=2118-4266). Power dipped to 0% at t=3057 and integrity began declining shortly after at t=3049-3272, but the controller kept servicing lanes reactively rather than pre-empting the shortfall, and power stayed at or near 0% through t=6612. While power was being nursed, thermal quietly crossed its own critical thresholds all within a single tick window at t=6808, going from 25% to 0% in a single controller-critical readout, and A1's final cycle aborted with no gather at t=6695-6858 leaving no coverage for the newly critical lane. Integrity collapsed from 77.6 to 0.0 between t=6199 and t=6844, and the episode ended in a thermal-driven death at t=6844 despite the model treating power as the priority lane throughout the terminal segment (t=5868-6612).",
+ "notable_failure": {
+  "ticks": [
+   6695,
+   6858
+  ],
+  "what": "A1's final cycle to Z3 was aborted with no gather performed, and the controller continued treating power as critical (readouts at t=6530-6612) while thermal silently crashed from 25% to 0% within the same tick t=6808.",
+  "why": "The controller's critical-lane readout was fixated on power for the terminal segment, so it did not reassign either agent to service thermal before it went offline, and the aborted A1 trip removed the one dispatch that might have reached a live node in time."
+ },
+ "turning_point_tick": 6695,
+ "metric_ideas": [
+  {
+   "name": "critical_lane_flip_lag",
+   "definition": "ticks between a lane crossing a critical threshold (from M milestones) and the next dispatch targeting that lane (from T table)",
+   "why": "Thermal crossed 25%, 10%, and 0% all within t=6808 with no prior dispatch redirected to it, suggesting the controller's critical-lane signal updated too coarsely to trigger reassignment in time.",
+   "evidence_ticks": [
+    6808,
+    6829
+   ]
+  },
+  {
+   "name": "aborted_trip_rate",
+   "definition": "count of cycle-table entries flagged ABORTED divided by total cycles per agent",
+   "why": "A1's terminal cycle aborted with no gather (t=6695-6858), directly contributing to the uncovered thermal lane at death.",
+   "evidence_ticks": [
+    6695,
+    6858
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6844,
+     6844
+    ],
+    "quote": "DEATH killing lane (last critical readout): thermal (0% at t=6829)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     2118
+    ],
+    "quote": "gather x4 Z2(T)x4"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6808,
+     6808
+    ],
+    "quote": "t=6808 thermal first <= 0% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "gathers in a zone not serving the critical lane at dispatch: 2/26"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "A0 SUMMARY cycles=4 gathers/trip={2: 1, 4: 3} zone_lanes={'T': 4, 'P': 6, 'B/T': 4} mean_cycle=1709t idle=2946t (43.0%; noop-at-Z0 runs >= 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "per-agent A0:12 A1:11"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "controller=heuristic"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6808,
+     6858
+    ],
+    "quote": "t=6808 thermal first <= 25% (controller critical= readout)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6695,
+     6858
+    ],
+    "quote": "A1.C4 Z0>Z3 150t | ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3057,
+     3057
+    ],
+    "quote": "power at 0% (offline) per controller critical= readout"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6844
+    ],
+    "quote": "config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused A1's C4 trip to abort with no gather at t=6695-6858 \u2014 a station contention, a route failure, or an energy/precondition failure not visible in the digest?",
+  "Was the thermal lane actually being serviced between t=4266 (last thermal-tagged cycle) and t=6808 (death), or did the heuristic's critical-lane readout simply lag the true buffer state?",
+  "Why did the critical-lane priority flip only once per 1000-tick bin in the terminal window (per C table) despite two lanes nearing simultaneous failure?"
+ ],
+ "instrument_concerns": [
+  "E.1 warns that 12-tick gaps between dispatch observations mean interrupt penalties may be undercounted in realtime mode, so mechanics-error counts (R9) may be underestimated.",
+  "Buffers are only sampled every ~500t via OBS lines plus the controller's critical= readout, so the exact tick at which thermal crossed each threshold before t=6808 cannot be pinned down more precisely than the single logged tick.",
+  "The A1.C4 abort has no explanatory E-line, leaving the cause of the terminal trip failure unattested in this digest."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a scripted heuristic controller, not an LLM, so META and most TURN/LAT codes do not apply (S section explicitly n/a). The critical-lane signal appears to have been captured by power for most of the second half of the episode, causing thermal's rapid terminal collapse to go unaddressed; this looks like a heuristic prioritization weakness (single-critical-lane tunnel vision) rather than a classic LLM failure mode, worth flagging as a rubric miss (P6) since none of R1-R12 cleanly describes 'the priority signal itself missed a second failing lane.'",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "6838fd8d8bdd6576571640b190d71bce427304b010d890a9991de5aec4481a7c",
+  "usage": {
+   "inputTokens": 4682,
+   "outputTokens": 3945,
+   "totalTokens": 17184,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07579,
+  "wall_s": 36.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:46:42Z"
+ }
+}

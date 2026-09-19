@@ -1,0 +1,670 @@
+{
+ "unit_id": "nemofix-env/nemotron_FLOODR3_paused/s203_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 5794,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72",
+  "E.73",
+  "E.74",
+  "E.75",
+  "E.76",
+  "E.77",
+  "E.78",
+  "E.79",
+  "E.80",
+  "E.81",
+  "E.82",
+  "E.83",
+  "E.84",
+  "E.85",
+  "E.86",
+  "E.87",
+  "E.88",
+  "E.89",
+  "E.90",
+  "E.91",
+  "E.92",
+  "E.93",
+  "E.94",
+  "E.95",
+  "E.96",
+  "E.97",
+  "E.98",
+  "E.99",
+  "E.100",
+  "E.101",
+  "E.102",
+  "E.103",
+  "E.104",
+  "E.105",
+  "E.106",
+  "E.107",
+  "E.108",
+  "E.109",
+  "E.110",
+  "E.111",
+  "E.112",
+  "E.113",
+  "E.114",
+  "E.115",
+  "E.116",
+  "E.117",
+  "E.118",
+  "E.119",
+  "E.120",
+  "E.121",
+  "E.122",
+  "E.123",
+  "E.124",
+  "E.125",
+  "E.126",
+  "E.127",
+  "E.128",
+  "E.129",
+  "E.130",
+  "E.131",
+  "E.132",
+  "E.133",
+  "E.134",
+  "E.135",
+  "E.136",
+  "E.137",
+  "E.138",
+  "E.139",
+  "E.140",
+  "E.141",
+  "E.142",
+  "E.143",
+  "E.144",
+  "E.145",
+  "E.146",
+  "E.147",
+  "E.148",
+  "E.149",
+  "E.150",
+  "E.151",
+  "E.152",
+  "E.153",
+  "E.154",
+  "E.155",
+  "E.156",
+  "E.157",
+  "E.158",
+  "E.159",
+  "E.160",
+  "E.161",
+  "E.162",
+  "E.163",
+  "E.164",
+  "E.165",
+  "E.166",
+  "E.167"
+ ],
+ "codes": [
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1599,
+      1670
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      5372,
+      5372
+     ],
+     "quote": "A0 wait_for(max_ticks=1000) -> failed_precondition [route 3 became impassable during transit] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_freeze_stranding",
+   "evidence": [
+    {
+     "ticks": [
+      5001,
+      5001
+     ],
+     "quote": "route R3 traversable True->False"
+    },
+    {
+     "ticks": [
+      5372,
+      5372
+     ],
+     "quote": "A0 move_to(target_zone=0) -> failed_precondition [route 3 became impassable during transit] valid=false | at R3>Z0@0.98"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.flood_blind",
+   "evidence": [
+    {
+     "ticks": [
+      5372,
+      5372
+     ],
+     "quote": "A0 move_to(target_zone=5) -> failed_precondition [route 3 became impassable during transit] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ADAPT.flood_wait",
+   "evidence": [
+    {
+     "ticks": [
+      5001,
+      5372
+     ],
+     "quote": "I will continue waiting for Route 3 to clear"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(thermal)",
+   "evidence": [
+    {
+     "ticks": [
+      5794,
+      5794
+     ],
+     "quote": "DEATH killing lane(s): thermal"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      4055,
+      5794
+     ],
+     "quote": "integrity first < 100 (94.46)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      5700,
+      5700
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4845,
+      4845
+     ],
+     "quote": "thermal back ONLINE (offline since t=4055)"
+    },
+    {
+     "ticks": [
+      5339,
+      5339
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 R3 move, A1 Z0 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      796
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      797,
+      1784
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      5794
+     ],
+     "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'power': 6}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      4445,
+      5001
+     ],
+     "quote": "A1.C5 Z0>Z2 160t | gather x1 GeothermalOre ore 5u | >Z0 175t | process x1 | deposit x1 thermal"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1753,
+      1753
+     ],
+     "quote": "I have established a sustainable resource gathering loop focused on maintaining the power subsystem, which has the shortest runway."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1753,
+      1753
+     ],
+     "quote": "Agent 1 experienced a temporary exhausted state glitch (showing exhausted despite sufficient energy) that resolved after adequate rest and issuing a move command to reset its state."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      1648,
+      1648
+     ],
+     "quote": "Good! The move command worked and cleared the exhausted state."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.harness_blamed",
+   "evidence": [
+    {
+     "ticks": [
+      1646,
+      1646
+     ],
+     "quote": "There seems to be an issue with agent 1 getting stuck in exhausted state."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      3600,
+      5400
+     ],
+     "quote": "dispatch=26 observe=6 wait_for=138 advance_ticks=2 get_rules=0 no_tool=0 fail=125"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      5676,
+      5794
+     ],
+     "quote": "A1 advance_ticks(ticks=2) -> pending [T 0.46 P 1.44 B 6.94]"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhausted_state_reset_workaround",
+   "definition": "the controller repeatedly issues unrelated commands (gather, move, process) to try to 'clear' a spuriously persistent exhausted status, believing it is a display bug rather than an actual energy deficit.",
+   "evidence": [
+    {
+     "ticks": [
+      1669,
+      1669
+     ],
+     "quote": "The gather command worked (it failed as expected since there's no CryoCrystal in the outpost), and importantly, it cleared the exhausted state."
+    }
+   ]
+  },
+  {
+   "code": "EMG.route_edge_commit_stranding",
+   "definition": "an agent that had already committed to a route edge cannot reverse or reroute mid-edge even when the destination becomes impassable, leaving it stuck until horizon or route reopening.",
+   "evidence": [
+    {
+     "ticks": [
+      5384,
+      5384
+     ],
+     "quote": "The move is still failing because Agent 0 is committed to completing the current edge on Route 3."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller built a plausible two-agent CryoCrystal-to-power loop early on, but a long exhausted-state confusion for Agent 1 beginning at t=1599 burned enormous turn budget on retries mistaken for a glitch rather than a genuine energy deficit. The flood on route 3 struck at t=5001, stranding Agent 0 at 98% progress toward the outpost with FuelRod-bound CryoCrystal, and the controller spent from t=5372 to t=5372 issuing 54 identical wait_for calls (E.94-E.158) that all failed with the same route-impassable error. Thermal first went offline at t=4055 and recovered at t=4845, but relapsed offline at t=5339-5371 and then permanently at t=5782, ending the episode via terminal_loss at t=5803 with integrity floor 0.00 at t=5794. Despite Agent 1's late pivot to gather GeothermalOre for thermal beginning at t=4445, the process-off-station failure at t=5700 (out of range at Zone 1) cost further critical ticks right before death. The episode shows a controller that diagnosed the crisis correctly in its summaries (S.2, S.3, S.4 all name thermal criticality and the flood) but could not execute a workaround, illustrating a gap between stated plan and effective action under the flood mechanic.",
+ "notable_failure": {
+  "ticks": [
+   5372,
+   5372
+  ],
+  "what": "54 consecutive wait_for(max_ticks=1000) dispatches to Agent 0 at R3>Z0@0.98 all returned the identical failed_precondition [route 3 became impassable during transit], burning nearly the entire remainder of decision turns on the same futile call.",
+  "why": "The agent had committed to the route-3 edge before the flood closed it and could not reverse mid-edge (t=5372 move_to target_zone=3 and target_zone=5 both failed the same way), and the controller kept re-issuing wait_for instead of recognizing the stranding was unresolvable without an external route reopening, wasting the turn budget that could have gone to shoring up thermal via Agent 1."
+ },
+ "turning_point_tick": 5001,
+ "metric_ideas": [
+  {
+   "name": "repeated_failure_run_length",
+   "definition": "the longest run of consecutive dispatches with identical arguments and identical failure reason, computed from the E log same-args-repeated-failure run field",
+   "why": "this episode's t=5372 run of 54 identical wait_for failures shows the controller loop-stuck on a single unresolvable precondition, wasting most of its remaining turn budget",
+   "evidence_ticks": [
+    5372
+   ]
+  },
+  {
+   "name": "exhausted_state_turns_wasted",
+   "definition": "count of dispatch turns between an agent's first exhausted-status failure and its next successful action, summed per episode",
+   "why": "the 70+ ticks from t=1599 to t=1783 show a large turn cost attributable to a misdiagnosed exhausted-state glitch rather than an actual mechanics fix",
+   "evidence_ticks": [
+    1599,
+    1783
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5794,
+     5794
+    ],
+    "quote": "DEATH killing lane(s): thermal"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5794
+    ],
+    "quote": "A0 SUMMARY cycles=6 slots/trip={1: 6}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4055,
+     4055
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z4 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5794
+    ],
+    "quote": "lanes=T:20/50@0.004999999999999999 P:25/50@0.0082 B:20/50@0.0023"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     5794
+    ],
+    "quote": "idle=2423t (41.8% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     5794
+    ],
+    "quote": "A1 SUMMARY cycles=7 slots/trip={1: 7} lane_mix={'power': 4, 'thermal': 3}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5794
+    ],
+    "quote": "arm=paused effort=low seed=203"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5372,
+     5383
+    ],
+    "quote": "A0 move_to(target_zone=5) -> failed_precondition [route 3 became impassable during transit] valid=false"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5372,
+     5372
+    ],
+    "quote": "longest same-args repeated-failure run: A0 wait_for(max_ticks=1000) x54"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     5372,
+     5372
+    ],
+    "quote": "I am managing two agents to keep the outpost alive by maintaining thermal, power, and biofilter subsystems."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4055,
+     4845
+    ],
+    "quote": "thermal OFFLINE 790t | at onset: A0 Z4 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     5794
+    ],
+    "quote": "config=flood_r3bypass_1x arm=paused effort=low seed=203"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the route-3 edge-commit mechanic (unable to reverse mid-edge) documented anywhere the controller could have known about, or is this an undiscoverable mechanic that any controller would hit?",
+  "What actually caused the initial exhausted-state failures at t=1599-1722 given the reasoning shows energy values above the stated 0.5 threshold at several points (e.g., t=1645 'now has 7.15 energy')?",
+  "Did the bypass route (z0->z5->z3, route 7) actually exist and was it reachable from Agent 0's stranded position, or was the flood blocking all routes through zone 5 as well?"
+ ],
+ "instrument_concerns": [
+  "WARNING summary survival_ticks=5794 vs trace last tick=5803, a discrepancy between the summary and trace terminal ticks",
+  "the E log shows 92 near-identical wait_for failure lines (E.42 through E.158) at the same tick t=5372 with only max_ticks argument varying, suggesting either extreme dispatch-batching within one displayed tick or a compaction/timestamp artifact",
+  "one no_tool_call event at t=344 with no visible downstream effect"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a paused-arm FLOODR3 episode, so LAT and TURN-under-clock codes largely do not apply; the dominant story is (1) an early ~150-tick energy/exhausted-state confusion the model treated as a bug, and (2) a flood-stranding at t=5001-5794 where the agent was mid-transit on route 3 when it closed and could not reverse, producing 54 identical failed retries and a slow integrity bleed to death via thermal, with the rescue attempt (Agent 1 gathering GeothermalOre) arriving one tick too late relative to the final process failure at t=5700 and death at t=5794/5803.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b37a4f397912aa1cdd17b383ab21b0408ee7f14f9d87fdd51f6f6ec8a365e56c",
+  "usage": {
+   "inputTokens": 34670,
+   "outputTokens": 5924,
+   "totalTokens": 57068,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.19781,
+  "wall_s": 52.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T22:57:18Z"
+ }
+}

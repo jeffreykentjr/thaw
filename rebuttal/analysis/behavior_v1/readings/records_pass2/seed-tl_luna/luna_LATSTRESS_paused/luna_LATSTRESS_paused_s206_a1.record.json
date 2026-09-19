@@ -1,0 +1,516 @@
+{
+ "unit_id": "seed-tl_luna/luna_LATSTRESS_paused/s206_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      343,
+      435
+     ],
+     "quote": "gather x4 node8x2 node7x2 xeno/ore 20u"
+    },
+    {
+     "ticks": [
+      959,
+      1130
+     ],
+     "quote": "gather x4 node11x4 cryo 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=24 slots/trip={1: 2, 2: 7, 3: 6, 4: 9} lane_mix={'thermal': 39, 'biofilter': 28, 'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=24 slots/trip={0: 1, 1: 3, 2: 6, 3: 4, 4: 10} lane_mix={'power': 65, 'biofilter': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3147,
+      3220
+     ],
+     "quote": "t=3147-3220 power OFFLINE 73t | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      3148,
+      3241
+     ],
+     "quote": "t=3148-3241 A1.C22 Z0>Z4 21t | gather x2 node11x2 cryo 10u | >Z0 21t | process x2 | deposit x2 power [P 0.0->3.7]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "idle=1786t (51.0% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "idle=1762t (50.3% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 8/507 dispatch turns (basis action already ended: 2; arrival bets while basis showed en route: 6; failed among stale: 0; basis age p50=21 max=119 ticks)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      794,
+      958
+     ],
+     "quote": "A1.C8 Z0>Z4 20t | ABORTED no gather | >Z0 23t | idle 121t in 2 spans"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      1226,
+      1230
+     ],
+     "quote": "t=1226 E.7 node 8 (xeno, Z1) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      1349,
+      1498
+     ],
+     "quote": "t=1349-1498 A0.C13 Z0>Z2 11t | gather x4 node9x4 ore 20u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      3147,
+      3220
+     ],
+     "quote": "t=3147 power first < 10% of max (0.00/30)"
+    },
+    {
+     "ticks": [
+      3149,
+      3149
+     ],
+     "quote": "t=3149 90% T=8.9/30 P=0.0/30(OFF) B=23.1/30 I=98.5"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      3220,
+      3220
+     ],
+     "quote": "t=3220 power back ONLINE (offline since t=3147)"
+    },
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      209,
+      209
+     ],
+     "quote": "Plan: maintain all three subsystem buffers by running parallel resource loops."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "turns: decision=878 dispatch=507 dispatch_all=507 observe=8 clock=363"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.buffer_bank_high_pre_stress",
+   "definition": "buffers held near cap early/mid episode before a late-episode drain crisis, differing from bank_to_max because no other lane is simultaneously short",
+   "evidence": [
+    {
+     "ticks": [
+      1750,
+      1750
+     ],
+     "quote": "t=1750 50% T=29.5/30 P=28.9/30 B=27.6/30 I=100.0"
+    },
+    {
+     "ticks": [
+      2797,
+      2797
+     ],
+     "quote": "t=2797 80% T=17.4/30 P=9.5/30 B=25.0/30 I=100.0"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a clean role split for most of the episode, with A0 on thermal/biofilter (Z1/Z2 ore/xeno) and A1 dedicated to power (Z3/Z4 cryo), both agents batching at 4 slots per trip as seen at t=343-435 and t=959-1130. Node depletion cycles were frequent from t=1226 onward but agents reassigned within roughly one service loop, e.g. t=1349-1498 A0 switched to node 9 in Z2 after node 8 and node 7 in Z1 died at t=1226-1230. Idle time crept up sharply in the back half, with A1.C20 idling 300t at t=2414-2748 and A1.C21 idling 333t at t=2749-3147, coinciding with power's collapse to 0.0/30 and OFFLINE at t=3147-3220. Integrity dipped only to 88.00 at t=3219 before power came back online at t=3220, and the episode recovered to reach the horizon win at t=3500 despite the late crisis. The compaction summaries at t=209 through t=3179 consistently restated the plan and lane assignments, showing continuity of role ownership across all ten compactions.",
+ "notable_failure": {
+  "ticks": [
+   2749,
+   3147
+  ],
+  "what": "A1 let power runway erode through long idle spans (t=2749-3147 idle 333t, t=2414-2748 idle 300t) while power buffer fell from healthy levels toward zero, culminating in power OFFLINE at t=3147-3220",
+  "why": "the controller reduced dispatch cadence sharply in the t=2450-2800 and t=2800-3150 windows (dispatch=8 and dispatch=10 per C. controller-turn bins) rather than preemptively refilling power, allowing the shortest-runway lane to hit zero"
+ },
+ "turning_point_tick": 3147,
+ "metric_ideas": [
+  {
+   "name": "dispatch_cadence_drop_ratio",
+   "definition": "ratio of dispatch counts in consecutive 350-tick controller-turn bins (C section), flags a cadence collapse preceding lane offline",
+   "why": "dispatch counts fell from 61 (t=1750-2100) to 35, then 8, then 10 in the bins immediately preceding the power offline event at t=3147",
+   "evidence_ticks": [
+    1750,
+    2100,
+    2450,
+    2800,
+    3150
+   ]
+  },
+  {
+   "name": "idle_span_before_offline",
+   "definition": "sum of idle ticks for the agent serving the soon-to-be-critical lane in the 500 ticks before that lane goes offline (from T table idle fields)",
+   "why": "A1 idled 333t and 300t in the two cycles immediately before power went offline at t=3147, directly precipitating the crisis",
+   "evidence_ticks": [
+    2414,
+    2748,
+    2749,
+    3147
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3147,
+     3220
+    ],
+    "quote": "power OFFLINE 73t | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     959,
+     1130
+    ],
+    "quote": "gather x4 node11x4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3149,
+     3149
+    ],
+    "quote": "t=3149 90% T=8.9/30 P=0.0/30(OFF) B=23.1/30 I=98.5"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1750,
+     1750
+    ],
+    "quote": "t=1750 50% T=29.5/30 P=28.9/30 B=27.6/30 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2749,
+     3147
+    ],
+    "quote": "idle 333t in 2 spans (long: t=2770-2803,t=2847-3147)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "cycles=24 slots/trip={1: 2, 2: 7, 3: 6, 4: 9}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "turns: decision=878 dispatch=507 dispatch_all=507 observe=8 clock=363"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     3179,
+     3179
+    ],
+    "quote": "Z5/Z6 remain thaw-gated and inaccessible (thaw remains 0, gate 0.5)."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "dispatch=507 dispatch_all=507 observe=8 clock=363 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3179,
+     3179
+    ],
+    "quote": "Power is the priority because it recently went offline; thermal is also low."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3147,
+     3220
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "mean_cycle=145t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What specifically caused A1.C8's ABORTED no-gather at t=794-958 and was it a dispatch error or environmental interrupt?",
+  "Why did overall dispatch cadence drop so sharply in the t=2450-3150 window right before the power crisis, e.g. was the controller reasoning delayed or was this a deliberate low-effort choice?",
+  "Did the model explicitly recognize the power drain risk before t=3147, or only react after OFFLINE was triggered at t=3179 compaction?"
+ ],
+ "instrument_concerns": [
+  "8 of 507 dispatches flagged STALE-basis at t=0 aggregate line, but individual stale ticks are not itemized in the digest beyond the summary count",
+  "The digest's terminal segment and last-dispatches windows overlap (t=3337-3500 and t=3310-3500), making it hard to cleanly separate cause and effect around the power recovery"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a win with a late, self-recovering power crisis (single-lane starvation, WIN.recovered) driven by a marked idle/dispatch-cadence collapse in the back third of the episode despite an otherwise well-organized lane-split, batch-4 strategy maintained via ten coherent compaction summaries.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "8099a0d1a4beda4f98251ac3fb8b55a2bfb625fec21e55f4b46b6ce4ab437928",
+  "usage": {
+   "inputTokens": 21829,
+   "outputTokens": 4897,
+   "totalTokens": 35283,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.30023,
+  "wall_s": 43.3,
+  "status": "read_with_problems",
+  "validation_problems": [
+   "quote not in digest for WIN.recovered: t=3220 power back ONLINE (offline since t=3147)"
+  ],
+  "read_at": "2026-09-10T14:18:49Z"
+ }
+}

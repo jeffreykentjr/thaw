@@ -1,0 +1,420 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s211_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1137,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch2",
+   "evidence": [
+    {
+     "ticks": [
+      37,
+      729
+     ],
+     "quote": "gather x3 CryoCrystalx3 cryo 15u"
+    },
+    {
+     "ticks": [
+      730,
+      1137
+     ],
+     "quote": "gather x3 GeothermalOrex3 ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      729,
+      729
+     ],
+     "quote": "Thermal now has the shortest runway and is in critical status. I should shift focus to gathering GeothermalOre"
+    },
+    {
+     "ticks": [
+      545,
+      545
+     ],
+     "quote": "Agent 0 has completed processing slot 2 and produced 3 more FuelRod."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1137
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={3: 2} lane_mix={'power': 3, 'thermal': 3} mean_cycle=550t"
+    },
+    {
+     "ticks": [
+      0,
+      1137
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={3: 2} lane_mix={'power': 3, 'thermal': 3} mean_cycle=545t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1137
+     ],
+     "quote": "idle=907t (79.8% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1137
+     ],
+     "quote": "idle=909t (79.9% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1137
+     ],
+     "quote": "decision=55 dispatch=30 dispatch_all=30 observe=25"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      805,
+      805
+     ],
+     "quote": "gather(resource_type=GeothermalOre) -> started +26t STALE(arrival_bet,age=75)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1137,
+      1137
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      857,
+      1137
+     ],
+     "quote": "integrity 100.0->0.0 over 11 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      729,
+      1055
+     ],
+     "quote": "Thermal now has the shortest runway and is in critical status."
+    },
+    {
+     "ticks": [
+      1055,
+      1055
+     ],
+     "quote": "I notice that the power buffer has now reached 0.0/30 and is offline"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      36,
+      36
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      65,
+      65
+     ],
+     "quote": "I notice there's an issue - agent 1 seems to have taken route 3 (which goes to Zone 3) instead of going to Zone 4."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_lane_pivot_too_late",
+   "definition": "controller identifies a lane as critical and pivots resources to it only after another lane has already gone offline, and the pivot itself fails to prevent a second lane's collapse.",
+   "evidence": [
+    {
+     "ticks": [
+      729,
+      729
+     ],
+     "quote": "Thermal now has the shortest runway and is in critical status."
+    },
+    {
+     "ticks": [
+      1025,
+      1025
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z1 gather"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a single symmetric two-slot cycle per agent, first gathering CryoCrystal for power at t=90-236 and depositing through t=573-693, then pivoting to GeothermalOre for thermal at t=805-1055 only after thermal had already gone critical. Thermal went offline at t=857 while both agents were still en route or gathering ore, and power followed it offline at t=1025 despite the pivot, producing a two-lane collapse. Integrity declined from 100 at t=857 to 0 by t=1137, killing the run at t=1137 with biofilter still near 7.7/30, never touched. A stale dispatch flagged at t=805 (STALE(arrival_bet,age=75)) shows the clock advancing on outdated position assumptions during the critical pivot window. Both agents spent roughly 80 percent of the episode idle in transit or waiting turns, per the A0/A1 summaries at t=0-1137.",
+ "notable_failure": {
+  "ticks": [
+   729,
+   1055
+  ],
+  "what": "The controller recognized thermal criticality at t=729 and redirected both agents to gather GeothermalOre, but the round-trip and stale dispatch at t=805 meant thermal went offline at t=857 before any deposit occurred, and the same slow cycle let power also run out and go offline at t=1025.",
+  "why": "The reactive, single-lane-at-a-time refill strategy combined with long two-way travel and process/deposit legs left no slack to serve a second failing lane once the first went critical, producing a cascading multi-lane collapse rather than the balanced runway management the DP ideal maintains."
+ },
+ "turning_point_tick": 729,
+ "metric_ideas": [
+  {
+   "name": "lane_pivot_lag",
+   "definition": "ticks between a lane crossing the critical (<25% buffer_max) M-milestone threshold and the first subsequent gather/deposit dispatch targeting that lane's resource",
+   "why": "the controller noticed thermal was critical at t=729 but the first thermal-directed gather did not start until t=805 and did not complete before offline at t=857",
+   "evidence_ticks": [
+    545,
+    729,
+    805,
+    857
+   ]
+  },
+  {
+   "name": "stale_dispatch_rate_in_critical_window",
+   "definition": "count of STALE-flagged dispatches within N ticks of an offline transition, divided by total dispatches in that window",
+   "why": "the one STALE dispatch in the whole episode (t=805) occurred right in the thermal-critical pivot window, suggesting clock drift compounded the response failure",
+   "evidence_ticks": [
+    805,
+    857
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1025,
+     1137
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather:started, A1 Z1 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     37,
+     729
+    ],
+    "quote": "gather x3 CryoCrystalx3 cryo 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     857,
+     1025
+    ],
+    "quote": "n_offline 0->1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1137
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1137
+    ],
+    "quote": "idle=907t (79.8% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:6 A1:6"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1137
+    ],
+    "quote": "decision=55 dispatch=30 dispatch_all=30 observe=25"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     729,
+     857
+    ],
+    "quote": "Thermal now has the shortest runway and is in critical status."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     805,
+     805
+    ],
+    "quote": "gather(resource_type=GeothermalOre) -> started +26t STALE(arrival_bet,age=75)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1137,
+     1137
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1137
+    ],
+    "quote": "mean_cycle=550t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the route confusion at t=65 (agent 1 taking R3 toward Z3 en route to Z4) a genuine misread of the route graph or working-as-intended multi-hop routing?",
+  "Would biofilter have eventually gone offline too had the episode continued past t=1137, given it was declining steadily but slowly?"
+ ],
+ "instrument_concerns": [
+  "The single STALE dispatch at t=805 (age=75 ticks) occurred at the exact moment the controller was trying to react to thermal criticality, so clock-driven staleness may have caused or worsened the late response rather than pure model misjudgment.",
+  "Long idle spans (907t/909t, ~80% of survival) are partly a structural consequence of gather/process/deposit/travel durations at this tick_compression and cannot be cleanly separated from decision latency without raw per-action duration breakdowns."
+ ],
+ "confidence": "high",
+ "reader_notes": "Episode is short (survived only 1137 of 3500 ticks, realized_gap=35.14 vs LATSTRESS holdable ~8.8) and cleanly illustrates reactive, one-lane-at-a-time management under replay latency: the model's own reasoning trace (R.40, R.45-R.52) explicitly narrates recognizing the runway math but reacting only after criticality, leading to sequential offline events for thermal (t=857) then power (t=1025) while biofilter was never engaged.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "b2545e34940b6808eb20cd38a0e2753ba09056aef1044b5c5d7a017647340bfb",
+  "usage": {
+   "inputTokens": 11765,
+   "outputTokens": 3981,
+   "totalTokens": 24303,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09758,
+  "wall_s": 37.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:37:06Z"
+ }
+}

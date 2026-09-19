@@ -1,0 +1,240 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E133B50_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12390,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A. CELL AGGREGATE"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12390
+     ],
+     "quote": "t=0-12390 first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12390
+     ],
+     "quote": "t=0-12390 idle fraction median: 0.659"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "All three seeds ended in a loss at t=12390, well short of the 18000-tick horizon for econ_m133_b50_1x. At t=12390 the first-offline-lane histogram shows power failing in all three seeds, consistent with power being the binding lane predicted by the rubric. Deposit cadence was recorded at t=2000, t=4000, t=8000, and t=18000 checkpoints, though the episode terminated before the t=18000 mark was reached in practice, at 8, 20, 43, and 72 cumulative deposits respectively. Idle fraction of 0.659 at the aggregate level suggests the heuristic agents spent a majority of ticks idle, which is inconsistent with the rubric's prediction of near-zero idle for a K=1 heuristic and suggests a different operating point (k32) for this cell. The uniform 1344-tick median cycle length across all three seeds and identical deposit counts strongly imply deterministic scripted behavior rather than seed-driven variation, and the outcome (power starvation) recurs identically across seeds at t=12390.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12390
+  ],
+  "what": "power lane went offline and stayed offline through to episode termination at t=12390 in all three seeds",
+  "why": "the digest only provides aggregate cell-level statistics without per-tick M or E lines, so the causal mechanism (e.g., insufficient batching, lane neglect, or misallocation) cannot be established beyond the first-offline-lane histogram"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "power_deposit_deficit_rate",
+   "definition": "cumulative power deposits versus power drain integral, computed from deposits-by-tick bins and known drain_rate for power on econ_m133_b50_1x",
+   "why": "this episode shows uniform power-lane failure across all seeds at the same tick, suggesting a systematic deposit shortfall on this lane specifically rather than random variance",
+   "evidence_ticks": [
+    2000,
+    4000,
+    8000,
+    12390
+   ]
+  },
+  {
+   "name": "idle_fraction_vs_k",
+   "definition": "idle fraction reported per cell versus the K parameter (dispatch gap) of the heuristic",
+   "why": "idle fraction of 0.659 is far higher than the rubric's near-zero prediction for heuristic K=1, indicating this k32 cell variant behaves very differently and idle time should be tracked against K",
+   "evidence_ticks": [
+    0,
+    12390
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k32 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 deposits-by-tick median: 2000:8 4000:20 8000:43 18000:72"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 idle fraction median: 0.659"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 seed=1 outcome=loss first_offline=power deposits={'2000': 8, '4000': 20, '8000': 43, '18000': 72} cycle_med=1344 idle=0.659"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 cycle-length median (median of per-seed medians): 1344t"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k32 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k32 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k32 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12390
+    ],
+    "quote": "t=0-12390 cell=behavior-heuristic-ref-v1/heuristic_E133B50_k32 seeds=3 errors=0 config=econ_m133_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What is the per-tick buffer trajectory for the power lane leading up to t=12390 to confirm DEATH.single_lane_starvation versus multi_lane_collapse?",
+  "What does k32 refer to in this heuristic cell, and how does it relate to the K gating parameter discussed in the rubric?",
+  "Are there per-cycle (T) or per-event (E) records for these seeds that would allow coding STRAT, COORD, TURN, or ERR behaviors?",
+  "Why is idle fraction 0.659 so much higher than the rubric's near-zero prediction for a K=1 heuristic \u2014 is k32 a different gap setting?",
+  "Is the t=18000 deposit count (72) actually reached, given the episode outcome shows termination at t=12390?"
+ ],
+ "instrument_concerns": [
+  "The digest provides only cell-level aggregate statistics (A section) with no T cycle table, E event log, M milestones, C controller turn counts, or S/R summaries, so almost all codebook codes requiring cycle- or event-level citations cannot be assigned.",
+  "The deposits-by-tick median includes a t=18000 bin despite all seeds terminating at t=12390, suggesting either a reporting artifact or that the bin represents a different aggregation window than the episode's actual terminal tick.",
+  "No per-agent (A0/A1) cycle or event segments are present in this digest, so agent-level coordination and role-split codes cannot be evaluated."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is a cell-level aggregate summary rather than a per-episode trace, so it lacks the granularity (T, E, M, C, S, R sections) needed to assign most codebook codes with confidence. Codes and rubric verdicts are inferred conservatively from the aggregate outcome, first-offline-lane histogram, deposit counts, and idle fraction only. The uniform outcome and deposit counts across all three seeds suggest either a deterministic scripted policy or very low seed variance in this heuristic configuration.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "63355ae979543c6d6698bc8bd33fcd50650c7875414882f94e27812572d70744",
+  "usage": {
+   "inputTokens": 471,
+   "outputTokens": 3203,
+   "totalTokens": 12231,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.05203,
+  "wall_s": 28.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:16:37Z"
+ }
+}

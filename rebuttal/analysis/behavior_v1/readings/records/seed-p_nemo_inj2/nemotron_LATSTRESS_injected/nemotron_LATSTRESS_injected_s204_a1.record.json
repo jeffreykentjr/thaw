@@ -1,0 +1,607 @@
+{
+ "unit_id": "seed-p_nemo_inj2/nemotron_LATSTRESS_injected/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1408,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      19,
+      154
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      476,
+      605
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      877,
+      1381
+     ],
+     "quote": "gather x3 CryoCrystalx3 cryo 15u | >Z0 12t | process x2 (1 stalls) | deposit x1 power"
+    },
+    {
+     "ticks": [
+      1382,
+      1408
+     ],
+     "quote": "gather x1 CryoCrystal cryo | idle 3t in 1 spans"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_stage",
+   "evidence": [
+    {
+     "ticks": [
+      19,
+      154
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u | >Z0 11t | process x1 | deposit x1 power"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1408
+     ],
+     "quote": "A0 SUMMARY cycles=8 slots/trip={1: 7, 3: 1} lane_mix={'power': 8, 'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1408
+     ],
+     "quote": "A1 SUMMARY cycles=7 slots/trip={1: 6, 3: 1} lane_mix={'power': 7, 'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1134,
+      1134
+     ],
+     "quote": "t=1134 biofilter first < 25% of max (7.48/30)"
+    },
+    {
+     "ticks": [
+      1224,
+      1224
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 R3>Z0@0.95 deposit:failed_precondition"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1408
+     ],
+     "quote": "turns: decision=218 dispatch=77 dispatch_all=79 observe=136"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1082,
+      1344
+     ],
+     "quote": "longest consecutive observe run: 46 turns, 262 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      897,
+      897
+     ],
+     "quote": "Both agents are currently on route 3 (Z0<->Z3) moving toward their respective target zones (agent 0 to Z3, agent 1 to Z4)."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      1050,
+      1400
+     ],
+     "quote": "t=1050-1400 dispatch=8 observe=49"
+    },
+    {
+     "ticks": [
+      1400,
+      1750
+     ],
+     "quote": "t=1400-1750 dispatch=0 observe=1"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      1361,
+      1361
+     ],
+     "quote": "STALE basis t=1350 showed process in flight, ended ~t=1360"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      1361,
+      1361
+     ],
+     "quote": "A0 process(input_slot=2,station=0) -> interrupted [target changed]"
+    },
+    {
+     "ticks": [
+      1374,
+      1374
+     ],
+     "quote": "A0 move_to(target_zone=3) -> interrupted [action changed]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1007,
+      1007
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1019,
+      1019
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 182.5 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      1073,
+      1073
+     ],
+     "quote": "deposit(slot=3,target=0) -> failed_precondition [agent is on a route; must be in a zone to deposit] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1408,
+      1408
+     ],
+     "quote": "t=1408 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1361,
+      1361
+     ],
+     "quote": "A0 process(input_slot=2,station=0) -> interrupted [target changed]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      455,
+      455
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      892,
+      892
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      1333,
+      1333
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      18,
+      18
+     ],
+     "quote": "Power has the shortest runway, so I'll prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1337,
+      1337
+     ],
+     "quote": "We need to get power back online first because power offline doubles process time, making recovery slower."
+    },
+    {
+     "ticks": [
+      1349,
+      1349
+     ],
+     "quote": "A0 process(input_slot=1,station=0) -> started +5t [T 0.00 P 0.00 B 5.10]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      1073,
+      1073
+     ],
+     "quote": "A1 deposit(slot=3,target=0) -> failed_precondition [agent is on a route; must be in a zone to deposit] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1224,
+      1408
+     ],
+     "quote": "t=1224-1408 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      1252,
+      1408
+     ],
+     "quote": "t=1252-1408 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.phantom_extra_tool_call",
+   "definition": "Log shows a duplicate CTRL dispatch line with extra_tool_call valid=false immediately alongside a real successful dispatch, apparently an instrument artifact rather than a model or agent action.",
+   "evidence": [
+    {
+     "ticks": [
+      532,
+      532
+     ],
+     "quote": "CTRL move_to(target_zone=0) -> extra_tool_call valid=false [T 7.23 P 19.06 B 14.13]"
+    },
+    {
+     "ticks": [
+      585,
+      585
+     ],
+     "quote": "CTRL deposit(slot=1,target=0) -> extra_tool_call valid=false [T 5.96 P 16.97 B 13.54]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear runway calculation at t=18, correctly identifying power as the shortest-runway lane, and both agents ran single-slot cryo/ore cycles through t=876 while thermal and biofilter drifted down. From t=897 onward long observe runs accumulate, including a 46-turn, 262-tick run spanning t=1082-1344, while thermal and power buffers bled to zero; power went OFFLINE at t=1224 and thermal at t=1252, driving integrity from 100 to 0 over t=1224-1408. In the terminal window the controller bin shows almost no dispatches (t=1050-1400 dispatch=8 observe=49, t=1400-1750 dispatch=0 observe=1), and when it finally acted at t=1349 with a process, that process was interrupted at t=1361 by a stale-basis dispatch, followed by an interrupted move at t=1374. The episode ended in a multi-lane collapse at t=1408 with integrity at 0.00, following three unavailable compaction summaries at t=455, t=892, and t=1333 that left no persistent plan record.",
+ "notable_failure": {
+  "ticks": [
+   1349,
+   1374
+  ],
+  "what": "After both thermal and power went offline (t=1224, t=1252), the controller attempted recovery at t=1349 with a process dispatch, but the process was interrupted at t=1361 due to a stale basis, and the follow-up move_to at t=1374 was also interrupted before the horizon ended in death at t=1408.",
+  "why": "The controller's recovery dispatches were based on state snapshots that predated in-flight action completion (STALE basis t=1350 showed process in flight, ended ~t=1360), causing the model's own commands to interrupt its agent's in-progress recovery actions, wasting the narrow remaining window before integrity hit zero."
+ },
+ "turning_point_tick": 1224,
+ "metric_ideas": [
+  {
+   "name": "observe_run_during_offline_share",
+   "definition": "fraction of decision turns during any offline interval that are observe() calls rather than dispatches, computed from C bins and M offline windows",
+   "why": "This episode shows a 46-turn observe run (t=1082-1344) overlapping the onset of both offline lanes (t=1224, t=1252), suggesting the controller polled rather than acted during the critical window",
+   "evidence_ticks": [
+    1082,
+    1344,
+    1224,
+    1252
+   ]
+  },
+  {
+   "name": "post_offline_recovery_latency",
+   "definition": "ticks between first lane offline event and the first successful deposit or process dispatch targeting that lane, from E and X lines",
+   "why": "Power went offline at t=1224 but the first process attempt after offline collapse (t=1349) failed via interruption at t=1361, showing no successful recovery action before death at t=1408",
+   "evidence_ticks": [
+    1224,
+    1349,
+    1361,
+    1408
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1224,
+     1224
+    ],
+    "quote": "t=1224-1408 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1408
+    ],
+    "quote": "A0 SUMMARY cycles=8 slots/trip={1: 7, 3: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1395,
+     1395
+    ],
+    "quote": "t=1395 40% T=0.0/30(OFF) P=0.0/30(OFF) B=4.6/30 I=7.8"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1408
+    ],
+    "quote": "deposits by 2000/4000/8000/final=13/13/13/13"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1400
+    ],
+    "quote": "t=1050-1400 dispatch=8 observe=49"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:12 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1408
+    ],
+    "quote": "turns: decision=218 dispatch=77 dispatch_all=79 observe=136"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     462,
+     462
+    ],
+    "quote": "Zones 5-6 have resources but are frozen/thaw-gated (thaw=0.0 currently)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1007,
+     1007
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     455,
+     455
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1224,
+     1224
+    ],
+    "quote": "t=1224-1408 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1408
+    ],
+    "quote": "mean_cycle=173t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the CTRL lines at t=462, 532, 585, 605, 658, 717, 736, 806, 861, 876 genuine model calls or an instrument duplication artifact given the paired extra_tool_call valid=false and A0/A1 successful dispatch at the same tick?",
+  "What caused the compaction summaries to be unavailable across all three compactions (t=455, 892, 1333) -- token budget, harness bug, or model failure?",
+  "Was the A-1 agent id in E.5 through E.14 a genuine phantom agent or a logging artifact tied to the extra_tool_call events?"
+ ],
+ "instrument_concerns": [
+  "Repeated 'A-1 ... extra_tool_call valid=false' lines (E.5-E.14, t=472 to t=876) suggest an agent id of -1 is being logged, which looks like a harness-side artifact rather than a real agent action; these were excluded from behavior codes per the instrument-side observation rule.",
+  "All three compaction summaries (t=455, t=892, t=1333) were unavailable, preventing verification of stated plans against reasoning; this leaves R10 assessment reliant on R-section reasoning only.",
+  "The terminal segment shows the controller issuing observe() repeatedly from t=1224 to t=1344 while both lanes are offline, which may reflect either genuine model behavior or a stuck polling loop triggered by tool-call scaffolding; raw trace needed to distinguish."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a LATSTRESS injected-latency run with low reasoning effort; the model correctly diagnosed runway priorities at t=18 but its execution devolved into single-slot batching (STRAT.batch1) and heavy observe polling (136 observes vs 77 dispatches), culminating in a 46-turn dead observe run spanning the critical offline transition (t=1082-1344). The terminal recovery attempt at t=1349 was undermined by the harness's own stale-basis interruption mechanics (t=1361), which is arguably as much an instrument/mechanics interaction as a model error. Coverage of the R section was limited to pinned/class-change lines per the compression note; class-change lines were abridged to one sentence in the digest, so full reasoning chains for cycles beyond the sampled R entries are unavailable to this reader.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bd05d0473064d789b21d7a18cc1e1d5bc6e7237e834cddc8863ea1f4894b35dc",
+  "usage": {
+   "inputTokens": 22439,
+   "outputTokens": 5824,
+   "totalTokens": 39064,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.33408,
+  "wall_s": 51.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:42:35Z"
+ }
+}

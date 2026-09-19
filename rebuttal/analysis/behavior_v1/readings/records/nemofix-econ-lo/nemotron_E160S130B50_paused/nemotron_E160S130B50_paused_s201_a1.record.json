@@ -1,0 +1,487 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_paused/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4526,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      456
+     ],
+     "quote": "t=2-456 A0.C1 Z0>Z3 201t | gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      457,
+      1059
+     ],
+     "quote": "t=457-1059 A0.C2 Z0>Z3 201t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4526
+     ],
+     "quote": "lane_mix={'power': 6, 'thermal': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      4526
+     ],
+     "quote": "lane_mix={'thermal': 1, 'biofilter': 4, 'power': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      2058,
+      2058
+     ],
+     "quote": "t=2058 thermal first < 25% of max (11.65/50)"
+    },
+    {
+     "ticks": [
+      4036,
+      4036
+     ],
+     "quote": "t=4036-4526 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      2235,
+      2235
+     ],
+     "quote": "t=2235 E.4 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      3936,
+      3936
+     ],
+     "quote": "t=3936 E.11 A1 advance_ticks(ticks=100) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.exhaustion_retry_loop",
+   "evidence": [
+    {
+     "ticks": [
+      2266,
+      2366
+     ],
+     "quote": "t=2266-2366 longest same-args repeated-failure run: A1 advance_ticks(ticks=100) x2"
+    },
+    {
+     "ticks": [
+      3101,
+      3201
+     ],
+     "quote": "t=3101 E.8 A1 advance_ticks(ticks=100) -> exhausted"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4526,
+      4526
+     ],
+     "quote": "t=4526 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      4037,
+      4037
+     ],
+     "quote": "t=4037 E.18 A0 gather(resource_type=CryoCrystal) -> failed_precondition [deposited 3 FuelRod] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      1800,
+      3600
+     ],
+     "quote": "t=1800-3600 dispatch=22 observe=2 wait_for=14 advance_ticks=6"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.clock_use_advance",
+   "evidence": [
+    {
+     "ticks": [
+      4038,
+      4496
+     ],
+     "quote": "t=4038 A0 advance_ticks(ticks=50) -> pending [T 0.00 P 2.77 B 14.72]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1547,
+      1547
+     ],
+     "quote": "Both agents operate in parallel: Agent 0 handles power subsystem (CryoCrystal \u2192 FuelRod) and Agent 1 handles thermal/biofilter subsystems as needed."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      4036,
+      4036
+     ],
+     "quote": "- Thermal: 0.00/50 (OFFLINE, health 98.80, draining)"
+    },
+    {
+     "ticks": [
+      4037,
+      4037
+     ],
+     "quote": "t=4037 R.137 | Agent 1 is still exhausted. Let me have Agent 0 gather CryoCrystal for the power subsystem while Agent 1 recovers"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      4038,
+      4526
+     ],
+     "quote": "t=4038 A0 advance_ticks(ticks=50) -> pending [T 0.00 P 2.77 B 14.72]"
+    },
+    {
+     "ticks": [
+      4496,
+      4496
+     ],
+     "quote": "t=4496 A0 advance_ticks(ticks=30) -> finished [T 0.00 P 0.00 B 13.51]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      204,
+      204
+     ],
+     "quote": "t=204 A1 gather(resource_type=GeothermalOre) -> started STALE(arrival_bet,age=201) [T 18.77 P 22.98 B 19.43]"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.exhaustion_process_starvation",
+   "definition": "an agent repeatedly attempts process while chronically exhausted from a long transit cycle, blocking that lane's deposits for the rest of the episode.",
+   "evidence": [
+    {
+     "ticks": [
+      2235,
+      2235
+     ],
+     "quote": "t=2235 E.4 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      4036,
+      4036
+     ],
+     "quote": "t=4036 E.16 A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a clear, correctly-prioritized plan naming power as the shortest-runway lane at t=1, and for the first two cycles both agents deposited on schedule (t=454, t=1058). But Agent 1's 269-tick round trips to Zone 1 for XenofloraSample repeatedly left it exhausted at the outpost, producing a chain of process/advance_ticks failures from t=2235 through t=4036 that starved the thermal lane (fed only once, at t=1547-1577) while power absorbed most deposits. Thermal crossed 25% at t=2058 and then went offline at t=4036 (t=4036 E.13), triggering integrity decline (t=4036-4038 E.12/17/19), and by t=4245-4395 power also drained to zero while Agent 0 was mid-transit, producing multi-lane collapse (t=4395 E.21) and death at t=4526. In the terminal segment the controller burned the remaining ticks almost entirely on advance_ticks calls narrating Agent 0's slow return (t=4038-4496), never redirecting Agent 1's stalled inventory or reassigning thermal coverage before the integrity floor hit zero at t=4526.",
+ "notable_failure": {
+  "ticks": [
+   2235,
+   4036
+  ],
+  "what": "Agent 1 became chronically exhausted after long Zone-1 round trips and repeatedly failed to process XenofloraSample (t=2235, t=2366, t=3070, t=3101, t=3201, t=3905, t=3936, t=4036), leaving the thermal lane fed only once across the entire episode.",
+  "why": "The controller kept sending Agent 1 on the same long single-slot XenofloraSample cycle rather than shortening trips or switching Agent 1 to the geographically closer thermal-feeding Zone 2, and never diagnosed that the exhaustion was tied to trip length rather than a display bug, so thermal was effectively abandoned while power was over-served."
+ },
+ "turning_point_tick": 2235,
+ "metric_ideas": [
+  {
+   "name": "exhaustion_blocked_deposit_ticks",
+   "definition": "sum of ticks between an agent's first exhausted-process failure and its eventual successful deposit for that trip, aggregated per lane",
+   "why": "This episode shows Agent 1's exhaustion repeatedly delaying biofilter deposits by hundreds of ticks per cycle (e.g. t=2235 to t=2497), directly starving the neglected thermal lane of controller attention",
+   "evidence_ticks": [
+    2235,
+    2366,
+    2497,
+    3070,
+    3201,
+    3332
+   ]
+  },
+  {
+   "name": "lane_deposit_count_skew",
+   "definition": "ratio of max to min deposit counts across the three lanes over the episode, from lane_mix fields",
+   "why": "power received 6+1=7 deposits total across agents while thermal received only 1+1=2, a stark skew visible in the A0/A1 SUMMARY lane_mix lines",
+   "evidence_ticks": [
+    0,
+    4526
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4036,
+     4036
+    ],
+    "quote": "t=4036 E.13 thermal OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4526
+    ],
+    "quote": "slots/trip={1: 7}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2058,
+     2058
+    ],
+    "quote": "t=2058 thermal first < 25% of max (11.65/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1058,
+     1058
+    ],
+    "quote": "t=1058 A1 deposit(slot=1,target=0) -> success [T 15.65 P 20.58 B 19.08]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4526
+    ],
+    "quote": "idle=1467t (32.4% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "t=0-1800 dispatch=32 observe=8 wait_for=3 advance_ticks=33 get_rules=0 no_tool=1 fail=0 | dispatch balance A0:16 A1:16"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4526
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4526
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4037,
+     4037
+    ],
+    "quote": "t=4037 E.18 A0 gather(resource_type=CryoCrystal) -> failed_precondition [deposited 3 FuelRod] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     4036,
+     4036
+    ],
+    "quote": "1. Agent 0 \u2192 Zone 3 for CryoCrystal (power)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4036,
+     4526
+    ],
+    "quote": "t=4036-4526 thermal OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4526
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was Agent 1's repeated exhaustion caused by a fixed energy regen rate insufficient for the Zone-1 round trip, or by a controller misjudgment of energy cost when dispatching?",
+  "Did the controller ever consider reassigning Agent 1 to a shorter thermal-serving route (Zone 2) instead of continuing biofilter runs from Zone 1?",
+  "What was the exact energy regen multiplier while thermal was offline, referenced in R.136 ('reducing energy regen to 25%')?"
+ ],
+ "instrument_concerns": [
+  "One no_tool_call event at t=1059 (E.2) shows the model replying without a tool call, a harness-adjacent effect worth separating from deliberate behavior.",
+  "The STALE flag at t=204 (arrival_bet, age=201) fired on the very first gather dispatch, suggesting the basis-staleness mechanism may trigger on essentially every long-transit dispatch in this config, reducing its discriminative value here."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-controller-thread paused episode: the model stated a sound initial plan (prioritize power, then balance) but the execution collapsed because Agent 1's chosen lane (biofilter via Zone 1) had a much longer round trip than Agent 0's (Zone 3), draining Agent 1's energy into repeated exhaustion loops that never got diagnosed or corrected across two compactions. Thermal, the lane neither agent was assigned to serve after the first cycle, died from simple neglect rather than an active error, then power died from a slow terminal-segment transit while the controller burned turns on advance_ticks narration.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ccb9fd61b97472e27f8b8f6412d94c79e5e23baa99e164e90ee4db051d5fea82",
+  "usage": {
+   "inputTokens": 24063,
+   "outputTokens": 4885,
+   "totalTokens": 45422,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.15041,
+  "wall_s": 42.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:07:14Z"
+ }
+}

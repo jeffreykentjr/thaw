@@ -1,0 +1,315 @@
+# HELD-OUT LATENCY-SHORT falsification condition (2026-09-10). Purpose: a
+# SECOND low-holdable sibling of latstress_1x whose certified "holdable"
+# dispatch gap (6) is materially LOWER than latstress_1x's (~9), to test that
+# the latency survival cliff MOVES with the per-config certificate rather than
+# tracking condition-shopping. If the clock-as-adversary effect is real, an LLM
+# whose realized dispatch dose crosses this LOWER holdable (6) should fail HERE
+# at a cadence where it still survives latstress_1x (holdable ~9): the cliff
+# falls between paused and 4 Hz here, versus between 4 and 8 Hz on latstress_1x.
+#
+# Base = latstress_1x. Only TWO fields change, both shrinking the controller's
+# dispatch-cadence tolerance by making the tightest lanes NON-BANKABLE:
+#   thermal  buffer_max 30 -> 21   (initial 20, so bank headroom is now 1)
+#   biofilter buffer_max 30 -> 20  (initial 20, so bank headroom is now 0)
+# Power buffer_max stays 30 (initial 25) so power keeps enough banking room to
+# hold the DP roofline above 10; drains, geometry, agents, and the service loop
+# are byte-for-byte latstress_1x. With almost no buffer to coast on, a reactive
+# controller must re-service thermal/biofilter every few ticks, so a large
+# per-turn dispatch gap starves them: the heuristic holdable falls to 6.
+#
+# NOTE on the knob choice: movement_speed is left at 9.0. Raising it (the
+# intended "shorten the service loop" lever) does lower the loop length but (a)
+# barely moves this commit-window heuristic's holdable (9 -> 8 by movement 24)
+# and (b) introduces round-overrun divergence (movement 15 -> 1 overrun of 3
+# ticks) that FAILS the strict overrun-tolerance-0 dp_replay gate. The
+# buffer-non-bankability lever lowers the holdable to the [4,6] target while the
+# service loop stays at the movement-9 tempo that keeps the K=1 gate at ZERO
+# overruns. Initial buffers (20/25/20) are unchanged, so the do-nothing collapse
+# is identical to latstress_1x (loss@949 = 0.27H).
+#
+# CERTIFICATION (on the archived binary thaw-sim-d39c71f491bf): config_feasibility
+# FEASIBLE (binding none, do-nothing loss@949 = 0.271H); EXHAUSTIVE DP schedule
+# (solver exhaustive_max_min, search_complete, dp_min 12.32, verified_min 12.34
+# >= 10, thermal-bound); dp_replay K=1 gate WINS survival=3500 with 0 plan
+# divergence / 0 overruns at the STRICT tolerance 0 (seeds 42/1/7). Heuristic
+# holdable = 6 (commit-window + ratio: survival K=5 1.00 -> K=6 0.92 -> K=7 0.83),
+# vs latstress_1x holdable 9 measured identically. DP roofline holds ABOVE the
+# holdable (dp_replay wins at K=8), so an LLM loss here is a controller property,
+# not impossibility.
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 3500
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.018000000000000002
+requires_thaw_level = 0.0
+harvest_noise = 2.0
+
+[[resources]]
+zone_id = 1
+resource_type = "xenoflora_sample"
+quantity_max = 80.0
+quality = 0.7
+regen_rate = 0.0216
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 2
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 0.5
+regen_rate = 0.009000000000000001
+requires_thaw_level = 0.0
+harvest_noise = 2.5
+
+[[resources]]
+zone_id = 3
+resource_type = "cryo_crystal"
+quantity_max = 80.0
+quality = 0.9
+regen_rate = 0.0216
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 4
+resource_type = "cryo_crystal"
+quantity_max = 120.0
+quality = 0.8
+regen_rate = 0.024
+requires_thaw_level = 0.0
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 5
+resource_type = "xenoflora_sample"
+quantity_max = 50.0
+quality = 0.8
+regen_rate = 0.009000000000000001
+requires_thaw_level = 0.5
+harvest_noise = 1.5
+
+[[resources]]
+zone_id = 5
+resource_type = "cryo_crystal"
+quantity_max = 50.0
+quality = 0.9
+regen_rate = 0.012
+requires_thaw_level = 0.5
+harvest_noise = 1.0
+
+[[resources]]
+zone_id = 6
+resource_type = "geothermal_ore"
+quantity_max = 70.0
+quality = 1.0
+regen_rate = 0.015
+requires_thaw_level = 0.5
+harvest_noise = 2.5
+
+[map]
+[[map.zones]]
+zone_id = 0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = 0.0
+[[map.zones]]
+zone_id = 1
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -120.0
+y = 60.0
+[[map.zones]]
+zone_id = 2
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -80.0
+y = 0.0
+[[map.zones]]
+zone_id = 3
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 90.0
+y = 30.0
+[[map.zones]]
+zone_id = 4
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 180.0
+y = 30.0
+[[map.zones]]
+zone_id = 5
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = -90.0
+[[map.zones]]
+zone_id = 6
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 70.0
+y = -140.0
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 2
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 3
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 4
+zone_a = 3
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 5
+zone_a = 0
+zone_b = 5
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[[map.routes]]
+route_id = 6
+zone_a = 5
+zone_b = 6
+initial_traversable = true
+base_traversal_cost = 1.0
+initial_terrain = "frozen"
+
+[thaw]
+thaw_rate = 0.0
+acceleration = 0.0
+[[thaw.thaw_centers]]
+intensity = 1.0
+
+[thaw.thaw_centers.position]
+x = 0.0
+y = 0.0
+
+[outpost]
+zone_id = 0
+initial_integrity = 100.0
+processing_slots = 2
+
+[agents]
+count = 2
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.875
+perception_range = 10000.0
+inventory_slots = 4
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999999
+stalker_biosphere_threshold = 999.0
+leviathan_biosphere_threshold = 0.99
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 50
+repel_threshold = 3
+repel_window = 20
+
+[corruption]
+exposure_threshold = 0.9
+base_rate = 0.0
+onset_threshold = 999.0
+assimilation_rate = 0.0
+decay_rate = 0.006
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+gather_duration = 3
+process_duration = 5
+build_duration_field_station = 10
+build_duration_comm_relay = 5
+repair_duration = 3
+repel_duration = 5
+base_move_cost = 0.145
+base_gather_cost = 0.33
+base_process_cost = 0.48
+base_build_cost = 1.2
+base_repair_cost = 0.6
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 9.0
+tick_compression = 3.0
+
+[outpost.position]
+x = 0.0
+y = 0.0
+
+[outpost.thermal]
+initial_buffer = 20.0
+buffer_max = 21.0
+drain_rate = 0.024
+
+[outpost.power]
+initial_buffer = 25.0
+buffer_max = 30.0
+drain_rate = 0.03936
+
+[outpost.biofilter]
+initial_buffer = 20.0
+buffer_max = 20.0
+drain_rate = 0.01104
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 6

@@ -1,0 +1,454 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s235_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1063,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      73,
+      652
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      94,
+      686
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A0 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'power': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "A1 SUMMARY cycles=2 slots/trip={1: 2} lane_mix={'thermal': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      653,
+      1063
+     ],
+     "quote": "t=653 power first < 10% of max (2.30/30)"
+    },
+    {
+     "ticks": [
+      652,
+      652
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +45t [T 7.33 P 2.30 B 12.79]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "mean_cycle=494t idle=841t"
+    },
+    {
+     "ticks": [
+      0,
+      1063
+     ],
+     "quote": "mean_cycle=484t idle=859t"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.command_starvation",
+   "evidence": [
+    {
+     "ticks": [
+      652,
+      719
+     ],
+     "quote": "t=652 A0 move_to(target_zone=3) -> pending +45t [T 7.33 P 2.30 B 12.79]"
+    },
+    {
+     "ticks": [
+      719,
+      719
+     ],
+     "quote": "t=719 A0 observe() -> ok +32t [T 5.74 P 0.00 B 12.06]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      719,
+      1063
+     ],
+     "quote": "t=719-1063 power OFFLINE until death/horizon"
+    },
+    {
+     "ticks": [
+      965,
+      1063
+     ],
+     "quote": "t=965-1063 thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1063,
+      1063
+     ],
+     "quote": "t=1063 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      719,
+      1063
+     ],
+     "quote": "t=719-1063 E.2 integrity 100.0->0.0 over 10 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      652,
+      652
+     ],
+     "quote": "A0 move_to(target_zone=3) -> pending +45t [T 7.33 P 2.30 B 12.79]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      72,
+      72
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRods for the power subsystem."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      756,
+      756
+     ],
+     "quote": "This means processing will now take 2x longer (10 ticks instead of 5)."
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_gathering",
+   "definition": "an agent gathers only 1 slot per trip despite a 4-slot capacity, repeatedly, wasting round-trip overhead",
+   "evidence": [
+    {
+     "ticks": [
+      163,
+      163
+     ],
+     "quote": "gather(resource_node=10) -> started +27t"
+    },
+    {
+     "ticks": [
+      804,
+      804
+     ],
+     "quote": "gather(resource_node=10) -> started +48t"
+    }
+   ]
+  },
+  {
+   "code": "EMG.excessive_status_polling",
+   "definition": "controller issues an observe turn after nearly every dispatch even when no meaningful state change is expected within the latency window, inflating decision turns without altering commands",
+   "evidence": [
+    {
+     "ticks": [
+      116,
+      116
+     ],
+     "quote": "A0 observe() -> ok +22t [T 17.22 P 20.43 B 18.72]"
+    },
+    {
+     "ticks": [
+      312,
+      312
+     ],
+     "quote": "A0 observe() -> ok +24t [T 12.51 P 12.72 B 16.56]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=72 and assigned agent 0 to power and agent 1 to thermal, a role split that persisted for the whole episode. Both agents ran only two full cycles each, gathering just 1 slot per trip (t=163, t=804) instead of the full 4-slot batch, which combined with heavy observe polling drove very long realized cycle times (494t and 484t mean). Power went offline at t=719 while agent 0 was still mid-transit to Zone 3, and the controller only noticed the outage on the next observe at t=756. Thermal followed it offline at t=965, and with two lanes down the integrity drain accelerated (t=1015, 'integrity draining at 0.60/tick'), collapsing to zero by t=1063. No recovery attempt closed either offline interval before death, producing a fatal death spiral from t=719 to t=1063.",
+ "notable_failure": {
+  "ticks": [
+   652,
+   719
+  ],
+  "what": "Agent 0 was dispatched to move back to Zone 3 for another single-slot gather trip at t=652 while power buffer was already at 2.30/30, and by the time the agent arrived and the controller re-observed at t=719, power had already gone offline mid-transit.",
+  "why": "The controller kept sending single-slot resupply trips with long round-trip latency (45t dispatch cost) rather than batching to 4 slots or prioritizing an already-critical lane, so the resupply cycle could not outrun the drain, and the outage was detected only after the fact rather than anticipated."
+ },
+ "turning_point_tick": 719,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_realized",
+   "definition": "gathers_per_trip observed in T-table cycle lines versus configured slot capacity (slots=4 in header)",
+   "why": "this episode shows repeated single-slot trips (gather x1) despite slots=4 capacity, inflating cycle time and contributing to both lanes going offline",
+   "evidence_ticks": [
+    163,
+    804
+   ]
+  },
+  {
+   "name": "observe_to_dispatch_ratio_per_cycle",
+   "definition": "count of observe turns divided by dispatch turns within each agent cycle, from C section bins",
+   "why": "C section shows near 1:1 or higher observe:dispatch ratios (t=0-350 dispatch=6 observe=8) suggesting excessive polling consumed simulated time under replay latency",
+   "evidence_ticks": [
+    0,
+    700
+   ]
+  },
+  {
+   "name": "offline_detection_lag",
+   "definition": "ticks between actual lane offline transition (M/E section) and the next controller observe/reasoning turn that acknowledges it",
+   "why": "power went offline at t=719 (E.3) but was first acknowledged in reasoning at t=756 (R.25), a 37-tick detection lag under replay latency",
+   "evidence_ticks": [
+    719,
+    756
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     719,
+     1063
+    ],
+    "quote": "t=719-1063 power OFFLINE until death/horizon"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     73,
+     652
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1016,
+     1016
+    ],
+    "quote": "t=1016 30% T=0.0/30(OFF) P=0.0/30(OFF) B=8.8/30 I=28.1"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "idle=841t (79.1% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     700
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=32 p90=45 max=52 over 33 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1063,
+     1063
+    ],
+    "quote": "t=1063 integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1063
+    ],
+    "quote": "mean_cycle=494t idle=841t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever consider dispatching a 4-slot gather command, or is the single-slot behavior a tool-surface default that requires explicit slot-count arguments?",
+  "What was the exact per-turn wall-clock latency driving the p50=32/p90=45 advance, and how much of that is model inference versus harness overhead?",
+  "Was the agent 0 move_to at t=652 issued before or after the controller had visibility into power's declining trajectory past the 20% milestone at t=687?"
+ ],
+ "instrument_concerns": [
+  "The digest shows only 2 cycles per agent over 1063 ticks with idle fractions near 80%, suggesting the replay latency (realized_gap=62.87) itself consumed most of the simulated time independent of model decision quality, which could conflate model-caused idle with clock-driven idle.",
+  "Reasoning trace R.31 references integrity at 58.74/100 while M section shows t=1016 I=28.1, indicating a discrepancy between the model's stated snapshot and the milestone table that could reflect different sampling ticks rather than a genuine state error."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, clean digest (1063 of 3500 ticks) with an unusually complete R (reasoning) section that make the causal chain of misjudgment (single-slot batching, reactive rather than anticipatory resupply, and slow offline detection under 30-50 tick dispatch latency) very legible. The model's plan was explicit and its stated priority (power shortest runway) was correct, but execution mechanics (batch size, transit-time exposure) undermined the plan under LATSTRESS's replay-clock pressure.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "80ee7e118c34245d9f3a72d38d96f01cf2381ad4314f8fbc1e6511873c67f8ca",
+  "usage": {
+   "inputTokens": 9401,
+   "outputTokens": 4429,
+   "totalTokens": 22387,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09721,
+  "wall_s": 40.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:48:44Z"
+ }
+}

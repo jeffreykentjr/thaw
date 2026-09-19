@@ -1,0 +1,160 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_E160S130B50_k8",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 12848,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate, seeds=1,2,3)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12848
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      12848
+     ],
+     "quote": "cycle-length median (median of per-seed medians): 608t"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "All three seeds ended in loss at t=12848, well short of the 18000-tick horizon, with power identified as the first-offline lane in every seed (t=0-12848). Deposit accumulation followed an identical trajectory across seeds, reaching 84 deposits by t=18000 in the aggregate bins though the episodes terminated earlier at t=12848. Idle fraction stayed at 0.000 across the run, indicating the heuristic controller kept both agents continuously active up to t=12848. The uniform cycle-length median of 608t at t=0-12848 and identical deposit counts across seeds suggest a deterministic policy that nonetheless failed to sustain the power lane through to the horizon.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   12848
+  ],
+  "what": "power lane went offline first in all three seeds, leading to episode termination at t=12848",
+  "why": "the digest shows first-offline-lane histogram power:3 with no recovery evidenced before the terminal tick, consistent with insufficient power-lane supply relative to drain under this config"
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "lane_supply_deficit_at_offline",
+   "definition": "difference between cumulative power deposits and cumulative power drain at the first-offline tick, computed from deposits-by-tick bins and known drain_rate for power",
+   "why": "this episode shows power consistently as the first-offline lane across all seeds despite non-zero idle and steady deposit cadence, suggesting a structural supply shortfall rather than a scheduling lapse",
+   "evidence_ticks": [
+    12848
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "cycle-length median (median of per-seed medians): 608t"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "first_offline=power deposits={'2000': 16, '4000': 32, '8000': 65, '18000': 84} cycle_med=608 idle=0.000"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "idle fraction median: 0.000"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     12848
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the per-lane buffer trajectory (thermal, power, biofilter) leading up to t=12848 that would confirm single-lane versus multi-lane collapse?",
+  "Were there any offline intervals prior to the terminal one, and did they recover (WIN.recovered pattern) or was this a monotonic decline?",
+  "What was the per-agent role split (lane assignment) that produced identical deposit counts across all three seeds?",
+  "Is the deposits-by-tick '18000':84 figure an artifact of aggregate binning despite episodes ending at t=12848?"
+ ],
+ "instrument_concerns": [
+  "The deposits-by-tick bin includes a '18000' key (84 deposits) despite the episode terminating at t=12848, suggesting the bin schema is fixed regardless of actual survival horizon and may misrepresent terminal-state deposits",
+  "The digest provides only cell-level aggregates with no per-cycle (T), event (E), controller-turn (C), or summary (S) detail, so no codes beyond coarse aggregate-level inferences can be supported"
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate-only cell summary (A section) with no cycle table, event log, controller turn data, or reasoning traces. Most codebook codes require finer-grained evidence (cycle lines, event lines) that is absent here, so almost all codes and several rubric dimensions cannot be assigned beyond what the aggregate numbers directly support. Confidence is low given the sparse evidence base.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "0e1729487df4d81ec158ae8b7ac6634bf14b2b41364cff64dae9224044cb898a",
+  "usage": {
+   "inputTokens": 472,
+   "outputTokens": 1942,
+   "totalTokens": 10971,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.03311,
+  "wall_s": 19.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:20:32Z"
+ }
+}

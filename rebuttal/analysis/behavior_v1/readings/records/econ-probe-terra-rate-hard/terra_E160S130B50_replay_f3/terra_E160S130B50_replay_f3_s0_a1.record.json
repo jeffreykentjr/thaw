@@ -1,0 +1,499 @@
+{
+ "unit_id": "econ-probe-terra-rate-hard/terra_E160S130B50_replay_f3/s0_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 18000,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      43,
+      1183
+     ],
+     "quote": "gather x4 node7x4 ore 20u"
+    },
+    {
+     "ticks": [
+      4044,
+      5121
+     ],
+     "quote": "gather x4 node7x4 ore 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A0 SUMMARY cycles=17 slots/trip={1: 1, 3: 1, 4: 15} lane_mix={'thermal': 20, 'power': 28, 'biofilter': 16}"
+    },
+    {
+     "ticks": [
+      0,
+      18000
+     ],
+     "quote": "A1 SUMMARY cycles=17 slots/trip={1: 1, 3: 2, 4: 14} lane_mix={'power': 32, 'biofilter': 16, 'thermal': 15}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      12606,
+      12606
+     ],
+     "quote": "power first < 10% of max (4.96/50)"
+    },
+    {
+     "ticks": [
+      12936,
+      14184
+     ],
+     "quote": "A0.C13 Z0>Z4 377t | gather x4 node11x4 cryo 20u | >Z0 393t | process x4 | deposit x4 power [P 0.0->5.8]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      10032,
+      10032
+     ],
+     "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=10051)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      2381,
+      2381
+     ],
+     "quote": "STALE basis t=2362 showed gather in flight, ended ~t=2377"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      7887,
+      8145
+     ],
+     "quote": "longest consecutive observe run: 25 turns, 258 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      3295,
+      3295
+     ],
+     "quote": "A1 now assigned power run to Z3. A0 assigned biofilter run to Z1."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      15625,
+      15625
+     ],
+     "quote": "two past failed deposits cost no direct catastrophic action but wasted ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      11063,
+      11063
+     ],
+     "quote": "Important mechanic error learned: station has two capacity slots for two agents, but each agent can only have one in-flight action."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      13926,
+      13943
+     ],
+     "quote": "power OFFLINE 17t | at onset: A0 Z0 process:success, A1 R0 move"
+    },
+    {
+     "ticks": [
+      14766,
+      14907
+     ],
+     "quote": "power OFFLINE 141t | at onset: A0 Z0 process:started, A1 R0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "WIN.recovered",
+   "evidence": [
+    {
+     "ticks": [
+      14907,
+      14907
+     ],
+     "quote": "power back ONLINE (offline since t=14766)"
+    },
+    {
+     "ticks": [
+      18000,
+      18000
+     ],
+     "quote": "horizon reached (win)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.stationary_coast",
+   "evidence": [
+    {
+     "ticks": [
+      17966,
+      17966
+     ],
+     "quote": "the outpost is fully safe and should win simply by allowing ~85 more ticks to pass"
+    },
+    {
+     "ticks": [
+      16847,
+      18000
+     ],
+     "quote": "A0.C17 Z0>Z3 194t | gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.route_length_lane_switch",
+   "definition": "controller switches the served node for a lane to a shorter round-trip route after recognizing timing risk (e.g., Z4 to Z3 for power).",
+   "evidence": [
+    {
+     "ticks": [
+      14380,
+      14380
+     ],
+     "quote": "Now use the shorter/high-quality Z3 power route to avoid this."
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran a clean two-lane specialization with A0 covering thermal/power and A1 covering power/biofilter, batching four slots per trip through most of the run (t=43-1183 onward). Power buffer eroded steadily as the far Z4 crystal route lengthened round trips, culminating in a first brief power outage at t=13926-13943 and a second, longer 141-tick outage at t=14766-14907 that dropped integrity to 82.9 (t=14907). After the outage the controller explicitly switched A0 from the distant Z4 route to the shorter Z3 route to protect power (t=14380), and this adjustment held power online for the remainder of the run. The controller experienced sporadic mechanical errors, including a genuine in-flight interrupt on A1's process at t=10032 and multiple stale-basis deposit/gather failures (e.g., t=2381, t=14962). In the terminal segment the controller safely coasted, repeatedly observing at t=17843-17997 with both lanes stable, reaching the horizon at t=18000 for a win with a recovered offline interval.",
+ "notable_failure": {
+  "ticks": [
+   14766,
+   14907
+  ],
+  "what": "Power buffer hit zero and the subsystem went offline for 141 ticks, dragging integrity from 98.0 to 82.9.",
+  "why": "A0's crystal run via the distant Z4 route (round trip ~370-400t) could not keep pace with power's drain rate while A1 was mid-transit, and dispatch latency further delayed the restorative deposit (a stale-basis failed deposit occurred at t=14893 and t=14962 during the outage window)."
+ },
+ "turning_point_tick": 14766,
+ "metric_ideas": [
+  {
+   "name": "route_choice_runway_ratio",
+   "definition": "ratio of chosen route round-trip duration to the served lane's runway (buffer/drain) at departure, computed from trace move_to durations and buffer snapshots at dispatch",
+   "why": "The episode shows the controller using the long Z4 route for power (round trip ~370-400t) while power's runway shrank below 1300 ticks (S.10, t=11063), directly causing the offline interval; a route-runway ratio would flag this risk before it materializes.",
+   "evidence_ticks": [
+    11063,
+    13926,
+    14766
+   ]
+  },
+  {
+   "name": "post_outage_route_adjustment_lag",
+   "definition": "ticks between an offline event ending and the next dispatch to a shorter/safer route for the same lane, from E offline lines and T cycle table",
+   "why": "The controller adapted to the shorter Z3 route only after the outage (S.13 at t=14380), which this metric would quantify as reactive rather than preventive adaptation.",
+   "evidence_ticks": [
+    14766,
+    14907,
+    14380
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     13926,
+     14907
+    ],
+    "quote": "power OFFLINE 141t | at onset: A0 Z0 process:started, A1 R0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     43,
+     1183
+    ],
+    "quote": "gather x4 node7x4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12606,
+     12606
+    ],
+    "quote": "power first < 10% of max (4.96/50)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12936,
+     14184
+    ],
+    "quote": "deposit x4 power [P 0.0->5.8]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "A1 SUMMARY cycles=17 ... idle=3725t (20.7% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     18000
+    ],
+    "quote": "dispatch balance A0:23 A1:24"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7887,
+     8145
+    ],
+    "quote": "longest consecutive observe run: 25 turns, 258 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1148,
+     1148
+    ],
+    "quote": "Z5 resources and Z6 ore require thaw >=0.5 and remain inaccessible (all thaw observed 0)."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10032,
+     10032
+    ],
+    "quote": "INTERRUPT A1 process dispatched while process in flight (est end t=10051)"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     15625,
+     15625
+    ],
+    "quote": "Primary recurring plan:\nt=15625 S.14 | - A0 is Power specialist"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     14907,
+     14907
+    ],
+    "quote": "integrity floor 82.90"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the second power outage (t=14766-14907) begin because the controller committed to A0's process dispatch right as the buffer hit zero, or was the depleted Z4-route timing already unrecoverable several hundred ticks earlier?",
+  "How many of the 56 STALE-basis dispatches (E.2) directly caused wasted ticks versus were benign no-ops?",
+  "Was the compaction #14 capped summary (t=15625) missing information that would have changed the controller's route choice earlier?"
+ ],
+ "instrument_concerns": [
+  "Compaction #14 at t=15625 was summary=CAPPED (3134 chars kept), potentially truncating map/resource state relevant to the power crisis recovery.",
+  "A1.C17's return leg duration is marked '>Z0 ?t' in the trip table, an incomplete/unavailable field at the terminal segment."
+ ],
+ "confidence": "high",
+ "reader_notes": "The episode is a win but with a clear near-miss: two power outages (t=13926-13943 and t=14766-14907) driven by over-reliance on the long Z4 route before the controller self-corrected to the shorter Z3 route (t=14380). The controller's meta-commentary is unusually explicit and largely accurate about mechanics, aside from believing (S.10, t=11063) that station capacity allows two agents but conflating it with in-flight action limits, which is roughly correct per the observed interrupt at t=10032. Idle fractions are high for both agents (14.7% and 20.7%) despite the loose economy config, consistent with R5 not being met even in a win.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "dd4f4ac7b69f8d5900c0e70bd56ed424f9ebc4d43badc394b5d2f00091fcdc10",
+  "usage": {
+   "inputTokens": 31162,
+   "outputTokens": 4547,
+   "totalTokens": 44266,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.16426,
+  "wall_s": 41.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:15:43Z"
+ }
+}

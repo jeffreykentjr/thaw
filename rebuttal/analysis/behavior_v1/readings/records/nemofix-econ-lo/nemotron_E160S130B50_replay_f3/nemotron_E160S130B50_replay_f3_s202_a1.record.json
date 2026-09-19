@@ -1,0 +1,474 @@
+{
+ "unit_id": "nemofix-econ-lo/nemotron_E160S130B50_replay_f3/s202_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4728,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      46,
+      1102
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      3150,
+      4728
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4728
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'thermal': 1, 'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      4728
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'thermal': 1, 'power': 3}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      1288
+     ],
+     "quote": "power first < 25% of max (12.33/50)"
+    },
+    {
+     "ticks": [
+      1102,
+      2220
+     ],
+     "quote": "A0.C2 Z0>Z3 211t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      2730
+     ],
+     "quote": "biofilter first < 25% of max (12.47/50)"
+    },
+    {
+     "ticks": [
+      3150,
+      4728
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      1141,
+      2236
+     ],
+     "quote": "RETARGET t=1526>Z3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1459
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4728
+     ],
+     "quote": "decision=197 dispatch=41 dispatch_all=41 observe=155"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      4208,
+      4714
+     ],
+     "quote": "longest consecutive observe run: 23 turns, 506 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      4375,
+      4728
+     ],
+     "quote": "TERMINAL SEGMENT (last 15 decision turns):"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      4728
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      3763,
+      4081
+     ],
+     "quote": "power OFFLINE 318t | at onset: A0 R3>Z0@0.60 move:pending, A1 R3 move"
+    },
+    {
+     "ticks": [
+      4691,
+      4728
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3763,
+      4081
+     ],
+     "quote": "integrity 100.0->68.0 over 20 steps (declining)"
+    },
+    {
+     "ticks": [
+      4169,
+      4728
+     ],
+     "quote": "integrity 68.0->0.0 over 26 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1784
+     ],
+     "quote": "I'm managing two agents to keep the outpost alive by maintaining thermal, power, and biofilter subsystems."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      3539
+     ],
+     "quote": "though thermal and power are both in critical status"
+    },
+    {
+     "ticks": [
+      3150,
+      4728
+     ],
+     "quote": "deposit x1 power [P 0.0->3.0]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_dispatch_terminal_freefall",
+   "definition": "final phase of the episode has zero dispatches issued while both lanes drop to zero and death occurs, controller only observing.",
+   "evidence": [
+    {
+     "ticks": [
+      4169,
+      4728
+     ],
+     "quote": "t=4169-4728 TERMINAL SEGMENT (last 15 decision turns):"
+    },
+    {
+     "ticks": [
+      4714
+     ],
+     "quote": "A1 observe() -> ok +23t [T 0.00 P 0.00 B 6.99]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller ran a symmetric single-slot batching pattern with both agents cycling thermal once and power three times (t=46-4728), reactively chasing power's shorter runway as reasoning at t=1102 and t=2220 recalculated runways and repeatedly re-targeted power over thermal. A routing slip sent agent 1 to zone 3 instead of zone 4 at t=1141-2236, forcing a retarget and a failed gather at t=1459 that cost a wasted dispatch. Power went offline briefly at t=3763-4081 and recovered, but thermal then went offline permanently at t=4169 while the controller entered a long unproductive observe run of 23 consecutive turns from t=4208 to t=4714, watching both lanes bleed to zero without dispatching any corrective action. Power relapsed to offline again at t=4691, triggering multi-lane collapse and death at t=4728 with integrity falling from 100 to 0 over the final ~965 ticks starting at t=3763.",
+ "notable_failure": {
+  "ticks": [
+   4169,
+   4728
+  ],
+  "what": "Thermal buffer hits zero at t=4169 and the controller issues no further dispatches, running 23 consecutive observe turns (t=4208-4714) while power also relapses offline at t=4691, ending in death at t=4728.",
+  "why": "The controller had no live gather/process/deposit cycle in flight for either critical lane once thermal died; instead of redirecting agents to gather more resources, it polled state repeatedly, letting integrity drain unchecked to zero."
+ },
+ "turning_point_tick": 4169,
+ "metric_ideas": [
+  {
+   "name": "terminal_observe_to_death_ratio",
+   "definition": "fraction of ticks between first lane offline and death spent in observe-only turns with zero dispatches, computed from the X step list and E offline lines",
+   "why": "this episode shows a long terminal segment (t=4169-4728) with 15 consecutive observe decisions and zero corrective dispatches before death",
+   "evidence_ticks": [
+    4169,
+    4728
+   ]
+  },
+  {
+   "name": "route_retarget_cost_ticks",
+   "definition": "ticks lost to a mid-trip RETARGET event, computed from cycle table trip duration versus modal trip duration for that lane",
+   "why": "agent 1's cycle 2 took 598t versus a modal ~200t due to the zone 4 to zone 3 retarget at t=1526",
+   "evidence_ticks": [
+    1141,
+    2236
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4169,
+     4728
+    ],
+    "quote": "thermal OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     46,
+     1102
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4728
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4728
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/6/8/8"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4208,
+     4714
+    ],
+    "quote": "longest consecutive observe run: 23 turns, 506 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     4728
+    ],
+    "quote": "A0 SUMMARY cycles=4 ... A1 SUMMARY cycles=4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4728
+    ],
+    "quote": "decision=197 dispatch=41 dispatch_all=41 observe=155"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4169,
+     4728
+    ],
+    "quote": "t=4169-4728 TERMINAL SEGMENT (last 15 decision turns):"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1459
+    ],
+    "quote": "A1 gather(resource_type=CryoCrystal) -> failed_precondition valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     3539
+    ],
+    "quote": "Power has consistently been the most critical subsystem due to its high drain rate (0.00984/tick)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     4728
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4728
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did agent 1 end up in zone 3 instead of zone 4 at t=1141-1526 (routing confusion mentioned in reasoning but not confirmed mechanically)?",
+  "Was the controller's decision loop actually blocked from dispatching during t=4169-4714, or did it choose to observe by policy despite lanes critical?",
+  "What was the exact cause of the failed_precondition at t=1459 given the agent's location basis discrepancy?"
+ ],
+ "instrument_concerns": [
+  "Two no_tool_call events at t=3865 and t=4192 suggest the model occasionally failed to issue a tool call, contributing to the terminal observe-only run.",
+  "The R section shows truncated reasoning near t=3551 with a stray '</think>' tag and a bare 'CTRL thinking' entry at t=3865, suggesting possible provider-side truncation or chat leakage in the trace."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a short, clean loss (4728 of 18000 ticks) driven by slow reactive single-slot batching and a terminal collapse where the controller stopped dispatching corrective gathers once thermal hit zero, despite power also being critical; the 506-tick observe run at the end is the dominant proximate cause of death alongside the underlying batch1/reactive_refill supply insufficiency.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f5f4bb0e66e085f3b6c3962c82e7298cea33ad4ce2cedd156aab30f3b4cf6122",
+  "usage": {
+   "inputTokens": 22645,
+   "outputTokens": 4357,
+   "totalTokens": 43476,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.13823,
+  "wall_s": 38.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:08:56Z"
+ }
+}

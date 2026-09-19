@@ -1,0 +1,544 @@
+{
+ "unit_id": "nemofix-env/nemotron_THAW_replay_f3/s201_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 7263,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      38,
+      1414
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      3500,
+      4807
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      4807
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      4808,
+      6656
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      6657,
+      7263
+     ],
+     "quote": "gather x1 node11 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7263
+     ],
+     "quote": "A0 SUMMARY cycles=5 slots/trip={1: 2, 4: 3} lane_mix={'power': 10, 'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      7263
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'thermal': 4, 'power': 2}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.convergence",
+   "evidence": [
+    {
+     "ticks": [
+      6656,
+      6688
+     ],
+     "quote": "A0 move_to(target_zone=4) -> pending +20t"
+    },
+    {
+     "ticks": [
+      5845,
+      6126
+     ],
+     "quote": "power OFFLINE 281t | at onset: A0 Z0 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7263
+     ],
+     "quote": "decision=303 dispatch=72 dispatch_all=72 observe=230"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      6695,
+      7027
+     ],
+     "quote": "longest consecutive observe run: 23 turns, 332 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      6695,
+      7027
+     ],
+     "quote": "longest consecutive observe run: 23 turns, 332 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      7058,
+      7058
+     ],
+     "quote": "A0 gather(resource_node=11) -> started +31t STALE(arrival_bet,age=46)"
+    },
+    {
+     "ticks": [
+      7099,
+      7099
+     ],
+     "quote": "A1 gather(resource_node=11) -> started +22t STALE(arrival_bet,age=72)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      7263,
+      7263
+     ],
+     "quote": "DEATH killing lane(s): power"
+    },
+    {
+     "ticks": [
+      7184,
+      7184
+     ],
+     "quote": "40% T=6.6/50 P=0.0/50(OFF) B=2.8/50 I=7.8"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      7058,
+      7058
+     ],
+     "quote": "A0 gather(resource_node=11) -> started +31t STALE(arrival_bet,age=46)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      5845,
+      6126
+     ],
+     "quote": "power OFFLINE 281t | at onset: A0 Z0 move:success, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      6636,
+      7263
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z0 deposit:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1404,
+      1404
+     ],
+     "quote": "Power has the shortest runway, so I prioritize FuelRod production from CryoCrystal."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      1404,
+      1404
+     ],
+     "quote": "Agent 1 remains idle in zone 1 as a reserve, ready to assist if needed or to gather other resources if power stabilizes."
+    },
+    {
+     "ticks": [
+      4465,
+      4465
+     ],
+     "quote": "Thermal had the shortest runway, so I focused both agents on a GeothermalOre \u2192 HeatCell loop"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.serial_lane_rescue",
+   "evidence": [
+    {
+     "ticks": [
+      2953,
+      2953
+     ],
+     "quote": "Thermal now has the shortest runway, so I shifted Agent 1 to gather GeothermalOre in zone 1 for HeatCell production."
+    },
+    {
+     "ticks": [
+      4465,
+      4465
+     ],
+     "quote": "Thermal and biofilter are both critical, but thermal has a slightly shorter runway when factoring in drain rates."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      7263
+     ],
+     "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'thermal': 4, 'power': 2} mean_cycle=2405t idle=5142t (70.8% of survival"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.no_tool_call_burst",
+   "definition": "the controller repeatedly replies without any tool call across multiple decision turns in a short span, wasting decision turns without advancing the world productively.",
+   "evidence": [
+    {
+     "ticks": [
+      4471,
+      4471
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 204)"
+    },
+    {
+     "ticks": [
+      4509,
+      4509
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 208)"
+    },
+    {
+     "ticks": [
+      5135,
+      5135
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 243)"
+    },
+    {
+     "ticks": [
+      5572,
+      5572
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 256)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller correctly identified power as the shortest-runway lane at t=37 and set Agent 0 on a CryoCrystal-to-FuelRod loop while leaving Agent 1 idle in reserve, a plan later admitted in the t=1404 compaction summary. Despite naming power as critical, the controller pivoted both agents to thermal at t=3500-4821, and power drained to zero at t=5845 while both agents were still en route or at the outpost. The lane briefly recovered at t=6126 after a rushed dual deposit, but the controller then burned an extended 332-tick, 23-turn observe run at t=6695-7027 polling route progress instead of dispatching further gathers, and power went offline again at t=6636, never recovering before integrity reached zero at t=7263. The terminal stale-flagged gathers at t=7058 and t=7099 show the model dispatching against outdated route-progress observations in the last minutes before death, compounding the lane starvation with mechanical staleness.",
+ "notable_failure": {
+  "ticks": [
+   5845,
+   7263
+  ],
+  "what": "Power buffer hit zero at t=5845, briefly recovered by t=6126, then went offline again at t=6636 and stayed offline through death at t=7263, while the controller spent the terminal window issuing long observe runs and stale-flagged gather dispatches instead of maintaining continuous power resupply.",
+  "why": "The controller correctly diagnosed power as the shortest-runway lane multiple times (t=37, t=6636) but repeatedly diverted both agents to thermal loops and long-distance CryoCrystal trips to zone 4 with round trips exceeding power's remaining runway, and its transit-polling habit (23 consecutive observes at t=6695-7027) delayed the next power resupply cycle past the point of recovery."
+ },
+ "turning_point_tick": 6636,
+ "metric_ideas": [
+  {
+   "name": "runway_violation_ticks",
+   "definition": "sum of ticks where a lane's runway (buffer/drain) falls below one service-loop duration while the controller dispatches agents to a different lane",
+   "why": "this episode shows the controller repeatedly naming power critical (t=6636 reasoning) yet dispatching to thermal/other lanes earlier at t=3500-4821, directly causing the second offline interval",
+   "evidence_ticks": [
+    3500,
+    4821,
+    5845,
+    6636
+   ]
+  },
+  {
+   "name": "post_recovery_relapse_gap",
+   "definition": "ticks between a lane coming back online and going offline again, computed from M offline interval pairs",
+   "why": "power recovered at t=6126 only to go offline again at t=6636, a gap of 510 ticks, showing the recovery was not durable",
+   "evidence_ticks": [
+    6126,
+    6636
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7263,
+     7263
+    ],
+    "quote": "DEATH killing lane(s): power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7263
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 2, 4: 3}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     7184,
+     7184
+    ],
+    "quote": "40% T=6.6/50 P=0.0/50(OFF) B=2.8/50 I=7.8"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7263
+    ],
+    "quote": "deposits by 2000/4000/8000/final=4/12/18/18"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7263
+    ],
+    "quote": "A1 SUMMARY cycles=3 slots/trip={1: 2, 4: 1} lane_mix={'thermal': 4, 'power': 2} mean_cycle=2405t idle=5142t (70.8% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     7263
+    ],
+    "quote": "A0 SUMMARY cycles=5 slots/trip={1: 2, 4: 3} lane_mix={'power': 10, 'thermal': 4} mean_cycle=1444t idle=3868t (53.3% of survival"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6695,
+     7027
+    ],
+    "quote": "longest consecutive observe run: 23 turns, 332 ticks"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6636,
+     6636
+    ],
+    "quote": "Since zone 1's XenofloraSample is not yet thawed, I will send agents to zone 5 once it thaws sufficiently"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     503,
+     503
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     6289,
+     6289
+    ],
+    "quote": "Power has improved but remains critical with the shortest runway. Biofilter is now slightly shorter than thermal."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5845,
+     6126
+    ],
+    "quote": "power OFFLINE 281t | at onset: A0 Z0 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     7263
+    ],
+    "quote": "config=thaw_econ133_1x arm=replay 8.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the second power offline interval at t=6636 avoidable if agents had been dispatched to the nearer zone 3/4 CryoCrystal node instead of continuing thermal work through t=4821?",
+  "Did the two STALE(arrival_bet) gathers at t=7058 and t=7099 actually fail or degrade yield, or did they succeed despite the stale basis?",
+  "What was the actual content of the WARNING at t=0 about compaction #4 summary differing from checkpoint_input text, and did this affect the post-compaction plan?"
+ ],
+ "instrument_concerns": [
+  "WARNING at t=0 notes compaction #4 summary_text differs from checkpoint_input text, raising doubts about fidelity of the S.4 summary to true state at t=6230",
+  "provider_response truncated_output_retry at t=6230 (status=incomplete/max_output_tokens) may have truncated the reasoning that produced the subsequent plan",
+  "A-1 observe() -> tool_error at t=6065 is an instrument-level anomaly (agent id -1) rather than a model action",
+  "six no_tool_call events (t=1138,4471,4509,5135,5572,6636) consumed decision turns without dispatching, inflating observe/turn ratios independent of model strategy"
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a controller with an explicit, repeatedly-stated correct diagnosis (power is critical, shortest runway) that nonetheless fails to act on it consistently: agents are pulled to thermal for extended periods (t=3500-4821) while power's runway erodes, and the terminal transit-polling run (t=6695-7027) delays the final rescue attempt past viability. This looks like a case for H8/P6: reactivity to stated priority is present in reasoning but not reliably converted into dispatch behavior, which the current rubric R3/R8 partially captures but META.priority_named_not_acted more precisely names.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "28a13f62e332c47bc5873ae5f7d3d56386803ee05462127b8e146baa8a8750fb",
+  "usage": {
+   "inputTokens": 27956,
+   "outputTokens": 5286,
+   "totalTokens": 49716,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.1681,
+  "wall_s": 47.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T23:01:48Z"
+ }
+}

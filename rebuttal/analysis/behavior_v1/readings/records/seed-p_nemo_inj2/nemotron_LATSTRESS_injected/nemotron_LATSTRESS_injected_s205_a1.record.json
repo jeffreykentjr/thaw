@@ -1,0 +1,498 @@
+{
+ "unit_id": "seed-p_nemo_inj2/nemotron_LATSTRESS_injected/s205_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1553,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      26,
+      160
+     ],
+     "quote": "gather x1 node9 ore 5u"
+    },
+    {
+     "ticks": [
+      161,
+      285
+     ],
+     "quote": "gather x1 node9 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1553
+     ],
+     "quote": "lane_mix={'thermal': 8, 'power': 3}"
+    },
+    {
+     "ticks": [
+      0,
+      1553
+     ],
+     "quote": "lane_mix={'power': 10}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1553
+     ],
+     "quote": "turns: decision=241 dispatch=87 dispatch_all=87 observe=152"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_loop",
+   "evidence": [
+    {
+     "ticks": [
+      995,
+      1340
+     ],
+     "quote": "longest consecutive observe run: 61 turns, 345 ticks"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      995,
+      1340
+     ],
+     "quote": "longest consecutive observe run: 61 turns, 345 ticks"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      939,
+      939
+     ],
+     "quote": "node 9 (ore, Z2) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      912,
+      1359
+     ],
+     "quote": "gather x1 GeothermalOre ore 3u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1553,
+      1553
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1170,
+      1553
+     ],
+     "quote": "integrity 100.0->0.0 over 60 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1170,
+      1553
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 deposit:success"
+    },
+    {
+     "ticks": [
+      1460,
+      1553
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z3 gather, A1 Z3 gather:started"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      485,
+      485
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      916,
+      916
+     ],
+     "quote": "Summary unavailable."
+    },
+    {
+     "ticks": [
+      1347,
+      1347
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      52,
+      52
+     ],
+     "quote": "gather(resource_node=9) -> started +7t STALE(arrival_bet,age=19)"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ERR.process_off_station",
+   "evidence": [
+    {
+     "ticks": [
+      489,
+      489
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false | at Z2"
+    },
+    {
+     "ticks": [
+      1482,
+      1482
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.terminal_coast",
+   "evidence": [
+    {
+     "ticks": [
+      1050,
+      1400
+     ],
+     "quote": "dispatch=3 observe=53 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.terminal_observe_only",
+   "evidence": [
+    {
+     "ticks": [
+      1170,
+      1359
+     ],
+     "quote": "n_offline 0->1"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.extra_tool_call_storm",
+   "definition": "the controller repeatedly issues extra_tool_call rejected commands mirroring the agent's already-dispatched action within the same turn cluster.",
+   "evidence": [
+    {
+     "ticks": [
+      497,
+      911
+     ],
+     "quote": "A-1 move_to(target_zone=0) -> extra_tool_call valid=false"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with a clean role split, agent 0 running thermal via zone 2 GeothermalOre and agent 1 running power via zone 3 CryoCrystal, evident in cycles t=26-160 and t=18-154. Steady single-slot cycling continued through t=911, but a stall began at t=919 when the controller entered a 61-turn, 345-tick observe run from t=995 to t=1340 while buffers drained unattended, and node 9 depleted at t=939. Power went offline at t=1170 and integrity began bleeding at t=1170, declining continuously to zero by t=1553 (E.18). A late scramble to gather CryoCrystal from t=1359 onward failed to recover thermal, which also went offline at t=1460, and repeated process failures at t=1482 (out of range) sealed the multi-lane collapse ending in DEATH at t=1553.",
+ "notable_failure": {
+  "ticks": [
+   995,
+   1359
+  ],
+  "what": "A 61-turn, 345-tick consecutive observe run from t=995 to t=1340 (longest consecutive observe run) left both agents idle at the outpost while power crossed offline at t=1170 and thermal fell toward critical, with no dispatch issued during most of this window (dispatch=3 observe=53 in the t=1050-1400 bin).",
+  "why": "The controller repeatedly polled state instead of committing agents to gather trips once the node-9 depletion (t=939) and falling buffers demanded reassignment, consistent with an observe-loop that consumed simulated time under the injected-latency clock without advancing the world state via action."
+ },
+ "turning_point_tick": 995,
+ "metric_ideas": [
+  {
+   "name": "observe_run_ticks_during_critical_window",
+   "definition": "sum of ticks consumed by consecutive-observe runs (from C section longest-run entries) that overlap a lane's below-25%-of-max window (from M milestones)",
+   "why": "The 345-tick observe run at t=995-1340 overlapped power's collapse from 25% (t=980) to offline (t=1170), directly consuming the time budget that could have serviced the lane",
+   "evidence_ticks": [
+    995,
+    1170,
+    1340
+   ]
+  },
+  {
+   "name": "extra_tool_call_rate",
+   "definition": "count of extra_tool_call valid=false events per 100 dispatch turns, from E log lines with A-1 agent tag",
+   "why": "Ten consecutive extra_tool_call rejections (t=497 to t=911) suggest the harness or controller repeatedly issued redundant duplicate commands mirroring in-flight actions",
+   "evidence_ticks": [
+    497,
+    911
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1170,
+     1170
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 deposit, A1 Z0 deposit:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1553
+    ],
+    "quote": "slots/trip={1: 8, 3: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1397,
+     1397
+    ],
+    "quote": "40% T=1.5/30 P=0.0/30(OFF) B=4.6/30 I=65.6"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1553
+    ],
+    "quote": "lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     995,
+     1340
+    ],
+    "quote": "longest consecutive observe run: 61 turns, 345 ticks"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:12 A1:13"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1050,
+     1400
+    ],
+    "quote": "dispatch=3 observe=53 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     919,
+     919
+    ],
+    "quote": "Only zones 1, 2, 3, 4 have accessible resources (zones 5-6 are still frozen shut)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     489,
+     489
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false | at Z2"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     485,
+     485
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1553,
+     1553
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1553
+    ],
+    "quote": "mean_cycle=169t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What caused the 61-turn observe run at t=995-1340: was the controller waiting on an internal plan or genuinely stuck with no valid action to take?",
+  "Were the repeated extra_tool_call rejections (t=497-911) generated by the model reissuing the same command, or by a harness-side duplicate dispatch bug (agent -1 tag suggests instrument origin)?",
+  "Why did compaction summaries fail all three times (t=485, 916, 1347) - was this a token budget or infra issue independent of model behavior?"
+ ],
+ "instrument_concerns": [
+  "All three compaction summaries returned 'Summary unavailable.' (t=485, t=916, t=1347), removing any META.plan_explicit signal and any way to verify the model's stated lane assignments after each compaction.",
+  "Repeated 'A-1 move_to/gather -> extra_tool_call valid=false' events (t=497 through t=911) are tagged with agent -1, suggesting harness-side duplicate or malformed dispatch rather than a modeled agent action; flagged as INSTR concern rather than a behavior code.",
+  "The R section reasoning is truncated ('R first-sentence lines dropped; R class-change steps abridged to one sentence') per header, limiting confidence in attributing intent for mid-episode decisions."
+ ],
+ "confidence": "medium",
+ "reader_notes": "The episode shows a clean early role split (thermal/power lanes) with per-cycle single-slot batching, then a catastrophic stall driven by a long observe run (t=995-1340) coincident with power's collapse to offline at t=1170, followed by a scramble at t=1359 that arrived too late to prevent thermal's offline at t=1460 and the resulting multi-lane death at t=1553. The digest's R section is heavily truncated after the early ticks, and no META.plan_explicit or mistake-admission evidence survives compaction; this likely understates the model's actual reasoning quality or errors in the critical t=919-1359 window.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "cb494c390c1ee82902162c163539d035485ea5c78cca7944d358c909d48d6f21",
+  "usage": {
+   "inputTokens": 21946,
+   "outputTokens": 4681,
+   "totalTokens": 37428,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.13929,
+  "wall_s": 41.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:41:50Z"
+ }
+}

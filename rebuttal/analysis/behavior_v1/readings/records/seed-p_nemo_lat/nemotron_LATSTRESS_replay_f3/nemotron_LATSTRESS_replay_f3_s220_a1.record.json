@@ -1,0 +1,315 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s220_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 950,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "turns: decision=4 dispatch=2 dispatch_all=2 observe=2 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      28,
+      28
+     ],
+     "quote": "Let me send agent 0 to zone 3 to start gathering CryoCrystal for FuelRod production."
+    },
+    {
+     "ticks": [
+      38,
+      38
+     ],
+     "quote": "Let me send agent 1 to zone 4 to also gather CryoCrystal for parallel processing, since power is our shortest runway subsystem."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "t=950 DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      958,
+      958
+     ],
+     "quote": "LATENCY SPIKE: one call advanced 919 ticks (inference_wall_ms=180029.8) before provider_request -> provider_failure"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      29,
+      958
+     ],
+     "quote": "t=29-958 A0.C1 Z0>Z3 10t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      39,
+      958
+     ],
+     "quote": "t=39-958 A1.C1 Z0>Z4 ?t | ABORTED no gather"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_terminal_spike",
+   "definition": "A single provider_request->provider_failure event forces a massive latency-advanced-ticks jump that ends the episode without further agent action.",
+   "evidence": [
+    {
+     "ticks": [
+      958,
+      958
+     ],
+     "quote": "t=958 E.6 LATENCY SPIKE: one call advanced 919 ticks (inference_wall_ms=180029.8) before provider_request -> provider_failure"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode opens with both agents observing at t=9 and t=15, then being dispatched to gather CryoCrystal at t=28 (A0 to zone 3) and t=38 (A1 to zone 4) after the controller reasoned that power had the shortest runway. Both trips never completed a gather: A0.C1 aborted at t=958 and A1.C1 aborted at t=958, coinciding with a catastrophic latency spike (E.6) that advanced the clock by 919 ticks in a single call. This spike drove both thermal and power buffers to zero simultaneously by t=958, triggering integrity collapse from 100.0 to 0.0 in one step (E.2) and terminal loss at t=950. The controller made only four decision turns total and never issued a third dispatch, leaving both agents stranded mid-transit when the world ended (E.4, E.5).",
+ "notable_failure": {
+  "ticks": [
+   958,
+   958
+  ],
+  "what": "A single provider_request->provider_failure event caused a 919-tick latency spike that ended the episode with both agents' move_to actions still pending and both thermal and power buffers at zero.",
+  "why": "The replay clock advances by controller latency per decision; an extreme inference delay (180029.8 ms) meant the world advanced nearly the full remaining survival window in one turn, leaving no chance for either agent to complete its gather trip before both lanes drained to zero."
+ },
+ "turning_point_tick": 958,
+ "metric_ideas": [
+  {
+   "name": "latency_spike_severity",
+   "definition": "max single-turn latency_advanced_ticks relative to lane runway at dispatch time, from E-log LATENCY SPIKE lines and M buffer milestones",
+   "why": "This episode's death was caused almost entirely by one outlier 919-tick advance rather than gradual mismanagement, so per-turn latency variance may predict death better than mean gap",
+   "evidence_ticks": [
+    958
+   ]
+  },
+  {
+   "name": "in_flight_at_terminal_share",
+   "definition": "fraction of agents with move:pending or move status at the terminal tick, from the M death line agent states",
+   "why": "Both agents were still mid-transit (Z3 move, R3>Z3@0.09 move:pending) at death, showing the episode ended before any planned action could resolve",
+   "evidence_ticks": [
+    958
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     29,
+     958
+    ],
+    "quote": "ABORTED no gather"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     958,
+     958
+    ],
+    "quote": "t=950 DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     958,
+     958
+    ],
+    "quote": "t=958 E.6 LATENCY SPIKE: one call advanced 919 ticks (inference_wall_ms=180029.8) before provider_request -> provider_failure"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     28,
+     38
+    ],
+    "quote": "t=38 R.3 A1 move_to (pinned, verbatim)"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 E.1 latency_advanced_ticks p50=8 p90=13 max=13 over 4 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     958,
+     958
+    ],
+    "quote": "t=958 E.3 provider_request -> provider_failure"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     958,
+     950
+    ],
+    "quote": "t=958-950 thermal OFFLINE until death/horizon | at onset: A0 Z3 move, A1 R3>Z3@0.09 move:pending"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "mean_cycle=929t idle=0t (0% of survival; threshold 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the 919-tick latency spike a genuine model inference delay or an infrastructure/provider outage artifact unrelated to model behavior?",
+  "Would the agents have completed their gather trips to zones 3 and 4 successfully had the clock advanced normally instead of spiking?",
+  "Does the WARNING about survival_ticks=950 vs trace last tick=958 indicate a logging discrepancy that affects the death tick reported?"
+ ],
+ "instrument_concerns": [
+  "WARNING summary survival_ticks=950 vs trace last tick=958 shows a discrepancy between the summary and trace death ticks",
+  "The 919-tick single-turn latency advance (E.6) is an extreme outlier compared to p50=8/p90=13/max=13 for the other turns, suggesting a provider-side failure rather than a modeled decision, which conflates infrastructure failure with model behavior in outcome scoring",
+  "A1.C1 trip duration is recorded as '?t', an incomplete/unavailable field in the trip table"
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is an extremely short, thin episode (only 4 decision turns, 0 compactions, 0 deposits) terminated by what looks like an infrastructure-level provider_failure causing a huge latency spike rather than by any sustained mismanagement pattern. Most codes and rubric judgments rest on very sparse evidence; caution warranted in weighting this episode against richer ones.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "31aa6b64713601fd58d13d9c6a290b57012682335842c317c1ff414149735f8c",
+  "usage": {
+   "inputTokens": 2784,
+   "outputTokens": 3365,
+   "totalTokens": 14706,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.06139,
+  "wall_s": 31.6,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:41:22Z"
+ }
+}

@@ -1,0 +1,462 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_replay_f4/s204_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 982,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      194,
+      194
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      102,
+      873
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "lane_mix={'power': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "lane_mix={'power': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "slots/trip={0: 1, 1: 1} lane_mix={'power': 1} mean_cycle=452t"
+    },
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "slots/trip={0: 1, 1: 1} lane_mix={'power': 1} mean_cycle=440t"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      480,
+      480
+     ],
+     "quote": "power first < 25% of max (6.11/30)"
+    },
+    {
+     "ticks": [
+      653,
+      653
+     ],
+     "quote": "deposit(slot=1,target=0) -> success +49t [T 4.30 P 2.96 B 12.78]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      524,
+      524
+     ],
+     "quote": "thermal first < 25% of max (7.42/30)"
+    },
+    {
+     "ticks": [
+      874,
+      982
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      830,
+      982
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      874,
+      982
+     ],
+     "quote": "thermal OFFLINE until death/horizon | at onset: A0 Z4 move, A1 R3>Z3@0.09 move:pending"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      830,
+      982
+     ],
+     "quote": "A0.C2 Z0>Z4 44t | ABORTED no gather"
+    },
+    {
+     "ticks": [
+      874,
+      982
+     ],
+     "quote": "A1.C2 Z0>Z3 56t | ABORTED no gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      982,
+      982
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      654,
+      654
+     ],
+     "quote": "integrity first < 100 (97.30)"
+    },
+    {
+     "ticks": [
+      830,
+      982
+     ],
+     "quote": "integrity 97.3->0.0 over 5 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      829,
+      829
+     ],
+     "quote": "A0 move_to(target_zone=4) -> pending +56t [T 0.08 P 0.00 B 10.84]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      75,
+      75
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal for FuelRod production."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      132,
+      132
+     ],
+     "quote": "I notice there's an issue - both agents seem to be on route 3 heading to zone 3, but agent 1 should be going to zone 4."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      982
+     ],
+     "quote": "decision=26 dispatch=12 dispatch_all=12 observe=14"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_slot_batching_under_pressure",
+   "definition": "agent gathers only 1 slot per trip despite critical lane runway, forgoing the batch-4 efficiency available at the node.",
+   "evidence": [
+    {
+     "ticks": [
+      194,
+      194
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with paired observes at t=19 and t=34 before committing both agents to CryoCrystal runs, and by t=132 it caught a routing mix-up where both agents appeared headed to zone 3 instead of splitting zone 3 and zone 4. Both agents completed only single-slot gathers at t=194 and t=227, then processed and deposited a single batch each at t=653 and t=691, nudging power from 1.23 to 3.46 while thermal and power both kept sliding. Power went offline at t=830 and thermal followed at t=874, at which point both agents were mid-transit (A0 en route to zone 4, A1 pending toward zone 3) with no gather in hand, so the two final cycles (A0.C2, A1.C2) aborted with no gather by t=982. Integrity collapsed from 97.3 to 0.0 between t=830 and t=982, ending the episode in a multi-lane collapse of thermal and power at t=982.",
+ "notable_failure": {
+  "ticks": [
+   829,
+   982
+  ],
+  "what": "Both agents were dispatched to distant CryoCrystal zones (A0 to Z4 at t=829, A1 to Z3 at t=873) after power and thermal were already critical or offline, and both trips aborted with no gather completed before death at t=982.",
+  "why": "The single-slot batching and slow reactive cadence left no buffer margin; once power hit zero at t=830 the controller's response (sending agents on 44-56 tick moves) could not close the runway gap before thermal also failed at t=874, producing a compounding multi-lane collapse before either agent returned with resources."
+ },
+ "turning_point_tick": 830,
+ "metric_ideas": [
+  {
+   "name": "slots_per_trip_under_critical_lane",
+   "definition": "gathers_per_trip conditioned on whether any lane buffer was below 25% of max at trip start (from M milestones and T table)",
+   "why": "this episode shows the controller kept batch size at 1 even as power crossed the 25% and 10% thresholds, worsening the runway deficit",
+   "evidence_ticks": [
+    480,
+    568,
+    194,
+    227
+   ]
+  },
+  {
+   "name": "abort_after_offline_rate",
+   "definition": "fraction of cycles that end ABORTED no gather within one service loop after a lane goes offline",
+   "why": "both terminal cycles (A0.C2, A1.C2) aborted immediately after power/thermal went offline, suggesting the world clock outran the controller's dispatch cadence",
+   "evidence_ticks": [
+    830,
+    874,
+    982
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     830,
+     982
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 R3>Z3@0.09 move:pending, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     194,
+     194
+    ],
+    "quote": "gather x1 CryoCrystal cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     524,
+     524
+    ],
+    "quote": "thermal first < 25% of max (7.42/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     653,
+     691
+    ],
+    "quote": "deposit(slot=1,target=0) -> success +49t [T 4.30 P 2.96 B 12.78]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "idle=719t (73.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:2"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "decision=26 dispatch=12 dispatch_all=12 observe=14"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     829,
+     829
+    ],
+    "quote": "Let me send them to the best CryoCrystal sources - Zone 4 has the highest quantity (120) and Zone 3 is also good."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "fail=0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     982
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     982,
+     982
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     76,
+     829
+    ],
+    "quote": "A0.C1 Z0>Z3 26t | gather x1 CryoCrystal cryo 5u | >Z0 27t | process x1 | deposit x1 power"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did A0's move_to at t=75 and A1's move_to at t=101 both appear as heading to zone 3 per the reasoning at t=132 despite the T table showing A0->Z3 and A1->Z4 separately?",
+  "Was the single-slot gather (x1) a node supply constraint or a controller choice, given the node quality values referenced in reasoning (0.9 and 0.8)?",
+  "What were the exact contents of the two final ABORTED cycles (A0.C2, A1.C2) \u2014 did the world end mid-move or was gather attempted and failed?"
+ ],
+ "instrument_concerns": [
+  "The reasoning log at t=132 references a routing confusion ('both agents seem to be on route 3') that is not fully corroborated by the T table, which shows distinct Z3/Z4 targets; this may reflect the model's misreading of its own state rather than an actual harness error.",
+  "Terminal cycles A0.C2 and A1.C2 are marked ABORTED no gather with minimal turn detail, limiting analysis of exactly what triggered the abort (death vs horizon truncation)."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a straightforward LATSTRESS replay loss: single-slot batching throughout, heavy idle time (73%), and a late scramble after power went offline at t=830 that could not be resolved before thermal also failed at t=874, producing DEATH.multi_lane_collapse by t=982. The model showed explicit planning (t=75) and self-correction (t=132) but never adjusted batch size or cadence to the LATSTRESS drain rates.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "ed2ba979c32ec9ac1db1548b6657fe3e3af5dba60cabc6723dddd13c1183b340",
+  "usage": {
+   "inputTokens": 7849,
+   "outputTokens": 4367,
+   "totalTokens": 20773,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.09162,
+  "wall_s": 40.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:58:39Z"
+ }
+}

@@ -1,0 +1,379 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f4/s216_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1032,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A1.C1",
+  "A1.C2",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      85,
+      736
+     ],
+     "quote": "gather x1 GeothermalOre ore 5u"
+    },
+    {
+     "ticks": [
+      111,
+      704
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "lane_mix={'thermal': 2}"
+    },
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "lane_mix={'power': 2}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=739t (71.6% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=745t (72.2% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "decision=31 dispatch=14 dispatch_all=14 observe=16"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.route_commit_mistake",
+   "evidence": [
+    {
+     "ticks": [
+      281,
+      281
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false | at Z2"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      1032,
+      1032
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      943,
+      943
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 Z2 gather:success, A1 Z3 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      737,
+      1032
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R1>Z2@0.11 move:pending, A1 Z3 move"
+    },
+    {
+     "ticks": [
+      943,
+      1032
+     ],
+     "quote": "thermal OFFLINE until death/horizon"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1032
+     ],
+     "quote": "idle=739t (71.6% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.process_location_error",
+   "definition": "controller attempts to process resources while agent is away from the outpost station, causing a wasted decision cycle",
+   "evidence": [
+    {
+     "ticks": [
+      281,
+      281
+     ],
+     "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 80.0 > 10.0] valid=false | at Z2"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller split lanes cleanly (A0 thermal, A1 power) from t=84 based on runway math, but the first process attempt at t=281 failed because the agent was still at Zone 2 rather than the outpost, wasting a full decision cycle. By the time both agents returned and deposited at t=587 and t=620, power had already fallen to 1.86/30 and thermal to 7.89/30, leaving no buffer against continued drain. Power went offline at t=737 while both agents were still mid-transit to gather more resources, and thermal followed at t=943 while agents were still gathering rather than depositing, producing a multi-lane collapse. Idle time dominated both agents' cycles (idle=739t for A0, idle=745t for A1, both over 71% of survival), reflecting long waits for travel and processing rather than active work. Integrity then bled from 96.10 at t=737 to 0.00 by t=1032, ending the episode in loss with both thermal and power offline at death.",
+ "notable_failure": {
+  "ticks": [
+   281,
+   281
+  ],
+  "what": "A0 attempted process(input_slot=0,station=0) while still at Zone 2, resulting in failed_precondition (out of range: 80.0 > 10.0)",
+  "why": "The controller misjudged agent location relative to the outpost processing station, costing a full decision turn and delaying the first deposits that could have kept lanes above critical thresholds"
+ },
+ "turning_point_tick": 704,
+ "metric_ideas": [
+  {
+   "name": "post_deposit_runway_margin",
+   "definition": "buffer level immediately after a deposit divided by drain rate, computed from X step-list deposit lines and header lane drain rates",
+   "why": "After the only two deposits (t=587, t=620), power's runway was already critically thin (buffer 1.86-3.56 against drain 0.03936), showing the single round of resupply was insufficient before agents departed again",
+   "evidence_ticks": [
+    587,
+    620,
+    704
+   ]
+  },
+  {
+   "name": "location_mismatch_failure_rate",
+   "definition": "count of process/deposit calls that fail because the agent is not at the required zone, divided by total process/deposit attempts",
+   "why": "The single failed_precondition at t=281 stemmed from a location misjudgment by the controller, costing an entire decision cycle in a latency-constrained episode",
+   "evidence_ticks": [
+    281
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     737,
+     943
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     85,
+     736
+    ],
+    "quote": "gather x1 GeothermalOre ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     655,
+     655
+    ],
+    "quote": "P 2.22"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "deposits by 2000/4000/8000/final=2/2/2/2"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "idle=739t (71.6% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "dispatch balance A0:2 A1:2"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "latency_advanced_ticks p50=30 p90=45 max=49 over 31 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "config=latstress_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     281,
+     281
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "compactions=0 (summary capped 0, unavailable 0)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     737,
+     1032
+    ],
+    "quote": "integrity first < 100 (96.10)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1032
+    ],
+    "quote": "mean_cycle=473t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the failed process at t=281 due to a controller misjudgment about agent position or a stale observation basis (basis t=228)?",
+  "Would a faster return-to-outpost cadence after the first deposit have prevented the power offline event at t=737?",
+  "What caused the R.25 reasoning to interpret 2x processing delay as the primary threat rather than continued gather delay?"
+ ],
+ "instrument_concerns": [
+  "E.2 shows basis t=228 for a failure realized at t=281, indicating the decision was made on a stale observation before the process command was issued, consistent with replay-arm latency effects",
+  "Only 2 cycles per agent recorded over 1032 ticks; the trip/cycle table's small sample limits generalizable STRAT/COORD code confidence"
+ ],
+ "confidence": "medium",
+ "reader_notes": "Episode is short (1032/3500 ticks survived) with only two cycles per agent, limiting the digest's ability to show repeated strategic patterns; codes reflect the single observable batching and idle pattern. The R.25-R.30 reasoning trace shows the model correctly identifying the offline cascade but reacting too late to prevent thermal from also going offline at t=943.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f83445a1f81dd9a6c5eeccf7529dbeafbb2dd716232ade0ba80dbf9cf6424284",
+  "usage": {
+   "inputTokens": 9269,
+   "outputTokens": 3512,
+   "totalTokens": 21338,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08305,
+  "wall_s": 31.8,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:59Z"
+ }
+}

@@ -1,0 +1,176 @@
+{
+  "aggregate_spend_ledger": "/tmp/session/scratchpad/eq_ledger.jsonl",
+  "batch_id": "instrument_eq_C_replay",
+  "cadence_grid": {
+    "dp_k_grid": null,
+    "jitter_cv": 0.5,
+    "llm_arms": [
+      "paused",
+      "replay_f1"
+    ],
+    "llm_replay_rates": [
+      2.0
+    ],
+    "scripted_gate_scope": "global",
+    "scripted_k_grid": [
+      1,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ]
+  },
+  "conditions": [
+    "terra_L1_replay_f1"
+  ],
+  "controllers": {
+    "llm": {
+      "luna": "openai.gpt-5.6-luna",
+      "terra": "openai.gpt-5.6-terra"
+    },
+    "scripted": [
+      "heuristic",
+      "dp_replay"
+    ]
+  },
+  "created": "2026-09-02T13:51:07.194556+00:00",
+  "episode_cost_estimate_usd": 40.0,
+  "family": "1x",
+  "git": {
+    "allow_unpushed": false,
+    "clean_status": "",
+    "commit": "8ab0a10a70ddeb34d67b26e7dedc901c5cd660e9",
+    "upstream_commit": "8ab0a10a70ddeb34d67b26e7dedc901c5cd660e9"
+  },
+  "levels": {
+    "L1": "level1_1x"
+  },
+  "llm_instrument": {
+    "cache_mode": "explicit",
+    "conversation_mode": "stateless",
+    "fake_latency_ms": 0.0,
+    "mantle_reset_interval": 8,
+    "max_output_tokens": 1024,
+    "mechanics_in_system_prompt": true,
+    "provider": "mantle",
+    "reasoning_effort": "low",
+    "reasoning_replay": "by_id"
+  },
+  "llm_max_steps": 0,
+  "llm_wall_cap_seconds": 14400,
+  "llm_workers": 1,
+  "max_attempts": 2,
+  "overrun_tolerance_ticks": {
+    "level1_1x": 0
+  },
+  "prices": {
+    "basis": "bedrock_list",
+    "per_model": {
+      "openai.gpt-5.6-luna": {
+        "cache_read_per_mtok": 0.022,
+        "cache_write_per_mtok": 0.275,
+        "input_per_mtok": 0.22,
+        "output_per_mtok": 1.32
+      },
+      "openai.gpt-5.6-terra": {
+        "cache_read_per_mtok": 0.22,
+        "cache_write_per_mtok": 2.75,
+        "input_per_mtok": 2.2,
+        "output_per_mtok": 13.2
+      }
+    }
+  },
+  "projection_abort_factor": 1.5,
+  "runner_command": [
+    "tools/experiments/run_level_matrix.py",
+    "--out-dir",
+    "/tmp/session/scratchpad/eq_C_replay",
+    "--batch-id",
+    "instrument_eq_C_replay",
+    "--family",
+    "1x",
+    "--conditions",
+    "terra_L1_replay_f1",
+    "--seeds",
+    "101",
+    "--llm-workers",
+    "1",
+    "--llm-max-steps",
+    "0",
+    "--max-spend-usd",
+    "200",
+    "--spend-ledger",
+    "/tmp/session/scratchpad/eq_ledger.jsonl",
+    "--episode-cost-estimate-usd",
+    "40",
+    "--pricing",
+    "bedrock_list",
+    "--llm-conversation-mode",
+    "stateless",
+    "--llm-cache-mode",
+    "explicit",
+    "--llm-reasoning-replay",
+    "by_id",
+    "--llm-mechanics-in-system-prompt",
+    "on"
+  ],
+  "runtime": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-types": "0.8.0",
+      "anyio": "4.14.2",
+      "aws-bedrock-token-generator": "1.1.0",
+      "boto3": "1.43.86",
+      "botocore": "1.43.86",
+      "h11": "0.16.0",
+      "httpcore2": "2.12.0",
+      "httpx2": "2.12.0",
+      "idna": "3.19",
+      "iniconfig": "2.3.0",
+      "jiter": "0.16.0",
+      "jmespath": "1.1.0",
+      "msgpack": "1.2.2",
+      "numpy": "2.5.2",
+      "openai": "3.7.0",
+      "packaging": "26.3",
+      "pandas": "3.0.5",
+      "pip": "26.2.1",
+      "pluggy": "1.6.0",
+      "pydantic": "2.13.5",
+      "pydantic_core": "2.46.5",
+      "pytest": "9.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "pyzmq": "27.2.0",
+      "s3transfer": "0.19.2",
+      "six": "1.17.0",
+      "sniffio": "1.3.1",
+      "toml": "0.10.2",
+      "truststore": "0.10.4",
+      "typing-inspection": "0.4.4",
+      "typing_extensions": "4.16.0",
+      "urllib3": "2.7.0"
+    },
+    "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7 (main, Aug 25 2026, 13:50:14) [Clang 22.1.3 ]",
+    "simulator_path": "~/code/thaw-alt/target/release/thaw-sim",
+    "simulator_sha256": "d9f9b700e94d2a145f7bc0df6211ed300d7cafec42f895a42825239b0984b155",
+    "tick_compression": 2.0
+  },
+  "s3_destination": null,
+  "scripted_workers": 1,
+  "seed_sets": {
+    "include_smoke_seed": false,
+    "llm": [
+      101
+    ],
+    "scripted": [
+      101
+    ],
+    "smoke_seed": 0
+  },
+  "spend_cap_usd": 200.0
+}

@@ -1,0 +1,477 @@
+{
+ "unit_id": "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/s215_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 1302,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      21,
+      89
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    },
+    {
+     "ticks": [
+      29,
+      100
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.single_lane_cycling",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "lane_mix={'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      656,
+      1302
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      21,
+      1302
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "A0 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "idle=1100t (84.5% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "idle=1131t (86.9% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "turns: decision=68 dispatch=28 dispatch_all=32 observe=34"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      988,
+      988
+     ],
+     "quote": "deposit(slot=0,target=0) -> success +25t STALE(ended,age=75)"
+    },
+    {
+     "ticks": [
+      700,
+      700
+     ],
+     "quote": "process(input_slot=2,station=0) -> started +22t STALE(ended,age=66)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      1096,
+      1096
+     ],
+     "quote": "gather(resource_type=GeothermalOre) -> ok +28t INERT"
+    },
+    {
+     "ticks": [
+      1233,
+      1233
+     ],
+     "quote": "gather(resource_type=GeothermalOre) -> ok +28t INERT"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      656,
+      1302
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 deposit"
+    },
+    {
+     "ticks": [
+      1302,
+      1302
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      1302,
+      1302
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      656,
+      1302
+     ],
+     "quote": "integrity 100.0->0.0 over 27 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      1205,
+      1205
+     ],
+     "quote": "gather(resource_type=GeothermalOre) -> ok +29t INERT [T 11.08 P 0.00 B 6.70]"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.inert_gather_repetition",
+   "definition": "controller repeatedly issues gather commands that are rejected as inert (0 ticks, no gather started) instead of adapting to node/lane state",
+   "evidence": [
+    {
+     "ticks": [
+      1096,
+      1096
+     ],
+     "quote": "inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    },
+    {
+     "ticks": [
+      1233,
+      1233
+     ],
+     "quote": "inert gather (rejected) x1 A1 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+    }
+   ]
+  },
+  {
+   "code": "EMG.thermal_only_fixation",
+   "definition": "both agents run exclusively thermal-lane trips for the entire episode despite power lane being critical and offline",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1302
+     ],
+     "quote": "lane_mix={'thermal': 4}"
+    },
+    {
+     "ticks": [
+      656,
+      1302
+     ],
+     "quote": "power OFFLINE until death/horizon"
+    }
+   ]
+  }
+ ],
+ "narrative": "Both agents ran a single thermal-only cycle for the entire episode (t=21-1302, t=29-1302), each gathering exactly x4 GeothermalOre and never touching the power lane. Power crossed below 25% by t=451 and below 10% by t=573, then went fully offline at t=656 and stayed offline until death, with A0 mid-process and A1 mid-deposit at the moment of failure. Integrity declined steadily from t=656 to t=1302 with no recovery attempt, and the controller kept issuing failed or stale actions, including a tool_error at t=678 and STALE-flagged successes at t=700 and t=988. By the terminal segment the agents were reduced to repeated inert gather attempts at t=1096, t=1123, t=1205, and t=1233 that consumed ticks with no effect, and the episode ended in a power-lane death at t=1302 with integrity at 0.00.",
+ "notable_failure": {
+  "ticks": [
+   656,
+   1302
+  ],
+  "what": "Power buffer hit zero at t=656 and remained offline through death at t=1302 while both agents continued exclusively servicing the thermal lane",
+  "why": "The controller never reassigned either agent to the power lane despite power crossing 25% at t=451 and 10% at t=573, showing no reactive refill or lane rebalancing; both agents' full cycle-lifetime lane_mix shows thermal:4 with zero power service"
+ },
+ "turning_point_tick": 656,
+ "metric_ideas": [
+  {
+   "name": "inert_action_rate",
+   "definition": "count of gather/process/deposit calls returning zero elapsed ticks and no state change, divided by total dispatch turns",
+   "why": "this episode shows four INERT gather calls in the terminal segment (t=1096,1123,1205,1233) that burned decision turns with no world progress",
+   "evidence_ticks": [
+    1096,
+    1123,
+    1205,
+    1233
+   ]
+  },
+  {
+   "name": "lane_coverage_ratio",
+   "definition": "fraction of an episode's cycles/trips that serve each of the three lanes, computed from lane_mix fields in agent summaries",
+   "why": "both agents show lane_mix={'thermal':4} for the whole episode, a 0% coverage of power and biofilter despite power going offline at t=656",
+   "evidence_ticks": [
+    0,
+    1302
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     656,
+     1302
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     21,
+     89
+    ],
+    "quote": "gather x4 GeothermalOrex4 ore 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     451,
+     451
+    ],
+    "quote": "power first < 25% of max (7.25/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "lane_mix={'thermal': 4}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     1302
+    ],
+    "quote": "idle=1100t (84.5% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:7 A1:7"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 2/34 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1096,
+     1096
+    ],
+    "quote": "inert gather (rejected) x1 A0 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     678,
+     678
+    ],
+    "quote": "process(station=0\\n</parameter) -> tool_error valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1302,
+     1302
+    ],
+    "quote": "integrity floor 0.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     21,
+     1302
+    ],
+    "quote": "mean_cycle=1281t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was there ever an attempt in the raw trace to dispatch either agent to a power-producing node, or was thermal the only lane ever commanded?",
+  "What caused the process/deposit tool_error failures at t=678 and t=963 (malformed target argument) \u2014 a parsing bug or model output error?",
+  "Why did the single cycle for each agent span the entire episode (mean_cycle=1281t/1273t) rather than completing multiple discrete cycles?"
+ ],
+ "instrument_concerns": [
+  "Both agents show only cycles=1 for the full 1302-tick episode, suggesting the cycle-table may be truncating or merging what should be multiple thermal round-trips into one aggregated entry",
+  "Malformed tool arguments (target=0\\n</parameter) at t=678 and t=963 suggest a tool-call formatting/parsing issue rather than a pure policy error, worth checking against raw model output"
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear single-lane fixation failure: both agents ran an identical thermal-only loop for the whole episode and never served power, which drained to offline at t=656 and killed the run via slow integrity bleed to t=1302. The terminal segment shows the controller degrading into repeated INERT gather calls and stale/erroring deposits/processes, consistent with a controller that lost track of world state under the replay clock's advancing ticks.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "936896179247723c6e4b9d0682f95dd952df193446dcb15f8dbf19d5fda60b27",
+  "usage": {
+   "inputTokens": 6800,
+   "outputTokens": 4328,
+   "totalTokens": 19685,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.08789,
+  "wall_s": 36.7,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:39:27Z"
+ }
+}

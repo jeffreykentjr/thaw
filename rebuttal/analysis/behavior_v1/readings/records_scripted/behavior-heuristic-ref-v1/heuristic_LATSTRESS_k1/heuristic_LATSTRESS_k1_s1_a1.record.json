@@ -1,0 +1,497 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_LATSTRESS_k1/s1_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A0.C29",
+  "A0.C30",
+  "A0.C31",
+  "A0.C32",
+  "A0.C33",
+  "A0.C34",
+  "A0.C35",
+  "A0.C36",
+  "A0.C37",
+  "A0.C38",
+  "A0.C39",
+  "A0.C40",
+  "A0.C41",
+  "A0.C42",
+  "A0.C43",
+  "A0.C44",
+  "A0.C45",
+  "A0.C46",
+  "A0.C47",
+  "A0.C48",
+  "A0.C49",
+  "A0.C50",
+  "A0.C51",
+  "A0.C52",
+  "A0.C53",
+  "A0.C54",
+  "A0.C55",
+  "A0.C56",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "A1.C20",
+  "A1.C21",
+  "A1.C22",
+  "A1.C23",
+  "A1.C24",
+  "A1.C25",
+  "A1.C26",
+  "A1.C27",
+  "A1.C28",
+  "A1.C29",
+  "A1.C30",
+  "A1.C31",
+  "A1.C32",
+  "A1.C33",
+  "A1.C34",
+  "A1.C35",
+  "A1.C36",
+  "A1.C37",
+  "A1.C38",
+  "A1.C39",
+  "A1.C40",
+  "A1.C41",
+  "A1.C42",
+  "A1.C43",
+  "A1.C44",
+  "A1.C45",
+  "A1.C46",
+  "A1.C47",
+  "A1.C48",
+  "A1.C49",
+  "A1.C50",
+  "A1.C51",
+  "A1.C52",
+  "A1.C53",
+  "A1.C54",
+  "A1.C55",
+  "A1.C56",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      3,
+      90
+     ],
+     "quote": "t=3-90 A0.C1 Z0>Z2 6t | gather x4 Z2(T)x4 | >Z0 6t | process x4 | deposit x4 | idle 12t in 4 spans"
+    },
+    {
+     "ticks": [
+      90,
+      206
+     ],
+     "quote": "t=90-206 A0.C2 Z0>Z1 12t | gather x4 Z1(B/T)x4 | >Z0 7t | process x4 | deposit x4 | idle 12t in 4 spans"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      300,
+      349
+     ],
+     "quote": "t=300-349 A0.C4 Z0>Z2 6t | gather x1 Z2(T) | >Z0 6t | process x1 | deposit x1 | idle 3t in 1 spans"
+    },
+    {
+     "ticks": [
+      349,
+      399
+     ],
+     "quote": "t=349-399 A0.C5 Z0>Z2 6t | gather x1 Z2(T) | >Z0 6t | process x1 | deposit x1 | idle 3t in 1 spans"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 A0 SUMMARY cycles=56 gathers/trip={1: 49, 2: 1, 4: 6} zone_lanes={'T': 24, 'B/T': 12, 'P': 39} mean_cycle=62t idle=208t (5.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 A1 SUMMARY cycles=56 gathers/trip={1: 49, 2: 1, 4: 6} zone_lanes={'T': 25, 'B/T': 12, 'P': 38} mean_cycle=62t idle=207t (5.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3042,
+      3042
+     ],
+     "quote": "t=3042 power first <= 0% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      3005,
+      3005
+     ],
+     "quote": "t=3005 A0 gather critical=power(3%) energy=85"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      3500,
+      3500
+     ],
+     "quote": "t=3500 100% T=1 P=0 B=1 (OBS t=3500) I=7.6"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3032,
+      3063
+     ],
+     "quote": "t=3032-3063 E.1 integrity 100.0->95.2 (declining)"
+    },
+    {
+     "ticks": [
+      3377,
+      3500
+     ],
+     "quote": "t=3377-3500 E.6 integrity 41.6->7.6 (declining, until end)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      350
+     ],
+     "quote": "t=0-350 log_steps=88 {'move_to': 2, 'gather': 26, 'noop': 8, 'process': 26, 'deposit': 26} bin_action_starts=70 | per-agent A0:44 A1:44"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 A0 SUMMARY cycles=56 gathers/trip={1: 49, 2: 1, 4: 6} zone_lanes={'T': 24, 'B/T': 12, 'P': 39} mean_cycle=62t idle=208t (5.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "t=0-3500 A1 SUMMARY cycles=56 gathers/trip={1: 49, 2: 1, 4: 6} zone_lanes={'T': 25, 'B/T': 12, 'P': 38} mean_cycle=62t idle=207t (5.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.critical_lane_readout_tracking",
+   "definition": "the scripted controller reports and appears to prioritize gathers/deposits toward whichever lane the critical= field names, visible as changing critical labels across consecutive step lines.",
+   "evidence": [
+    {
+     "ticks": [
+      2325,
+      2325
+     ],
+     "quote": "t=2325 power first <= 25% (controller critical= readout)"
+    },
+    {
+     "ticks": [
+      2559,
+      2559
+     ],
+     "quote": "t=2559 thermal first <= 25% (controller critical= readout)"
+    }
+   ]
+  }
+ ],
+ "narrative": "The heuristic controller ran symmetric, batched cycles for both agents through t=0-896, with both A0 and A1 gathering four slots per trip across zones 1, 2, and 3 (t=3-90, t=90-206, t=206-300). After t=300 the trip pattern shifted mostly to single-slot gathers (t=300-3494), with the critical= readout swinging between power and thermal as buffers drained (t=2325 power first <= 25%, t=2559 thermal first <= 25%). Power went offline at t=3042 and thermal at t=3273, triggering an integrity decline from 100.0 at t=3032 down to 7.6 by t=3500 (t=3032-3063 and t=3377-3500). Despite the double lane collapse, the episode reached the horizon at t=3500 with integrity floor 7.6, a narrow win. The terminal segment (t=3381-3494) shows both agents continuing gather/process/deposit cycles under critical=thermal(0%) and critical=power(0%) states, indicating continued servicing attempts even while both lanes were offline.",
+ "notable_failure": {
+  "ticks": [
+   3042,
+   3273
+  ],
+  "what": "power went offline at t=3042 and thermal went offline at t=3273, producing a multi-lane collapse that drained integrity from 100.0 to 7.6 by t=3500",
+  "why": "the single-slot batching regime adopted after t=300 (gather x1 per trip) reduced deposit throughput per cycle relative to the earlier x4 batches, and the reactive, critical-lane-chasing policy could not close both lane deficits simultaneously once power crossed 0% at t=3042 while thermal was already trending down"
+ },
+ "turning_point_tick": 3042,
+ "metric_ideas": [
+  {
+   "name": "batch_size_decay_ratio",
+   "definition": "ratio of modal gathers-per-trip in the first 10 percent of horizon versus the remainder, computed from the T table gather x<n> counts per agent",
+   "why": "this episode shows a sharp transition from x4 batching (t=3-300) to x1 batching (t=300-3494) that likely reduced throughput per unit time and contributed to the late-episode lane collapse",
+   "evidence_ticks": [
+    3,
+    300,
+    3494
+   ]
+  },
+  {
+   "name": "dual_lane_offline_overlap_ticks",
+   "definition": "ticks during which two or more lanes are simultaneously offline, computed from M buffer milestone and E event offline timestamps",
+   "why": "power (t=3042) and thermal (t=3273) were both offline concurrently for over 200 ticks before horizon, directly driving the integrity crash to 7.6",
+   "evidence_ticks": [
+    3042,
+    3273,
+    3500
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3042,
+     3042
+    ],
+    "quote": "t=3042 power at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 A0 SUMMARY cycles=56 gathers/trip={1: 49, 2: 1, 4: 6} zone_lanes={'T': 24, 'B/T': 12, 'P': 39} mean_cycle=62t idle=208t (5.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3273,
+     3273
+    ],
+    "quote": "t=3273 thermal at 0% (offline) per controller critical= readout | agents: A0 Z0 move, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 tick_compression=3.0 gather=3 process=5 speed=9.0 slots=4 loop~50t lanes=T:20/30@0.024 P:25/30@0.03936 B:20/30@0.01104"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 A0 SUMMARY cycles=56 gathers/trip={1: 49, 2: 1, 4: 6} zone_lanes={'T': 24, 'B/T': 12, 'P': 39} mean_cycle=62t idle=208t (5.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "t=0-350 log_steps=88 {'move_to': 2, 'gather': 26, 'noop': 8, 'process': 26, 'deposit': 26} bin_action_starts=70 | per-agent A0:44 A1:44"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 unit_id=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k1/s1_a1 controller=heuristic condition=heuristic_LATSTRESS_k1 config=latstress_1x arm=k1 K=None jitter_cv=0.0 seed=1"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 unit_id=behavior-heuristic-ref-v1/heuristic_LATSTRESS_k1/s1_a1 controller=heuristic condition=heuristic_LATSTRESS_k1 config=latstress_1x arm=k1 K=None jitter_cv=0.0 seed=1"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 gathers in a zone not serving the critical lane at dispatch: 14/150"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 n/a (scripted controller)"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "t=3500 integrity floor 7.56"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "t=0-3500 A0 SUMMARY cycles=56 gathers/trip={1: 49, 2: 1, 4: 6} zone_lanes={'T': 24, 'B/T': 12, 'P': 39} mean_cycle=62t idle=208t (5.9%; noop-at-Z0 runs >= 3t of loop 50t)"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What triggered the shift from batch4 to batch1 gathers around t=300, and was this a resource-node depletion effect or a controller policy switch?",
+  "Why did power and thermal both cross 0% within roughly 230 ticks of each other (t=3042 and t=3273) despite apparently continuous servicing?",
+  "What is the exact deposit rate per lane in the final 700 ticks (t=2800-3500) compared to drain rate, to confirm whether the collapse was avoidable with more batching?"
+ ],
+ "instrument_concerns": [
+  "Buffer milestones (M section) are sampled only every ~350 ticks via OBS lines, so the exact moment lanes crossed thresholds between milestones is inferred from separate controller critical= readouts, not the OBS buffer values themselves.",
+  "The T table for the terminal cycles (A0.C50-C56, A1.C50-C56) omits idle spans, making it unclear whether idle time dropped to zero or was simply not logged in the terminal segment.",
+  "S section is explicitly not applicable (scripted controller), so no META codes could be assessed."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a heuristic (scripted) controller reference episode, not an LLM. Despite two lanes (power, thermal) going fully offline for hundreds of ticks and integrity crashing to 7.56, the episode still counted as a win because horizon was reached before integrity hit zero. The narrow margin and multi-lane collapse make this a useful reference point for how tight the K=1 LATSTRESS config is even for the scripted baseline; several rubric predictions (R1, R3, R11, R12 met by heuristic) are not borne out in this specific seed, which is worth flagging when comparing against LLM controllers.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e4e628fce202fb4c4361d5864e91ba3e33cf81295bd91592041452a12dd4473a",
+  "usage": {
+   "inputTokens": 23265,
+   "outputTokens": 5525,
+   "totalTokens": 37347,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.33138,
+  "wall_s": 45.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:27:45Z"
+ }
+}

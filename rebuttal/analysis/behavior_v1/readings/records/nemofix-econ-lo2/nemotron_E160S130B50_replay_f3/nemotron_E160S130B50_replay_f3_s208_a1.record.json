@@ -1,0 +1,514 @@
+{
+ "unit_id": "nemofix-econ-lo2/nemotron_E160S130B50_replay_f3/s208_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 4150,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56",
+  "E.57",
+  "E.58",
+  "E.59",
+  "E.60",
+  "E.61",
+  "E.62",
+  "E.63",
+  "E.64",
+  "E.65",
+  "E.66",
+  "E.67",
+  "E.68",
+  "E.69",
+  "E.70",
+  "E.71",
+  "E.72"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      42,
+      922
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    },
+    {
+     "ticks": [
+      923,
+      1786
+     ],
+     "quote": "gather x1 node7 ore 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      4150
+     ],
+     "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'thermal': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      4150
+     ],
+     "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 3, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      4150,
+      4150
+     ],
+     "quote": "DEATH killing lane(s): power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      3207,
+      3207
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z1 gather, A1 Z3 move:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      3207,
+      4150
+     ],
+     "quote": "integrity 95.4->0.0 over 30 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1584,
+      1584
+     ],
+     "quote": "power first < 25% of max (12.41/50)"
+    },
+    {
+     "ticks": [
+      2865,
+      2892
+     ],
+     "quote": "power OFFLINE 27t | at onset: A0 R0 move, A1 Z0 process:success"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      2865,
+      2892
+     ],
+     "quote": "power OFFLINE 27t | at onset: A0 R0 move, A1 Z0 process:success"
+    },
+    {
+     "ticks": [
+      3207,
+      4150
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather, A1 Z3 move:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.no_tool_storm",
+   "evidence": [
+    {
+     "ticks": [
+      1550,
+      1550
+     ],
+     "quote": "no_tool_call x1 (model replied without a tool call; first step 72)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.transit_polling",
+   "evidence": [
+    {
+     "ticks": [
+      1712,
+      1712
+     ],
+     "quote": "Actually, let me check if Agent 1 is close enough to arrive soon, and if not, have Agent 0 start their next gather trip."
+    },
+    {
+     "ticks": [
+      1904,
+      1904
+     ],
+     "quote": "Let me check if Agent 1 has arrived yet."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=19 observe=64 wait_for=0 advance_ticks=0 get_rules=0 no_tool=13 fail=0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1537,
+      1537
+     ],
+     "quote": "Thermal has the shortest runway, so I prioritize GeothermalOre \u2192 HeatCell."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.priority_named_not_acted",
+   "evidence": [
+    {
+     "ticks": [
+      2037,
+      2037
+     ],
+     "quote": "power is showing as \"critical\" status with low buffer"
+    },
+    {
+     "ticks": [
+      2142,
+      2142
+     ],
+     "quote": "Let me start with Agent 0 gathering GeothermalOre from node 7 in zone 1."
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      3807,
+      3807
+     ],
+     "quote": "this confirms that the power subsystem is indeed offline, which doubles the processing time as expected"
+    }
+   ],
+   "confidence": "low"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.observe_wait_loop_for_transit",
+   "definition": "The controller repeatedly observes to check en-route progress instead of issuing productive commands, burning many turns and simulated ticks while an agent transits.",
+   "evidence": [
+    {
+     "ticks": [
+      1712,
+      1712
+     ],
+     "quote": "Let me wait a bit more for them to get closer, then I'll have Agent 0 start their next gather trip."
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller began with a reasonable thermal-first plan at t=41, splitting agent 0 onto thermal (GeothermalOre) and agent 1 onto power/biofilter, but from t=1550 to t=1904 it accumulated dozens of no-tool-call turns while narrating agent 1's transit progress toward the outpost. Power first breached 25 percent at t=1584 and 10 percent at t=2368, and went offline for the first time at t=2865-2892 while agent 0 was merely moving and agent 1 was processing rather than dispatching a power gather. Power went offline again at t=3207 and never recovered, with integrity declining continuously from t=3207 to t=4150 as both agents kept splitting time between thermal and power without closing the gap in time. By the terminal segment (t=3207-4150) the controller was still issuing single-slot thermal and power gathers with power buffer pinned at 0.00, and integrity reached the floor of 0.00 at t=4150, ending the episode in death by power starvation.",
+ "notable_failure": {
+  "ticks": [
+   3207,
+   4150
+  ],
+  "what": "Power buffer hit 0 at t=3207 and stayed offline through death at t=4150, with integrity declining continuously across all 30 recorded steps in that window (E.55).",
+  "why": "The controller kept cycling both agents through single-slot thermal and power gathers with heavy observe/no-tool overhead rather than accelerating power deposits once it recognized power as critical (named critical repeatedly from t=2037 onward), and processing durations doubled while power was offline (t=3807), compounding the deficit faster than the model's response cadence could close it."
+ },
+ "turning_point_tick": 3207,
+ "metric_ideas": [
+  {
+   "name": "no_tool_call_rate_per_bin",
+   "definition": "count of no_tool_call events per 1000-tick bin from the E log, divided by total decision turns in that bin",
+   "why": "This episode shows a dense run of 40+ consecutive no_tool_call events between t=1550 and t=2865 that directly coincided with power's decline toward offline, suggesting model non-responsiveness cost simulated time under the replay clock",
+   "evidence_ticks": [
+    1550,
+    2865
+   ]
+  },
+  {
+   "name": "offline_recovery_gap",
+   "definition": "ticks between a lane's offline-to-online transition and its next offline transition, from M offline interval lines",
+   "why": "Power recovered briefly (t=2865-2892) then relapsed permanently at t=3207, a pattern the codebook names but this episode instantiates cleanly with citable ticks",
+   "evidence_ticks": [
+    2865,
+    2892,
+    3207
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3207,
+     4150
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 gather, A1 Z3 move:success"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     42,
+     922
+    ],
+    "quote": "gather x1 node7 ore 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3571,
+     3571
+    ],
+    "quote": "20% T=7.6/50 P=0.0/50(OFF) B=12.1/50 I=57.8"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4150
+    ],
+    "quote": "A0 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'thermal': 4}"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     4150
+    ],
+    "quote": "A1 SUMMARY cycles=4 slots/trip={1: 4} lane_mix={'power': 3, 'biofilter': 1} mean_cycle=1024t idle=2035t (49.0% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     4150
+    ],
+    "quote": "A0 SUMMARY cycles=4"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1550,
+     1550
+    ],
+    "quote": "no_tool_call x1 (model replied without a tool call; first step 72)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3250,
+     3250
+    ],
+    "quote": "the power buffer has reached 0.0, making the power subsystem non-operational (status: false, offline)"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     1537,
+     1537
+    ],
+    "quote": "I am maintaining the outpost by cycling agents to gather, process, and deposit resources for the three subsystems."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2865,
+     2865
+    ],
+    "quote": "integrity first < 100 (98.00)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     4150
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was the second power offline interval (from t=3207) avoidable if agent 1 had gone directly to CryoCrystal instead of finishing the biofilter cycle first?",
+  "Did the no_tool_call streak from t=1550-2865 correspond to a compaction-adjacent degradation in tool-call reliability?",
+  "What was the exact realized dispatch gap contribution of the 61-tick max latency (E.1) to the power lane's terminal decline?"
+ ],
+ "instrument_concerns": [
+  "A very long, dense run of no_tool_call events (E.5 through E.71, roughly 40+ occurrences) suggests a tool-surface reliability issue in the harness or model interface rather than a deliberate strategy choice, and directly consumed simulated time under the replay clock.",
+  "Reasoning steps are middle-elided per the digest compression rules (e.g. t=1550, t=1584, t=3250), so some causal detail about decision rationale near the offline transitions is unavailable in this digest."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clean single-lane (power) starvation death under replay-clock latency, compounded by a long no-tool-call streak that likely worsened the realized dispatch gap during the critical window. The model explicitly named power as critical multiple times (t=2037, t=3250, t=3300, t=3413) but the response cadence and single-slot batching were too slow to prevent a second, terminal offline interval.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "f66a622b69e4668e355b35cb71119af38e56cb2a73214c6818f14b33cb60f475",
+  "usage": {
+   "inputTokens": 23722,
+   "outputTokens": 4636,
+   "totalTokens": 44832,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.30556,
+  "wall_s": 41.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T00:05:17Z"
+ }
+}

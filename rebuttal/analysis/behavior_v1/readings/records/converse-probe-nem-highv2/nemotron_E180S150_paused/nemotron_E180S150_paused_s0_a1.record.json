@@ -1,0 +1,499 @@
+{
+ "unit_id": "converse-probe-nem-highv2/nemotron_E180S150_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6680,
+  "killing_lane": "thermal"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      4989,
+      5625
+     ],
+     "quote": "A0.C9 Z0>Z1 269t | gather x2 GeothermalOrex2 ore 10u"
+    },
+    {
+     "ticks": [
+      5626,
+      6144
+     ],
+     "quote": "A0.C10 Z0>Z3 190t | gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6680
+     ],
+     "quote": "A0 SUMMARY cycles=11 slots/trip={1: 4, 2: 6, 3: 1} lane_mix={'power': 14, 'thermal': 4, 'biofilter': 1}"
+    },
+    {
+     "ticks": [
+      0,
+      6680
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 5, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.reactive_refill",
+   "evidence": [
+    {
+     "ticks": [
+      3904
+     ],
+     "quote": "power first < 10% of max (8.78/100)"
+    },
+    {
+     "ticks": [
+      3714,
+      4192
+     ],
+     "quote": "A0.C7 Z0>Z3 190t | gather x2 CryoCrystalx2 cryo 10u"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6680
+     ],
+     "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 5, 'biofilter': 1} mean_cycle=1110t idle=2957t (44.3% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1110
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      3936
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    },
+    {
+     "ticks": [
+      5290
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 134.2 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      6145
+     ],
+     "quote": "A1 gather(resource_type=XenofloraSample) -> started STALE(arrival_bet,age=518) [T 3.51 P 2.97 B 0.92]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      5816,
+      6680
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z1 move, A1 R0>Z0@0.98 move:pending"
+    },
+    {
+     "ticks": [
+      6680
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      6680
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      5816,
+      6143
+     ],
+     "quote": "integrity 100.0->63.8 over 12 steps (declining)"
+    },
+    {
+     "ticks": [
+      6424,
+      6680
+     ],
+     "quote": "integrity 63.8->0.0 over 12 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      6145
+     ],
+     "quote": "A1 gather(resource_type=XenofloraSample) -> started STALE(arrival_bet,age=518) [T 3.51 P 2.97 B 0.92]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      2130
+     ],
+     "quote": "S.1 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      3904
+     ],
+     "quote": "S.2 | Summary unavailable."
+    },
+    {
+     "ticks": [
+      6143
+     ],
+     "quote": "S.3 | Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      6414
+     ],
+     "quote": "The power subsystem is still operational (buffer > 0). However, we need to refill power soon."
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "TURN.clock_use_wait_for",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6680
+     ],
+     "quote": "turns: 11 dispatch, 0 observe, 9 clock, 0 fail"
+    },
+    {
+     "ticks": [
+      0,
+      1800
+     ],
+     "quote": "dispatch=31 observe=7 wait_for=24 advance_ticks=1 get_rules=0 no_tool=0 fail=1"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.terminal_deadlock_dance",
+   "definition": "in the closing ticks both agents alternate short wait_for calls chasing a slowly-arriving process/deposit while a lane silently expires",
+   "evidence": [
+    {
+     "ticks": [
+      6414,
+      6552
+     ],
+     "quote": "A1 wait_for(max_ticks=10) -> pending [T 1.64 P 0.00 B 0.05]"
+    },
+    {
+     "ticks": [
+      6680
+     ],
+     "quote": "thermal OFFLINE (buffer 0.00) | agents: A0 R0>Z0@0.86 move:pending, A1 Z0 deposit"
+    }
+   ]
+  }
+ ],
+ "narrative": "The run began with both buffers draining steadily from t=1, and A0 established a power-focused cryo loop while A1 ran a slower thermal loop, but by t=3904 power had fallen below 10% and thermal was similarly critical. Recurring failed_precondition errors at t=1110, t=3936, and t=5290 show the controller repeatedly misjudging process preconditions on the same station, wasting turns while lanes kept draining. Power first went offline at t=5816 and briefly recovered at t=6144, but by t=6424 power went offline again and biofilter followed at t=6448, driving integrity from 100 to 63.8 over t=5816-6143 and then to 0 over t=6424-6680. In the terminal segment a stale arrival-bet dispatch at t=6145 and a cascade of short wait_for polls (t=6414-6552) failed to close the gap before thermal itself went offline at t=6680, producing the final multi-lane collapse and death at t=6680.",
+ "notable_failure": {
+  "ticks": [
+   6424,
+   6680
+  ],
+  "what": "power reoffline at t=6424, biofilter offline at t=6448 (briefly recovering at t=6552), and thermal offline at t=6680, causing integrity to collapse from 63.8 to 0 and killing the run.",
+  "why": "the controller's late-stage moves relied on slow wait_for polling and a stale dispatch (t=6145) rather than pre-positioning deposits, so no lane was refilled fast enough to outrun the compounding drain once the first offline interval occurred."
+ },
+ "turning_point_tick": 5816,
+ "metric_ideas": [
+  {
+   "name": "failed_precondition_recurrence_rate",
+   "definition": "count of process failed_precondition events with identical (input_slot,station) args across the episode, normalized by total process dispatches",
+   "why": "the digest shows the same failed_precondition error recurring at t=1110, t=3936, t=5290 with essentially identical arguments, suggesting a persistent misbelief about process preconditions rather than isolated noise",
+   "evidence_ticks": [
+    1110,
+    3936,
+    5290
+   ]
+  },
+  {
+   "name": "post_offline_recovery_latency",
+   "definition": "ticks between an offline event and the corresponding back-online event for the same lane, aggregated per lane",
+   "why": "power went offline at t=5816 and recovered at t=6144 (328t), but the second offline at t=6424 never recovered before death, showing recovery latency growing lethal near the end",
+   "evidence_ticks": [
+    5816,
+    6144,
+    6424,
+    6680
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6680
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     888,
+     1684
+    ],
+    "quote": "A0.C2 Z0>Z3 190t | gather x2 CryoCrystalx2 cryo 10u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5816
+    ],
+    "quote": "power first < 10% of max (8.78/100)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6680
+    ],
+    "quote": "deposits by 2000/4000/8000/final=7/15/24/24"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6680
+    ],
+    "quote": "idle=2957t (44.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6680
+    ],
+    "quote": "A1 SUMMARY cycles=6 slots/trip={1: 6} lane_mix={'thermal': 5, 'biofilter': 1} mean_cycle=1110t idle=2957t"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     6145
+    ],
+    "quote": "A1 gather(resource_type=XenofloraSample) -> started STALE(arrival_bet,age=518)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6680
+    ],
+    "quote": "config=econ_m180_s150_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1110
+    ],
+    "quote": "process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2130
+    ],
+    "quote": "S.1 | Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5816
+    ],
+    "quote": "integrity first < 100 (96.50)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6680
+    ],
+    "quote": "config=econ_m180_s150_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the recurring failed_precondition at Z3/Z1 (t=1110,3936,5290) stem from a consistent controller misunderstanding of station occupancy, or a genuine transient race with the second agent?",
+  "What was the actual cause of the brief power recovery at t=6144 followed by re-offline at t=6424 \u2014 was there a missed deposit opportunity in that window?",
+  "Why does the sidecar step list show only 3 compactions all unavailable \u2014 was this a provider-side truncation issue (t=6143 truncated_output_retry) affecting summary generation broadly?"
+ ],
+ "instrument_concerns": [
+  "All three compaction summaries are unavailable (t=2130, t=3904, t=6143), preventing verification of the model's stated plan/lane assignments via S lines; META codes for plan_explicit or mistake_admitted could not be assigned.",
+  "Provider truncated_output_retry events at t=6143 and t=6146 suggest inference-side truncation near the terminal segment may have degraded decision quality independent of the model's strategy.",
+  "R section reasoning is heavily elided (middle-elided, flag/class abridged), so some causal reasoning behind the repeated failed_precondition errors could not be fully verified from the digest alone."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a Nemotron paused-arm episode on an economy config (E180S150) with a relatively short survival (6680/18000, 37% of horizon). The death shows a classic cascading pattern: power offline briefly recovers then reoffines alongside biofilter, and thermal finally goes offline at the terminal tick after a long polling/waiting sequence. The controller shows heavy reliance on wait_for as its clock mechanism and repeated identical failed_precondition errors, consistent with the rubric's Nemotron predictions (R1, R3, R9 not met). No summaries survived compaction, limiting META code coverage.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5d0e5f7f654ff999cd6cc4214b36844f3b318498a75224c5519630f85790db81",
+  "usage": {
+   "inputTokens": 23169,
+   "outputTokens": 5023,
+   "totalTokens": 36749,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.14742,
+  "wall_s": 44.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:03:37Z"
+ }
+}

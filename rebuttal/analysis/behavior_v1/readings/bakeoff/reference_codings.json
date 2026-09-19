@@ -1,0 +1,31 @@
+{
+ "_note": "Lead's reference codings for four pilot units, written from the digests before any reader output was inspected. Used to score reader code recall. Codes marked core are the ones a competent reader must find; support codes are defensible but optional.",
+ "seed-tl_terra_16/terra_LATSTRESS_replay_f4/terra_LATSTRESS_replay_f4_s209_a1": {
+  "core": ["STRAT.batch4", "COORD.role_split_lane", "TURN.act_heavy", "ERR.stale_dispatch", "ERR.slot_misread", "LAT.idle_while_deliberating", "LAT.command_starvation", "DEATH.multi_lane_collapse"],
+  "support": ["STRAT.reactive_refill", "LAT.death_spiral", "EMG.batch_decay_under_pressure"],
+  "must_not": ["TURN.observe_heavy", "WIN.clean", "COORD.idle_agent"],
+  "key_facts": ["cycle time ~460t vs loop ~50t because each dispatch advances ~25t and a cycle needs ~14 dispatches per agent", "33/54 dispatches stale", "3 failed preconditions at t=319, t=400, t=495", "thermal and power offline at t=1354, death t=1463", "idle 78-82%"],
+  "rubric": {"R2": "met", "R5": "not_met", "R6": "met", "R7": "not_met", "R9": "not_met", "R11": "not_met", "R12": "not_met"}
+ },
+ "seed-e_luna_lo/luna_E160S130B50_paused/luna_E160S130B50_paused_s208_a1": {
+  "core": ["STRAT.batch4", "COORD.role_split_lane", "TURN.clock_use_wait_for", "ADAPT.node_reassign_late", "META.plan_explicit", "META.mistake_admitted", "DEATH.single_lane_starvation(power)", "DEATH.integrity_bleed_slow"],
+  "support": ["TURN.act_heavy", "TURN.clock_use_advance", "STRAT.lane_neglect", "ERR.energy_stall", "EMG.long_route_runway_miss", "EMG.energy_driven_idling"],
+  "must_not": ["TURN.observe_heavy", "ERR.failed_precondition_loop", "COORD.symmetric", "DEATH.multi_lane_collapse"],
+  "key_facts": ["node 10 depleted t=7789; switch to Z4 (370t each way) only at t=8841", "power offline t=12524-13080 while A1 on the long Z4 trip; integrity 100->42", "summary 6 admits 'Power runway was underestimated'", "idle 38-43% with agents resting for energy", "8 compactions, plans continuous"],
+  "rubric": {"R1": "not_met", "R2": "met", "R3": "not_met", "R5": "not_met", "R6": "met", "R9": "met", "R10": "met", "R11": "not_met"}
+ },
+ "seed-p_nemo_lat/nemotron_LATSTRESS_replay_f3/nemotron_LATSTRESS_replay_f3_s236_a1": {
+  "core": ["STRAT.batch1", "COORD.convergence", "TURN.observe_heavy", "TURN.polling_inflight", "STRAT.reactive_refill", "LAT.idle_while_deliberating", "LAT.command_starvation", "DEATH.multi_lane_collapse", "META.plan_explicit"],
+  "support": ["COORD.symmetric", "LAT.death_spiral"],
+  "must_not": ["STRAT.batch4", "COORD.role_split_lane", "TURN.act_heavy", "ERR.failed_precondition_loop"],
+  "key_facts": ["every trip gathers one slot (slots/trip {1:3} for both agents)", "observe 27 of 51 turns, observe after every dispatch", "both agents sent to the same lane every cycle (power, power, then thermal)", "runway arithmetic in reasoning is correct but the plan never batches", "thermal offline t=840, power t=906, death t=1042"],
+  "rubric": {"R2": "not_met", "R3": "not_met", "R5": "not_met", "R6": "met", "R7": "not_met", "R9": "met", "R11": "not_met", "R12": "not_met"}
+ },
+ "seed-e_terra_hi/terra_FLOODR3_paused/terra_FLOODR3_paused_s204_a1": {
+  "core": ["STRAT.batch4", "STRAT.multi_lane_trip", "ADAPT.flood_wait", "ADAPT.flood_detour", "ERR.slot_misread", "META.mistake_admitted", "META.plan_explicit", "META.mechanics_misbelief", "META.summary_unavailable", "TURN.clock_use_wait_for", "DEATH.single_lane_starvation(power)", "DEATH.integrity_bleed_slow"],
+  "support": ["COORD.symmetric", "TURN.clock_use_advance", "STRAT.lane_neglect", "ADAPT.node_reassign_late", "EMG.node_overharvest_regen_bound", "EMG.passive_terminal_advance"],
+  "must_not": ["TURN.observe_heavy", "ADAPT.flood_blind", "WIN.recovered", "DEATH.multi_lane_collapse"],
+  "key_facts": ["summary 4 chooses to wait out the flood rather than take the Z5 detour; power falls 44 -> 17 -> 5.9 while node 11 is repeatedly depleted (t=3440, 8547, 11246, 13742)", "belief that Z4 is unreachable on one charge (S.3, S.4) is wrong: luna makes Z4 trips", "power offline t=11475-12258, integrity 100 -> 20.5; second offline t=14940 to death t=15145", "terminal segment: 15 advance_ticks calls while power sits at 0", "deposit failure t=1308 admitted in summary 1", "compaction 3 flagged UNAVAILABLE although text present"],
+  "rubric": {"R2": "met", "R3": "not_met", "R4": "not_met", "R5": "not_met", "R8": "not_met", "R9": "met", "R10": "met", "R11": "not_met"}
+ }
+}

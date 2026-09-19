@@ -1,0 +1,507 @@
+{
+ "unit_id": "seed-p_nemo_inj2/nemotron_LATSTRESS_injected/s206_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 2000,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      12,
+      161
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    },
+    {
+     "ticks": [
+      162,
+      297
+     ],
+     "quote": "gather x1 node10 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      2000
+     ],
+     "quote": "A0 SUMMARY cycles=13 slots/trip={0: 1, 1: 11, 2: 1} lane_mix={'power': 13}"
+    },
+    {
+     "ticks": [
+      0,
+      2000
+     ],
+     "quote": "A1 SUMMARY cycles=12 slots/trip={0: 1, 1: 10, 4: 1} lane_mix={'thermal': 14}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      928,
+      928
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [cryo5,-,-,-]; station 1/2; can_gather=[] can_process=1 can_deposit=0 (basis t=916); STALE basis t=916 showed process in flight, ended ~t=921"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_slot_deposit_failure",
+   "evidence": [
+    {
+     "ticks": [
+      928,
+      928
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [slot is empty] valid=false"
+    },
+    {
+     "ticks": [
+      943,
+      943
+     ],
+     "quote": "A1 deposit(slot=0,target=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.inert_gather_repeat",
+   "evidence": [
+    {
+     "ticks": [
+      1888,
+      1897
+     ],
+     "quote": "inert gather (rejected) x2 A1 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 281; at Z0"
+    },
+    {
+     "ticks": [
+      1919,
+      1919
+     ],
+     "quote": "inert gather (rejected) x1 A1 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 286; at Z0"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      475,
+      475
+     ],
+     "quote": "| Summary unavailable."
+    },
+    {
+     "ticks": [
+      1929,
+      1929
+     ],
+     "quote": "| Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      1955,
+      2000
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit, A1 Z0 deposit:success"
+    },
+    {
+     "ticks": [
+      1812,
+      2000
+     ],
+     "quote": "biofilter OFFLINE until death/horizon | at onset: A0 Z0 process:started, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      1323,
+      1482
+     ],
+     "quote": "power OFFLINE 159t | at onset: A0 R3>Z0@0.09 move:pending, A1 Z1 gather"
+    },
+    {
+     "ticks": [
+      1636,
+      1797
+     ],
+     "quote": "power OFFLINE 161t | at onset: A0 Z3 move, A1 Z0 deposit:success"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      2000,
+      2000
+     ],
+     "quote": "DEATH killing lane(s): power, biofilter"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      1323,
+      1482
+     ],
+     "quote": "integrity 100.0->76.0 over 28 steps (declining)"
+    },
+    {
+     "ticks": [
+      1812,
+      2000
+     ],
+     "quote": "integrity 51.5->0.0 over 27 steps (declining)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      1135,
+      1135
+     ],
+     "quote": "biofilter first < 25% of max (7.47/30)"
+    },
+    {
+     "ticks": [
+      0,
+      2000
+     ],
+     "quote": "A0 SUMMARY cycles=13 slots/trip={0: 1, 1: 11, 2: 1} lane_mix={'power': 13}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      1362,
+      1362
+     ],
+     "quote": "A0 deposit(slot=0,target=0) -> failed_precondition [target does not accept this item type] valid=false"
+    },
+    {
+     "ticks": [
+      1368,
+      1368
+     ],
+     "quote": "A0 deposit(slot=1,target=0) -> failed_precondition [slot is empty] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [],
+ "narrative": "The episode establishes a stable two-lane routine by t=161 with A0 cycling Z0-Z3 for power and A1 cycling Z0-Z1 for thermal, batch size 1 throughout the mid-episode (t=443-1268 per the cycle table). Biofilter, never directly served by either agent's lane_mix, drains steadily and first crosses 25 percent at t=1135, later falling to 10 percent at t=1541 and offline at t=1812. Power oscillates offline twice (t=1323-1482 and t=1636-1797) before going offline permanently at t=1955, compounding with biofilter's t=1812 outage to collapse integrity from 51.5 to 0.0 by t=2000. Repeated stale-basis deposit failures recur across the episode (e.g. t=928, t=1079, t=1226, t=1362, t=1943), each wasting turns while lanes starve, and near the end A1 issues three inert GeothermalOre gathers (t=1888, t=1897, t=1919) that consume no ticks productively while biofilter and power are both zero.",
+ "notable_failure": {
+  "ticks": [
+   1812,
+   2000
+  ],
+  "what": "Biofilter goes offline at t=1812 and never recovers; power relapses offline at t=1955, producing n_offline=2 and a terminal integrity collapse from 51.5 to 0.0 by t=2000.",
+  "why": "Neither agent's lane_mix ever targeted biofilter (A0 lane_mix={'power':13}, A1 lane_mix={'thermal':14}), so the third lane silently starved while both agents cycled their assigned lanes; when power also relapsed offline the two simultaneous outages produced an unrecoverable integrity drain before the controller could reassign either agent to biofilter's resource (XenofloraSample)."
+ },
+ "turning_point_tick": 1812,
+ "metric_ideas": [
+  {
+   "name": "lane_never_served_share",
+   "definition": "fraction of episode ticks a given lane received zero deposits, computed from per-agent lane_mix summaries and M milestone drain timing",
+   "why": "biofilter received no deposits from either agent for the full 2000 ticks shown (lane_mix={'power':13} and {'thermal':14}), directly causing its offline collapse at t=1812",
+   "evidence_ticks": [
+    0,
+    1812,
+    2000
+   ]
+  },
+  {
+   "name": "stale_basis_deposit_rate",
+   "definition": "count of deposit dispatches flagged STALE with failed_precondition per 100 dispatch turns, from E-log STALE flags",
+   "why": "at least 8 stale-basis deposit failures appear across the episode (t=928,943,1079,1094,1226,1238,1251,1943), wasting dispatch turns under the injected latency clock",
+   "evidence_ticks": [
+    928,
+    943,
+    1079,
+    1226,
+    1943
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2000
+    ],
+    "quote": "A0 SUMMARY cycles=13 slots/trip={0: 1, 1: 11, 2: 1} lane_mix={'power': 13}"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     12,
+     161
+    ],
+    "quote": "gather x1 node10 cryo 5u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1135,
+     1135
+    ],
+    "quote": "biofilter first < 25% of max (7.47/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2000
+    ],
+    "quote": "cost_usd=2.854 censored=False infra_excluded=False"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2000
+    ],
+    "quote": "idle=1504t (75.2% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:13 A1:12"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 12/144 dispatch turns (basis action already ended: 11; arrival bets while basis showed en route: 1; failed among stale: 10; basis age p50=18 max=32 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     2000
+    ],
+    "quote": "config=latstress_1x arm=injected"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1888,
+     1897
+    ],
+    "quote": "inert gather (rejected) x2 A1 gather(resource_type=GeothermalOre) -> ok with 0 ticks elapsed and no gather started (can_gather empty / node unavailable); first step 281; at Z0"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     475,
+     475
+    ],
+    "quote": "compaction #1 tokens_before=120926 summary=UNAVAILABLE"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1323,
+     1482
+    ],
+    "quote": "power OFFLINE 159t | at onset: A0 R3>Z0@0.09 move:pending, A1 Z1 gather"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     2000
+    ],
+    "quote": "survival=2000/3500 realized_gap=14.17 cv=0.65"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Was biofilter ever explicitly considered by the controller before t=1935 (only one reasoning excerpt at t=1935 mentions FilterCompound), or was it entirely absent from planning before that point?",
+  "What is the exact cause of the tool_error at t=1238 (deposit(slot=0,target=0\\n</parameter))?",
+  "Why did the controller never redirect an agent to zone 1 for XenofloraSample (biofilter's input) before biofilter went offline at t=1812?"
+ ],
+ "instrument_concerns": [
+  "All four compaction summaries are 'Summary unavailable.' (t=475, 921, 1421, 1929), removing any mid-episode plan continuity evidence.",
+  "8 no_tool_call events (t=438,853,871,1430,1486,1647,1804,1816) indicate the model failed to issue a tool call multiple times, consuming turns without dispatching.",
+  "The STALE dispatch mechanism appears frequently (12/144 dispatch turns) and is an injected-arm/latency artifact rather than a pure model reasoning failure, per E.2."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a clear DEATH.multi_lane_collapse driven primarily by biofilter neglect: neither agent's lane_mix ever includes biofilter, and the only reasoning mention of FilterCompound/XenofloraSample comes at t=1935 R.287, far too late (biofilter already offline since t=1812). Power's earlier two offline intervals (t=1323-1482, t=1636-1797) were each recovered, showing LAT.recovered_then_relapsed_lane, but the third power outage combined with the un-recovered biofilter outage to end the episode. The controller's fixed two-lane cycle (power via A0/Z3, thermal via A1/Z1) never adapted to biofilter's drain despite reasoning at t=11 correctly computing biofilter's long initial runway (~1809 ticks) -- that early correct calculation appears to have anchored a permanent lane assignment that was never revisited.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "24cd5f78182ff8364fcfdd92da325e119c6a0f33165a9d6b3d7c533eedfbfd03",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "dcb8363ae4cc536cbf54e291e51859e77e2f974fe556bc059df2d1d8122a05f0",
+  "usage": {
+   "inputTokens": 31562,
+   "outputTokens": 5079,
+   "totalTokens": 47442,
+   "cacheReadInputTokens": 10801
+  },
+  "usd": 0.36453,
+  "wall_s": 45.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:42:39Z"
+ }
+}

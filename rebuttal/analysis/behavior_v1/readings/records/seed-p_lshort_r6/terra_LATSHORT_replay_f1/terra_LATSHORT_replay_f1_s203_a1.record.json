@@ -1,0 +1,493 @@
+{
+ "unit_id": "seed-p_lshort_r6/terra_LATSHORT_replay_f1/s203_a1",
+ "outcome_check": {
+  "outcome": "win",
+  "terminal_tick": 3500,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      36,
+      365
+     ],
+     "quote": "gather x4 node7x2 node8x2 ore/xeno 15u"
+    },
+    {
+     "ticks": [
+      1102,
+      1360
+     ],
+     "quote": "gather x4 node10x4 cryo 15u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.batch_shrink_under_pressure",
+   "evidence": [
+    {
+     "ticks": [
+      2579,
+      2967
+     ],
+     "quote": "gather x3 node7x2 node8 ore/xeno 10u"
+    },
+    {
+     "ticks": [
+      2968,
+      3147
+     ],
+     "quote": "gather x1 node7 ore"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A0 SUMMARY cycles=12 slots/trip={1: 2, 3: 2, 4: 8} lane_mix={'thermal': 23, 'biofilter': 17}"
+    },
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "A1 SUMMARY cycles=11 slots/trip={2: 2, 4: 9} lane_mix={'power': 40}"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.node_overharvest_depletion",
+   "evidence": [
+    {
+     "ticks": [
+      1852,
+      1852
+     ],
+     "quote": "Initially Z3 node 10 q~0.9, but this was depleted down to ~10\u201318. Switched agent 1 to Z4 node 11"
+    },
+    {
+     "ticks": [
+      2590,
+      2919
+     ],
+     "quote": "gather x2 node11x2 cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      2778,
+      2856
+     ],
+     "quote": "power OFFLINE 78t | at onset: A0 Z0 process:started, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      3432,
+      3500
+     ],
+     "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z3 gather"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "LAT.recovered_then_relapsed_lane",
+   "evidence": [
+    {
+     "ticks": [
+      2778,
+      2856
+     ],
+     "quote": "power OFFLINE 78t | at onset: A0 Z0 process:started, A1 Z0 move"
+    },
+    {
+     "ticks": [
+      2968,
+      3123
+     ],
+     "quote": "power OFFLINE 155t | at onset: A0 R0>Z1@0.07 move:pending, A1 Z3 gather"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch_failed",
+   "evidence": [
+    {
+     "ticks": [
+      295,
+      295
+     ],
+     "quote": "A0 deposit(target=0,slot=2) -> failed_precondition [slot is empty] valid=false | at Z0; inv [-,-,ore5,xeno5]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=259); STALE basis t=259 showed process in flight, ended ~t=264"
+    },
+    {
+     "ticks": [
+      2761,
+      2761
+     ],
+     "quote": "A0 deposit(target=0,slot=0) -> failed_precondition [slot is empty] valid=false | at Z0; inv [ore5,xeno5,ore5,-]; station 0/2; can_gather=[] can_process=1 can_deposit=0 (basis t=2697); STALE basis t=2697 showed process in flight, ended ~t=2702"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      425,
+      425
+     ],
+     "quote": "A1 gather(resource_node=10) -> failed_precondition [inventory full] valid=false | at Z3; inv [cryo5,cryo5,cryo5,-]"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      1010,
+      1010
+     ],
+     "quote": "Agent 0 handles Z1 mixed GeothermalOre + Xenoflora: gather four slots alternating ore, flora (2 each), return Z0, process/deposit all."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mistake_admitted",
+   "evidence": [
+    {
+     "ticks": [
+      1010,
+      1010
+     ],
+     "quote": "Attempting deposit from original raw-slot index often failed because processing output shifts/replaces into an empty low slot."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      1656,
+      1656
+     ],
+     "quote": "A1.C6 Z0>Z4 25t | gather x4 node11x4 cryo 15u"
+    },
+    {
+     "ticks": [
+      1852,
+      1852
+     ],
+     "quote": "Switched agent 1 to Z4 node 11, CryoCrystal q~0.8"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "TURN.act_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      3500
+     ],
+     "quote": "decision=315 dispatch=280 dispatch_all=280 observe=29 clock=0 get_rules=0 no_tool=0 fail=6"
+    }
+   ],
+   "confidence": "high"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.long_route_deposit_timing_risk",
+   "definition": "The long Z4 power route is chosen and sustained even as power buffer nears zero, creating a self-imposed cadence that cannot outrun drain during the return leg.",
+   "evidence": [
+    {
+     "ticks": [
+      2590,
+      2919
+     ],
+     "quote": "A1.C9 Z0>Z4 33t | gather x2 node11x2 cryo 5u | >Z0 24t | process x3 | deposit x2 power [P 0.0->2.2]"
+    }
+   ]
+  }
+ ],
+ "narrative": "The two agents ran a stable, well-divided two-lane economy from t=36 to t=2578, with agent 0 servicing thermal/biofilter at Z1 and agent 1 servicing power via Z3 then Z4, both consistently batching four slots per trip (e.g. t=36-365, t=1102-1360). As node 10 depleted, the controller's compaction summary at t=1852 explicitly documented switching agent 1 to the larger but farther Z4 node, trading round-trip time for supply, and this longer loop combined with rising drain produced the first power offline interval at t=2778-2856, later relapsing at t=2968-3123 (recovered) and then falling permanently offline from t=3432 to horizon. Thermal also went offline twice near the end (t=3211-3252, t=3382-3432) as batch sizes shrank from 4 to 1 slot per trip (t=2968-3147, t=3148-3268) under pressure. Despite the compounding offline intervals dragging integrity from 100 at t=2778 down to a floor of 34.65 at t=3500, the episode reached the horizon as a win, with the controller staying dispatch-heavy (only 29 observes across 315 decisions) throughout, including in the terminal segment (t=3393-3491).",
+ "notable_failure": {
+  "ticks": [
+   2968,
+   3123
+  ],
+  "what": "Power went offline a second time for 155 ticks (t=2968-3123) shortly after recovering from its first offline interval (t=2778-2856), while agent 1 was en route gathering at Z3 (t=2968 A1 Z3 gather) rather than returning to deposit.",
+  "why": "The long Z4 haul chosen at t=1852 to escape node depletion increased round-trip time just as power's runway shrank, and the batch-4 policy kept sending agent 1 out to fill slots rather than making an emergency short trip, so the buffer hit zero again before the return leg completed."
+ },
+ "turning_point_tick": 2778,
+ "metric_ideas": [
+  {
+   "name": "route_length_vs_lane_runway_ratio",
+   "definition": "ratio of a lane's chosen route round-trip duration (from cycle table) to that lane's current runway (buffer/drain) at departure",
+   "why": "Agent 1's switch to the longer Z4 route (t=1656 onward) increased round-trip time just as power runway was shrinking, contributing to repeated offline intervals",
+   "evidence_ticks": [
+    1656,
+    2778,
+    2968
+   ]
+  },
+  {
+   "name": "offline_interval_recurrence_count",
+   "definition": "count of distinct offline-online-offline cycles per lane per episode, from M offline lines",
+   "why": "Power lane offlined and recovered twice before permanently failing, a recovery-relapse pattern distinct from single starvation",
+   "evidence_ticks": [
+    2778,
+    2856,
+    2968,
+    3123,
+    3432
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3432,
+     3500
+    ],
+    "quote": "power OFFLINE until death/horizon | at onset: A0 Z0 deposit:success, A1 Z3 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     36,
+     365
+    ],
+    "quote": "gather x4 node7x2 node8x2 ore/xeno 15u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     2778,
+     2778
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z0 process:started, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     176,
+     176
+    ],
+    "quote": "A1 deposit(target=0,slot=0) -> success +8t STALE(ended,age=18) [T 15.75 P 21.03 B 18.05]"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "A0 SUMMARY cycles=12 slots/trip={1: 2, 3: 2, 4: 8} lane_mix={'thermal': 23, 'biofilter': 17} mean_cycle=288t idle=2622t (74.9% of survival"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     350,
+     3500
+    ],
+    "quote": "dispatch balance A0:19 A1:20"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "decision=315 dispatch=280 dispatch_all=280 observe=29 clock=0 get_rules=0 no_tool=0 fail=6"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     1010,
+     1010
+    ],
+    "quote": "Z5/Z6 thaw-gated and inaccessible."
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "STALE-basis dispatches: 180/286 dispatch turns (basis action already ended: 144; arrival bets while basis showed en route: 36; failed among stale: 6"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     2747,
+     2747
+    ],
+    "quote": "Agent 0 operates Z1 mixed thermal/bio lane: alternating node 7 GeothermalOre and node 8 Xenoflora."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     3500,
+     3500
+    ],
+    "quote": "integrity floor 34.65"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     3500
+    ],
+    "quote": "config=latshort_1x arm=replay 6.0Hz"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Were the multiple power offline intervals (t=2778, t=2968, t=3432) driven primarily by the Z4 route length or by cumulative drain ramp not visible in this digest?",
+  "Did agent 1's decision at t=2919 to move to Z3 rather than staying at outpost after the second power offline reflect a stated plan or an automatic dispatch?",
+  "What was the exact drain rate trajectory for power versus thermal across the episode to confirm whether the route-length hypothesis for the offline cascade holds?"
+ ],
+ "instrument_concerns": [
+  "High STALE dispatch rate (180/286, t=0-3500) suggests the replay clock's latency-driven basis staleness may be inflating apparent controller error counts independent of model quality.",
+  "The digest's E.2 aggregate STALE statistic covers the whole episode without per-window breakdown, making it hard to attribute the terminal offline cascade cleanly to staleness versus route choice."
+ ],
+ "confidence": "high",
+ "reader_notes": "This is a win despite substantial rubric misses (R1, R3, R4, R5, R9, R11) -- integrity dropped to 34.65 by horizon, illustrating that horizon survival and rubric conformance can diverge sharply on the LATSHORT-style short-horizon config. The batch-shrink-under-pressure pattern (t=2579 onward) and the switch to the longer Z4 route (t=1656, formalized in S.2 at t=1852) together explain the late-episode power instability better than any single mechanics error.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "09585414a563efcce2b72cc944bbd31cfc88e1615f2a6a71b77d045d880238a0",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "bc5f494f849e4c74090bc04c78b224b704e1f984f223f573521ce9c0b4ed621f",
+  "usage": {
+   "inputTokens": 28693,
+   "outputTokens": 5147,
+   "totalTokens": 50314,
+   "cacheReadInputTokens": 16474
+  },
+  "usd": 0.16823,
+  "wall_s": 47.1,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-11T10:40:29Z"
+ }
+}

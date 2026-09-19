@@ -1,0 +1,249 @@
+{
+ "unit_id": "behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 6756,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A (cell aggregate)"
+ ],
+ "codes": [
+  {
+   "code": "DEATH.single_lane_starvation(power)",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6756
+     ],
+     "quote": "first-offline-lane histogram: power:3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.idle_while_deliberating",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6756
+     ],
+     "quote": "idle fraction median: 0.539"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.aggregate_only_digest",
+   "definition": "digest contains only cell-level aggregate statistics with no per-cycle, per-event, or per-agent trace lines available for citation.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      6756
+     ],
+     "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+    }
+   ]
+  }
+ ],
+ "narrative": "All three seeds of this heuristic run on econ_m160_s130_b50_1x ended in loss at t=6756, well short of the 18000-tick horizon. In each case power was the first lane to go offline, as shown by the first-offline-lane histogram covering t=0-6756. Deposits accumulated steadily through t=2000, t=4000, and t=8000 (8, 20, 32 respectively) but then plateaued at 32 through t=18000 in the deposit schedule reported, indicating deposit activity stopped well before the nominal horizon because the episode had already terminated at t=6756. Median idle fraction of 0.539 across t=0-6756 suggests substantial agent idle time preceded the power lane's collapse. The identical outcome, deposit counts, and idle fraction across all three seeds points to a deterministic policy failure on power supply rather than seed-specific variance.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   6756
+  ],
+  "what": "power lane went offline in all three seeds, driving the episode to a loss at t=6756",
+  "why": "the aggregate shows first-offline-lane histogram power:3 with no recovery, consistent with power drain outpacing deposits despite a high idle fraction (0.539) that reduced servicing capacity"
+ },
+ "turning_point_tick": 6756,
+ "metric_ideas": [
+  {
+   "name": "power_runway_at_offline",
+   "definition": "buffer level and drain rate of the power lane at the tick it first goes offline, computed from per-seed trace buffer_snapshot fields",
+   "why": "the digest shows power as the uniform first-offline lane across all three seeds but gives no buffer trajectory to confirm whether this was a slow bleed or an abrupt runway violation",
+   "evidence_ticks": [
+    6756
+   ]
+  },
+  {
+   "name": "idle_to_death_correlation",
+   "definition": "correlation between per-seed idle fraction and time-to-first-offline across a heuristic cell",
+   "why": "the reported idle fraction of 0.539 is unusually high for a heuristic controller and co-occurs with early power failure, suggesting idle time may be causally linked to the loss",
+   "evidence_ticks": [
+    0,
+    6756
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "first-offline-lane histogram: power:3"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "wins=0 losses=3"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "idle fraction median: 0.539"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "survival min/p25/median/p75/max=6756/6756/6756/6756/6756"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "t=0-6756 cell=behavior-heuristic-ref-v1/heuristic_cw_E160S130B50_k32 seeds=3 errors=0 config=econ_m160_s130_b50_1x"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     6756
+    ],
+    "quote": "config=econ_m160_s130_b50_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What were the per-seed buffer levels and timestamps for power right before it went offline?",
+  "Why do the deposit-by-tick figures list values for 8000 and 18000 when the episode terminated at 6756?",
+  "What accounts for the 0.539 idle fraction for a heuristic controller that is expected to be near-zero idle per rubric R5 predictions?",
+  "Were there any per-cycle (T) or event (E) records available that were omitted from this digest?"
+ ],
+ "instrument_concerns": [
+  "Digest contains only cell-level aggregate statistics; no per-cycle (T), event (E), controller-turn (C), or summary (S) sections are present, preventing citation-level verification of individual behaviors.",
+  "Deposit-by-tick figures list entries for tick bins (8000, 18000) beyond the reported terminal_tick of 6756, suggesting the aggregate deposit schedule may be a fixed reporting template not truncated to actual survival time."
+ ],
+ "confidence": "low",
+ "reader_notes": "This digest is an aggregate-only summary with no cycle table, event log, controller-turn counts, or compaction summaries, so almost all codebook codes requiring T/E/C/S citations cannot be assigned. Only the header (H) and milestone (M)-style aggregate lines are available. Confidence is set low because the record rests on a small number of aggregate statistics rather than granular trace evidence.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "4de4e5150addd71b89b9a67424bd46ca1735a700d894e16367f779033f560bf0",
+  "usage": {
+   "inputTokens": 479,
+   "outputTokens": 3066,
+   "totalTokens": 12102,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.04999,
+  "wall_s": 27.2,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:08:26Z"
+ }
+}

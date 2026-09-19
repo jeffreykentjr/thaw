@@ -1,0 +1,558 @@
+{
+ "unit_id": "converse-probe-nem-highv2/nemotron_L0_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 17714,
+  "killing_lane": "biofilter"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A0.C14",
+  "A0.C15",
+  "A0.C16",
+  "A0.C17",
+  "A0.C18",
+  "A0.C19",
+  "A0.C20",
+  "A0.C21",
+  "A0.C22",
+  "A0.C23",
+  "A0.C24",
+  "A0.C25",
+  "A0.C26",
+  "A0.C27",
+  "A0.C28",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "A1.C13",
+  "A1.C14",
+  "A1.C15",
+  "A1.C16",
+  "A1.C17",
+  "A1.C18",
+  "A1.C19",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25",
+  "E.26",
+  "E.27",
+  "E.28",
+  "E.29",
+  "E.30",
+  "E.31",
+  "E.32",
+  "E.33",
+  "E.34",
+  "E.35",
+  "E.36",
+  "E.37",
+  "E.38",
+  "E.39",
+  "E.40",
+  "E.41",
+  "E.42",
+  "E.43",
+  "E.44",
+  "E.45",
+  "E.46",
+  "E.47",
+  "E.48",
+  "E.49",
+  "E.50",
+  "E.51",
+  "E.52",
+  "E.53",
+  "E.54",
+  "E.55",
+  "E.56"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch1",
+   "evidence": [
+    {
+     "ticks": [
+      4131,
+      4578
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    },
+    {
+     "ticks": [
+      4579,
+      5097
+     ],
+     "quote": "gather x1 CryoCrystal cryo 5u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.symmetric",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      17714
+     ],
+     "quote": "lane_mix={'power': 18, 'biofilter': 4, 'thermal': 11}"
+    },
+    {
+     "ticks": [
+      0,
+      17714
+     ],
+     "quote": "lane_mix={'thermal': 10, 'power': 10, 'biofilter': 1}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      17714
+     ],
+     "quote": "idle=8874t (50.1% of survival; threshold 25t of loop 500t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      10866,
+      10866
+     ],
+     "quote": "power first < 10% of max (9.18/100)"
+    },
+    {
+     "ticks": [
+      16402,
+      16522
+     ],
+     "quote": "power OFFLINE 120t | at onset: A0 Z0 move:success, A1 Z0 deposit"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      5398,
+      5398
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    },
+    {
+     "ticks": [
+      7853,
+      7853
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    },
+    {
+     "ticks": [
+      11265,
+      11265
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.interrupt_inflight",
+   "evidence": [
+    {
+     "ticks": [
+      17636,
+      17636
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=17764)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      16923,
+      16923
+     ],
+     "quote": "A1 gather(resource_type=CryoCrystal) -> started STALE(arrival_bet,age=400) [T 16.54 P 0.52 B 0.81]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      17516,
+      17636
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 R0 move, A1 Z0 move:success"
+    },
+    {
+     "ticks": [
+      17494,
+      17714
+     ],
+     "quote": "biofilter OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 R3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      17636,
+      17636
+     ],
+     "quote": "INTERRUPT A0 move_to retargeted while moving (est arrival t=17764)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.summary_unavailable",
+   "evidence": [
+    {
+     "ticks": [
+      1852,
+      1852
+     ],
+     "quote": "Summary unavailable."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "LAT.death_spiral",
+   "evidence": [
+    {
+     "ticks": [
+      16522,
+      16522
+     ],
+     "quote": "power back ONLINE (offline since t=16402)"
+    },
+    {
+     "ticks": [
+      17494,
+      17714
+     ],
+     "quote": "biofilter OFFLINE until death/horizon | at onset: A0 Z0 move:success, A1 R3 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      16402,
+      16402
+     ],
+     "quote": "integrity first < 100 (85.80)"
+    },
+    {
+     "ticks": [
+      17714,
+      17714
+     ],
+     "quote": "integrity floor 0.00"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.route_length_mismatch_processing",
+   "definition": "controller repeatedly attempts process while agent is still at a remote zone whose route length exceeds the process input-range check, generating repeated identical failures across many cycles.",
+   "evidence": [
+    {
+     "ticks": [
+      5398,
+      5398
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    },
+    {
+     "ticks": [
+      15286,
+      15286
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+    }
+   ]
+  }
+ ],
+ "narrative": "Early play was orderly, with both agents cycling lanes and depositing steadily through t=1 to t=8890, keeping all buffers above 50% of their milestone targets by t=8890. From t=8890 onward power and biofilter began a slow decline while thermal was occasionally overserved (t=10708 T=28.8), showing lane imbalance building. A recurring failed_precondition mechanic (\"out of range\" errors) recurred across many cycles from t=5398 through t=16730, wasting turns without changing state. Power went offline at t=16402 and briefly recovered by t=16522, but then both power (t=17516) and biofilter (t=17494) went offline simultaneously, and an in-flight move was interrupted at t=17636 (\"INTERRUPT A0 move_to retargeted while moving\"), preventing recovery before integrity collapsed to zero at t=17714.",
+ "notable_failure": {
+  "ticks": [
+   17494,
+   17714
+  ],
+  "what": "Biofilter went offline at t=17494 and never recovered; power also dropped offline again at t=17516, producing a two-lane collapse in the terminal segment before integrity hit zero at t=17714.",
+  "why": "Both agents were caught in transit at the critical moment (A0 moving to zone 1, A1 moving toward zone 3) rather than pre-positioned with biofilter goods, and a retarget interrupted A0's in-flight move at t=17636, delaying any possible last-second deposit."
+ },
+ "turning_point_tick": 16402,
+ "metric_ideas": [
+  {
+   "name": "failed_precondition_rate_by_zone",
+   "definition": "count of failed_precondition process/deposit events grouped by agent zone at time of failure, from the E log lines with 'at Z<n>'",
+   "why": "This episode shows a persistent class of failures ('out of range: 94.9 > 10.0') tied to attempting process while at a remote zone (Z1/Z3) rather than the outpost, recurring at least 10 times across the episode.",
+   "evidence_ticks": [
+    2394,
+    5095,
+    5398,
+    5940,
+    7853,
+    8285,
+    11265,
+    11505,
+    12668,
+    13688,
+    15286,
+    15577,
+    16730
+   ]
+  },
+  {
+   "name": "lane_imbalance_index",
+   "definition": "standard deviation of per-lane buffer percentage at each M milestone tick, from the M buffer milestone lines",
+   "why": "Thermal was repeatedly banked above 20-28% while power and biofilter dropped below 10%, e.g. t=10708 T=28.8 vs P=10.2 B=9.5",
+   "evidence_ticks": [
+    10708,
+    12446,
+    14392,
+    16196
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16402,
+     16522
+    ],
+    "quote": "power OFFLINE 120t | at onset: A0 Z0 move:success, A1 Z0 deposit"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     17714
+    ],
+    "quote": "slots/trip={0: 3, 1: 21, 2: 1, 3: 2, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10708,
+     10708
+    ],
+    "quote": "60% T=28.8/100 P=10.2/100 B=9.5/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     8890,
+     8890
+    ],
+    "quote": "50% T=14.7/100 P=15.3/100 B=12.7/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     17714
+    ],
+    "quote": "idle=8874t (50.1% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     17714
+    ],
+    "quote": "slots/trip={0: 2, 1: 15, 2: 1, 4: 1}"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 4/274 dispatch turns (basis action already ended: 0; arrival bets while basis showed en route: 4; failed among stale: 0; basis age p50=208 max=400 ticks)"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level0_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     5398,
+     5398
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false | at Z3"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     1852,
+     1852
+    ],
+    "quote": "Summary unavailable."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     16402,
+     16402
+    ],
+    "quote": "integrity first < 100 (85.80)"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=level0_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Why did process attempts repeatedly fail with 'out of range: 94.9 > 10.0' while the agent was at Z3/Z1 rather than at the outpost - was the controller misreading its own zone as Z0, or is this a route-length check the model never internalized?",
+  "What caused the interrupt at t=17636 (retargeting A0's in-flight move) - was this a controller decision or a scripted safety override?",
+  "Why were all 7 compaction summaries unavailable, and did this correlate with the lane-imbalance drift beginning around t=8890?"
+ ],
+ "instrument_concerns": [
+  "All 7 compaction summaries are marked unavailable (t=1852,4321,6516,9318,11265,13992,16503), removing any META.plan_explicit or META.mistake_admitted evidence and limiting insight into whether the model tracked lane priorities across compactions.",
+  "Multiple provider_response truncated_output_retry events (t=4321,9318,14198,14582,16503,17637,17638) cluster near compactions and the terminal segment, suggesting output-length truncation may have degraded reasoning quality exactly when it mattered most.",
+  "The repeated 'out of range: 94.9 > 10.0' failed_precondition pattern recurs at nearly identical wording across many ticks, suggesting either a persistent controller misunderstanding of process-location mechanics or a harness message that is itself confusing/underspecified."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a level0_1x paused-arm Nemotron run that survived until t=17714 of an 18000 horizon, dying just short of the win with a multi-lane collapse (power + biofilter) in the final ~300 ticks. The failure mode looks less like resource starvation from bad math and more like accumulated inefficiency (idle A1 at 50.1%, batch1 gathering, repeated failed_precondition loops) that left too little slack when both lanes went critical simultaneously near the horizon.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5a0726957d162621ff21244c9b256aab2a90a9d0713ec93fb6e148675c4e6f3b",
+  "usage": {
+   "inputTokens": 39721,
+   "outputTokens": 5257,
+   "totalTokens": 53535,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.41514,
+  "wall_s": 45.4,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:04:31Z"
+ }
+}

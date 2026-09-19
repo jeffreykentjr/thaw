@@ -1,0 +1,16 @@
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=201:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-10T17:28:26.241254+00:00"}
+{"actual_usd": 3.2827834499999997, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=201:attempt=1", "status": "settled", "timestamp": "2026-09-10T18:07:21.543501+00:00"}
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=202:attempt=1", "reserved_usd": 3.2827834499999997, "status": "reserved", "timestamp": "2026-09-10T18:07:21.544272+00:00"}
+{"actual_usd": 1.4388962999999997, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=202:attempt=1", "status": "settled", "timestamp": "2026-09-10T19:08:24.083973+00:00"}
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=202:attempt=2", "reserved_usd": 3.2827834499999997, "status": "reserved", "timestamp": "2026-09-10T19:08:24.084811+00:00"}
+{"actual_usd": 2.3861249, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=202:attempt=2", "status": "settled", "timestamp": "2026-09-10T19:34:28.100619+00:00"}
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=203:attempt=1", "reserved_usd": 3.2827834499999997, "status": "reserved", "timestamp": "2026-09-10T19:34:28.101647+00:00"}
+{"actual_usd": 2.92941565, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=203:attempt=1", "status": "settled", "timestamp": "2026-09-10T20:08:05.744094+00:00"}
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=204:attempt=1", "reserved_usd": 3.2827834499999997, "status": "reserved", "timestamp": "2026-09-10T20:08:05.745000+00:00"}
+{"actual_usd": 3.5931352999999997, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=204:attempt=1", "status": "settled", "timestamp": "2026-09-10T20:44:55.059046+00:00"}
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=205:attempt=1", "reserved_usd": 3.5931352999999997, "status": "reserved", "timestamp": "2026-09-10T20:44:55.060079+00:00"}
+{"actual_usd": 3.4184216499999995, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=205:attempt=1", "status": "settled", "timestamp": "2026-09-10T21:22:26.930876+00:00"}
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=206:attempt=1", "reserved_usd": 3.5931352999999997, "status": "reserved", "timestamp": "2026-09-10T21:22:26.931821+00:00"}
+{"actual_usd": 1.295982, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=206:attempt=1", "status": "settled", "timestamp": "2026-09-10T21:38:44.051772+00:00"}
+{"key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=206:attempt=2", "reserved_usd": 3.5931352999999997, "status": "reserved", "timestamp": "2026-09-10T21:38:44.052639+00:00"}
+{"actual_usd": 3.5695284, "key": "nemofix-econ-hi:nemotron_E133B50_paused:seed=206:attempt=2", "status": "settled", "timestamp": "2026-09-10T22:24:41.505374+00:00"}

@@ -1,0 +1,391 @@
+{
+ "unit_id": "seed-tl_nemo2/nemotron_LATSTRESS_replay_f4/s207_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 950,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A1.C1",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "R.2"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch4",
+   "evidence": [
+    {
+     "ticks": [
+      91,
+      108
+     ],
+     "quote": "gather x4 CryoCrystalx4 cryo 20u"
+    },
+    {
+     "ticks": [
+      108,
+      138
+     ],
+     "quote": "gather x4 GeothermalOrex4 ore 20u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "A0 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4}"
+    },
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'thermal': 4}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "COORD.idle_agent",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "idle=664t (69.9% of survival; threshold 3t of loop 50t)"
+    },
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "idle=684t (72.0% of survival; threshold 3t of loop 50t)"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "TURN.observe_heavy",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "turns: decision=31 dispatch=14 dispatch_all=14 observe=16"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.failed_precondition_loop",
+   "evidence": [
+    {
+     "ticks": [
+      617,
+      617
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      950,
+      950
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      651,
+      950
+     ],
+     "quote": "integrity 100.0->0.0 over 9 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      617,
+      617
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      90,
+      90
+     ],
+     "quote": "I'll send agent 0 to zone 3 for CryoCrystal, and agent 1 to zone 4 for CryoCrystal to parallelize gathering."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.mechanics_misbelief",
+   "evidence": [
+    {
+     "ticks": [
+      90,
+      90
+     ],
+     "quote": "Power has the shortest runway, so I should prioritize gathering CryoCrystal to make FuelRod for power."
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.single_trip_lifetime",
+   "definition": "Each agent completes only a single gather/process trip across the entire episode, leaving lanes unserved after the first cycle.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "A0 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'power': 4} mean_cycle=859t"
+    },
+    {
+     "ticks": [
+      0,
+      950
+     ],
+     "quote": "A1 SUMMARY cycles=1 slots/trip={4: 1} lane_mix={'thermal': 4} mean_cycle=842t"
+    }
+   ]
+  }
+ ],
+ "narrative": "The controller opened with a coherent plan at t=90, sending A0 to zone 3 for CryoCrystal and A1 to zone 1 for GeothermalOre to parallelize gathering, but each agent completed only one full cycle across the whole 950-tick survival. Power dropped below 25% by t=454 and below 10% by t=585, going OFFLINE at t=651 while both agents were still mid-transit (A0 R3>Z0@0.09 move:pending, A1 Z1 gather), and thermal followed the same pattern, falling below 25% at t=525 and OFFLINE at t=840. A failed process at t=617 (out of range: 94.9 > 10.0) wasted a decision turn just as power crossed zero, and after that neither lane recovered, with integrity bleeding from 100 to 0 between t=651 and t=950. High latency-advanced ticks (p50=28, p90=39, max=51 per turn, E.1) combined with 664-684 ticks of agent idle time (69.9% and 72.0% of survival) meant the single slow cycle consumed almost the entire horizon before any second delivery could occur, producing a multi-lane collapse at t=950.",
+ "notable_failure": {
+  "ticks": [
+   617,
+   617
+  ],
+  "what": "A0 attempted process(input_slot=0,station=0) at t=617 and received failed_precondition [out of range: 94.9 > 10.0], consuming a 32-tick turn while power was already at 0.68 and falling.",
+  "why": "The failed process turn burned simulated time under the replay clock at the exact moment power crossed into offline territory, and no subsequent process succeeded until t=795/839, well after both thermal and power had already gone offline."
+ },
+ "turning_point_tick": 651,
+ "metric_ideas": [
+  {
+   "name": "single_cycle_completion_rate",
+   "definition": "fraction of agents whose total cycle count over the episode is 1, computed from the T agent SUMMARY cycles field",
+   "why": "Both agents here completed exactly one cycle (cycles=1) despite 950 ticks of survival, showing the replay clock's per-turn latency cost prevented a second delivery loop entirely",
+   "evidence_ticks": [
+    0,
+    950
+   ]
+  },
+  {
+   "name": "idle_to_survival_ratio",
+   "definition": "idle ticks per agent divided by total survival ticks, from the T agent SUMMARY idle field",
+   "why": "Idle fractions of 69.9% and 72.0% quantify how much of the short survival window was consumed waiting rather than acting",
+   "evidence_ticks": [
+    0,
+    950
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     651,
+     950
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 R3>Z0@0.09 move:pending, A1 Z1 gather"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     91,
+     108
+    ],
+    "quote": "gather x4 CryoCrystalx4 cryo 20u"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     651,
+     651
+    ],
+    "quote": "power first < 10% of max (1.97/30)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "idle=664t (69.9% of survival; threshold 3t of loop 50t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     350
+    ],
+    "quote": "dispatch balance A0:3 A1:3"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "latency_advanced_ticks p50=28 p90=39 max=51 over 31 turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "config=latstress_1x arm=replay"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     617,
+     617
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> failed_precondition [out of range: 94.9 > 10.0] valid=false"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     950,
+     950
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     950
+    ],
+    "quote": "mean_cycle=859t"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What exact inventory state caused the failed_precondition at t=617 (out of range: 94.9 > 10.0) and was the input slot mismatched with an output slot?",
+  "Why did the second cycle for each agent take so long (mean_cycle ~850t) compared to the loop~50t reference, given the tick_compression=3.0 and latency figures?",
+  "Was the move_to at t=650/687 to zone 0 pending due to route distance or due to queued dispatch under high realized gap?"
+ ],
+ "instrument_concerns": [
+  "The digest shows only cycles=1 per agent for the entire 950-tick survival, which combined with mean_cycle~850t suggests either the trip/cycle table truncates mid-cycle-2 data or the replay clock's per-turn latency (p90=39, max=51) dominated the episode; raw trace needed to confirm whether a second cycle was in progress at death.",
+  "R.2 reasoning block is truncated with a '</think>' tag and only one reasoning entry is present despite 31 decision turns, limiting visibility into later-episode reasoning near the t=617 failure and the offline transitions."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a short, high-latency LATSTRESS replay loss in which the controller's initial plan (t=90) was directionally sound (prioritize power via CryoCrystal->FuelRod) but the realized per-turn latency (p50=28-51 ticks) meant each agent only completed a single full gather-process cycle before its respective lane died. The failed process at t=617 is the clearest local error, but the dominant driver of the loss appears to be the clock cost itself (R7) rather than a strategic mistake, consistent with the rubric's prediction that LLM controllers under high realized gap suffer command/turn-cost driven starvation rather than mechanics errors alone.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "5e162227855e4067f7657e5e99e86392ebb3fc1fa8568bc4ebd4b5688bef6ad1",
+  "usage": {
+   "inputTokens": 4899,
+   "outputTokens": 4030,
+   "totalTokens": 17486,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.07771,
+  "wall_s": 36.9,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:01:16Z"
+ }
+}

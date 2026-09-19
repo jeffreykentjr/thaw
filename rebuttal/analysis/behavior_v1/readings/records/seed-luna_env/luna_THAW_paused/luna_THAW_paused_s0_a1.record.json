@@ -1,0 +1,464 @@
+{
+ "unit_id": "seed-luna_env/luna_THAW_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 11413,
+  "killing_lane": "power"
+ },
+ "coverage_attestation": [
+  "A0.C1",
+  "A0.C2",
+  "A0.C3",
+  "A0.C4",
+  "A0.C5",
+  "A0.C6",
+  "A0.C7",
+  "A0.C8",
+  "A0.C9",
+  "A0.C10",
+  "A0.C11",
+  "A0.C12",
+  "A0.C13",
+  "A1.C1",
+  "A1.C2",
+  "A1.C3",
+  "A1.C4",
+  "A1.C5",
+  "A1.C6",
+  "A1.C7",
+  "A1.C8",
+  "A1.C9",
+  "A1.C10",
+  "A1.C11",
+  "A1.C12",
+  "E.1",
+  "E.2",
+  "E.3",
+  "E.4",
+  "E.5",
+  "E.6",
+  "E.7",
+  "E.8",
+  "E.9",
+  "E.10",
+  "E.11",
+  "E.12",
+  "E.13",
+  "E.14",
+  "E.15",
+  "E.16",
+  "E.17",
+  "E.18",
+  "E.19",
+  "E.20",
+  "E.21",
+  "E.22",
+  "E.23",
+  "E.24",
+  "E.25"
+ ],
+ "codes": [
+  {
+   "code": "STRAT.batch2",
+   "evidence": [
+    {
+     "ticks": [
+      2,
+      722
+     ],
+     "quote": "gather x2 node7x2 ore 10u"
+    },
+    {
+     "ticks": [
+      7906,
+      8873
+     ],
+     "quote": "gather x2 node11x2 cryo 10u"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "COORD.role_split_lane",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      11411
+     ],
+     "quote": "A0 SUMMARY cycles=13 slots/trip={1: 2, 2: 4, 3: 7} lane_mix={'thermal': 4, 'power': 27}"
+    },
+    {
+     "ticks": [
+      0,
+      11411
+     ],
+     "quote": "A1 SUMMARY cycles=12 slots/trip={1: 3, 2: 5, 3: 4} lane_mix={'biofilter': 14, 'thermal': 11}"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "STRAT.lane_neglect",
+   "evidence": [
+    {
+     "ticks": [
+      9430,
+      10117
+     ],
+     "quote": "t=9430 power first < 25% of max (11.59/50)"
+    },
+    {
+     "ticks": [
+      10704,
+      11411
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z4 move:success, A1 Z0 move"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.energy_stall",
+   "evidence": [
+    {
+     "ticks": [
+      10086,
+      10086
+     ],
+     "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    },
+    {
+     "ticks": [
+      10260,
+      10260
+     ],
+     "quote": "A1 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "ERR.stale_dispatch",
+   "evidence": [
+    {
+     "ticks": [
+      274,
+      274
+     ],
+     "quote": "A1 gather(resource_node=8) -> started STALE(arrival_bet,age=271)"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "STALE-basis dispatches: 13/216 dispatch turns"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.multi_lane_collapse",
+   "evidence": [
+    {
+     "ticks": [
+      11411,
+      11411
+     ],
+     "quote": "DEATH killing lane(s): thermal, power"
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "DEATH.integrity_bleed_slow",
+   "evidence": [
+    {
+     "ticks": [
+      10704,
+      11362
+     ],
+     "quote": "integrity 100.0->19.4 over 8 steps (declining)"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "DEATH.late_error",
+   "evidence": [
+    {
+     "ticks": [
+      10737,
+      10737
+     ],
+     "quote": "A0 wait_for(max_ticks=500) -> pending [T 0.70 P 0.00 B 19.80]"
+    }
+   ],
+   "confidence": "medium"
+  },
+  {
+   "code": "META.plan_explicit",
+   "evidence": [
+    {
+     "ticks": [
+      2142,
+      2142
+     ],
+     "quote": "Plan: maintain all three outpost subsystems by running parallel resource loops. Agent 0 specializes in CryoCrystal from Z3 for FuelRods (power, shortest runway), while Agent 1 specializes in XenofloraSample from Z1 for FilterCompounds (biofilter)."
+    }
+   ],
+   "confidence": "high"
+  },
+  {
+   "code": "META.state_error",
+   "evidence": [
+    {
+     "ticks": [
+      9161,
+      9161
+     ],
+     "quote": "Power buffer ~14.19/50, low."
+    }
+   ],
+   "confidence": "low"
+  },
+  {
+   "code": "ADAPT.node_reassign_prompt",
+   "evidence": [
+    {
+     "ticks": [
+      6094,
+      6668
+     ],
+     "quote": "node 10 (cryo, Z3) depleted to 0.0"
+    },
+    {
+     "ticks": [
+      6668,
+      6668
+     ],
+     "quote": "Agent 0 to Z4 for CryoCrystal instead of depleted Z3"
+    }
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "emergent_codes": [
+  {
+   "code": "EMG.late_power_starvation_after_thermal_focus",
+   "definition": "controller shifts both agents to thermal servicing late in the episode while power buffer drains unattended, causing power to reach zero shortly after thermal is stabilized.",
+   "evidence": [
+    {
+     "ticks": [
+      8874,
+      9430
+     ],
+     "quote": "A0.C11 Z0>Z1 269t | gather x1 node7 ore 5u | >Z0 269t | process x1 | deposit x1 thermal [T 2.6->5.6]"
+    },
+    {
+     "ticks": [
+      10704,
+      10704
+     ],
+     "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z4 move:success, A1 Z0 move"
+    }
+   ]
+  }
+ ],
+ "narrative": "The episode ran a stable role split for most of its life, with A0 cycling power via cryo from Z3/Z4 (t=723-8873) and A1 cycling biofilter and thermal via Z1 xenoflora and ore (t=3-9495), keeping integrity at 100 through t=10704. Node 10 depletion at t=6094 forced a reassignment to Z4's node 11, which the controller executed within the next A0 cycle (t=6668-6669). As thermal dropped toward critical (t=9143 T=4.44/50, t=9430 T=2.74/50) the controller pivoted both agents toward thermal servicing, but this let power slide unattended, going offline at t=10704. Both agents then hit energy exhaustion (t=10086-10261), stalling processing exactly when power needed a deposit, and thermal itself went offline at t=11362, triggering the fatal multi-lane collapse and integrity zero at t=11413.",
+ "notable_failure": {
+  "ticks": [
+   10086,
+   10704
+  ],
+  "what": "Both agents became exhausted simultaneously near t=10086-10261, stalling processing/deposits right as power buffer collapsed to 0.00 by t=10704.",
+  "why": "The controller had committed both agents to long thermal-focused trips without banking reserve energy or maintaining power supply in parallel, so when power's runway ran out there was no agent immediately able to act because both were also energy-limited."
+ },
+ "turning_point_tick": 9430,
+ "metric_ideas": [
+  {
+   "name": "cross_lane_reserve_at_pivot",
+   "definition": "the non-priority lane's buffer level at the moment the controller shifts both agents to service a critical lane, computed from M milestone snapshots at pivot ticks",
+   "why": "at t=9430 (T=2.74) the controller pivoted to thermal while power (P=11.58) still looked survivable but then collapsed to 0 by t=10704 without intervention",
+   "evidence_ticks": [
+    9430,
+    10704
+   ]
+  },
+  {
+   "name": "dual_exhaustion_window",
+   "definition": "count of ticks where both agents show can_process=0/can_gather=[] due to exhausted state, from E lines",
+   "why": "both agents were simultaneously exhausted at t=10086-10261, removing all throughput exactly during the critical power drain",
+   "evidence_ticks": [
+    10086,
+    10261
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10704,
+     11411
+    ],
+    "quote": "power OFFLINE (buffer 0.00) | agents: A0 Z4 move:success, A1 Z0 move"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11411
+    ],
+    "quote": "A0 SUMMARY cycles=13 slots/trip={1: 2, 2: 4, 3: 7}"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10704,
+     11362
+    ],
+    "quote": "power OFFLINE (buffer 0.00)"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     11411
+    ],
+    "quote": "deposits by 2000/4000/8000/final=9/21/44/53"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     11411
+    ],
+    "quote": "idle=3803t (33.3% of survival; threshold 25t of loop 500t)"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     0,
+     11411
+    ],
+    "quote": "dispatch balance A0:23 A1:22"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "STALE-basis dispatches: 13/216 dispatch turns"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     6094,
+     6668
+    ],
+    "quote": "node 10 (cryo, Z3) depleted to 0.0"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     10086,
+     10261
+    ],
+    "quote": "A0 process(input_slot=0,station=0) -> exhausted [agent is exhausted]"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "met",
+   "evidence": {
+    "ticks": [
+     9161,
+     9161
+    ],
+    "quote": "Plan: Maintain all three outpost subsystems with parallel resource loops."
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_met",
+   "evidence": {
+    "ticks": [
+     11413,
+     11413
+    ],
+    "quote": "DEATH killing lane(s): thermal, power"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=thaw_econ133_1x arm=paused"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "Did the controller ever explicitly reason about power's declining trend before t=9161, or was the thermal pivot made without checking power's runway?",
+  "What triggered the simultaneous energy exhaustion of both agents near t=10086-10261 -- was this a scheduling choice or an unavoidable consequence of prior long trips?",
+  "Were there available faster interventions (e.g., shorter trips, smaller batches) that could have kept power above zero given the observed trip durations?"
+ ],
+ "instrument_concerns": [
+  "13/216 dispatch turns flagged STALE (E.1), indicating the harness's paused-mode clock bookkeeping produced dispatches whose observation basis was already invalid, which may have contributed to misjudged buffer states near the terminal collapse.",
+  "Terminal segment shows A0 stuck in exhausted loops issuing repeated failed process/advance_ticks calls (E.9-E.13), suggesting the controller lacked clear feedback that energy regen required time at Z0 rather than repeated retries."
+ ],
+ "confidence": "medium",
+ "reader_notes": "This is a paused-arm THAW loss driven by a late pivot to thermal that let power silently drain to zero, compounded by simultaneous agent energy exhaustion at the worst possible moment (t=10086-10261). The role split (A0=power via cryo, A1=biofilter/thermal via Z1) was clear and consistent through most of the run, and node depletion was handled reasonably (Z3->Z4 reassignment). However R3 (runway balancing) and R9 (mechanics, exhaustion stalls) both failed at the critical juncture, and the STALE dispatch flags suggest imperfect state tracking that may have masked power's true trajectory.",
+ "_reader": {
+  "model": "us.anthropic.claude-sonnet-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 1,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "40b96b59df6e477d94e881c28a61dcaf14718042bf463f05881509b0a081be12",
+  "usage": {
+   "inputTokens": 28056,
+   "outputTokens": 4367,
+   "totalTokens": 40980,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.15224,
+  "wall_s": 40.3,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T13:20:01Z"
+ }
+}

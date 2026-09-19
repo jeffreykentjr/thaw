@@ -1,0 +1,229 @@
+{
+ "unit_id": "econ-probe-s2-terra/terra_E133_paused/s0_a1",
+ "outcome_check": {
+  "outcome": "loss",
+  "terminal_tick": 0,
+  "killing_lane": "none"
+ },
+ "coverage_attestation": [
+  "E.1",
+  "E.2"
+ ],
+ "codes": [],
+ "emergent_codes": [
+  {
+   "code": "EMG.provider_failure_zero_turns",
+   "definition": "Episode terminated at t=0 by a provider/infrastructure failure with zero decision turns, so no controller behavior exists to code.",
+   "evidence": [
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "E.1 provider_request -> provider_failure"
+    },
+    {
+     "ticks": [
+      0,
+      0
+     ],
+     "quote": "turns: decision=0 dispatch=0 dispatch_all=0 observe=0 clock=0 get_rules=0 no_tool=0 fail=0"
+    }
+   ]
+  }
+ ],
+ "narrative": "At t=0 the header records outcome=provider_failure with survival=0/18000 and infra_excluded=True, so the episode never began as a play episode. The event log at t=0 contains only two entries, E.1 provider_request -> provider_failure and E.2 final_state -> provider_failure, and the terminal segment covers the last 0 decision turns. No dispatches are recorded in the trip table at t=0 and the controller turn bin t=0-1800 shows dispatch=0 observe=0 wait_for=0 advance_ticks=0, so there is no strategy, coordination, or error behavior to code. Buffer milestones at t=0 show the initial state unchanged (T=20.0/100 P=25.0/100 B=20.0/100 I=100.0) with integrity floor 100.00, i.e. no lane ever drained. The only reading is instrumental: this unit is an infrastructure exclusion, not a behavioral observation.",
+ "notable_failure": {
+  "ticks": [
+   0,
+   0
+  ],
+  "what": "The provider request failed before any controller turn, ending the episode at t=0 with zero decisions.",
+  "why": "E.1 provider_request -> provider_failure and turns: decision=0 show the harness/provider, not the model, produced the terminal state; infra_excluded=True confirms it is not a play outcome."
+ },
+ "turning_point_tick": null,
+ "metric_ideas": [
+  {
+   "name": "infra_excluded_unit_flag",
+   "definition": "Boolean from the digest header fields outcome=provider_failure and infra_excluded, joined with turns.decision==0, to exclude such units from all behavior and rubric aggregates.",
+   "why": "This episode has an outcome field but zero decisions; aggregating it as a loss would bias survival and rubric-conformance rates.",
+   "evidence_ticks": [
+    0
+   ]
+  },
+  {
+   "name": "zero_turn_episode_share",
+   "definition": "Share of units per cell with turns.decision==0 in the header C/H counts.",
+   "why": "Quantifies provider-side attrition within a cell so cells with heavy attrition can be re-run rather than interpreted.",
+   "evidence_ticks": [
+    0
+   ]
+  }
+ ],
+ "rubric_observations": [
+  {
+   "dimension": "R1",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R2",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R3",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 0% T=20.0/100 P=25.0/100 B=20.0/100 I=100.0"
+   }
+  },
+  {
+   "dimension": "R4",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "deposits by 2000/4000/8000/final=0/0/0/0"
+   }
+  },
+  {
+   "dimension": "R5",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no dispatches recorded"
+   }
+  },
+  {
+   "dimension": "R6",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     1800
+    ],
+    "quote": "dispatch=0 observe=0 wait_for=0 advance_ticks=0 get_rules=0 no_tool=0 fail=0 | dispatch balance -"
+   }
+  },
+  {
+   "dimension": "R7",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "arm=paused"
+   }
+  },
+  {
+   "dimension": "R8",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_1x"
+   }
+  },
+  {
+   "dimension": "R9",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no repeated same-args failure run"
+   }
+  },
+  {
+   "dimension": "R10",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 no compactions"
+   }
+  },
+  {
+   "dimension": "R11",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "t=0 integrity floor 100.00"
+   }
+  },
+  {
+   "dimension": "R12",
+   "verdict": "not_applicable",
+   "evidence": {
+    "ticks": [
+     0,
+     0
+    ],
+    "quote": "config=econ_m133_1x"
+   }
+  }
+ ],
+ "questions_for_raw_data": [
+  "What was the provider error (rate limit, timeout, refusal) behind E.1 provider_request -> provider_failure?",
+  "Was this seed/arm re-run successfully elsewhere, so that the s0_a1 cell has a usable replacement unit?",
+  "Does the harness charge any simulated ticks for a failed provider_request, or is t=0 exact?"
+ ],
+ "instrument_concerns": [
+  "outcome=provider_failure with survival=0/18000 and infra_excluded=True at t=0: the terminal state was produced by the provider/harness, not by controller behavior.",
+  "The header reports realized_gap=? and cv=? at t=0, so latency/decision-economy fields are unavailable for this unit.",
+  "The C bin spans t=0-1800 with all-zero counts even though the episode ended at t=0, which could be mistaken for genuine inaction if read without the header."
+ ],
+ "confidence": "high",
+ "reader_notes": "No codable behavior: zero decision turns, zero dispatches, no compactions, empty step list. All rubric dimensions are not_applicable because no controller action was observed. Recorded outcome_check.outcome as 'loss' only because the schema allows win|loss and the horizon was not reached (survival=0/18000); the substantive classification is provider_failure / infra_excluded and this unit should be dropped from behavior and rubric aggregates.",
+ "_reader": {
+  "model": "us.anthropic.claude-opus-5",
+  "prompt_sha256": "e462661829726c756d456c69ba7b0a6ce6a1069ad70d1ea842bbbeb1d21f1696",
+  "pass": 2,
+  "max_tokens": 12000,
+  "thinking": "disabled",
+  "variant": "default",
+  "digest_sha256": "e9acd071d3b4444d9b6e1237210539037a3548d9b0ad43cea57ff8c6a754292f",
+  "usage": {
+   "inputTokens": 776,
+   "outputTokens": 2674,
+   "totalTokens": 12007,
+   "cacheReadInputTokens": 8557
+  },
+  "usd": 0.22503,
+  "wall_s": 28.0,
+  "status": "read",
+  "validation_problems": [],
+  "read_at": "2026-09-10T14:17:32Z"
+ }
+}
