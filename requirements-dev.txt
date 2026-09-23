@@ -17,6 +17,7 @@ pandas
 PyYAML
 toml
 pydantic
+requests
 boto3
 # >=3.6: Responses API with prompt_cache_key, include, and
 # usage.input_tokens_details (cached_tokens, cache_write_tokens).

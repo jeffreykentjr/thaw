@@ -101,6 +101,7 @@ try:
         CONVERSATION_MODES,
         CONVERSE_EFFORT_SEMANTICS,
         CONVERSE_ENDPOINT_HOST,
+        JEV_BASE_URL,
         REASONING_REPLAY_MODES,
         SUMMARY_MAX_OUTPUT_TOKENS,
         base_url_host,
@@ -119,6 +120,7 @@ except ImportError:  # pragma: no cover - direct script invocation
         CONVERSATION_MODES,
         CONVERSE_EFFORT_SEMANTICS,
         CONVERSE_ENDPOINT_HOST,
+        JEV_BASE_URL,
         REASONING_REPLAY_MODES,
         SUMMARY_MAX_OUTPUT_TOKENS,
         base_url_host,
@@ -385,8 +387,16 @@ DEFAULT_PRICE_OUT_PER_MTOK = LEGACY_FLAT.output_per_mtok
 # an OpenAI-compatible Responses server (LM Studio) at --llm-base-url with a
 # static key. No AWS, zero-cost pricing, the prereg gate records divergences
 # but does not refuse the launch, and the spend cap is not consulted.
-LLM_PROVIDERS = ("mantle", "fake", "local", "converse")
+LLM_PROVIDERS = ("mantle", "fake", "local", "converse", "jev")
 DEFAULT_LLM_PROVIDER = "mantle"
+# TypeSafe 'Jev' typed-judgment controller. Like the local/converse probe
+# paths it is a labelled provider (roles renamed with --llm-local-labels, cell
+# carries the served model id). It prices under bedrock_list from the jev-latest
+# row in llm_pricing.PRICES (owner-confirmed 0.042/Mtok input, output free);
+# TypeSafe returns no cost in its API response, so the cost columns are modeled
+# from token counts. The key is read from TYPESAFE_API_KEY by the child agent,
+# never passed on the command line.
+DEFAULT_JEV_MODEL = "jev-latest"
 # The native bedrock-runtime Converse instrument for open-weights models
 # (docs/experiments/bedrock_converse_instrument.md). Unlike local, these calls
 # are billed (bedrock_list pricing with the model's price row), but this is a
@@ -407,6 +417,11 @@ LOCAL_LATENCY_SEMANTICS = (
 # manifest so local rows are never read as a four-point effort curve. See
 # docs/experiments/local_serving_parity.md, "Effort and output cap".
 LOCAL_EFFORT_SEMANTICS = "lm_studio_on_off"
+# Jev is a typed-judgment model with no reasoning-effort axis: it is evaluated
+# at a single setting and the effort flag reaching it is ignored. Recorded so
+# jev rows are never read as an effort curve or as one of the two existing
+# effort blocks (graded / off_on).
+JEV_EFFORT_SEMANTICS = "typed_judgment_none"
 DEFAULT_CONVERSATION_MODE = "stateless"
 DEFAULT_CACHE_MODE = "explicit"
 DEFAULT_REASONING_REPLAY = "by_id"
@@ -777,6 +792,8 @@ def build_command(
     request_timeout: int = REQUEST_TIMEOUT,
     max_output_tokens: int = MAX_OUTPUT_TOKENS,
     summary_max_output_tokens: int = SUMMARY_MAX_OUTPUT_TOKENS,
+    jev_route_retarget_mode: str = "never",
+    jev_policy: str = "api",
 ) -> list[str]:
     controller = cell["controller"]
     if controller in {"heuristic", "heuristic_v2"}:
@@ -849,6 +866,11 @@ def build_command(
             cmd.append("--mantle-send-prompt-cache-key")
     if converse:
         cmd += ["--converse-model", model]
+    if llm_provider == "jev":
+        cmd += [
+            "--jev-route-retarget-mode", jev_route_retarget_mode,
+            "--jev-policy", jev_policy,
+        ]
     cmd += [
         "--synchronous", "--no-realtime",
         "--sync-tool-mode", "nonblocking",
@@ -1045,7 +1067,8 @@ def resolve_pricing(args) -> PricingSpec:
     raw_in = getattr(args, "price_in_per_mtok", None)
     raw_out = getattr(args, "price_out_per_mtok", None)
     basis = getattr(args, "pricing", None) or (
-        "local" if is_local_provider(args) else DEFAULT_PRICING_BASIS
+        "local" if is_local_provider(args)
+        else DEFAULT_PRICING_BASIS
     )
     if raw_in is not None or raw_out is not None:
         basis = "legacy_flat"
@@ -1683,6 +1706,10 @@ def execute_attempt(
         request_timeout=resolve_request_timeout(args),
         max_output_tokens=resolve_max_output_tokens(args),
         summary_max_output_tokens=resolve_summary_max_output_tokens(args),
+        jev_route_retarget_mode=getattr(
+            args, "llm_jev_route_retarget_mode", "never"
+        ),
+        jev_policy=getattr(args, "llm_jev_policy", "api"),
     )
     if cell["stratum"] == "llm":
         timeout = args.llm_wall_cap_seconds + LLM_RUNNER_HEADROOM_SECONDS
@@ -1876,6 +1903,11 @@ def build_manifest(
                     for role in LLM_CONTROLLERS
                 }
                 if is_converse_provider(args)
+                else {
+                    controller_label(role, args): jev_model_of(args)
+                    for role in LLM_CONTROLLERS
+                }
+                if is_jev_provider(args)
                 else {name: LLM_MODELS[name] for name in LLM_CONTROLLERS}
             ),
         },
@@ -1907,6 +1939,7 @@ def build_manifest(
                  getattr(args, "llm_local_model_luna", None))
                 if is_local_provider(args)
                 else (converse_model_of(args),) if is_converse_provider(args)
+                else (jev_model_of(args),) if is_jev_provider(args)
                 else ()
             ),
         ),
@@ -1915,13 +1948,15 @@ def build_manifest(
             "endpoint": (
                 "openai-compatible" if is_local_provider(args)
                 else "converse" if is_converse_provider(args)
+                else "typesafe" if is_jev_provider(args)
                 else "mantle"
             ),
             "base_url_host": (
                 base_url_host(getattr(args, "llm_base_url", None) or DEFAULT_LOCAL_BASE_URL)
                 if is_local_provider(args)
                 else base_url_host(CONVERSE_ENDPOINT_HOST.format(region=AWS_REGION))
-                if is_converse_provider(args) else None
+                if is_converse_provider(args)
+                else base_url_host(JEV_BASE_URL) if is_jev_provider(args) else None
             ),
             "local_models": (
                 {
@@ -1980,7 +2015,16 @@ def build_manifest(
             "effort_semantics": (
                 LOCAL_EFFORT_SEMANTICS if is_local_provider(args)
                 else CONVERSE_EFFORT_SEMANTICS if is_converse_provider(args)
+                else JEV_EFFORT_SEMANTICS if is_jev_provider(args)
                 else None
+            ),
+            "jev_route_retarget_mode": (
+                getattr(args, "llm_jev_route_retarget_mode", "never")
+                if is_jev_provider(args) else None
+            ),
+            "jev_policy": (
+                getattr(args, "llm_jev_policy", "api")
+                if is_jev_provider(args) else None
             ),
             "max_output_tokens": resolve_max_output_tokens(args),
             "summary_max_output_tokens": resolve_summary_max_output_tokens(args),
@@ -2097,15 +2141,22 @@ def run_condition_seed(
                     )
                 )
                 if local_blocked or not allowed:
-                    if not allowed:
-                        current = aggregate_committed
-                    print(
-                        f"SPEND CAP: stopping before {cell['condition_id']} "
-                        f"seed={seed}: current=${current:.4f} + "
-                        f"estimate=${estimate:.4f} > "
-                        f"cap=${args.max_spend_usd:.2f}",
-                        flush=True,
-                    )
+                    if local_blocked:
+                        print(
+                            f"SPEND CAP: stopping before {cell['condition_id']} "
+                            f"seed={seed}: current=${current:.4f} + "
+                            f"estimate=${estimate:.4f} > "
+                            f"cap=${args.max_spend_usd:.2f}",
+                            flush=True,
+                        )
+                    else:
+                        print(
+                            f"SPEND LEDGER: launch refused for {ledger_key}; "
+                            "the key was already used or the aggregate cap "
+                            f"would be exceeded (committed=${aggregate_committed:.4f}, "
+                            f"estimate=${estimate:.4f}, cap=${args.max_spend_usd})",
+                            flush=True,
+                        )
                     raise SpendCapReached()
             row = execute_attempt(
                 condition_dir=condition_dir, cell=cell, seed=seed,
@@ -2264,16 +2315,26 @@ def is_converse_provider(args) -> bool:
     return getattr(args, "llm_provider", DEFAULT_LLM_PROVIDER) == "converse"
 
 
+def is_jev_provider(args) -> bool:
+    return getattr(args, "llm_provider", DEFAULT_LLM_PROVIDER) == "jev"
+
+
 def is_labelled_provider(args) -> bool:
     """Providers whose controller roles may be renamed with --llm-local-labels
-    and whose cells carry an operator-chosen served model id (local and the
-    native Converse open-model instrument)."""
-    return is_local_provider(args) or is_converse_provider(args)
+    and whose cells carry an operator-chosen served model id (local, the native
+    Converse open-model instrument, and the TypeSafe Jev judgment model)."""
+    return (is_local_provider(args) or is_converse_provider(args)
+            or is_jev_provider(args))
 
 
 def converse_model_of(args) -> str:
     """The bedrock-runtime modelId played under --llm-provider converse."""
     return str(getattr(args, "llm_converse_model", None) or DEFAULT_CONVERSE_MODEL)
+
+
+def jev_model_of(args) -> str:
+    """The TypeSafe model id played under --llm-provider jev."""
+    return str(getattr(args, "llm_jev_model", None) or DEFAULT_JEV_MODEL)
 
 
 def resolve_request_timeout(args) -> int:
@@ -2442,6 +2503,12 @@ def apply_local_models(cells: list[dict], args) -> list[dict]:
     actually played."""
     if is_converse_provider(args):
         model = converse_model_of(args)
+        for cell in cells:
+            if cell.get("stratum") == "llm":
+                cell["model"] = model
+        return cells
+    if is_jev_provider(args):
+        model = jev_model_of(args)
         for cell in cells:
             if cell.get("stratum") == "llm":
                 cell["model"] = model
@@ -2721,15 +2788,17 @@ def run(args) -> int:
     llm_planned = any(c["stratum"] == "llm" for c in cells) and bool(llm_seed_list)
     local_llm_run = is_local_provider(args) and llm_planned
     converse_llm_run = is_converse_provider(args) and llm_planned
-    if local_llm_run or converse_llm_run:
-        # A new provider/model (local, or the Converse open-model instrument) is
-        # a divergence from the preregistered GPT/Responses instrument. Both are
-        # calibration paths, so the gate records the divergences (pricing basis,
-        # the served model id, and for converse the new provider and endpoint)
-        # in the manifest exactly as a paid run would, without refusing the
-        # launch. Converse calls are billed, but cheap; the enforcing prereg
-        # gate is reserved for the preregistered mantle instrument.
-        who = "local provider" if local_llm_run else "converse provider"
+    jev_llm_run = is_jev_provider(args) and llm_planned
+    if local_llm_run or converse_llm_run or jev_llm_run:
+        # A new provider/model (local, Converse, or Jev) is a divergence from
+        # the preregistered GPT/Responses instrument. These calibration paths
+        # record their divergences in the manifest without pretending to be the
+        # preregistered campaign. The enforcing gate is reserved for Mantle.
+        who = (
+            "local provider" if local_llm_run
+            else "converse provider" if converse_llm_run
+            else "Jev provider"
+        )
         prereg_divergences = prereg_check(args, llm_seed_list)
         if prereg_divergences:
             print(
@@ -3125,6 +3194,33 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "a price row there. Recorded in the manifest, every cell, and the "
         "ledger. Use --llm-local-labels to name the controller (e.g. "
         "terra=nemotron) so rows are labelled by model, not by the GPT role.",
+    )
+    parser.add_argument(
+        "--llm-jev-model", default=None,
+        help="jev provider: the TypeSafe model id (default "
+        f"{DEFAULT_JEV_MODEL}). Priced under bedrock_list from the jev-latest "
+        "row in llm_pricing (0.042/Mtok input, output free); TypeSafe returns "
+        "no cost in its response, so cost is modeled from tokens. Use "
+        "--llm-local-labels terra=jev so rows are labelled by model. The key is "
+        "read from TYPESAFE_API_KEY.",
+    )
+    parser.add_argument(
+        "--llm-jev-route-retarget-mode",
+        choices=("never", "legacy-running"),
+        default="never",
+        help=(
+            "Jev integration mode. never is the clean default; legacy-running "
+            "reproduces the old running-clock route-retarget surface."
+        ),
+    )
+    parser.add_argument(
+        "--llm-jev-policy",
+        choices=("api", "first", "uniform"),
+        default="api",
+        help=(
+            "Jev decision source. first and uniform are zero-cost adapter "
+            "controls over the same enumerated actions."
+        ),
     )
     parser.add_argument(
         "--llm-local-labels", default=None,

@@ -16,6 +16,11 @@ committed campaign totals can be reproduced exactly.
 The local basis prices every token at zero. It is the basis for Phase A runs
 against a locally served model (LM Studio), so rows, ledger, reservations, and
 preflight run unchanged and every cost column reads 0.0.
+
+The table also carries one non-Bedrock model, jev-latest (TypeSafe's typed-
+judgment model driven as a controller by JevProvider), at its TypeSafe list
+rate. It prices under the same bedrock_list basis purely because that basis is
+"each model's published list price"; the rate itself is TypeSafe's, not AWS's.
 """
 
 from __future__ import annotations
@@ -101,6 +106,18 @@ PRICES: dict[str, Price] = {
         output_per_mtok=75.0,
         cache_read_per_mtok=1.5,
         cache_write_per_mtok=18.75,
+    ),
+    # jev-latest is the TypeSafe "System One" typed-judgment model driven as a
+    # controller by JevProvider. It is NOT a Bedrock model; the rate was
+    # confirmed by the owner on 2026-09-19: 0.042 USD per Mtok input, output
+    # free. TypeSafe returns no cost in its API response and has no prompt
+    # caching, so output and both cache rates are zero. Listed here so a Jev
+    # campaign's spend is computed from real tokens rather than forced to zero.
+    "jev-latest": Price(
+        input_per_mtok=0.042,
+        output_per_mtok=0.0,
+        cache_read_per_mtok=0.0,
+        cache_write_per_mtok=0.0,
     ),
 }
 

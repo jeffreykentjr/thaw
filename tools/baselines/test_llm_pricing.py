@@ -22,7 +22,13 @@ class PricingTableTest(unittest.TestCase):
     def test_table_has_both_campaign_models(self):
         self.assertIn("openai.gpt-5.6-terra", PRICES)
         self.assertIn("openai.gpt-5.6-luna", PRICES)
-        for price in PRICES.values():
+        for name, price in PRICES.items():
+            if name == "jev-latest":
+                # TypeSafe has no prompt caching, so its cache rates are zero and
+                # do not follow the Bedrock 0.1x read / 1.25x write convention.
+                self.assertEqual(price.cache_read_per_mtok, 0.0)
+                self.assertEqual(price.cache_write_per_mtok, 0.0)
+                continue
             self.assertAlmostEqual(price.cache_read_per_mtok, 0.1 * price.input_per_mtok)
             self.assertAlmostEqual(price.cache_write_per_mtok, 1.25 * price.input_per_mtok)
 
@@ -104,6 +110,15 @@ class PricingTableTest(unittest.TestCase):
     def test_inconsistent_report_clamps_instead_of_going_negative(self):
         cost = call_cost_usd("openai.gpt-5.6-luna", 100, 0, cached_tokens=500)
         self.assertAlmostEqual(cost, 500 / 1e6 * 0.022)
+
+    def test_jev_prices_input_only_output_free(self):
+        # TypeSafe jev-latest: 0.042/Mtok input, output free, no caching.
+        price = price_for("jev-latest")
+        self.assertEqual(price, PRICES["jev-latest"])
+        self.assertEqual(price.output_per_mtok, 0.0)
+        # One Mtok input + half a Mtok output costs only the input side.
+        self.assertAlmostEqual(
+            call_cost_usd("jev-latest", 1_000_000, 500_000), 0.042)
 
 
 if __name__ == "__main__":

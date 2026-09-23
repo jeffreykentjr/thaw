@@ -1874,6 +1874,21 @@ def test_local_command_targets_the_openai_compatible_endpoint(tmp_path, monkeypa
         rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360, llm_provider="local")
 
 
+def test_jev_command_records_explicit_route_retarget_ablation(tmp_path):
+    paths = rlm.output_paths(tmp_path, llm_cell(), 2, 1)
+    default = rlm.build_command(
+        llm_cell(), 2, paths, llm_wall_cap=360, llm_provider="jev")
+    ablation = rlm.build_command(
+        llm_cell(), 2, paths, llm_wall_cap=360, llm_provider="jev",
+        jev_route_retarget_mode="legacy-running", jev_policy="uniform",
+    )
+    assert default[default.index("--provider") + 1] == "jev"
+    assert default[default.index("--jev-route-retarget-mode") + 1] == "never"
+    assert default[default.index("--jev-policy") + 1] == "api"
+    assert ablation[ablation.index("--jev-route-retarget-mode") + 1] == "legacy-running"
+    assert ablation[ablation.index("--jev-policy") + 1] == "uniform"
+
+
 def test_local_pricing_basis_and_zero_floor(tmp_path):
     args = _local_args(tmp_path)
     assert rlm.resolve_pricing(args).basis == "local"
