@@ -42,7 +42,9 @@ from llm_providers import (
     REASONING_REPLAY_MODES,
     SUMMARY_FALLBACK,
     SUMMARY_MAX_OUTPUT_TOKENS,
+    JEV_DEFAULT_MODEL,
     ConverseProvider,
+    JevProvider,
     LmStudioProvider,
     MantleProvider,
     ProviderRequestError,
@@ -1789,6 +1791,19 @@ def run_agent(args):
             region=args.aws_region,
             **converse_provider_kwargs(args),
         )
+    elif args.provider == "jev":
+        # TypeSafe 'Jev' typed-judgment model as a controller. The key comes
+        # from TYPESAFE_API_KEY in the environment, never a CLI arg. Not
+        # instrument-like, so no reasoning_effort and no tokens compaction.
+        jev_model = args.model or JEV_DEFAULT_MODEL
+        api_model = jev_model
+        model_provider = JevProvider(
+            model=jev_model,
+            timeout_seconds=args.request_timeout,
+            route_retarget_mode=getattr(args, "jev_route_retarget_mode", "never"),
+            policy=getattr(args, "jev_policy", "api"),
+            policy_seed=int(args.seed or 0),
+        )
     elif endpoint_of(args) == "openai-compatible":
         # The stateless Responses instrument against a local OpenAI-compatible
         # server (LM Studio). Same provider, static key, no AWS. The served
@@ -1900,6 +1915,7 @@ def run_agent(args):
                 if (args.provider == "mantle" and endpoint_of(args) == "mantle")
                 else "fake_llm" if args.provider == "fake"
                 else "converse_llm" if args.provider == "converse"
+                else "jev_llm" if args.provider == "jev"
                 else "local_responses_llm"
             ),
             run_id=args.run_id,
@@ -3252,13 +3268,33 @@ def main():
     )
     parser.add_argument(
         "--provider",
-        choices=["lm-studio", "mantle", "fake", "converse"],
+        choices=["lm-studio", "mantle", "fake", "converse", "jev"],
         default="lm-studio",
         help=(
             "Inference provider (default: lm-studio). fake drives the real "
             "MantleProvider with an offline Responses-shaped client. converse "
             "drives the native bedrock-runtime Converse instrument for "
-            "open-weights models."
+            "open-weights models. jev drives the TypeSafe typed-judgment model "
+            "(key from TYPESAFE_API_KEY) as a controller."
+        ),
+    )
+    parser.add_argument(
+        "--jev-route-retarget-mode",
+        choices=("never", "legacy-running"),
+        default="never",
+        help=(
+            "For --provider jev: never lets an in-flight Move finish; "
+            "legacy-running reproduces the old integration by exposing Move "
+            "choices on running-clock turns while an agent is already en route."
+        ),
+    )
+    parser.add_argument(
+        "--jev-policy",
+        choices=("api", "first", "uniform"),
+        default="api",
+        help=(
+            "For --provider jev: api queries Jev; first and uniform are "
+            "zero-cost adapter controls over the same enumerated actions."
         ),
     )
     parser.add_argument(

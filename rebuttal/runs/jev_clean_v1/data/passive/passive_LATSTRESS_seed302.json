@@ -1,0 +1,24 @@
+{
+  "config": "latstress_1x",
+  "seed": 302,
+  "agent_count": 2,
+  "binary": "~/code/thaw/target/release/thaw-sim",
+  "max_ticks": 3500,
+  "outcome": "loss",
+  "survival_ticks": 950,
+  "last_observed_tick": 950,
+  "last_observed_integrity": 0.0,
+  "integrity_zero_first_observed_tick": 950,
+  "buffer_zero_first_observed_tick": {
+    "thermal": 834,
+    "power": 636,
+    "biofilter": null
+  },
+  "not_operational_first_observed_tick": {
+    "thermal": 834,
+    "power": 636,
+    "biofilter": null
+  },
+  "wall_seconds": 2.47,
+  "survival_fraction": 0.2714285714285714
+}

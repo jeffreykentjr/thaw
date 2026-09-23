@@ -6,6 +6,8 @@ import copy
 import hashlib
 import json
 import logging
+import math
+import random
 import re
 import time
 import uuid
@@ -474,6 +476,625 @@ class LmStudioProvider:
 
     def close(self) -> None:
         close = getattr(self.client, "close", None)
+        if callable(close):
+            close()
+
+
+# --------------------------------------------------------------------------- #
+# Jev (TypeSafe) typed-judgment controller
+# --------------------------------------------------------------------------- #
+
+JEV_BASE_URL = "https://api.typesafe.ai/v1"
+JEV_DEFAULT_MODEL = "jev-latest"
+JEV_ROUTE_RETARGET_MODES = ("never", "legacy-running")
+# The published ChoiceQuestion schema has no maxProperties constraint. Keep the
+# whole enumerated action set by default; an explicit lower diagnostic limit
+# fails the request instead of changing the choice set.
+JEV_MAX_OPTIONS: int | None = None
+
+# Which subsystem a raw resource ultimately feeds, for readable option labels
+# (GeothermalOre -> HeatCell -> thermal; CryoCrystal -> FuelRod -> power;
+# XenofloraSample -> FilterCompound -> biofilter).
+_JEV_RESOURCE_SUBSYSTEM = {
+    "GeothermalOre": "thermal",
+    "CryoCrystal": "power",
+    "XenofloraSample": "biofilter",
+}
+
+_JEV_ITEM_SUBSYSTEM = {
+    **_JEV_RESOURCE_SUBSYSTEM,
+    "HeatCell": "thermal",
+    "FuelRod": "power",
+    "FilterCompound": "biofilter",
+}
+
+_JEV_RAW_TO_GOOD = {
+    "GeothermalOre": "HeatCell",
+    "CryoCrystal": "FuelRod",
+    "XenofloraSample": "FilterCompound",
+}
+
+_JEV_INSTRUCTIONS = (
+    "You control one scientist keeping an outpost alive. Its three subsystems "
+    "(thermal, power, biofilter) each drain every tick and the episode ends if "
+    "one stays empty too long, so keep the subsystem with the lowest buffer "
+    "supplied. The work loop is: gather a raw resource, process it into a good, "
+    "then deposit the good at the outpost (target 0) to refill that subsystem's "
+    "buffer. Choose the single best next action from the options: prefer "
+    "processing then depositing to refill the most depleted subsystem, gather "
+    "when inventory lacks what the low subsystem needs, and move to reach a "
+    "needed resource. Under a stopped clock, advance the clock when no useful "
+    "command is available so in-flight work can finish."
+)
+
+
+def _jev_round(value: Any, ndigits: int = 2) -> Any:
+    if isinstance(value, bool) or value is None or isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return round(value, ndigits)
+    return value
+
+
+def _jev_latest_observation(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The most recent tool-message observation in the conversation, or None.
+
+    Reverse-scans for a role:"tool" message whose content is the JSON
+    observation (has "agent" and "available_actions"); skips get_rules prose and
+    the ACTION HISTORY / STATE SNAPSHOT / Continue side-channel user messages.
+    """
+    for message in reversed(messages):
+        if message.get("role") != "tool":
+            continue
+        content = message.get("content")
+        if not isinstance(content, str):
+            content = _canonical_json(content) if content is not None else ""
+        text = content.lstrip()
+        if not text.startswith("{"):
+            continue
+        try:
+            obj = json.loads(content)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(obj, dict) and "agent" in obj and "available_actions" in obj:
+            return obj
+    return None
+
+
+def _jev_enumerate_actions(
+    obs: dict[str, Any],
+    tool_names: set[str],
+    clock_stopped: bool,
+    max_options: int | None,
+    *,
+    route_retarget_mode: str = "never",
+) -> list[tuple[int, str, str, str, dict[str, Any]]]:
+    """Legal, fully-argumented actions for the observed scientist this turn.
+
+    Returns (priority, label, description, tool_name, args) tuples. Every option
+    is drawn from the current observation, so no illegal action or unfillable
+    argument is ever offered; clock tools appear only when present in tool_names.
+    """
+    agent = obs.get("agent") or {}
+    aid = int(agent.get("id", 0) or 0)
+    aa = obs.get("available_actions") or {}
+    loc_kind = (agent.get("location") or {}).get("kind")
+    on_route = loc_kind == "on_route"
+    opts: list[tuple[int, str, str, str, dict[str, Any]]] = []
+
+    inventory_by_slot = {
+        int(item["slot"]): item
+        for item in (agent.get("inventory") or [])
+        if item.get("slot") is not None
+    }
+
+    if "process" in tool_names:
+        for pt in aa.get("can_process") or []:
+            station = pt.get("station_id")
+            if station is None:
+                continue
+            for slot in pt.get("processable_inventory_slots") or []:
+                item = inventory_by_slot.get(int(slot), {})
+                raw = item.get("item")
+                good = _JEV_RAW_TO_GOOD.get(raw, "processed good")
+                subsystem = _JEV_ITEM_SUBSYSTEM.get(raw, "unknown subsystem")
+                opts.append((
+                    0, f"process_s{slot}_st{station}",
+                    f"Process slot {slot}: {raw or 'raw resource'} -> {good} "
+                    f"at station {station}; {good} feeds {subsystem}",
+                    "process",
+                    {"agent_id": aid, "input_slot": int(slot), "station": int(station)},
+                ))
+
+    if "deposit" in tool_names:
+        for dt in sorted(aa.get("can_deposit") or [],
+                         key=lambda d: d.get("target_id", 9)):
+            tid = dt.get("target_id")
+            ttype = dt.get("target_type")
+            if tid is None:
+                continue
+            for slot in dt.get("depositable_inventory_slots") or []:
+                item = inventory_by_slot.get(int(slot), {})
+                item_name = item.get("item") or "processed good"
+                subsystem = _JEV_ITEM_SUBSYSTEM.get(item_name, "unknown subsystem")
+                tail = (" -> refills a subsystem buffer" if tid == 0
+                        else " (stockpile only)")
+                opts.append((
+                    1, f"deposit_s{slot}_t{tid}",
+                    f"Deposit slot {slot} ({item_name}, feeds {subsystem}) into "
+                    f"{ttype} (target {tid}){tail}",
+                    "deposit",
+                    {"agent_id": aid, "target": int(tid), "slot": int(slot)},
+                ))
+
+    if "gather" in tool_names:
+        for g in aa.get("can_gather") or []:
+            node = g.get("node_id")
+            if node is None:
+                continue
+            rtype = g.get("resource_type")
+            sub = _JEV_RESOURCE_SUBSYSTEM.get(rtype, "?")
+            opts.append((
+                2, f"gather_n{node}",
+                f"Gather {rtype} from node {node} "
+                f"(qty {_jev_round(g.get('estimated_quantity'))}, "
+                f"qual {_jev_round(g.get('estimated_quality'))}) -> feeds {sub}",
+                "gather",
+                {"agent_id": aid, "resource_node": int(node)},
+            ))
+
+    # Movement continues without another command. Hide Move while on a route by
+    # default so a judgment cannot silently replace the destination. The old
+    # behavior remains available as an explicit integration ablation.
+    offer_move = not on_route or (
+        route_retarget_mode == "legacy-running" and not clock_stopped
+    )
+    if "move_to" in tool_names and aa.get("can_move") and offer_move:
+        cur_zone = (agent.get("location") or {}).get("zone_id")
+        for zone in obs.get("world") or []:
+            zid = zone.get("zone_id")
+            if zid is None or zid == cur_zone:
+                continue
+            kinds = sorted({
+                r.get("type") for r in (zone.get("resources") or [])
+                if r.get("accessible")
+            } - {None})
+            # Zone 0 is the outpost: its station processes raw resources and a
+            # deposit there refills the subsystem buffers. It carries no
+            # resources, so it must still be offered as a move target or the
+            # gather -> process -> deposit loop cannot be completed once a
+            # scientist is out in the field. Resource zones are offered by their
+            # accessible kinds; any other empty zone is deprioritized so the
+            # option cap drops it before the outpost or a resource zone.
+            if zid == 0:
+                what, prio = "outpost: process at its station and deposit here", 3
+            elif kinds:
+                what, prio = ", ".join(kinds), 3
+            else:
+                what, prio = "no accessible resources", 6
+            opts.append((
+                prio, f"move_z{zid}",
+                f"Move to zone {zid} ({what})",
+                "move_to",
+                {"agent_id": aid, "target_zone": int(zid)},
+            ))
+
+    if "repel" in tool_names and aa.get("can_repel"):
+        zone = agent.get("zone")
+        if zone is not None:
+            opts.append((
+                2, f"repel_z{zone}",
+                f"Repel the leviathan in zone {zone}",
+                "repel", {"agent_id": aid, "zone": int(zone)},
+            ))
+
+    if "observe" in tool_names:
+        for mate in obs.get("team") or []:
+            oid = mate.get("agent_id")
+            if oid is None or int(oid) == aid:
+                continue
+            opts.append((
+                4, f"observe_a{oid}",
+                f"Switch attention to scientist {oid} "
+                f"(zone {mate.get('zone')}, energy {_jev_round(mate.get('energy'))}, "
+                f"{mate.get('action')})",
+                "observe", {"agent_id": int(oid)},
+            ))
+
+    if clock_stopped and "advance_ticks" in tool_names:
+        opts.append((
+            5, "advance_10",
+            "Advance the paused clock 10 ticks so in-flight work progresses",
+            "advance_ticks", {"ticks": 10, "agent_id": aid},
+        ))
+    if clock_stopped and "wait_for" in tool_names:
+        # When the scientist is mid-trip, finishing it is the productive move,
+        # so wait_for leads the options; otherwise it is a low-priority filler.
+        wait_prio = 0 if on_route else 5
+        opts.append((
+            wait_prio, f"wait_a{aid}",
+            (f"Advance until scientist {aid} finishes travelling"
+             if on_route
+             else f"Advance until scientist {aid}'s current action resolves"),
+            "wait_for", {"agent_id": aid},
+        ))
+
+    opts.sort(key=lambda o: (o[0], o[1]))
+    if max_options is not None and len(opts) > max_options:
+        raise ProviderRequestError(
+            f"Jev action set has {len(opts)} legal actions, exceeding the "
+            f"configured limit {max_options}; refusing to drop legal actions"
+        )
+    return opts
+
+
+def _jev_state_digest(
+    obs: dict[str, Any],
+    clock_stopped: bool,
+    options: list[tuple[int, str, str, str, dict[str, Any]]],
+) -> str:
+    """A compact, deterministic state string for Jev to judge the options
+    against. World state only; the options are also passed as Choice criteria."""
+    agent = obs.get("agent") or {}
+    base = obs.get("base") or {}
+    subs = base.get("subsystems") or {}
+
+    def sub_line(name: str) -> dict[str, Any]:
+        s = subs.get(name) or {}
+        buf, cap = s.get("buffer"), s.get("buffer_max")
+        fill = (buf / cap) if (isinstance(buf, (int, float))
+                               and isinstance(cap, (int, float)) and cap) else None
+        return {
+            "buffer": _jev_round(buf), "max": _jev_round(cap),
+            "fill": _jev_round(fill), "status": s.get("status"),
+            "operational": s.get("operational"),
+        }
+
+    inventory = [
+        {"slot": i.get("slot"), "item": i.get("item"), "qty": i.get("quantity"),
+         "feeds": _JEV_ITEM_SUBSYSTEM.get(i.get("item"))}
+        for i in (agent.get("inventory") or []) if i.get("item")
+    ]
+    location = agent.get("location") or {}
+    last_action = agent.get("last_action_outcome") or {}
+    digest = {
+        "tick": obs.get("tick"),
+        "clock": "stopped" if clock_stopped else "running",
+        "integrity": _jev_round(base.get("integrity")),
+        "subsystems": {n: sub_line(n) for n in ("thermal", "power", "biofilter")},
+        "scientist": {
+            "id": agent.get("id"),
+            "location": {
+                "kind": location.get("kind"),
+                "zone_id": location.get("zone_id"),
+                "route_id": location.get("route_id"),
+                "progress": _jev_round(location.get("progress")),
+                "heading_to_zone": location.get("heading_to_zone"),
+                "commanded_target_zone": location.get("commanded_target_zone"),
+            },
+            "energy": _jev_round(agent.get("energy")),
+            "inventory": inventory,
+            "current_action": {
+                "result": last_action.get("result"),
+                "action_submitted": last_action.get("action_submitted"),
+                "action_executed": last_action.get("action_executed"),
+                "is_current": last_action.get("is_current"),
+            },
+        },
+        "team": [
+            {"id": t.get("agent_id"), "zone": t.get("zone"),
+             "energy": _jev_round(t.get("energy")), "action": t.get("action")}
+            for t in (obs.get("team") or [])
+        ],
+        "actions": [{"label": label, "what": desc}
+                    for (_p, label, desc, _t, _a) in options],
+    }
+    return json.dumps(digest, sort_keys=True, separators=(",", ":"))
+
+
+def _jev_validate_payload(
+    payload: Any,
+    labels: list[str],
+) -> tuple[str, float, dict[str, float], str, Usage]:
+    """Validate the documented /v1/systemone response without guessing.
+
+    A malformed or unmappable judgment is an integration failure. It must not
+    be converted into a legal action, because that would contaminate the
+    controller's measured behavior with an adapter policy.
+    """
+    if not isinstance(payload, dict):
+        raise ProviderRequestError("jev invalid response: top level is not an object")
+    served_model = payload.get("model")
+    if not isinstance(served_model, str) or not served_model.strip():
+        raise ProviderRequestError("jev invalid response: missing returned model")
+    answer = (payload.get("answers") or {}).get("action")
+    if not isinstance(answer, dict) or answer.get("type") != "choice":
+        raise ProviderRequestError("jev invalid response: action is not a ChoiceAnswer")
+    choice = answer.get("choice")
+    if choice not in labels:
+        raise ProviderRequestError(
+            f"jev invalid response: choice {choice!r} is not an offered action"
+        )
+    confidence = answer.get("confidence")
+    if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+            or not math.isfinite(float(confidence))
+            or not 0.0 <= float(confidence) <= 1.0):
+        raise ProviderRequestError("jev invalid response: confidence must be in [0, 1]")
+    raw_probabilities = answer.get("probabilities")
+    if not isinstance(raw_probabilities, dict) or set(raw_probabilities) != set(labels):
+        raise ProviderRequestError(
+            "jev invalid response: probabilities must cover exactly the offered actions"
+        )
+    probabilities: dict[str, float] = {}
+    for label, value in raw_probabilities.items():
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(float(value)) or not 0.0 <= float(value) <= 1.0):
+            raise ProviderRequestError(
+                f"jev invalid response: probability for {label!r} is outside [0, 1]"
+            )
+        probabilities[label] = float(value)
+    if not math.isclose(sum(probabilities.values()), 1.0, abs_tol=0.02):
+        raise ProviderRequestError("jev invalid response: probabilities do not sum to 1")
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        raise ProviderRequestError("jev invalid response: missing usage")
+    token_values = []
+    for field_name in ("input_tokens", "output_tokens"):
+        value = usage.get(field_name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ProviderRequestError(
+                f"jev invalid response: usage.{field_name} must be a nonnegative integer"
+            )
+        token_values.append(value)
+    return (
+        str(choice), float(confidence), probabilities, served_model,
+        Usage(prompt_tokens=token_values[0], completion_tokens=token_values[1]),
+    )
+
+
+class JevProvider:
+    """TypeSafe 'Jev' typed-judgment model driven as a Thaw controller.
+
+    Jev answers Choice/Noul/Score judgments, not tool calls. Each turn this
+    provider reads the latest observation from `messages`, enumerates the legal
+    fully-argumented actions for the observed scientist, poses a single Choice,
+    and maps the returned typed choice to exactly one ToolCall. The API's
+    published schema says this choice is the probability argmax, but the live
+    service can disagree with its rounded probability map. The adapter executes
+    the explicit choice and records that semantic contract anomaly rather than
+    substituting its own action. The agent loop's clock,
+    latency and one-call-per-turn machinery is reused unchanged. The API key is
+    read from the TYPESAFE_API_KEY environment variable and never logged.
+    """
+
+    name = "jev"
+
+    def __init__(
+        self,
+        *,
+        model: str = JEV_DEFAULT_MODEL,
+        api_key: str | None = None,
+        base_url: str = JEV_BASE_URL,
+        timeout_seconds: float = 60.0,
+        max_options: int | None = JEV_MAX_OPTIONS,
+        route_retarget_mode: str = "never",
+        policy: str = "api",
+        policy_seed: int = 0,
+        session: Any = None,
+    ):
+        import os
+
+        self.model = model or JEV_DEFAULT_MODEL
+        if policy not in {"api", "first", "uniform"}:
+            raise ProviderRequestError("Jev policy must be api, first, or uniform")
+        self._policy = policy
+        self._rng = random.Random(policy_seed)
+        self.base_url = base_url
+        self._endpoint = base_url.rstrip("/") + "/systemone"
+        self._api_key = api_key or os.environ.get("TYPESAFE_API_KEY")
+        if self._policy == "api" and not self._api_key:
+            raise ProviderRequestError(
+                "TYPESAFE_API_KEY is not set; JevProvider reads the key from the "
+                "environment (never pass it on the command line)."
+            )
+        self._timeout = timeout_seconds
+        if max_options is not None and max_options < 1:
+            raise ProviderRequestError("Jev max_options must be positive when set")
+        self._max_options = max_options
+        if route_retarget_mode not in JEV_ROUTE_RETARGET_MODES:
+            raise ProviderRequestError(
+                f"Jev route_retarget_mode must be one of {JEV_ROUTE_RETARGET_MODES}"
+            )
+        self._route_retarget_mode = route_retarget_mode
+        self._served_model: str | None = None
+        if session is None and self._policy == "api":
+            import requests
+
+            session = requests.Session()
+        self._session = session
+
+    def complete(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        timeout_seconds: float | None = None,
+        max_output_tokens: int | None = None,
+    ) -> ProviderResponse:
+        del max_output_tokens  # Jev has no output cap.
+        tool_names = {
+            t.get("function", {}).get("name") for t in tools
+            if isinstance(t, dict)
+        }
+        clock_stopped = "advance_ticks" in tool_names
+        obs = _jev_latest_observation(messages)
+        if obs is None:
+            # No observation yet (first turn): bootstrap without an API call.
+            return self._tool_response(
+                "observe", {"agent_id": 0},
+                content="jev: bootstrap observe(0)",
+                usage=Usage(), meta_extra={"jev_bootstrap": True}, served_model=None,
+            )
+
+        options = _jev_enumerate_actions(
+            obs, tool_names, clock_stopped, self._max_options,
+            route_retarget_mode=self._route_retarget_mode,
+        )
+        if not options:
+            raise ProviderRequestError("Jev action set is empty; refusing to invent an action")
+
+        state = _jev_state_digest(obs, clock_stopped, options)
+        if self._policy != "api":
+            chosen = options[0] if self._policy == "first" else self._rng.choice(options)
+            _priority, label, _description, tool_name, args = chosen
+            return self._tool_response(
+                tool_name,
+                args,
+                content=f"jev-adapter-{self._policy}: {label}",
+                usage=Usage(),
+                meta={
+                    "jev_policy": self._policy,
+                    "jev_choice": label,
+                    "jev_route_retarget_mode": self._route_retarget_mode,
+                    "n_options": len(options),
+                    "n_options_total": len(options),
+                },
+                served_model=f"adapter-{self._policy}",
+            )
+        questions = {
+            "action": {
+                "type": "choice",
+                "instructions": _JEV_INSTRUCTIONS,
+                "criteria": {label: desc for (_p, label, desc, _t, _a) in options},
+            }
+        }
+        body = {"state": state, "model": self.model, "questions": questions}
+
+        try:
+            resp = self._session.post(
+                self._endpoint,
+                headers={
+                    "Authorization": f"Bearer {self._api_key}",
+                    "Content-Type": "application/json",
+                },
+                data=_canonical_json(body),
+                timeout=timeout_seconds or self._timeout,
+            )
+        except Exception as exc:  # transport error (timeout, connection, ...)
+            raise ProviderRequestError(f"jev transport error: {exc}") from exc
+
+        status = getattr(resp, "status_code", 200)
+        if status != 200:
+            snippet = (getattr(resp, "text", "") or "")[:200]
+            raise ProviderRequestError(f"jev HTTP {status}: {snippet}")
+
+        try:
+            payload = resp.json()
+        except Exception as exc:
+            raise ProviderRequestError(f"jev bad JSON: {exc}") from exc
+
+        labels = [option[1] for option in options]
+        choice, confidence, probabilities, served_model, usage = (
+            _jev_validate_payload(payload, labels)
+        )
+        if self.model.endswith("-latest") and served_model == self.model:
+            raise ProviderRequestError(
+                "jev returned the floating request alias instead of an exact served version"
+            )
+        if self._served_model is None:
+            self._served_model = served_model
+        elif served_model != self._served_model:
+            raise ProviderRequestError(
+                f"jev returned model changed during the episode: "
+                f"{self._served_model!r} -> {served_model!r}"
+            )
+        request_id = None
+        headers = getattr(resp, "headers", None)
+        if headers is not None:
+            request_id = headers.get("x-typesafe-request-id")
+
+        chosen = options[labels.index(choice)]
+        _p, label, _desc, tool_name, args = chosen
+        location = (obs.get("agent") or {}).get("location") or {}
+        move_retarget = bool(
+            tool_name == "move_to"
+            and location.get("kind") == "on_route"
+            and location.get("commanded_target_zone") != args.get("target_zone")
+        )
+
+        meta = {
+            "conversation_mode": "stateless_judge",
+            "input_items": len(messages),
+            "input_chars": len(state),
+            "state_sha256": _sha256(state),
+            "questions_sha256": _sha256(_canonical_json(questions)),
+            "jev_choice": label,
+            "jev_confidence": confidence,
+            "jev_probabilities": probabilities,
+            "jev_choice_argmax_delta": (
+                max(probabilities.values()) - probabilities[choice]
+            ),
+            "jev_choice_matches_argmax": math.isclose(
+                probabilities[choice], max(probabilities.values()), abs_tol=1e-6
+            ),
+            "jev_requested_model": self.model,
+            "jev_served_model": served_model,
+            "jev_request_id": request_id,
+            "jev_response_valid": True,
+            "jev_route_retarget_mode": self._route_retarget_mode,
+            "jev_move_retarget": move_retarget,
+            "n_options": len(options),
+            "n_options_total": len(options),
+        }
+        content = f"jev: {label}"
+        if isinstance(confidence, (int, float)):
+            content += f" p={confidence:.2f}"
+        return self._tool_response(
+            tool_name, args,
+            content=content,
+            usage=usage,
+            provider_response_id=request_id,
+            meta=meta,
+            served_model=served_model,
+        )
+
+    def _tool_response(
+        self,
+        tool_name: str,
+        args: dict[str, Any],
+        *,
+        content: str = "",
+        usage: Usage,
+        provider_response_id: str | None = None,
+        meta: dict[str, Any] | None = None,
+        meta_extra: dict[str, Any] | None = None,
+        served_model: str | None = None,
+    ) -> ProviderResponse:
+        call = ToolCall(
+            id=uuid.uuid4().hex,
+            function=FunctionCall(
+                name=tool_name, arguments=json.dumps(args, sort_keys=True)),
+        )
+        request_meta: dict[str, Any] = {"conversation_mode": "stateless_judge"}
+        if meta:
+            request_meta.update(meta)
+        if meta_extra:
+            request_meta.update(meta_extra)
+        return ProviderResponse(
+            content=content,
+            tool_calls=[call],
+            usage=usage,
+            provider_response_id=provider_response_id or uuid.uuid4().hex,
+            served_model=served_model,
+            output_status="completed",
+            request_meta=request_meta,
+        )
+
+    def record_tool_output(self, call_id: str, output: str) -> None:
+        del call_id, output  # stateless: the observation is re-read from messages
+
+    def close(self) -> None:
+        close = getattr(self._session, "close", None)
         if callable(close):
             close()
 

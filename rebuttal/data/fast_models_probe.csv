@@ -1,0 +1,39 @@
+model,label,condition,clock_setting,charge_rate,command_gap,survival,n,p50_seconds,input_price_per_mtok,source
+jev,Jev (TypeSafe),SHORT,stopped,,,0.228,,0.251,0.042,unaudited aggregate transcription from the Jev scale probe
+jev,Jev (TypeSafe),ECON-1,stopped,,,0.165,,0.251,0.042,unaudited aggregate transcription from the Jev scale probe
+jev,Jev (TypeSafe),RAMP,stopped,,,0.164,,0.251,0.042,unaudited aggregate transcription from the Jev scale probe
+jev,Jev (TypeSafe),SHORT,own_latency,8,3.2,0.250,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+jev,Jev (TypeSafe),SHORT,own_latency,16,5.5,0.347,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+jev,Jev (TypeSafe),SHORT,own_latency,32,10.3,0.341,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+jev,Jev (TypeSafe),SHORT,own_latency,64,17.7,0.332,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+jev,Jev (TypeSafe),SHORT,own_latency,128,37.2,0.327,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+jev,Jev (TypeSafe),SHORT,own_latency,256,68.8,0.280,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+jev,Jev (TypeSafe),SHORT,own_latency,512,124.9,0.271,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+jev,Jev (TypeSafe),SHORT,own_latency,1024,270,0.271,,0.251,0.042,unaudited aggregate transcription from the Jev charge-rate sweep
+qwen3.5-4b,qwen3.5-4b,SHORT,stopped,,,0.360,1,9.344,0,local direction-finding probe
+qwen3.5-4b,qwen3.5-4b,ECON-1,stopped,,,0.327,1,9.344,0,local direction-finding probe
+qwen3.5-4b,qwen3.5-4b,RAMP,stopped,,,0.223,1,9.344,0,local direction-finding probe
+qwen3.5-4b,qwen3.5-4b,SHORT,own_latency,1,,0.462,2,9.344,0,local low-rate sweep
+qwen3.5-4b,qwen3.5-4b,SHORT,own_latency,2,,0.329,2,9.344,0,local low-rate sweep
+qwen3.5-4b,qwen3.5-4b,SHORT,own_latency,4,,0.341,2,9.344,0,local low-rate sweep
+qwen3.5-4b,qwen3.5-4b,SHORT,own_latency,8,,0.298,2,9.344,0,local low-rate sweep
+qwen3.5-4b,qwen3.5-4b,SHORT,own_latency,16,,0.285,2,9.344,0,local low-rate sweep
+qwen3.5-4b,qwen3.5-4b,SHORT,own_latency,32,,0.271,2,9.344,0,local low-rate sweep
+granite-4.2-8b,granite-4.2-8b,SHORT,stopped,,,0.261,1,11.700,0,local direction-finding probe
+granite-4.2-8b,granite-4.2-8b,ECON-1,stopped,,,0.211,1,11.700,0,local direction-finding probe
+granite-4.2-8b,granite-4.2-8b,RAMP,stopped,,,0.321,1,11.700,0,local direction-finding probe
+granite-4.2-8b,granite-4.2-8b,RAMP,own_latency,1,,0.223,2,11.700,0,local low-rate sweep
+granite-4.2-8b,granite-4.2-8b,RAMP,own_latency,2,,0.223,2,11.700,0,local low-rate sweep
+granite-4.2-8b,granite-4.2-8b,RAMP,own_latency,4,,0.222,2,11.700,0,local low-rate sweep
+granite-4.2-8b,granite-4.2-8b,RAMP,own_latency,8,,0.223,2,11.700,0,local low-rate sweep
+granite-4.2-8b,granite-4.2-8b,RAMP,own_latency,16,,0.220,2,11.700,0,local low-rate sweep
+granite-4.2-8b,granite-4.2-8b,RAMP,own_latency,32,,0.220,2,11.700,0,local low-rate sweep
+gemma-4-e4b-it,gemma-4-e4b-it,SHORT,stopped,,,0.161,1,2.426,0,local direction-finding probe
+gemma-4-e4b-it,gemma-4-e4b-it,ECON-1,stopped,,,0.279,1,2.426,0,local direction-finding probe
+gemma-4-e4b-it,gemma-4-e4b-it,RAMP,stopped,,,0.243,1,2.426,0,local direction-finding probe
+rnj-1,rnj-1,SHORT,stopped,,,0.054,1,18.389,0,local direction-finding probe
+rnj-1,rnj-1,ECON-1,stopped,,,0.004,1,18.389,0,local direction-finding probe
+rnj-1,rnj-1,RAMP,stopped,,,0.171,1,18.389,0,local direction-finding probe
+lfm2-24b-a2b,lfm2-24b-a2b,SHORT,stopped,,,0.008,1,1.739,0,local direction-finding probe
+lfm2-24b-a2b,lfm2-24b-a2b,ECON-1,stopped,,,0.016,1,1.739,0,local direction-finding probe
+lfm2-24b-a2b,lfm2-24b-a2b,RAMP,stopped,,,0.017,1,1.739,0,local direction-finding probe

@@ -1,0 +1,188 @@
+{
+  "accepted_trace_count": 10,
+  "audit_pass": true,
+  "choice_argmax_anomalies": 2,
+  "errors": {},
+  "excluded_infra_attempt_errors": {
+    "traces/jev_LATSTRESS_injected_s306_a1.jsonl.gz": [
+      "2 provider/infrastructure failure row(s)"
+    ]
+  },
+  "run_dir": "~/code/thaw/rebuttal/runs/jev_clean_v1/data/assigned",
+  "schema_version": 1,
+  "served_models": [
+    "jev-1.13.0"
+  ],
+  "trace_count": 11,
+  "traces": [
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 513,
+      "max_tick": 1138,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-301",
+      "served_model": "jev-1.13.0",
+      "sha256": "d14a858943ea110c7c5d4ef1f04acd72489d257aefbf6f40ee1ee942425b0805",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s301_a1.jsonl.gz",
+      "valid_judgments": 513
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 1,
+      "choice_argmax_anomaly_details": [
+        "judgment 9: choice is not a probability argmax (delta=0.010000000000000009)"
+      ],
+      "judgments": 494,
+      "max_tick": 1044,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-302",
+      "served_model": "jev-1.13.0",
+      "sha256": "94d7ce3c0de045cf0c17e066fd002cabbc8d1f332f7dec26f92496def26d37bb",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s302_a1.jsonl.gz",
+      "valid_judgments": 494
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 547,
+      "max_tick": 1138,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-303",
+      "served_model": "jev-1.13.0",
+      "sha256": "f5ed48013fb60a2d9cf3555c57779904727aa1383bf6ca1be1f17c566beb5db8",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s303_a1.jsonl.gz",
+      "valid_judgments": 547
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 546,
+      "max_tick": 1138,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-304",
+      "served_model": "jev-1.13.0",
+      "sha256": "7d8c01bbbaeba5673f9ba8f5ad9c884d7968da3488f0aa36ea055386fe12ee5c",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s304_a1.jsonl.gz",
+      "valid_judgments": 546
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 520,
+      "max_tick": 1209,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-305",
+      "served_model": "jev-1.13.0",
+      "sha256": "75b0fa2770feab7e68088f9f06781e6a1ff3c0af927ba0dd0bca1f925e25806a",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s305_a1.jsonl.gz",
+      "valid_judgments": 520
+    },
+    {
+      "accepted_attempt": false,
+      "audit_pass": false,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 191,
+      "max_tick": 434,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-306",
+      "served_model": "jev-1.13.0",
+      "sha256": "f1be9c0fca024a4b945721c52f6e9dc71608dd39db16cb644fd7a636296ed9e7",
+      "terminal_result": null,
+      "trace": "traces/jev_LATSTRESS_injected_s306_a1.jsonl.gz",
+      "valid_judgments": 191
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 583,
+      "max_tick": 1232,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2-infra-retry/jev_LATSTRESS_injected/seed-306",
+      "served_model": "jev-1.13.0",
+      "sha256": "39e63f8f861ea5c7d94295bc4e2a1382d836766ed30667ede998a7e35bcf2a87",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s306_a2.jsonl.gz",
+      "valid_judgments": 583
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 540,
+      "max_tick": 1138,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-307",
+      "served_model": "jev-1.13.0",
+      "sha256": "8619e62aaaa47b111ac81af2b2f7511b13815fdcb656e7eddf0f001de1223732",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s307_a1.jsonl.gz",
+      "valid_judgments": 540
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 547,
+      "max_tick": 1138,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-308",
+      "served_model": "jev-1.13.0",
+      "sha256": "8661cd9b6c044b1c46d24bfb882d29d62302fc1926e3f6e42dd9aac6b79b176e",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s308_a1.jsonl.gz",
+      "valid_judgments": 547
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 0,
+      "choice_argmax_anomaly_details": [],
+      "judgments": 537,
+      "max_tick": 1138,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-309",
+      "served_model": "jev-1.13.0",
+      "sha256": "e6ef8746ab8f5a173d8ecd2b2ee7d58e6324b011d9e9b03d2d4a64bb26e61576",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s309_a1.jsonl.gz",
+      "valid_judgments": 537
+    },
+    {
+      "accepted_attempt": true,
+      "audit_pass": true,
+      "choice_argmax_anomalies": 1,
+      "choice_argmax_anomaly_details": [
+        "judgment 9: choice is not a probability argmax (delta=0.010000000000000009)"
+      ],
+      "judgments": 474,
+      "max_tick": 1084,
+      "move_retargets": 0,
+      "run_id": "jev-clean-v1-assigned-r8-v2/jev_LATSTRESS_injected/seed-310",
+      "served_model": "jev-1.13.0",
+      "sha256": "394cd81d0c63bacfc48c52539d014e770289487a6962a88dee62d0f8d8d56c68",
+      "terminal_result": "terminal_loss",
+      "trace": "traces/jev_LATSTRESS_injected_s310_a1.jsonl.gz",
+      "valid_judgments": 474
+    }
+  ]
+}
